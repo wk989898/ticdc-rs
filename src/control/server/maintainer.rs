@@ -86,11 +86,7 @@ fn needs_assigned_maintainer(span_sinks: bool, mq: Option<&crate::mq::Spec>) -> 
     // Those dispatchers require an actual feed assignment, not the manifest
     // revision used for coordinator-local GC fencing. Blackhole does not send
     // these sink participants; the existing local path remains valid there.
-    span_sinks
-        || matches!(
-            mq,
-            Some(crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_) | crate::mq::Spec::Storage(_))
-        )
+    span_sinks || mq.is_some_and(|sink| !matches!(sink, crate::mq::Spec::Blackhole(_)))
 }
 
 impl Manager {

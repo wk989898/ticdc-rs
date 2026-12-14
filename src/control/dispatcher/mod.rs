@@ -2075,6 +2075,7 @@ impl Service {
         config.table_route = header.catalog.table_route.clone();
         config.sorter_dir = Some(self.directory.join("dispatchers"));
         config.validate()?;
+        crate::sink_plugin::require_for_config(&config)?;
         if let Operation::Span { route, block, .. } = &header.operation {
             work.recovery = work.recovery.for_range(
                 route.table,

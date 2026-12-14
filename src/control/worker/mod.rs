@@ -157,7 +157,7 @@ impl Config {
             matches!(snapshot.as_str(), "0" | "1"),
             "SNAPSHOT must be 0 or 1"
         );
-        let config = Self {
+        let mut config = Self {
             authority: None,
             gc_revision: None,
             gc_ttl: source::gc_compat::TTL,
@@ -208,20 +208,20 @@ impl Config {
             },
             sorter_dir: std::env::var_os("SORTER_DIR").map(Into::into),
             payload_cache: None,
-            mq: std::env::var("SINK_URI")
-                .ok()
-                .filter(|s| !s.is_empty())
-                .map(|uri| {
-                    crate::mq::Spec::parse(
-                        &uri,
-                        serde_json::from_str(
-                            &std::env::var("MQ_ROUTES_JSON")
-                                .unwrap_or_else(|_| crate::setting("KAFKA_ROUTES_JSON", "[]")),
-                        )?,
-                    )
-                })
-                .transpose()?,
+            mq: None,
         };
+        if let Ok(uri) = std::env::var("SINK_URI") {
+            if !uri.is_empty() {
+                let routes = serde_json::from_str(
+                    &std::env::var("MQ_ROUTES_JSON")
+                        .unwrap_or_else(|_| crate::setting("KAFKA_ROUTES_JSON", "[]")),
+                )?;
+                match crate::sink_plugin::bind(&uri, routes, None)? {
+                    crate::sink_plugin::Binding::Sql(downstream) => config.downstream = downstream,
+                    crate::sink_plugin::Binding::External(spec) => config.mq = Some(spec),
+                }
+            }
+        }
         config.validate()?;
         Ok(config)
     }
@@ -816,6 +816,7 @@ impl Worker {
             "blackhole uses native managed changefeeds"
         );
         config.validate()?;
+        crate::sink_plugin::require_for_config(&config)?;
         let downstream = &config.downstream;
         let status = &config.status;
         let table_name = &config.table;
@@ -863,7 +864,7 @@ impl Worker {
             "PD and UPSTREAM refer to different clusters"
         );
 
-        let mut down = crate::sql_sink::connect(downstream)
+        let mut down = crate::sink_plugin::connect_downstream(&config)
             .await
             .context("connect downstream SQL")?;
         crate::configure_session(&mut down).await?;

@@ -224,6 +224,7 @@
     "sequence",
     "server_config_compatibility",
     "simple",
+    "sink_plugin",
     "split_region",
     "split_table_check",
     "sql_mode",

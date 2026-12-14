@@ -325,6 +325,7 @@ impl Manager {
             crate::sql_sink::is_sql(&uri),
             "[CDC:ErrRustUnsupportedFeature]legacy adoption currently requires a SQL sink"
         );
+        crate::sink_plugin::require_for_uri(&uri)?;
         let bound = crate::config_binding::bind_update(&serde_json::to_vec(
             &json!({"sink_uri":uri,"replica_config":loaded.replica}),
         )?)?;
@@ -381,6 +382,7 @@ impl Manager {
                 kafka: None,
                 pulsar: None,
                 storage: None,
+                sink_plugin: None,
                 force_replicate: prepared.replica["force_replicate"]
                     .as_bool()
                     .unwrap_or(false),

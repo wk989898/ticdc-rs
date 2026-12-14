@@ -496,6 +496,7 @@ impl Multi {
             !crate::blackhole::enabled(&config),
             "blackhole uses its dedicated Source engine"
         );
+        crate::sink_plugin::require_for_config(&config)?;
         let filter = spec.compile()?;
         let mut pd = config.source_pd().await?;
         ensure!(
@@ -508,7 +509,7 @@ impl Multi {
         } else {
             None
         };
-        let mut down = crate::sql_sink::connect(&config.downstream).await?;
+        let mut down = crate::sink_plugin::connect_downstream(&config).await?;
         crate::configure_session(&mut down).await?;
         crate::sql_session::claim(
             &mut down,

@@ -565,6 +565,7 @@
                     kafka: None,
                     pulsar: None,
                     storage: None,
+                    sink_plugin: None,
                     force_replicate: false,
                     integrity: crate::integrity::Spec::default(),
                     sorter: crate::sorter::Spec::default(),
@@ -742,6 +743,7 @@
                         crate::mq::Spec::Kafka(spec) => entry.kafka = Some(spec),
                         crate::mq::Spec::Pulsar(spec) => entry.pulsar = Some(spec),
                         crate::mq::Spec::Storage(spec) => entry.storage = Some(spec),
+                        crate::mq::Spec::Plugin(spec) => entry.sink_plugin = Some(spec),
                         crate::mq::Spec::Blackhole(_) => unreachable!(),
                     }
                 }

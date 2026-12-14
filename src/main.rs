@@ -139,6 +139,8 @@ mod simple;
 mod blackhole;
 #[path = "sinks/integrity.rs"]
 mod integrity;
+#[path = "sinks/plugin/mod.rs"]
+mod sink_plugin;
 #[path = "sinks/redo/mod.rs"]
 mod redo;
 #[path = "sinks/span_sink/mod.rs"]
@@ -302,6 +304,7 @@ async fn main_async() -> Result<()> {
 
 async fn run() -> Result<()> {
     failpoints::init()?;
+    sink_plugin::initialize()?;
     let args = env::args().skip(1).collect::<Vec<_>>();
     if args
         .first()

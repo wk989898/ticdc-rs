@@ -76,6 +76,11 @@ mysql --protocol=tcp -h127.0.0.1 -P4001 -uroot -e 'SELECT * FROM test.items;'
 The snapshot runs asynchronously. The Rust API reports `snapshot_done` and `checkpoint_tso`. Retry the target query
 until the baseline appears. New writes to `test.items` then replicate automatically.
 
+## Sink plugins
+
+MySQL/TiDB, Kafka, Pulsar, object storage, and Blackhole are enabled by default. The developer guide covers
+configuration, registration, and a complete file sink example. [Developing a sink plugin](design/sink-plugins.md)
+
 ## Test locally
 
 ```sh

@@ -92,6 +92,8 @@ struct Entry {
     pulsar: Option<crate::pulsar::Spec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     storage: Option<crate::storage::Spec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sink_plugin: Option<crate::sink_plugin::Extension>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     force_replicate: bool,
     #[serde(default, skip_serializing_if = "crate::integrity::Spec::is_default")]
@@ -226,6 +228,7 @@ impl Entry {
             .map(crate::mq::Spec::Kafka)
             .or_else(|| self.pulsar.clone().map(crate::mq::Spec::Pulsar))
             .or_else(|| self.storage.clone().map(crate::mq::Spec::Storage))
+            .or_else(|| self.sink_plugin.clone().map(crate::mq::Spec::Plugin))
     }
 }
 
@@ -246,7 +249,7 @@ enum Engine {
     Single(Worker),
     Multi(crate::catalog::Multi),
     Redo(Box<crate::redo::Capture>),
-    Blackhole(Box<crate::blackhole::Engine>),
+    Managed(Box<dyn crate::sink_plugin::ManagedSink>),
 }
 #[derive(Clone)]
 struct RedoLaunch {
@@ -265,15 +268,16 @@ impl Engine {
         feed: String,
         redo: Option<RedoLaunch>,
     ) -> Result<Self> {
+        let plugin = crate::sink_plugin::require_for_config(&config)?;
         if config.keyspace.is_some() {
             config.bind_source().await?;
         }
         if crate::blackhole::enabled(&config) {
             ensure!(redo.is_none(), "blackhole has no SQL redo delivery");
             let spec = filter.context("blackhole requires managed table selection")?;
-            return Ok(Self::Blackhole(Box::new(
-                crate::blackhole::Engine::open(config, spec, feed).await?,
-            )));
+            return Ok(Self::Managed(
+                plugin.open_managed(config, spec, feed).await?,
+            ));
         }
         if let Some(redo) = redo {
             let spec = filter.unwrap_or_else(|| crate::filter::Spec {
@@ -314,7 +318,7 @@ impl Engine {
             Self::Single(worker) => Box::pin(worker.run(control)).await,
             Self::Multi(worker) => Box::pin(worker.run(control)).await,
             Self::Redo(worker) => Box::pin(worker.run(control, false, delivery)).await,
-            Self::Blackhole(worker) => Box::pin(worker.run(control)).await,
+            Self::Managed(worker) => worker.run(control).await,
         }
     }
 }
@@ -329,7 +333,7 @@ impl std::error::Error for InitializationRetry {}
 
 fn startup_retryable(error: &anyhow::Error) -> bool {
     error.is::<InitializationRetry>()
-        || crate::mq::unavailable(error)
+        || crate::sink_plugin::unavailable(error)
         || crate::redo::retryable(error)
         || error
             .downcast_ref::<reqwest::Error>()
@@ -728,6 +732,7 @@ impl Manager {
                             feed.kafka.is_some(),
                             feed.pulsar.is_some(),
                             feed.storage.is_some(),
+                            feed.sink_plugin.is_some(),
                             feed.blackhole()
                         ]
                         .into_iter()
@@ -1271,6 +1276,9 @@ impl Manager {
             .as_ref()
             .map(crate::pulsar::Spec::without_inline_auth));
         info["storage"] = json!(feed.storage);
+        if let Some(plugin) = &feed.sink_plugin {
+            info["sink_plugin"] = json!(plugin.sink_plugin);
+        }
         info["sorter"] = json!(feed.sorter);
         info["sorter_stats"] = self
             .stats
@@ -2047,6 +2055,8 @@ async fn create_native(
     }
     let parsed = crate::go_uri::Uri::parse(&uri)
         .map_err(|_| PreflightError::new("CDC:ErrSinkURIInvalid", "invalid sink URI"))?;
+    crate::sink_plugin::require_for_uri(&uri)
+        .map_err(|error| PreflightError::new("CDC:ErrSinkURIInvalid", error))?;
     let is_mq = matches!(
         parsed.scheme.as_str(),
         "kafka" | "kafka+ssl" | "pulsar" | "pulsar+ssl" | "pulsar+http" | "pulsar+https"
@@ -2187,8 +2197,15 @@ async fn create_native(
         let filter = crate::native_create::filter(&prepared.replica)
             .map_err(|error| PreflightError::new("CDC:ErrFilterRuleInvalid", error))?;
         let downstream = if crate::sql_sink::is_sql(&uri) {
-            let dsn = crate::sql_batch::project(&uri, &prepared.replica)
-                .map_err(|error| PreflightError::new(native_sink_error_code(&error), error))?;
+            let crate::sink_plugin::Binding::Sql(dsn) =
+                crate::sink_plugin::bind(&uri, Vec::new(), Some(&prepared.replica))
+                    .map_err(|error| PreflightError::new(native_sink_error_code(&error), error))?
+            else {
+                return Err(PreflightError::new(
+                    "CDC:ErrSinkURIInvalid",
+                    "SQL sink binding required",
+                ));
+            };
             crate::sql_sink::check_server_timezone(&dsn)
                 .map_err(|error| PreflightError::new(native_sink_error_code(&error), error))?;
             let mut connection = crate::sql_sink::connect(&dsn)
@@ -2296,6 +2313,10 @@ async fn create_native(
                 },
                 storage: match &mq {
                     Some(crate::mq::Spec::Storage(spec)) => Some(spec.clone()),
+                    _ => None,
+                },
+                sink_plugin: match &mq {
+                    Some(crate::mq::Spec::Plugin(spec)) => Some(spec.clone()),
                     _ => None,
                 },
                 force_replicate: force,
@@ -2433,6 +2454,7 @@ async fn create_legacy(
     config.mq = mq.clone();
     config.sorter = input.sorter.unwrap_or_else(|| manager.base.sorter.clone());
     config.validate().map_err(bad)?;
+    crate::sink_plugin::require_for_config(&config).map_err(bad)?;
     let mut next = manager.manifest.clone();
     next.feeds.insert(
         id.clone(),
@@ -2460,6 +2482,10 @@ async fn create_legacy(
             },
             storage: match &mq {
                 Some(crate::mq::Spec::Storage(s)) => Some(s.clone()),
+                _ => None,
+            },
+            sink_plugin: match &mq {
+                Some(crate::mq::Spec::Plugin(spec)) => Some(spec.clone()),
                 _ => None,
             },
             sorter: config.sorter.clone(),
@@ -3068,10 +3094,7 @@ async fn native_tables(
     if entry.state == "normal" && manager.config(&id).span_sinks {
         return spans::tables(&manager, &id, q.mode.as_deref()).await;
     }
-    if entry.state == "normal"
-        && entry.filter.is_some()
-        && (entry.blackhole() || entry.kafka.is_some() || entry.pulsar.is_some() || entry.storage.is_some())
-    {
+    if entry.state == "normal" && entry.filter.is_some() && entry.mq().is_some() {
         return spans::mq_tables(&manager, &id, q.mode.as_deref()).await;
     }
     let authority = manager
@@ -3261,6 +3284,7 @@ async fn resume_native_reserved(
     metadata: Option<(crate::presence::ManifestStore, Vec<u8>)>,
     overwrite: u64,
 ) -> std::result::Result<Json<Value>, ApiError> {
+    crate::sink_plugin::require_for_config(&state.lock().await.config(id)).map_err(bad)?;
     let external = if let Some((shared, key)) = metadata {
         let record = shared.read_record(key).await?;
         let expected = native_metadata::info(&entry, cluster)?.context("missing native configuration")?;
@@ -3499,6 +3523,7 @@ async fn resume(
 }
 
 async fn resume_legacy_reserved(state: &Shared, id: &str) -> Result<Json<Value>, ApiError> {
+    crate::sink_plugin::require_for_config(&state.lock().await.config(id)).map_err(bad)?;
     let (mut manager, target) = lifecycle::stop(state, id).await?;
     if manager.manifest.feeds[id].resume.is_some() {
         drop(manager);

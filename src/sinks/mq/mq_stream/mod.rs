@@ -39,29 +39,6 @@ impl BrokerBuffer {
     }
 }
 
-async fn emit_broker_window(
-    mq: &crate::mq::Sink,
-    tables: &[&Table],
-    groups: Vec<(usize, Vec<Row>)>,
-) -> Result<()> {
-    match mq {
-        crate::mq::Sink::Kafka(kafka) => kafka.rows_open_window(tables, groups).await,
-        crate::mq::Sink::Pulsar(pulsar) => {
-            let refs = groups
-                .iter()
-                .map(|(index, rows)| {
-                    Ok((
-                        *tables.get(*index).context("unknown MQ window table")?,
-                        rows.as_slice(),
-                    ))
-                })
-                .collect::<Result<Vec<_>>>()?;
-            pulsar.rows_window(refs).await
-        }
-        _ => anyhow::bail!("sink does not support buffered broker windows"),
-    }
-}
-
 pub(crate) async fn stream(
     tables: &[&Table],
     jobs: &Table,
@@ -72,12 +49,7 @@ pub(crate) async fn stream(
     pd: &mut Pd,
 ) -> Result<u64> {
     let mq = control.mq.clone().context("missing MQ sink")?;
-    let buffered = match mq.as_ref() {
-        crate::mq::Sink::Kafka(kafka) => kafka.supports_open_window(),
-        crate::mq::Sink::Pulsar(_) => true,
-        _ => false,
-    };
-    if buffered {
+    if mq.supports_rows_window() {
         let limit = control.sorter.batch_bytes();
         let buffer = std::sync::Arc::new(tokio::sync::Mutex::new(BrokerBuffer::default()));
         let applied = stream_with(
@@ -94,7 +66,7 @@ pub(crate) async fn stream(
                 async move {
                     let mut pending = buffer.lock().await;
                     if pending.full_with(&rows, limit) {
-                        emit_broker_window(&sink, tables, pending.take()).await?;
+                        sink.rows_window(tables, pending.take()).await?;
                     }
                     pending.push(index, rows);
                     Ok(())
@@ -105,7 +77,7 @@ pub(crate) async fn stream(
         if control.stopped() {
             return Err(Stopped.into());
         }
-        emit_broker_window(&mq, tables, buffer.lock().await.take()).await?;
+        mq.rows_window(tables, buffer.lock().await.take()).await?;
         return Ok(applied);
     }
     stream_with(

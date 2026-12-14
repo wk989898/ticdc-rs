@@ -90,7 +90,7 @@
             });
         }
         let storage = Arc::new(storage);
-        let sink = crate::mq::Sink::Storage(storage.clone());
+        let sink: Arc<crate::mq::Sink> = storage.clone();
         assert!(sink.snapshot_row_keys());
         sink.snapshot_records(&table, ts, None, &records)
             .await
@@ -758,7 +758,7 @@
         row.op_type = 2;
         row.old_value = std::mem::take(&mut row.value);
         let storage = Arc::new(storage);
-        let sink = crate::mq::Sink::Storage(storage.clone());
+        let sink: Arc<crate::mq::Sink> = storage.clone();
         sink.rows(&table, &[row]).await.unwrap();
         assert!(storage.session.lock().await.pending_bytes > 0);
         assert!(objects(&storage, ".index").await.is_empty());

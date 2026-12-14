@@ -1287,22 +1287,6 @@ impl Kafka {
             .as_ref()
             .is_some_and(|c| c.enable_tidb_extension && c.output_row_key)
     }
-    pub async fn snapshot_rows(
-        &self,
-        table: &Table,
-        ts: u64,
-        partition: Option<i64>,
-        rows: &[Vec<Value>],
-    ) -> Result<()> {
-        let rows = rows
-            .iter()
-            .map(|values| crate::mq::SnapshotRow {
-                values,
-                row_key: None,
-            })
-            .collect::<Vec<_>>();
-        self.snapshot_batch(table, ts, partition, &rows).await
-    }
     pub(crate) async fn snapshot_batch(
         &self,
         table: &Table,

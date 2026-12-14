@@ -52,7 +52,7 @@ impl<'a> Update<'a> {
         } else if update.entry.storage.is_some() {
             update.update_native_storage(bound).await?;
         } else {
-            update.update_sql_or_blackhole(bound).await?;
+            update.update_native_config(bound).await?;
         }
         native_mq::BindingChange::reconcile_reserved(state, id).await?;
         Ok(())
@@ -189,8 +189,15 @@ impl<'a> Update<'a> {
         Ok(())
     }
 
-    async fn update_sql_or_blackhole(&self, bound: &Value) -> Result<(), ApiError> {
+    async fn update_native_config(&self, bound: &Value) -> Result<(), ApiError> {
         let sink = bound["sink_uri"].as_str().filter(|uri| !uri.is_empty());
+        if self.entry.sink_plugin.is_some()
+            && (sink.is_some() || bound["replica_config"].is_object())
+        {
+            return Err(bad(
+                "[CDC:ErrRustUnsupportedFeature]changing extension sink configuration requires a new feed",
+            ));
+        }
         let blackhole = self.entry.blackhole();
         let redo = self.entry.redo.is_some();
         let native = self.entry.native.as_ref().unwrap();

@@ -1340,7 +1340,8 @@ impl Storage {
         }
         result
     }
-    pub async fn snapshot_rows(
+    #[cfg(test)]
+    async fn snapshot_rows(
         &self,
         table: &Table,
         ts: u64,

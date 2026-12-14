@@ -4,12 +4,15 @@ pub(crate) mod checkpoint;
 #[cfg(test)]
 #[path = "routing_tests.rs"]
 pub(crate) mod routing_tests;
-use crate::codec::Table;
+use crate::{
+    codec::Table,
+    sink_plugin::{self, Binding, Connect, Ddl, EventSink, Extension},
+};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::MySqlConnection;
-use std::{borrow::Cow, sync::Arc};
+use std::{any::Any, borrow::Cow, sync::Arc};
 pub(crate) mod topic_group;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -19,11 +22,7 @@ pub struct Route {
     pub topic: String,
 }
 /// Only wire state is reusable. Each RPC still owns a newly fenced registry.
-#[derive(Clone)]
-pub(crate) enum Transport {
-    Kafka(crate::kafka::Transport),
-    Pulsar(crate::pulsar::Transport),
-}
+pub(crate) type Transport = Arc<dyn Any + Send + Sync>;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(untagged)]
@@ -32,6 +31,7 @@ pub enum Spec {
     Pulsar(crate::pulsar::Spec),
     Storage(crate::storage::Spec),
     Blackhole(crate::blackhole::Spec),
+    Plugin(Extension),
 }
 impl Spec {
     pub(crate) fn preserve_inactive_router_case(&mut self, previous: &Self) {
@@ -55,50 +55,16 @@ impl Spec {
     }
 
     pub fn native(uri: &str, replica: &Value) -> Result<Self> {
-        let mut spec = if crate::kafka::is_kafka(uri) {
-            Self::Kafka(crate::kafka::Spec::parse_native(uri, replica)?)
-        } else if crate::storage::is_storage(uri) {
-            Self::Storage(crate::storage::Spec::native(uri, replica)?)
-        } else if crate::pulsar::is_pulsar(uri) {
-            Self::Pulsar(crate::pulsar::Spec::parse_native(uri, replica)?)
-        } else {
-            Self::parse(uri, vec![])?
-        };
-        match &mut spec {
-            Self::Kafka(s) => {
-                s.native_router = crate::mq_route::Spec::from_replica(replica)?;
-                s.column_selectors = crate::column_selector::Spec::from_replica(replica)?;
-                let large = if let Some(config) = &mut s.debezium {
-                    config.apply_replica(replica, uri)?;
-                    None
-                } else {
-                    crate::large_message::Spec::from_replica(replica)?
-                };
-                if let Some(config) = &mut s.simple {
-                    config.apply_replica(replica)?;
-                } else if let Some(config) = &mut s.avro {
-                    ensure!(
-                        large.is_none(),
-                        "Avro large-message handling is not implemented"
-                    );
-                    config.apply_replica(replica)?;
-                } else if let Some(config) = &mut s.canal {
-                    config.apply_replica(replica)?;
-                    config.large_message = large;
-                } else {
-                    s.open_large_message = large;
-                    s.open = crate::open::Config::configured(uri, Some(replica))?;
-                }
-            }
-            Self::Pulsar(s) => {
-                s.native_router = crate::mq_route::Spec::from_replica(replica)?;
-                s.canal.apply_replica(replica)?;
-                s.apply_replica(replica)?;
-            }
-            _ => {}
+        Self::from_binding(sink_plugin::bind(uri, Vec::new(), Some(replica))?)
+    }
+    pub(crate) fn plugin_name(&self) -> &str {
+        match self {
+            Self::Kafka(_) => "kafka",
+            Self::Pulsar(_) => "pulsar",
+            Self::Storage(_) => "storage",
+            Self::Blackhole(_) => "blackhole",
+            Self::Plugin(spec) => &spec.sink_plugin,
         }
-        spec.validate()?;
-        Ok(spec)
     }
     pub(crate) fn for_capture(
         &self,
@@ -119,24 +85,13 @@ impl Spec {
         self
     }
     pub fn parse(uri: &str, routes: Vec<Route>) -> Result<Self> {
-        if uri.starts_with("blackhole://") {
-            ensure!(routes.is_empty(), "blackhole has no broker routes");
-            Ok(Self::Blackhole(crate::blackhole::Spec { blackhole: true }))
-        } else if crate::kafka::is_kafka(uri) {
-            Ok(Self::Kafka(crate::kafka::Spec::parse(uri, routes)?))
-        } else if crate::pulsar::is_pulsar(uri) {
-            Ok(Self::Pulsar(crate::pulsar::Spec::parse(uri, routes)?))
-        } else if crate::storage::is_storage(uri) {
-            ensure!(
-                routes.is_empty(),
-                "storage layout uses schema/table paths, not MQ routes"
-            );
-            Ok(Self::Storage(crate::storage::Spec::parse(uri)?))
-        } else {
-            anyhow::bail!(
-                "sink-uri must use kafka://, pulsar://, s3://, file://, local:// or blackhole://"
-            )
-        }
+        Self::from_binding(sink_plugin::bind(uri, routes, None)?)
+    }
+    fn from_binding(binding: Binding) -> Result<Self> {
+        let Binding::External(spec) = binding else {
+            anyhow::bail!("sink URI requires SQL delivery");
+        };
+        Ok(spec)
     }
     pub fn validate(&self) -> Result<()> {
         match self {
@@ -144,6 +99,7 @@ impl Spec {
             Self::Pulsar(s) => s.validate(),
             Self::Storage(s) => s.validate(),
             Self::Blackhole(s) => s.validate(),
+            Self::Plugin(spec) => sink_plugin::validate(spec),
         }
     }
 }
@@ -186,11 +142,7 @@ fn rename_messages(kind: u64, query: &str) -> Result<Vec<Rename>> {
         .collect()
 }
 
-pub enum Sink {
-    Kafka(Arc<crate::kafka::Kafka>),
-    Pulsar(Arc<crate::pulsar::Pulsar>),
-    Storage(Arc<crate::storage::Storage>),
-}
+pub type Sink = dyn EventSink;
 
 pub(crate) struct SnapshotRecord {
     pub values: Vec<Value>,
@@ -229,21 +181,6 @@ pub(crate) fn ddl_target<'a>(
         .map_or(source, |t| (t.target_db(), t.target_name()))
 }
 impl Sink {
-    /// Make buffered rows durable without publishing a resolved timestamp.
-    pub(crate) async fn flush_rows(&self) -> Result<()> {
-        match self {
-            Self::Storage(s) => s.flush_rows().await.map_err(crate::storage::classify),
-            _ => Ok(()),
-        }
-    }
-    pub(crate) fn snapshot_row_keys(&self) -> bool {
-        match self {
-            Self::Kafka(s) => s.snapshot_row_keys(),
-            Self::Pulsar(s) => s.snapshot_row_keys(),
-            Self::Storage(s) => s.snapshot_row_keys(),
-        }
-    }
-
     pub(crate) async fn snapshot_records(
         &self,
         table: &Table,
@@ -258,27 +195,24 @@ impl Sink {
                 row_key: Some(&row.row_key),
             })
             .collect::<Vec<_>>();
-        match self {
-            Self::Kafka(s) => s.snapshot_batch(table, ts, partition, &rows).await,
-            Self::Pulsar(s) => s.snapshot_batch(table, ts, &rows).await,
-            Self::Storage(s) => s
-                .snapshot_batch(table, ts, partition, &rows)
-                .await
-                .map_err(crate::storage::classify),
-        }
+        self.snapshot_batch(table, ts, partition, &rows).await
     }
-    pub(crate) fn storage_window(&self) -> Option<crate::storage::Window> {
-        match self {
-            Self::Storage(sink) => Some(sink.window()),
-            _ => None,
-        }
-    }
-    pub(crate) fn logical_renames(&self) -> bool {
-        match self {
-            Self::Kafka(s) => s.logical_renames(),
-            Self::Pulsar(s) => s.logical_renames(),
-            Self::Storage(_) => false,
-        }
+
+    pub async fn snapshot_rows(
+        &self,
+        table: &Table,
+        ts: u64,
+        partition: Option<i64>,
+        rows: &[Vec<Value>],
+    ) -> Result<()> {
+        let rows = rows
+            .iter()
+            .map(|values| SnapshotRow {
+                values,
+                row_key: None,
+            })
+            .collect::<Vec<_>>();
+        self.snapshot_batch(table, ts, partition, &rows).await
     }
 
     pub async fn connect(
@@ -298,124 +232,47 @@ impl Sink {
         scope: Option<crate::storage::ShareScope>,
     ) -> Result<Arc<Self>> {
         spec.validate()?;
+        let plugin = sink_plugin::require(spec.plugin_name())?;
         ensure!(
             !matches!(spec, Spec::Blackhole(_)),
             "blackhole uses its managed Source engine, without a SQL registry"
         );
         let registry = crate::sql_session::registry_pool(downstream, feed, authority).await?;
-        if let Some(scope) = scope {
-            return Ok(Arc::new(match spec {
-                Spec::Storage(storage) => Self::Storage(
-                    crate::storage::Storage::connect_scoped(
-                        storage,
-                        feed,
-                        registry,
-                        true,
-                        Some(scope),
-                    )
-                    .await
-                    .map_err(crate::storage::classify)?,
-                ),
-                Spec::Kafka(kafka) => Self::Kafka(
-                    crate::kafka::Kafka::connect_scoped(kafka, feed, registry, Some(scope)).await?,
-                ),
-                Spec::Pulsar(pulsar) => Self::Pulsar(
-                    crate::pulsar::Pulsar::connect_scoped(
-                        pulsar,
-                        feed,
-                        registry,
-                        None,
-                        Some(scope),
-                    )
-                    .await?,
-                ),
-                Spec::Blackhole(_) => unreachable!(),
-            }));
-        }
-        Self::with_registry(spec, feed, registry).await
+        plugin
+            .connect(
+                spec,
+                Connect {
+                    feed,
+                    registry,
+                    scope,
+                    transport: None,
+                },
+            )
+            .await
     }
+
     /// Share logical sink ownership while fencing the caller's actual registry
     /// connection independently (maintainer versus remote dispatcher).
-    pub(crate) async fn with_registry(
-        spec: Spec,
-        feed: &str,
-        registry: sqlx::MySqlPool,
-    ) -> Result<Arc<Self>> {
-        Self::with_registry_using_transport(spec, feed, registry, None).await
-    }
-    pub(crate) fn transport(&self) -> Option<Transport> {
-        match self {
-            Self::Kafka(sink) => Some(Transport::Kafka(sink.transport())),
-            Self::Pulsar(sink) => Some(Transport::Pulsar(sink.transport())),
-            _ => None,
-        }
-    }
     pub(crate) async fn with_registry_using_transport(
         spec: Spec,
         feed: &str,
         registry: sqlx::MySqlPool,
         transport: Option<Transport>,
     ) -> Result<Arc<Self>> {
-        Ok(Arc::new(match spec {
-            Spec::Blackhole(_) => anyhow::bail!("blackhole uses its managed Source engine"),
-            Spec::Kafka(spec) => Self::Kafka(match transport {
-                Some(Transport::Kafka(state)) => {
-                    crate::kafka::Kafka::connect_using(spec, feed, registry, None, Some(state)).await?
-                }
-                _ => crate::kafka::Kafka::connect(spec, feed, registry).await?,
-            }),
-            Spec::Pulsar(spec) => Self::Pulsar(match transport {
-                Some(Transport::Pulsar(state)) => {
-                    crate::pulsar::Pulsar::connect_using(spec, feed, registry, Some(state)).await?
-                }
-                _ => crate::pulsar::Pulsar::connect(spec, feed, registry).await?,
-            }),
-            Spec::Storage(spec) => Self::Storage(
-                crate::storage::Storage::connect(spec, feed, registry, true)
-                    .await
-                    .map_err(crate::storage::classify)?,
-            ),
-        }))
+        spec.validate()?;
+        sink_plugin::require(spec.plugin_name())?
+            .connect(
+                spec,
+                Connect {
+                    feed,
+                    registry,
+                    scope: None,
+                    transport,
+                },
+            )
+            .await
     }
-    pub async fn register(&self, table: &Table) -> Result<()> {
-        match self {
-            Self::Kafka(s) => s.register(table).await,
-            Self::Pulsar(s) => s.register(table).await,
-            Self::Storage(s) => s.register(table).await.map_err(crate::storage::classify),
-        }
-    }
-    pub async fn rows(&self, table: &Table, rows: &[crate::cdcpb::event::Row]) -> Result<()> {
-        match self {
-            Self::Kafka(s) => s.rows(table, rows).await,
-            Self::Pulsar(s) => s.rows(table, rows).await,
-            Self::Storage(s) => s.rows(table, rows).await.map_err(crate::storage::classify),
-        }
-    }
-    pub async fn snapshot_rows(
-        &self,
-        table: &Table,
-        ts: u64,
-        partition: Option<i64>,
-        rows: &[Vec<Value>],
-    ) -> Result<()> {
-        match self {
-            Self::Kafka(s) => s.snapshot_rows(table, ts, partition, rows).await,
-            Self::Pulsar(s) => s.snapshot_rows(table, ts, rows).await,
-            Self::Storage(s) => s
-                .snapshot_rows(table, ts, partition, rows)
-                .await
-                .map_err(crate::storage::classify),
-        }
-    }
-    pub(crate) async fn observe_schema(&self, table: &Table, ts: u64) -> Result<()> {
-        match self {
-            Self::Storage(s) => s
-                .observe_schema(table, ts)
-                .await
-                .map_err(crate::storage::classify),
-            _ => Ok(()),
-        }
-    }
+
     pub async fn ddl(
         &self,
         names: &[(String, String)],
@@ -428,6 +285,7 @@ impl Sink {
         self.ddl_with_metadata(names, start_ts, ts, kind, query, tables, None)
             .await
     }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn ddl_with_metadata(
         &self,
@@ -442,85 +300,43 @@ impl Sink {
         // The decoder infers the action from SQL, so an action14 source job
         // expanded through temporary names must also use single-pair messages.
         // Preserve every old-table barrier and destination header in order.
-        let renames = if matches!(self, Self::Storage(_)) {
-            Vec::new()
-        } else {
+        let renames = if self.split_renames() {
             rename_messages(kind, query)?
+        } else {
+            Vec::new()
         };
         if !renames.is_empty() {
-            let preserve_query = self.logical_renames() && renames.len() == 1;
+            let preserve_query = self.preserve_rename_query() && renames.len() == 1;
             for rename in renames {
-                match self {
-                    Self::Kafka(s) => {
-                        s.ddl(
-                            names,
-                            Some(&rename.name),
-                            start_ts,
-                            ts,
-                            14,
-                            if preserve_query { query } else { &rename.query },
-                            tables,
-                            metadata,
-                        )
-                        .await?
-                    }
-                    Self::Pulsar(s) => {
-                        s.ddl(
-                            names,
-                            Some(&rename.name),
-                            start_ts,
-                            ts,
-                            14,
-                            &rename.query,
-                            tables,
-                            metadata,
-                        )
-                        .await?
-                    }
-                    Self::Storage(_) => unreachable!(),
-                }
+                self.write_ddl(Ddl {
+                    names,
+                    rename: Some(&rename.name),
+                    start_ts,
+                    ts,
+                    kind: 14,
+                    query: if preserve_query { query } else { &rename.query },
+                    tables,
+                    metadata,
+                })
+                .await?;
             }
             return Ok(());
         }
         // DDLEvent.GetEvents in TiCDC v8.5.8 splits CREATE TABLES into
         // individual CREATE TABLE messages. The catalog has already split
         // the query and TableInfo; the wire action must match that query too.
-        let kind = if kind == 60 { 3 } else { kind };
-        match self {
-            Self::Kafka(s) => {
-                s.ddl(names, None, start_ts, ts, kind, query, tables, metadata)
-                    .await
-            }
-            Self::Pulsar(s) => {
-                s.ddl(names, None, start_ts, ts, kind, query, tables, metadata)
-                    .await
-            }
-            Self::Storage(s) => {
-                let projected = metadata.and_then(|m| m.target_header).map(|n| [n.clone()]);
-                s.ddl(
-                    projected.as_ref().map_or(names, |n| n.as_slice()),
-                    tables,
-                    ts,
-                    kind,
-                    query,
-                )
-                .await
-                .map_err(crate::storage::classify)
-            }
-        }
+        self.write_ddl(Ddl {
+            names,
+            rename: None,
+            start_ts,
+            ts,
+            kind: if kind == 60 { 3 } else { kind },
+            query,
+            tables,
+            metadata,
+        })
+        .await
     }
-    pub async fn resolved(&self, ts: u64, names: &[(&str, &str)]) -> Result<()> {
-        match self {
-            Self::Kafka(s) => s.resolved(ts, names).await,
-            Self::Pulsar(s) => s.resolved(ts, names).await,
-            Self::Storage(s) => s.resolved(ts).await.map_err(crate::storage::classify),
-        }
-    }
-}
-pub fn unavailable(error: &anyhow::Error) -> bool {
-    (crate::kafka::unavailable(error) || crate::avro::unavailable(error))
-        || crate::pulsar::unavailable(error)
-        || crate::storage::unavailable(error)
 }
 
 #[cfg(test)]

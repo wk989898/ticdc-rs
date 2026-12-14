@@ -1044,7 +1044,8 @@ impl Pulsar {
     pub(crate) fn snapshot_row_keys(&self) -> bool {
         self.spec.canal.enable_tidb_extension && self.spec.canal.output_row_key
     }
-    pub fn snapshot_rows<'a>(
+    #[cfg(test)]
+    fn snapshot_rows<'a>(
         &'a self,
         table: &'a Table,
         ts: u64,
