@@ -1,0 +1,501 @@
+{
+  "config": [
+    {
+      "control_max_open": 4,
+      "dml_max_open": 17,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=",
+      "workers": 16
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 4,
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=",
+      "workers": 3
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2049,
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=",
+      "workers": 2048
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=1",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=1",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=1",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 3,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=2",
+      "workers": 2
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 3,
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=2",
+      "workers": 2
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 3,
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=2",
+      "workers": 2
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=1024",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=1024",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=1024",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=2048",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=2048",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=2048",
+      "workers": 1024
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count 0, which must be greater than 0",
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=0"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count 0, which must be greater than 0",
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=0"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count 0, which must be greater than 0",
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=0"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count -1, which must be greater than 0",
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=-1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count -1, which must be greater than 0",
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=-1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count -1, which must be greater than 0",
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=-1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \"bad\": invalid syntax",
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=bad"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \"bad\": invalid syntax",
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=bad"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \"bad\": invalid syntax",
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=bad"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \" 2\": invalid syntax",
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=+2"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \" 2\": invalid syntax",
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=+2"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \" 2\": invalid syntax",
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=+2"
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=1&worker-count=2",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=1&worker-count=2",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=1&worker-count=2",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 17,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=&worker-count=2",
+      "workers": 16
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 4,
+      "is_tidb": false,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=&worker-count=2",
+      "workers": 3
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2049,
+      "is_tidb": false,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=&worker-count=2",
+      "workers": 2048
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 65,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=",
+      "workers": 64
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 4,
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=",
+      "workers": 3
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2049,
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=",
+      "workers": 2048
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=1",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=1",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=1",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 3,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=2",
+      "workers": 2
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 3,
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=2",
+      "workers": 2
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 3,
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=2",
+      "workers": 2
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=1024",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=1024",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=1024",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=2048",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=2048",
+      "workers": 1024
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 1025,
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=2048",
+      "workers": 1024
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count 0, which must be greater than 0",
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=0"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count 0, which must be greater than 0",
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=0"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count 0, which must be greater than 0",
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=0"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count -1, which must be greater than 0",
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=-1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count -1, which must be greater than 0",
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=-1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: invalid worker-count -1, which must be greater than 0",
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=-1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \"bad\": invalid syntax",
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=bad"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \"bad\": invalid syntax",
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=bad"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \"bad\": invalid syntax",
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=bad"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \" 2\": invalid syntax",
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=+2"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \" 2\": invalid syntax",
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=+2"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.Atoi: parsing \" 2\": invalid syntax",
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=+2"
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=1&worker-count=2",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=1&worker-count=2",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2,
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=1&worker-count=2",
+      "workers": 1
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 65,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=&worker-count=2",
+      "workers": 64
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 4,
+      "is_tidb": true,
+      "replica_workers": 3,
+      "uri": "mysql://root@localhost/?worker-count=&worker-count=2",
+      "workers": 3
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 2049,
+      "is_tidb": true,
+      "replica_workers": 2048,
+      "uri": "mysql://root@localhost/?worker-count=&worker-count=2",
+      "workers": 2048
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 124,
+      "is_tidb": false,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=123",
+      "workers": 123
+    },
+    {
+      "control_max_open": 4,
+      "dml_max_open": 124,
+      "is_tidb": true,
+      "replica_workers": -999,
+      "uri": "mysql://root@localhost/?worker-count=123",
+      "workers": 123
+    }
+  ],
+  "native_cache_capacity": 16384
+}

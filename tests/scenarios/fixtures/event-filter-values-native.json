@@ -1,0 +1,122 @@
+[
+  {
+    "expression": "1",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 1
+  },
+  {
+    "expression": "2",
+    "ignored": false,
+    "integer_field": 2,
+    "kind": 1
+  },
+  {
+    "expression": "0",
+    "ignored": false,
+    "integer_field": 0,
+    "kind": 1
+  },
+  {
+    "expression": "-1",
+    "ignored": false,
+    "integer_field": -1,
+    "kind": 1
+  },
+  {
+    "expression": "NULL",
+    "ignored": false,
+    "integer_field": 0,
+    "kind": 0
+  },
+  {
+    "expression": "TRUE",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 1
+  },
+  {
+    "expression": "FALSE",
+    "ignored": false,
+    "integer_field": 0,
+    "kind": 1
+  },
+  {
+    "expression": "'1'",
+    "ignored": false,
+    "integer_field": 0,
+    "kind": 5
+  },
+  {
+    "expression": "1.0",
+    "ignored": false,
+    "integer_field": 0,
+    "kind": 8
+  },
+  {
+    "expression": "1e0",
+    "ignored": false,
+    "integer_field": 4607182418800017408,
+    "kind": 4
+  },
+  {
+    "expression": "5e-324",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 4
+  },
+  {
+    "expression": "1=1",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 1
+  },
+  {
+    "expression": "1.0=1",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 1
+  },
+  {
+    "expression": "JSON_OBJECT()",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 18
+  },
+  {
+    "expression": "JSON_ARRAY()",
+    "ignored": false,
+    "integer_field": 3,
+    "kind": 18
+  },
+  {
+    "expression": "JSON_EXTRACT('{\"a\":{}}','$.a')",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 18
+  },
+  {
+    "expression": "CAST('1' AS UNSIGNED)",
+    "ignored": true,
+    "integer_field": 1,
+    "kind": 2
+  },
+  {
+    "expression": "CAST('1' AS CHAR)",
+    "ignored": false,
+    "integer_field": 0,
+    "kind": 5
+  },
+  {
+    "expression": "CAST('00:00:00.000001' AS TIME(6))",
+    "ignored": false,
+    "integer_field": 1000,
+    "kind": 9
+  },
+  {
+    "expression": "CAST('2000-01-01' AS DATETIME)",
+    "ignored": false,
+    "integer_field": 0,
+    "kind": 13
+  }
+]

@@ -1,0 +1,1397 @@
+{
+  "cases": [
+    {
+      "name": "server-cn-[]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"client\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"client\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"client\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"client\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"client\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\" client \"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          " client "
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\" client \"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          " client "
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\" client \"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          " client "
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\" client \"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          " client "
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\" client \"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          " client "
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"CLIENT\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "CLIENT"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"CLIENT\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "CLIENT"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"CLIENT\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "CLIENT"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"CLIENT\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "CLIENT"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"CLIENT\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "CLIENT"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"issuer\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "issuer"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"issuer\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "issuer"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"issuer\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "issuer"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"issuer\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "issuer"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"issuer\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "issuer"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"root\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "root"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"root\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "root"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"root\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "root"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"root\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "root"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"root\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "root"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"decoy\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "decoy"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"decoy\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "decoy"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"decoy\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "decoy"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"decoy\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "decoy"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"decoy\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "decoy"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\" \"client\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing",
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"missing\" \"client\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing",
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "server-cn-[\"missing\" \"client\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing",
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\" \"client\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing",
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"missing\" \"client\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          "missing",
+          "client"
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"\"]-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          ""
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"\"]-with-decoy",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          ""
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "with-decoy",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"\"]-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          ""
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"\"]-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          ""
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "server-cn-[\"\"]-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": [
+          ""
+        ],
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "mtls-false-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "mtls-false-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "mtls-false-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "mtls-false-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "mtls-true-client",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": true
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "mtls-true-",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": true
+      },
+      "client": {
+        "ca": "root",
+        "identity": "",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "mtls-true-unknown",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": true
+      },
+      "client": {
+        "ca": "root",
+        "identity": "unknown",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "mtls-true-expired",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": true
+      },
+      "client": {
+        "ca": "root",
+        "identity": "expired",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "client-cn-[]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "client-cn-[\"server\"]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": [
+          "server"
+        ],
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "client-cn-[\" server \"]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": [
+          " server "
+        ],
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "client-cn-[\"SERVER\"]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": [
+          "SERVER"
+        ],
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "client-cn-[\"issuer\"]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": [
+          "issuer"
+        ],
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "client-cn-[\"root\"]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": [
+          "root"
+        ],
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "client-cn-[\"client\"]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": [
+          "client"
+        ],
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "client-cn-[\"missing\"]",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": [
+          "missing"
+        ],
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "identity-server-127.0.0.1",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": true
+    },
+    {
+      "name": "identity-server-localhost",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "localhost",
+      "ok": false
+    },
+    {
+      "name": "identity-bad-host-127.0.0.1",
+      "server": {
+        "ca": "root",
+        "identity": "bad-host",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "identity-bad-host-localhost",
+      "server": {
+        "ca": "root",
+        "identity": "bad-host",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "localhost",
+      "ok": false
+    },
+    {
+      "name": "identity-client-only-127.0.0.1",
+      "server": {
+        "ca": "root",
+        "identity": "client-only",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    },
+    {
+      "name": "identity-client-only-localhost",
+      "server": {
+        "ca": "root",
+        "identity": "client-only",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "root",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "localhost",
+      "ok": false
+    },
+    {
+      "name": "wrong-ca",
+      "server": {
+        "ca": "root",
+        "identity": "server",
+        "allowed": null,
+        "mtls": false
+      },
+      "client": {
+        "ca": "foreign",
+        "identity": "client",
+        "allowed": null,
+        "mtls": false
+      },
+      "host": "127.0.0.1",
+      "ok": false
+    }
+  ],
+  "identities": {
+    "bad-host": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBhTCCASqgAwIBAgIBCDAKBggqhkjOPQQDAjARMQ8wDQYDVQQDEwZpc3N1ZXIw\nIBcNMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMBExDzANBgNVBAMTBnNl\ncnZlcjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABFDY8/51SKIYT/wc1VeIge9Z\nJUpJXyS6TcnVljoo8qek1+sfelJje0EJDZ+W1zWDXII5rLeus9R7ZBUu4CRrBaSj\ncTBvMA4GA1UdDwEB/wQEAwIHgDAdBgNVHSUEFjAUBggrBgEFBQcDAgYIKwYBBQUH\nAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBRMqmnqywTFtq/TilBn8zgrYK7r\nOjAPBgNVHREECDAGhwTAAAIBMAoGCCqGSM49BAMCA0kAMEYCIQD9QXWj881qv4gf\nsE21Z2TAiFi2zldkH4ZGBnlXAo7PPwIhAP9F5JHTnnE5wdhRqUzFU9yef0lUDwnP\ncVSrZXCN+ezk\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBdTCCARqgAwIBAgIBAjAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDEwRyb290MCAX\nDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZpc3N1\nZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARylC9GZpLKBMlE/3TNLF0xwaYl\nHDakM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWPo2Mw\nYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUTKpp\n6ssExbav04pQZ/M4K2Cu6zowHwYDVR0jBBgwFoAUK9ZNbVx7IJeJOFrWd1kwMLNP\nlTEwCgYIKoZIzj0EAwIDSQAwRgIhAKb2CN9Pyei0PZSXVxH97qfGinQbcjOAIG/1\nQpMX3HilAiEA0NOG1ZWSLGtKTTxhLnR91F3mRIYQZ8S5yrHvz+kH/Tc=\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgGxrwSUb0Qw4SxNI0\nF9lN1/Yp4KnJjqO4aKzlETs/WnKhRANCAARQ2PP+dUiiGE/8HNVXiIHvWSVKSV8k\nuk3J1ZY6KPKnpNfrH3pSY3tBCQ2fltc1g1yCOay3rrPUe2QVLuAkawWk\n-----END PRIVATE KEY-----\n"
+    },
+    "client": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBhDCCASqgAwIBAgIBBTAKBggqhkjOPQQDAjARMQ8wDQYDVQQDEwZpc3N1ZXIw\nIBcNMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMBExDzANBgNVBAMTBmNs\naWVudDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABDPkF0asYr4Z1+dD2fQOEUMp\nNGMFn9N9W9A5hWNeUZWRLCuzzMCSfs7MYPft2Diqfhif7v5sDAQkqHTd4HcNcb6j\ncTBvMA4GA1UdDwEB/wQEAwIHgDAdBgNVHSUEFjAUBggrBgEFBQcDAgYIKwYBBQUH\nAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBRMqmnqywTFtq/TilBn8zgrYK7r\nOjAPBgNVHREECDAGhwR/AAABMAoGCCqGSM49BAMCA0gAMEUCIQD1pY/e9w2KkoVd\n0w6+T5uP8CoEA5AEKaKu1H2bAjArmwIgd/cVYpspvEkLHUwU71KbreZZsW9GhXYF\nkk3hosheHpg=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBdTCCARqgAwIBAgIBAjAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDEwRyb290MCAX\nDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZpc3N1\nZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARylC9GZpLKBMlE/3TNLF0xwaYl\nHDakM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWPo2Mw\nYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUTKpp\n6ssExbav04pQZ/M4K2Cu6zowHwYDVR0jBBgwFoAUK9ZNbVx7IJeJOFrWd1kwMLNP\nlTEwCgYIKoZIzj0EAwIDSQAwRgIhAKb2CN9Pyei0PZSXVxH97qfGinQbcjOAIG/1\nQpMX3HilAiEA0NOG1ZWSLGtKTTxhLnR91F3mRIYQZ8S5yrHvz+kH/Tc=\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgd299dmfJ1dr4tVET\nbmsgGzFPT7IDAddGIYBoZje8yGGhRANCAAQz5BdGrGK+GdfnQ9n0DhFDKTRjBZ/T\nfVvQOYVjXlGVkSwrs8zAkn7OzGD37dg4qn4Yn+7+bAwEJKh03eB3DXG+\n-----END PRIVATE KEY-----\n"
+    },
+    "client-only": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBejCCASCgAwIBAgIBCTAKBggqhkjOPQQDAjARMQ8wDQYDVQQDEwZpc3N1ZXIw\nIBcNMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMBExDzANBgNVBAMTBnNl\ncnZlcjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABCacPXqJQSV6TyWoV8Wz/rNc\nP7pX9KTDpjVGo4y5eJ9A/Q5ZXx6bizAHvVwhJt9CMIHUCUgIEoM1365lgJG2UW+j\nZzBlMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAjAMBgNVHRMB\nAf8EAjAAMB8GA1UdIwQYMBaAFEyqaerLBMW2r9OKUGfzOCtgrus6MA8GA1UdEQQI\nMAaHBH8AAAEwCgYIKoZIzj0EAwIDSAAwRQIhANa5BqrA9+J2Spd23PYLGJInf4VB\nC4L+S7GSRmUN0en9AiBzRRvdZ/goPGqUu2jLHrI68fEnu47zl9SOqjVA02a+rg==\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBdTCCARqgAwIBAgIBAjAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDEwRyb290MCAX\nDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZpc3N1\nZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARylC9GZpLKBMlE/3TNLF0xwaYl\nHDakM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWPo2Mw\nYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUTKpp\n6ssExbav04pQZ/M4K2Cu6zowHwYDVR0jBBgwFoAUK9ZNbVx7IJeJOFrWd1kwMLNP\nlTEwCgYIKoZIzj0EAwIDSQAwRgIhAKb2CN9Pyei0PZSXVxH97qfGinQbcjOAIG/1\nQpMX3HilAiEA0NOG1ZWSLGtKTTxhLnR91F3mRIYQZ8S5yrHvz+kH/Tc=\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgI3oycB+/EdBuZURT\noIoIFWiig1zO61jRDFhqqs4INGyhRANCAAQmnD16iUElek8lqFfFs/6zXD+6V/Sk\nw6Y1RqOMuXifQP0OWV8em4swB71cISbfQjCB1AlICBKDNd+uZYCRtlFv\n-----END PRIVATE KEY-----\n"
+    },
+    "expired": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBgTCCASigAwIBAgIBBzAKBggqhkjOPQQDAjARMQ8wDQYDVQQDEwZpc3N1ZXIw\nHhcNMjAwMTAxMDAwMDAwWhcNMjEwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZjbGll\nbnQwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAR9fCMYps1tHXrupubRnDXMCJiL\nfzwny+IUHz4v8//+EQ18CbyBDjrva7zz3790Gi2/xC2HgJdzXiIxiV9rMfSYo3Ew\nbzAOBgNVHQ8BAf8EBAMCB4AwHQYDVR0lBBYwFAYIKwYBBQUHAwIGCCsGAQUFBwMB\nMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUTKpp6ssExbav04pQZ/M4K2Cu6zow\nDwYDVR0RBAgwBocEfwAAATAKBggqhkjOPQQDAgNHADBEAiAcyDzTJsC0ld6/4Xtx\nT+TKJbe6hnVaGeoHD2g+2DuVjQIgKRKkgltmzejlEtQVJZ5SUcpjaRKiUeeA+Z35\nF27fmaU=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBdTCCARqgAwIBAgIBAjAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDEwRyb290MCAX\nDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZpc3N1\nZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARylC9GZpLKBMlE/3TNLF0xwaYl\nHDakM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWPo2Mw\nYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUTKpp\n6ssExbav04pQZ/M4K2Cu6zowHwYDVR0jBBgwFoAUK9ZNbVx7IJeJOFrWd1kwMLNP\nlTEwCgYIKoZIzj0EAwIDSQAwRgIhAKb2CN9Pyei0PZSXVxH97qfGinQbcjOAIG/1\nQpMX3HilAiEA0NOG1ZWSLGtKTTxhLnR91F3mRIYQZ8S5yrHvz+kH/Tc=\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgkVnX+Li95a/uKW4x\nLVk5CdPQ6J3XxQsUMwFydL0mqDuhRANCAAR9fCMYps1tHXrupubRnDXMCJiLfzwn\ny+IUHz4v8//+EQ18CbyBDjrva7zz3790Gi2/xC2HgJdzXiIxiV9rMfSY\n-----END PRIVATE KEY-----\n"
+    },
+    "foreign": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBVTCB/aADAgECAgEDMAoGCCqGSM49BAMCMBIxEDAOBgNVBAMTB2ZvcmVpZ24w\nIBcNMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMBIxEDAOBgNVBAMTB2Zv\ncmVpZ24wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATisJhRXeuAOo/cf32Tzzd7\nIJrKAoGCoBAHJOQT1F06K9qLXUNqLVn59HVIy4lhTE2M6vlCzy9l72BnJY6X3PSW\no0IwQDAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQU\nrWyU0REVFJb/kRymoBhFpUtV6SswCgYIKoZIzj0EAwIDRwAwRAIgCZFz+NfCySaR\nD8RckRebRGj+nmsJPiThfHpXP/Ik230CID6buSHT+T/oW0nfGiVrajXH2RvpyEDc\n2d5abfc7jljJ\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgVjRSVXpAF2/wFuIo\nqanR2rGF84gF8Op91t+e3Rs8u+KhRANCAATisJhRXeuAOo/cf32Tzzd7IJrKAoGC\noBAHJOQT1F06K9qLXUNqLVn59HVIy4lhTE2M6vlCzy9l72BnJY6X3PSW\n-----END PRIVATE KEY-----\n"
+    },
+    "issuer": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBdTCCARqgAwIBAgIBAjAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDEwRyb290MCAX\nDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZpc3N1\nZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARylC9GZpLKBMlE/3TNLF0xwaYl\nHDakM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWPo2Mw\nYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUTKpp\n6ssExbav04pQZ/M4K2Cu6zowHwYDVR0jBBgwFoAUK9ZNbVx7IJeJOFrWd1kwMLNP\nlTEwCgYIKoZIzj0EAwIDSQAwRgIhAKb2CN9Pyei0PZSXVxH97qfGinQbcjOAIG/1\nQpMX3HilAiEA0NOG1ZWSLGtKTTxhLnR91F3mRIYQZ8S5yrHvz+kH/Tc=\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgIy6/Sq1Ni/m68FIQ\nHslTe1eMakA+qbu5VptyGxGJ8uGhRANCAARylC9GZpLKBMlE/3TNLF0xwaYlHDak\nM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWP\n-----END PRIVATE KEY-----\n"
+    },
+    "root": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBUDCB96ADAgECAgEBMAoGCCqGSM49BAMCMA8xDTALBgNVBAMTBHJvb3QwIBcN\nMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMA8xDTALBgNVBAMTBHJvb3Qw\nWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARAYlqeW4xZHjklaIq6gqJfyBxFfY2I\nGCJc3Nr4DWKcwb+DxK88dZ0+yDtJu1um4pNZ0NOMbGHti/SrV6LSACGTo0IwQDAO\nBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUK9ZNbVx7\nIJeJOFrWd1kwMLNPlTEwCgYIKoZIzj0EAwIDSAAwRQIgG4AWAJmdcFVZH4pvyjN0\ntnwzk42IcNJYHovRwifA9iACIQCdGlbW3YlDMNT+kq2eb3efBgofGLQlnr6ZP/tL\nGYGJtQ==\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQglG/BtvgXPAxBM+tn\nWtw557viNuwffw5iaSORIokPd++hRANCAARAYlqeW4xZHjklaIq6gqJfyBxFfY2I\nGCJc3Nr4DWKcwb+DxK88dZ0+yDtJu1um4pNZ0NOMbGHti/SrV6LSACGT\n-----END PRIVATE KEY-----\n"
+    },
+    "server": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBhDCCASqgAwIBAgIBBDAKBggqhkjOPQQDAjARMQ8wDQYDVQQDEwZpc3N1ZXIw\nIBcNMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMBExDzANBgNVBAMTBnNl\ncnZlcjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABEeuFmpE6VTAjcJ7m3nHCfUk\nyvO1CQr+x/lovzoVj3oLip0LlvBEo8QpWF5Rjtxy+sg1u91o+pmKWi5+XopNidej\ncTBvMA4GA1UdDwEB/wQEAwIHgDAdBgNVHSUEFjAUBggrBgEFBQcDAgYIKwYBBQUH\nAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBRMqmnqywTFtq/TilBn8zgrYK7r\nOjAPBgNVHREECDAGhwR/AAABMAoGCCqGSM49BAMCA0gAMEUCIB4vHpMOOxBUhtOt\nwhrKVg0oFbU+C0zMTsj4a2b6IX/dAiEAw9W9o3pR4LBICtcgHmZilDO9Mryh25Ec\nj05++05Hv0g=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBdTCCARqgAwIBAgIBAjAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDEwRyb290MCAX\nDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZpc3N1\nZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARylC9GZpLKBMlE/3TNLF0xwaYl\nHDakM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWPo2Mw\nYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUTKpp\n6ssExbav04pQZ/M4K2Cu6zowHwYDVR0jBBgwFoAUK9ZNbVx7IJeJOFrWd1kwMLNP\nlTEwCgYIKoZIzj0EAwIDSQAwRgIhAKb2CN9Pyei0PZSXVxH97qfGinQbcjOAIG/1\nQpMX3HilAiEA0NOG1ZWSLGtKTTxhLnR91F3mRIYQZ8S5yrHvz+kH/Tc=\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgTJ/gsBdw2+s2D/CR\n+s4+FGMESe3JV0cDqweqcTqylwmhRANCAARHrhZqROlUwI3Ce5t5xwn1JMrztQkK\n/sf5aL86FY96C4qdC5bwRKPEKVheUY7ccvrINbvdaPqZiloufl6KTYnX\n-----END PRIVATE KEY-----\n"
+    },
+    "unknown": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBhTCCASugAwIBAgIBCjAKBggqhkjOPQQDAjASMRAwDgYDVQQDEwdmb3JlaWdu\nMCAXDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZj\nbGllbnQwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS11hg4yH5acwvWxeOBaxGg\nZcuxb3JfskWfPGKs6ZCuo/7Tch7PUL8Ln17wSl6cXdyCxzffz3c8/5zcRsOMbEFc\no3EwbzAOBgNVHQ8BAf8EBAMCB4AwHQYDVR0lBBYwFAYIKwYBBQUHAwIGCCsGAQUF\nBwMBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUrWyU0REVFJb/kRymoBhFpUtV\n6SswDwYDVR0RBAgwBocEfwAAATAKBggqhkjOPQQDAgNIADBFAiEA1uxV/sOLqdUD\nG0WkICzDKOv/C8E3EsemWj0Woy9s9JICIHD2sdXut5QxdBKdZd9ryNATyUqBXguH\nSJkTtdfoUAiz\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgUB6LtA+H6rJxYbl2\nfmrXgd6lr4Y8O7e0/zfm7NmVznahRANCAAS11hg4yH5acwvWxeOBaxGgZcuxb3Jf\nskWfPGKs6ZCuo/7Tch7PUL8Ln17wSl6cXdyCxzffz3c8/5zcRsOMbEFc\n-----END PRIVATE KEY-----\n"
+    },
+    "with-decoy": {
+      "cert": "-----BEGIN CERTIFICATE-----\nMIIBhDCCASqgAwIBAgIBBTAKBggqhkjOPQQDAjARMQ8wDQYDVQQDEwZpc3N1ZXIw\nIBcNMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMBExDzANBgNVBAMTBmNs\naWVudDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABDPkF0asYr4Z1+dD2fQOEUMp\nNGMFn9N9W9A5hWNeUZWRLCuzzMCSfs7MYPft2Diqfhif7v5sDAQkqHTd4HcNcb6j\ncTBvMA4GA1UdDwEB/wQEAwIHgDAdBgNVHSUEFjAUBggrBgEFBQcDAgYIKwYBBQUH\nAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBRMqmnqywTFtq/TilBn8zgrYK7r\nOjAPBgNVHREECDAGhwR/AAABMAoGCCqGSM49BAMCA0gAMEUCIQD1pY/e9w2KkoVd\n0w6+T5uP8CoEA5AEKaKu1H2bAjArmwIgd/cVYpspvEkLHUwU71KbreZZsW9GhXYF\nkk3hosheHpg=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBdTCCARqgAwIBAgIBAjAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDEwRyb290MCAX\nDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjARMQ8wDQYDVQQDEwZpc3N1\nZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARylC9GZpLKBMlE/3TNLF0xwaYl\nHDakM9zp7ldFOQ39I7zE97h/LLSOc8oMNxo4BUOPgwbcvrTSQlGJ9/v2czWPo2Mw\nYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUTKpp\n6ssExbav04pQZ/M4K2Cu6zowHwYDVR0jBBgwFoAUK9ZNbVx7IJeJOFrWd1kwMLNP\nlTEwCgYIKoZIzj0EAwIDSQAwRgIhAKb2CN9Pyei0PZSXVxH97qfGinQbcjOAIG/1\nQpMX3HilAiEA0NOG1ZWSLGtKTTxhLnR91F3mRIYQZ8S5yrHvz+kH/Tc=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBhDCCASqgAwIBAgIBBjAKBggqhkjOPQQDAjASMRAwDgYDVQQDEwdmb3JlaWdu\nMCAXDTIwMDEwMTAwMDAwMFoYDzIxMjAwMTAxMDAwMDAwWjAQMQ4wDAYDVQQDEwVk\nZWNveTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABBPf2F2OZNa2b4iRv3xC/dGO\nWOvQc1gLp8NC2PX0LcbsBprEp2b/hvmTwx8S7BVj4a6SsrmQNIadq11LnoqZDw+j\ncTBvMA4GA1UdDwEB/wQEAwIHgDAdBgNVHSUEFjAUBggrBgEFBQcDAgYIKwYBBQUH\nAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBStbJTRERUUlv+RHKagGEWlS1Xp\nKzAPBgNVHREECDAGhwR/AAABMAoGCCqGSM49BAMCA0gAMEUCIQDXrjG/QOwAE34O\nRNm1r5nV/WjqM0+EfxquC8OcP3/kOwIgSd9jWpaH1p1J6Qqk9y+DscNB9CMr29iH\nTQB5dKkZAqk=\n-----END CERTIFICATE-----\n",
+      "key": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgd299dmfJ1dr4tVET\nbmsgGzFPT7IDAddGIYBoZje8yGGhRANCAAQz5BdGrGK+GdfnQ9n0DhFDKTRjBZ/T\nfVvQOYVjXlGVkSwrs8zAkn7OzGD37dg4qn4Yn+7+bAwEJKh03eB3DXG+\n-----END PRIVATE KEY-----\n"
+    }
+  },
+  "scope": "Actual native security.ToTLSConfigWithVerify HTTP TLS handshakes, generated test-only certificates; no insecure verification bypass"
+}

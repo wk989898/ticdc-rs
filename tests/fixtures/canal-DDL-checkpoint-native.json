@@ -1,0 +1,5172 @@
+{
+  "original_observation": {
+    "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/x187111-canal-contract-Go-observations.jsonl",
+    "sha256": "b16a3fe40e8d754906bddf09c650e803a2d1db5a8a6844f73e4584a6bb6426e8"
+  },
+  "original_reference": {
+    "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/x187210-canal-full-reference-independent-audit.json",
+    "sha256": "ef3c1df94b56094fb32c434bd55e05bfc952d0167af6d5e7d7df2018a602d793"
+  },
+  "original_roots": [
+    "TestCheckpointEventValueMarshal",
+    "TestCheckpointTs",
+    "TestCreateTableDDL",
+    "TestDDLEventWithExtension",
+    "TestEncodeCheckpointEvent",
+    "TestEncodeRoutedDDLEventUsesTargetNames",
+    "TestEncodeRoutedDMLEventUsesTargetNames",
+    "TestNewCanalJSONMessageFromDDL"
+  ],
+  "observations": [
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 1,
+      "site": "canal_json_encoder_test.go:207:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc013042c30",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 2,
+      "site": "canal_json_encoder_test.go:212:19",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 3,
+      "site": "canal_json_encoder_test.go:213:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc013042c30",
+        "error": null,
+        "input": {
+          "after": {
+            "columns": [
+              {
+                "bytes_hex": null,
+                "flags": 3,
+                "float_bits": null,
+                "go_type": "int64",
+                "id": 1,
+                "index": 0,
+                "name": "id",
+                "source_text": "1",
+                "type": 3,
+                "value": 1
+              },
+              {
+                "bytes_hex": "616c696365",
+                "flags": 0,
+                "float_bits": null,
+                "go_type": "string",
+                "id": 2,
+                "index": 1,
+                "name": "name",
+                "source_text": "alice",
+                "type": 15,
+                "value": "alice"
+              }
+            ],
+            "decimal_observer_normalizations": [],
+            "handle": 1,
+            "native_reencoded_same_chunk": true,
+            "original_pk_is_handle": false,
+            "row_v2": "gAACAAAAAQIBAAYAAWFsaWNl",
+            "synthetic_handle": true,
+            "synthetic_key_is_not_physical_TiKV_capture": true
+          },
+          "before": null,
+          "commit_ts": 2,
+          "original_iterator_preserved": true,
+          "physical_table_id": 0,
+          "row_key": "cm93LWtleQ==",
+          "row_type": 1,
+          "source_schema": "source_db",
+          "source_table": "source_table",
+          "start_ts": 0,
+          "table_info": {
+            "id": 20,
+            "name": {
+              "O": "source_table",
+              "L": "source_table"
+            },
+            "charset": "",
+            "collate": "",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 3,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": -1,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "target_db",
+          "target_table": "target_table"
+        },
+        "key": ""
+      },
+      "kind": "append_row",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 4,
+      "site": "canal_json_encoder_test.go:216:29",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 5,
+      "site": "canal_json_encoder_test.go:216:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc013042c30",
+        "messages": [
+          {
+            "callback_non_nil": false,
+            "key": null,
+            "length": 289,
+            "rows": 1,
+            "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0YXJnZXRfZGIiLCJ0YWJsZSI6InRhcmdldF90YWJsZSIsInBrTmFtZXMiOlsiaWQiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiSU5TRVJUIiwiZXMiOjAsInRzIjoxNzk1ODgzNDEyMzM5LCJzcWwiOiIiLCJzcWxUeXBlIjp7ImlkIjo0LCJuYW1lIjoxMn0sIm15c3FsVHlwZSI6eyJpZCI6ImludCIsIm5hbWUiOiJ2YXJjaGFyIn0sIm9sZCI6bnVsbCwiZGF0YSI6W3siaWQiOiIxIiwibmFtZSI6ImFsaWNlIn1dfQ=="
+          }
+        ],
+        "original_messages_returned_unchanged": true,
+        "returned_nil": false
+      },
+      "kind": "build",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 6,
+      "site": "canal_json_encoder_test.go:223:21",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc012451680",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true,
+        "upstream_DB_nil": true
+      },
+      "kind": "new_decoder",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 7,
+      "site": "canal_json_encoder_test.go:225:18",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 8,
+      "site": "canal_json_encoder_test.go:226:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc012451680",
+        "key": null,
+        "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0YXJnZXRfZGIiLCJ0YWJsZSI6InRhcmdldF90YWJsZSIsInBrTmFtZXMiOlsiaWQiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiSU5TRVJUIiwiZXMiOjAsInRzIjoxNzk1ODgzNDEyMzM5LCJzcWwiOiIiLCJzcWxUeXBlIjp7ImlkIjo0LCJuYW1lIjoxMn0sIm15c3FsVHlwZSI6eyJpZCI6ImludCIsIm5hbWUiOiJ2YXJjaGFyIn0sIm9sZCI6bnVsbCwiZGF0YSI6W3siaWQiOiIxIiwibmFtZSI6ImFsaWNlIn1dfQ=="
+      },
+      "kind": "decoder_input",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 9,
+      "site": "canal_json_encoder_test.go:227:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc012451680",
+        "exists": true,
+        "type": 1
+      },
+      "kind": "has_next",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 10,
+      "site": "canal_json_encoder_test.go:229:34",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 11,
+      "site": "canal_json_encoder_test.go:230:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 1
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 1
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 12,
+      "site": "canal_json_encoder_test.go:231:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "commit_ts": 0,
+        "decoder_id": "0xc012451680",
+        "message_id": "0xc01246e680",
+        "row_type": 1,
+        "schema": "target_db",
+        "table": "target_table",
+        "table_id": 1
+      },
+      "kind": "decoded_dml_message",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 13,
+      "site": "canal_json_encoder_test.go:233:37",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "commit_ts": 0,
+        "event_id": "0xc01304fe60",
+        "message_id": "0xc01246e680",
+        "original_iterator_preserved": true,
+        "rows": [
+          {
+            "after": {
+              "columns": [
+                {
+                  "bytes_hex": null,
+                  "flags": 7,
+                  "float_bits": null,
+                  "go_type": "int64",
+                  "id": 0,
+                  "index": 0,
+                  "name": "id",
+                  "source_text": "1",
+                  "type": 3,
+                  "value": 1
+                },
+                {
+                  "bytes_hex": "616c696365",
+                  "flags": 0,
+                  "float_bits": null,
+                  "go_type": "string",
+                  "id": 1,
+                  "index": 1,
+                  "name": "name",
+                  "source_text": "alice",
+                  "type": 15,
+                  "value": "alice"
+                }
+              ],
+              "decimal_observer_normalizations": [],
+              "handle": 1,
+              "native_reencoded_same_chunk": true,
+              "original_pk_is_handle": true,
+              "row_v2": "gAACAAAAAAEBAAYAAWFsaWNl",
+              "synthetic_handle": false,
+              "synthetic_key_is_not_physical_TiKV_capture": true
+            },
+            "before": null,
+            "row_type": 1
+          }
+        ],
+        "schema": "target_db",
+        "table": "target_table",
+        "table_id": 1,
+        "table_info": {
+          "id": 1,
+          "name": {
+            "O": "target_table",
+            "L": "target_table"
+          },
+          "charset": "",
+          "collate": "",
+          "cols": [
+            {
+              "id": 0,
+              "name": {
+                "O": "id",
+                "L": "id"
+              },
+              "offset": 0,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 3,
+                "Flag": 7,
+                "Flen": 11,
+                "Decimal": 0,
+                "Charset": "",
+                "Collate": "",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 0,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 0
+            },
+            {
+              "id": 1,
+              "name": {
+                "O": "name",
+                "L": "name"
+              },
+              "offset": 0,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 15,
+                "Flag": 0,
+                "Flen": 5,
+                "Decimal": 0,
+                "Charset": "utf8mb4",
+                "Collate": "utf8mb4_bin",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 0,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 0
+            }
+          ],
+          "index_info": [
+            {
+              "id": 1,
+              "idx_name": {
+                "O": "primary",
+                "L": "primary"
+              },
+              "tbl_name": {
+                "O": "",
+                "L": ""
+              },
+              "idx_cols": [
+                {
+                  "name": {
+                    "O": "id",
+                    "L": "id"
+                  },
+                  "offset": 0,
+                  "length": 0
+                }
+              ],
+              "state": 0,
+              "backfill_state": 0,
+              "comment": "",
+              "index_type": 0,
+              "is_unique": true,
+              "is_primary": true,
+              "is_invisible": false,
+              "is_global": false,
+              "mv_index": false,
+              "vector_index": null,
+              "partial_condition_expr_string": ""
+            }
+          ],
+          "constraint_info": null,
+          "fk_info": null,
+          "state": 0,
+          "pk_is_handle": true,
+          "is_common_handle": false,
+          "common_handle_version": 0,
+          "comment": "",
+          "auto_inc_id": 0,
+          "auto_id_cache": 0,
+          "auto_rand_id": 0,
+          "max_col_id": 0,
+          "max_idx_id": 0,
+          "max_fk_id": 0,
+          "max_cst_id": 0,
+          "update_timestamp": 0,
+          "ShardRowIDBits": 0,
+          "max_shard_row_id_bits": 0,
+          "auto_random_bits": 0,
+          "auto_random_range_bits": 0,
+          "pre_split_regions": 0,
+          "partition": null,
+          "compression": "",
+          "view": null,
+          "sequence": null,
+          "Lock": null,
+          "version": 0,
+          "tiflash_replica": null,
+          "is_columnar": false,
+          "temp_table_type": 0,
+          "cache_table_status": 0,
+          "policy_ref_info": null,
+          "stats_options": null,
+          "exchange_partition_info": null,
+          "ttl_info": null,
+          "revision": 0
+        },
+        "table_info_pointer": "0xc01302ca00"
+      },
+      "kind": "materialized_dml",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 14,
+      "site": "canal_json_encoder_test.go:233:54",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "target_db"
+          },
+          {
+            "go_type": "string",
+            "value": "target_db"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 15,
+      "site": "canal_json_encoder_test.go:234:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "target_table"
+          },
+          {
+            "go_type": "string",
+            "value": "target_table"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDMLEventUsesTargetNames",
+      "sequence": 16,
+      "site": "canal_json_encoder_test.go:235:10",
+      "test": "TestEncodeRoutedDMLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc013043950",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 1,
+      "site": "canal_json_encoder_test.go:241:19",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 2,
+      "site": "canal_json_encoder_test.go:242:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc013043950",
+        "error": null,
+        "input": {
+          "commit_ts": 100,
+          "original_event": {
+            "go_type": "*event.DDLEvent",
+            "pointer": "0xc01245e8c0",
+            "value": {
+              "version": 1,
+              "type": 3,
+              "schema_id": 0,
+              "schema_name": "source_db",
+              "table_name": "source_table",
+              "extra_schema_name": "",
+              "extra_table_name": "",
+              "query": "CREATE TABLE `target_db`.`target_table` (`id` INT PRIMARY KEY, `name` VARCHAR(32))",
+              "start_ts": 0,
+              "finished_ts": 100,
+              "seq": 0,
+              "epoch": 0,
+              "blocked_tables": null,
+              "blocked_table_names": null,
+              "need_dropped_tables": null,
+              "need_added_tables": null,
+              "updated_schemas": null,
+              "table_name_change": null,
+              "tidb_only": false,
+              "bdr_mode": "",
+              "err": "",
+              "not_sync": false,
+              "index_ids": null,
+              "NotSync": false
+            }
+          },
+          "query": "CREATE TABLE `target_db`.`target_table` (`id` INT PRIMARY KEY, `name` VARCHAR(32))",
+          "schema": "source_db",
+          "start_ts": 0,
+          "table": "source_table",
+          "table_info": {
+            "id": 20,
+            "name": {
+              "O": "source_table",
+              "L": "source_table"
+            },
+            "charset": "",
+            "collate": "",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 3,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": -1,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "target_db",
+          "target_table": "target_table",
+          "type": 3
+        },
+        "message": {
+          "callback_non_nil": false,
+          "key": null,
+          "length": 306,
+          "rows": 0,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0YXJnZXRfZGIiLCJ0YWJsZSI6InRhcmdldF90YWJsZSIsInBrTmFtZXMiOm51bGwsImlzRGRsIjp0cnVlLCJ0eXBlIjoiQ1JFQVRFIiwiZXMiOjAsInRzIjoxNzk1ODgzNDEyMzM5LCJzcWwiOiJDUkVBVEUgVEFCTEUgYHRhcmdldF9kYmAuYHRhcmdldF90YWJsZWAgKGBpZGAgSU5UIFBSSU1BUlkgS0VZLCBgbmFtZWAgVkFSQ0hBUigzMikpIiwic3FsVHlwZSI6bnVsbCwibXlzcWxUeXBlIjpudWxsLCJkYXRhIjpudWxsLCJvbGQiOm51bGx9"
+        }
+      },
+      "kind": "encode_ddl",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 3,
+      "site": "canal_json_encoder_test.go:245:26",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 4,
+      "site": "canal_json_encoder_test.go:246:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc012451c20",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true,
+        "upstream_DB_nil": true
+      },
+      "kind": "new_decoder",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 5,
+      "site": "canal_json_encoder_test.go:248:18",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 6,
+      "site": "canal_json_encoder_test.go:249:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc012451c20",
+        "key": null,
+        "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0YXJnZXRfZGIiLCJ0YWJsZSI6InRhcmdldF90YWJsZSIsInBrTmFtZXMiOm51bGwsImlzRGRsIjp0cnVlLCJ0eXBlIjoiQ1JFQVRFIiwiZXMiOjAsInRzIjoxNzk1ODgzNDEyMzM5LCJzcWwiOiJDUkVBVEUgVEFCTEUgYHRhcmdldF9kYmAuYHRhcmdldF90YWJsZWAgKGBpZGAgSU5UIFBSSU1BUlkgS0VZLCBgbmFtZWAgVkFSQ0hBUigzMikpIiwic3FsVHlwZSI6bnVsbCwibXlzcWxUeXBlIjpudWxsLCJkYXRhIjpudWxsLCJvbGQiOm51bGx9"
+      },
+      "kind": "decoder_input",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 7,
+      "site": "canal_json_encoder_test.go:250:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc012451c20",
+        "exists": true,
+        "type": 2
+      },
+      "kind": "has_next",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 8,
+      "site": "canal_json_encoder_test.go:252:34",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 9,
+      "site": "canal_json_encoder_test.go:253:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 10,
+      "site": "canal_json_encoder_test.go:254:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "commit_ts": 0,
+        "original_event": {
+          "go_type": "*event.DDLEvent",
+          "pointer": "0xc01245ea80",
+          "value": {
+            "version": 0,
+            "type": 3,
+            "schema_id": 0,
+            "schema_name": "target_db",
+            "table_name": "target_table",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "CREATE TABLE `target_db`.`target_table` (`id` INT PRIMARY KEY, `name` VARCHAR(32))",
+            "start_ts": 0,
+            "finished_ts": 0,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": {
+              "InfluenceType": 2,
+              "TableIDs": null,
+              "SchemaID": 0
+            },
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          }
+        },
+        "query": "CREATE TABLE `target_db`.`target_table` (`id` INT PRIMARY KEY, `name` VARCHAR(32))",
+        "schema": "target_db",
+        "start_ts": 0,
+        "table": "target_table",
+        "table_info": null,
+        "target_schema": "target_db",
+        "target_table": "target_table",
+        "type": 3
+      },
+      "kind": "decoded_ddl",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 11,
+      "site": "canal_json_encoder_test.go:256:21",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "target_db"
+          },
+          {
+            "go_type": "string",
+            "value": "target_db"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 12,
+      "site": "canal_json_encoder_test.go:257:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "target_table"
+          },
+          {
+            "go_type": "string",
+            "value": "target_table"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 13,
+      "site": "canal_json_encoder_test.go:258:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "CREATE TABLE `target_db`.`target_table` (`id` INT PRIMARY KEY, `name` VARCHAR(32))"
+          },
+          {
+            "go_type": "string",
+            "value": "`target_db`.`target_table`"
+          }
+        ],
+        "helper": "Contains",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeRoutedDDLEventUsesTargetNames",
+      "sequence": 14,
+      "site": "canal_json_encoder_test.go:259:10",
+      "test": "TestEncodeRoutedDDLEventUsesTargetNames"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc01ab0ecf0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 1,
+      "site": "canal_json_encoder_test.go:366:19",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 2,
+      "site": "canal_json_encoder_test.go:367:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "encoder_id": "0xc01ab0ecf0",
+        "input": {
+          "commit_ts": 470780061776347137,
+          "original_event": {
+            "go_type": "*event.DDLEvent",
+            "pointer": "0xc01acc1dc0",
+            "value": {
+              "version": 1,
+              "type": 3,
+              "schema_id": 2,
+              "schema_name": "test",
+              "table_name": "person",
+              "extra_schema_name": "",
+              "extra_table_name": "",
+              "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+              "start_ts": 470780061774512130,
+              "finished_ts": 470780061776347137,
+              "seq": 0,
+              "epoch": 0,
+              "blocked_tables": null,
+              "blocked_table_names": null,
+              "need_dropped_tables": null,
+              "need_added_tables": null,
+              "updated_schemas": null,
+              "table_name_change": {
+                "AddName": [
+                  {
+                    "SchemaName": "test",
+                    "TableName": "person"
+                  }
+                ],
+                "DropName": null,
+                "DropDatabaseName": ""
+              },
+              "tidb_only": false,
+              "bdr_mode": "",
+              "err": "",
+              "not_sync": false,
+              "index_ids": null,
+              "NotSync": false
+            }
+          },
+          "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+          "schema": "test",
+          "start_ts": 470780061774512130,
+          "table": "person",
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "person",
+              "L": "person"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 3,
+                "name": {
+                  "O": "tiny",
+                  "L": "tiny"
+                },
+                "offset": 2,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 1,
+                  "Flag": 32,
+                  "Flen": 3,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 4,
+                "name": {
+                  "O": "comment",
+                  "L": "comment"
+                },
+                "offset": 3,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 252,
+                  "Flag": 0,
+                  "Flen": 65535,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "person",
+          "type": 3
+        },
+        "message": {
+          "id": 0,
+          "database": "test",
+          "table": "person",
+          "pkNames": null,
+          "isDdl": true,
+          "type": "CREATE",
+          "es": 1795883414369,
+          "ts": 1795883414371,
+          "sql": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+          "sqlType": null,
+          "mysqlType": null,
+          "data": null,
+          "old": null
+        }
+      },
+      "kind": "ddl_JSON",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 3,
+      "site": "canal_json_encoder_test.go:373:21",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*canal.JSONMessage",
+            "pointer": "0xc01ac79ec0",
+            "value": {
+              "id": 0,
+              "database": "test",
+              "table": "person",
+              "pkNames": null,
+              "isDdl": true,
+              "type": "CREATE",
+              "es": 1795883414369,
+              "ts": 1795883414371,
+              "sql": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+              "sqlType": null,
+              "mysqlType": null,
+              "data": null,
+              "old": null
+            }
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 4,
+      "site": "canal_json_encoder_test.go:374:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 5,
+      "site": "canal_json_encoder_test.go:377:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "int64",
+            "value": 1795883414369
+          },
+          {
+            "go_type": "int64",
+            "value": 1795883414369
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 6,
+      "site": "canal_json_encoder_test.go:378:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 7,
+      "site": "canal_json_encoder_test.go:379:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "test"
+          },
+          {
+            "go_type": "string",
+            "value": "test"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 8,
+      "site": "canal_json_encoder_test.go:380:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "person"
+          },
+          {
+            "go_type": "string",
+            "value": "person"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 9,
+      "site": "canal_json_encoder_test.go:381:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))"
+          },
+          {
+            "go_type": "string",
+            "value": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 10,
+      "site": "canal_json_encoder_test.go:382:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "CREATE"
+          },
+          {
+            "go_type": "string",
+            "value": "CREATE"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 11,
+      "site": "canal_json_encoder_test.go:383:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc01ae745d0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 12,
+      "site": "canal_json_encoder_test.go:386:18",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 13,
+      "site": "canal_json_encoder_test.go:387:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "encoder_id": "0xc01ae745d0",
+        "input": {
+          "commit_ts": 470780061776347137,
+          "original_event": {
+            "go_type": "*event.DDLEvent",
+            "pointer": "0xc01acc1dc0",
+            "value": {
+              "version": 1,
+              "type": 3,
+              "schema_id": 2,
+              "schema_name": "test",
+              "table_name": "person",
+              "extra_schema_name": "",
+              "extra_table_name": "",
+              "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+              "start_ts": 470780061774512130,
+              "finished_ts": 470780061776347137,
+              "seq": 0,
+              "epoch": 0,
+              "blocked_tables": null,
+              "blocked_table_names": null,
+              "need_dropped_tables": null,
+              "need_added_tables": null,
+              "updated_schemas": null,
+              "table_name_change": {
+                "AddName": [
+                  {
+                    "SchemaName": "test",
+                    "TableName": "person"
+                  }
+                ],
+                "DropName": null,
+                "DropDatabaseName": ""
+              },
+              "tidb_only": false,
+              "bdr_mode": "",
+              "err": "",
+              "not_sync": false,
+              "index_ids": null,
+              "NotSync": false
+            }
+          },
+          "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+          "schema": "test",
+          "start_ts": 470780061774512130,
+          "table": "person",
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "person",
+              "L": "person"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 3,
+                "name": {
+                  "O": "tiny",
+                  "L": "tiny"
+                },
+                "offset": 2,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 1,
+                  "Flag": 32,
+                  "Flen": 3,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 4,
+                "name": {
+                  "O": "comment",
+                  "L": "comment"
+                },
+                "offset": 3,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 252,
+                  "Flag": 0,
+                  "Flen": 65535,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "person",
+          "type": 3
+        },
+        "message": {
+          "id": 0,
+          "database": "test",
+          "table": "person",
+          "pkNames": null,
+          "isDdl": true,
+          "type": "CREATE",
+          "es": 1795883414369,
+          "ts": 1795883414372,
+          "sql": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+          "sqlType": null,
+          "mysqlType": null,
+          "data": null,
+          "old": null,
+          "_tidb": {
+            "commitTs": 470780061776347137
+          }
+        }
+      },
+      "kind": "ddl_JSON",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 14,
+      "site": "canal_json_encoder_test.go:390:20",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*canal.canalJSONMessageWithTiDBExtension",
+            "pointer": "0xc01ae7a060",
+            "value": {
+              "id": 0,
+              "database": "test",
+              "table": "person",
+              "pkNames": null,
+              "isDdl": true,
+              "type": "CREATE",
+              "es": 1795883414369,
+              "ts": 1795883414372,
+              "sql": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+              "sqlType": null,
+              "mysqlType": null,
+              "data": null,
+              "old": null,
+              "_tidb": {
+                "commitTs": 470780061776347137
+              }
+            }
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 15,
+      "site": "canal_json_encoder_test.go:391:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 16,
+      "site": "canal_json_encoder_test.go:394:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*canal.tidbExtension",
+            "pointer": "0xc01acfcf80",
+            "value": {
+              "commitTs": 470780061776347137
+            }
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 17,
+      "site": "canal_json_encoder_test.go:396:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint64",
+            "value": 470780061776347137
+          },
+          {
+            "go_type": "uint64",
+            "value": 470780061776347137
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestNewCanalJSONMessageFromDDL",
+      "sequence": 18,
+      "site": "canal_json_encoder_test.go:397:10",
+      "test": "TestNewCanalJSONMessageFromDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc00e1fd110",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 1,
+      "site": "canal_json_encoder_test.go:519:18",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 2,
+      "site": "canal_json_encoder_test.go:520:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*canal.JSONRowEventEncoder",
+            "pointer": "0xc00e1fd110",
+            "value": {}
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 3,
+      "site": "canal_json_encoder_test.go:521:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc00e1fd110",
+        "error": null,
+        "input": {
+          "commit_ts": 470780062527651842,
+          "original_event": {
+            "go_type": "*event.DDLEvent",
+            "pointer": "0xc004812e00",
+            "value": {
+              "version": 1,
+              "type": 3,
+              "schema_id": 2,
+              "schema_name": "test",
+              "table_name": "person",
+              "extra_schema_name": "",
+              "extra_table_name": "",
+              "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+              "start_ts": 470780062525816833,
+              "finished_ts": 470780062527651842,
+              "seq": 0,
+              "epoch": 0,
+              "blocked_tables": null,
+              "blocked_table_names": null,
+              "need_dropped_tables": null,
+              "need_added_tables": null,
+              "updated_schemas": null,
+              "table_name_change": {
+                "AddName": [
+                  {
+                    "SchemaName": "test",
+                    "TableName": "person"
+                  }
+                ],
+                "DropName": null,
+                "DropDatabaseName": ""
+              },
+              "tidb_only": false,
+              "bdr_mode": "",
+              "err": "",
+              "not_sync": false,
+              "index_ids": null,
+              "NotSync": false
+            }
+          },
+          "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+          "schema": "test",
+          "start_ts": 470780062525816833,
+          "table": "person",
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "person",
+              "L": "person"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 3,
+                "name": {
+                  "O": "tiny",
+                  "L": "tiny"
+                },
+                "offset": 2,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 1,
+                  "Flag": 32,
+                  "Flen": 3,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 4,
+                "name": {
+                  "O": "comment",
+                  "L": "comment"
+                },
+                "offset": 3,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 252,
+                  "Flag": 0,
+                  "Flen": 65535,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "person",
+          "type": 3
+        },
+        "message": {
+          "callback_non_nil": false,
+          "key": null,
+          "length": 369,
+          "rows": 0,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJwZXJzb24iLCJwa05hbWVzIjpudWxsLCJpc0RkbCI6dHJ1ZSwidHlwZSI6IkNSRUFURSIsImVzIjoxNzk1ODgzNDE3MjM1LCJ0cyI6MTc5NTg4MzQxNzIzOCwic3FsIjoiY3JlYXRlIHRhYmxlIHRlc3QucGVyc29uKGlkIGludCwgbmFtZSB2YXJjaGFyKDMyKSwgdGlueSB0aW55aW50IHVuc2lnbmVkLCBjb21tZW50IHRleHQsIHByaW1hcnkga2V5KGlkKSkiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsiY29tbWl0VHMiOjQ3MDc4MDA2MjUyNzY1MTg0Mn19"
+        }
+      },
+      "kind": "encode_ddl",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 4,
+      "site": "canal_json_encoder_test.go:526:26",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 5,
+      "site": "canal_json_encoder_test.go:527:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc00491d5c0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true,
+        "upstream_DB_nil": true
+      },
+      "kind": "new_decoder",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 6,
+      "site": "canal_json_encoder_test.go:529:18",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 7,
+      "site": "canal_json_encoder_test.go:530:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc00491d5c0",
+        "key": null,
+        "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJwZXJzb24iLCJwa05hbWVzIjpudWxsLCJpc0RkbCI6dHJ1ZSwidHlwZSI6IkNSRUFURSIsImVzIjoxNzk1ODgzNDE3MjM1LCJ0cyI6MTc5NTg4MzQxNzIzOCwic3FsIjoiY3JlYXRlIHRhYmxlIHRlc3QucGVyc29uKGlkIGludCwgbmFtZSB2YXJjaGFyKDMyKSwgdGlueSB0aW55aW50IHVuc2lnbmVkLCBjb21tZW50IHRleHQsIHByaW1hcnkga2V5KGlkKSkiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsiY29tbWl0VHMiOjQ3MDc4MDA2MjUyNzY1MTg0Mn19"
+      },
+      "kind": "decoder_input",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 8,
+      "site": "canal_json_encoder_test.go:532:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc00491d5c0",
+        "exists": true,
+        "type": 2
+      },
+      "kind": "has_next",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 9,
+      "site": "canal_json_encoder_test.go:534:34",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 10,
+      "site": "canal_json_encoder_test.go:535:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 11,
+      "site": "canal_json_encoder_test.go:536:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "commit_ts": 470780062527651842,
+        "original_event": {
+          "go_type": "*event.DDLEvent",
+          "pointer": "0xc004812fc0",
+          "value": {
+            "version": 0,
+            "type": 3,
+            "schema_id": 0,
+            "schema_name": "test",
+            "table_name": "person",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+            "start_ts": 0,
+            "finished_ts": 470780062527651842,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": {
+              "InfluenceType": 2,
+              "TableIDs": null,
+              "SchemaID": 0
+            },
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          }
+        },
+        "query": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))",
+        "schema": "test",
+        "start_ts": 0,
+        "table": "person",
+        "table_info": null,
+        "target_schema": "test",
+        "target_table": "person",
+        "type": 3
+      },
+      "kind": "decoded_ddl",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 12,
+      "site": "canal_json_encoder_test.go:538:24",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 13,
+      "site": "canal_json_encoder_test.go:539:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))"
+          },
+          {
+            "go_type": "string",
+            "value": "create table test.person(id int, name varchar(32), tiny tinyint unsigned, comment text, primary key(id))"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 14,
+      "site": "canal_json_encoder_test.go:540:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint64",
+            "value": 470780062527651842
+          },
+          {
+            "go_type": "uint64",
+            "value": 470780062527651842
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 15,
+      "site": "canal_json_encoder_test.go:541:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "test"
+          },
+          {
+            "go_type": "string",
+            "value": "test"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 16,
+      "site": "canal_json_encoder_test.go:542:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "person"
+          },
+          {
+            "go_type": "string",
+            "value": "person"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestDDLEventWithExtension",
+      "sequence": 17,
+      "site": "canal_json_encoder_test.go:543:10",
+      "test": "TestDDLEventWithExtension"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc087797620",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestCreateTableDDL",
+      "sequence": 1,
+      "site": "canal_json_test.go:1292:19",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 2,
+      "site": "canal_json_test.go:1293:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc087797620",
+        "error": null,
+        "input": {
+          "commit_ts": 470780066841231360,
+          "original_event": {
+            "go_type": "*event.DDLEvent",
+            "pointer": "0xc06e42c000",
+            "value": {
+              "version": 1,
+              "type": 3,
+              "schema_id": 2,
+              "schema_name": "test",
+              "table_name": "t",
+              "extra_schema_name": "",
+              "extra_table_name": "",
+              "query": "create table test.t(a tinyint primary key, b int)",
+              "start_ts": 470780066839658497,
+              "finished_ts": 470780066841231360,
+              "seq": 0,
+              "epoch": 0,
+              "blocked_tables": null,
+              "blocked_table_names": null,
+              "need_dropped_tables": null,
+              "need_added_tables": null,
+              "updated_schemas": null,
+              "table_name_change": {
+                "AddName": [
+                  {
+                    "SchemaName": "test",
+                    "TableName": "t"
+                  }
+                ],
+                "DropName": null,
+                "DropDatabaseName": ""
+              },
+              "tidb_only": false,
+              "bdr_mode": "",
+              "err": "",
+              "not_sync": false,
+              "index_ids": null,
+              "NotSync": false
+            }
+          },
+          "query": "create table test.t(a tinyint primary key, b int)",
+          "schema": "test",
+          "start_ts": 470780066839658497,
+          "table": "t",
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 1,
+                  "Flag": 4099,
+                  "Flen": 4,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "b",
+                  "L": "b"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 0,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "t",
+          "type": 3
+        },
+        "message": {
+          "callback_non_nil": false,
+          "key": null,
+          "length": 269,
+          "rows": 0,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJ0IiwicGtOYW1lcyI6bnVsbCwiaXNEZGwiOnRydWUsInR5cGUiOiJDUkVBVEUiLCJlcyI6MTc5NTg4MzQzMzY5MCwidHMiOjE3OTU4ODM0MzM2OTIsInNxbCI6ImNyZWF0ZSB0YWJsZSB0ZXN0LnQoYSB0aW55aW50IHByaW1hcnkga2V5LCBiIGludCkiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbH0="
+        }
+      },
+      "kind": "encode_ddl",
+      "root": "TestCreateTableDDL",
+      "sequence": 3,
+      "site": "canal_json_test.go:1295:27",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 4,
+      "site": "canal_json_test.go:1296:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc06e410960",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true,
+        "upstream_DB_nil": true
+      },
+      "kind": "new_decoder",
+      "root": "TestCreateTableDDL",
+      "sequence": 5,
+      "site": "canal_json_test.go:1298:19",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 6,
+      "site": "canal_json_test.go:1299:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc06e410960",
+        "key": null,
+        "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJ0IiwicGtOYW1lcyI6bnVsbCwiaXNEZGwiOnRydWUsInR5cGUiOiJDUkVBVEUiLCJlcyI6MTc5NTg4MzQzMzY5MCwidHMiOjE3OTU4ODM0MzM2OTIsInNxbCI6ImNyZWF0ZSB0YWJsZSB0ZXN0LnQoYSB0aW55aW50IHByaW1hcnkga2V5LCBiIGludCkiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbH0="
+      },
+      "kind": "decoder_input",
+      "root": "TestCreateTableDDL",
+      "sequence": 7,
+      "site": "canal_json_test.go:1301:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc06e410960",
+        "exists": true,
+        "type": 2
+      },
+      "kind": "has_next",
+      "root": "TestCreateTableDDL",
+      "sequence": 8,
+      "site": "canal_json_test.go:1303:35",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 9,
+      "site": "canal_json_test.go:1304:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 10,
+      "site": "canal_json_test.go:1305:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "commit_ts": 0,
+        "original_event": {
+          "go_type": "*event.DDLEvent",
+          "pointer": "0xc06e42c1c0",
+          "value": {
+            "version": 0,
+            "type": 3,
+            "schema_id": 0,
+            "schema_name": "test",
+            "table_name": "t",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "create table test.t(a tinyint primary key, b int)",
+            "start_ts": 0,
+            "finished_ts": 0,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": {
+              "InfluenceType": 2,
+              "TableIDs": null,
+              "SchemaID": 0
+            },
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          }
+        },
+        "query": "create table test.t(a tinyint primary key, b int)",
+        "schema": "test",
+        "start_ts": 0,
+        "table": "t",
+        "table_info": null,
+        "target_schema": "test",
+        "target_table": "t",
+        "type": 3
+      },
+      "kind": "decoded_ddl",
+      "root": "TestCreateTableDDL",
+      "sequence": 11,
+      "site": "canal_json_test.go:1307:23",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "create table test.t(a tinyint primary key, b int)"
+          },
+          {
+            "go_type": "string",
+            "value": "create table test.t(a tinyint primary key, b int)"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 12,
+      "site": "canal_json_test.go:1308:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint8",
+            "value": 3
+          },
+          {
+            "go_type": "uint8",
+            "value": 3
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 13,
+      "site": "canal_json_test.go:1309:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "event.InfluenceType",
+            "value": 2
+          },
+          {
+            "go_type": "event.InfluenceType",
+            "value": 2
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 14,
+      "site": "canal_json_test.go:1310:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "test"
+          },
+          {
+            "go_type": "string",
+            "value": "test"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 15,
+      "site": "canal_json_test.go:1311:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "t"
+          },
+          {
+            "go_type": "string",
+            "value": "t"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 16,
+      "site": "canal_json_test.go:1312:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc0878ee1e0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestCreateTableDDL",
+      "sequence": 17,
+      "site": "canal_json_test.go:1292:19",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 18,
+      "site": "canal_json_test.go:1293:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc0878ee1e0",
+        "error": null,
+        "input": {
+          "commit_ts": 470780066841231360,
+          "original_event": {
+            "go_type": "*event.DDLEvent",
+            "pointer": "0xc06e42c000",
+            "value": {
+              "version": 1,
+              "type": 3,
+              "schema_id": 2,
+              "schema_name": "test",
+              "table_name": "t",
+              "extra_schema_name": "",
+              "extra_table_name": "",
+              "query": "create table test.t(a tinyint primary key, b int)",
+              "start_ts": 470780066839658497,
+              "finished_ts": 470780066841231360,
+              "seq": 0,
+              "epoch": 0,
+              "blocked_tables": null,
+              "blocked_table_names": null,
+              "need_dropped_tables": null,
+              "need_added_tables": null,
+              "updated_schemas": null,
+              "table_name_change": {
+                "AddName": [
+                  {
+                    "SchemaName": "test",
+                    "TableName": "t"
+                  }
+                ],
+                "DropName": null,
+                "DropDatabaseName": ""
+              },
+              "tidb_only": false,
+              "bdr_mode": "",
+              "err": "",
+              "not_sync": false,
+              "index_ids": null,
+              "NotSync": false
+            }
+          },
+          "query": "create table test.t(a tinyint primary key, b int)",
+          "schema": "test",
+          "start_ts": 470780066839658497,
+          "table": "t",
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 1,
+                  "Flag": 4099,
+                  "Flen": 4,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "b",
+                  "L": "b"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 0,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "t",
+          "type": 3
+        },
+        "message": {
+          "callback_non_nil": false,
+          "key": null,
+          "length": 309,
+          "rows": 0,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJ0IiwicGtOYW1lcyI6bnVsbCwiaXNEZGwiOnRydWUsInR5cGUiOiJDUkVBVEUiLCJlcyI6MTc5NTg4MzQzMzY5MCwidHMiOjE3OTU4ODM0MzM2OTIsInNxbCI6ImNyZWF0ZSB0YWJsZSB0ZXN0LnQoYSB0aW55aW50IHByaW1hcnkga2V5LCBiIGludCkiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsiY29tbWl0VHMiOjQ3MDc4MDA2Njg0MTIzMTM2MH19"
+        }
+      },
+      "kind": "encode_ddl",
+      "root": "TestCreateTableDDL",
+      "sequence": 19,
+      "site": "canal_json_test.go:1295:27",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 20,
+      "site": "canal_json_test.go:1296:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc06e410fc0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true,
+        "upstream_DB_nil": true
+      },
+      "kind": "new_decoder",
+      "root": "TestCreateTableDDL",
+      "sequence": 21,
+      "site": "canal_json_test.go:1298:19",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 22,
+      "site": "canal_json_test.go:1299:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc06e410fc0",
+        "key": null,
+        "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJ0IiwicGtOYW1lcyI6bnVsbCwiaXNEZGwiOnRydWUsInR5cGUiOiJDUkVBVEUiLCJlcyI6MTc5NTg4MzQzMzY5MCwidHMiOjE3OTU4ODM0MzM2OTIsInNxbCI6ImNyZWF0ZSB0YWJsZSB0ZXN0LnQoYSB0aW55aW50IHByaW1hcnkga2V5LCBiIGludCkiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsiY29tbWl0VHMiOjQ3MDc4MDA2Njg0MTIzMTM2MH19"
+      },
+      "kind": "decoder_input",
+      "root": "TestCreateTableDDL",
+      "sequence": 23,
+      "site": "canal_json_test.go:1301:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc06e410fc0",
+        "exists": true,
+        "type": 2
+      },
+      "kind": "has_next",
+      "root": "TestCreateTableDDL",
+      "sequence": 24,
+      "site": "canal_json_test.go:1303:35",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 25,
+      "site": "canal_json_test.go:1304:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 2
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 26,
+      "site": "canal_json_test.go:1305:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "commit_ts": 470780066841231360,
+        "original_event": {
+          "go_type": "*event.DDLEvent",
+          "pointer": "0xc06e42c380",
+          "value": {
+            "version": 0,
+            "type": 3,
+            "schema_id": 0,
+            "schema_name": "test",
+            "table_name": "t",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "create table test.t(a tinyint primary key, b int)",
+            "start_ts": 0,
+            "finished_ts": 470780066841231360,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": {
+              "InfluenceType": 2,
+              "TableIDs": null,
+              "SchemaID": 0
+            },
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          }
+        },
+        "query": "create table test.t(a tinyint primary key, b int)",
+        "schema": "test",
+        "start_ts": 0,
+        "table": "t",
+        "table_info": null,
+        "target_schema": "test",
+        "target_table": "t",
+        "type": 3
+      },
+      "kind": "decoded_ddl",
+      "root": "TestCreateTableDDL",
+      "sequence": 27,
+      "site": "canal_json_test.go:1307:23",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "create table test.t(a tinyint primary key, b int)"
+          },
+          {
+            "go_type": "string",
+            "value": "create table test.t(a tinyint primary key, b int)"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 28,
+      "site": "canal_json_test.go:1308:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint8",
+            "value": 3
+          },
+          {
+            "go_type": "uint8",
+            "value": 3
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 29,
+      "site": "canal_json_test.go:1309:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "event.InfluenceType",
+            "value": 2
+          },
+          {
+            "go_type": "event.InfluenceType",
+            "value": 2
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 30,
+      "site": "canal_json_test.go:1310:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "test"
+          },
+          {
+            "go_type": "string",
+            "value": "test"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 31,
+      "site": "canal_json_test.go:1311:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "t"
+          },
+          {
+            "go_type": "string",
+            "value": "t"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 32,
+      "site": "canal_json_test.go:1312:11",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint64",
+            "value": 470780066841231360
+          },
+          {
+            "go_type": "uint64",
+            "value": 470780066841231360
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCreateTableDDL",
+      "sequence": 33,
+      "site": "canal_json_test.go:1314:12",
+      "test": "TestCreateTableDDL"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc087ad08a0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestCheckpointTs",
+      "sequence": 1,
+      "site": "canal_json_test.go:1323:18",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 2,
+      "site": "canal_json_test.go:1324:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "commit_ts": 179394,
+        "encoder_id": "0xc087ad08a0",
+        "error": null,
+        "message": null
+      },
+      "kind": "encode_checkpoint",
+      "root": "TestCheckpointTs",
+      "sequence": 3,
+      "site": "canal_json_test.go:1327:26",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 4,
+      "site": "canal_json_test.go:1328:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*common.Message",
+            "pointer": "0x0",
+            "value": null
+          }
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 5,
+      "site": "canal_json_test.go:1329:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc087ad0b40",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestCheckpointTs",
+      "sequence": 6,
+      "site": "canal_json_test.go:1333:17",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 7,
+      "site": "canal_json_test.go:1334:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "commit_ts": 179394,
+        "encoder_id": "0xc087ad0b40",
+        "error": null,
+        "message": {
+          "callback_non_nil": false,
+          "key": null,
+          "length": 243,
+          "rows": 0,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiIiLCJ0YWJsZSI6IiIsInBrTmFtZXMiOm51bGwsImlzRGRsIjpmYWxzZSwidHlwZSI6IlRJREJfV0FURVJNQVJLIiwiZXMiOjAsInRzIjoxNzk1ODgzNDMzNjk1LCJzcWwiOiIiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsid2F0ZXJtYXJrVHMiOjE3OTM5NH19"
+        }
+      },
+      "kind": "encode_checkpoint",
+      "root": "TestCheckpointTs",
+      "sequence": 8,
+      "site": "canal_json_test.go:1335:25",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 9,
+      "site": "canal_json_test.go:1336:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc06e2c6ea0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true,
+        "upstream_DB_nil": true
+      },
+      "kind": "new_decoder",
+      "root": "TestCheckpointTs",
+      "sequence": 10,
+      "site": "canal_json_test.go:1338:18",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 11,
+      "site": "canal_json_test.go:1339:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc06e2c6ea0",
+        "key": null,
+        "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiIiLCJ0YWJsZSI6IiIsInBrTmFtZXMiOm51bGwsImlzRGRsIjpmYWxzZSwidHlwZSI6IlRJREJfV0FURVJNQVJLIiwiZXMiOjAsInRzIjoxNzk1ODgzNDMzNjk1LCJzcWwiOiIiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsid2F0ZXJtYXJrVHMiOjE3OTM5NH19"
+      },
+      "kind": "decoder_input",
+      "root": "TestCheckpointTs",
+      "sequence": 12,
+      "site": "canal_json_test.go:1341:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc06e2c6ea0",
+        "exists": true,
+        "type": 3
+      },
+      "kind": "has_next",
+      "root": "TestCheckpointTs",
+      "sequence": 13,
+      "site": "canal_json_test.go:1343:34",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 14,
+      "site": "canal_json_test.go:1344:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 3
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 3
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 15,
+      "site": "canal_json_test.go:1345:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "commit_ts": 179394
+      },
+      "kind": "decoded_checkpoint",
+      "root": "TestCheckpointTs",
+      "sequence": 16,
+      "site": "canal_json_test.go:1347:22",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint64",
+            "value": 179394
+          },
+          {
+            "go_type": "uint64",
+            "value": 179394
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointTs",
+      "sequence": 17,
+      "site": "canal_json_test.go:1348:10",
+      "test": "TestCheckpointTs"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc0a90caea0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 1,
+      "site": "canal_json_encoder_test.go:442:19",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 2,
+      "site": "canal_json_encoder_test.go:443:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "commit_ts": 2333,
+        "encoder_id": "0xc0a90caea0",
+        "error": null,
+        "message": null
+      },
+      "kind": "encode_checkpoint",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 3,
+      "site": "canal_json_encoder_test.go:445:23",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 4,
+      "site": "canal_json_encoder_test.go:446:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*common.Message",
+            "pointer": "0x0",
+            "value": null
+          }
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 5,
+      "site": "canal_json_encoder_test.go:449:12",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc0a90cb140",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 6,
+      "site": "canal_json_encoder_test.go:442:19",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 7,
+      "site": "canal_json_encoder_test.go:443:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "commit_ts": 2333,
+        "encoder_id": "0xc0a90cb140",
+        "error": null,
+        "message": {
+          "callback_non_nil": false,
+          "key": null,
+          "length": 241,
+          "rows": 0,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiIiLCJ0YWJsZSI6IiIsInBrTmFtZXMiOm51bGwsImlzRGRsIjpmYWxzZSwidHlwZSI6IlRJREJfV0FURVJNQVJLIiwiZXMiOjAsInRzIjoxNzk1ODgzNDM1ODY2LCJzcWwiOiIiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsid2F0ZXJtYXJrVHMiOjIzMzN9fQ=="
+        }
+      },
+      "kind": "encode_checkpoint",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 8,
+      "site": "canal_json_encoder_test.go:445:23",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 9,
+      "site": "canal_json_encoder_test.go:446:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*common.Message",
+            "json_error": "json: unsupported type: func()",
+            "text": "&{[] [123 34 105 100 34 58 48 44 34 100 97 116 97 98 97 115 101 34 58 34 34 44 34 116 97 98 108 101 34 58 34 34 44 34 112 107 78 97 109 101 115 34 58 110 117 108 108 44 34 105 115 68 100 108 34 58 102 97 108 115 101 44 34 116 121 112 101 34 58 34 84 73 68 66 95 87 65 84 69 82 77 65 82 75 34 44 34 101 115 34 58 48 44 34 116 115 34 58 49 55 57 53 56 56 51 52 51 53 56 54 54 44 34 115 113 108 34 58 34 34 44 34 115 113 108 84 121 112 101 34 58 110 117 108 108 44 34 109 121 115 113 108 84 121 112 101 34 58 110 117 108 108 44 34 100 97 116 97 34 58 110 117 108 108 44 34 111 108 100 34 58 110 117 108 108 44 34 95 116 105 100 98 34 58 123 34 119 97 116 101 114 109 97 114 107 84 115 34 58 50 51 51 51 125 125] 0 <nil> <nil> <nil>}"
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 10,
+      "site": "canal_json_encoder_test.go:453:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc0a909cba0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true,
+        "upstream_DB_nil": true
+      },
+      "kind": "new_decoder",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 11,
+      "site": "canal_json_encoder_test.go:456:19",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 12,
+      "site": "canal_json_encoder_test.go:457:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc0a909cba0",
+        "key": null,
+        "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiIiLCJ0YWJsZSI6IiIsInBrTmFtZXMiOm51bGwsImlzRGRsIjpmYWxzZSwidHlwZSI6IlRJREJfV0FURVJNQVJLIiwiZXMiOjAsInRzIjoxNzk1ODgzNDM1ODY2LCJzcWwiOiIiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsid2F0ZXJtYXJrVHMiOjIzMzN9fQ=="
+      },
+      "kind": "decoder_input",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 13,
+      "site": "canal_json_encoder_test.go:459:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc0a909cba0",
+        "exists": true,
+        "type": 3
+      },
+      "kind": "has_next",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 14,
+      "site": "canal_json_encoder_test.go:461:26",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": true
+          }
+        ],
+        "helper": "True",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 15,
+      "site": "canal_json_encoder_test.go:463:12",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 3
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 3
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 16,
+      "site": "canal_json_encoder_test.go:464:12",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "commit_ts": 2333
+      },
+      "kind": "decoded_checkpoint",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 17,
+      "site": "canal_json_encoder_test.go:465:24",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint64",
+            "value": 2333
+          },
+          {
+            "go_type": "uint64",
+            "value": 2333
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 18,
+      "site": "canal_json_encoder_test.go:466:12",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "decoder_id": "0xc0a909cba0",
+        "exists": false,
+        "type": 0
+      },
+      "kind": "has_next",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 19,
+      "site": "canal_json_encoder_test.go:472:25",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": false
+          }
+        ],
+        "helper": "False",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 20,
+      "site": "canal_json_encoder_test.go:473:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "common.MessageType",
+            "value": 0
+          },
+          {
+            "go_type": "common.MessageType",
+            "value": 0
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestEncodeCheckpointEvent",
+      "sequence": 21,
+      "site": "canal_json_encoder_test.go:474:11",
+      "test": "TestEncodeCheckpointEvent"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": true,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "error": null,
+        "object_id": "0xc0a90da3f0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_row_encoder",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 1,
+      "site": "canal_json_encoder_test.go:484:18",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 2,
+      "site": "canal_json_encoder_test.go:485:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "commit_ts": 1024,
+        "encoder_id": "0xc0a90da3f0",
+        "error": null,
+        "message": {
+          "callback_non_nil": false,
+          "key": null,
+          "length": 241,
+          "rows": 0,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiIiLCJ0YWJsZSI6IiIsInBrTmFtZXMiOm51bGwsImlzRGRsIjpmYWxzZSwidHlwZSI6IlRJREJfV0FURVJNQVJLIiwiZXMiOjAsInRzIjoxNzk1ODgzNDM1ODY3LCJzcWwiOiIiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsid2F0ZXJtYXJrVHMiOjEwMjR9fQ=="
+        }
+      },
+      "kind": "encode_checkpoint",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 3,
+      "site": "canal_json_encoder_test.go:488:22",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 4,
+      "site": "canal_json_encoder_test.go:489:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*common.Message",
+            "json_error": "json: unsupported type: func()",
+            "text": "&{[] [123 34 105 100 34 58 48 44 34 100 97 116 97 98 97 115 101 34 58 34 34 44 34 116 97 98 108 101 34 58 34 34 44 34 112 107 78 97 109 101 115 34 58 110 117 108 108 44 34 105 115 68 100 108 34 58 102 97 108 115 101 44 34 116 121 112 101 34 58 34 84 73 68 66 95 87 65 84 69 82 77 65 82 75 34 44 34 101 115 34 58 48 44 34 116 115 34 58 49 55 57 53 56 56 51 52 51 53 56 54 55 44 34 115 113 108 34 58 34 34 44 34 115 113 108 84 121 112 101 34 58 110 117 108 108 44 34 109 121 115 113 108 84 121 112 101 34 58 110 117 108 108 44 34 100 97 116 97 34 58 110 117 108 108 44 34 111 108 100 34 58 110 117 108 108 44 34 95 116 105 100 98 34 58 123 34 119 97 116 101 114 109 97 114 107 84 115 34 58 49 48 50 52 125 125] 0 <nil> <nil> <nil>}"
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 5,
+      "site": "canal_json_encoder_test.go:490:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 6,
+      "site": "canal_json_encoder_test.go:498:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "uint64",
+            "value": 1024
+          },
+          {
+            "go_type": "uint64",
+            "value": 1024
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 7,
+      "site": "canal_json_encoder_test.go:499:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "TIDB_WATERMARK"
+          },
+          {
+            "go_type": "string",
+            "value": "TIDB_WATERMARK"
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 8,
+      "site": "canal_json_encoder_test.go:500:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": ""
+          },
+          {
+            "go_type": "string",
+            "value": ""
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 9,
+      "site": "canal_json_encoder_test.go:501:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": ""
+          },
+          {
+            "go_type": "string",
+            "value": ""
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 10,
+      "site": "canal_json_encoder_test.go:502:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": ""
+          },
+          {
+            "go_type": "string",
+            "value": ""
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 11,
+      "site": "canal_json_encoder_test.go:503:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "bool",
+            "value": false
+          }
+        ],
+        "helper": "False",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 12,
+      "site": "canal_json_encoder_test.go:504:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "int",
+            "value": 0
+          },
+          {
+            "go_type": "int64",
+            "value": 0
+          }
+        ],
+        "helper": "EqualValues",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 13,
+      "site": "canal_json_encoder_test.go:505:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "[]map[string]interface {}",
+            "value": null
+          }
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 14,
+      "site": "canal_json_encoder_test.go:506:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "[]map[string]interface {}",
+            "value": null
+          }
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 15,
+      "site": "canal_json_encoder_test.go:507:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "map[string]int32",
+            "value": null
+          }
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 16,
+      "site": "canal_json_encoder_test.go:508:10",
+      "test": "TestCheckpointEventValueMarshal"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "map[string]string",
+            "value": null
+          }
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCheckpointEventValueMarshal",
+      "sequence": 17,
+      "site": "canal_json_encoder_test.go:509:10",
+      "test": "TestCheckpointEventValueMarshal"
+    }
+  ]
+}

@@ -1,0 +1,689 @@
+[
+  {
+    "term": "sleep(1)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"1ms\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"1us\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"1ns\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(0)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(-1)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"-1s\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"0\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"+0.5ms\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"1us1ns\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"bad\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(bad)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(bad)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(bad)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(bad)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(bad)"
+      }
+    ]
+  },
+  {
+    "term": "sleep(true)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(true)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(true)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(true)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(true)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(true)"
+      }
+    ]
+  },
+  {
+    "term": "sleep(false)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(false)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(false)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(false)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(false)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep(false)"
+      }
+    ]
+  },
+  {
+    "term": "sleep",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      }
+    ]
+  },
+  {
+    "term": "sleep()",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      },
+      {
+        "active": false,
+        "error": "failpoint: ignoring sleep({})"
+      }
+    ]
+  },
+  {
+    "term": "0*sleep(1)->return(7)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": 7
+      },
+      {
+        "active": true,
+        "value": 7
+      },
+      {
+        "active": true,
+        "value": 7
+      },
+      {
+        "active": true,
+        "value": 7
+      },
+      {
+        "active": true,
+        "value": 7
+      }
+    ]
+  },
+  {
+    "term": "2*sleep(1)->return(9)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      }
+    ]
+  },
+  {
+    "term": "1*off->sleep(1)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "0%sleep(1)->return(3)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": 3
+      },
+      {
+        "active": true,
+        "value": 3
+      },
+      {
+        "active": true,
+        "value": 3
+      },
+      {
+        "active": true,
+        "value": 3
+      },
+      {
+        "active": true,
+        "value": 3
+      }
+    ]
+  },
+  {
+    "term": "100%sleep(1)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(1.5)",
+    "enabled": false,
+    "error": "error on physical-tables: failpoint: failed to parse \"sleep(1.5)\" past \"5)\", expected \"->\""
+  },
+  {
+    "term": "sleep(nil)",
+    "enabled": false,
+    "panicked": true,
+    "error": "panic: runtime error: slice bounds out of range [:7] with length 5"
+  },
+  {
+    "term": "0*sleep(9223372036854775807)->return(9)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      }
+    ]
+  },
+  {
+    "term": "sleep(-9223372036854775808)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "sleep(9223372036854775807)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "0*sleep(\"2562047h47m16.854775807s\")->return(9)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"2562047h47m16.854775808s\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(2562047h47m16.854775808s)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(2562047h47m16.854775808s)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(2562047h47m16.854775808s)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(2562047h47m16.854775808s)"
+      },
+      {
+        "active": false,
+        "error": "failpoint: could not parse sleep(2562047h47m16.854775808s)"
+      }
+    ]
+  },
+  {
+    "term": "sleep(\"-2562047h47m16.854775808s\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  }
+]

@@ -1,0 +1,461 @@
+[
+  {
+    "name": "original_start_greater",
+    "enabled": true,
+    "ids": [
+      1,
+      2,
+      3
+    ],
+    "starts": [
+      150,
+      150,
+      300
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": false,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": 2,
+        "ddl_ts": 200,
+        "finished": true,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": 3,
+        "ddl_ts": 250,
+        "finished": false,
+        "is_syncpoint": false
+      }
+    ],
+    "remove": false,
+    "fault": "none",
+    "native_test": "TestGetTableRecoveryInfo_StartTsGreaterThanDDLTs",
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', 3), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', 3), ('default', 'test/test', -1))"
+    ],
+    "recovery": [
+      {
+        "ts": 150,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 200,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 300,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "original_remove",
+    "enabled": true,
+    "ids": [
+      1,
+      2,
+      3
+    ],
+    "starts": [
+      100,
+      200,
+      300
+    ],
+    "rows": [],
+    "remove": true,
+    "fault": "none",
+    "native_test": "TestGetTableRecoveryInfo_RemoveDDLTs",
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "COMMIT"
+    ],
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 200,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 300,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "equal_unfinished_keeps_skip_dml",
+    "enabled": true,
+    "ids": [
+      1
+    ],
+    "starts": [
+      99
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": false,
+        "is_syncpoint": false
+      }
+    ],
+    "remove": false,
+    "fault": "none",
+    "native_test": null,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ],
+    "recovery": [
+      {
+        "ts": 99,
+        "skip_syncpoint": false,
+        "skip_dml": true
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "equal_syncpoint_and_newer_input",
+    "enabled": true,
+    "ids": [
+      1,
+      2
+    ],
+    "starts": [
+      200,
+      201
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": 2,
+        "ddl_ts": 150,
+        "finished": true,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": -1,
+        "ddl_ts": 200,
+        "finished": true,
+        "is_syncpoint": true
+      }
+    ],
+    "remove": false,
+    "fault": "none",
+    "native_test": null,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))"
+    ],
+    "recovery": [
+      {
+        "ts": 200,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      },
+      {
+        "ts": 201,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "duplicate_ids_have_independent_inputs",
+    "enabled": true,
+    "ids": [
+      2,
+      1,
+      2
+    ],
+    "starts": [
+      9,
+      120,
+      200
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 101,
+        "finished": false,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": 2,
+        "ddl_ts": 201,
+        "finished": false,
+        "is_syncpoint": false
+      }
+    ],
+    "remove": false,
+    "fault": "none",
+    "native_test": null,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 2), ('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 2), ('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))"
+    ],
+    "recovery": [
+      {
+        "ts": 200,
+        "skip_syncpoint": false,
+        "skip_dml": true
+      },
+      {
+        "ts": 120,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 200,
+        "skip_syncpoint": false,
+        "skip_dml": true
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "missing_table_uses_inputs",
+    "enabled": true,
+    "ids": [
+      1,
+      2
+    ],
+    "starts": [
+      10,
+      20
+    ],
+    "rows": [],
+    "remove": false,
+    "fault": "missing_table",
+    "native_test": null,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))"
+    ],
+    "recovery": [
+      {
+        "ts": 10,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 20,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "read_error_is_reported",
+    "enabled": true,
+    "ids": [
+      1
+    ],
+    "starts": [
+      10
+    ],
+    "rows": [],
+    "remove": false,
+    "fault": "metadata_present",
+    "native_test": null,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'"
+    ],
+    "recovery": [],
+    "error": true,
+    "normal": false
+  },
+  {
+    "name": "remove_error_is_reported",
+    "enabled": true,
+    "ids": [
+      1
+    ],
+    "starts": [
+      10
+    ],
+    "rows": [],
+    "remove": true,
+    "fault": "metadata_present",
+    "native_test": null,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'"
+    ],
+    "recovery": [],
+    "error": true,
+    "normal": false
+  },
+  {
+    "name": "remove_missing_table_uses_inputs",
+    "enabled": true,
+    "ids": [
+      1,
+      2
+    ],
+    "starts": [
+      10,
+      20
+    ],
+    "rows": [],
+    "remove": true,
+    "fault": "missing_table",
+    "native_test": null,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK"
+    ],
+    "recovery": [
+      {
+        "ts": 10,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 20,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "disabled_remove_still_cleans",
+    "enabled": false,
+    "ids": [
+      1,
+      2,
+      3
+    ],
+    "starts": [
+      100,
+      200,
+      300
+    ],
+    "rows": [],
+    "remove": true,
+    "fault": "none",
+    "native_test": null,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "COMMIT"
+    ],
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 200,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 300,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "disabled_read_keeps_native_recovery",
+    "enabled": false,
+    "ids": [
+      1
+    ],
+    "starts": [
+      99
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": false,
+        "is_syncpoint": false
+      }
+    ],
+    "remove": false,
+    "fault": "none",
+    "native_test": null,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ],
+    "recovery": [
+      {
+        "ts": 99,
+        "skip_syncpoint": false,
+        "skip_dml": true
+      }
+    ],
+    "error": false,
+    "normal": true
+  },
+  {
+    "name": "disabled_read_reports_error",
+    "enabled": false,
+    "ids": [
+      1
+    ],
+    "starts": [
+      10
+    ],
+    "rows": [],
+    "remove": false,
+    "fault": "metadata_present",
+    "native_test": null,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'"
+    ],
+    "recovery": [],
+    "error": true,
+    "normal": false
+  }
+]

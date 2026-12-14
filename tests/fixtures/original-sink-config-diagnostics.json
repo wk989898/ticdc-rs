@@ -1,0 +1,1733 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestValidateAndAdjustCSVConfig",
+    "TestLargeMessageHandle4Compression",
+    "TestLargeMessageHandle4NotSupportedProtocol",
+    "TestLargeMessageHandleRejectsUnknownOption",
+    "TestHandleKeyOnly4CanalJSON",
+    "TestClaimCheck4CanalJSON",
+    "TestHandleKeyOnly4OpenProtocol",
+    "TestClaimCheck4OpenProtocol",
+    "TestHandleKeyOnly4SimpleProtocol",
+    "TestClaimCheck4SimpleProtocol"
+  ],
+  "observations": [
+    {
+      "error": "[CDC:ErrInvalidReplicaConfig]large message handle compression is not supported, got zstd",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "zstd",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": true,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "zstd",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "zstd",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 1,
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "lz4",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "lz4",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "lz4",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 2,
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "snappy",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "snappy",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "snappy",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 3,
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 4,
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=false"
+      },
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 1,
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "disabled": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "kind": "disabled",
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 2,
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "handle-key-only"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=false"
+      },
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 3,
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "handle-key-only"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=true"
+      },
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 4,
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "simple",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=simple&enable-tidb-extension=false"
+      },
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 1,
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "disabled": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "kind": "disabled",
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 2,
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "simple",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=simple&enable-tidb-extension=false"
+      },
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 3,
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "simple",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=simple&enable-tidb-extension=true"
+      },
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 4,
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "simple",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": true,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=simple&enable-tidb-extension=true"
+      },
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 5,
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "simple",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=simple&enable-tidb-extension=false"
+      },
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 1,
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "disabled": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "kind": "disabled",
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 2,
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "protocol": "simple",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "handle-key-only"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=simple&enable-tidb-extension=false"
+      },
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 3,
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "protocol": "simple",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "handle-key-only"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=simple&enable-tidb-extension=true"
+      },
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 4,
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=false"
+      },
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 1,
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "disabled": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "kind": "disabled",
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 2,
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=false"
+      },
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 3,
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=true"
+      },
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 4,
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to claim-check, raw value is not supported for the open protocol",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": true,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": true,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=true"
+      },
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 5,
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 1,
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "disabled": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "kind": "disabled",
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 2,
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to handle-key-only, protocol is canal-json, but enable-tidb-extension is false",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "invalid_replica_config": true,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "handle-key-only"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 3,
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "handle-key-only"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=true"
+      },
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 4,
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "error": "",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 1,
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "disabled": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "kind": "disabled",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 2,
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to claim-check, protocol is canal-json, but enable-tidb-extension is false",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": true,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 3,
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=true"
+      },
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 4,
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to claim-check, protocol is canal-json, but enable-tidb-extension is false",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": true,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": true,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=false"
+      },
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 5,
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": true,
+        "claim_check_storage_uri": "file:///tmp/claim-check",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "claim-check"
+      },
+      "protocol": "canal-json",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": true,
+                "claim_check_storage_uri": "file:///tmp/claim-check",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "claim-check"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal-json&enable-tidb-extension=true"
+      },
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 6,
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "disabled": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "unknown"
+      },
+      "kind": "disabled",
+      "root": "TestLargeMessageHandleRejectsUnknownOption",
+      "sequence": 1,
+      "test": "TestLargeMessageHandleRejectsUnknownOption"
+    },
+    {
+      "error": "[CDC:ErrInvalidReplicaConfig]unknown large-message-handle-option unknown",
+      "extension": false,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "unknown"
+      },
+      "invalid_replica_config": true,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "unknown"
+      },
+      "protocol": "open-protocol",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "unknown"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=open-protocol&enable-tidb-extension=false"
+      },
+      "root": "TestLargeMessageHandleRejectsUnknownOption",
+      "sequence": 2,
+      "test": "TestLargeMessageHandleRejectsUnknownOption"
+    },
+    {
+      "error": "",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "invalid_replica_config": false,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "none"
+      },
+      "protocol": "canal",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "none"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal&enable-tidb-extension=true"
+      },
+      "root": "TestLargeMessageHandle4NotSupportedProtocol",
+      "sequence": 1,
+      "test": "TestLargeMessageHandle4NotSupportedProtocol"
+    },
+    {
+      "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to handle-key-only, protocol is canal, it's not supported",
+      "extension": true,
+      "input": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "invalid_replica_config": true,
+      "kind": "large",
+      "output": {
+        "claim_check_raw_value": false,
+        "claim_check_storage_uri": "",
+        "large_message_handle_compression": "none",
+        "large_message_handle_option": "handle-key-only"
+      },
+      "protocol": "canal",
+      "request": {
+        "replica_config": {
+          "sink": {
+            "kafka_config": {
+              "large_message_handle": {
+                "claim_check_raw_value": false,
+                "claim_check_storage_uri": "",
+                "large_message_handle_compression": "none",
+                "large_message_handle_option": "handle-key-only"
+              }
+            }
+          }
+        },
+        "sink_uri": "kafka://localhost:9092/test?protocol=canal&enable-tidb-extension=true"
+      },
+      "root": "TestLargeMessageHandle4NotSupportedProtocol",
+      "sequence": 2,
+      "test": "TestLargeMessageHandle4NotSupportedProtocol"
+    },
+    {
+      "error": "",
+      "input": {
+        "binary_encoding_method": "base64",
+        "delimiter": ",",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": false,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "base64",
+        "delimiter": ",",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "base64",
+              "delimiter": ",",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "\""
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 1,
+      "test": "TestValidateAndAdjustCSVConfig/valid_quote"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config delimiter cannot be empty",
+      "input": {
+        "binary_encoding_method": "",
+        "delimiter": "",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "",
+        "delimiter": "",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "",
+              "delimiter": "",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "'"
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 2,
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_is_empty"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config binary-encoding-method can only be hex or base64",
+      "input": {
+        "binary_encoding_method": "invalid",
+        "delimiter": ",",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "invalid",
+        "delimiter": ",",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "invalid",
+              "delimiter": ",",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "\""
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 3,
+      "test": "TestValidateAndAdjustCSVConfig/invalid_binary_encoding_method"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote and delimiter has common characters which is not allowed",
+      "input": {
+        "binary_encoding_method": "",
+        "delimiter": "FE",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "E"
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "",
+        "delimiter": "FE",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "E"
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "",
+              "delimiter": "FE",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "E"
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 4,
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_and_quote_contain_common_characters"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote and delimiter has common characters which is not allowed",
+      "input": {
+        "binary_encoding_method": "",
+        "delimiter": "'",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "",
+        "delimiter": "'",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "",
+              "delimiter": "'",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "'"
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 5,
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_and_quote_are_same"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config delimiter contains more than three characters, note that escape sequences can only be used in double quotes in toml configuration items.",
+      "input": {
+        "binary_encoding_method": "",
+        "delimiter": "FEFA",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "",
+        "delimiter": "FEFA",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "",
+              "delimiter": "FEFA",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "'"
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 6,
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_contains_more_than_three_characters"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config delimiter contains line break characters",
+      "input": {
+        "binary_encoding_method": "",
+        "delimiter": "\r",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "",
+        "delimiter": "\r",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "'"
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "",
+              "delimiter": "\r",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "'"
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 7,
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_contains_line_break_character"
+    },
+    {
+      "error": "",
+      "input": {
+        "binary_encoding_method": "hex",
+        "delimiter": ",",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": false,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "hex",
+        "delimiter": ",",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "hex",
+              "delimiter": ",",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "\""
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 8,
+      "test": "TestValidateAndAdjustCSVConfig/valid_delimiter1"
+    },
+    {
+      "error": "",
+      "input": {
+        "binary_encoding_method": "hex",
+        "delimiter": "|@|",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": false,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "hex",
+        "delimiter": "|@|",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "hex",
+              "delimiter": "|@|",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "\""
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 9,
+      "test": "TestValidateAndAdjustCSVConfig/valid_delimiter_with_3_characters"
+    },
+    {
+      "error": "",
+      "input": {
+        "binary_encoding_method": "hex",
+        "delimiter": "FE",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": false,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "hex",
+        "delimiter": "FE",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\""
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "hex",
+              "delimiter": "FE",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "\""
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 10,
+      "test": "TestValidateAndAdjustCSVConfig/valid_delimiter_with_2_characters"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote cannot be line break character",
+      "input": {
+        "binary_encoding_method": "",
+        "delimiter": "",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\n"
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "",
+        "delimiter": "",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "\n"
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "",
+              "delimiter": "",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "\n"
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 11,
+      "test": "TestValidateAndAdjustCSVConfig/quote_contains_line_break_character"
+    },
+    {
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote contains more than one character",
+      "input": {
+        "binary_encoding_method": "",
+        "delimiter": "",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "***"
+      },
+      "invalid_replica_config": false,
+      "invalid_sink_config": true,
+      "kind": "csv",
+      "output": {
+        "binary_encoding_method": "",
+        "delimiter": "",
+        "include_commit_ts": false,
+        "null": "",
+        "output_field_header": false,
+        "output_handle_key": false,
+        "output_old_value": false,
+        "quote": "***"
+      },
+      "request": {
+        "replica_config": {
+          "sink": {
+            "csv": {
+              "binary_encoding_method": "",
+              "delimiter": "",
+              "include_commit_ts": false,
+              "null": "",
+              "output_field_header": false,
+              "output_handle_key": false,
+              "output_old_value": false,
+              "quote": "***"
+            }
+          }
+        },
+        "sink_uri": "s3://bucket?protocol=csv"
+      },
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 12,
+      "test": "TestValidateAndAdjustCSVConfig/quote_has_multiple_characters"
+    }
+  ]
+}

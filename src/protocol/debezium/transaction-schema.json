@@ -1,0 +1,24 @@
+{
+  "field": "transaction",
+  "fields": [
+    {
+      "field": "id",
+      "optional": false,
+      "type": "string"
+    },
+    {
+      "field": "total_order",
+      "optional": false,
+      "type": "int64"
+    },
+    {
+      "field": "data_collection_order",
+      "optional": false,
+      "type": "int64"
+    }
+  ],
+  "name": "event.block",
+  "optional": true,
+  "type": "struct",
+  "version": 1
+}

@@ -1,0 +1,830 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "original_go_root": "pkg/encryption/cipher_test.go::TestAES256CTREncryptDecrypt",
+  "original_test_input_unmodified": true,
+  "observations": {
+    "valid": [
+      {
+        "name": "original_hello_world",
+        "key": "3031323334353637383961626364656630313233343536373839616263646566",
+        "iv": "31323334353637383930616263646566",
+        "plain": "68656c6c6f20776f726c64",
+        "ciphertext": "703f2491d8f5429c4dd570"
+      },
+      {
+        "name": "nist_ctr_128",
+        "key": "2b7e151628aed2a6abf7158809cf4f3c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+        "ciphertext": "874d6191b620e3261bef6864990db6ce9806f66b7970fdff8617187bb9fffdff5ae4df3edbd5d35e5b4f09020db03eab1e031dda2fbe03d1792170a0f3009cee"
+      },
+      {
+        "name": "nist_ctr_192",
+        "key": "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+        "ciphertext": "1abc932417521ca24f2b0459fe7e6e0b090339ec0aa6faefd5ccc2c6f4ce8e941e36b26bd1ebc670d1bd1d665620abf74f78a7f6d29809585a97daec58c6b050"
+      },
+      {
+        "name": "nist_ctr_256",
+        "key": "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+        "ciphertext": "601ec313775789a5b7a7f504bbf3d228f443e3ca4d62b59aca84e990cacaf5c52b0930daa23de94ce87017ba2d84988ddfc9c58db67aada613c2dd08457941a6"
+      },
+      {
+        "name": "block_boundary_16_0",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "",
+        "ciphertext": ""
+      },
+      {
+        "name": "block_boundary_16_1",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff",
+        "ciphertext": "3e"
+      },
+      {
+        "name": "block_boundary_16_15",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb147"
+      },
+      {
+        "name": "block_boundary_16_16",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729"
+      },
+      {
+        "name": "block_boundary_16_17",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2f",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729dd"
+      },
+      {
+        "name": "block_boundary_16_31",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729ddcd1c2e5dc0b4cd3122b4e7919f91"
+      },
+      {
+        "name": "block_boundary_16_32",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729ddcd1c2e5dc0b4cd3122b4e7919f9139"
+      },
+      {
+        "name": "block_boundary_16_33",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5f",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729ddcd1c2e5dc0b4cd3122b4e7919f913936"
+      },
+      {
+        "name": "block_boundary_16_255",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f9",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729ddcd1c2e5dc0b4cd3122b4e7919f913936976a206a4704a8db41858e6bd9d225d7b71cce8624293ba8dfbaca8ebc257922390f81b6ad8a21c8c0b904071912af43fad9c2536cd598496283950e7d179b6f6e6ca167029b336c4797fe781d9bda3b64523afb230a00af67191c4c3c8530290bbe1fbb83dfe8a37b2b7682c490743e5e97b98c1e8e32867629a9c1fc3239e12047a9e160ea96a769d8a934c48899648fb4829c448281b168569ee4a2e73d0f983dba6e4dcc9736d29a2fc7851bcf8fb624a01ee77dca5838034ee5743b104bbcd5ea73aef585484ef0c0b4adf090d14522d718c049166871c15a3285c2"
+      },
+      {
+        "name": "block_boundary_16_256",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97c",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729ddcd1c2e5dc0b4cd3122b4e7919f913936976a206a4704a8db41858e6bd9d225d7b71cce8624293ba8dfbaca8ebc257922390f81b6ad8a21c8c0b904071912af43fad9c2536cd598496283950e7d179b6f6e6ca167029b336c4797fe781d9bda3b64523afb230a00af67191c4c3c8530290bbe1fbb83dfe8a37b2b7682c490743e5e97b98c1e8e32867629a9c1fc3239e12047a9e160ea96a769d8a934c48899648fb4829c448281b168569ee4a2e73d0f983dba6e4dcc9736d29a2fc7851bcf8fb624a01ee77dca5838034ee5743b104bbcd5ea73aef585484ef0c0b4adf090d14522d718c049166871c15a3285c22c"
+      },
+      {
+        "name": "block_boundary_16_257",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729ddcd1c2e5dc0b4cd3122b4e7919f913936976a206a4704a8db41858e6bd9d225d7b71cce8624293ba8dfbaca8ebc257922390f81b6ad8a21c8c0b904071912af43fad9c2536cd598496283950e7d179b6f6e6ca167029b336c4797fe781d9bda3b64523afb230a00af67191c4c3c8530290bbe1fbb83dfe8a37b2b7682c490743e5e97b98c1e8e32867629a9c1fc3239e12047a9e160ea96a769d8a934c48899648fb4829c448281b168569ee4a2e73d0f983dba6e4dcc9736d29a2fc7851bcf8fb624a01ee77dca5838034ee5743b104bbcd5ea73aef585484ef0c0b4adf090d14522d718c049166871c15a3285c22caa"
+      },
+      {
+        "name": "block_boundary_16_513",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff",
+        "ciphertext": "3e205b29286df2a6b1adb8bc3eb14729ddcd1c2e5dc0b4cd3122b4e7919f913936976a206a4704a8db41858e6bd9d225d7b71cce8624293ba8dfbaca8ebc257922390f81b6ad8a21c8c0b904071912af43fad9c2536cd598496283950e7d179b6f6e6ca167029b336c4797fe781d9bda3b64523afb230a00af67191c4c3c8530290bbe1fbb83dfe8a37b2b7682c490743e5e97b98c1e8e32867629a9c1fc3239e12047a9e160ea96a769d8a934c48899648fb4829c448281b168569ee4a2e73d0f983dba6e4dcc9736d29a2fc7851bcf8fb624a01ee77dca5838034ee5743b104bbcd5ea73aef585484ef0c0b4adf090d14522d718c049166871c15a3285c22caa19f5384bd6aef9bb3869f0c7f78da6eb9bee020dad5104b42492ada24d31d4c87dbe6d1325a6c3e294d3473e356fc49ef74a10cd2bc6264443072b3ec21af3c0036078ff00c654833fe16c5469b9793608ba36dc5fc2a3409c2b78fa36726737d997e4f407c6259a7137b3cb9a3438f103e481937b4c8ddf43fbcc5a1f04ef818694391f18e42ec675a570d751a260caf9ee22a47900d12febb680f74013107eb17c390e7fa65f256f4163ef719b4f5ff00e710755b58a207037ce5ba8a7e954e11ddbf8b3e9d7886751b8f0c868dd3998b32faacc43828409fcece8ac91a66b6bab6b247a683ba8702defac2d76cc9573b92f389e142d9de2e4e5d4fa264d01"
+      },
+      {
+        "name": "counter_wrap_16",
+        "key": "030a11181f262d343b424950575e656c",
+        "iv": "ffffffffffffffffffffffffffffffff",
+        "plain": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+        "ciphertext": "57615051b2b5283129c439f2d0872ac3e35dd3123a0ea0b86c0f01d1709dfcaea0b870d0acede6ebc9278d55d69f04dbbaeaa2034e7c26474e23834b9f9978a9"
+      },
+      {
+        "name": "block_boundary_24_0",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "",
+        "ciphertext": ""
+      },
+      {
+        "name": "block_boundary_24_1",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff",
+        "ciphertext": "7b"
+      },
+      {
+        "name": "block_boundary_24_15",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29"
+      },
+      {
+        "name": "block_boundary_24_16",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc"
+      },
+      {
+        "name": "block_boundary_24_17",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2f",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91"
+      },
+      {
+        "name": "block_boundary_24_31",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91ab0e788d5022de27fd16cf8babfc"
+      },
+      {
+        "name": "block_boundary_24_32",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91ab0e788d5022de27fd16cf8babfc48"
+      },
+      {
+        "name": "block_boundary_24_33",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5f",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91ab0e788d5022de27fd16cf8babfc48a1"
+      },
+      {
+        "name": "block_boundary_24_255",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f9",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91ab0e788d5022de27fd16cf8babfc48a18ad1b6e187ffc99172516965f40046cd6e09dd21dc9821d776bba95377a99f503ce4532d1e7c489f72d1d74cd63a6ffdf4dc5ff496d3a6ff66585470ade785972696c5bf4692b5568023bd3a3a9d13af0de8c8f0b3622dcfebac6ad5d180b18369fe2ef17c0c7ac8e12f831c19708c066acd59667f1cd3adcdce7b6f6e05e6673c278bf3d82acb4dd905acff73485eb512d6b5278824ad342a34e1130cf99cab43517df267a3ca01dd36fae18fe89f25aa61f9fd27bc1f7dc6943e112124c288d9024d90292da80ce6732c22d598f2be669528597c20874cffffc76a8c0f"
+      },
+      {
+        "name": "block_boundary_24_256",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97c",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91ab0e788d5022de27fd16cf8babfc48a18ad1b6e187ffc99172516965f40046cd6e09dd21dc9821d776bba95377a99f503ce4532d1e7c489f72d1d74cd63a6ffdf4dc5ff496d3a6ff66585470ade785972696c5bf4692b5568023bd3a3a9d13af0de8c8f0b3622dcfebac6ad5d180b18369fe2ef17c0c7ac8e12f831c19708c066acd59667f1cd3adcdce7b6f6e05e6673c278bf3d82acb4dd905acff73485eb512d6b5278824ad342a34e1130cf99cab43517df267a3ca01dd36fae18fe89f25aa61f9fd27bc1f7dc6943e112124c288d9024d90292da80ce6732c22d598f2be669528597c20874cffffc76a8c0f06"
+      },
+      {
+        "name": "block_boundary_24_257",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91ab0e788d5022de27fd16cf8babfc48a18ad1b6e187ffc99172516965f40046cd6e09dd21dc9821d776bba95377a99f503ce4532d1e7c489f72d1d74cd63a6ffdf4dc5ff496d3a6ff66585470ade785972696c5bf4692b5568023bd3a3a9d13af0de8c8f0b3622dcfebac6ad5d180b18369fe2ef17c0c7ac8e12f831c19708c066acd59667f1cd3adcdce7b6f6e05e6673c278bf3d82acb4dd905acff73485eb512d6b5278824ad342a34e1130cf99cab43517df267a3ca01dd36fae18fe89f25aa61f9fd27bc1f7dc6943e112124c288d9024d90292da80ce6732c22d598f2be669528597c20874cffffc76a8c0f0610"
+      },
+      {
+        "name": "block_boundary_24_513",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff",
+        "ciphertext": "7bbf0c517737c01a3319c403a4ce29bc91ab0e788d5022de27fd16cf8babfc48a18ad1b6e187ffc99172516965f40046cd6e09dd21dc9821d776bba95377a99f503ce4532d1e7c489f72d1d74cd63a6ffdf4dc5ff496d3a6ff66585470ade785972696c5bf4692b5568023bd3a3a9d13af0de8c8f0b3622dcfebac6ad5d180b18369fe2ef17c0c7ac8e12f831c19708c066acd59667f1cd3adcdce7b6f6e05e6673c278bf3d82acb4dd905acff73485eb512d6b5278824ad342a34e1130cf99cab43517df267a3ca01dd36fae18fe89f25aa61f9fd27bc1f7dc6943e112124c288d9024d90292da80ce6732c22d598f2be669528597c20874cffffc76a8c0f06104a2c7efaadcacb46f3c578f02a11112ddfcb8baf6fa1f0140da1acafe5fffbf5b5fd4b245f06c27c696639f8433e19786fd31fd51591ab4d2d33173d594f8a022546ea182d46d2f7c4a978c6dde0c41b95383dbfaaf1805958ece255809de1afac8ea1ad31a65597afde2a90cb5ce623db68a6340357f45526116c0a4963ded66ab9ab49fe69af81e52bddf187f5839ddb490d9a87c996f335645a9c8db0aaf42f6b6e3fe22d8abf0a5465d202f1c139fecc1ed61d26afca227bc323a64ed358fe872a069dfc819efcec01f5129dfe5e3f44c144fb78259540549287bf9ce7439a0e3b7c8846aacf6ed039c7fb30ae4b56c9b22874795b8d3076744a4c9f3ee8"
+      },
+      {
+        "name": "counter_wrap_24",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4",
+        "iv": "ffffffffffffffffffffffffffffffff",
+        "plain": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+        "ciphertext": "1048056eb6e597ad68d5a98ddcb764272bb79152451e246fb044e5a43999f9e563fdd83c50757b416929a417cb6c8993ab07dc2cce01c2aca36b29feb90134cf"
+      },
+      {
+        "name": "block_boundary_32_0",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "",
+        "ciphertext": ""
+      },
+      {
+        "name": "block_boundary_32_1",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff",
+        "ciphertext": "fa"
+      },
+      {
+        "name": "block_boundary_32_15",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b1"
+      },
+      {
+        "name": "block_boundary_32_16",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128"
+      },
+      {
+        "name": "block_boundary_32_17",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2f",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b12893"
+      },
+      {
+        "name": "block_boundary_32_31",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128931719f1a40f3a4a1913aa3b5e52ea"
+      },
+      {
+        "name": "block_boundary_32_32",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128931719f1a40f3a4a1913aa3b5e52ea4c"
+      },
+      {
+        "name": "block_boundary_32_33",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5f",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128931719f1a40f3a4a1913aa3b5e52ea4ce9"
+      },
+      {
+        "name": "block_boundary_32_255",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f9",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128931719f1a40f3a4a1913aa3b5e52ea4ce9d7eb62a7920a34577a1501625927cb544dd7f28c7f5c4c49fdb55a62820d5885e30dcda2102121381f96c9a243f5cab3b0cfb56bf3c81c5f3088d03393179cb8e4e979de65e89f04628e5530030a21b6003574eca5ae2c97ddfa538e2bba907f6b2b9b58240b184af77c519372f159eb8fd43a40cf79bdad0d69c0ad7f427e5a51373756641a0bf7f884fc62743b3fb662468ea7510c5f8f12a86094ab67fb4415c9eb5ad8cf4cb7506b0e2a617dbe92efe28219ad8a70d6de8a455da044d76343cc5e550e1878fb27ee67febea04f70afc67840ce5b5e70f706e8919ccb"
+      },
+      {
+        "name": "block_boundary_32_256",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97c",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128931719f1a40f3a4a1913aa3b5e52ea4ce9d7eb62a7920a34577a1501625927cb544dd7f28c7f5c4c49fdb55a62820d5885e30dcda2102121381f96c9a243f5cab3b0cfb56bf3c81c5f3088d03393179cb8e4e979de65e89f04628e5530030a21b6003574eca5ae2c97ddfa538e2bba907f6b2b9b58240b184af77c519372f159eb8fd43a40cf79bdad0d69c0ad7f427e5a51373756641a0bf7f884fc62743b3fb662468ea7510c5f8f12a86094ab67fb4415c9eb5ad8cf4cb7506b0e2a617dbe92efe28219ad8a70d6de8a455da044d76343cc5e550e1878fb27ee67febea04f70afc67840ce5b5e70f706e8919ccb23"
+      },
+      {
+        "name": "block_boundary_32_257",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128931719f1a40f3a4a1913aa3b5e52ea4ce9d7eb62a7920a34577a1501625927cb544dd7f28c7f5c4c49fdb55a62820d5885e30dcda2102121381f96c9a243f5cab3b0cfb56bf3c81c5f3088d03393179cb8e4e979de65e89f04628e5530030a21b6003574eca5ae2c97ddfa538e2bba907f6b2b9b58240b184af77c519372f159eb8fd43a40cf79bdad0d69c0ad7f427e5a51373756641a0bf7f884fc62743b3fb662468ea7510c5f8f12a86094ab67fb4415c9eb5ad8cf4cb7506b0e2a617dbe92efe28219ad8a70d6de8a455da044d76343cc5e550e1878fb27ee67febea04f70afc67840ce5b5e70f706e8919ccb239c"
+      },
+      {
+        "name": "block_boundary_32_513",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "plain": "ff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff8205880b8e1194179a1da023a629ac2fb235b83bbe41c447ca4dd053d659dc5fe265e86bee71f477fa7d008306890c8f1295189b1ea124a72aad30b336b93cbf42c548cb4ed154d75add60e366e96cef72f578fb7e0184078a0d901396199c1fa225a82bae31b437ba3dc043c649cc4fd255d85bde61e467ea6df073f679fc7f0285088b0e9114971a9d20a326a92caf32b538bb3ec144c74acd50d356d95cdf62e568eb6ef174f77afd800386098c0f9215981b9e21a427aa2db033b639bc3fc245c84bce51d457da5de063e669ec6ff275f87bfe8104870a8d109316991c9f22a528ab2eb134b73abd40c346c94ccf52d558db5ee164e76aed70f376f97cff",
+        "ciphertext": "fa8908de2559eb0f93999cc73fa1b128931719f1a40f3a4a1913aa3b5e52ea4ce9d7eb62a7920a34577a1501625927cb544dd7f28c7f5c4c49fdb55a62820d5885e30dcda2102121381f96c9a243f5cab3b0cfb56bf3c81c5f3088d03393179cb8e4e979de65e89f04628e5530030a21b6003574eca5ae2c97ddfa538e2bba907f6b2b9b58240b184af77c519372f159eb8fd43a40cf79bdad0d69c0ad7f427e5a51373756641a0bf7f884fc62743b3fb662468ea7510c5f8f12a86094ab67fb4415c9eb5ad8cf4cb7506b0e2a617dbe92efe28219ad8a70d6de8a455da044d76343cc5e550e1878fb27ee67febea04f70afc67840ce5b5e70f706e8919ccb239ccf6aceb32c9531c01c7ff3c3b24f1e38d586f0097624c66674fc4328341f4e45960624673896732bcb6d0ca2d8ddf624ed64da43e199913011c40cd29e10b24b442165fd007f533a1481b0de17939767685209c2f5865ab69b6f88c26354db0903530f5b80603393e96e67505c81544bb60776f79ee11a34a817e26da6c0efab5853fbcd2ccdbcb58582d8bbcf7754c4739510368a1b1c12fb5701034e8222d9dc5c2ce0c3a91e7598d64b21ebf1285fb42b3b9af8022ef7b4641d96a096007bea41b7e89a472ea57e7f225d41f7395616d87018d7fc42ca8f1b762ccd304bb9401a109251a2192a71ba105890a4e32732a812de9250617f132270f4d7243456"
+      },
+      {
+        "name": "counter_wrap_32",
+        "key": "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+        "iv": "ffffffffffffffffffffffffffffffff",
+        "plain": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+        "ciphertext": "dce9e6bfc9f1e551d17ccca50bc5b7d48f29b1ef5d7141eb3437f4f4fcf08b5142bd78af1f44179311f16bbed44bcdb57b6f718384920100a98182c909c910c5"
+      }
+    ],
+    "invalid": [
+      {
+        "key_length": 0,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 0,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 0,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 0,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 0,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 0,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 1,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 1,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 1,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 1,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 1,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 1,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 15,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 15,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 15,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 15,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 15,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 15,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 16,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 16,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 16,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 16,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 16,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 17,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 17,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 17,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 17,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 17,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 17,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 23,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 23,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 23,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 23,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 23,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 23,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 24,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 24,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 24,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 24,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 24,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 25,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 25,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 25,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 25,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 25,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 25,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 31,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 31,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 31,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 31,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 31,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 31,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 32,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 32,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 32,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 32,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 32,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: IV must be 16 bytes",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: IV must be 16 bytes"
+      },
+      {
+        "key_length": 33,
+        "iv_length": 0,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 33,
+        "iv_length": 1,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 33,
+        "iv_length": 15,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 33,
+        "iv_length": 16,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 33,
+        "iv_length": 17,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      },
+      {
+        "key_length": 33,
+        "iv_length": 32,
+        "encrypt_code": "CDC:ErrEncryptionFailed",
+        "encrypt_error": "[CDC:ErrEncryptionFailed]encryption failed: key must be 16, 24, or 32 bytes for AES-CTR",
+        "decrypt_code": "CDC:ErrDecryptionFailed",
+        "decrypt_error": "[CDC:ErrDecryptionFailed]decryption failed: key must be 16, 24, or 32 bytes for AES-CTR"
+      }
+    ],
+    "iv_sizes": [
+      0,
+      1,
+      16,
+      32,
+      256
+    ],
+    "block_size": 16
+  },
+  "nist_publication": "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38a.pdf",
+  "nist_sections": [
+    "F.5.1",
+    "F.5.3",
+    "F.5.5"
+  ]
+}

@@ -1,0 +1,2857 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "roots": [
+    "TestApplyReturnsSinkInvalidConfigForQueryBindingError",
+    "TestValidateMessageLimits"
+  ],
+  "counts": {
+    "TestApplyReturnsSinkInvalidConfigForQueryBindingError": [
+      3,
+      1
+    ],
+    "TestValidateMessageLimits": [
+      6,
+      2
+    ]
+  },
+  "assertion_sites": {
+    "config_test.go:28:2": {
+      "expression": "require.NoError(t, err)",
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError"
+    },
+    "config_test.go:30:8": {
+      "expression": "cfg.Apply(sinkURI, config.GetDefaultReplicaConfig().Sink)",
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError"
+    },
+    "config_test.go:32:2": {
+      "expression": "require.True(t, ok, err)",
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError"
+    },
+    "config_test.go:33:2": {
+      "expression": "require.Equal(t, errors.ErrSinkInvalidConfig.RFCCode(), errCode)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError"
+    },
+    "config_test.go:63:11": {
+      "expression": "cfg.Validate()",
+      "helper": "Validate",
+      "kind": "config_call",
+      "root": "TestValidateMessageLimits"
+    },
+    "config_test.go:64:4": {
+      "expression": "require.ErrorContains(t, err, test.expected)",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits"
+    },
+    "config_test.go:66:4": {
+      "expression": "require.True(t, ok, err)",
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits"
+    },
+    "config_test.go:67:4": {
+      "expression": "require.Equal(t, errors.ErrCodecInvalidConfig.RFCCode(), errCode)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits"
+    }
+  },
+  "expected_error_contains": [
+    "invalid max-message-bytes 0",
+    "invalid max-batch-size 0"
+  ],
+  "observations": [
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError",
+      "sequence": 1,
+      "site": "config_test.go:28:2",
+      "test": "TestApplyReturnsSinkInvalidConfigForQueryBindingError"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError",
+      "sequence": 2,
+      "site": "config_test.go:30:8",
+      "test": "TestApplyReturnsSinkInvalidConfigForQueryBindingError",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=invalid"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError",
+      "sequence": 3,
+      "site": "config_test.go:32:2",
+      "test": "TestApplyReturnsSinkInvalidConfigForQueryBindingError"
+    },
+    {
+      "actual": "CDC:ErrSinkInvalidConfig",
+      "expected": "CDC:ErrSinkInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyReturnsSinkInvalidConfigForQueryBindingError",
+      "sequence": 4,
+      "site": "config_test.go:33:2",
+      "test": "TestApplyReturnsSinkInvalidConfigForQueryBindingError",
+      "type": "errors.RFCErrorCode"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "config_call",
+      "root": "TestValidateMessageLimits",
+      "sequence": 1,
+      "site": "config_test.go:63:11",
+      "test": "TestValidateMessageLimits/non-positive_max_message_bytes"
+    },
+    {
+      "actual": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "expected": "invalid max-message-bytes 0",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits",
+      "sequence": 2,
+      "site": "config_test.go:64:4",
+      "test": "TestValidateMessageLimits/non-positive_max_message_bytes"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits",
+      "sequence": 3,
+      "site": "config_test.go:66:4",
+      "test": "TestValidateMessageLimits/non-positive_max_message_bytes"
+    },
+    {
+      "actual": "CDC:ErrCodecInvalidConfig",
+      "expected": "CDC:ErrCodecInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits",
+      "sequence": 4,
+      "site": "config_test.go:67:4",
+      "test": "TestValidateMessageLimits/non-positive_max_message_bytes",
+      "type": "errors.RFCErrorCode"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "config_call",
+      "root": "TestValidateMessageLimits",
+      "sequence": 5,
+      "site": "config_test.go:63:11",
+      "test": "TestValidateMessageLimits/non-positive_max_batch_size"
+    },
+    {
+      "actual": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "expected": "invalid max-batch-size 0",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits",
+      "sequence": 6,
+      "site": "config_test.go:64:4",
+      "test": "TestValidateMessageLimits/non-positive_max_batch_size"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits",
+      "sequence": 7,
+      "site": "config_test.go:66:4",
+      "test": "TestValidateMessageLimits/non-positive_max_batch_size"
+    },
+    {
+      "actual": "CDC:ErrCodecInvalidConfig",
+      "expected": "CDC:ErrCodecInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestValidateMessageLimits",
+      "sequence": 8,
+      "site": "config_test.go:67:4",
+      "test": "TestValidateMessageLimits/non-positive_max_batch_size",
+      "type": "errors.RFCErrorCode"
+    }
+  ],
+  "supplemental_observations": [
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 1,
+      "site": "extra-validate:0",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 2,
+      "site": "extra-validate:1",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 3,
+      "site": "extra-validate:2",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 4,
+      "site": "extra-validate:3",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 5,
+      "site": "extra-validate:4",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 6,
+      "site": "extra-validate:5",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 7,
+      "site": "extra-validate:6",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 8,
+      "site": "extra-validate:7",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 9,
+      "site": "extra-validate:8",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 10,
+      "site": "extra-validate:9",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 11,
+      "site": "extra-validate:10",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 12,
+      "site": "extra-validate:11",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 13,
+      "site": "extra-validate:12",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 14,
+      "site": "extra-validate:13",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 15,
+      "site": "extra-validate:14",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 16,
+      "site": "extra-validate:15",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 17,
+      "site": "extra-validate:16",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 18,
+      "site": "extra-validate:17",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 19,
+      "site": "extra-validate:18",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 20,
+      "site": "extra-validate:19",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 21,
+      "site": "extra-validate:20",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 22,
+      "site": "extra-validate:21",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 23,
+      "site": "extra-validate:22",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 24,
+      "site": "extra-validate:23",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 25,
+      "site": "extra-validate:24",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 26,
+      "site": "extra-validate:25",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 27,
+      "site": "extra-validate:26",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 28,
+      "site": "extra-validate:27",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 29,
+      "site": "extra-validate:28",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 30,
+      "site": "extra-validate:29",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 31,
+      "site": "extra-validate:30",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 32,
+      "site": "extra-validate:31",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 33,
+      "site": "extra-validate:32",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 34,
+      "site": "extra-validate:33",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 35,
+      "site": "extra-validate:34",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 255,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 36,
+      "site": "extra-validate:35",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 37,
+      "site": "extra-validate:36",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 38,
+      "site": "extra-validate:37",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 39,
+      "site": "extra-validate:38",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 40,
+      "site": "extra-validate:39",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 41,
+      "site": "extra-validate:40",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 42,
+      "site": "extra-validate:41",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 43,
+      "site": "extra-validate:42",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 44,
+      "site": "extra-validate:43",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 45,
+      "site": "extra-validate:44",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 46,
+      "site": "extra-validate:45",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 47,
+      "site": "extra-validate:46",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 48,
+      "site": "extra-validate:47",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 49,
+      "site": "extra-validate:48",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 50,
+      "site": "extra-validate:49",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 51,
+      "site": "extra-validate:50",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 52,
+      "site": "extra-validate:51",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 53,
+      "site": "extra-validate:52",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 10000,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 54,
+      "site": "extra-validate:53",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 55,
+      "site": "extra-validate:54",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 56,
+      "site": "extra-validate:55",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 57,
+      "site": "extra-validate:56",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 58,
+      "site": "extra-validate:57",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 59,
+      "site": "extra-validate:58",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 60,
+      "site": "extra-validate:59",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 61,
+      "site": "extra-validate:60",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 62,
+      "site": "extra-validate:61",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 10001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 63,
+      "site": "extra-validate:62",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 64,
+      "site": "extra-validate:63",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 65,
+      "site": "extra-validate:64",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 66,
+      "site": "extra-validate:65",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 67,
+      "site": "extra-validate:66",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 68,
+      "site": "extra-validate:67",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 69,
+      "site": "extra-validate:68",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 70,
+      "site": "extra-validate:69",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 71,
+      "site": "extra-validate:70",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 72,
+      "site": "extra-validate:71",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 73,
+      "site": "extra-validate:72",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 74,
+      "site": "extra-validate:73",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 75,
+      "site": "extra-validate:74",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 255,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 255,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 76,
+      "site": "extra-validate:75",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 256,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 256,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 77,
+      "site": "extra-validate:76",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10000,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 78,
+      "site": "extra-validate:77",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 79,
+      "site": "extra-validate:78",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 100000001,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 80,
+      "site": "extra-validate:79",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 81,
+      "site": "extra-validate:80",
+      "test": "TestCodexCFGCodecLimitWitnesses"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 82,
+      "site": "extra-apply:0",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 83,
+      "site": "extra-applied-validate:0",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 84,
+      "site": "extra-apply:1",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=invalid"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 85,
+      "site": "extra-apply:2",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 86,
+      "site": "extra-apply:3",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 87,
+      "site": "extra-applied-validate:3",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 88,
+      "site": "extra-apply:4",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 89,
+      "site": "extra-applied-validate:4",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=0"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 90,
+      "site": "extra-apply:5",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=-1"
+    },
+    {
+      "after": {
+        "max_batch_size": -1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": -1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 91,
+      "site": "extra-applied-validate:5",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=-1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 92,
+      "site": "extra-apply:6",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=-1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": -1,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes -1",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 93,
+      "site": "extra-applied-validate:6",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=-1"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 94,
+      "site": "extra-apply:7",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=1"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 95,
+      "site": "extra-applied-validate:7",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 96,
+      "site": "extra-apply:8",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 97,
+      "site": "extra-applied-validate:8",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=1"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 98,
+      "site": "extra-apply:9",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=10001"
+    },
+    {
+      "after": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 10001,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 99,
+      "site": "extra-applied-validate:9",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=10001"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 100,
+      "site": "extra-apply:10",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=100000001"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 100000001,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 101,
+      "site": "extra-applied-validate:10",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=100000001"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 102,
+      "site": "extra-apply:11",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size="
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 103,
+      "site": "extra-applied-validate:11",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size="
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 104,
+      "site": "extra-apply:12",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes="
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 105,
+      "site": "extra-applied-validate:12",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes="
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 106,
+      "site": "extra-apply:13",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=%2B1"
+    },
+    {
+      "after": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 1,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 107,
+      "site": "extra-applied-validate:13",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=%2B1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 108,
+      "site": "extra-apply:14",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=%2B1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 1,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 109,
+      "site": "extra-applied-validate:14",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=%2B1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \" 1\": invalid syntax",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 110,
+      "site": "extra-apply:15",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=+1"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \" 1\": invalid syntax",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 111,
+      "site": "extra-apply:16",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=+1"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 112,
+      "site": "extra-apply:17",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=9223372036854775807"
+    },
+    {
+      "after": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 9223372036854775807,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 113,
+      "site": "extra-applied-validate:17",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=9223372036854775807"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 114,
+      "site": "extra-apply:18",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=9223372036854775807"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 9223372036854775807,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 115,
+      "site": "extra-applied-validate:18",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=9223372036854775807"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \"9223372036854775808\": value out of range",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 116,
+      "site": "extra-apply:19",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=9223372036854775808"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \"9223372036854775808\": value out of range",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 117,
+      "site": "extra-apply:20",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=9223372036854775808"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 118,
+      "site": "extra-apply:21",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=0&max-batch-size=16"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-batch-size 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 119,
+      "site": "extra-applied-validate:21",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=0&max-batch-size=16"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 120,
+      "site": "extra-apply:22",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=16&max-batch-size=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 121,
+      "site": "extra-applied-validate:22",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-batch-size=16&max-batch-size=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 122,
+      "site": "extra-apply:23",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=0&max-message-bytes=256"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 123,
+      "site": "extra-applied-validate:23",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=0&max-message-bytes=256"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 124,
+      "site": "extra-apply:24",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=256&max-message-bytes=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 256,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 125,
+      "site": "extra-applied-validate:24",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=256&max-message-bytes=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrSinkInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 126,
+      "site": "extra-apply:25",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid&max-batch-size=invalid"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 16,
+        "max_message_bytes": 10485760,
+        "protocol": "open-protocol"
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 127,
+      "site": "extra-apply:26",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=0&max-batch-size=0"
+    },
+    {
+      "after": {
+        "max_batch_size": 0,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "before": {
+        "max_batch_size": 0,
+        "max_message_bytes": 0,
+        "protocol": "open-protocol"
+      },
+      "error": "[CDC:ErrCodecInvalidConfig]invalid max-message-bytes 0",
+      "error_code": "CDC:ErrCodecInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Validate",
+      "kind": "supplemental_config_call",
+      "root": "TestCodexCFGCodecLimitWitnesses",
+      "sequence": 128,
+      "site": "extra-applied-validate:26",
+      "test": "TestCodexCFGCodecLimitWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=0&max-batch-size=0"
+    }
+  ],
+  "original_assertions": 9,
+  "config_calls": 3
+}

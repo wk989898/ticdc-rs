@@ -1,0 +1,8 @@
+// Projection of kvproto 50b863799195 (Apache-2.0).
+syntax = "proto3";
+package keyspacepb;
+import "pdpb.proto";
+message KeyspaceMeta { uint32 id = 1; string name = 2; int32 state = 3; int64 created_at = 4; int64 state_changed_at = 5; map<string,string> config = 7; }
+message LoadKeyspaceRequest { pdpb.RequestHeader header = 1; string name = 2; }
+message LoadKeyspaceResponse { pdpb.ResponseHeader header = 1; KeyspaceMeta keyspace = 2; }
+service Keyspace { rpc LoadKeyspace(LoadKeyspaceRequest) returns(LoadKeyspaceResponse); }

@@ -1,0 +1,335 @@
+{
+  "cases": [
+    {
+      "index": 0,
+      "name": "nil configuration",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {},
+      "nil_config": true
+    },
+    {
+      "index": 1,
+      "name": "empty configuration",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 2,
+      "name": "original configured values",
+      "uri": "pulsar://127.0.0.1:6650/persistent://tenant/namespace/test-topic?send-timeout=0123&compression=lz4&operation-timeout=998",
+      "config": {
+        "compression-type": "lz4",
+        "connection-timeout": 5,
+        "operation-timeout": 998,
+        "send-timeout": 123,
+        "batching-max-messages": 1000,
+        "batching-max-publish-delay": 10
+      },
+      "nil_config": false
+    },
+    {
+      "index": 3,
+      "name": "compression None",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": null
+      },
+      "nil_config": false
+    },
+    {
+      "index": 4,
+      "name": "compression lz4",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "lz4"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 5,
+      "name": "compression LZ4",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "LZ4"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 6,
+      "name": "compression zlib",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "zlib"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 7,
+      "name": "compression ZLIB",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "ZLIB"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 8,
+      "name": "compression zstd",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "zstd"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 9,
+      "name": "compression ZSTD",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "ZSTD"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 10,
+      "name": "compression none",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "none"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 11,
+      "name": "compression snappy",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "snappy"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 12,
+      "name": "compression unknown",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "compression-type": "unknown"
+      },
+      "nil_config": false
+    },
+    {
+      "index": 13,
+      "name": "explicit zeros",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "connection-timeout": 0,
+        "operation-timeout": 0,
+        "send-timeout": 0,
+        "batching-max-messages": 0,
+        "batching-max-publish-delay": 0
+      },
+      "nil_config": false
+    },
+    {
+      "index": 14,
+      "name": "negative signed durations",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "connection-timeout": -1,
+        "operation-timeout": -2,
+        "send-timeout": -3,
+        "batching-max-publish-delay": -4
+      },
+      "nil_config": false
+    },
+    {
+      "index": 15,
+      "name": "independent client and producer values",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "connection-timeout": 2,
+        "operation-timeout": 3,
+        "send-timeout": 7,
+        "batching-max-messages": 17,
+        "batching-max-publish-delay": 23
+      },
+      "nil_config": false
+    },
+    {
+      "index": 16,
+      "name": "maximum signed duration inputs",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "connection-timeout": 9223372036854775807,
+        "operation-timeout": 9223372036854775807,
+        "send-timeout": 9223372036854775807,
+        "batching-max-publish-delay": 9223372036854775807
+      },
+      "nil_config": false
+    },
+    {
+      "index": 17,
+      "name": "minimum signed duration inputs",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "connection-timeout": -9223372036854775808,
+        "operation-timeout": -9223372036854775808,
+        "send-timeout": -9223372036854775808,
+        "batching-max-publish-delay": -9223372036854775808
+      },
+      "nil_config": false
+    },
+    {
+      "index": 18,
+      "name": "maximum unsigned batch count",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "batching-max-messages": 18446744073709551615
+      },
+      "nil_config": false
+    },
+    {
+      "index": 19,
+      "name": "explicit null fields",
+      "uri": "pulsar://localhost:6650/test",
+      "config": {
+        "connection-timeout": null,
+        "operation-timeout": null,
+        "send-timeout": null,
+        "batching-max-messages": null,
+        "batching-max-publish-delay": null
+      },
+      "nil_config": false
+    },
+    {
+      "index": 20,
+      "name": "implicit port",
+      "uri": "pulsar://localhost/test",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 21,
+      "name": "qualified persistent topic",
+      "uri": "pulsar://127.0.0.1:6650/persistent://tenant/namespace/test-topic",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 22,
+      "name": "qualified nonpersistent topic",
+      "uri": "pulsar://localhost/non-persistent://tenant/namespace/test-topic",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 23,
+      "name": "retain extra leading and trailing slashes",
+      "uri": "pulsar://localhost//test///",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 24,
+      "name": "retain ignored query fields",
+      "uri": "pulsar://localhost/test?operation-timeout=8&send-timeout=7&compression=zstd",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 25,
+      "name": "http broker mapping",
+      "uri": "pulsar+http://localhost:8080/test",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 26,
+      "name": "https broker mapping",
+      "uri": "pulsar+https://localhost:8443/test",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 27,
+      "name": "ssl broker scheme",
+      "uri": "pulsar+ssl://localhost:6651/test",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 28,
+      "name": "empty topic after a single slash",
+      "uri": "pulsar://localhost/",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 29,
+      "name": "escaped path separator",
+      "uri": "pulsar://localhost/a%2fb",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 30,
+      "name": "raw nonutf8 topic octet",
+      "uri": "pulsar://localhost/%FF",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 31,
+      "name": "ipv6 broker",
+      "uri": "pulsar://[::1]:6650/test",
+      "config": {},
+      "nil_config": false
+    },
+    {
+      "index": 32,
+      "name": "missing scheme",
+      "uri": "//localhost/test",
+      "config": {},
+      "nil_config": false,
+      "expected_error": "scheme is empty",
+      "expected_error_stage": "constructor"
+    },
+    {
+      "index": 33,
+      "name": "missing host",
+      "uri": "pulsar:///test",
+      "config": {},
+      "nil_config": false,
+      "expected_error": "host is empty",
+      "expected_error_stage": "constructor"
+    },
+    {
+      "index": 34,
+      "name": "missing path",
+      "uri": "pulsar://localhost",
+      "config": {},
+      "nil_config": false,
+      "expected_error": "path is empty",
+      "expected_error_stage": "constructor"
+    },
+    {
+      "index": 35,
+      "name": "invalid pulsar scheme",
+      "uri": "pulsar+htp://localhost/test",
+      "config": {},
+      "nil_config": false,
+      "expected_error": "invalid pulsar scheme pulsar+htp",
+      "expected_error_stage": "constructor"
+    },
+    {
+      "index": 36,
+      "name": "invalid path escape",
+      "uri": "pulsar://localhost/%zz",
+      "config": {},
+      "nil_config": false,
+      "expected_error": "parse \"pulsar://localhost/%zz\": invalid URL escape \"%zz\"",
+      "expected_error_stage": "uri_parse"
+    }
+  ]
+}

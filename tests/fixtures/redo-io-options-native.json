@@ -1,0 +1,221 @@
+[
+  {
+    "code": null,
+    "enabled": true,
+    "error": "",
+    "name": "default-value",
+    "success": true
+  },
+  {
+    "code": "CDC:ErrStorageInitialize",
+    "error": "[CDC:ErrStorageInitialize]fail to open storage for redo log: please specify the bucket for {Scheme:s3 Opaque: User: Host: Path:/redo-test-no-bucket RawPath: OmitHost:false ForceQuery:false RawQuery: Fragment: RawFragment:}",
+    "level": "eventual",
+    "name": "config-default",
+    "storage": "s3:///redo-test-no-bucket",
+    "success": false
+  },
+  {
+    "code": null,
+    "error": "",
+    "level": "eventual",
+    "name": "config-disabled",
+    "storage": "s3:///redo-test-no-bucket",
+    "success": true
+  },
+  {
+    "code": "CDC:ErrStorageInitialize",
+    "error": "[CDC:ErrStorageInitialize]fail to open storage for redo log: please specify the bucket for {Scheme:s3 Opaque: User: Host: Path:/redo-test-no-bucket RawPath: OmitHost:false ForceQuery:false RawQuery: Fragment: RawFragment:}",
+    "level": "eventual",
+    "name": "config-nil",
+    "storage": "s3:///redo-test-no-bucket",
+    "success": false
+  },
+  {
+    "code": null,
+    "error": "",
+    "name": "redo-disabled",
+    "success": true
+  },
+  {
+    "code": "CDC:ErrStorageInitialize",
+    "error": "[CDC:ErrStorageInitialize]fail to open storage for redo log: please specify the bucket for {Scheme:s3 Opaque: User: Host: Path:/redo-test-no-bucket RawPath: OmitHost:false ForceQuery:false RawQuery: Fragment: RawFragment:}",
+    "name": "redo-enabled",
+    "success": false
+  },
+  {
+    "code": null,
+    "enabled": false,
+    "error": "",
+    "level": "eventual",
+    "name": "cli-skip",
+    "replica": {
+      "memory-quota": 1073741824,
+      "case-sensitive": false,
+      "check-gc-safe-point": true,
+      "enable-sync-point": false,
+      "enable-table-monitor": false,
+      "bdr-mode": false,
+      "sync-point-interval": 600000000000,
+      "sync-point-retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ],
+        "ignore-txn-start-ts": [],
+        "event-filters": []
+      },
+      "mounter": {
+        "worker-num": 16
+      },
+      "sink": {
+        "encoder-concurrency": 32,
+        "terminator": "\r\n",
+        "date-separator": "day",
+        "enable-partition-separator": true,
+        "only-output-updated-columns": false,
+        "delete-only-output-handle-key-columns": false,
+        "content-compatible": false,
+        "advance-timeout-in-sec": 150,
+        "send-bootstrap-interval-in-sec": 120,
+        "send-bootstrap-in-msg-count": 10000,
+        "send-bootstrap-to-all-partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium-disable-schema": false,
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include-commit-ts": false,
+          "binary-encoding-method": "base64",
+          "output-old-value": false,
+          "output-handle-key": false,
+          "output-field-header": false
+        },
+        "open": {
+          "output-old-value": true
+        },
+        "debezium": {
+          "output-old-value": true
+        },
+        "integrity": null
+      },
+      "consistent": {
+        "level": "eventual",
+        "max-log-size": 64,
+        "flush-interval": 2000,
+        "meta-flush-interval": 200,
+        "encoding-worker-num": 16,
+        "flush-worker-num": 8,
+        "storage": "s3:///test/prefix",
+        "use-file-backend": false,
+        "compression": "none",
+        "memory-usage": {
+          "memory-quota-percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable-table-across-nodes": false,
+        "region-threshold": 10000,
+        "region-count-per-span": 100,
+        "region-count-refresh-interval": 300000000000,
+        "write-key-threshold": 0,
+        "scheduling-task-count-per-node": 20,
+        "enable-splittable-check": false,
+        "force-split": false,
+        "balance-score-threshold": 20,
+        "min-traffic-percentage": 0.8,
+        "max-traffic-percentage": 1.25
+      },
+      "integrity": {
+        "integrity-check-level": "none",
+        "corruption-handle-level": "warn"
+      },
+      "changefeed-error-stuck-duration": 1800000000000,
+      "synced-status": {
+        "synced-check-interval": 300,
+        "checkpoint-interval": 15
+      },
+      "sql-mode": ""
+    },
+    "storage": "s3:///test/prefix",
+    "success": true
+  },
+  {
+    "code": "CDC:ErrInvalidReplicaConfig",
+    "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, The consistent.compression:snappy must be 'none' or 'lz4'",
+    "name": "cli-invalid-compression",
+    "success": false
+  },
+  {
+    "code": "CDC:ErrConsistentStorage",
+    "error": "[CDC:ErrConsistentStorage]consistent storage (unsupported) not support",
+    "name": "edge-default-unsupported",
+    "success": false
+  },
+  {
+    "code": "CDC:ErrInvalidReplicaConfig",
+    "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, invalid storage uri: s3://bucket/%zz",
+    "name": "edge-default-malformed",
+    "success": false
+  },
+  {
+    "code": "CDC:ErrInvalidReplicaConfig",
+    "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, The consistent.compression:snappy must be 'none' or 'lz4'",
+    "name": "edge-default-compression",
+    "success": false
+  },
+  {
+    "code": null,
+    "error": "",
+    "name": "edge-default-blackhole",
+    "success": true
+  },
+  {
+    "code": "CDC:ErrConsistentStorage",
+    "error": "[CDC:ErrConsistentStorage]consistent storage (unsupported) not support",
+    "name": "edge-disabled-unsupported",
+    "success": false
+  },
+  {
+    "code": "CDC:ErrInvalidReplicaConfig",
+    "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, invalid storage uri: s3://bucket/%zz",
+    "name": "edge-disabled-malformed",
+    "success": false
+  },
+  {
+    "code": "CDC:ErrInvalidReplicaConfig",
+    "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, The consistent.compression:snappy must be 'none' or 'lz4'",
+    "name": "edge-disabled-compression",
+    "success": false
+  },
+  {
+    "code": null,
+    "error": "",
+    "name": "edge-disabled-blackhole",
+    "success": true
+  },
+  {
+    "code": "CDC:ErrConsistentStorage",
+    "error": "[CDC:ErrConsistentStorage]consistent storage (unsupported) not support",
+    "name": "edge-nil-unsupported",
+    "success": false
+  },
+  {
+    "code": "CDC:ErrInvalidReplicaConfig",
+    "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, invalid storage uri: s3://bucket/%zz",
+    "name": "edge-nil-malformed",
+    "success": false
+  },
+  {
+    "code": "CDC:ErrInvalidReplicaConfig",
+    "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, The consistent.compression:snappy must be 'none' or 'lz4'",
+    "name": "edge-nil-compression",
+    "success": false
+  },
+  {
+    "code": null,
+    "error": "",
+    "name": "edge-nil-blackhole",
+    "success": true
+  }
+]

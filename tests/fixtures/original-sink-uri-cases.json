@@ -1,0 +1,405 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestValidateTxnAtomicity",
+    "TestValidateProtocol"
+  ],
+  "observations": [
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 1,
+      "sink_uri": "mysql://normal:123456@127.0.0.1:3306",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "atomicity": "",
+      "kind": "split",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 2,
+      "split": true,
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": null,
+        "transaction_atomicity": "table"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 3,
+      "sink_uri": "mysql://normal:123456@127.0.0.1:3306?transaction-atomicity=table",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "atomicity": "table",
+      "kind": "split",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 4,
+      "split": false,
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 5,
+      "sink_uri": "mysql://normal:123456@127.0.0.1:3306?transaction-atomicity=none",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "atomicity": "none",
+      "kind": "split",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 6,
+      "split": true,
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkURIInvalid",
+      "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'global level atomicity is not supported by mysql scheme'",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": null,
+        "transaction_atomicity": "global"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 7,
+      "sink_uri": "mysql://normal:123456@127.0.0.1:3306?transaction-atomicity=global",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkURIInvalid",
+      "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'protocol canal is incompatible with tidb scheme'",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "canal",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 8,
+      "sink_uri": "tidb://normal:123456@127.0.0.1:3306?protocol=canal",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkURIInvalid",
+      "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'protocol default is incompatible with tidb scheme'",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 9,
+      "sink_uri": "tidb://normal:123456@127.0.0.1:3306?protocol=default",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkURIInvalid",
+      "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'protocol random is incompatible with tidb scheme'",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "random",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 10,
+      "sink_uri": "tidb://normal:123456@127.0.0.1:3306?protocol=random",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 11,
+      "sink_uri": "blackhole://normal:123456@127.0.0.1:3306?transaction-atomicity=none",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "atomicity": "none",
+      "kind": "split",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 12,
+      "split": true,
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "open-protocol",
+        "transaction_atomicity": "none"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 13,
+      "sink_uri": "kafka://127.0.0.1:9092?transaction-atomicity=none&protocol=open-protocol",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "atomicity": "none",
+      "kind": "split",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 14,
+      "split": true,
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 15,
+      "sink_uri": "kafka://127.0.0.1:9092?protocol=default",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "atomicity": "",
+      "kind": "split",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 16,
+      "split": true,
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkUnknownProtocol",
+      "error": "[CDC:ErrSinkUnknownProtocol]unknown '' message protocol for sink",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 17,
+      "sink_uri": "kafka://127.0.0.1:9092?transaction-atomicity=none",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkURIInvalid",
+      "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'table level atomicity is not supported by kafka scheme'",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "open-protocol",
+        "transaction_atomicity": "table"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 18,
+      "sink_uri": "kafka://127.0.0.1:9092?transaction-atomicity=table&protocol=open-protocol",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkURIInvalid",
+      "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'invalid level atomicity is not supported by kafka scheme'",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "open-protocol",
+        "transaction_atomicity": "invalid"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 19,
+      "sink_uri": "kafka://127.0.0.1:9092?transaction-atomicity=invalid&protocol=open-protocol",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkURIInvalid",
+      "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'invalid level atomicity is not supported by pulsar scheme'",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "open-protocol",
+        "transaction_atomicity": "invalid"
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 20,
+      "sink_uri": "pulsar://127.0.0.1:6550?transaction-atomicity=invalid&protocol=open-protocol",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "adjust",
+      "output": {
+        "protocol": "canal-json",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 21,
+      "sink_uri": "pulsar://127.0.0.1:6550/test?protocol=canal-json",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "atomicity": "",
+      "kind": "split",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 22,
+      "split": true,
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "code": "CDC:ErrSinkUnknownProtocol",
+      "error": "[CDC:ErrSinkUnknownProtocol]unknown 'whatever' message protocol for sink",
+      "input": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "kind": "uri",
+      "output": {
+        "protocol": "whatever",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateProtocol",
+      "sequence": 1,
+      "sink_uri": "kafka://127.0.0.1:9092?protocol=whatever",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "transaction_atomicity": null
+      },
+      "kind": "uri",
+      "output": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateProtocol",
+      "sequence": 2,
+      "sink_uri": "kafka://127.0.0.1:9092?protocol=default",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "kind": "uri",
+      "output": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateProtocol",
+      "sequence": 3,
+      "sink_uri": "kafka://127.0.0.1:9092",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "kind": "uri",
+      "output": {
+        "protocol": "default",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateProtocol",
+      "sequence": 4,
+      "sink_uri": "pulsar://127.0.0.1:6650",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": "canal-json",
+        "transaction_atomicity": null
+      },
+      "kind": "uri",
+      "output": {
+        "protocol": "canal-json",
+        "transaction_atomicity": null
+      },
+      "root": "TestValidateProtocol",
+      "sequence": 5,
+      "sink_uri": "pulsar://127.0.0.1:6650/test?protocol=canal-json",
+      "test": "TestValidateProtocol"
+    }
+  ]
+}

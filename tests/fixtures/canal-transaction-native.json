@@ -1,0 +1,1376 @@
+{
+  "original_reference": {
+    "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/x187210-canal-full-reference-independent-audit.json",
+    "sha256": "ef3c1df94b56094fb32c434bd55e05bfc952d0167af6d5e7d7df2018a602d793"
+  },
+  "original_observations": {
+    "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/x187111-canal-contract-Go-observations.jsonl",
+    "sha256": "b16a3fe40e8d754906bddf09c650e803a2d1db5a8a6844f73e4584a6bb6426e8"
+  },
+  "original_source": {
+    "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/upstream-go-v8.5.8/pkg/sink/codec/canal/canal_json_txn_encoder_test.go",
+    "sha256": "e3c8c784a8fd99d8dfdb557b2b2a4b7ba2410490a218b80e988ea773de74a75c"
+  },
+  "roots": [
+    "TestBuildCanalJSONTxnEventEncoder",
+    "TestCanalJSONTxnEventEncoderMaxMessageBytes",
+    "TestCanalJSONTxnEventEncoderUsesTargetNames",
+    "TestCanalJSONAppendTxnEventEncoderWithCallback"
+  ],
+  "observations": [
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 300,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "object_id": "0xc08bc30e10",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_txn_encoder",
+      "root": "TestCanalJSONTxnEventEncoderMaxMessageBytes",
+      "sequence": 1,
+      "site": "canal_json_txn_encoder_test.go:44:13",
+      "test": "TestCanalJSONTxnEventEncoderMaxMessageBytes"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc08bc30e10",
+        "error": null,
+        "input": {
+          "commit_ts": 470780067188572161,
+          "length": 1,
+          "original_iterator_preserved": true,
+          "physical_table_id": 112,
+          "rows": [
+            {
+              "after": {
+                "columns": [
+                  {
+                    "bytes_hex": "6161",
+                    "flags": 4099,
+                    "float_bits": null,
+                    "go_type": "string",
+                    "id": 1,
+                    "index": 0,
+                    "name": "a",
+                    "source_text": "aa",
+                    "type": 15,
+                    "value": "aa"
+                  }
+                ],
+                "decimal_observer_normalizations": [],
+                "handle": 1,
+                "native_reencoded_same_chunk": true,
+                "original_pk_is_handle": false,
+                "row_v2": "gAABAAAAAQIAYWE=",
+                "synthetic_handle": true,
+                "synthetic_key_is_not_physical_TiKV_capture": true
+              },
+              "before": null,
+              "row_type": 1
+            }
+          ],
+          "source_schema": "test",
+          "source_table": "t",
+          "start_ts": 470780067188572159,
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 4099,
+                  "Flen": 255,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": [
+              {
+                "id": 1,
+                "idx_name": {
+                  "O": "PRIMARY",
+                  "L": "primary"
+                },
+                "tbl_name": {
+                  "O": "",
+                  "L": ""
+                },
+                "idx_cols": [
+                  {
+                    "name": {
+                      "O": "a",
+                      "L": "a"
+                    },
+                    "offset": 0,
+                    "length": -1
+                  }
+                ],
+                "state": 5,
+                "backfill_state": 0,
+                "comment": "",
+                "index_type": 1,
+                "is_unique": true,
+                "is_primary": true,
+                "is_invisible": false,
+                "is_global": false,
+                "mv_index": false,
+                "vector_index": null,
+                "partial_condition_expr_string": ""
+              }
+            ],
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "t"
+        }
+      },
+      "kind": "append_txn",
+      "root": "TestCanalJSONTxnEventEncoderMaxMessageBytes",
+      "sequence": 2,
+      "site": "canal_json_txn_encoder_test.go:45:17",
+      "test": "TestCanalJSONTxnEventEncoderMaxMessageBytes"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONTxnEventEncoderMaxMessageBytes",
+      "sequence": 3,
+      "site": "canal_json_txn_encoder_test.go:46:10",
+      "test": "TestCanalJSONTxnEventEncoderMaxMessageBytes"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 100,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "object_id": "0xc08bc30eb0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_txn_encoder",
+      "root": "TestCanalJSONTxnEventEncoderMaxMessageBytes",
+      "sequence": 4,
+      "site": "canal_json_txn_encoder_test.go:50:12",
+      "test": "TestCanalJSONTxnEventEncoderMaxMessageBytes"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc08bc30eb0",
+        "error": {
+          "go_type": "*errors.withStack",
+          "text": "[CDC:ErrMessageTooLarge]message is too large. table:t, length:245, maxMessageBytes:100"
+        },
+        "input": {
+          "commit_ts": 470780067188572161,
+          "length": 1,
+          "original_iterator_preserved": true,
+          "physical_table_id": 112,
+          "rows": [
+            {
+              "after": {
+                "columns": [
+                  {
+                    "bytes_hex": "6161",
+                    "flags": 4099,
+                    "float_bits": null,
+                    "go_type": "string",
+                    "id": 1,
+                    "index": 0,
+                    "name": "a",
+                    "source_text": "aa",
+                    "type": 15,
+                    "value": "aa"
+                  }
+                ],
+                "decimal_observer_normalizations": [],
+                "handle": 1,
+                "native_reencoded_same_chunk": true,
+                "original_pk_is_handle": false,
+                "row_v2": "gAABAAAAAQIAYWE=",
+                "synthetic_handle": true,
+                "synthetic_key_is_not_physical_TiKV_capture": true
+              },
+              "before": null,
+              "row_type": 1
+            }
+          ],
+          "source_schema": "test",
+          "source_table": "t",
+          "start_ts": 470780067188572159,
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 4099,
+                  "Flen": 255,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": [
+              {
+                "id": 1,
+                "idx_name": {
+                  "O": "PRIMARY",
+                  "L": "primary"
+                },
+                "tbl_name": {
+                  "O": "",
+                  "L": ""
+                },
+                "idx_cols": [
+                  {
+                    "name": {
+                      "O": "a",
+                      "L": "a"
+                    },
+                    "offset": 0,
+                    "length": -1
+                  }
+                ],
+                "state": 5,
+                "backfill_state": 0,
+                "comment": "",
+                "index_type": 1,
+                "is_unique": true,
+                "is_primary": true,
+                "is_invisible": false,
+                "is_global": false,
+                "mv_index": false,
+                "vector_index": null,
+                "partial_condition_expr_string": ""
+              }
+            ],
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "t"
+        }
+      },
+      "kind": "append_txn",
+      "root": "TestCanalJSONTxnEventEncoderMaxMessageBytes",
+      "sequence": 5,
+      "site": "canal_json_txn_encoder_test.go:51:16",
+      "test": "TestCanalJSONTxnEventEncoderMaxMessageBytes"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*errors.withStack",
+            "text": "[CDC:ErrMessageTooLarge]message is too large. table:t, length:245, maxMessageBytes:100"
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONTxnEventEncoderMaxMessageBytes",
+      "sequence": 6,
+      "site": "canal_json_txn_encoder_test.go:52:10",
+      "test": "TestCanalJSONTxnEventEncoderMaxMessageBytes"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "object_id": "0xc0a8f0de00",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_txn_encoder",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 1,
+      "site": "canal_json_txn_encoder_test.go:75:13",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*canal.JSONTxnEventEncoder",
+            "pointer": "0xc0a8f0de00",
+            "value": {}
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 2,
+      "site": "canal_json_txn_encoder_test.go:76:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc0a8f0de00",
+        "messages": [],
+        "original_messages_returned_unchanged": true,
+        "returned_nil": true
+      },
+      "kind": "build",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 3,
+      "site": "canal_json_txn_encoder_test.go:83:18",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "[]*common.Message",
+            "value": null
+          },
+          {
+            "go_type": "int",
+            "value": 0
+          }
+        ],
+        "helper": "Len",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 4,
+      "site": "canal_json_txn_encoder_test.go:84:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc0a8f0de00",
+        "error": null,
+        "input": {
+          "commit_ts": 470780067408510977,
+          "length": 2,
+          "original_iterator_preserved": true,
+          "physical_table_id": 112,
+          "rows": [
+            {
+              "after": {
+                "columns": [
+                  {
+                    "bytes_hex": "6161",
+                    "flags": 4099,
+                    "float_bits": null,
+                    "go_type": "string",
+                    "id": 1,
+                    "index": 0,
+                    "name": "a",
+                    "source_text": "aa",
+                    "type": 15,
+                    "value": "aa"
+                  }
+                ],
+                "decimal_observer_normalizations": [],
+                "handle": 1,
+                "native_reencoded_same_chunk": true,
+                "original_pk_is_handle": false,
+                "row_v2": "gAABAAAAAQIAYWE=",
+                "synthetic_handle": true,
+                "synthetic_key_is_not_physical_TiKV_capture": true
+              },
+              "before": null,
+              "row_type": 1
+            },
+            {
+              "after": {
+                "columns": [
+                  {
+                    "bytes_hex": "6262",
+                    "flags": 4099,
+                    "float_bits": null,
+                    "go_type": "string",
+                    "id": 1,
+                    "index": 0,
+                    "name": "a",
+                    "source_text": "bb",
+                    "type": 15,
+                    "value": "bb"
+                  }
+                ],
+                "decimal_observer_normalizations": [],
+                "handle": 1,
+                "native_reencoded_same_chunk": true,
+                "original_pk_is_handle": false,
+                "row_v2": "gAABAAAAAQIAYmI=",
+                "synthetic_handle": true,
+                "synthetic_key_is_not_physical_TiKV_capture": true
+              },
+              "before": null,
+              "row_type": 1
+            }
+          ],
+          "source_schema": "test",
+          "source_table": "t",
+          "start_ts": 470780067408510975,
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 4099,
+                  "Flen": 255,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": [
+              {
+                "id": 1,
+                "idx_name": {
+                  "O": "PRIMARY",
+                  "L": "primary"
+                },
+                "tbl_name": {
+                  "O": "",
+                  "L": ""
+                },
+                "idx_cols": [
+                  {
+                    "name": {
+                      "O": "a",
+                      "L": "a"
+                    },
+                    "offset": 0,
+                    "length": -1
+                  }
+                ],
+                "state": 5,
+                "backfill_state": 0,
+                "comment": "",
+                "index_type": 1,
+                "is_unique": true,
+                "is_primary": true,
+                "is_invisible": false,
+                "is_global": false,
+                "mv_index": false,
+                "vector_index": null,
+                "partial_condition_expr_string": ""
+              }
+            ],
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "test",
+          "target_table": "t"
+        }
+      },
+      "kind": "append_txn",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 5,
+      "site": "canal_json_txn_encoder_test.go:90:17",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 6,
+      "site": "canal_json_txn_encoder_test.go:91:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "int",
+            "value": 0
+          },
+          {
+            "go_type": "int",
+            "value": 0
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 7,
+      "site": "canal_json_txn_encoder_test.go:92:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc0a8f0de00",
+        "messages": [
+          {
+            "callback_non_nil": true,
+            "key": null,
+            "length": 454,
+            "rows": 2,
+            "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJ0IiwicGtOYW1lcyI6WyJhIl0sImlzRGRsIjpmYWxzZSwidHlwZSI6IklOU0VSVCIsImVzIjoxNzk1ODgzNDM1ODU0LCJ0cyI6MTc5NTg4MzQzNTg2Miwic3FsIjoiIiwic3FsVHlwZSI6eyJhIjoxMn0sIm15c3FsVHlwZSI6eyJhIjoidmFyY2hhciJ9LCJvbGQiOm51bGwsImRhdGEiOlt7ImEiOiJhYSJ9XX17ImlkIjowLCJkYXRhYmFzZSI6InRlc3QiLCJ0YWJsZSI6InQiLCJwa05hbWVzIjpbImEiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiSU5TRVJUIiwiZXMiOjE3OTU4ODM0MzU4NTQsInRzIjoxNzk1ODgzNDM1ODYyLCJzcWwiOiIiLCJzcWxUeXBlIjp7ImEiOjEyfSwibXlzcWxUeXBlIjp7ImEiOiJ2YXJjaGFyIn0sIm9sZCI6bnVsbCwiZGF0YSI6W3siYSI6ImJiIn1dfQ=="
+          }
+        ],
+        "original_messages_returned_unchanged": true,
+        "returned_nil": false
+      },
+      "kind": "build",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 8,
+      "site": "canal_json_txn_encoder_test.go:94:17",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "[]*common.Message",
+            "json_error": "json: unsupported type: func()",
+            "text": "[0xc0a907e550]"
+          },
+          {
+            "go_type": "int",
+            "value": 1
+          }
+        ],
+        "helper": "Len",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 9,
+      "site": "canal_json_txn_encoder_test.go:95:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "message": {
+          "callback_non_nil": true,
+          "key": null,
+          "length": 454,
+          "rows": 2,
+          "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0ZXN0IiwidGFibGUiOiJ0IiwicGtOYW1lcyI6WyJhIl0sImlzRGRsIjpmYWxzZSwidHlwZSI6IklOU0VSVCIsImVzIjoxNzk1ODgzNDM1ODU0LCJ0cyI6MTc5NTg4MzQzNTg2Miwic3FsIjoiIiwic3FsVHlwZSI6eyJhIjoxMn0sIm15c3FsVHlwZSI6eyJhIjoidmFyY2hhciJ9LCJvbGQiOm51bGwsImRhdGEiOlt7ImEiOiJhYSJ9XX17ImlkIjowLCJkYXRhYmFzZSI6InRlc3QiLCJ0YWJsZSI6InQiLCJwa05hbWVzIjpbImEiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiSU5TRVJUIiwiZXMiOjE3OTU4ODM0MzU4NTQsInRzIjoxNzk1ODgzNDM1ODYyLCJzcWwiOiIiLCJzcWxUeXBlIjp7ImEiOjEyfSwibXlzcWxUeXBlIjp7ImEiOiJ2YXJjaGFyIn0sIm9sZCI6bnVsbCwiZGF0YSI6W3siYSI6ImJiIn1dfQ=="
+        },
+        "original_callback_invoked_once": true
+      },
+      "kind": "callback",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 10,
+      "site": "canal_json_txn_encoder_test.go:96:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "int",
+            "value": 1
+          },
+          {
+            "go_type": "int",
+            "value": 1
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 11,
+      "site": "canal_json_txn_encoder_test.go:97:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "func()",
+            "json_error": "json: unsupported type: func()",
+            "text": "<nil>"
+          }
+        ],
+        "helper": "Nil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 12,
+      "site": "canal_json_txn_encoder_test.go:99:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "int",
+            "value": 0
+          },
+          {
+            "go_type": "int",
+            "value": 0
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 13,
+      "site": "canal_json_txn_encoder_test.go:100:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "int",
+            "value": 0
+          },
+          {
+            "go_type": "int",
+            "value": 0
+          }
+        ],
+        "helper": "Equal",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONAppendTxnEventEncoderWithCallback",
+      "sequence": 14,
+      "site": "canal_json_txn_encoder_test.go:101:10",
+      "test": "TestCanalJSONAppendTxnEventEncoderWithCallback"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "object_id": "0xc0a90cccd0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_txn_encoder",
+      "root": "TestCanalJSONTxnEventEncoderUsesTargetNames",
+      "sequence": 1,
+      "site": "canal_json_txn_encoder_test.go:58:13",
+      "test": "TestCanalJSONTxnEventEncoderUsesTargetNames"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc0a90cccd0",
+        "error": null,
+        "input": {
+          "commit_ts": 2,
+          "length": 1,
+          "original_iterator_preserved": true,
+          "physical_table_id": 20,
+          "rows": [
+            {
+              "after": {
+                "columns": [
+                  {
+                    "bytes_hex": null,
+                    "flags": 3,
+                    "float_bits": null,
+                    "go_type": "int64",
+                    "id": 1,
+                    "index": 0,
+                    "name": "id",
+                    "source_text": "1",
+                    "type": 3,
+                    "value": 1
+                  },
+                  {
+                    "bytes_hex": "616c696365",
+                    "flags": 0,
+                    "float_bits": null,
+                    "go_type": "string",
+                    "id": 2,
+                    "index": 1,
+                    "name": "name",
+                    "source_text": "alice",
+                    "type": 15,
+                    "value": "alice"
+                  }
+                ],
+                "decimal_observer_normalizations": [],
+                "handle": 1,
+                "native_reencoded_same_chunk": true,
+                "original_pk_is_handle": false,
+                "row_v2": "gAACAAAAAQIBAAYAAWFsaWNl",
+                "synthetic_handle": true,
+                "synthetic_key_is_not_physical_TiKV_capture": true
+              },
+              "before": null,
+              "row_type": 1
+            }
+          ],
+          "source_schema": "source_db",
+          "source_table": "source_table",
+          "start_ts": 1,
+          "table_info": {
+            "id": 20,
+            "name": {
+              "O": "source_table",
+              "L": "source_table"
+            },
+            "charset": "",
+            "collate": "",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 3,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": -1,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "target_schema": "target_db",
+          "target_table": "target_table"
+        }
+      },
+      "kind": "append_txn",
+      "root": "TestCanalJSONTxnEventEncoderUsesTargetNames",
+      "sequence": 2,
+      "site": "canal_json_txn_encoder_test.go:59:29",
+      "test": "TestCanalJSONTxnEventEncoderUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          null
+        ],
+        "helper": "NoError",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONTxnEventEncoderUsesTargetNames",
+      "sequence": 3,
+      "site": "canal_json_txn_encoder_test.go:59:10",
+      "test": "TestCanalJSONTxnEventEncoderUsesTargetNames"
+    },
+    {
+      "data": {
+        "encoder_id": "0xc0a90cccd0",
+        "messages": [
+          {
+            "callback_non_nil": true,
+            "key": null,
+            "length": 289,
+            "rows": 1,
+            "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJ0YXJnZXRfZGIiLCJ0YWJsZSI6InRhcmdldF90YWJsZSIsInBrTmFtZXMiOlsiaWQiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiSU5TRVJUIiwiZXMiOjAsInRzIjoxNzk1ODgzNDM1ODY2LCJzcWwiOiIiLCJzcWxUeXBlIjp7ImlkIjo0LCJuYW1lIjoxMn0sIm15c3FsVHlwZSI6eyJpZCI6ImludCIsIm5hbWUiOiJ2YXJjaGFyIn0sIm9sZCI6bnVsbCwiZGF0YSI6W3siaWQiOiIxIiwibmFtZSI6ImFsaWNlIn1dfQ=="
+          }
+        ],
+        "original_messages_returned_unchanged": true,
+        "returned_nil": false
+      },
+      "kind": "build",
+      "root": "TestCanalJSONTxnEventEncoderUsesTargetNames",
+      "sequence": 4,
+      "site": "canal_json_txn_encoder_test.go:61:22",
+      "test": "TestCanalJSONTxnEventEncoderUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "[]*common.Message",
+            "json_error": "json: unsupported type: func()",
+            "text": "[0xc0a90cce10]"
+          },
+          {
+            "go_type": "int",
+            "value": 1
+          }
+        ],
+        "helper": "Len",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONTxnEventEncoderUsesTargetNames",
+      "sequence": 5,
+      "site": "canal_json_txn_encoder_test.go:62:10",
+      "test": "TestCanalJSONTxnEventEncoderUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "{\"id\":0,\"database\":\"target_db\",\"table\":\"target_table\",\"pkNames\":[\"id\"],\"isDdl\":false,\"type\":\"INSERT\",\"es\":0,\"ts\":1795883435866,\"sql\":\"\",\"sqlType\":{\"id\":4,\"name\":12},\"mysqlType\":{\"id\":\"int\",\"name\":\"varchar\"},\"old\":null,\"data\":[{\"id\":\"1\",\"name\":\"alice\"}]}"
+          },
+          {
+            "go_type": "string",
+            "value": "\"database\":\"target_db\""
+          }
+        ],
+        "helper": "Contains",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONTxnEventEncoderUsesTargetNames",
+      "sequence": 6,
+      "site": "canal_json_txn_encoder_test.go:63:10",
+      "test": "TestCanalJSONTxnEventEncoderUsesTargetNames"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "string",
+            "value": "{\"id\":0,\"database\":\"target_db\",\"table\":\"target_table\",\"pkNames\":[\"id\"],\"isDdl\":false,\"type\":\"INSERT\",\"es\":0,\"ts\":1795883435866,\"sql\":\"\",\"sqlType\":{\"id\":4,\"name\":12},\"mysqlType\":{\"id\":\"int\",\"name\":\"varchar\"},\"old\":null,\"data\":[{\"id\":\"1\",\"name\":\"alice\"}]}"
+          },
+          {
+            "go_type": "string",
+            "value": "\"table\":\"target_table\""
+          }
+        ],
+        "helper": "Contains",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestCanalJSONTxnEventEncoderUsesTargetNames",
+      "sequence": 7,
+      "site": "canal_json_txn_encoder_test.go:64:10",
+      "test": "TestCanalJSONTxnEventEncoderUsesTargetNames"
+    },
+    {
+      "data": {
+        "config": {
+          "ChangefeedID": {
+            "id": {
+              "low": 0,
+              "high": 0
+            },
+            "display": {
+              "name": ""
+            }
+          },
+          "Protocol": 5,
+          "MaxMessageBytes": 10485760,
+          "MaxBatchSize": 16,
+          "DeleteOnlyHandleKeyColumns": false,
+          "LargeMessageHandle": {
+            "large-message-handle-option": "none",
+            "large-message-handle-compression": "none",
+            "claim-check-storage-uri": "",
+            "claim-check-raw-value": false
+          },
+          "EnableTiDBExtension": false,
+          "EnableRowChecksum": false,
+          "OutputRowKey": false,
+          "AvroConfluentSchemaRegistry": "",
+          "AvroDecimalHandlingMode": "precise",
+          "AvroBigintUnsignedHandlingMode": "long",
+          "AvroGlueSchemaRegistry": null,
+          "AvroEnableWatermark": false,
+          "ContentCompatible": false,
+          "Delimiter": "",
+          "Quote": "",
+          "NullString": "",
+          "IncludeCommitTs": false,
+          "Terminator": "",
+          "BinaryEncodingMethod": "",
+          "OutputOldValue": false,
+          "OutputHandleKey": false,
+          "OnlyOutputUpdatedColumns": false,
+          "OpenOutputOldValue": true,
+          "EncodingFormat": "json",
+          "TimeZone": {},
+          "DebeziumDisableSchema": false,
+          "DebeziumOutputOldValue": true,
+          "CSVOutputFieldHeader": false
+        },
+        "object_id": "0xc0a90ccff0",
+        "original_concrete_type_preserved": true,
+        "returned_non_nil": true
+      },
+      "kind": "new_txn_encoder",
+      "root": "TestBuildCanalJSONTxnEventEncoder",
+      "sequence": 1,
+      "site": "canal_json_txn_encoder_test.go:29:13",
+      "test": "TestBuildCanalJSONTxnEventEncoder"
+    },
+    {
+      "data": {
+        "arguments": [
+          {
+            "go_type": "*canal.JSONTxnEventEncoder",
+            "pointer": "0xc0a90ccff0",
+            "value": {}
+          }
+        ],
+        "helper": "NotNil",
+        "original_assertion_passed": true
+      },
+      "kind": "assertion",
+      "root": "TestBuildCanalJSONTxnEventEncoder",
+      "sequence": 2,
+      "site": "canal_json_txn_encoder_test.go:30:10",
+      "test": "TestBuildCanalJSONTxnEventEncoder"
+    }
+  ]
+}

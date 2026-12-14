@@ -1,0 +1,47 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "cases": [
+    {
+      "topic": "avro.events",
+      "paths": [
+        "/subjects/avro_events-key/versions",
+        "/subjects/avro_events-value/versions"
+      ]
+    },
+    {
+      "topic": "ticdc-avro-test",
+      "paths": [
+        "/subjects/ticdc-avro-test-key/versions",
+        "/subjects/ticdc-avro-test-value/versions"
+      ]
+    },
+    {
+      "topic": "9-topic.v1",
+      "paths": [
+        "/subjects/9-topic_v1-key/versions",
+        "/subjects/9-topic_v1-value/versions"
+      ]
+    },
+    {
+      "topic": "plain_topic",
+      "paths": [
+        "/subjects/plain_topic-key/versions",
+        "/subjects/plain_topic-value/versions"
+      ]
+    },
+    {
+      "topic": "many..dots-and--dashes",
+      "paths": [
+        "/subjects/many__dots-and--dashes-key/versions",
+        "/subjects/many__dots-and--dashes-value/versions"
+      ]
+    },
+    {
+      "topic": "a.b-c_d9",
+      "paths": [
+        "/subjects/a_b-c_d9-key/versions",
+        "/subjects/a_b-c_d9-value/versions"
+      ]
+    }
+  ]
+}

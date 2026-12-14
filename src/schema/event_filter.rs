@@ -1,0 +1,593 @@
+//! Delivery filters. Source subscriptions and schema evolution always continue.
+use crate::{
+    cdcpb::event::Row,
+    codec::{quote, Table},
+    filter, integrity, sorter,
+};
+use anyhow::{ensure, Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::{Column, MySqlConnection, Row as _, Type, TypeInfo};
+use std::collections::HashSet;
+
+fn null_default<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Default>(
+    d: D,
+) -> std::result::Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Spec {
+    pub case_sensitive: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub ignore_txn_start_ts: Vec<u64>,
+    #[serde(deserialize_with = "null_default")]
+    pub event_filters: Vec<Rule>,
+}
+#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rule {
+    #[serde(deserialize_with = "null_default")]
+    pub matcher: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub ignore_event: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub ignore_sql: Vec<String>,
+    pub ignore_insert_value_expr: String,
+    pub ignore_update_old_value_expr: String,
+    pub ignore_update_new_value_expr: String,
+    pub ignore_delete_value_expr: String,
+}
+impl Spec {
+    pub fn from_replica(replica: &Value) -> Result<Self> {
+        Ok(Self {
+            case_sensitive: replica["case_sensitive"].as_bool().unwrap_or(false),
+            ignore_txn_start_ts: serde_json::from_value(
+                replica["filter"]["ignore_txn_start_ts"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into(),
+            )?,
+            event_filters: serde_json::from_value(
+                replica["filter"]["event_filters"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into(),
+            )?,
+        })
+    }
+    pub fn is_default(&self) -> bool {
+        self.ignore_txn_start_ts.is_empty() && self.event_filters.is_empty()
+    }
+    pub fn compile(&self) -> Result<Engine> {
+        let mut rules = Vec::new();
+        for rule in &self.event_filters {
+            let names = |case_sensitive| {
+                filter::Spec {
+                    rules: rule.matcher.clone(),
+                    case_sensitive,
+                }
+                .compile_catalog()
+            };
+            for event in &rule.ignore_event {
+                ensure!(
+                    crate::preflight::EVENTS.contains(&event.as_str())
+                        && !matches!(
+                            event.as_str(),
+                            "add foreign key"
+                                | "drop foreign key"
+                                | "add fulltext index"
+                                | "create hybrid index"
+                        ),
+                    "invalid ignore event type: {event}"
+                );
+            }
+            rules.push(Compiled {
+                names: names(self.case_sensitive)?,
+                // Pinned Go newExprFilterRule does not wrap CaseInsensitive.
+                expressions: names(true)?,
+                query: if rule.ignore_sql.is_empty() {
+                    None
+                } else {
+                    Some(regex::Regex::new(&format!(
+                        "(?i){}",
+                        rule.ignore_sql.join("|")
+                    ))?)
+                },
+                rule: rule.clone(),
+            });
+        }
+        Ok(Engine {
+            tls: Default::default(),
+            binding: Default::default(),
+            spec: self.clone(),
+            rules,
+            source: None,
+            validated_expressions: HashSet::new(),
+        })
+    }
+}
+struct Compiled {
+    names: filter::Filter,
+    expressions: filter::Filter,
+    query: Option<regex::Regex>,
+    rule: Rule,
+}
+pub struct Engine {
+    pub(crate) tls: crate::tls::Transport,
+    binding: crate::source_endpoints::Binding,
+    pub spec: Spec,
+    rules: Vec<Compiled>,
+    source: Option<(MySqlConnection, Option<u64>)>,
+    validated_expressions: HashSet<String>,
+}
+impl Default for Engine {
+    fn default() -> Self {
+        Spec::default().compile().expect("empty event filter")
+    }
+}
+// pkg/filter/ddl.go at v8.5.8. Keep unknown ActionTypes unfiltered.
+fn ddl_type(kind: u64) -> Option<(&'static str, bool)> {
+    let name = match kind {
+        1 => "create database",
+        2 => "drop database",
+        26 => "modify schema charset and collate",
+        3 | 60 => "create table",
+        4 => "drop table",
+        11 => "truncate table",
+        14 | 47 => "rename table",
+        25 => "recover table",
+        17 => "modify table comment",
+        22 => "modify table charset and collate",
+        21 => "create view",
+        24 => "drop view",
+        19 => "add table partition",
+        20 => "drop table partition",
+        23 => "truncate table partition",
+        42 => "exchange table partition",
+        64 => "reorganize table partition",
+        71 => "alter table partitioning",
+        72 => "remove table partitioning",
+        5 | 37 => "add column",
+        6 | 38 => "drop column",
+        12 => "modify column",
+        15 => "set default value",
+        13 => "rebase auto id",
+        32 => "add primary key",
+        33 => "drop primary key",
+        7 => "create index",
+        8 => "drop index",
+        18 => "rename index",
+        41 => "alter index visibility",
+        65 => "alter ttl info",
+        67 => "alter ttl remove",
+        61 => "multi schema change",
+        9 => "add foreign key",
+        10 => "drop foreign key",
+        230 => "add fulltext index",
+        231 => "create hybrid index",
+        _ => return None,
+    };
+    Some((
+        name,
+        !matches!(kind, 1..=4 | 9..=11 | 21 | 24..=26 | 60 | 230 | 231),
+    ))
+}
+fn event_matches(events: &[String], event: &str, ddl: bool, alter: bool) -> bool {
+    events.iter().any(|e| {
+        e == event
+            || e == if ddl { "all ddl" } else { "all dml" }
+            || ddl && alter && e == "alter table"
+            || e == "create schema" && event == "create database"
+            || e == "drop schema" && event == "drop database"
+    })
+}
+fn name_matches(names: &filter::Filter, db: &str, table: &str) -> bool {
+    if table.is_empty() {
+        names.matches_schema(db)
+    } else {
+        names.matches(db, table)
+    }
+}
+impl Engine {
+    pub(crate) fn bind_source(&mut self, binding: crate::source_endpoints::Binding) {
+        if self.binding != binding {
+            self.source = None;
+        }
+        self.binding = binding;
+    }
+    pub fn ddl(&self, db: &str, table: &str, job: &Value) -> Result<bool> {
+        if self
+            .spec
+            .ignore_txn_start_ts
+            .contains(&job["start_ts"].as_u64().unwrap_or(0))
+        {
+            return Ok(true);
+        }
+        let Some((event, alter)) = job["type"].as_u64().and_then(ddl_type) else {
+            return Ok(false);
+        };
+        let query = job["query"].as_str().unwrap_or("");
+        let matching = self
+            .rules
+            .iter()
+            .filter(|r| name_matches(&r.names, db, table))
+            .collect::<Vec<_>>();
+        ensure!(
+            matching.is_empty() || !matches!(job["type"].as_u64(), Some(9 | 10 | 230 | 231)),
+            "event type {event} not valid"
+        );
+        Ok(matching.iter().any(|r| {
+            name_matches(&r.names, db, table)
+                && (event_matches(&r.rule.ignore_event, event, true, alter)
+                    || !query.is_empty() && r.query.as_ref().is_some_and(|q| q.is_match(query)))
+        }))
+    }
+    /// Users may apply an ignored DDL on the target before its source job is
+    /// observed. A startup comparison cannot reject this intentional interval.
+    pub fn can_ignore_ddl(&self, table: &Table) -> bool {
+        !self.spec.ignore_txn_start_ts.is_empty()
+            || self.rules.iter().any(|r| {
+                r.names.matches(&table.db, &table.name)
+                    && (r.query.is_some()
+                        || r.rule.ignore_event.iter().any(|event| {
+                            !matches!(event.as_str(), "insert" | "update" | "delete" | "all dml")
+                        }))
+            })
+    }
+    /// Intentional row divergence disables full-source equality proofs at DDL.
+    pub fn divergent(&self, table: &Table) -> bool {
+        !self.spec.ignore_txn_start_ts.is_empty()
+            || self.rules.iter().any(|r| {
+                r.names.matches(&table.db, &table.name)
+                    && r.rule
+                        .ignore_event
+                        .iter()
+                        .any(|e| matches!(e.as_str(), "insert" | "update" | "delete" | "all dml"))
+                    || r.expressions.matches(&table.db, &table.name)
+                        && [
+                            &r.rule.ignore_insert_value_expr,
+                            &r.rule.ignore_update_old_value_expr,
+                            &r.rule.ignore_update_new_value_expr,
+                            &r.rule.ignore_delete_value_expr,
+                        ]
+                        .iter()
+                        .any(|e| !e.is_empty())
+            })
+    }
+    pub(crate) fn filters_delete(&self, table: &Table) -> bool {
+        !self.spec.ignore_txn_start_ts.is_empty()
+            || self.type_ignored(table, "delete")
+            || self.rules.iter().any(|rule| {
+                !rule.rule.ignore_delete_value_expr.is_empty()
+                    && rule.expressions.matches(&table.db, &table.name)
+            })
+    }
+
+    fn type_ignored(&self, table: &Table, event: &str) -> bool {
+        self.rules.iter().any(|r| {
+            r.names.matches(&table.db, &table.name)
+                && event_matches(&r.rule.ignore_event, event, false, false)
+        })
+    }
+    fn expressions(&self, table: &Table, event: &str, old: bool) -> Vec<&str> {
+        self.rules
+            .iter()
+            .filter(|r| r.expressions.matches(&table.db, &table.name))
+            .map(|r| match (event, old) {
+                ("insert", _) => &r.rule.ignore_insert_value_expr,
+                ("delete", _) => &r.rule.ignore_delete_value_expr,
+                ("update", true) => &r.rule.ignore_update_old_value_expr,
+                _ => &r.rule.ignore_update_new_value_expr,
+            })
+            .filter(|e| !e.is_empty())
+            .map(String::as_str)
+            .collect()
+    }
+    pub async fn plan(
+        &mut self,
+        table: &Table,
+        row: &Row,
+        store: &mut sorter::Store,
+        integrity: &integrity::Spec,
+        upstream: &str,
+        raw_changes: bool,
+    ) -> Result<crate::delivery::Plan> {
+        use crate::delivery::Plan;
+        if let Some(plan) = store.delivery_plan(row).await? {
+            return Plan::from_bits(plan);
+        }
+        let plan = self
+            .calculate_plan(table, row, integrity, upstream, raw_changes)
+            .await?;
+        store.set_delivery_plan(row, plan.bits()).await?;
+        Self::log_plan(table, row, plan);
+        Ok(plan)
+    }
+
+    pub(crate) async fn plan_page(
+        &mut self,
+        rows: &[(&Table, &Row)],
+        store: &mut sorter::Store,
+        integrity: &integrity::Spec,
+        upstream: &str,
+        raw_changes: bool,
+    ) -> Result<Vec<crate::delivery::Plan>> {
+        use crate::delivery::Plan;
+        let mut plans = Vec::with_capacity(rows.len());
+        let mut uncached = Vec::new();
+        for &(table, row) in rows {
+            let plan = match store.delivery_plan(row).await? {
+                Some(bits) => Plan::from_bits(bits)?,
+                None => {
+                    let plan = self
+                        .calculate_plan(table, row, integrity, upstream, raw_changes)
+                        .await?;
+                    uncached.push((table, row, plan));
+                    plan
+                }
+            };
+            plans.push(plan);
+        }
+        if !uncached.is_empty() {
+            let updates = uncached
+                .iter()
+                .map(|&(_, row, plan)| (row, plan.bits()))
+                .collect::<Vec<_>>();
+            store.set_delivery_plans(&updates).await?;
+            for (table, row, plan) in uncached {
+                Self::log_plan(table, row, plan);
+            }
+        }
+        Ok(plans)
+    }
+
+    async fn calculate_plan(
+        &mut self,
+        table: &Table,
+        row: &Row,
+        integrity: &integrity::Spec,
+        upstream: &str,
+        raw_changes: bool,
+    ) -> Result<crate::delivery::Plan> {
+        use crate::delivery::Plan;
+        let ignored = self.spec.ignore_txn_start_ts.contains(&row.start_ts)
+            || self.type_ignored(
+                table,
+                if row.op_type == 2 {
+                    "delete"
+                } else if row.old_value.is_empty() {
+                    "insert"
+                } else {
+                    "update"
+                },
+            );
+        let plan = if ignored || row.old_value.is_empty() && row.value.is_empty() {
+            Plan::SKIP
+        } else if !raw_changes && table.unique_changed(row)? {
+            log::debug!(
+                "split update event startTs={} commitTs={} table={}",
+                row.start_ts,
+                row.commit_ts,
+                table.qualified
+            );
+            let delete = Plan::part(row, false);
+            let insert = Plan::part(row, true);
+            Plan::split(
+                !self.ignore(table, &delete, integrity, upstream).await?,
+                !self.ignore(table, &insert, integrity, upstream).await?,
+            )
+        } else if self.ignore(table, row, integrity, upstream).await? {
+            Plan::SKIP
+        } else {
+            Plan::ORIGINAL
+        };
+        Ok(plan)
+    }
+
+    fn log_plan(table: &Table, row: &Row, plan: crate::delivery::Plan) {
+        if crate::logging::scenario_diagnostics() {
+            log::debug!(
+                "row delivery plan cached commit_ts={} table={} mask={}",
+                row.commit_ts,
+                table.qualified,
+                plan.bits()
+            );
+        }
+    }
+    async fn ignore(
+        &mut self,
+        table: &Table,
+        row: &Row,
+        integrity: &integrity::Spec,
+        upstream: &str,
+    ) -> Result<bool> {
+        let event = if row.op_type == 2 {
+            "delete"
+        } else if row.old_value.is_empty() {
+            "insert"
+        } else {
+            "update"
+        };
+        let mut ignored = self.spec.ignore_txn_start_ts.contains(&row.start_ts)
+            || self.type_ignored(table, event);
+        if !ignored {
+            integrity.check(table, row)?;
+            for rule in self
+                .rules
+                .iter()
+                .filter(|rule| rule.expressions.matches(&table.db, &table.name))
+            {
+                let rule = &rule.rule;
+                let expressions: &[(bool, &str)] = match event {
+                    "insert" => &[(false, &rule.ignore_insert_value_expr)],
+                    "delete" => &[(true, &rule.ignore_delete_value_expr)],
+                    _ => &[
+                        (true, &rule.ignore_update_old_value_expr),
+                        (false, &rule.ignore_update_new_value_expr),
+                    ],
+                };
+                // Go evaluates both sides of an UPDATE before ORing the result,
+                // then stops at the first matching rule.
+                for &(_, expression) in expressions.iter().filter(|(_, e)| !e.is_empty()) {
+                    if !self.validated_expressions.contains(expression) {
+                        validate_expression(expression)?;
+                        self.validated_expressions.insert(expression.to_owned());
+                    }
+                }
+                let mut matched = false;
+                for &(old, expression) in expressions.iter().filter(|(_, e)| !e.is_empty()) {
+                    if self.source.is_none() {
+                        let mut source = self.binding.connect(&self.tls, upstream).await?;
+                        crate::configure_session(&mut source).await?;
+                        self.source = Some((source, None));
+                    }
+                    let ts = row
+                        .commit_ts
+                        .checked_sub(u64::from(old))
+                        .context("invalid row TSO")?;
+                    let predicate = record_predicate(table, row, old)?;
+                    let result = async {
+                        let (source, snapshot) = self.source.as_mut().unwrap();
+                        if *snapshot != Some(ts) {
+                            sqlx::query("SET SESSION tidb_snapshot=?")
+                                .bind(ts.to_string())
+                                .execute(&mut *source)
+                                .await?;
+                            *snapshot = Some(ts);
+                        }
+                        evaluate(source, expression, &format!("{}{predicate}", table.qualified))
+                            .await
+                    }
+                    .await;
+                    match result {
+                        Ok(decision) => matched |= decision,
+                        Err(error) => {
+                            self.source = None;
+                            return Err(error);
+                        }
+                    }
+                }
+                if matched {
+                    ignored = true;
+                    break;
+                }
+            }
+        }
+        Ok(ignored)
+    }
+    /// The caller owns a connection already pinned to the baseline TSO.
+    pub async fn snapshot(
+        &self,
+        source: &mut MySqlConnection,
+        table: &Table,
+        from: &str,
+    ) -> Result<bool> {
+        if self.type_ignored(table, "insert") {
+            return Ok(true);
+        }
+        for expression in self.expressions(table, "insert", false) {
+            validate_expression(expression)?;
+            if evaluate(source, expression, from).await? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+pub(crate) fn record_predicate(table: &Table, row: &Row, old: bool) -> Result<String> {
+    ensure!(
+        table.matches_key(&row.key),
+        "event filter row is outside source table"
+    );
+    let predicate = if !table.integer && !table.common {
+        ensure!(row.key.len() == 19, "invalid hidden row handle");
+        let handle = (u64::from_be_bytes(row.key[11..].try_into()?) ^ (1 << 63)) as i64;
+        format!("_tidb_rowid={handle}")
+    } else {
+        table.predicate(
+            &table.key_values(&row.key, if old { &row.old_value } else { &row.value })?,
+        )?
+    };
+    let partition = if table.partition.is_some() {
+        let physical = (u64::from_be_bytes(row.key[1..9].try_into()?) ^ (1 << 63)) as i64;
+        let schema: Value = serde_json::from_str(&table.fingerprint)?;
+        let name = schema["partition"]["definitions"]
+            .as_array()
+            .context("missing partitions")?
+            .iter()
+            .find(|p| p["id"].as_i64() == Some(physical))
+            .context("missing filtered partition")?["name"]["O"]
+            .as_str()
+            .context("missing partition name")?;
+        format!(" PARTITION({})", quote(name))
+    } else {
+        String::new()
+    };
+    Ok(format!("{partition} WHERE {predicate}"))
+}
+fn validate_expression(expression: &str) -> Result<()> {
+    crate::expression::parse(expression).map_err(|error| {
+        crate::ddl::Fatal(format!(
+            "[CDC:ErrInvalidFilterExpression]invalid event filter expression {expression}: {error}"
+        ))
+    })?;
+    Ok(())
+}
+async fn evaluate(source: &mut MySqlConnection, expression: &str, from: &str) -> Result<bool> {
+    let row = sqlx::query(&format!("SELECT ({expression}) FROM {from}"))
+        .fetch_optional(&mut *source).await.map_err(|error| {
+            if let Some(db) = error.as_database_error().and_then(|e| e.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>()) {
+                let code = match db.number() { 1054 => Some("CDC:ErrExpressionColumnNotFound"), 1064 | 1305 => Some("CDC:ErrInvalidFilterExpression"), _ => None };
+                if let Some(code) = code { return crate::ddl::Fatal(format!("[{code}]{error}; expression={expression}")).into(); }
+            }
+            anyhow::Error::from(error).context(format!("[CDC:ErrFailedToFilterDML]evaluate event filter at protected source snapshot: {from}"))
+        })?.context("event filter snapshot did not contain its event row")?;
+    let info = row.column(0).type_info();
+    // Native skipDMLByExpression tests Datum.GetInt64()==1; it does not
+    // coerce strings, DECIMAL, NULL or temporal values to a SQL boolean.
+    if info.name() == "BIT" {
+        return Ok(false);
+    }
+    if <i64 as Type<sqlx::MySql>>::compatible(info) {
+        return Ok(row.try_get::<Option<i64>, _>(0)? == Some(1));
+    }
+    if <u64 as Type<sqlx::MySql>>::compatible(info) {
+        return Ok(row.try_get::<Option<u64>, _>(0)? == Some(1));
+    }
+    match info.name() {
+        "FLOAT" | "DOUBLE" => Ok(row
+            .try_get::<Option<f64>, _>(0)?
+            .is_some_and(|v| v.to_bits() == 1)),
+        "JSON" => {
+            let text = row.try_get_unchecked::<Option<String>, _>(0)?;
+            Ok(text
+                .map(|text| serde_json::from_str::<Value>(&text))
+                .transpose()?
+                .is_some_and(|v| v.is_object()))
+        }
+        "ENUM" | "SET" => {
+            let value: Option<u64> = sqlx::query_scalar(&format!(
+                "SELECT CAST(({expression}) AS UNSIGNED) FROM {from}"
+            ))
+            .fetch_one(source)
+            .await?;
+            Ok(value == Some(1))
+        }
+        _ => Ok(false),
+    }
+}
+
+#[cfg(test)]
+#[path = "event_filter/tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "event_filter/sorter_tests.rs"]
+mod sorter_tests;
+
+#[cfg(test)]
+#[path = "event_filter/pinned_go_rfc_tests.rs"]
+mod pinned_go_rfc_tests;

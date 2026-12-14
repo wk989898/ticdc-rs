@@ -1,0 +1,568 @@
+{
+  "cases": [
+    {
+      "name": "create_schema",
+      "kind": 1,
+      "builder": "buildDDLEventForCreateSchema",
+      "old_physical": null,
+      "scope": 2,
+      "blocked_ids": [
+        0
+      ],
+      "complete": false,
+      "split": true
+    },
+    {
+      "name": "drop_schema",
+      "kind": 2,
+      "builder": "buildDDLEventForDropSchema",
+      "old_physical": null,
+      "scope": 1,
+      "blocked_ids": null,
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "modify_schema",
+      "kind": 26,
+      "builder": "buildDDLEventForModifySchemaCharsetAndCollate",
+      "old_physical": null,
+      "scope": 1,
+      "blocked_ids": null,
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "create_table",
+      "kind": 3,
+      "builder": "buildDDLEventForNewTableDDL",
+      "old_physical": null,
+      "scope": 2,
+      "blocked_ids": [
+        0
+      ],
+      "complete": false,
+      "split": true
+    },
+    {
+      "name": "create_partition_table",
+      "kind": 3,
+      "builder": "buildDDLEventForNewTableDDL",
+      "old_physical": null,
+      "scope": 2,
+      "blocked_ids": [
+        0
+      ],
+      "complete": false,
+      "split": true
+    },
+    {
+      "name": "create_like",
+      "kind": 3,
+      "builder": "buildDDLEventForNewTableDDL",
+      "old_physical": [
+        200
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        0,
+        200
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "create_like_partition",
+      "kind": 3,
+      "builder": "buildDDLEventForNewTableDDL",
+      "old_physical": [
+        201,
+        202
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        0,
+        201,
+        202
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "recover_table",
+      "kind": 25,
+      "builder": "buildDDLEventForNewTableDDL",
+      "old_physical": null,
+      "scope": 2,
+      "blocked_ids": [
+        0
+      ],
+      "complete": false,
+      "split": true
+    },
+    {
+      "name": "create_tables",
+      "kind": 60,
+      "builder": "buildDDLEventForCreateTables",
+      "old_physical": null,
+      "scope": 2,
+      "blocked_ids": [
+        0
+      ],
+      "complete": false,
+      "split": true
+    },
+    {
+      "name": "create_view",
+      "kind": 21,
+      "builder": "buildDDLEventForCreateView",
+      "old_physical": null,
+      "scope": 0,
+      "blocked_ids": null,
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "drop_view",
+      "kind": 24,
+      "builder": "buildDDLEventForDropView",
+      "old_physical": null,
+      "scope": 2,
+      "blocked_ids": [
+        0
+      ],
+      "complete": false,
+      "split": true
+    },
+    {
+      "name": "alter_table",
+      "kind": 5,
+      "builder": "buildDDLEventForNormalDDLOnSingleTable",
+      "old_physical": [
+        100
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        100
+      ],
+      "complete": false,
+      "split": true
+    },
+    {
+      "name": "alter_partition",
+      "kind": 5,
+      "builder": "buildDDLEventForNormalDDLOnSingleTable",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "drop_table",
+      "kind": 4,
+      "builder": "buildDDLEventForDropTable",
+      "old_physical": [
+        100
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        100,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "drop_partition_table",
+      "kind": 4,
+      "builder": "buildDDLEventForDropTable",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "truncate_table",
+      "kind": 11,
+      "builder": "buildDDLEventForTruncateTable",
+      "old_physical": [
+        100
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        100,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "truncate_partition_table",
+      "kind": 11,
+      "builder": "buildDDLEventForTruncateTable",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "rename_table",
+      "kind": 14,
+      "builder": "buildDDLEventForRenameTable",
+      "old_physical": [
+        100
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        100,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "rename_partition_table",
+      "kind": 14,
+      "builder": "buildDDLEventForRenameTable",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "add_partition",
+      "kind": 19,
+      "builder": "buildDDLEventForAddPartition",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "drop_partition",
+      "kind": 20,
+      "builder": "buildDDLEventForDropPartition",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "truncate_partition",
+      "kind": 23,
+      "builder": "buildDDLEventForTruncateAndReorganizePartition",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "reorganize_partition",
+      "kind": 64,
+      "builder": "buildDDLEventForTruncateAndReorganizePartition",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        101,
+        102,
+        0
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "alter_partitioning",
+      "kind": 71,
+      "builder": "buildDDLEventForAlterTablePartitioning",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        0,
+        101,
+        102
+      ],
+      "complete": true,
+      "split": true
+    },
+    {
+      "name": "remove_partitioning",
+      "kind": 72,
+      "builder": "buildDDLEventForRemovePartitioning",
+      "old_physical": [
+        101,
+        102
+      ],
+      "scope": 2,
+      "blocked_ids": [
+        0,
+        101,
+        102
+      ],
+      "complete": true,
+      "split": true
+    }
+  ],
+  "registry": [
+    {
+      "kind": 1,
+      "name": "create schema",
+      "builder": "buildDDLEventForCreateSchema"
+    },
+    {
+      "kind": 2,
+      "name": "drop schema",
+      "builder": "buildDDLEventForDropSchema"
+    },
+    {
+      "kind": 3,
+      "name": "create table",
+      "builder": "buildDDLEventForNewTableDDL"
+    },
+    {
+      "kind": 4,
+      "name": "drop table",
+      "builder": "buildDDLEventForDropTable"
+    },
+    {
+      "kind": 5,
+      "name": "add column",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 6,
+      "name": "drop column",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 7,
+      "name": "add index",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 8,
+      "name": "drop index",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 9,
+      "name": "add foreign key",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 10,
+      "name": "drop foreign key",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 11,
+      "name": "truncate table",
+      "builder": "buildDDLEventForTruncateTable"
+    },
+    {
+      "kind": 12,
+      "name": "modify column",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 13,
+      "name": "rebase auto_increment ID",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 14,
+      "name": "rename table",
+      "builder": "buildDDLEventForRenameTable"
+    },
+    {
+      "kind": 15,
+      "name": "set default value",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 16,
+      "name": "shard row ID",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 17,
+      "name": "modify table comment",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 18,
+      "name": "rename index",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 19,
+      "name": "add partition",
+      "builder": "buildDDLEventForAddPartition"
+    },
+    {
+      "kind": 20,
+      "name": "drop partition",
+      "builder": "buildDDLEventForDropPartition"
+    },
+    {
+      "kind": 21,
+      "name": "create view",
+      "builder": "buildDDLEventForCreateView"
+    },
+    {
+      "kind": 22,
+      "name": "modify table charset and collate",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 23,
+      "name": "truncate partition",
+      "builder": "buildDDLEventForTruncateAndReorganizePartition"
+    },
+    {
+      "kind": 24,
+      "name": "drop view",
+      "builder": "buildDDLEventForDropView"
+    },
+    {
+      "kind": 25,
+      "name": "recover table",
+      "builder": "buildDDLEventForNewTableDDL"
+    },
+    {
+      "kind": 26,
+      "name": "modify schema charset and collate",
+      "builder": "buildDDLEventForModifySchemaCharsetAndCollate"
+    },
+    {
+      "kind": 32,
+      "name": "add primary key",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 33,
+      "name": "drop primary key",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 41,
+      "name": "alter index visibility",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 42,
+      "name": "exchange partition",
+      "builder": "buildDDLEventForExchangeTablePartition"
+    },
+    {
+      "kind": 47,
+      "name": "rename tables",
+      "builder": "buildDDLEventForRenameTables"
+    },
+    {
+      "kind": 60,
+      "name": "create tables",
+      "builder": "buildDDLEventForCreateTables"
+    },
+    {
+      "kind": 61,
+      "name": "alter table multi-schema change",
+      "builder": "buildDDLEventForNormalDDLOnSingleTable"
+    },
+    {
+      "kind": 64,
+      "name": "alter table reorganize partition",
+      "builder": "buildDDLEventForTruncateAndReorganizePartition"
+    },
+    {
+      "kind": 65,
+      "name": "alter table ttl",
+      "builder": "buildDDLEventForNormalDDLOnSingleTableForTiDB"
+    },
+    {
+      "kind": 67,
+      "name": "alter table no_ttl",
+      "builder": "buildDDLEventForNormalDDLOnSingleTableForTiDB"
+    },
+    {
+      "kind": 71,
+      "name": "alter table partition by",
+      "builder": "buildDDLEventForAlterTablePartitioning"
+    },
+    {
+      "kind": 72,
+      "name": "alter table remove partitioning",
+      "builder": "buildDDLEventForRemovePartitioning"
+    },
+    {
+      "kind": 230,
+      "name": "none",
+      "builder": "buildDDLEventForNormalDDLOnSingleTableForTiDB"
+    },
+    {
+      "kind": 231,
+      "name": "none",
+      "builder": "buildDDLEventForNormalDDLOnSingleTableForTiDB"
+    }
+  ]
+}

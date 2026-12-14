@@ -1,0 +1,113 @@
+//! TiDB jobs use lower-case schema names; persisted DBInfo keeps the original
+//! spelling. Resolve before filtering, planning or publishing a DDL event.
+use crate::{ddl::Fatal, metadata::Snapshot, source::Pd};
+use anyhow::{ensure, Context, Result};
+use serde_json::Value;
+use std::{collections::BTreeMap, time::Duration};
+
+#[derive(Clone, Default)]
+pub(crate) struct Names {
+    databases: BTreeMap<i64, (String, String)>,
+    aliases: BTreeMap<String, i64>,
+}
+
+impl Names {
+    pub(crate) async fn at(pd: Pd, checkpoint: u64) -> Result<Self> {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let mut snapshot = Snapshot::open(pd, checkpoint).await?;
+            let mut names = Self::default();
+            for (_, bytes) in snapshot.hash(b"DBs").await? {
+                names.insert(&serde_json::from_slice::<Value>(&bytes)?)?;
+            }
+            Ok(names)
+        })
+        .await
+        .context("database-name metadata read timed out")?
+    }
+
+    fn insert(&mut self, info: &Value) -> Result<()> {
+        let id = info["id"]
+            .as_i64()
+            .filter(|id| *id > 0)
+            .context("invalid database ID")?;
+        let original = info["db_name"]["O"]
+            .as_str()
+            .filter(|name| !name.is_empty())
+            .context("missing original database name")?;
+        let lower = info["db_name"]["L"]
+            .as_str()
+            .filter(|name| !name.is_empty())
+            .context("missing lower-case database name")?;
+        if let Some(old) = self.databases.get(&id) {
+            ensure!(
+                old.0 == original && old.1 == lower,
+                "database ID changed its name"
+            );
+        }
+        for name in [original, lower] {
+            ensure!(
+                self.aliases.get(name).is_none_or(|old| *old == id),
+                "database name belongs to multiple source IDs"
+            );
+            self.aliases.insert(name.to_owned(), id);
+        }
+        self.databases
+            .insert(id, (original.to_owned(), lower.to_owned()));
+        Ok(())
+    }
+
+    fn name(&self, alias: &str) -> Result<&str> {
+        let id = self
+            .aliases
+            .get(alias)
+            .with_context(|| format!("unknown source database name {alias}"))?;
+        Ok(&self.databases[id].0)
+    }
+
+    pub(crate) fn job(&mut self, mut job: Value) -> Result<Value> {
+        self.resolve(&mut job)
+            .map_err(|error| Fatal(format!("cannot resolve DDL database names: {error:#}")))?;
+        Ok(job)
+    }
+
+    fn resolve(&mut self, job: &mut Value) -> Result<()> {
+        let schema = crate::schema_ddl::is_schema(job);
+        if schema && !job["binlog"]["DBInfo"].is_null() {
+            self.insert(&job["binlog"]["DBInfo"])?;
+        }
+        if let Some(id) = job["schema_id"].as_i64().filter(|id| *id > 0) {
+            let name = self
+                .databases
+                .get(&id)
+                .with_context(|| format!("unknown source database ID {id}"))?
+                .0
+                .clone();
+            job["schema_name"] = name.into();
+        } else if let Some(name) = job["schema_name"].as_str().filter(|name| !name.is_empty()) {
+            job["schema_name"] = self.name(name)?.to_owned().into();
+        }
+        if let Some(references) = job["involving_schema_info"].as_array_mut() {
+            for reference in references {
+                if let Some(name) = reference["database"]
+                    .as_str()
+                    .filter(|name| !name.is_empty() && *name != "*")
+                {
+                    reference["database"] = self.name(name)?.to_owned().into();
+                }
+            }
+        }
+        if job["type"] == 2 {
+            if let Some(id) = job["schema_id"].as_i64() {
+                if let Some((original, lower)) = self.databases.remove(&id) {
+                    self.aliases.remove(&original);
+                    self.aliases.remove(&lower);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "database_names/tests.rs"]
+mod tests;

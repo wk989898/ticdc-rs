@@ -1,0 +1,95 @@
+{
+  "keyspace": "",
+  "changefeed_id": "",
+  "start_ts": 0,
+  "target_ts": 0,
+  "sink_uri": "",
+  "replica_config": {
+    "memory_quota": 1073741824,
+    "case_sensitive": false,
+    "check_gc_safe_point": true,
+    "enable_sync_point": false,
+    "enable_table_monitor": false,
+    "bdr_mode": false,
+    "sync_point_interval": 600000000000,
+    "sync_point_retention": 86400000000000,
+    "filter": {
+      "rules": [
+        "*.*"
+      ]
+    },
+    "mounter": {
+      "worker_num": 16
+    },
+    "sink": {
+      "csv": {
+        "delimiter": ",",
+        "quote": "\"",
+        "null": "\\N",
+        "include_commit_ts": false,
+        "binary_encoding_method": "base64",
+        "output_old_value": false,
+        "output_handle_key": false,
+        "output_field_header": false
+      },
+      "encoder_concurrency": 32,
+      "terminator": "\r\n",
+      "date_separator": "day",
+      "enable_partition_separator": true,
+      "only_output_updated_columns": false,
+      "delete_only_output_handle_key_columns": false,
+      "content_compatible": false,
+      "advance_timeout": 150,
+      "send_bootstrap_interval_in_sec": 120,
+      "send_bootstrap_in_msg_count": 10000,
+      "send_bootstrap_to_all_partition": true,
+      "send-all-bootstrap-at-start": false,
+      "debezium_disable_schema": false,
+      "debezium": {
+        "output_old_value": true
+      },
+      "open": {
+        "output_old_value": true
+      }
+    },
+    "consistent": {
+      "level": "none",
+      "max_log_size": 64,
+      "flush_interval": 2000,
+      "meta_flush_interval": 200,
+      "encoding_worker_num": 16,
+      "flush_worker_num": 8,
+      "storage": "",
+      "use_file_backend": false,
+      "compression": "",
+      "memory_usage": {
+        "memory_quota_percentage": 50
+      }
+    },
+    "scheduler": {
+      "enable_table_across_nodes": false,
+      "region_threshold": 10000,
+      "region_count_per_span": 100,
+      "region_count_refresh_interval": 300000000000,
+      "write_key_threshold": 0,
+      "scheduling_task_count_per_node": 20,
+      "enable_splittable_check": false,
+      "force_split": false,
+      "balance_score_threshold": 20,
+      "min_traffic_percentage": 0.8,
+      "max_traffic_percentage": 1.25
+    },
+    "integrity": {
+      "integrity_check_level": "none",
+      "corruption_handle_level": "warn"
+    },
+    "changefeed_error_stuck_duration": 1800000000000,
+    "synced_status": {
+      "synced_check_interval": 300,
+      "checkpoint_interval": 15
+    }
+  },
+  "ca_path": "",
+  "cert_path": "",
+  "key_path": ""
+}

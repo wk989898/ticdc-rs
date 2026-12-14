@@ -1,0 +1,219 @@
+{
+  "split_queries": [
+    {
+      "actual": null,
+      "actual_error": false,
+      "expected": null,
+      "expected_error": false,
+      "name": "Empty input",
+      "query": ""
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`id` INT);"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`id` INT);"
+      ],
+      "expected_error": false,
+      "name": "Single query without trailing semicolon",
+      "query": "CREATE TABLE test (id INT)"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`id` INT);"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`id` INT);"
+      ],
+      "expected_error": false,
+      "name": "Single query with trailing semicolon",
+      "query": "CREATE TABLE test (id INT);"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test1` (`id` INT);",
+        "CREATE TABLE `test2` (`name` VARCHAR(20));",
+        "INSERT INTO `test1` VALUES (1);"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test1` (`id` INT);",
+        "CREATE TABLE `test2` (`name` VARCHAR(20));",
+        "INSERT INTO `test1` VALUES (1);"
+      ],
+      "expected_error": false,
+      "name": "Multiple queries with trailing semicolons",
+      "query": "\nCREATE TABLE test1 (id INT);\nCREATE TABLE test2 (name VARCHAR(20));\nINSERT INTO test1 VALUES (1);\n"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`name` VARCHAR(50));",
+        "INSERT INTO `test` VALUES (_UTF8MB4'This; is; a test');"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`name` VARCHAR(50));",
+        "INSERT INTO `test` VALUES (_UTF8MB4'This; is; a test');"
+      ],
+      "expected_error": false,
+      "name": "Query with semicolons inside column values",
+      "query": "\nCREATE TABLE test (name VARCHAR(50));\nINSERT INTO test VALUES ('This; is; a test');\n"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`c` VARCHAR(100) DEFAULT _UTF8MB4'a;b;c');"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`c` VARCHAR(100) DEFAULT _UTF8MB4'a;b;c');"
+      ],
+      "expected_error": false,
+      "name": "DDL with semicolons inside default string",
+      "query": "CREATE TABLE test (c VARCHAR(100) DEFAULT 'a;b;c');"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`name` VARCHAR(50));",
+        "INSERT INTO `test` VALUES (_UTF8MB4'This ''is'' a test');"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`name` VARCHAR(50));",
+        "INSERT INTO `test` VALUES (_UTF8MB4'This ''is'' a test');"
+      ],
+      "expected_error": false,
+      "name": "Query with escaped quotes inside strings",
+      "query": "\nCREATE TABLE test (name VARCHAR(50));\nINSERT INTO test VALUES ('This ''is'' a test');\n"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`id` INT,`name` VARCHAR(50));",
+        "INSERT INTO `test` VALUES (1,CONCAT(_UTF8MB4'Name;', _UTF8MB4'Test'));"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`id` INT,`name` VARCHAR(50));",
+        "INSERT INTO `test` VALUES (1,CONCAT(_UTF8MB4'Name;', _UTF8MB4'Test'));"
+      ],
+      "expected_error": false,
+      "name": "Nested queries or functions with semicolons",
+      "query": "\nCREATE TABLE test (id INT, name VARCHAR(50));\nINSERT INTO test VALUES (1, CONCAT('Name;', 'Test'));\n"
+    },
+    {
+      "actual": null,
+      "actual_error": true,
+      "expected": null,
+      "expected_error": true,
+      "name": "Malformed SQL query",
+      "query": "CREATE TABLE test (id INT;"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `users` (`id` INT,`name` VARCHAR(50));",
+        "INSERT INTO `users` VALUES (1,_UTF8MB4'test; DROP TABLE users; --');"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `users` (`id` INT,`name` VARCHAR(50));",
+        "INSERT INTO `users` VALUES (1,_UTF8MB4'test; DROP TABLE users; --');"
+      ],
+      "expected_error": false,
+      "name": "SQL injection edge case",
+      "query": "\nCREATE TABLE users (id INT, name VARCHAR(50));\nINSERT INTO users VALUES (1, 'test; DROP TABLE users; --');\n"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`id` INT);",
+        "INSERT INTO `test` VALUES (1);"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`id` INT);",
+        "INSERT INTO `test` VALUES (1);"
+      ],
+      "expected_error": false,
+      "name": "Complex queries with comments",
+      "query": "\n-- This is a comment\nCREATE TABLE test (id INT); -- Inline comment\n/* Multi-line\ncomment */\nINSERT INTO test VALUES (1);\n"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test1` (`id` INT);",
+        "CREATE TABLE `test2` (`id` INT);"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test1` (`id` INT);",
+        "CREATE TABLE `test2` (`id` INT);"
+      ],
+      "expected_error": false,
+      "name": "Queries with semicolons inside comments",
+      "query": "\n/* comment; not a statement */\nCREATE TABLE test1 (id INT); -- inline; comment\nCREATE TABLE test2 (id INT);\n"
+    },
+    {
+      "actual": [
+        "CREATE TABLE `test` (`id` INT);",
+        "INSERT INTO `test` VALUES (1);"
+      ],
+      "actual_error": false,
+      "expected": [
+        "CREATE TABLE `test` (`id` INT);",
+        "INSERT INTO `test` VALUES (1);"
+      ],
+      "expected_error": false,
+      "name": "Queries with whitespace and newlines",
+      "query": "\n    CREATE TABLE test (id INT);\n    INSERT INTO test VALUES (1);\n"
+    }
+  ],
+  "table_schemas": [
+    {
+      "actual": [
+        ""
+      ],
+      "expected": [
+        ""
+      ],
+      "name": "unqualified table",
+      "nil_ast": false,
+      "query": "SELECT * FROM `t`"
+    },
+    {
+      "actual": [
+        "db1",
+        ""
+      ],
+      "expected": [
+        "db1",
+        ""
+      ],
+      "name": "mixed qualified tables",
+      "nil_ast": false,
+      "query": "SELECT * FROM `db1`.`t1` JOIN `t2` ON `db1`.`t1`.`id` = `t2`.`id`"
+    },
+    {
+      "actual": [
+        "db1",
+        "db2"
+      ],
+      "expected": [
+        "db1",
+        "db2"
+      ],
+      "name": "subquery preserves visit order",
+      "nil_ast": false,
+      "query": "SELECT * FROM `db1`.`t1` WHERE EXISTS (SELECT 1 FROM `db2`.`t2`)"
+    },
+    {
+      "actual": null,
+      "expected": null,
+      "name": "nil_ast",
+      "nil_ast": true,
+      "query": ""
+    }
+  ],
+  "reference_only": true,
+  "original_statement_trees_preserved": true,
+  "new_rust_root_credit": 0
+}

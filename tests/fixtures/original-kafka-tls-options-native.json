@@ -1,0 +1,73 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "rows": [
+    {
+      "ca": "",
+      "cert": "",
+      "enabled": true,
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 0,
+      "insecure": false,
+      "key": "",
+      "name": "tls config with 'enable-tls' set to true",
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-user=user&sasl-password=password&sasl-mechanism=plain&enable-tls=true"
+    },
+    {
+      "ca": "/root/ca.file",
+      "cert": "/root/cert.file",
+      "enabled": true,
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 1,
+      "insecure": false,
+      "key": "/root/key.file",
+      "name": "tls config with no 'enable-tls', and credential files are supplied",
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-user=user&sasl-password=password&sasl-mechanism=plain&ca=/root/ca.file&cert=/root/cert.file&key=/root/key.file"
+    },
+    {
+      "ca": "",
+      "cert": "",
+      "enabled": false,
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 2,
+      "insecure": false,
+      "key": "",
+      "name": "tls config with no 'enable-tls', and credential files are not supplied",
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-user=user&sasl-password=password&sasl-mechanism=plain"
+    },
+    {
+      "ca": "/root/ca",
+      "cert": "/root/cert",
+      "enabled": false,
+      "error": "[CDC:ErrKafkaInvalidConfig]credential files are supplied, but 'enable-tls' is set to false",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 3,
+      "insecure": false,
+      "key": "/root/key",
+      "name": "tls config with 'enable-tls' set to false, and credential files are supplied",
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-user=user&sasl-password=password&sasl-mechanism=plain&enable-tls=false&ca=/root/ca&cert=/root/cert&key=/root/key"
+    },
+    {
+      "ca": "/root/ca",
+      "cert": "/root/cert",
+      "enabled": false,
+      "error": "[CDC:ErrKafkaInvalidConfig]ca, cert and key files should all be supplied",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 4,
+      "insecure": false,
+      "key": "",
+      "name": "tls config with 'enable-tls' set to true, and some of the credential files are not supplied ",
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-user=user&sasl-password=password&sasl-mechanism=plain&enable-tls=true&ca=/root/ca&cert=/root/cert&"
+    }
+  ],
+  "original_case_credit": 0,
+  "full_goal_complete": false
+}

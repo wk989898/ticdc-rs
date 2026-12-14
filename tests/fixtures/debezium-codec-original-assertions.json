@@ -1,0 +1,2179 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "roots": [
+    "TestCheckPointEvent",
+    "TestEncodeInsert",
+    "TestEncodeUpdate",
+    "TestEncodeDelete"
+  ],
+  "counts": {
+    "TestCheckPointEvent": [
+      3,
+      1
+    ],
+    "TestEncodeInsert": [
+      10,
+      4
+    ],
+    "TestEncodeUpdate": [
+      16,
+      6
+    ],
+    "TestEncodeDelete": [
+      10,
+      4
+    ]
+  },
+  "assertion_sites": {
+    "codec_test.go:1007:9": {
+      "expression": "codec.EncodeKey(e, keyBuf)",
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1008:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1009:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1017:8": {
+      "expression": "codec.EncodeValue(e, buf)",
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1018:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1019:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": {\n\t\t\t\t\"tiny\": 2\n\t\t\t},\n\t\t\t\"after\": {\n\t\t\t\t\"tiny\": 1\n\t\t\t},\n\t\t\t\"op\": \"u\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": {\n\t\t\t\t\"tiny\": 2\n\t\t\t},\n\t\t\t\"after\": {\n\t\t\t\t\"tiny\": 1\n\t\t\t},\n\t\t\t\"op\": \"u\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1055:8": {
+      "expression": "codec.EncodeKey(e, keyBuf)",
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1056:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1057:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1078:8": {
+      "expression": "codec.EncodeValue(e, buf)",
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1079:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1080:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"u\",\n\t\t\t\"before\": { \"tiny\": 2 },\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"u\",\n\t\t\t\"before\": { \"tiny\": 2 },\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1185:8": {
+      "expression": "codec.EncodeKey(e, keyBuf)",
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1186:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1187:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1196:8": {
+      "expression": "codec.EncodeValue(e, buf)",
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1197:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1198:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"u\",\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"u\",\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t}\n\t}\n\t`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:1244:2": {
+      "expression": "require.NotNil(t, dmlEvent)",
+      "helper": "NotNil",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1246:2": {
+      "expression": "require.True(t, ok)",
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1261:9": {
+      "expression": "codec.EncodeKey(e, keyBuf)",
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1262:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1263:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 2\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 2\n\t\t}\n\t}\n\t`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1271:8": {
+      "expression": "codec.EncodeValue(e, buf)",
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1272:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1273:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": {\n\t\t\t\t\"tiny\": 2\n\t\t\t},\n\t\t\t\"after\": null,\n\t\t\t\"op\": \"d\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": {\n\t\t\t\t\"tiny\": 2\n\t\t\t},\n\t\t\t\"after\": null,\n\t\t\t\"op\": \"d\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1308:8": {
+      "expression": "codec.EncodeKey(e, keyBuf)",
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1309:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1310:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 2\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 2\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1331:8": {
+      "expression": "codec.EncodeValue(e, buf)",
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1332:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:1333:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"d\",\n\t\t\t\"after\": null,\n\t\t\t\"before\": { \"tiny\": 2 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"d\",\n\t\t\t\"after\": null,\n\t\t\t\"before\": { \"tiny\": 2 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete"
+    },
+    "codec_test.go:599:9": {
+      "expression": "codec.EncodeCheckpointEvent(ts, keyBuf, buf)",
+      "helper": "EncodeCheckpointEvent",
+      "kind": "codec_call",
+      "root": "TestCheckPointEvent"
+    },
+    "codec_test.go:600:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestCheckPointEvent"
+    },
+    "codec_test.go:601:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {},\n\t\t\"schema\": {\n\t\t\t\"fields\": [],\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.watermark.Key\",\n\t\t\t\"type\": \"struct\"\n\t\t}\n\t}",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {},\n\t\t\"schema\": {\n\t\t\t\"fields\": [],\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.watermark.Key\",\n\t\t\t\"type\": \"struct\"\n\t\t}\n\t}`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestCheckPointEvent"
+    },
+    "codec_test.go:611:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"\",\n\t\t\t\t\"table\": \"\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 3,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"op\":\"m\",\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.watermark.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"version\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"connector\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"name\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"ts_ms\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": {\n\t\t\t\t\t\t\t\t\"allowed\": \"true,last,false,incremental\"\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"db\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"sequence\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"table\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"server_id\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"gtid\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"file\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"pos\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int32\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"row\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"thread\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"query\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"field\": \"op\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"field\": \"ts_ms\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"id\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"total_order\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"\",\n\t\t\t\t\"table\": \"\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 3,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"op\":\"m\",\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.watermark.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"version\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"connector\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"name\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"ts_ms\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": {\n\t\t\t\t\t\t\t\t\"allowed\": \"true,last,false,incremental\"\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"db\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"sequence\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"table\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"server_id\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"gtid\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"file\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"pos\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int32\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"row\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"thread\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"query\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"field\": \"op\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"field\": \"ts_ms\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"id\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"total_order\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestCheckPointEvent"
+    },
+    "codec_test.go:786:2": {
+      "expression": "require.NotNil(t, dmlEvent)",
+      "helper": "NotNil",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:788:2": {
+      "expression": "require.True(t, ok)",
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:801:9": {
+      "expression": "codec.EncodeKey(e, keyBuf)",
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:802:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:803:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:810:8": {
+      "expression": "codec.EncodeValue(e, buf)",
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:811:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:812:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": null,\n\t\t\t\"after\": {\n\t\t\t\t\"tiny\": 1\n\t\t\t},\n\t\t\t\"op\": \"c\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": null,\n\t\t\t\"after\": {\n\t\t\t\t\"tiny\": 1\n\t\t\t},\n\t\t\t\"op\": \"c\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:846:8": {
+      "expression": "codec.EncodeKey(e, keyBuf)",
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:847:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:848:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t`, keyBuf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:868:8": {
+      "expression": "codec.EncodeValue(e, buf)",
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:869:2": {
+      "expression": "require.Nil(t, err)",
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:870:2": {
+      "expected_literal": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"c\",\n\t\t\t\"before\": null,\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t",
+      "expression": "require.JSONEq(t, `\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"c\",\n\t\t\t\"before\": null,\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t`, buf.String())",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert"
+    },
+    "codec_test.go:987:2": {
+      "expression": "require.NotNil(t, dmlEvent)",
+      "helper": "NotNil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:989:2": {
+      "expression": "require.True(t, ok)",
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:991:2": {
+      "expression": "require.NotNil(t, dmlEvent)",
+      "helper": "NotNil",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    },
+    "codec_test.go:994:2": {
+      "expression": "require.True(t, ok)",
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate"
+    }
+  },
+  "observations": [
+    {
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": false,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": true
+      },
+      "error_nil": true,
+      "helper": "EncodeCheckpointEvent",
+      "key": "{\"payload\":{},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.watermark.Key\",\"optional\":false,\"fields\":[]}}",
+      "kind": "codec_call",
+      "root": "TestCheckPointEvent",
+      "sequence": 1,
+      "site": "codec_test.go:599:9",
+      "ts": 3,
+      "value": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"\",\"table\":\"\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":3,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"m\"},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.watermark.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}"
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestCheckPointEvent",
+      "sequence": 2,
+      "site": "codec_test.go:600:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.watermark.Key\",\"optional\":false,\"fields\":[]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {},\n\t\t\"schema\": {\n\t\t\t\"fields\": [],\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.watermark.Key\",\n\t\t\t\"type\": \"struct\"\n\t\t}\n\t}",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestCheckPointEvent",
+      "sequence": 3,
+      "site": "codec_test.go:601:2"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"\",\"table\":\"\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":3,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"m\"},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.watermark.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"\",\n\t\t\t\t\"table\": \"\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 3,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"op\":\"m\",\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.watermark.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"version\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"connector\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"name\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"ts_ms\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": {\n\t\t\t\t\t\t\t\t\"allowed\": \"true,last,false,incremental\"\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"db\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"sequence\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"table\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"server_id\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"gtid\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"file\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"pos\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int32\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"row\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"thread\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"field\": \"query\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"field\": \"op\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"field\": \"ts_ms\"\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"id\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"total_order\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestCheckPointEvent",
+      "sequence": 4,
+      "site": "codec_test.go:611:2"
+    },
+    {
+      "helper": "NotNil",
+      "kind": "assertion",
+      "not_nil": true,
+      "root": "TestEncodeInsert",
+      "sequence": 1,
+      "site": "codec_test.go:786:2",
+      "type": "*event.DMLEvent"
+    },
+    {
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeInsert",
+      "sequence": 2,
+      "site": "codec_test.go:788:2",
+      "value": true
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": null,
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"tiny\":1}}",
+      "root": "TestEncodeInsert",
+      "sequence": 3,
+      "site": "codec_test.go:801:9",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeInsert",
+      "sequence": 4,
+      "site": "codec_test.go:802:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"tiny\":1}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert",
+      "sequence": 5,
+      "site": "codec_test.go:803:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": null,
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"c\",\"before\":null,\"after\":{\"tiny\":1}}}",
+      "root": "TestEncodeInsert",
+      "sequence": 6,
+      "site": "codec_test.go:810:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeInsert",
+      "sequence": 7,
+      "site": "codec_test.go:811:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"c\",\"before\":null,\"after\":{\"tiny\":1}}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": null,\n\t\t\t\"after\": {\n\t\t\t\t\"tiny\": 1\n\t\t\t},\n\t\t\t\"op\": \"c\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert",
+      "sequence": 8,
+      "site": "codec_test.go:812:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": null,
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": false,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"tiny\":1},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.test.table1.Key\",\"optional\":false,\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]}}",
+      "root": "TestEncodeInsert",
+      "sequence": 9,
+      "site": "codec_test.go:846:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeInsert",
+      "sequence": 10,
+      "site": "codec_test.go:847:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"tiny\":1},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.test.table1.Key\",\"optional\":false,\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert",
+      "sequence": 11,
+      "site": "codec_test.go:848:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": null,
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": false,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"c\",\"before\":null,\"after\":{\"tiny\":1}},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.test.table1.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"before\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"after\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}",
+      "root": "TestEncodeInsert",
+      "sequence": 12,
+      "site": "codec_test.go:868:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeInsert",
+      "sequence": 13,
+      "site": "codec_test.go:869:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"c\",\"before\":null,\"after\":{\"tiny\":1}},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.test.table1.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"before\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"after\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"c\",\n\t\t\t\"before\": null,\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeInsert",
+      "sequence": 14,
+      "site": "codec_test.go:870:2"
+    },
+    {
+      "helper": "NotNil",
+      "kind": "assertion",
+      "not_nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 1,
+      "site": "codec_test.go:987:2",
+      "type": "*event.DMLEvent"
+    },
+    {
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 2,
+      "site": "codec_test.go:989:2",
+      "value": true
+    },
+    {
+      "helper": "NotNil",
+      "kind": "assertion",
+      "not_nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 3,
+      "site": "codec_test.go:991:2",
+      "type": "*event.DMLEvent"
+    },
+    {
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 4,
+      "site": "codec_test.go:994:2",
+      "value": true
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": true
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"tiny\":1}}",
+      "root": "TestEncodeUpdate",
+      "sequence": 5,
+      "site": "codec_test.go:1007:9",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 6,
+      "site": "codec_test.go:1008:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"tiny\":1}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 7,
+      "site": "codec_test.go:1009:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": true
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"u\",\"before\":{\"tiny\":2},\"after\":{\"tiny\":1}}}",
+      "root": "TestEncodeUpdate",
+      "sequence": 8,
+      "site": "codec_test.go:1017:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 9,
+      "site": "codec_test.go:1018:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"u\",\"before\":{\"tiny\":2},\"after\":{\"tiny\":1}}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": {\n\t\t\t\t\"tiny\": 2\n\t\t\t},\n\t\t\t\"after\": {\n\t\t\t\t\"tiny\": 1\n\t\t\t},\n\t\t\t\"op\": \"u\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 10,
+      "site": "codec_test.go:1019:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": false,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": true
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"tiny\":1},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.test.table1.Key\",\"optional\":false,\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]}}",
+      "root": "TestEncodeUpdate",
+      "sequence": 11,
+      "site": "codec_test.go:1055:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 12,
+      "site": "codec_test.go:1056:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"tiny\":1},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.test.table1.Key\",\"optional\":false,\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 13,
+      "site": "codec_test.go:1057:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": false,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": true
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"u\",\"before\":{\"tiny\":2},\"after\":{\"tiny\":1}},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.test.table1.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"before\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"after\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}",
+      "root": "TestEncodeUpdate",
+      "sequence": 14,
+      "site": "codec_test.go:1078:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 15,
+      "site": "codec_test.go:1079:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"u\",\"before\":{\"tiny\":2},\"after\":{\"tiny\":1}},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.test.table1.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"before\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"after\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"u\",\n\t\t\t\"before\": { \"tiny\": 2 },\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 16,
+      "site": "codec_test.go:1080:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"tiny\":1}}",
+      "root": "TestEncodeUpdate",
+      "sequence": 17,
+      "site": "codec_test.go:1185:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 18,
+      "site": "codec_test.go:1186:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"tiny\":1}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 1\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 19,
+      "site": "codec_test.go:1187:2"
+    },
+    {
+      "after": [
+        1
+      ],
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"u\",\"after\":{\"tiny\":1}}}",
+      "root": "TestEncodeUpdate",
+      "sequence": 20,
+      "site": "codec_test.go:1196:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeUpdate",
+      "sequence": 21,
+      "site": "codec_test.go:1197:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"u\",\"after\":{\"tiny\":1}}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"u\",\n\t\t\t\"after\": { \"tiny\": 1 }\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeUpdate",
+      "sequence": 22,
+      "site": "codec_test.go:1198:2"
+    },
+    {
+      "helper": "NotNil",
+      "kind": "assertion",
+      "not_nil": true,
+      "root": "TestEncodeDelete",
+      "sequence": 1,
+      "site": "codec_test.go:1244:2",
+      "type": "*event.DMLEvent"
+    },
+    {
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestEncodeDelete",
+      "sequence": 2,
+      "site": "codec_test.go:1246:2",
+      "value": true
+    },
+    {
+      "after": null,
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"tiny\":2}}",
+      "root": "TestEncodeDelete",
+      "sequence": 3,
+      "site": "codec_test.go:1261:9",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeDelete",
+      "sequence": 4,
+      "site": "codec_test.go:1262:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"tiny\":2}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 2\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete",
+      "sequence": 5,
+      "site": "codec_test.go:1263:2"
+    },
+    {
+      "after": null,
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": true,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"d\",\"after\":null,\"before\":{\"tiny\":2}}}",
+      "root": "TestEncodeDelete",
+      "sequence": 6,
+      "site": "codec_test.go:1271:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeDelete",
+      "sequence": 7,
+      "site": "codec_test.go:1272:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"d\",\"after\":null,\"before\":{\"tiny\":2}}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"before\": {\n\t\t\t\t\"tiny\": 2\n\t\t\t},\n\t\t\t\"after\": null,\n\t\t\t\"op\": \"d\",\n\t\t\t\"source\": {\n\t\t\t\t\"cluster_id\": \"test_cluster\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"version\": \"2.4.0.Final\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete",
+      "sequence": 8,
+      "site": "codec_test.go:1273:2"
+    },
+    {
+      "after": null,
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": false,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeKey",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"tiny\":2},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.test.table1.Key\",\"optional\":false,\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]}}",
+      "root": "TestEncodeDelete",
+      "sequence": 9,
+      "site": "codec_test.go:1308:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeDelete",
+      "sequence": 10,
+      "site": "codec_test.go:1309:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"tiny\":2},\"schema\":{\"type\":\"struct\",\"name\":\"test_cluster.test.table1.Key\",\"optional\":false,\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"tiny\": 2\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"field\":\"tiny\",\n\t\t\t\t\"optional\":false,\n\t\t\t\t\"type\":\"int16\"\n\t\t\t}\n\t\t\t],\n\t\t\t\"name\": \"test_cluster.test.table1.Key\",\n\t\t\t\"optional\": false,\n\t\t\t\"type\":\"struct\"\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete",
+      "sequence": 11,
+      "site": "codec_test.go:1310:2"
+    },
+    {
+      "after": null,
+      "before": [
+        2
+      ],
+      "config": {
+        "cluster_id": "test_cluster",
+        "disable_schema": false,
+        "extension": false,
+        "now_ms": 1701326309000,
+        "old_value": false
+      },
+      "db": "test",
+      "error_nil": true,
+      "helper": "EncodeValue",
+      "kind": "codec_call",
+      "output": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"d\",\"after\":null,\"before\":{\"tiny\":2}},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.test.table1.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"before\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"after\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}",
+      "root": "TestEncodeDelete",
+      "sequence": 12,
+      "site": "codec_test.go:1331:8",
+      "table": "table1",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "table1",
+          "L": "table1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "tiny",
+              "L": "tiny"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 4099,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "ts": 1
+    },
+    {
+      "helper": "Nil",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestEncodeDelete",
+      "sequence": 13,
+      "site": "codec_test.go:1332:2",
+      "type": "<nil>"
+    },
+    {
+      "actual": "{\"payload\":{\"source\":{\"version\":\"2.4.0.Final\",\"connector\":\"TiCDC\",\"name\":\"test_cluster\",\"ts_ms\":0,\"snapshot\":\"false\",\"db\":\"test\",\"table\":\"table1\",\"server_id\":0,\"gtid\":null,\"file\":\"\",\"pos\":0,\"row\":0,\"thread\":0,\"query\":null,\"commit_ts\":1,\"cluster_id\":\"test_cluster\"},\"ts_ms\":1701326309000,\"transaction\":null,\"op\":\"d\",\"after\":null,\"before\":{\"tiny\":2}},\"schema\":{\"type\":\"struct\",\"optional\":false,\"name\":\"test_cluster.test.table1.Envelope\",\"version\":1,\"fields\":[{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"before\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"optional\":true,\"name\":\"test_cluster.test.table1.Value\",\"field\":\"after\",\"fields\":[{\"type\":\"int16\",\"optional\":false,\"field\":\"tiny\"}]},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"version\"},{\"type\":\"string\",\"optional\":false,\"field\":\"connector\"},{\"type\":\"string\",\"optional\":false,\"field\":\"name\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"ts_ms\"},{\"type\":\"string\",\"optional\":true,\"name\":\"io.debezium.data.Enum\",\"version\":1,\"parameters\":{\"allowed\":\"true,last,false,incremental\"},\"default\":\"false\",\"field\":\"snapshot\"},{\"type\":\"string\",\"optional\":false,\"field\":\"db\"},{\"type\":\"string\",\"optional\":true,\"field\":\"sequence\"},{\"type\":\"string\",\"optional\":true,\"field\":\"table\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"server_id\"},{\"type\":\"string\",\"optional\":true,\"field\":\"gtid\"},{\"type\":\"string\",\"optional\":false,\"field\":\"file\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"pos\"},{\"type\":\"int32\",\"optional\":false,\"field\":\"row\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"thread\"},{\"type\":\"string\",\"optional\":true,\"field\":\"query\"}],\"optional\":false,\"name\":\"io.debezium.connector.mysql.Source\",\"field\":\"source\"},{\"type\":\"string\",\"optional\":false,\"field\":\"op\"},{\"type\":\"int64\",\"optional\":true,\"field\":\"ts_ms\"},{\"type\":\"struct\",\"fields\":[{\"type\":\"string\",\"optional\":false,\"field\":\"id\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"total_order\"},{\"type\":\"int64\",\"optional\":false,\"field\":\"data_collection_order\"}],\"optional\":true,\"name\":\"event.block\",\"version\":1,\"field\":\"transaction\"}]}}",
+      "expected": "\n\t{\n\t\t\"payload\": {\n\t\t\t\"source\": {\n\t\t\t\t\"version\": \"2.4.0.Final\",\n\t\t\t\t\"connector\": \"TiCDC\",\n\t\t\t\t\"name\": \"test_cluster\",\n\t\t\t\t\"ts_ms\": 0,\n\t\t\t\t\"snapshot\": \"false\",\n\t\t\t\t\"db\": \"test\",\n\t\t\t\t\"table\": \"table1\",\n\t\t\t\t\"server_id\": 0,\n\t\t\t\t\"gtid\": null,\n\t\t\t\t\"file\": \"\",\n\t\t\t\t\"pos\": 0,\n\t\t\t\t\"row\": 0,\n\t\t\t\t\"thread\": 0,\n\t\t\t\t\"query\": null,\n\t\t\t\t\"commit_ts\": 1,\n\t\t\t\t\"cluster_id\": \"test_cluster\"\n\t\t\t},\n\t\t\t\"ts_ms\": 1701326309000,\n\t\t\t\"transaction\": null,\n\t\t\t\"op\": \"d\",\n\t\t\t\"after\": null,\n\t\t\t\"before\": { \"tiny\": 2 }\n\t\t},\n\t\t\"schema\": {\n\t\t\t\"type\": \"struct\",\n\t\t\t\"optional\": false,\n\t\t\t\"name\": \"test_cluster.test.table1.Envelope\",\n\t\t\t\"version\": 1,\n\t\t\t\"fields\": [\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"before\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"test_cluster.test.table1.Value\",\n\t\t\t\t\t\"field\": \"after\",\n\t\t\t\t\t\"fields\": [{ \"type\": \"int16\", \"optional\": false, \"field\": \"tiny\" }]\n\t\t\t\t},\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"version\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"connector\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"name\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"ts_ms\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"string\",\n\t\t\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\t\t\"name\": \"io.debezium.data.Enum\",\n\t\t\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\t\t\"parameters\": { \"allowed\": \"true,last,false,incremental\" },\n\t\t\t\t\t\t\t\"default\": \"false\",\n\t\t\t\t\t\t\t\"field\": \"snapshot\"\n\t\t\t\t\t\t},\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"db\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"sequence\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"table\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"server_id\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"gtid\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"file\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"pos\" },\n\t\t\t\t\t\t{ \"type\": \"int32\", \"optional\": false, \"field\": \"row\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"thread\" },\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": true, \"field\": \"query\" }\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\"name\": \"io.debezium.connector.mysql.Source\",\n\t\t\t\t\t\"field\": \"source\"\n\t\t\t\t},\n\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"op\" },\n\t\t\t\t{ \"type\": \"int64\", \"optional\": true, \"field\": \"ts_ms\" },\n\t\t\t\t{\n\t\t\t\t\t\"type\": \"struct\",\n\t\t\t\t\t\"fields\": [\n\t\t\t\t\t\t{ \"type\": \"string\", \"optional\": false, \"field\": \"id\" },\n\t\t\t\t\t\t{ \"type\": \"int64\", \"optional\": false, \"field\": \"total_order\" },\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\"type\": \"int64\",\n\t\t\t\t\t\t\t\"optional\": false,\n\t\t\t\t\t\t\t\"field\": \"data_collection_order\"\n\t\t\t\t\t\t}\n\t\t\t\t\t],\n\t\t\t\t\t\"optional\": true,\n\t\t\t\t\t\"name\": \"event.block\",\n\t\t\t\t\t\"version\": 1,\n\t\t\t\t\t\"field\": \"transaction\"\n\t\t\t\t}\n\t\t\t]\n\t\t}\n\t}\n\t",
+      "helper": "JSONEq",
+      "kind": "assertion",
+      "root": "TestEncodeDelete",
+      "sequence": 14,
+      "site": "codec_test.go:1333:2"
+    }
+  ],
+  "original_assertions": 39,
+  "codec_calls": 15
+}

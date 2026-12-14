@@ -1,0 +1,22 @@
+[
+  {
+    "sql": "create database ddl_reentrant",
+    "reentrant": false,
+    "restored": "CREATE DATABASE `ddl_reentrant`"
+  },
+  {
+    "sql": "create table ddl_reentrant.t3 (a int primary key, b int) partition by range(a) (partition p0 values less than (1000), partition p1 values less than (2000))",
+    "reentrant": false,
+    "restored": "CREATE TABLE `ddl_reentrant`.`t3` (`a` INT PRIMARY KEY,`b` INT) PARTITION BY RANGE (`a`) (PARTITION `p0` VALUES LESS THAN (1000),PARTITION `p1` VALUES LESS THAN (2000))"
+  },
+  {
+    "sql": "create table ddl_reentrant.t4 (a int primary key, b int)",
+    "reentrant": false,
+    "restored": "CREATE TABLE `ddl_reentrant`.`t4` (`a` INT PRIMARY KEY,`b` INT)"
+  },
+  {
+    "sql": "alter table ddl_reentrant.t3 exchange partition p0 with table ddl_reentrant.t4 without validation",
+    "reentrant": true,
+    "restored": "ALTER TABLE `ddl_reentrant`.`t3` EXCHANGE PARTITION `p0` WITH TABLE `ddl_reentrant`.`t4` WITHOUT VALIDATION"
+  }
+]

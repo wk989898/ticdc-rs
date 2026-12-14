@@ -1,0 +1,667 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "full_goal_complete": false,
+  "original_case_credit": 0,
+  "rows": [
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {},
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 6,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": -1
+            }
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 13,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 0
+            }
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 20,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 1
+            }
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 27,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 100000001
+            }
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 34,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 9223372036854775807
+            }
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 41,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "max_message_bytes": -1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 48,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": -1
+            },
+            "max_message_bytes": -1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 55,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 0
+            },
+            "max_message_bytes": -1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 62,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 1
+            },
+            "max_message_bytes": -1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 69,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 100000001
+            },
+            "max_message_bytes": -1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 76,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 9223372036854775807
+            },
+            "max_message_bytes": -1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 83,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "max_message_bytes": 0
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 90,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": -1
+            },
+            "max_message_bytes": 0
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 97,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 0
+            },
+            "max_message_bytes": 0
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 104,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 1
+            },
+            "max_message_bytes": 0
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 111,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 100000001
+            },
+            "max_message_bytes": 0
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 118,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 9223372036854775807
+            },
+            "max_message_bytes": 0
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 125,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "max_message_bytes": 1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 132,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": -1
+            },
+            "max_message_bytes": 1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 139,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 0
+            },
+            "max_message_bytes": 1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 146,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 1
+            },
+            "max_message_bytes": 1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 153,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 100000001
+            },
+            "max_message_bytes": 1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 160,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 9223372036854775807
+            },
+            "max_message_bytes": 1
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 167,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "max_message_bytes": 100000001
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 174,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": -1
+            },
+            "max_message_bytes": 100000001
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 181,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 0
+            },
+            "max_message_bytes": 100000001
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 188,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 1
+            },
+            "max_message_bytes": 100000001
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 195,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 100000001
+            },
+            "max_message_bytes": 100000001
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 202,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 9223372036854775807
+            },
+            "max_message_bytes": 100000001
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 209,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "max_message_bytes": 9223372036854775807
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 216,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": -1
+            },
+            "max_message_bytes": 9223372036854775807
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 223,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 0
+            },
+            "max_message_bytes": 9223372036854775807
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 230,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 1
+            },
+            "max_message_bytes": 9223372036854775807
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 237,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 100000001
+            },
+            "max_message_bytes": 9223372036854775807
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 244,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    },
+    {
+      "api_replica": {
+        "sink": {
+          "kafka_config": {
+            "codec_config": {
+              "max_batch_size": 9223372036854775807
+            },
+            "max_message_bytes": 9223372036854775807
+          },
+          "protocol": "open-protocol"
+        }
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"invalid\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "id": 251,
+      "uri": "kafka://127.0.0.1:9092/topic?max-message-bytes=invalid\u0026max-batch-size=2"
+    }
+  ]
+}

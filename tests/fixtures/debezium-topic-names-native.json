@@ -1,0 +1,3538 @@
+[
+  {
+    "namespace": "",
+    "schema": "test",
+    "table": "table1",
+    "name": "",
+    "topic": "",
+    "qualified": ".test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "",
+    "table": "table1",
+    "name": "",
+    "topic": "",
+    "qualified": "default..table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "",
+    "name": "",
+    "topic": "",
+    "qualified": "default.test."
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "table1",
+    "name": "default",
+    "topic": "default",
+    "qualified": "default.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "default",
+    "table": "table1",
+    "name": "default",
+    "topic": "default",
+    "qualified": "default.default.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "default",
+    "name": "default",
+    "topic": "default",
+    "qualified": "default.test.default"
+  },
+  {
+    "namespace": "1A.B",
+    "schema": "test",
+    "table": "table1",
+    "name": "_1A_B",
+    "topic": "1A.B",
+    "qualified": "_1A_B.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "1A.B",
+    "table": "table1",
+    "name": "_1A_B",
+    "topic": "1A.B",
+    "qualified": "default._1A_B.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "1A.B",
+    "name": "_1A_B",
+    "topic": "1A.B",
+    "qualified": "default.test.1A.B"
+  },
+  {
+    "namespace": "columnNameWith中文",
+    "schema": "test",
+    "table": "table1",
+    "name": "columnNameWith__",
+    "topic": "columnNameWith__",
+    "qualified": "columnNameWith__.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "columnNameWith中文",
+    "table": "table1",
+    "name": "columnNameWith__",
+    "topic": "columnNameWith__",
+    "qualified": "default.columnNameWith__.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "columnNameWith中文",
+    "name": "columnNameWith__",
+    "topic": "columnNameWith__",
+    "qualified": "default.test.columnNameWith__"
+  },
+  {
+    "namespace": "topic-name",
+    "schema": "test",
+    "table": "table1",
+    "name": "topic_name",
+    "topic": "topic_name",
+    "qualified": "topic_name.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "topic-name",
+    "table": "table1",
+    "name": "topic_name",
+    "topic": "topic_name",
+    "qualified": "default.topic_name.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "topic-name",
+    "name": "topic_name",
+    "topic": "topic_name",
+    "qualified": "default.test.topic_name"
+  },
+  {
+    "namespace": "Topic.Name",
+    "schema": "test",
+    "table": "table1",
+    "name": "Topic_Name",
+    "topic": "Topic.Name",
+    "qualified": "Topic_Name.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Topic.Name",
+    "table": "table1",
+    "name": "Topic_Name",
+    "topic": "Topic.Name",
+    "qualified": "default.Topic_Name.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Topic.Name",
+    "name": "Topic_Name",
+    "topic": "Topic.Name",
+    "qualified": "default.test.Topic.Name"
+  },
+  {
+    "namespace": "a-b",
+    "schema": "test",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "a_b.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "a-b",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.a_b.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "a-b",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.test.a_b"
+  },
+  {
+    "namespace": "_x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "_x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "_x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "é",
+    "schema": "test",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "_.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "é",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default._.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "é",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default.test._"
+  },
+  {
+    "namespace": "中",
+    "schema": "test",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "_.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "中",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default._.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "中",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default.test._"
+  },
+  {
+    "namespace": "1",
+    "schema": "test",
+    "table": "table1",
+    "name": "_1",
+    "topic": "1",
+    "qualified": "_1.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "1",
+    "table": "table1",
+    "name": "_1",
+    "topic": "1",
+    "qualified": "default._1.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "1",
+    "name": "_1",
+    "topic": "1",
+    "qualified": "default.test.1"
+  },
+  {
+    "namespace": "1abc",
+    "schema": "test",
+    "table": "table1",
+    "name": "_1abc",
+    "topic": "1abc",
+    "qualified": "_1abc.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "1abc",
+    "table": "table1",
+    "name": "_1abc",
+    "topic": "1abc",
+    "qualified": "default._1abc.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "1abc",
+    "name": "_1abc",
+    "topic": "1abc",
+    "qualified": "default.test.1abc"
+  },
+  {
+    "namespace": ".a",
+    "schema": "test",
+    "table": "table1",
+    "name": "_a",
+    "topic": ".a",
+    "qualified": "_a.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": ".a",
+    "table": "table1",
+    "name": "_a",
+    "topic": ".a",
+    "qualified": "default._a.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": ".a",
+    "name": "_a",
+    "topic": ".a",
+    "qualified": "default.test..a"
+  },
+  {
+    "namespace": "a/b",
+    "schema": "test",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "a_b.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "a/b",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.a_b.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "a/b",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.test.a_b"
+  },
+  {
+    "namespace": "a b",
+    "schema": "test",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "a_b.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "a b",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.a_b.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "a b",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.test.a_b"
+  },
+  {
+    "namespace": "İ",
+    "schema": "test",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "_.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "İ",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default._.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "İ",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default.test._"
+  },
+  {
+    "namespace": "🙂",
+    "schema": "test",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "_.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "🙂",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default._.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "🙂",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default.test._"
+  },
+  {
+    "namespace": "a🙂b",
+    "schema": "test",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "a_b.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "a🙂b",
+    "table": "table1",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.a_b.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "a🙂b",
+    "name": "a_b",
+    "topic": "a_b",
+    "qualified": "default.test.a_b"
+  },
+  {
+    "namespace": "\u0000",
+    "schema": "test",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "_.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0000",
+    "table": "table1",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default._.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0000",
+    "name": "_",
+    "topic": "_",
+    "qualified": "default.test._"
+  },
+  {
+    "namespace": "\u0000x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0000x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0000x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0001x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0001x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0001x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0002x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0002x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0002x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0003x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0003x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0003x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0004x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0004x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0004x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0005x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0005x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0005x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0006x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0006x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0006x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0007x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0007x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0007x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\bx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\bx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\bx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\tx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\tx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\tx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\nx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\nx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\nx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u000bx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u000bx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u000bx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\fx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\fx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\fx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\rx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\rx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\rx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u000ex",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u000ex",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u000ex",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u000fx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u000fx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u000fx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0010x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0010x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0010x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0011x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0011x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0011x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0012x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0012x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0012x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0013x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0013x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0013x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0014x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0014x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0014x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0015x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0015x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0015x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0016x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0016x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0016x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0017x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0017x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0017x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0018x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0018x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0018x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0019x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0019x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0019x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u001ax",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u001ax",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u001ax",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u001bx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u001bx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u001bx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u001cx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u001cx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u001cx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u001dx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u001dx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u001dx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u001ex",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u001ex",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u001ex",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u001fx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u001fx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u001fx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": " x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": " x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": " x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "!x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "!x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "!x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\"x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\"x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\"x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "#x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "#x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "#x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "$x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "$x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "$x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "%x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "%x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "%x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u0026x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u0026x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u0026x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "'x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "'x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "'x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "(x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "(x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "(x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": ")x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": ")x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": ")x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "*x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "*x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "*x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "+x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "+x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "+x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": ",x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": ",x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": ",x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "-x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "-x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "-x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": ".x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": ".x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": ".x",
+    "table": "table1",
+    "name": "_x",
+    "topic": ".x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": ".x",
+    "name": "_x",
+    "topic": ".x",
+    "qualified": "default.test..x"
+  },
+  {
+    "namespace": "/x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "/x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "/x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "0x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_0x",
+    "topic": "0x",
+    "qualified": "_0x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "0x",
+    "table": "table1",
+    "name": "_0x",
+    "topic": "0x",
+    "qualified": "default._0x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "0x",
+    "name": "_0x",
+    "topic": "0x",
+    "qualified": "default.test.0x"
+  },
+  {
+    "namespace": "1x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_1x",
+    "topic": "1x",
+    "qualified": "_1x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "1x",
+    "table": "table1",
+    "name": "_1x",
+    "topic": "1x",
+    "qualified": "default._1x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "1x",
+    "name": "_1x",
+    "topic": "1x",
+    "qualified": "default.test.1x"
+  },
+  {
+    "namespace": "2x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_2x",
+    "topic": "2x",
+    "qualified": "_2x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "2x",
+    "table": "table1",
+    "name": "_2x",
+    "topic": "2x",
+    "qualified": "default._2x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "2x",
+    "name": "_2x",
+    "topic": "2x",
+    "qualified": "default.test.2x"
+  },
+  {
+    "namespace": "3x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_3x",
+    "topic": "3x",
+    "qualified": "_3x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "3x",
+    "table": "table1",
+    "name": "_3x",
+    "topic": "3x",
+    "qualified": "default._3x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "3x",
+    "name": "_3x",
+    "topic": "3x",
+    "qualified": "default.test.3x"
+  },
+  {
+    "namespace": "4x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_4x",
+    "topic": "4x",
+    "qualified": "_4x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "4x",
+    "table": "table1",
+    "name": "_4x",
+    "topic": "4x",
+    "qualified": "default._4x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "4x",
+    "name": "_4x",
+    "topic": "4x",
+    "qualified": "default.test.4x"
+  },
+  {
+    "namespace": "5x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_5x",
+    "topic": "5x",
+    "qualified": "_5x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "5x",
+    "table": "table1",
+    "name": "_5x",
+    "topic": "5x",
+    "qualified": "default._5x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "5x",
+    "name": "_5x",
+    "topic": "5x",
+    "qualified": "default.test.5x"
+  },
+  {
+    "namespace": "6x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_6x",
+    "topic": "6x",
+    "qualified": "_6x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "6x",
+    "table": "table1",
+    "name": "_6x",
+    "topic": "6x",
+    "qualified": "default._6x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "6x",
+    "name": "_6x",
+    "topic": "6x",
+    "qualified": "default.test.6x"
+  },
+  {
+    "namespace": "7x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_7x",
+    "topic": "7x",
+    "qualified": "_7x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "7x",
+    "table": "table1",
+    "name": "_7x",
+    "topic": "7x",
+    "qualified": "default._7x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "7x",
+    "name": "_7x",
+    "topic": "7x",
+    "qualified": "default.test.7x"
+  },
+  {
+    "namespace": "8x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_8x",
+    "topic": "8x",
+    "qualified": "_8x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "8x",
+    "table": "table1",
+    "name": "_8x",
+    "topic": "8x",
+    "qualified": "default._8x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "8x",
+    "name": "_8x",
+    "topic": "8x",
+    "qualified": "default.test.8x"
+  },
+  {
+    "namespace": "9x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_9x",
+    "topic": "9x",
+    "qualified": "_9x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "9x",
+    "table": "table1",
+    "name": "_9x",
+    "topic": "9x",
+    "qualified": "default._9x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "9x",
+    "name": "_9x",
+    "topic": "9x",
+    "qualified": "default.test.9x"
+  },
+  {
+    "namespace": ":x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": ":x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": ":x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": ";x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": ";x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": ";x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u003cx",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u003cx",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u003cx",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "=x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "=x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "=x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\u003ex",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\u003ex",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\u003ex",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "?x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "?x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "?x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "@x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "@x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "@x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "Ax",
+    "schema": "test",
+    "table": "table1",
+    "name": "Ax",
+    "topic": "Ax",
+    "qualified": "Ax.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Ax",
+    "table": "table1",
+    "name": "Ax",
+    "topic": "Ax",
+    "qualified": "default.Ax.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Ax",
+    "name": "Ax",
+    "topic": "Ax",
+    "qualified": "default.test.Ax"
+  },
+  {
+    "namespace": "Bx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Bx",
+    "topic": "Bx",
+    "qualified": "Bx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Bx",
+    "table": "table1",
+    "name": "Bx",
+    "topic": "Bx",
+    "qualified": "default.Bx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Bx",
+    "name": "Bx",
+    "topic": "Bx",
+    "qualified": "default.test.Bx"
+  },
+  {
+    "namespace": "Cx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Cx",
+    "topic": "Cx",
+    "qualified": "Cx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Cx",
+    "table": "table1",
+    "name": "Cx",
+    "topic": "Cx",
+    "qualified": "default.Cx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Cx",
+    "name": "Cx",
+    "topic": "Cx",
+    "qualified": "default.test.Cx"
+  },
+  {
+    "namespace": "Dx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Dx",
+    "topic": "Dx",
+    "qualified": "Dx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Dx",
+    "table": "table1",
+    "name": "Dx",
+    "topic": "Dx",
+    "qualified": "default.Dx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Dx",
+    "name": "Dx",
+    "topic": "Dx",
+    "qualified": "default.test.Dx"
+  },
+  {
+    "namespace": "Ex",
+    "schema": "test",
+    "table": "table1",
+    "name": "Ex",
+    "topic": "Ex",
+    "qualified": "Ex.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Ex",
+    "table": "table1",
+    "name": "Ex",
+    "topic": "Ex",
+    "qualified": "default.Ex.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Ex",
+    "name": "Ex",
+    "topic": "Ex",
+    "qualified": "default.test.Ex"
+  },
+  {
+    "namespace": "Fx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Fx",
+    "topic": "Fx",
+    "qualified": "Fx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Fx",
+    "table": "table1",
+    "name": "Fx",
+    "topic": "Fx",
+    "qualified": "default.Fx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Fx",
+    "name": "Fx",
+    "topic": "Fx",
+    "qualified": "default.test.Fx"
+  },
+  {
+    "namespace": "Gx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Gx",
+    "topic": "Gx",
+    "qualified": "Gx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Gx",
+    "table": "table1",
+    "name": "Gx",
+    "topic": "Gx",
+    "qualified": "default.Gx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Gx",
+    "name": "Gx",
+    "topic": "Gx",
+    "qualified": "default.test.Gx"
+  },
+  {
+    "namespace": "Hx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Hx",
+    "topic": "Hx",
+    "qualified": "Hx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Hx",
+    "table": "table1",
+    "name": "Hx",
+    "topic": "Hx",
+    "qualified": "default.Hx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Hx",
+    "name": "Hx",
+    "topic": "Hx",
+    "qualified": "default.test.Hx"
+  },
+  {
+    "namespace": "Ix",
+    "schema": "test",
+    "table": "table1",
+    "name": "Ix",
+    "topic": "Ix",
+    "qualified": "Ix.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Ix",
+    "table": "table1",
+    "name": "Ix",
+    "topic": "Ix",
+    "qualified": "default.Ix.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Ix",
+    "name": "Ix",
+    "topic": "Ix",
+    "qualified": "default.test.Ix"
+  },
+  {
+    "namespace": "Jx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Jx",
+    "topic": "Jx",
+    "qualified": "Jx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Jx",
+    "table": "table1",
+    "name": "Jx",
+    "topic": "Jx",
+    "qualified": "default.Jx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Jx",
+    "name": "Jx",
+    "topic": "Jx",
+    "qualified": "default.test.Jx"
+  },
+  {
+    "namespace": "Kx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Kx",
+    "topic": "Kx",
+    "qualified": "Kx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Kx",
+    "table": "table1",
+    "name": "Kx",
+    "topic": "Kx",
+    "qualified": "default.Kx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Kx",
+    "name": "Kx",
+    "topic": "Kx",
+    "qualified": "default.test.Kx"
+  },
+  {
+    "namespace": "Lx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Lx",
+    "topic": "Lx",
+    "qualified": "Lx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Lx",
+    "table": "table1",
+    "name": "Lx",
+    "topic": "Lx",
+    "qualified": "default.Lx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Lx",
+    "name": "Lx",
+    "topic": "Lx",
+    "qualified": "default.test.Lx"
+  },
+  {
+    "namespace": "Mx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Mx",
+    "topic": "Mx",
+    "qualified": "Mx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Mx",
+    "table": "table1",
+    "name": "Mx",
+    "topic": "Mx",
+    "qualified": "default.Mx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Mx",
+    "name": "Mx",
+    "topic": "Mx",
+    "qualified": "default.test.Mx"
+  },
+  {
+    "namespace": "Nx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Nx",
+    "topic": "Nx",
+    "qualified": "Nx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Nx",
+    "table": "table1",
+    "name": "Nx",
+    "topic": "Nx",
+    "qualified": "default.Nx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Nx",
+    "name": "Nx",
+    "topic": "Nx",
+    "qualified": "default.test.Nx"
+  },
+  {
+    "namespace": "Ox",
+    "schema": "test",
+    "table": "table1",
+    "name": "Ox",
+    "topic": "Ox",
+    "qualified": "Ox.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Ox",
+    "table": "table1",
+    "name": "Ox",
+    "topic": "Ox",
+    "qualified": "default.Ox.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Ox",
+    "name": "Ox",
+    "topic": "Ox",
+    "qualified": "default.test.Ox"
+  },
+  {
+    "namespace": "Px",
+    "schema": "test",
+    "table": "table1",
+    "name": "Px",
+    "topic": "Px",
+    "qualified": "Px.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Px",
+    "table": "table1",
+    "name": "Px",
+    "topic": "Px",
+    "qualified": "default.Px.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Px",
+    "name": "Px",
+    "topic": "Px",
+    "qualified": "default.test.Px"
+  },
+  {
+    "namespace": "Qx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Qx",
+    "topic": "Qx",
+    "qualified": "Qx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Qx",
+    "table": "table1",
+    "name": "Qx",
+    "topic": "Qx",
+    "qualified": "default.Qx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Qx",
+    "name": "Qx",
+    "topic": "Qx",
+    "qualified": "default.test.Qx"
+  },
+  {
+    "namespace": "Rx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Rx",
+    "topic": "Rx",
+    "qualified": "Rx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Rx",
+    "table": "table1",
+    "name": "Rx",
+    "topic": "Rx",
+    "qualified": "default.Rx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Rx",
+    "name": "Rx",
+    "topic": "Rx",
+    "qualified": "default.test.Rx"
+  },
+  {
+    "namespace": "Sx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Sx",
+    "topic": "Sx",
+    "qualified": "Sx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Sx",
+    "table": "table1",
+    "name": "Sx",
+    "topic": "Sx",
+    "qualified": "default.Sx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Sx",
+    "name": "Sx",
+    "topic": "Sx",
+    "qualified": "default.test.Sx"
+  },
+  {
+    "namespace": "Tx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Tx",
+    "topic": "Tx",
+    "qualified": "Tx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Tx",
+    "table": "table1",
+    "name": "Tx",
+    "topic": "Tx",
+    "qualified": "default.Tx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Tx",
+    "name": "Tx",
+    "topic": "Tx",
+    "qualified": "default.test.Tx"
+  },
+  {
+    "namespace": "Ux",
+    "schema": "test",
+    "table": "table1",
+    "name": "Ux",
+    "topic": "Ux",
+    "qualified": "Ux.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Ux",
+    "table": "table1",
+    "name": "Ux",
+    "topic": "Ux",
+    "qualified": "default.Ux.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Ux",
+    "name": "Ux",
+    "topic": "Ux",
+    "qualified": "default.test.Ux"
+  },
+  {
+    "namespace": "Vx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Vx",
+    "topic": "Vx",
+    "qualified": "Vx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Vx",
+    "table": "table1",
+    "name": "Vx",
+    "topic": "Vx",
+    "qualified": "default.Vx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Vx",
+    "name": "Vx",
+    "topic": "Vx",
+    "qualified": "default.test.Vx"
+  },
+  {
+    "namespace": "Wx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Wx",
+    "topic": "Wx",
+    "qualified": "Wx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Wx",
+    "table": "table1",
+    "name": "Wx",
+    "topic": "Wx",
+    "qualified": "default.Wx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Wx",
+    "name": "Wx",
+    "topic": "Wx",
+    "qualified": "default.test.Wx"
+  },
+  {
+    "namespace": "Xx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Xx",
+    "topic": "Xx",
+    "qualified": "Xx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Xx",
+    "table": "table1",
+    "name": "Xx",
+    "topic": "Xx",
+    "qualified": "default.Xx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Xx",
+    "name": "Xx",
+    "topic": "Xx",
+    "qualified": "default.test.Xx"
+  },
+  {
+    "namespace": "Yx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Yx",
+    "topic": "Yx",
+    "qualified": "Yx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Yx",
+    "table": "table1",
+    "name": "Yx",
+    "topic": "Yx",
+    "qualified": "default.Yx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Yx",
+    "name": "Yx",
+    "topic": "Yx",
+    "qualified": "default.test.Yx"
+  },
+  {
+    "namespace": "Zx",
+    "schema": "test",
+    "table": "table1",
+    "name": "Zx",
+    "topic": "Zx",
+    "qualified": "Zx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "Zx",
+    "table": "table1",
+    "name": "Zx",
+    "topic": "Zx",
+    "qualified": "default.Zx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "Zx",
+    "name": "Zx",
+    "topic": "Zx",
+    "qualified": "default.test.Zx"
+  },
+  {
+    "namespace": "[x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "[x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "[x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "\\x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "\\x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "\\x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "]x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "]x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "]x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "^x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "^x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "^x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "_x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "_x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "_x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "`x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "`x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "`x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "ax",
+    "schema": "test",
+    "table": "table1",
+    "name": "ax",
+    "topic": "ax",
+    "qualified": "ax.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "ax",
+    "table": "table1",
+    "name": "ax",
+    "topic": "ax",
+    "qualified": "default.ax.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "ax",
+    "name": "ax",
+    "topic": "ax",
+    "qualified": "default.test.ax"
+  },
+  {
+    "namespace": "bx",
+    "schema": "test",
+    "table": "table1",
+    "name": "bx",
+    "topic": "bx",
+    "qualified": "bx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "bx",
+    "table": "table1",
+    "name": "bx",
+    "topic": "bx",
+    "qualified": "default.bx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "bx",
+    "name": "bx",
+    "topic": "bx",
+    "qualified": "default.test.bx"
+  },
+  {
+    "namespace": "cx",
+    "schema": "test",
+    "table": "table1",
+    "name": "cx",
+    "topic": "cx",
+    "qualified": "cx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "cx",
+    "table": "table1",
+    "name": "cx",
+    "topic": "cx",
+    "qualified": "default.cx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "cx",
+    "name": "cx",
+    "topic": "cx",
+    "qualified": "default.test.cx"
+  },
+  {
+    "namespace": "dx",
+    "schema": "test",
+    "table": "table1",
+    "name": "dx",
+    "topic": "dx",
+    "qualified": "dx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "dx",
+    "table": "table1",
+    "name": "dx",
+    "topic": "dx",
+    "qualified": "default.dx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "dx",
+    "name": "dx",
+    "topic": "dx",
+    "qualified": "default.test.dx"
+  },
+  {
+    "namespace": "ex",
+    "schema": "test",
+    "table": "table1",
+    "name": "ex",
+    "topic": "ex",
+    "qualified": "ex.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "ex",
+    "table": "table1",
+    "name": "ex",
+    "topic": "ex",
+    "qualified": "default.ex.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "ex",
+    "name": "ex",
+    "topic": "ex",
+    "qualified": "default.test.ex"
+  },
+  {
+    "namespace": "fx",
+    "schema": "test",
+    "table": "table1",
+    "name": "fx",
+    "topic": "fx",
+    "qualified": "fx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "fx",
+    "table": "table1",
+    "name": "fx",
+    "topic": "fx",
+    "qualified": "default.fx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "fx",
+    "name": "fx",
+    "topic": "fx",
+    "qualified": "default.test.fx"
+  },
+  {
+    "namespace": "gx",
+    "schema": "test",
+    "table": "table1",
+    "name": "gx",
+    "topic": "gx",
+    "qualified": "gx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "gx",
+    "table": "table1",
+    "name": "gx",
+    "topic": "gx",
+    "qualified": "default.gx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "gx",
+    "name": "gx",
+    "topic": "gx",
+    "qualified": "default.test.gx"
+  },
+  {
+    "namespace": "hx",
+    "schema": "test",
+    "table": "table1",
+    "name": "hx",
+    "topic": "hx",
+    "qualified": "hx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "hx",
+    "table": "table1",
+    "name": "hx",
+    "topic": "hx",
+    "qualified": "default.hx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "hx",
+    "name": "hx",
+    "topic": "hx",
+    "qualified": "default.test.hx"
+  },
+  {
+    "namespace": "ix",
+    "schema": "test",
+    "table": "table1",
+    "name": "ix",
+    "topic": "ix",
+    "qualified": "ix.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "ix",
+    "table": "table1",
+    "name": "ix",
+    "topic": "ix",
+    "qualified": "default.ix.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "ix",
+    "name": "ix",
+    "topic": "ix",
+    "qualified": "default.test.ix"
+  },
+  {
+    "namespace": "jx",
+    "schema": "test",
+    "table": "table1",
+    "name": "jx",
+    "topic": "jx",
+    "qualified": "jx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "jx",
+    "table": "table1",
+    "name": "jx",
+    "topic": "jx",
+    "qualified": "default.jx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "jx",
+    "name": "jx",
+    "topic": "jx",
+    "qualified": "default.test.jx"
+  },
+  {
+    "namespace": "kx",
+    "schema": "test",
+    "table": "table1",
+    "name": "kx",
+    "topic": "kx",
+    "qualified": "kx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "kx",
+    "table": "table1",
+    "name": "kx",
+    "topic": "kx",
+    "qualified": "default.kx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "kx",
+    "name": "kx",
+    "topic": "kx",
+    "qualified": "default.test.kx"
+  },
+  {
+    "namespace": "lx",
+    "schema": "test",
+    "table": "table1",
+    "name": "lx",
+    "topic": "lx",
+    "qualified": "lx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "lx",
+    "table": "table1",
+    "name": "lx",
+    "topic": "lx",
+    "qualified": "default.lx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "lx",
+    "name": "lx",
+    "topic": "lx",
+    "qualified": "default.test.lx"
+  },
+  {
+    "namespace": "mx",
+    "schema": "test",
+    "table": "table1",
+    "name": "mx",
+    "topic": "mx",
+    "qualified": "mx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "mx",
+    "table": "table1",
+    "name": "mx",
+    "topic": "mx",
+    "qualified": "default.mx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "mx",
+    "name": "mx",
+    "topic": "mx",
+    "qualified": "default.test.mx"
+  },
+  {
+    "namespace": "nx",
+    "schema": "test",
+    "table": "table1",
+    "name": "nx",
+    "topic": "nx",
+    "qualified": "nx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "nx",
+    "table": "table1",
+    "name": "nx",
+    "topic": "nx",
+    "qualified": "default.nx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "nx",
+    "name": "nx",
+    "topic": "nx",
+    "qualified": "default.test.nx"
+  },
+  {
+    "namespace": "ox",
+    "schema": "test",
+    "table": "table1",
+    "name": "ox",
+    "topic": "ox",
+    "qualified": "ox.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "ox",
+    "table": "table1",
+    "name": "ox",
+    "topic": "ox",
+    "qualified": "default.ox.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "ox",
+    "name": "ox",
+    "topic": "ox",
+    "qualified": "default.test.ox"
+  },
+  {
+    "namespace": "px",
+    "schema": "test",
+    "table": "table1",
+    "name": "px",
+    "topic": "px",
+    "qualified": "px.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "px",
+    "table": "table1",
+    "name": "px",
+    "topic": "px",
+    "qualified": "default.px.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "px",
+    "name": "px",
+    "topic": "px",
+    "qualified": "default.test.px"
+  },
+  {
+    "namespace": "qx",
+    "schema": "test",
+    "table": "table1",
+    "name": "qx",
+    "topic": "qx",
+    "qualified": "qx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "qx",
+    "table": "table1",
+    "name": "qx",
+    "topic": "qx",
+    "qualified": "default.qx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "qx",
+    "name": "qx",
+    "topic": "qx",
+    "qualified": "default.test.qx"
+  },
+  {
+    "namespace": "rx",
+    "schema": "test",
+    "table": "table1",
+    "name": "rx",
+    "topic": "rx",
+    "qualified": "rx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "rx",
+    "table": "table1",
+    "name": "rx",
+    "topic": "rx",
+    "qualified": "default.rx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "rx",
+    "name": "rx",
+    "topic": "rx",
+    "qualified": "default.test.rx"
+  },
+  {
+    "namespace": "sx",
+    "schema": "test",
+    "table": "table1",
+    "name": "sx",
+    "topic": "sx",
+    "qualified": "sx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "sx",
+    "table": "table1",
+    "name": "sx",
+    "topic": "sx",
+    "qualified": "default.sx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "sx",
+    "name": "sx",
+    "topic": "sx",
+    "qualified": "default.test.sx"
+  },
+  {
+    "namespace": "tx",
+    "schema": "test",
+    "table": "table1",
+    "name": "tx",
+    "topic": "tx",
+    "qualified": "tx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "tx",
+    "table": "table1",
+    "name": "tx",
+    "topic": "tx",
+    "qualified": "default.tx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "tx",
+    "name": "tx",
+    "topic": "tx",
+    "qualified": "default.test.tx"
+  },
+  {
+    "namespace": "ux",
+    "schema": "test",
+    "table": "table1",
+    "name": "ux",
+    "topic": "ux",
+    "qualified": "ux.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "ux",
+    "table": "table1",
+    "name": "ux",
+    "topic": "ux",
+    "qualified": "default.ux.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "ux",
+    "name": "ux",
+    "topic": "ux",
+    "qualified": "default.test.ux"
+  },
+  {
+    "namespace": "vx",
+    "schema": "test",
+    "table": "table1",
+    "name": "vx",
+    "topic": "vx",
+    "qualified": "vx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "vx",
+    "table": "table1",
+    "name": "vx",
+    "topic": "vx",
+    "qualified": "default.vx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "vx",
+    "name": "vx",
+    "topic": "vx",
+    "qualified": "default.test.vx"
+  },
+  {
+    "namespace": "wx",
+    "schema": "test",
+    "table": "table1",
+    "name": "wx",
+    "topic": "wx",
+    "qualified": "wx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "wx",
+    "table": "table1",
+    "name": "wx",
+    "topic": "wx",
+    "qualified": "default.wx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "wx",
+    "name": "wx",
+    "topic": "wx",
+    "qualified": "default.test.wx"
+  },
+  {
+    "namespace": "xx",
+    "schema": "test",
+    "table": "table1",
+    "name": "xx",
+    "topic": "xx",
+    "qualified": "xx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "xx",
+    "table": "table1",
+    "name": "xx",
+    "topic": "xx",
+    "qualified": "default.xx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "xx",
+    "name": "xx",
+    "topic": "xx",
+    "qualified": "default.test.xx"
+  },
+  {
+    "namespace": "yx",
+    "schema": "test",
+    "table": "table1",
+    "name": "yx",
+    "topic": "yx",
+    "qualified": "yx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "yx",
+    "table": "table1",
+    "name": "yx",
+    "topic": "yx",
+    "qualified": "default.yx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "yx",
+    "name": "yx",
+    "topic": "yx",
+    "qualified": "default.test.yx"
+  },
+  {
+    "namespace": "zx",
+    "schema": "test",
+    "table": "table1",
+    "name": "zx",
+    "topic": "zx",
+    "qualified": "zx.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "zx",
+    "table": "table1",
+    "name": "zx",
+    "topic": "zx",
+    "qualified": "default.zx.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "zx",
+    "name": "zx",
+    "topic": "zx",
+    "qualified": "default.test.zx"
+  },
+  {
+    "namespace": "{x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "{x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "{x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "|x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "|x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "|x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "}x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "}x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "}x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "~x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "~x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "~x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "x",
+    "schema": "test",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "_x.test.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "x",
+    "table": "table1",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default._x.table1"
+  },
+  {
+    "namespace": "default",
+    "schema": "test",
+    "table": "x",
+    "name": "_x",
+    "topic": "_x",
+    "qualified": "default.test._x"
+  },
+  {
+    "namespace": "default",
+    "schema": "1A.B",
+    "table": "columnNameWith中文",
+    "name": "",
+    "topic": "",
+    "qualified": "default._1A_B.columnNameWith__"
+  }
+]

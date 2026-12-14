@@ -1,0 +1,1925 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "outcomes": [
+    {
+      "uri": "mysql://127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://127.0.0.1/"
+    },
+    {
+      "uri": "mysql://127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://[::1]:3307/"
+    },
+    {
+      "uri": "mysql://[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://root@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root@127.0.0.1/"
+    },
+    {
+      "uri": "mysql://root@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://root@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://root@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://root@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root@[::1]:3307/"
+    },
+    {
+      "uri": "mysql://root@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://user:pw@127.0.0.1/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql://user:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://user:pw@127.0.0.1:3306/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://user:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://user:pw@[::1]:3307/",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql://user:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user%25name:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user%25name:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user%25name:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user%25name:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user%25name:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://user%25name:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://u%3Aname:pw@127.0.0.1/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://u%3Aname:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql://u%3Aname:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://u%3Aname:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://u%3Aname:pw@127.0.0.1:3306/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://u%3Aname:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://u%3Aname:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://u%3Aname:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://u%3Aname:pw@[::1]:3307/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://u%3Aname:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql://u%3Aname:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://u%3Aname:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://:empty-user-password@127.0.0.1/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql://:empty-user-password@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://:empty-user-password@127.0.0.1:3306/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://:empty-user-password@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://:empty-user-password@[::1]:3307/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql://:empty-user-password@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://root@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root@127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://root@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://root@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://root@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://root@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root@[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://root@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://user:pw@127.0.0.1/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://user:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://user:pw@127.0.0.1:3306/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://user:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://user:pw@[::1]:3307/",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://user:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user%25name:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user%25name:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user%25name:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user%25name:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user%25name:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://user%25name:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://u%3Aname:pw@127.0.0.1/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://u%3Aname:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://u%3Aname:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://u%3Aname:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://u%3Aname:pw@127.0.0.1:3306/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://u%3Aname:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://u%3Aname:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://u%3Aname:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://u%3Aname:pw@[::1]:3307/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://u%3Aname:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://u%3Aname:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://u%3Aname:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://:empty-user-password@127.0.0.1/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://:empty-user-password@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://:empty-user-password@127.0.0.1:3306/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://:empty-user-password@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://:empty-user-password@[::1]:3307/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://:empty-user-password@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://127.0.0.1/"
+    },
+    {
+      "uri": "tidb://127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://[::1]:3307/"
+    },
+    {
+      "uri": "tidb://[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://root@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root@127.0.0.1/"
+    },
+    {
+      "uri": "tidb://root@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://root@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://root@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://root@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root@[::1]:3307/"
+    },
+    {
+      "uri": "tidb://root@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://user:pw@127.0.0.1/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb://user:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://user:pw@127.0.0.1:3306/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://user:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://user:pw@[::1]:3307/",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb://user:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user%25name:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user%25name:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user%25name:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user%25name:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user%25name:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://user%25name:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://u%3Aname:pw@127.0.0.1/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://u%3Aname:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb://u%3Aname:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://u%3Aname:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://u%3Aname:pw@127.0.0.1:3306/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://u%3Aname:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://u%3Aname:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://u%3Aname:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://u%3Aname:pw@[::1]:3307/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://u%3Aname:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb://u%3Aname:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://u%3Aname:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://:empty-user-password@127.0.0.1/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb://:empty-user-password@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://:empty-user-password@127.0.0.1:3306/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://:empty-user-password@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://:empty-user-password@[::1]:3307/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb://:empty-user-password@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://root@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root@127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://root@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://root@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://root@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://root@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root@[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://root@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://user:pw@127.0.0.1/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://user:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://user:pw@127.0.0.1:3306/",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://user:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://user:pw@[::1]:3307/",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://user:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user",
+      "password": "pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user%25name:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user%25name:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user%25name:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user%25name:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user%25name:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://user%25name:p%2540%40%3A%2F%E5%AF%86@[::1]:3307/ignored-db?worker-count=8",
+      "user": "user%name",
+      "password": "p%40@:/\u5bc6",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://user%25name:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://%E4%B8%AD%E6%96%87:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://%E4%B8%AD%E6%96%87:%E5%AF%86%E7%A0%81@[::1]:3307/ignored-db?worker-count=8",
+      "user": "\u4e2d\u6587",
+      "password": "\u5bc6\u7801",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://%E4%B8%AD%E6%96%87:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://u%3Aname:pw@127.0.0.1/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://u%3Aname:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://u%3Aname:pw@127.0.0.1/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://u%3Aname:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://u%3Aname:pw@127.0.0.1:3306/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://u%3Aname:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://u%3Aname:pw@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://u%3Aname:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://u%3Aname:pw@[::1]:3307/",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://u%3Aname:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://u%3Aname:pw@[::1]:3307/ignored-db?worker-count=8",
+      "user": "u",
+      "password": "name:pw",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://u%3Aname:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://:empty-user-password@127.0.0.1/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://:empty-user-password@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://:empty-user-password@127.0.0.1:3306/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://:empty-user-password@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://:empty-user-password@[::1]:3307/",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://:empty-user-password@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "empty-user-password",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://root:@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql://root:@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://root:@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql://root:@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql://root:@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql://root:@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql://root:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://root:@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "mysql+ssl://root:@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://root:@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "mysql+ssl://root:@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "mysql+ssl://root:@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "mysql+ssl://root:@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "mysql+ssl://root:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://root:@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb://root:@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://root:@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb://root:@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb://root:@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb://root:@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb://root:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://root:@127.0.0.1/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root:xxxxx@127.0.0.1/"
+    },
+    {
+      "uri": "tidb+ssl://root:@127.0.0.1/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "4000",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root:xxxxx@127.0.0.1/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://root:@127.0.0.1:3306/",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root:xxxxx@127.0.0.1:3306/"
+    },
+    {
+      "uri": "tidb+ssl://root:@127.0.0.1:3306/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "127.0.0.1",
+      "port": "3306",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root:xxxxx@127.0.0.1:3306/ignored-db?worker-count=8"
+    },
+    {
+      "uri": "tidb+ssl://root:@[::1]:3307/",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root:xxxxx@[::1]:3307/"
+    },
+    {
+      "uri": "tidb+ssl://root:@[::1]:3307/ignored-db?worker-count=8",
+      "user": "root",
+      "password": "",
+      "host": "::1",
+      "port": "3307",
+      "database": "",
+      "tls": "",
+      "masked": "tidb+ssl://root:xxxxx@[::1]:3307/ignored-db?worker-count=8"
+    }
+  ]
+}

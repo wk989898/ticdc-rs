@@ -1,0 +1,776 @@
+//! JSON binding for the pinned Go API structs. The generated field
+//! contract records Go kinds, integer widths, pointer/null and omitempty rules.
+//! Semantic ReplicaConfig validation and sink/storage probes are separate steps.
+use crate::go_json::{folded, repair_json};
+use serde::{
+    de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor},
+    Deserialize,
+};
+use serde_json::{Map, Value};
+use std::{collections::BTreeMap, fmt, sync::OnceLock};
+
+#[derive(Clone, Deserialize, PartialEq, Debug)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Object,
+    Array,
+    String,
+    Bool,
+    Integer,
+    Unsigned,
+    Float,
+    Duration,
+    Map,
+    Time,
+    Walltime,
+    Jsontime,
+}
+
+#[derive(Clone, Deserialize)]
+struct Schema {
+    kind: Kind,
+    #[serde(default)]
+    nullable: bool,
+    #[serde(default)]
+    pointer: bool,
+    #[serde(default)]
+    bits: u32,
+    #[serde(default)]
+    fields: Vec<Field>,
+    element: Option<Box<Schema>>,
+    #[serde(default)]
+    key_bits: u32,
+}
+#[derive(Clone, Deserialize)]
+struct Field {
+    name: String,
+    #[serde(default)]
+    omit_empty: bool,
+    schema: Schema,
+}
+
+fn contract() -> &'static (Schema, Value) {
+    static CONTRACT: OnceLock<(Schema, Value)> = OnceLock::new();
+    CONTRACT.get_or_init(|| {
+        (
+            serde_json::from_str(include_str!("preflight_config_schema.json"))
+                .expect("embedded Go API field schema"),
+            serde_json::from_str(include_str!("preflight_config_defaults.json"))
+                .expect("embedded Go API defaults"),
+        )
+    })
+}
+
+pub(crate) fn replica_defaults() -> Value {
+    contract().1["replica_config"].clone()
+}
+
+impl Schema {
+    fn zero(&self) -> Value {
+        if self.nullable {
+            return Value::Null;
+        }
+        match self.kind {
+            Kind::Object => Value::Object(
+                self.fields
+                    .iter()
+                    .map(|f| (f.name.clone(), f.schema.zero()))
+                    .collect(),
+            ),
+            Kind::Array => Value::Array(Vec::new()),
+            Kind::String => Value::String(String::new()),
+            Kind::Bool => Value::Bool(false),
+            Kind::Float | Kind::Integer | Kind::Unsigned | Kind::Duration => Value::from(0),
+            Kind::Time => Value::String("0001-01-01T00:00:00Z".into()),
+            Kind::Walltime | Kind::Jsontime => Value::String("0001-01-01 00:00:00.000".into()),
+            Kind::Map => Value::Object(Map::new()),
+        }
+    }
+
+    fn project(&self, value: &mut Value) {
+        match value {
+            Value::Object(object) => {
+                if self.kind == Kind::Map {
+                    for value in object.values_mut() {
+                        self.element
+                            .as_ref()
+                            .expect("Go map element schema")
+                            .project(value);
+                    }
+                    return;
+                }
+                for field in &self.fields {
+                    if let Some(value) = object.get_mut(&field.name) {
+                        field.schema.project(value);
+                        if field.omit_empty && field.schema.empty(value) {
+                            object.remove(&field.name);
+                        }
+                    }
+                }
+            }
+            Value::Array(elements) => {
+                if let Some(schema) = &self.element {
+                    for value in elements {
+                        schema.project(value);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn empty(&self, value: &Value) -> bool {
+        if self.pointer {
+            return value.is_null();
+        }
+        match value {
+            Value::Null => true,
+            Value::Bool(value) => !value,
+            Value::Number(value) => value.as_f64() == Some(0.0),
+            Value::String(value) => value.is_empty(),
+            Value::Array(value) => value.is_empty(),
+            Value::Object(values) => self.kind == Kind::Map && values.is_empty(),
+        }
+    }
+}
+
+// All declared JSON tags are ASCII. Go's Unicode simple folding can additionally
+// match long-s to S and Kelvin-sign to K; other non-ASCII runes cannot match them.
+
+type Slices = BTreeMap<Vec<String>, Vec<Value>>;
+
+fn clear_slices(slices: &mut Slices, prefix: &[String]) {
+    let keys: Vec<_> = slices
+        .range(prefix.to_vec()..)
+        .take_while(|(path, _)| path.starts_with(prefix))
+        .map(|(path, _)| path.clone())
+        .collect();
+    for path in keys {
+        slices.remove(&path);
+    }
+}
+
+struct Seed<'a, 'h> {
+    schema: &'a Schema,
+    previous: Value,
+    path: Vec<String>,
+    slices: &'h mut Slices,
+}
+impl<'de> DeserializeSeed<'de> for Seed<'_, '_> {
+    type Value = Value;
+    fn deserialize<D: de::Deserializer<'de>>(self, decoder: D) -> Result<Value, D::Error> {
+        if matches!(
+            self.schema.kind,
+            Kind::Time | Kind::Walltime | Kind::Jsontime
+        ) {
+            let raw = Box::<serde_json::value::RawValue>::deserialize(decoder)?;
+            if raw.get() == "null" {
+                return self.visit_unit();
+            }
+            let style = match self.schema.kind {
+                Kind::Time => crate::go_time::Style::Standard,
+                Kind::Walltime => crate::go_time::Style::Wall,
+                _ => crate::go_time::Style::Milliseconds,
+            };
+            return crate::go_time::bind(raw.get(), style)
+                .map(Value::from)
+                .map_err(de::Error::custom);
+        }
+        if matches!(self.schema.kind, Kind::Integer | Kind::Unsigned) {
+            // Preserve lexical integer syntax. In particular, Go int accepts
+            // -0 but rejects -0.0 and exponent notation; uint also rejects -0.
+            let raw = Box::<serde_json::value::RawValue>::deserialize(decoder)?;
+            if raw.get() == "null" {
+                return self.visit_unit();
+            }
+            return match self.schema.kind {
+                Kind::Integer => raw
+                    .get()
+                    .parse::<i64>()
+                    .map_err(de::Error::custom)
+                    .and_then(|n| self.integer(n.into())),
+                Kind::Unsigned => raw
+                    .get()
+                    .parse::<u64>()
+                    .map_err(de::Error::custom)
+                    .and_then(|n| self.integer(n.into())),
+                _ => unreachable!(),
+            };
+        }
+        decoder.deserialize_any(self)
+    }
+}
+impl Seed<'_, '_> {
+    fn mismatch<E: de::Error>(&self) -> E {
+        E::custom(format!(
+            "incompatible JSON value for Go {:?}",
+            self.schema.kind
+        ))
+    }
+
+    fn integer<E: de::Error>(&self, number: i128) -> Result<Value, E> {
+        match self.schema.kind {
+            Kind::Integer
+                if number >= -(1i128 << (self.schema.bits - 1))
+                    && number < 1i128 << (self.schema.bits - 1) =>
+            {
+                Ok(Value::from(number as i64))
+            }
+            Kind::Unsigned if number >= 0 && number < 1i128 << self.schema.bits => {
+                Ok(Value::from(number as u64))
+            }
+            Kind::Float | Kind::Duration => self.float(number as f64),
+            _ => Err(self.mismatch()),
+        }
+    }
+
+    fn float<E: de::Error>(&self, number: f64) -> Result<Value, E> {
+        match self.schema.kind {
+            Kind::Duration => {
+                // Go/amd64 float64 -> int64 truncates fractions and returns
+                // MIN_INT64 for either overflow direction, rather than saturating.
+                let ns = if !(-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0)
+                    .contains(&number)
+                {
+                    i64::MIN
+                } else {
+                    number as i64
+                };
+                Ok(Value::from(ns))
+            }
+            Kind::Float => {
+                let text = if self.schema.bits == 32 {
+                    (number as f32).to_string()
+                } else {
+                    number.to_string()
+                };
+                serde_json::from_str(&text).map_err(E::custom)
+            }
+            _ => Err(self.mismatch()),
+        }
+    }
+}
+
+impl<'de> Visitor<'de> for Seed<'_, '_> {
+    type Value = Value;
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "Go {:?}", self.schema.kind)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
+        if self.schema.nullable {
+            clear_slices(self.slices, &self.path);
+            Ok(Value::Null)
+        } else if matches!(self.schema.kind, Kind::Duration | Kind::Jsontime) {
+            Err(self.mismatch())
+        } else {
+            Ok(self.previous)
+        } // encoding/json leaves non-pointer scalars and structs unchanged on null.
+    }
+    fn visit_bool<E: de::Error>(self, value: bool) -> Result<Value, E> {
+        if self.schema.kind == Kind::Bool {
+            Ok(Value::Bool(value))
+        } else {
+            Err(self.mismatch())
+        }
+    }
+    fn visit_i64<E: de::Error>(self, value: i64) -> Result<Value, E> {
+        self.integer(value.into())
+    }
+    fn visit_u64<E: de::Error>(self, value: u64) -> Result<Value, E> {
+        self.integer(value.into())
+    }
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Value, E> {
+        self.float(value)
+    }
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Value, E> {
+        match self.schema.kind {
+            Kind::String => Ok(Value::String(value.into())),
+            Kind::Duration => parse_duration(value).map(Value::from).map_err(E::custom),
+            _ => Err(self.mismatch()),
+        }
+    }
+
+    fn visit_map<M: MapAccess<'de>>(self, mut entries: M) -> Result<Value, M::Error> {
+        if self.schema.kind == Kind::Map {
+            let mut values = match self.previous {
+                Value::Object(values) => values,
+                _ => Map::new(),
+            };
+            let schema = self.schema.element.as_ref().expect("Go map element schema");
+            while let Some(name) = entries.next_key::<String>()? {
+                let key: i64 = name.parse().map_err(de::Error::custom)?;
+                if self.schema.key_bits < 64
+                    && !(-(1i64 << (self.schema.key_bits - 1))
+                        ..(1i64 << (self.schema.key_bits - 1)))
+                        .contains(&key)
+                {
+                    return Err(de::Error::custom("Go map key overflows integer type"));
+                }
+                let name = key.to_string();
+                let mut path = self.path.clone();
+                path.push(name.clone());
+                clear_slices(self.slices, &path);
+                let value = entries.next_value_seed(Seed {
+                    schema,
+                    previous: schema.zero(),
+                    path,
+                    slices: &mut *self.slices,
+                })?;
+                values.insert(name, value);
+            }
+            return Ok(Value::Object(values));
+        }
+        if self.schema.kind != Kind::Object {
+            return Err(self.mismatch());
+        }
+        let mut values = match self.previous {
+            Value::Object(values) => values,
+            _ => Map::new(),
+        };
+        for field in &self.schema.fields {
+            values
+                .entry(field.name.clone())
+                .or_insert_with(|| field.schema.zero());
+        }
+        while let Some(name) = entries.next_key::<String>()? {
+            let field = self
+                .schema
+                .fields
+                .iter()
+                .find(|f| f.name == name)
+                .or_else(|| {
+                    self.schema
+                        .fields
+                        .iter()
+                        .find(|f| folded(&f.name).eq(folded(&name)))
+                });
+            match field {
+                Some(field) => {
+                    let previous = values
+                        .remove(&field.name)
+                        .unwrap_or_else(|| field.schema.zero());
+                    let mut path = self.path.clone();
+                    path.push(field.name.clone());
+                    let value = entries.next_value_seed(Seed {
+                        schema: &field.schema,
+                        previous,
+                        path,
+                        slices: &mut *self.slices,
+                    })?;
+                    values.insert(field.name.clone(), value);
+                }
+                None => {
+                    let raw = entries.next_value::<&serde_json::value::RawValue>()?;
+                    if !valid_depth(raw.get().as_bytes(), self.path.len() + 1) {
+                        return Err(de::Error::custom("exceeded Go JSON maximum nesting depth"));
+                    }
+                }
+            }
+        }
+        Ok(Value::Object(values))
+    }
+
+    fn visit_seq<S: SeqAccess<'de>>(self, mut elements: S) -> Result<Value, S::Error> {
+        if self.schema.kind != Kind::Array {
+            return Err(self.mismatch());
+        }
+        let schema = self
+            .schema
+            .element
+            .as_ref()
+            .expect("Go array element schema");
+        // encoding/json resets a slice's length while reusing its backing
+        // storage. A null scalar therefore retains the old slot, including
+        // slots beyond a length shortened by an earlier duplicate field.
+        let mut backing = self
+            .slices
+            .remove(&self.path)
+            .unwrap_or_else(|| match self.previous {
+                Value::Array(values) => values,
+                _ => Vec::new(),
+            });
+        let mut len = 0;
+        loop {
+            let mut path = self.path.clone();
+            path.push(len.to_string());
+            let next = elements.next_element_seed(Seed {
+                schema,
+                previous: backing.get(len).cloned().unwrap_or_else(|| schema.zero()),
+                path,
+                slices: &mut *self.slices,
+            })?;
+            let Some(value) = next else {
+                break;
+            };
+            if len < backing.len() {
+                backing[len] = value;
+            } else {
+                backing.push(value);
+            }
+            len += 1;
+        }
+        let values = backing[..len].to_vec();
+        if len == 0 {
+            clear_slices(self.slices, &self.path);
+        } else {
+            self.slices.insert(self.path, backing);
+        }
+        Ok(Value::Array(values))
+    }
+}
+
+pub(crate) fn parse_duration(original: &str) -> Result<i64, &'static str> {
+    let invalid = "invalid Go duration";
+    let (negative, mut text) = match original.as_bytes().first() {
+        Some(b'-') => (true, &original[1..]),
+        Some(b'+') => (false, &original[1..]),
+        _ => (false, original),
+    };
+    if text == "0" {
+        return Ok(0);
+    }
+    if text.is_empty() {
+        return Err(invalid);
+    }
+    let limit = 1u64 << 63;
+    let mut total = 0u64;
+    while !text.is_empty() {
+        let before = text.len();
+        let mut whole = 0u64;
+        while let Some(digit) = text.as_bytes().first().filter(|c| c.is_ascii_digit()) {
+            whole = whole
+                .checked_mul(10)
+                .and_then(|v| v.checked_add((*digit - b'0').into()))
+                .filter(|v| *v <= limit)
+                .ok_or(invalid)?;
+            text = &text[1..];
+        }
+        let pre = before != text.len();
+        let mut fraction = 0u64;
+        let mut scale = 1.0f64;
+        let mut post = false;
+        if let Some(rest) = text.strip_prefix('.') {
+            text = rest;
+            let mut overflow = false;
+            while let Some(digit) = text.as_bytes().first().filter(|c| c.is_ascii_digit()) {
+                post = true;
+                if !overflow {
+                    if fraction > i64::MAX as u64 / 10 {
+                        overflow = true;
+                    } else {
+                        let next = fraction * 10 + u64::from(*digit - b'0');
+                        if next > limit {
+                            overflow = true;
+                        } else {
+                            fraction = next;
+                            scale *= 10.0;
+                        }
+                    }
+                }
+                text = &text[1..];
+            }
+        }
+        if !pre && !post {
+            return Err(invalid);
+        }
+        let end = text
+            .bytes()
+            .position(|c| c.is_ascii_digit() || c == b'.')
+            .unwrap_or(text.len());
+        let unit = match &text[..end] {
+            "ns" => 1,
+            "us" | "µs" | "μs" => 1_000,
+            "ms" => 1_000_000,
+            "s" => 1_000_000_000,
+            "m" => 60_000_000_000,
+            "h" => 3_600_000_000_000,
+            _ => return Err(invalid),
+        };
+        text = &text[end..];
+        let value = whole
+            .checked_mul(unit)
+            .filter(|v| *v <= limit)
+            .ok_or(invalid)?
+            .checked_add((fraction as f64 * (unit as f64 / scale)) as u64)
+            .filter(|v| *v <= limit)
+            .ok_or(invalid)?;
+        // Preserve time.ParseDuration's uint64 accumulation, including its
+        // observable wrap when two exactly-2^63 components sum to zero.
+        total = total.wrapping_add(value);
+        if total > limit {
+            return Err(invalid);
+        }
+    }
+    if negative {
+        Ok((total as i64).wrapping_neg())
+    } else {
+        i64::try_from(total).map_err(|_| invalid)
+    }
+}
+
+fn valid_depth(raw: &[u8], mut depth: usize) -> bool {
+    let mut quoted = false;
+    let mut offset = 0;
+    while offset < raw.len() {
+        match raw[offset] {
+            b'"' => quoted = !quoted,
+            b'\\' if quoted => offset += 1,
+            b'[' | b'{' if !quoted => {
+                depth += 1;
+                if depth > 10_000 {
+                    return false;
+                }
+            }
+            b']' | b'}' if !quoted => depth -= 1,
+            _ => {}
+        }
+        offset += 1;
+    }
+    true
+}
+
+pub(crate) fn bind(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    let (schema, defaults) = contract();
+    bind_seed(raw, schema, defaults, false)
+}
+
+/// UpdateChangefeed binds into an existing zero-value struct, unlike create /
+/// preflight's pointer initialized with GetDefaultReplicaConfig. Root null is a
+/// no-op; an omitted replica_config stays nil and means preserve stored config.
+pub(crate) fn bind_update(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static UPDATE: OnceLock<(Schema, Value)> = OnceLock::new();
+    let (schema, defaults) = UPDATE.get_or_init(|| {
+        let mut schema = contract().0.clone();
+        schema.nullable = false;
+        schema.pointer = false;
+        let defaults = schema.zero();
+        (schema, defaults)
+    });
+    bind_seed(raw, schema, defaults, false)
+}
+
+pub(crate) fn bind_redact(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static SCHEMA: OnceLock<Schema> = OnceLock::new();
+    let schema = SCHEMA.get_or_init(|| {
+        serde_json::from_str(r#"{"kind":"object","nullable":true,"pointer":true,"fields":[{"name":"redact_info_log","schema":{"kind":"string"}}]}"#)
+            .expect("native RedactModeReq schema")
+    });
+    bind_seed(
+        raw,
+        schema,
+        &serde_json::json!({"redact_info_log":""}),
+        false,
+    )
+}
+
+pub(crate) fn bind_log(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static SCHEMA: OnceLock<Schema> = OnceLock::new();
+    let schema = SCHEMA.get_or_init(|| {
+        serde_json::from_str(r#"{"kind":"object","nullable":true,"pointer":true,"fields":[{"name":"log_level","schema":{"kind":"string"}}]}"#)
+            .expect("native LogLevelReq schema")
+    });
+    bind_seed(raw, schema, &serde_json::json!({"log_level":"info"}), false)
+}
+
+pub(crate) fn bind_capture_drain(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static SCHEMA: OnceLock<Schema> = OnceLock::new();
+    let schema = SCHEMA.get_or_init(|| {
+        serde_json::from_str(r#"{"kind":"object","nullable":false,"pointer":false,"fields":[{"name":"capture_id","schema":{"kind":"string"}}]}"#)
+            .expect("native drainCaptureRequest schema")
+    });
+    bind_seed(raw, schema, &serde_json::json!({"capture_id":""}), false)
+}
+
+pub(crate) fn bind_resume(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static RESUME: OnceLock<(Schema, Value)> = OnceLock::new();
+    let (schema, defaults) = RESUME.get_or_init(|| {
+        let mut schema = contract().0.clone();
+        schema.nullable = false;
+        schema.pointer = false;
+        schema.fields.retain(|f| {
+            matches!(
+                f.name.as_str(),
+                "pd_addrs" | "ca_path" | "cert_path" | "key_path" | "cert_allowed_cn"
+            )
+        });
+        schema.fields.push(Field {
+            name: "overwrite_checkpoint_ts".into(),
+            omit_empty: false,
+            schema: Schema {
+                kind: Kind::Unsigned,
+                nullable: false,
+                pointer: false,
+                bits: 64,
+                fields: vec![],
+                element: None,
+                key_bits: 0,
+            },
+        });
+        let zero = schema.zero();
+        (schema, zero)
+    });
+    bind_seed(raw, schema, defaults, true)
+}
+
+fn upstream_schema() -> Schema {
+    let mut schema = contract().0.clone();
+    schema.nullable = false;
+    schema.pointer = false;
+    schema.fields.retain(|f| {
+        matches!(
+            f.name.as_str(),
+            "pd_addrs" | "ca_path" | "cert_path" | "key_path" | "cert_allowed_cn"
+        )
+    });
+    schema
+}
+pub(crate) fn bind_upstream(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static SCHEMA: OnceLock<(Schema, Value)> = OnceLock::new();
+    let (schema, zero) = SCHEMA.get_or_init(|| {
+        let mut schema = upstream_schema();
+        schema.fields.push(Field {
+            name: "id".into(),
+            omit_empty: false,
+            schema: Schema {
+                kind: Kind::Unsigned,
+                nullable: false,
+                pointer: false,
+                bits: 64,
+                fields: vec![],
+                element: None,
+                key_bits: 0,
+            },
+        });
+        let zero = schema.zero();
+        (schema, zero)
+    });
+    bind_seed(raw, schema, zero, false)
+}
+pub(crate) fn bind_unsafe_lock(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static SCHEMA: OnceLock<(Schema, Value)> = OnceLock::new();
+    let (schema, zero) = SCHEMA.get_or_init(|| {
+        let mut schema = upstream_schema();
+        for name in ["region_id", "ts"] {
+            schema.fields.push(Field {
+                name: name.into(),
+                omit_empty: true,
+                schema: Schema {
+                    kind: Kind::Unsigned,
+                    nullable: false,
+                    pointer: false,
+                    bits: 64,
+                    fields: vec![],
+                    element: None,
+                    key_bits: 0,
+                },
+            });
+        }
+        let zero = schema.zero();
+        (schema, zero)
+    });
+    bind_seed(raw, schema, zero, false)
+}
+
+fn bind_seed(
+    raw: &[u8],
+    schema: &Schema,
+    defaults: &Value,
+    require_end: bool,
+) -> Result<Value, serde_json::Error> {
+    let repaired = repair_json(raw);
+    let mut decoder = serde_json::Deserializer::from_slice(&repaired);
+    let mut value = Seed {
+        schema,
+        previous: defaults.clone(),
+        path: Vec::new(),
+        slices: &mut Slices::new(),
+    }
+    .deserialize(&mut decoder)?;
+    if require_end {
+        decoder.end()?;
+    }
+    // Gin decodes exactly one top-level value, even when more data follows it.
+    schema.project(&mut value);
+    Ok(value)
+}
+
+pub(crate) fn bind_capture(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static SCHEMA: OnceLock<Schema> = OnceLock::new();
+    let schema = SCHEMA.get_or_init(|| Schema {
+        kind: Kind::Object,
+        nullable: false,
+        pointer: false,
+        bits: 0,
+        element: None,
+        key_bits: 0,
+        fields: [
+            ("id", Kind::String, 0),
+            ("address", Kind::String, 0),
+            ("version", Kind::String, 0),
+            ("git-hash", Kind::String, 0),
+            ("deploy-path", Kind::String, 0),
+            ("start-timestamp", Kind::Integer, 64),
+            ("is-new-arch", Kind::Bool, 0),
+        ]
+        .into_iter()
+        .map(|(name, kind, bits)| Field {
+            name: name.into(),
+            omit_empty: false,
+            schema: Schema {
+                kind,
+                nullable: false,
+                pointer: false,
+                bits,
+                fields: vec![],
+                element: None,
+                key_bits: 0,
+            },
+        })
+        .collect(),
+    });
+    bind_seed(raw, schema, &schema.zero(), true)
+}
+
+pub(crate) fn bind_failpoint(raw: &[u8]) -> Result<Value, serde_json::Error> {
+    static SCHEMA: OnceLock<Schema> = OnceLock::new();
+    let schema = SCHEMA.get_or_init(|| Schema {
+        kind: Kind::Object,
+        nullable: false,
+        pointer: false,
+        bits: 0,
+        element: None,
+        key_bits: 0,
+        fields: ["name", "expr"]
+            .into_iter()
+            .map(|name| Field {
+                name: name.into(),
+                omit_empty: false,
+                schema: Schema {
+                    kind: Kind::String,
+                    nullable: false,
+                    pointer: false,
+                    bits: 0,
+                    fields: vec![],
+                    element: None,
+                    key_bits: 0,
+                },
+            })
+            .collect(),
+    });
+    bind_seed(raw, schema, &schema.zero(), false)
+}
+
+pub(crate) fn bind_cli(raw: &[u8], detail: bool) -> Result<Value, serde_json::Error> {
+    static SCHEMAS: OnceLock<BTreeMap<String, Schema>> = OnceLock::new();
+    let schemas = SCHEMAS.get_or_init(|| {
+        serde_json::from_str(include_str!("cli_output_schema.json"))
+            .expect("pinned Go CLI API input schema")
+    });
+    let schema = &schemas[if detail { "detail" } else { "list" }];
+    bind_seed(raw, schema, &schema.zero(), true)
+}
+
+#[cfg(test)]
+#[path = "config_binding/tests.rs"]
+mod tests;

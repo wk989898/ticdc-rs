@@ -1,0 +1,232 @@
+{
+  "target": {
+    "address": "127.0.0.1:8301",
+    "cluster_id": "default",
+    "id": "4815c693-b4e8-4194-82f5-d8e362be324b",
+    "is_owner": false
+  },
+  "tables": {
+    "items": [
+      {
+        "node_id": "4815c693-b4e8-4194-82f5-d8e362be324b",
+        "table_ids": [
+          112
+        ]
+      },
+      {
+        "node_id": "7a9b66ad-4dc6-4c34-ae24-d5a306d6c1a5",
+        "table_ids": [
+          114
+        ]
+      }
+    ],
+    "total": 2
+  },
+  "count": {
+    "count": 3
+  },
+  "captures": {
+    "items": [
+      {
+        "address": "127.0.0.1:8301",
+        "cluster_id": "default",
+        "id": "4815c693-b4e8-4194-82f5-d8e362be324b",
+        "is_owner": false
+      },
+      {
+        "address": "127.0.0.1:8302",
+        "cluster_id": "default",
+        "id": "7a9b66ad-4dc6-4c34-ae24-d5a306d6c1a5",
+        "is_owner": false
+      },
+      {
+        "address": "127.0.0.1:8300",
+        "cluster_id": "default",
+        "id": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+        "is_owner": true
+      }
+    ],
+    "total": 3
+  },
+  "sources": [
+    {
+      "capture_id": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+      "items": [
+        {
+          "assignment": null,
+          "checkpoint": 470910212881776654,
+          "coordinator": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+          "epoch": 430,
+          "feed": "7715392822737707721:managed:0997f2bf-ea7d-4010-b8cc-06f7a3f13548:mq-drain",
+          "id": "06986962-2586-4987-b6a1-c442468127f4",
+          "keyspace": null,
+          "receiver": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+          "resolved": 470910216551792641,
+          "rows": 1,
+          "span": null,
+          "starts": {
+            "114": 470910212881776654
+          },
+          "table_ids": [
+            114
+          ]
+        }
+      ],
+      "total": 1
+    },
+    {
+      "capture_id": "4815c693-b4e8-4194-82f5-d8e362be324b",
+      "items": [],
+      "total": 0
+    },
+    {
+      "capture_id": "7a9b66ad-4dc6-4c34-ae24-d5a306d6c1a5",
+      "items": [
+        {
+          "assignment": null,
+          "checkpoint": 470910212881776654,
+          "coordinator": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+          "epoch": 430,
+          "feed": "7715392822737707721:managed:0997f2bf-ea7d-4010-b8cc-06f7a3f13548:mq-drain",
+          "id": "80b71f90-e4f2-4e8e-9472-5294e5c8f945",
+          "keyspace": null,
+          "receiver": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+          "resolved": 470910216551792641,
+          "rows": 1,
+          "span": null,
+          "starts": {
+            "112": 470910212881776654
+          },
+          "table_ids": [
+            112
+          ]
+        },
+        {
+          "assignment": null,
+          "checkpoint": 470910212881776654,
+          "coordinator": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+          "epoch": 430,
+          "feed": "7715392822737707721:managed:0997f2bf-ea7d-4010-b8cc-06f7a3f13548:mq-drain",
+          "id": "dfeafbe9-d6f4-461f-bbc2-f3e683273f4a",
+          "keyspace": null,
+          "receiver": "d0e00799-5360-49d2-aa2b-b8d5f065c995",
+          "resolved": 470910216591376386,
+          "rows": 11,
+          "span": null,
+          "starts": {
+            "281474976710654": 470910212881776654
+          },
+          "table_ids": [
+            281474976710654
+          ]
+        }
+      ],
+      "total": 2
+    }
+  ],
+  "feed": {
+    "checkpoint_time": "2026-12-04 10:25:14.435",
+    "checkpoint_ts": 470910216289648641,
+    "config": {
+      "bdr_mode": false,
+      "case_sensitive": false,
+      "changefeed_error_stuck_duration": 1800000000000,
+      "check_gc_safe_point": true,
+      "consistent": {
+        "compression": "",
+        "encoding_worker_num": 16,
+        "flush_interval": 2000,
+        "flush_worker_num": 8,
+        "level": "none",
+        "max_log_size": 64,
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        },
+        "meta_flush_interval": 200,
+        "storage": "",
+        "use_file_backend": false
+      },
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "filter": {
+        "rules": [
+          "test.*"
+        ]
+      },
+      "integrity": {
+        "corruption_handle_level": "warn",
+        "integrity_check_level": "none"
+      },
+      "memory_quota": 1073741824,
+      "mounter": {
+        "worker_num": 16
+      },
+      "scheduler": {
+        "balance_score_threshold": 20,
+        "enable_splittable_check": false,
+        "enable_table_across_nodes": false,
+        "force_split": false,
+        "max_traffic_percentage": 1.25,
+        "min_traffic_percentage": 0.8,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "region_threshold": 10000,
+        "scheduling_task_count_per_node": 20,
+        "write_key_threshold": 0
+      },
+      "sink": {
+        "advance_timeout": 150,
+        "content_compatible": false,
+        "csv": {
+          "binary_encoding_method": "base64",
+          "delimiter": ",",
+          "include_commit_ts": false,
+          "null": "\\N",
+          "output_field_header": false,
+          "output_handle_key": false,
+          "output_old_value": false,
+          "quote": "\""
+        },
+        "date_separator": "day",
+        "debezium": {
+          "output_old_value": true
+        },
+        "debezium_disable_schema": false,
+        "delete_only_output_handle_key_columns": false,
+        "enable_partition_separator": true,
+        "encoder_concurrency": 32,
+        "only_output_updated_columns": false,
+        "open": {
+          "output_old_value": true
+        },
+        "protocol": "open-protocol",
+        "send-all-bootstrap-at-start": false,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_to_all_partition": true,
+        "terminator": "\r\n"
+      },
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "synced_status": {
+        "checkpoint_interval": 15,
+        "synced_check_interval": 300
+      }
+    },
+    "create_time": "2026-12-04T10:24:53.394665170Z",
+    "creator_version": "v8.5.8-rust.0.1.0",
+    "gid": {
+      "high": 8039756103777399450,
+      "low": 11549595452547434139
+    },
+    "id": "mq-drain",
+    "keyspace": "default",
+    "maintainer_addr": "127.0.0.1:8300",
+    "resolved_ts": 470910216289648641,
+    "sink_uri": "kafka://127.0.0.1:9092/rust-native-drain-14907?protocol=open-protocol&partition-num=4&kafka-version=2.4.1&max-message-bytes=10485760",
+    "start_ts": 470910210692874241,
+    "state": "normal",
+    "target_ts": 0,
+    "upstream_id": 7715392822737707721
+  }
+}

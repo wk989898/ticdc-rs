@@ -1,0 +1,4236 @@
+[
+  {
+    "root": "TestCanalJSONContentCompatibleE2E",
+    "sequence": 20,
+    "after": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ],
+    "before": null
+  },
+  {
+    "root": "TestCanalJSONContentCompatibleE2E",
+    "sequence": 36,
+    "after": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ],
+    "before": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ]
+  },
+  {
+    "root": "TestCanalJSONContentCompatibleE2E",
+    "sequence": 52,
+    "after": null,
+    "before": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ]
+  },
+  {
+    "root": "TestDMLE2E",
+    "sequence": 27,
+    "after": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ],
+    "before": null
+  },
+  {
+    "root": "TestDMLE2E",
+    "sequence": 78,
+    "after": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ],
+    "before": null
+  },
+  {
+    "root": "TestCanalJSONClaimCheckE2E",
+    "sequence": 19,
+    "after": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ],
+    "before": null
+  },
+  {
+    "root": "TestCanalJSONClaimCheckE2E",
+    "sequence": 38,
+    "after": [
+      {
+        "name": "t",
+        "tp": 1,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu1",
+        "tp": 1,
+        "flags": 35,
+        "value": {
+          "kind": "unsigned",
+          "value": 127
+        }
+      },
+      {
+        "name": "tu2",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 128
+        }
+      },
+      {
+        "name": "tu3",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "tu4",
+        "tp": 1,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "s",
+        "tp": 2,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su1",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32767
+        }
+      },
+      {
+        "name": "su2",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 32768
+        }
+      },
+      {
+        "name": "su3",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "su4",
+        "tp": 2,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "m",
+        "tp": 9,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu1",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388607
+        }
+      },
+      {
+        "name": "mu2",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 8388608
+        }
+      },
+      {
+        "name": "mu3",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "mu4",
+        "tp": 9,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "i",
+        "tp": 3,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu1",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483647
+        }
+      },
+      {
+        "name": "iu2",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 2147483648
+        }
+      },
+      {
+        "name": "iu3",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "iu4",
+        "tp": 3,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "bi",
+        "tp": 8,
+        "flags": 0,
+        "value": {
+          "kind": "signed",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu1",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775807
+        }
+      },
+      {
+        "name": "biu2",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 9223372036854775808
+        }
+      },
+      {
+        "name": "biu3",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "unsigned",
+          "value": 0
+        }
+      },
+      {
+        "name": "biu4",
+        "tp": 8,
+        "flags": 32,
+        "value": {
+          "kind": "null"
+        }
+      },
+      {
+        "name": "floatT",
+        "tp": 4,
+        "flags": 0,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleT",
+        "tp": 5,
+        "flags": 0,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalT",
+        "tp": 246,
+        "flags": 0,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.654321"
+        }
+      },
+      {
+        "name": "floatTu",
+        "tp": 4,
+        "flags": 32,
+        "value": {
+          "kind": "float32",
+          "bits": 1078523331
+        }
+      },
+      {
+        "name": "doubleTu",
+        "tp": 5,
+        "flags": 32,
+        "value": {
+          "kind": "float64",
+          "bits": 4613284796295104430
+        }
+      },
+      {
+        "name": "decimalTu",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "2333.123456"
+        }
+      },
+      {
+        "name": "decimalTu2",
+        "tp": 246,
+        "flags": 32,
+        "value": {
+          "kind": "decimal",
+          "value": "1.7371"
+        }
+      },
+      {
+        "name": "varcharT",
+        "tp": 15,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9556617263686172"
+        }
+      },
+      {
+        "name": "charT",
+        "tp": 254,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95537472696e67"
+        }
+      },
+      {
+        "name": "binaryT",
+        "tp": 254,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9542696e617279000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      {
+        "name": "varbinaryT",
+        "tp": 15,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9576617262696e617279"
+        }
+      },
+      {
+        "name": "tinytextT",
+        "tp": 249,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9554696e7974657874"
+        }
+      },
+      {
+        "name": "textT",
+        "tp": 252,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574657874"
+        }
+      },
+      {
+        "name": "mediumtextT",
+        "tp": 250,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d74657874"
+        }
+      },
+      {
+        "name": "longtextT",
+        "tp": 251,
+        "flags": 0,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e6774657874"
+        }
+      },
+      {
+        "name": "tinyblobT",
+        "tp": 249,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af9574696e79626c6f62"
+        }
+      },
+      {
+        "name": "blobT",
+        "tp": 252,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af95626c6f62"
+        }
+      },
+      {
+        "name": "mediumblobT",
+        "tp": 250,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956d656469756d626c6f62"
+        }
+      },
+      {
+        "name": "longblobT",
+        "tp": 251,
+        "flags": 128,
+        "value": {
+          "kind": "bytes",
+          "hex": "e6b58be8af956c6f6e67626c6f62"
+        }
+      },
+      {
+        "name": "dateT",
+        "tp": 10,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "datetimeT",
+        "tp": 12,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            2,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2020,
+            2,
+            20,
+            10,
+            20,
+            20,
+            0
+          ]
+        }
+      },
+      {
+        "name": "timestampT2",
+        "tp": 7,
+        "flags": 128,
+        "value": {
+          "kind": "date_time",
+          "value": [
+            2024,
+            3,
+            11,
+            8,
+            51,
+            1,
+            461270
+          ]
+        }
+      },
+      {
+        "name": "timeT",
+        "tp": 11,
+        "flags": 128,
+        "value": {
+          "kind": "duration_micros",
+          "value": 8420000000
+        }
+      },
+      {
+        "name": "yearT",
+        "tp": 13,
+        "flags": 96,
+        "value": {
+          "kind": "signed",
+          "value": 2020
+        }
+      },
+      {
+        "name": "enumT",
+        "tp": 247,
+        "flags": 0,
+        "value": {
+          "kind": "enum",
+          "value": 1
+        }
+      },
+      {
+        "name": "setT",
+        "tp": 248,
+        "flags": 0,
+        "value": {
+          "kind": "set",
+          "value": 2
+        }
+      },
+      {
+        "name": "bitT",
+        "tp": 16,
+        "flags": 32,
+        "value": {
+          "kind": "bit",
+          "value": 65,
+          "native_literal_hex": "0041"
+        }
+      },
+      {
+        "name": "vectorT",
+        "tp": 225,
+        "flags": 128,
+        "value": {
+          "kind": "vector",
+          "hex": "050000000000803f0000004000004040000080400000a040"
+        }
+      },
+      {
+        "name": "jsonT",
+        "tp": 245,
+        "flags": 128,
+        "value": {
+          "kind": "json",
+          "hex": "01010000001e0000001300000004000c170000006b6579310676616c756531"
+        }
+      }
+    ],
+    "before": null
+  }
+]

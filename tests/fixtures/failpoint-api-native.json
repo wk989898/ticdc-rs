@@ -1,0 +1,466 @@
+{
+  "upstream_commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "failpoint_version": "v0.0.0-20240528011301-b51a646c7c86",
+  "scope": "HTTP binding, status/RFC error codes, successful JSON responses, return/off runtime counts; parser error wording is implementation-specific; Rust reports malformed native panic expressions as structured errors",
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": []
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/z\", \"expr\": \"2*return(7)\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/a\", \"expr\": \"return(false)\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        },
+        {
+          "name": "contract/z",
+          "expr": "2*return(7)"
+        }
+      ]
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/z",
+      "active": true,
+      "value": 7
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/z",
+      "active": true,
+      "value": 7
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/z"
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        },
+        {
+          "name": "contract/z",
+          "expr": "2*return(7)"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/z\", \"expr\": \"return(\\\"replaced\\\")\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/z",
+      "active": true,
+      "value": "replaced"
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/z\", \"expr\": \"return(1)->bad\"}",
+      "status": 500,
+      "response": {
+        "error_msg": "error on contract/z: failpoint: failed to parse \"return(1)->bad\" past \"bad\"",
+        "error_code": ""
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/z\", \"expr\": \"return(nil)\"}",
+      "status": 500
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/z",
+      "active": true,
+      "value": "replaced"
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        },
+        {
+          "name": "contract/z",
+          "expr": "return(\"replaced\")"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints?name=contract%2Fz",
+      "body": "not json",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints?name=contract%2Fz",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints?name=contract%2Fmissing",
+      "status": 500,
+      "response": {
+        "error_msg": "error on contract/missing: failpoint: failpoint does not exist",
+        "error_code": ""
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "null",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid api parameter%!(EXTRA string=name and expr are required)",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{}",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid api parameter%!(EXTRA string=name and expr are required)",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "[]",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid request: json: cannot unmarshal array into Go value of type v2.FailpointRequest",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\":1,\"expr\":\"return(true)\"}",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid request: json: cannot unmarshal number into Go struct field FailpointRequest.name of type string",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\":\"x\",\"expr\":false}",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid request: json: cannot unmarshal bool into Go struct field FailpointRequest.expr of type string",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\":\" \",\"expr\":\"return(true)\"}",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid api parameter%!(EXTRA string=name and expr are required)",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"NAME\":\" contract/b \",\"EXPR\":\" return(true) \",\"unknown\":[1,2]}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/b",
+      "active": true,
+      "value": true
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        },
+        {
+          "name": "contract/b",
+          "expr": "return(true)"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\":\"contract/dup\",\"name\":null,\"expr\":\"return(2)\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/dup",
+      "active": true,
+      "value": 2
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\":\"contract/first\",\"expr\":\"return(1)\"} {\"name\":\"ignored\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        },
+        {
+          "name": "contract/b",
+          "expr": "return(true)"
+        },
+        {
+          "name": "contract/dup",
+          "expr": "return(2)"
+        },
+        {
+          "name": "contract/first",
+          "expr": "return(1)"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/env\", \"expr\": \"1*return(42)\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/env",
+      "active": true,
+      "value": 42
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/env"
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        },
+        {
+          "name": "contract/b",
+          "expr": "return(true)"
+        },
+        {
+          "name": "contract/dup",
+          "expr": "return(2)"
+        },
+        {
+          "name": "contract/env",
+          "expr": "1*return(42)"
+        },
+        {
+          "name": "contract/first",
+          "expr": "return(1)"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/b\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "null",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid api parameter%!(EXTRA string=name is required)",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "{}",
+      "status": 400,
+      "response": {
+        "error_msg": "[CDC:ErrAPIInvalidParam]invalid api parameter%!(EXTRA string=name is required)",
+        "error_code": "CDC:ErrAPIInvalidParam"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints?name=contract%2Fenv&name=wrong",
+      "body": "{\"name\": \"wrong\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/env"
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": [
+        {
+          "name": "contract/a",
+          "expr": "return(false)"
+        },
+        {
+          "name": "contract/dup",
+          "expr": "return(2)"
+        },
+        {
+          "name": "contract/first",
+          "expr": "return(1)"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/equal\", \"expr\": \"return(\\\"a=b\\\")\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/equal",
+      "active": true,
+      "value": "a=b"
+    },
+    {
+      "method": "POST",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/off\", \"expr\": \"off\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "EVAL",
+      "path": "",
+      "name": "contract/off",
+      "active": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/a\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/dup\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/first\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/equal\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "DELETE",
+      "path": "/debug/failpoints",
+      "body": "{\"name\": \"contract/off\"}",
+      "status": 200,
+      "response": {}
+    },
+    {
+      "method": "GET",
+      "path": "/debug/failpoints",
+      "status": 200,
+      "response": []
+    }
+  ]
+}

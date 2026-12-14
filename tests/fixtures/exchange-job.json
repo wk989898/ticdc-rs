@@ -1,0 +1,749 @@
+{
+  "job": {
+    "id": 124,
+    "type": 42,
+    "schema_id": 112,
+    "table_id": 122,
+    "schema_name": "exchange_probe",
+    "table_name": "nt",
+    "state": 4,
+    "warning": null,
+    "err": null,
+    "err_count": 0,
+    "row_count": 0,
+    "raw_args": {
+      "partition_id": 115,
+      "pt_schema_id": 112,
+      "pt_table_id": 114,
+      "partition_name": "p0",
+      "with_validation": true
+    },
+    "schema_state": 0,
+    "snapshot_ver": 0,
+    "real_start_ts": 469983866730577946,
+    "start_ts": 469983866730577942,
+    "dependency_id": 0,
+    "query": "ALTER TABLE exchange_probe.pt EXCHANGE PARTITION p0 WITH TABLE exchange_probe.nt",
+    "binlog": {
+      "SchemaVersion": 66,
+      "DBInfo": null,
+      "TableInfo": {
+        "id": 114,
+        "name": {
+          "O": "pt",
+          "L": "pt"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 469983866599505936,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": {
+          "type": 1,
+          "expr": "`id`",
+          "columns": null,
+          "enable": true,
+          "is_empty_columns": false,
+          "definitions": [
+            {
+              "id": 122,
+              "name": {
+                "O": "p0",
+                "L": "p0"
+              },
+              "less_than": [
+                "10"
+              ],
+              "in_values": null,
+              "policy_ref_info": null
+            },
+            {
+              "id": 116,
+              "name": {
+                "O": "p1",
+                "L": "p1"
+              },
+              "less_than": [
+                "MAXVALUE"
+              ],
+              "in_values": null,
+              "policy_ref_info": null
+            }
+          ],
+          "adding_definitions": null,
+          "dropping_definitions": null,
+          "states": null,
+          "num": 2,
+          "ddl_state": 0
+        },
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 1
+      },
+      "FinishedTS": 0,
+      "MultipleTableInfos": null
+    },
+    "version": 2,
+    "reorg_meta": null,
+    "multi_schema_info": null,
+    "priority": 0,
+    "seq_num": 0,
+    "charset": "",
+    "collate": "",
+    "involving_schema_info": [
+      {
+        "database": "exchange_probe",
+        "table": "pt"
+      },
+      {
+        "database": "exchange_probe",
+        "table": "nt"
+      }
+    ],
+    "admin_operator": 0,
+    "trace_info": {
+      "connection_id": 2369781766,
+      "session_alias": ""
+    },
+    "bdr_role": "",
+    "cdc_write_source": 0,
+    "local_mode": false,
+    "sql_mode": 1436549152
+  },
+  "row": "CAQIAAgGAgYxMTIICAIOMTE0LDEyMggKAuYueyJpZCI6MTI0LCJ0eXBlIjo0Miwic2NoZW1hX2lkIjoxMTIsInRhYmxlX2lkIjoxMjIsInNjaGVtYV9uYW1lIjoiZXhjaGFuZ2VfcHJvYmUiLCJ0YWJsZV9uYW1lIjoibnQiLCJzdGF0ZSI6NCwid2FybmluZyI6bnVsbCwiZXJyIjpudWxsLCJlcnJfY291bnQiOjAsInJvd19jb3VudCI6MCwicmF3X2FyZ3MiOnsicGFydGl0aW9uX2lkIjoxMTUsInB0X3NjaGVtYV9pZCI6MTEyLCJwdF90YWJsZV9pZCI6MTE0LCJwYXJ0aXRpb25fbmFtZSI6InAwIiwid2l0aF92YWxpZGF0aW9uIjp0cnVlfSwic2NoZW1hX3N0YXRlIjowLCJzbmFwc2hvdF92ZXIiOjAsInJlYWxfc3RhcnRfdHMiOjQ2OTk4Mzg2NjczMDU3Nzk0Niwic3RhcnRfdHMiOjQ2OTk4Mzg2NjczMDU3Nzk0MiwiZGVwZW5kZW5jeV9pZCI6MCwicXVlcnkiOiJBTFRFUiBUQUJMRSBleGNoYW5nZV9wcm9iZS5wdCBFWENIQU5HRSBQQVJUSVRJT04gcDAgV0lUSCBUQUJMRSBleGNoYW5nZV9wcm9iZS5udCIsImJpbmxvZyI6eyJTY2hlbWFWZXJzaW9uIjo2NiwiREJJbmZvIjpudWxsLCJUYWJsZUluZm8iOnsiaWQiOjExNCwibmFtZSI6eyJPIjoicHQiLCJMIjoicHQifSwiY2hhcnNldCI6InV0ZjhtYjQiLCJjb2xsYXRlIjoidXRmOG1iNF9iaW4iLCJjb2xzIjpbeyJpZCI6MSwibmFtZSI6eyJPIjoiaWQiLCJMIjoiaWQifSwib2Zmc2V0IjowLCJvcmlnaW5fZGVmYXVsdCI6bnVsbCwib3JpZ2luX2RlZmF1bHRfYml0IjpudWxsLCJkZWZhdWx0IjpudWxsLCJkZWZhdWx0X2JpdCI6bnVsbCwiZGVmYXVsdF9pc19leHByIjpmYWxzZSwiZ2VuZXJhdGVkX2V4cHJfc3RyaW5nIjoiIiwiZ2VuZXJhdGVkX3N0b3JlZCI6ZmFsc2UsImRlcGVuZGVuY2VzIjpudWxsLCJ0eXBlIjp7IlRwIjozLCJGbGFnIjo0MDk5LCJGbGVuIjoxMSwiRGVjaW1hbCI6MCwiQ2hhcnNldCI6ImJpbmFyeSIsIkNvbGxhdGUiOiJiaW5hcnkiLCJFbGVtcyI6bnVsbCwiRWxlbXNJc0JpbmFyeUxpdCI6bnVsbCwiQXJyYXkiOmZhbHNlfSwic3RhdGUiOjUsImNvbW1lbnQiOiIiLCJoaWRkZW4iOmZhbHNlLCJjaGFuZ2Vfc3RhdGVfaW5mbyI6bnVsbCwidmVyc2lvbiI6Mn0seyJpZCI6MiwibmFtZSI6eyJPIjoidiIsIkwiOiJ2In0sIm9mZnNldCI6MSwib3JpZ2luX2RlZmF1bHQiOm51bGwsIm9yaWdpbl9kZWZhdWx0X2JpdCI6bnVsbCwiZGVmYXVsdCI6bnVsbCwiZGVmYXVsdF9iaXQiOm51bGwsImRlZmF1bHRfaXNfZXhwciI6ZmFsc2UsImdlbmVyYXRlZF9leHByX3N0cmluZyI6IiIsImdlbmVyYXRlZF9zdG9yZWQiOmZhbHNlLCJkZXBlbmRlbmNlcyI6bnVsbCwidHlwZSI6eyJUcCI6MTUsIkZsYWciOjAsIkZsZW4iOjIwLCJEZWNpbWFsIjowLCJDaGFyc2V0IjoidXRmOG1iNCIsIkNvbGxhdGUiOiJ1dGY4bWI0X2JpbiIsIkVsZW1zIjpudWxsLCJFbGVtc0lzQmluYXJ5TGl0IjpudWxsLCJBcnJheSI6ZmFsc2V9LCJzdGF0ZSI6NSwiY29tbWVudCI6IiIsImhpZGRlbiI6ZmFsc2UsImNoYW5nZV9zdGF0ZV9pbmZvIjpudWxsLCJ2ZXJzaW9uIjoyfV0sImluZGV4X2luZm8iOm51bGwsImNvbnN0cmFpbnRfaW5mbyI6bnVsbCwiZmtfaW5mbyI6bnVsbCwic3RhdGUiOjUsInBrX2lzX2hhbmRsZSI6dHJ1ZSwiaXNfY29tbW9uX2hhbmRsZSI6ZmFsc2UsImNvbW1vbl9oYW5kbGVfdmVyc2lvbiI6MCwiY29tbWVudCI6IiIsImF1dG9faW5jX2lkIjowLCJhdXRvX2lkX2NhY2hlIjowLCJhdXRvX3JhbmRfaWQiOjAsIm1heF9jb2xfaWQiOjIsIm1heF9pZHhfaWQiOjAsIm1heF9ma19pZCI6MCwibWF4X2NzdF9pZCI6MCwidXBkYXRlX3RpbWVzdGFtcCI6NDY5OTgzODY2NTk5NTA1OTM2LCJTaGFyZFJvd0lEQml0cyI6MCwibWF4X3NoYXJkX3Jvd19pZF9iaXRzIjowLCJhdXRvX3JhbmRvbV9iaXRzIjowLCJhdXRvX3JhbmRvbV9yYW5nZV9iaXRzIjowLCJwcmVfc3BsaXRfcmVnaW9ucyI6MCwicGFydGl0aW9uIjp7InR5cGUiOjEsImV4cHIiOiJgaWRgIiwiY29sdW1ucyI6bnVsbCwiZW5hYmxlIjp0cnVlLCJpc19lbXB0eV9jb2x1bW5zIjpmYWxzZSwiZGVmaW5pdGlvbnMiOlt7ImlkIjoxMjIsIm5hbWUiOnsiTyI6InAwIiwiTCI6InAwIn0sImxlc3NfdGhhbiI6WyIxMCJdLCJpbl92YWx1ZXMiOm51bGwsInBvbGljeV9yZWZfaW5mbyI6bnVsbH0seyJpZCI6MTE2LCJuYW1lIjp7Ik8iOiJwMSIsIkwiOiJwMSJ9LCJsZXNzX3RoYW4iOlsiTUFYVkFMVUUiXSwiaW5fdmFsdWVzIjpudWxsLCJwb2xpY3lfcmVmX2luZm8iOm51bGx9XSwiYWRkaW5nX2RlZmluaXRpb25zIjpudWxsLCJkcm9wcGluZ19kZWZpbml0aW9ucyI6bnVsbCwic3RhdGVzIjpudWxsLCJudW0iOjIsImRkbF9zdGF0ZSI6MH0sImNvbXByZXNzaW9uIjoiIiwidmlldyI6bnVsbCwic2VxdWVuY2UiOm51bGwsIkxvY2siOm51bGwsInZlcnNpb24iOjUsInRpZmxhc2hfcmVwbGljYSI6bnVsbCwiaXNfY29sdW1uYXIiOmZhbHNlLCJ0ZW1wX3RhYmxlX3R5cGUiOjAsImNhY2hlX3RhYmxlX3N0YXR1cyI6MCwicG9saWN5X3JlZl9pbmZvIjpudWxsLCJzdGF0c19vcHRpb25zIjpudWxsLCJleGNoYW5nZV9wYXJ0aXRpb25faW5mbyI6bnVsbCwidHRsX2luZm8iOm51bGwsInJldmlzaW9uIjoxfSwiRmluaXNoZWRUUyI6MCwiTXVsdGlwbGVUYWJsZUluZm9zIjpudWxsfSwidmVyc2lvbiI6MiwicmVvcmdfbWV0YSI6bnVsbCwibXVsdGlfc2NoZW1hX2luZm8iOm51bGwsInByaW9yaXR5IjowLCJzZXFfbnVtIjowLCJjaGFyc2V0IjoiIiwiY29sbGF0ZSI6IiIsImludm9sdmluZ19zY2hlbWFfaW5mbyI6W3siZGF0YWJhc2UiOiJleGNoYW5nZV9wcm9iZSIsInRhYmxlIjoicHQifSx7ImRhdGFiYXNlIjoiZXhjaGFuZ2VfcHJvYmUiLCJ0YWJsZSI6Im50In1dLCJhZG1pbl9vcGVyYXRvciI6MCwidHJhY2VfaW5mbyI6eyJjb25uZWN0aW9uX2lkIjoyMzY5NzgxNzY2LCJzZXNzaW9uX2FsaWFzIjoiIn0sImJkcl9yb2xlIjoiIiwiY2RjX3dyaXRlX3NvdXJjZSI6MCwibG9jYWxfbW9kZSI6ZmFsc2UsInNxbF9tb2RlIjoxNDM2NTQ5MTUyfQgMCFQIDggA",
+  "key": "748000fffffffffffe5f72800000000000007c",
+  "commit_ts": 469983866743685129,
+  "jobs_info": {
+    "id": 281474976710654,
+    "name": {
+      "O": "tidb_ddl_job",
+      "L": "tidb_ddl_job"
+    },
+    "charset": "utf8mb4",
+    "collate": "utf8mb4_bin",
+    "cols": [
+      {
+        "id": 1,
+        "name": {
+          "O": "job_id",
+          "L": "job_id"
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 8,
+          "Flag": 4099,
+          "Flen": 20,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      {
+        "id": 2,
+        "name": {
+          "O": "reorg",
+          "L": "reorg"
+        },
+        "offset": 1,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 3,
+          "Flag": 0,
+          "Flen": 11,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      {
+        "id": 3,
+        "name": {
+          "O": "schema_ids",
+          "L": "schema_ids"
+        },
+        "offset": 2,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 250,
+          "Flag": 0,
+          "Flen": 16777215,
+          "Decimal": 0,
+          "Charset": "utf8mb4",
+          "Collate": "utf8mb4_bin",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      {
+        "id": 4,
+        "name": {
+          "O": "table_ids",
+          "L": "table_ids"
+        },
+        "offset": 3,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 250,
+          "Flag": 0,
+          "Flen": 16777215,
+          "Decimal": 0,
+          "Charset": "utf8mb4",
+          "Collate": "utf8mb4_bin",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      {
+        "id": 5,
+        "name": {
+          "O": "job_meta",
+          "L": "job_meta"
+        },
+        "offset": 4,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 251,
+          "Flag": 128,
+          "Flen": 4294967295,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      {
+        "id": 6,
+        "name": {
+          "O": "type",
+          "L": "type"
+        },
+        "offset": 5,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 3,
+          "Flag": 0,
+          "Flen": 11,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      {
+        "id": 7,
+        "name": {
+          "O": "processing",
+          "L": "processing"
+        },
+        "offset": 6,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 3,
+          "Flag": 0,
+          "Flen": 11,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      }
+    ],
+    "index_info": null,
+    "constraint_info": null,
+    "fk_info": null,
+    "state": 5,
+    "pk_is_handle": true,
+    "is_common_handle": false,
+    "common_handle_version": 0,
+    "comment": "",
+    "auto_inc_id": 0,
+    "auto_id_cache": 0,
+    "auto_rand_id": 0,
+    "max_col_id": 7,
+    "max_idx_id": 0,
+    "max_fk_id": 0,
+    "max_cst_id": 0,
+    "update_timestamp": 469983834001899522,
+    "ShardRowIDBits": 0,
+    "max_shard_row_id_bits": 0,
+    "auto_random_bits": 0,
+    "auto_random_range_bits": 0,
+    "pre_split_regions": 0,
+    "partition": null,
+    "compression": "",
+    "view": null,
+    "sequence": null,
+    "Lock": null,
+    "version": 5,
+    "tiflash_replica": null,
+    "is_columnar": false,
+    "temp_table_type": 0,
+    "cache_table_status": 0,
+    "policy_ref_info": null,
+    "stats_options": null,
+    "exchange_partition_info": null,
+    "ttl_info": null,
+    "revision": 0
+  },
+  "before": [
+    {
+      "id": 114,
+      "name": {
+        "O": "pt",
+        "L": "pt"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "v",
+            "L": "v"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 15,
+            "Flag": 0,
+            "Flen": 20,
+            "Decimal": 0,
+            "Charset": "utf8mb4",
+            "Collate": "utf8mb4_bin",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469983866599505936,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": {
+        "type": 1,
+        "expr": "`id`",
+        "columns": null,
+        "enable": true,
+        "is_empty_columns": false,
+        "definitions": [
+          {
+            "id": 115,
+            "name": {
+              "O": "p0",
+              "L": "p0"
+            },
+            "less_than": [
+              "10"
+            ],
+            "in_values": null,
+            "policy_ref_info": null
+          },
+          {
+            "id": 116,
+            "name": {
+              "O": "p1",
+              "L": "p1"
+            },
+            "less_than": [
+              "MAXVALUE"
+            ],
+            "in_values": null,
+            "policy_ref_info": null
+          }
+        ],
+        "adding_definitions": null,
+        "dropping_definitions": null,
+        "states": null,
+        "num": 2,
+        "ddl_state": 0
+      },
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 1,
+      "db_name": "exchange_probe",
+      "table_name": "pt"
+    },
+    {
+      "id": 122,
+      "name": {
+        "O": "nt",
+        "L": "nt"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "v",
+            "L": "v"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 15,
+            "Flag": 0,
+            "Flen": 20,
+            "Decimal": 0,
+            "Charset": "utf8mb4",
+            "Collate": "utf8mb4_bin",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469983866743685125,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 8,
+      "db_name": "exchange_probe",
+      "table_name": "nt"
+    }
+  ],
+  "source": "TiDB v8.5.8 8b857efa20363d50a8fa2ea7dd9809a85a61b115, real Done job read from TiKV MVCC mysql.tidb_ddl_job/124",
+  "before_provenance": "Identity-only pre-images reconstructed from live post-exchange HTTP TableInfo and the original raw_args IDs. EXCHANGE preserves column/index structure. These are not separately captured historical pre-DDL TableInfo; normal-table update_timestamp remains the observed post-DDL value. Integration tests take independent actual pre-DDL snapshots."
+}

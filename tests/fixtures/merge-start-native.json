@@ -1,0 +1,1403 @@
+{
+  "native_source": ".demo/redo-go-v8.5.8/downstreamadapter/dispatchermanager/task.go",
+  "native_sha256": "f4e2c25fcd2b689bbd3d782371f4c3b687d84a9e543bb13de5dd397e6a490ee6",
+  "generator": ".demo/merge-start-native-oracle-dev1.go",
+  "generator_sha256": "2081b4792c60b1978c3a9632fca1cbd9b9f4ce6db237cc087bb7f5a6fdfdf09a",
+  "cases": [
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        null
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        null
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": true,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 79
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        null
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": true,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 79
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 80
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        null
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 80
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 81
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        null
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": false,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 0
+    },
+    {
+      "all_same": true,
+      "checkpoint": 0,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 81
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        null
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        null
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": true,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 79
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        null
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": true,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 79
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 80
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        null
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 80
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 81
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        null
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": false,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 30
+    },
+    {
+      "all_same": true,
+      "checkpoint": 30,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 81
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        null
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        null,
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        null
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": true,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 79
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        null
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": true,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 79
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 80
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        null
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 80
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 81
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        null
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 0,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": false
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": false,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 80,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 90
+    },
+    {
+      "all_same": true,
+      "checkpoint": 90,
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "states": [
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        },
+        {
+          "BlockTs": 81,
+          "IsSyncPoint": true
+        }
+      ],
+      "ts": 81
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+// Wire-compatible projection of etcd api/v3 v3.5.15, etcdserverpb/rpc.proto
+// (Apache-2.0). A default RangeRequest performs a linearizable point read.
+syntax = "proto3";
+package etcdserverpb;
+import "mvccpb.proto";
+message RangeRequest {
+ bytes key = 1;
+ bytes range_end = 2;
+ int64 limit = 3;
+ int64 revision = 4;
+ int32 sort_order = 5;
+ int32 sort_target = 6;
+ bool serializable = 7;
+ bool keys_only = 8;
+}
+message ResponseHeader {
+ uint64 cluster_id = 1;
+ uint64 member_id = 2;
+ int64 revision = 3;
+ uint64 raft_term = 4;
+}
+message RangeResponse { ResponseHeader header = 1; repeated mvccpb.KeyValue kvs = 2; }
+message PutRequest { bytes key = 1; bytes value = 2; int64 lease = 3; }
+message DeleteRangeRequest { bytes key = 1; bytes range_end = 2; bool prev_kv = 3; }
+message RequestOp {
+ oneof request { RangeRequest request_range = 1; PutRequest request_put = 2; DeleteRangeRequest request_delete_range = 3; }
+}
+message Compare {
+ int32 result = 1;
+ int32 target = 2;
+ bytes key = 3;
+ oneof target_union {
+  int64 version = 4;
+  int64 create_revision = 5;
+  int64 mod_revision = 6;
+  bytes value = 7;
+  int64 lease = 8;
+ }
+ bytes range_end = 64;
+}
+message TxnRequest { repeated Compare compare = 1; repeated RequestOp success = 2; repeated RequestOp failure = 3; }
+message ResponseOp { oneof response { RangeResponse response_range = 1; } }
+message TxnResponse { ResponseHeader header = 1; bool succeeded = 2; repeated ResponseOp responses = 3; }
+message LeaseGrantRequest { int64 TTL = 1; int64 ID = 2; }
+message LeaseGrantResponse { ResponseHeader header = 1; int64 ID = 2; int64 TTL = 3; string error = 4; }
+message LeaseRevokeRequest { int64 ID = 1; }
+message LeaseRevokeResponse { ResponseHeader header = 1; }
+message LeaseKeepAliveRequest { int64 ID = 1; }
+message LeaseKeepAliveResponse { ResponseHeader header = 1; int64 ID = 2; int64 TTL = 3; }
+service KV {
+ rpc Range(RangeRequest) returns (RangeResponse);
+ rpc Txn(TxnRequest) returns (TxnResponse);
+}
+service Lease {
+ rpc LeaseGrant(LeaseGrantRequest) returns (LeaseGrantResponse);
+ rpc LeaseRevoke(LeaseRevokeRequest) returns (LeaseRevokeResponse);
+ rpc LeaseKeepAlive(stream LeaseKeepAliveRequest) returns (stream LeaseKeepAliveResponse);
+}

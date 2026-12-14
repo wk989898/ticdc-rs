@@ -1,0 +1,47 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Classic RocksDB
+            cargo_args: test --locked
+          - name: Classic redb
+            cargo_args: check --locked --tests --no-default-features --features sorter-btree
+          - name: Next Generation
+            cargo_args: check --locked --tests --features nextgen
+    name: ${{ matrix.name }}
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake libclang-dev pkg-config protobuf-compiler
+          rustup toolchain install 1.94.0 --profile minimal
+
+      - name: Verify integration test definitions
+        if: matrix.name == 'Classic RocksDB'
+        run: make verify-integration
+
+      - name: Verify Rust build
+        run: cargo +1.94.0 ${{ matrix.cargo_args }}

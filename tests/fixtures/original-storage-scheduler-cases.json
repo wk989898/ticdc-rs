@@ -1,0 +1,1129 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestValidateAndAdjustStorageConfig",
+    "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+    "TestReplicaConfig_EnableSplittableCheck_DefaultValue"
+  ],
+  "observations": [
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": true,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 1,
+      "sink_uri": "mysql://localhost:3306/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_downstream_-_auto_set_to_true"
+    },
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": true,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 2,
+      "sink_uri": "tidb://localhost:4000/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/TiDB_downstream_-_auto_set_to_true"
+    },
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": true,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 3,
+      "sink_uri": "mysql+ssl://localhost:3306/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_SSL_downstream_-_auto_set_to_true"
+    },
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": true,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": true,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 4,
+      "sink_uri": "kafka://localhost:9092/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_true"
+    },
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 5,
+      "sink_uri": "kafka://localhost:9092/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_false"
+    },
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": null,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": null,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 6,
+      "sink_uri": "kafka://localhost:9092/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_use_default_value"
+    },
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": true,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": true,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 7,
+      "sink_uri": "pulsar://localhost:6650/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Pulsar_downstream_-_respect_user_config"
+    },
+    {
+      "error": "",
+      "input": {
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 1000,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "enable-table-monitor": null,
+        "scheduler": {
+          "enable-table-across-nodes": true,
+          "region-threshold": 100000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 10485760,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": null,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": null,
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 8,
+      "sink_uri": "file:///tmp/test",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/File_storage_downstream_-_respect_user_config"
+    },
+    {
+      "kind": "default",
+      "output": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "root": "TestReplicaConfig_EnableSplittableCheck_DefaultValue",
+      "sequence": 1,
+      "test": "TestReplicaConfig_EnableSplittableCheck_DefaultValue"
+    },
+    {
+      "kind": "default",
+      "output": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 1,
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "error": "",
+      "input": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "protocol": "csv",
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "file-index-digit": 20,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 2,
+      "sink_uri": "s3://bucket?protocol=csv",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "error": "",
+      "input": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "protocol": "csv",
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "file-index-digit": 20,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "protocol": "csv",
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "file-index-digit": 20,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 3,
+      "sink_uri": "s3://bucket?protocol=csv",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "error": "",
+      "input": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "protocol": "csv",
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "file-index-digit": 16,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "kind": "adjust",
+      "output": {
+        "memory-quota": 1073741824,
+        "case-sensitive": false,
+        "check-gc-safe-point": true,
+        "enable-sync-point": false,
+        "enable-table-monitor": false,
+        "bdr-mode": false,
+        "sync-point-interval": 600000000000,
+        "sync-point-retention": 86400000000000,
+        "filter": {
+          "rules": [
+            "*.*"
+          ],
+          "ignore-txn-start-ts": [],
+          "event-filters": []
+        },
+        "mounter": {
+          "worker-num": 16
+        },
+        "sink": {
+          "protocol": "csv",
+          "encoder-concurrency": 32,
+          "terminator": "\r\n",
+          "date-separator": "day",
+          "enable-partition-separator": true,
+          "file-index-digit": 16,
+          "only-output-updated-columns": false,
+          "delete-only-output-handle-key-columns": false,
+          "content-compatible": false,
+          "advance-timeout-in-sec": 150,
+          "send-bootstrap-interval-in-sec": 120,
+          "send-bootstrap-in-msg-count": 10000,
+          "send-bootstrap-to-all-partition": true,
+          "send-all-bootstrap-at-start": false,
+          "debezium-disable-schema": false,
+          "csv": {
+            "delimiter": ",",
+            "quote": "\"",
+            "null": "\\N",
+            "include-commit-ts": false,
+            "binary-encoding-method": "base64",
+            "output-old-value": false,
+            "output-handle-key": false,
+            "output-field-header": false
+          },
+          "open": {
+            "output-old-value": true
+          },
+          "debezium": {
+            "output-old-value": true
+          },
+          "integrity": null
+        },
+        "consistent": {
+          "level": "none",
+          "max-log-size": 64,
+          "flush-interval": 2000,
+          "meta-flush-interval": 200,
+          "encoding-worker-num": 16,
+          "flush-worker-num": 8,
+          "storage": "",
+          "use-file-backend": false,
+          "compression": "",
+          "memory-usage": {
+            "memory-quota-percentage": 50
+          }
+        },
+        "scheduler": {
+          "enable-table-across-nodes": false,
+          "region-threshold": 10000,
+          "region-count-per-span": 100,
+          "region-count-refresh-interval": 300000000000,
+          "write-key-threshold": 0,
+          "scheduling-task-count-per-node": 20,
+          "enable-splittable-check": false,
+          "force-split": false,
+          "balance-score-threshold": 20,
+          "min-traffic-percentage": 0.8,
+          "max-traffic-percentage": 1.25
+        },
+        "integrity": {
+          "integrity-check-level": "none",
+          "corruption-handle-level": "warn"
+        },
+        "changefeed-error-stuck-duration": 1800000000000,
+        "synced-status": {
+          "synced-check-interval": 300,
+          "checkpoint-interval": 15
+        },
+        "sql-mode": ""
+      },
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 4,
+      "sink_uri": "s3://bucket?protocol=csv",
+      "test": "TestValidateAndAdjustStorageConfig"
+    }
+  ],
+  "config_shape": "Internal Go ReplicaConfig JSON; raw nil pointers preserved. Rust API projection not yet verified."
+}

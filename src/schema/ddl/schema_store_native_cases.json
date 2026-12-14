@@ -1,0 +1,144 @@
+[
+  {
+    "input": "",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": []
+    }
+  },
+  {
+    "input": "[debug.schema-store]",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": []
+    }
+  },
+  {
+    "input": "[debug.schema-store]\nunknown-field=1",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": []
+    }
+  },
+  {
+    "input": "debug.\"schema-store\"=true",
+    "ok": false
+  },
+  {
+    "input": "debug.\"schema-store\"=[]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nenable-gc=true",
+    "ok": true,
+    "value": {
+      "enable_gc": true,
+      "ignore_ddl_commit_ts": []
+    }
+  },
+  {
+    "input": "[debug.schema-store]\nenable-gc=false",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": []
+    }
+  },
+  {
+    "input": "[debug.schema-store]\nenable-gc=0",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nenable-gc=1",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nenable-gc=\"true\"",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nenable-gc=[]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nenable-gc={}",
+    "ok": false
+  },
+  {
+    "input": "[debug.SCHEMA-STORE]\nENABLE-GC=true",
+    "ok": true,
+    "value": {
+      "enable_gc": true,
+      "ignore_ddl_commit_ts": []
+    }
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[]",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": []
+    }
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[0,1,9223372036854775807]",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": [
+        0,
+        1,
+        9223372036854775807
+      ]
+    }
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[18446744073709551615]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[18446744073709551616]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[-1]",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": [
+        18446744073709551615
+      ]
+    }
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[1.0]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[true]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[\"1\"]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=[1,\"2\"]",
+    "ok": false
+  },
+  {
+    "input": "[debug.schema-store]\nignore-ddl-commit-ts=1",
+    "ok": false
+  },
+  {
+    "input": "[debug.SCHEMA-STORE]\nIGNORE-DDL-COMMIT-TS=[]",
+    "ok": true,
+    "value": {
+      "enable_gc": false,
+      "ignore_ddl_commit_ts": []
+    }
+  }
+]

@@ -1,0 +1,58 @@
+{
+  "actual_TiDB_BinaryJSON_String": true,
+  "cases": [
+    {
+      "binary_json": "AQEAAAAhAAAAEwAAAAYACxkAAABkb3VibGUAAAAAAADwPw==",
+      "input": "{\"double\":1.0}",
+      "native_text": "{\"double\": 1}"
+    },
+    {
+      "binary_json": "AQEAAAAeAAAAEwAAAAQADBcAAABrZXkxBnZhbHVlMQ==",
+      "input": "{\"key1\":\"value1\"}",
+      "native_text": "{\"key1\": \"value1\"}"
+    },
+    {
+      "binary_json": "AQIAAABuAAAAHgAAAAEAHwAAAAEAAyAAAAAEAQAAAGF6AgAAAE4AAAALEgAAAAEaAAAAAAAAAAAA8D8CAAAANAAAAB4AAAABAB8AAAAFAAkkAAAAAywAAABiZW1wdHkCAAAAAAAAAAAAAAAIAAAA",
+      "input": "{\"a\":[1.0,{\"b\":2,\"empty\":[]}],\"z\":true}",
+      "native_text": "{\"a\": [1, {\"b\": 2, \"empty\": []}], \"z\": true}"
+    },
+    {
+      "binary_json": "AQIAAABIAAAAHgAAAAEAHwAAAAEABAAAAAAMIAAAAG5zJ2NvbW1hLCBjb2xvbjogYW5kICJxdW90ZSIgXCBzbGFzaCAvIDw+Jg==",
+      "input": "{\"n\":null,\"s\":\"comma, colon: and \\\"quote\\\" \\\\ slash / \u003c\u003e\u0026\"}",
+      "native_text": "{\"n\": null, \"s\": \"comma, colon: and \\\"quote\\\" \\\\ slash / \u003c\u003e\u0026\"}"
+    },
+    {
+      "binary_json": "AQIAAAA7AAAAHgAAAAMAIQAAAAcADCgAAAAMLgAAAGN0bHVuaWNvZGUFCAwKCQAM5Lit5paH4oCo4oCp",
+      "input": "{\"unicode\":\"中文\u2028\u2029\",\"ctl\":\"\\b\\f\\n\\t\\u0000\"}",
+      "native_text": "{\"ctl\": \"\\u0008\\u000c\\n\\t\\u0000\", \"unicode\": \"中文\\u2028\\u2029\"}"
+    },
+    {
+      "binary_json": "AwQAAAA8AAAAChwAAAALJAAAAAssAAAACzQAAAD//////////0ivvJry13o+UO/i1uQaS0QAAAAAAAAAgA==",
+      "input": "[18446744073709551615,1e-7,1e21,-0.0]",
+      "native_text": "[18446744073709551615, 1e-7, 1e+21, -0]"
+    },
+    {
+      "binary_json": "AwAAAAAIAAAA",
+      "input": "[]",
+      "native_text": "[]"
+    },
+    {
+      "binary_json": "AQAAAAAIAAAA",
+      "input": "{}",
+      "native_text": "{}"
+    },
+    {
+      "binary_json": "DAR0ZXh0",
+      "input": "\"text\"",
+      "native_text": "\"text\""
+    },
+    {
+      "binary_json": "BAA=",
+      "input": "null",
+      "native_text": "null"
+    }
+  ],
+  "completed": true,
+  "new_original_root_credit": 0,
+  "original_Go_tests_reexecuted": false
+}

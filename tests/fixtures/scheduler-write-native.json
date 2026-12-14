@@ -1,0 +1,1241 @@
+{
+  "cases": [
+    {
+      "name": "exact",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": true
+    },
+    {
+      "name": "ceil",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 4,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 4,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": true
+    },
+    {
+      "name": "reset",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485759,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": true
+    },
+    {
+      "name": "zero_status",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 0,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 0,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": true
+    },
+    {
+      "name": "idle",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 10485760,
+      "whole": true
+    },
+    {
+      "name": "float32_boundary",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 2,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": true
+    },
+    {
+      "name": "exact",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 0,
+      "whole": true
+    },
+    {
+      "name": "ceil",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 0,
+      "whole": true
+    },
+    {
+      "name": "reset",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485759,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 0,
+      "whole": true
+    },
+    {
+      "name": "zero_status",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 0,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 0,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 0,
+      "whole": true
+    },
+    {
+      "name": "idle",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 0,
+      "whole": true
+    },
+    {
+      "name": "float32_boundary",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 0,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 0,
+      "whole": true
+    },
+    {
+      "name": "exact",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 1,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": false
+    },
+    {
+      "name": "ceil",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 2,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": false
+    },
+    {
+      "name": "reset",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485759,
+          "rate": 10485759,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 1,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": false
+    },
+    {
+      "name": "zero_status",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 0,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 0,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 1,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": false
+    },
+    {
+      "name": "idle",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        },
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 0
+        }
+      ],
+      "threshold": 10485760,
+      "whole": false
+    },
+    {
+      "name": "float32_boundary",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "write_bytes",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 1,
+          "score": 4
+        }
+      ],
+      "threshold": 10485760,
+      "whole": false
+    },
+    {
+      "name": "exact",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 4
+        }
+      ],
+      "threshold": 0,
+      "whole": false
+    },
+    {
+      "name": "ceil",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "",
+          "latest": 20971520,
+          "rate": 20971520,
+          "requested": 0,
+          "score": 4
+        }
+      ],
+      "threshold": 0,
+      "whole": false
+    },
+    {
+      "name": "reset",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485759,
+          "rate": 10485759,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 4
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 5
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 6
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 7
+        }
+      ],
+      "threshold": 0,
+      "whole": false
+    },
+    {
+      "name": "zero_status",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 0,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 0,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 4
+        }
+      ],
+      "threshold": 0,
+      "whole": false
+    },
+    {
+      "name": "idle",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "",
+          "latest": 1,
+          "rate": 1,
+          "requested": 0,
+          "score": 4
+        }
+      ],
+      "threshold": 0,
+      "whole": false
+    },
+    {
+      "name": "float32_boundary",
+      "steps": [
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 1
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 2
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 3
+        },
+        {
+          "kind": "",
+          "latest": 10485760,
+          "rate": 10485760,
+          "requested": 0,
+          "score": 4
+        }
+      ],
+      "threshold": 0,
+      "whole": false
+    }
+  ],
+  "merges": [
+    {
+      "counts": [
+        1,
+        1,
+        1
+      ],
+      "name": "cold",
+      "partial": [
+        [
+          0,
+          1,
+          2
+        ]
+      ],
+      "rates": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "region_threshold": 20,
+      "threshold": 10485760,
+      "whole": [
+        [
+          0,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "counts": [
+        1,
+        1
+      ],
+      "name": "half_exact",
+      "partial": [
+        [
+          0,
+          1
+        ]
+      ],
+      "rates": [
+        [
+          2621440,
+          2621440,
+          2621440
+        ],
+        [
+          2621440,
+          2621440,
+          2621440
+        ]
+      ],
+      "region_threshold": 20,
+      "threshold": 10485760,
+      "whole": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "counts": [
+        1,
+        1,
+        1
+      ],
+      "name": "history_hot",
+      "partial": [
+        [
+          0,
+          1,
+          2
+        ]
+      ],
+      "rates": [
+        [
+          1,
+          10485760,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "region_threshold": 20,
+      "threshold": 10485760,
+      "whole": []
+    },
+    {
+      "counts": [
+        1,
+        1,
+        1
+      ],
+      "name": "partial_exact",
+      "partial": [
+        [
+          0,
+          1,
+          2
+        ]
+      ],
+      "rates": [
+        [
+          2621440,
+          2621440,
+          2621440
+        ],
+        [
+          2621440,
+          2621440,
+          2621440
+        ],
+        [
+          2621440,
+          2621440,
+          2621440
+        ]
+      ],
+      "region_threshold": 20,
+      "threshold": 10485760,
+      "whole": []
+    },
+    {
+      "counts": [
+        1,
+        1,
+        1
+      ],
+      "name": "partial_over",
+      "partial": [
+        [
+          0,
+          1
+        ]
+      ],
+      "rates": [
+        [
+          2621440,
+          2621440,
+          2621440
+        ],
+        [
+          2621440,
+          2621440,
+          2621440
+        ],
+        [
+          2621441,
+          2621441,
+          2621441
+        ]
+      ],
+      "region_threshold": 20,
+      "threshold": 10485760,
+      "whole": []
+    },
+    {
+      "counts": [
+        5,
+        5,
+        6
+      ],
+      "name": "region_over",
+      "partial": [
+        [
+          0,
+          1
+        ]
+      ],
+      "rates": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "region_threshold": 20,
+      "threshold": 10485760,
+      "whole": []
+    },
+    {
+      "counts": [
+        8,
+        8,
+        8
+      ],
+      "name": "region_disabled",
+      "partial": [
+        [
+          0,
+          1,
+          2
+        ]
+      ],
+      "rates": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "region_threshold": 0,
+      "threshold": 10485760,
+      "whole": [
+        [
+          0,
+          1,
+          2
+        ]
+      ]
+    }
+  ],
+  "native_commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "source": "TiCDC v8.5.8 actual default/split checker methods; test services supply Region counts and span status only"
+}

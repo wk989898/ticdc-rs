@@ -1,0 +1,3572 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "roots": [
+    "TestTimeout",
+    "TestApplyRejectsNonPositiveTimeout"
+  ],
+  "counts": {
+    "TestTimeout": [
+      8,
+      1
+    ],
+    "TestApplyRejectsNonPositiveTimeout": [
+      24,
+      6
+    ]
+  },
+  "assertion_sites": {
+    "options_test.go:365:2": {
+      "expression": "require.Equal(t, 10*time.Second, options.DialTimeout)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:366:2": {
+      "expression": "require.Equal(t, 10*time.Second, options.ReadTimeout)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:367:2": {
+      "expression": "require.Equal(t, 10*time.Second, options.WriteTimeout)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:372:2": {
+      "expression": "require.NoError(t, err)",
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:374:8": {
+      "expression": "options.Apply(common.NewChangefeedID4Test(common.DefaultKeyspaceName, \"test\"), sinkURI, config.GetDefaultReplicaConfig().Sink)",
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestTimeout"
+    },
+    "options_test.go:375:2": {
+      "expression": "require.NoError(t, err)",
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:377:2": {
+      "expression": "require.Equal(t, 5*time.Second, options.DialTimeout)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:378:2": {
+      "expression": "require.Equal(t, 1000*time.Millisecond, options.ReadTimeout)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:379:2": {
+      "expression": "require.Equal(t, 2*time.Minute, options.WriteTimeout)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout"
+    },
+    "options_test.go:393:5": {
+      "expression": "require.NoError(t, err)",
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout"
+    },
+    "options_test.go:395:11": {
+      "expression": "NewOptions().Apply(changefeedID, sinkURI, config.GetDefaultReplicaConfig().Sink)",
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyRejectsNonPositiveTimeout"
+    },
+    "options_test.go:397:5": {
+      "expression": "require.ErrorContains(t, err, parameter+\" must be greater than zero\")",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout"
+    },
+    "options_test.go:399:5": {
+      "expression": "require.True(t, ok)",
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout"
+    },
+    "options_test.go:400:5": {
+      "expression": "require.Equal(t, errors.ErrKafkaInvalidConfig.RFCCode(), errCode)",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout"
+    }
+  },
+  "observations": [
+    {
+      "actual": 10000000000,
+      "expected": 10000000000,
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout",
+      "sequence": 1,
+      "site": "options_test.go:365:2",
+      "test": "TestTimeout",
+      "type": "time.Duration"
+    },
+    {
+      "actual": 10000000000,
+      "expected": 10000000000,
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout",
+      "sequence": 2,
+      "site": "options_test.go:366:2",
+      "test": "TestTimeout",
+      "type": "time.Duration"
+    },
+    {
+      "actual": 10000000000,
+      "expected": 10000000000,
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout",
+      "sequence": 3,
+      "site": "options_test.go:367:2",
+      "test": "TestTimeout",
+      "type": "time.Duration"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestTimeout",
+      "sequence": 4,
+      "site": "options_test.go:372:2",
+      "test": "TestTimeout"
+    },
+    {
+      "after": {
+        "dial_timeout": 5000000000,
+        "read_timeout": 1000000000,
+        "write_timeout": 120000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestTimeout",
+      "sequence": 5,
+      "site": "options_test.go:374:8",
+      "test": "TestTimeout",
+      "uri": "kafka://127.0.0.1:9092/kafka-test?dial-timeout=5s&read-timeout=1000ms&write-timeout=2m"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestTimeout",
+      "sequence": 6,
+      "site": "options_test.go:375:2",
+      "test": "TestTimeout"
+    },
+    {
+      "actual": 5000000000,
+      "expected": 5000000000,
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout",
+      "sequence": 7,
+      "site": "options_test.go:377:2",
+      "test": "TestTimeout",
+      "type": "time.Duration"
+    },
+    {
+      "actual": 1000000000,
+      "expected": 1000000000,
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout",
+      "sequence": 8,
+      "site": "options_test.go:378:2",
+      "test": "TestTimeout",
+      "type": "time.Duration"
+    },
+    {
+      "actual": 120000000000,
+      "expected": 120000000000,
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestTimeout",
+      "sequence": 9,
+      "site": "options_test.go:379:2",
+      "test": "TestTimeout",
+      "type": "time.Duration"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 1,
+      "site": "options_test.go:393:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 2,
+      "site": "options_test.go:395:11",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=0s",
+      "uri": "kafka://127.0.0.1:9092/kafka-test?dial-timeout=0s"
+    },
+    {
+      "actual": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "expected": "dial-timeout must be greater than zero",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 3,
+      "site": "options_test.go:397:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=0s"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 4,
+      "site": "options_test.go:399:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=0s"
+    },
+    {
+      "actual": "CDC:ErrKafkaInvalidConfig",
+      "expected": "CDC:ErrKafkaInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 5,
+      "site": "options_test.go:400:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=0s",
+      "type": "errors.RFCErrorCode"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 1,
+      "site": "options_test.go:393:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 2,
+      "site": "options_test.go:395:11",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=-1s",
+      "uri": "kafka://127.0.0.1:9092/kafka-test?read-timeout=-1s"
+    },
+    {
+      "actual": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "expected": "read-timeout must be greater than zero",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 3,
+      "site": "options_test.go:397:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=-1s"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 4,
+      "site": "options_test.go:399:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=-1s"
+    },
+    {
+      "actual": "CDC:ErrKafkaInvalidConfig",
+      "expected": "CDC:ErrKafkaInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 5,
+      "site": "options_test.go:400:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=-1s",
+      "type": "errors.RFCErrorCode"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 1,
+      "site": "options_test.go:393:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 2,
+      "site": "options_test.go:395:11",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=-1s",
+      "uri": "kafka://127.0.0.1:9092/kafka-test?write-timeout=-1s"
+    },
+    {
+      "actual": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "expected": "write-timeout must be greater than zero",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 3,
+      "site": "options_test.go:397:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=-1s"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 4,
+      "site": "options_test.go:399:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=-1s"
+    },
+    {
+      "actual": "CDC:ErrKafkaInvalidConfig",
+      "expected": "CDC:ErrKafkaInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 5,
+      "site": "options_test.go:400:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=-1s",
+      "type": "errors.RFCErrorCode"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 1,
+      "site": "options_test.go:393:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 2,
+      "site": "options_test.go:395:11",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=0s",
+      "uri": "kafka://127.0.0.1:9092/kafka-test?write-timeout=0s"
+    },
+    {
+      "actual": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "expected": "write-timeout must be greater than zero",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 3,
+      "site": "options_test.go:397:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=0s"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 4,
+      "site": "options_test.go:399:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=0s"
+    },
+    {
+      "actual": "CDC:ErrKafkaInvalidConfig",
+      "expected": "CDC:ErrKafkaInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 5,
+      "site": "options_test.go:400:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/write-timeout=0s",
+      "type": "errors.RFCErrorCode"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 1,
+      "site": "options_test.go:393:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 2,
+      "site": "options_test.go:395:11",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=0s",
+      "uri": "kafka://127.0.0.1:9092/kafka-test?read-timeout=0s"
+    },
+    {
+      "actual": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "expected": "read-timeout must be greater than zero",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 3,
+      "site": "options_test.go:397:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=0s"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 4,
+      "site": "options_test.go:399:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=0s"
+    },
+    {
+      "actual": "CDC:ErrKafkaInvalidConfig",
+      "expected": "CDC:ErrKafkaInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 5,
+      "site": "options_test.go:400:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/read-timeout=0s",
+      "type": "errors.RFCErrorCode"
+    },
+    {
+      "helper": "NoError",
+      "kind": "assertion",
+      "nil": true,
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 1,
+      "site": "options_test.go:393:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "kind": "config_call",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 2,
+      "site": "options_test.go:395:11",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=-1s",
+      "uri": "kafka://127.0.0.1:9092/kafka-test?dial-timeout=-1s"
+    },
+    {
+      "actual": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "expected": "dial-timeout must be greater than zero",
+      "helper": "ErrorContains",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 3,
+      "site": "options_test.go:397:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=-1s"
+    },
+    {
+      "actual": true,
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 4,
+      "site": "options_test.go:399:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=-1s"
+    },
+    {
+      "actual": "CDC:ErrKafkaInvalidConfig",
+      "expected": "CDC:ErrKafkaInvalidConfig",
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestApplyRejectsNonPositiveTimeout",
+      "sequence": 5,
+      "site": "options_test.go:400:5",
+      "test": "TestApplyRejectsNonPositiveTimeout/dial-timeout=-1s",
+      "type": "errors.RFCErrorCode"
+    }
+  ],
+  "supplemental_observations": [
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 0,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 1,
+      "site": "extra-apply:0",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 1,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 2,
+      "site": "extra-apply:1",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 2,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 3,
+      "site": "extra-apply:2",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 3,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 4,
+      "site": "extra-apply:3",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 1,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 4,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 5,
+      "site": "extra-apply:4",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 1000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 5,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 6,
+      "site": "extra-apply:5",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1%C2%B5s"
+    },
+    {
+      "after": {
+        "dial_timeout": 1000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 6,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 7,
+      "site": "extra-apply:6",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1%CE%BCs"
+    },
+    {
+      "after": {
+        "dial_timeout": 1000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 7,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 8,
+      "site": "extra-apply:7",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1us"
+    },
+    {
+      "after": {
+        "dial_timeout": 1500000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 8,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 9,
+      "site": "extra-apply:8",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1.5ms"
+    },
+    {
+      "after": {
+        "dial_timeout": 1000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 9,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 10,
+      "site": "extra-apply:9",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=%2B1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \" 1s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 10,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 11,
+      "site": "extra-apply:10",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=+1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: unknown unit \" s\" in duration \"1 s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 11,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 12,
+      "site": "extra-apply:11",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1+s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \".\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 12,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 13,
+      "site": "extra-apply:12",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=."
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"invalid\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 13,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 14,
+      "site": "extra-apply:13",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=invalid"
+    },
+    {
+      "after": {
+        "dial_timeout": 9223372036854775807,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 14,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 15,
+      "site": "extra-apply:14",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=9223372036854775807ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 15,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 16,
+      "site": "extra-apply:15",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=9223372036854775808ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 9223372036854775807,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 16,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 17,
+      "site": "extra-apply:16",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=2562047h47m16.854775807s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"2562047h47m16.854775808s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 17,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 18,
+      "site": "extra-apply:17",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=2562047h47m16.854775808s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: unknown unit \"e\" in duration \"1e3s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 18,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 19,
+      "site": "extra-apply:18",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1e3s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 19,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 20,
+      "site": "extra-apply:19",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=-0"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 20,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 21,
+      "site": "extra-apply:20",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 21,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 22,
+      "site": "extra-apply:21",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 22,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 23,
+      "site": "extra-apply:22",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 23,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 24,
+      "site": "extra-apply:23",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 24,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 25,
+      "site": "extra-apply:24",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1%C2%B5s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 25,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 26,
+      "site": "extra-apply:25",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1%CE%BCs"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 26,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 27,
+      "site": "extra-apply:26",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1us"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1500000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 27,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 28,
+      "site": "extra-apply:27",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1.5ms"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 28,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 29,
+      "site": "extra-apply:28",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=%2B1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \" 1s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 29,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 30,
+      "site": "extra-apply:29",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=+1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: unknown unit \" s\" in duration \"1 s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 30,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 31,
+      "site": "extra-apply:30",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1+s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \".\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 31,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 32,
+      "site": "extra-apply:31",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=."
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"invalid\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 32,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 33,
+      "site": "extra-apply:32",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=invalid"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 9223372036854775807,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 33,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 34,
+      "site": "extra-apply:33",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=9223372036854775807ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 34,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 35,
+      "site": "extra-apply:34",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=9223372036854775808ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 9223372036854775807,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 35,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 36,
+      "site": "extra-apply:35",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=2562047h47m16.854775807s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"2562047h47m16.854775808s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 36,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 37,
+      "site": "extra-apply:36",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=2562047h47m16.854775808s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: unknown unit \"e\" in duration \"1e3s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 37,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 38,
+      "site": "extra-apply:37",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1e3s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 38,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 39,
+      "site": "extra-apply:38",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=-0"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 39,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 40,
+      "site": "extra-apply:39",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 40,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 41,
+      "site": "extra-apply:40",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 41,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 42,
+      "site": "extra-apply:41",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 42,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 43,
+      "site": "extra-apply:42",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 43,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 44,
+      "site": "extra-apply:43",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1%C2%B5s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 44,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 45,
+      "site": "extra-apply:44",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1%CE%BCs"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 45,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 46,
+      "site": "extra-apply:45",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1us"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1500000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 46,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 47,
+      "site": "extra-apply:46",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1.5ms"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 47,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 48,
+      "site": "extra-apply:47",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=%2B1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \" 1s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 48,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 49,
+      "site": "extra-apply:48",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=+1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: unknown unit \" s\" in duration \"1 s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 49,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 50,
+      "site": "extra-apply:49",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1+s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \".\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 50,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 51,
+      "site": "extra-apply:50",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=."
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"invalid\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 51,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 52,
+      "site": "extra-apply:51",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=invalid"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 9223372036854775807
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 52,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 53,
+      "site": "extra-apply:52",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=9223372036854775807ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 53,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 54,
+      "site": "extra-apply:53",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=9223372036854775808ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 9223372036854775807
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 54,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 55,
+      "site": "extra-apply:54",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=2562047h47m16.854775807s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"2562047h47m16.854775808s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 55,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 56,
+      "site": "extra-apply:55",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=2562047h47m16.854775808s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: unknown unit \"e\" in duration \"1e3s\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 56,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 57,
+      "site": "extra-apply:56",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1e3s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 57,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 58,
+      "site": "extra-apply:57",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=-0"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 58,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 59,
+      "site": "extra-apply:58",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 59,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 60,
+      "site": "extra-apply:59",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": ""
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 60,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 61,
+      "site": "extra-apply:60",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 1,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 61,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 62,
+      "site": "extra-apply:61",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": ""
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 62,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 63,
+      "site": "extra-apply:62",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 5000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 63,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 64,
+      "site": "extra-apply:63",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 5000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 64,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 65,
+      "site": "extra-apply:64",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "5s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 65,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 66,
+      "site": "extra-apply:65",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 1,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 66,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 67,
+      "site": "extra-apply:66",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "5s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 67,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 68,
+      "site": "extra-apply:67",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 68,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 69,
+      "site": "extra-apply:68",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 69,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 70,
+      "site": "extra-apply:69",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 70,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 71,
+      "site": "extra-apply:70",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 1,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": "0s"
+      },
+      "helper": "Apply",
+      "index": 71,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 72,
+      "site": "extra-apply:71",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 72,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 73,
+      "site": "extra-apply:72",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 73,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 74,
+      "site": "extra-apply:73",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 74,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 75,
+      "site": "extra-apply:74",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 75,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 76,
+      "site": "extra-apply:75",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 1,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "dial_timeout": "-1s"
+      },
+      "helper": "Apply",
+      "index": 76,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 77,
+      "site": "extra-apply:76",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "dial_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 77,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 78,
+      "site": "extra-apply:77",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 78,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 79,
+      "site": "extra-apply:78",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 79,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 80,
+      "site": "extra-apply:79",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": ""
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 80,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 81,
+      "site": "extra-apply:80",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 81,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 82,
+      "site": "extra-apply:81",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": ""
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 82,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 83,
+      "site": "extra-apply:82",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 5000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 83,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 84,
+      "site": "extra-apply:83",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 5000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 84,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 85,
+      "site": "extra-apply:84",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "5s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 85,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 86,
+      "site": "extra-apply:85",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 86,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 87,
+      "site": "extra-apply:86",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "5s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 87,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 88,
+      "site": "extra-apply:87",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 88,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 89,
+      "site": "extra-apply:88",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 89,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 90,
+      "site": "extra-apply:89",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 90,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 91,
+      "site": "extra-apply:90",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": "0s"
+      },
+      "helper": "Apply",
+      "index": 91,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 92,
+      "site": "extra-apply:91",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 92,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 93,
+      "site": "extra-apply:92",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 93,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 94,
+      "site": "extra-apply:93",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 94,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 95,
+      "site": "extra-apply:94",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 95,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 96,
+      "site": "extra-apply:95",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 1,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "read_timeout": "-1s"
+      },
+      "helper": "Apply",
+      "index": 96,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 97,
+      "site": "extra-apply:96",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]read-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "read_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 97,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 98,
+      "site": "extra-apply:97",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?read-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 98,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 99,
+      "site": "extra-apply:98",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 99,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 100,
+      "site": "extra-apply:99",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": ""
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 100,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 101,
+      "site": "extra-apply:100",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": ""
+      },
+      "helper": "Apply",
+      "index": 101,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 102,
+      "site": "extra-apply:101",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": ""
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 102,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 103,
+      "site": "extra-apply:102",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 5000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 103,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 104,
+      "site": "extra-apply:103",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 5000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 104,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 105,
+      "site": "extra-apply:104",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "5s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 105,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 106,
+      "site": "extra-apply:105",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": "5s"
+      },
+      "helper": "Apply",
+      "index": 106,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 107,
+      "site": "extra-apply:106",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "5s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 107,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 108,
+      "site": "extra-apply:107",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 108,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 109,
+      "site": "extra-apply:108",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 109,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 110,
+      "site": "extra-apply:109",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 110,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 111,
+      "site": "extra-apply:110",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": "0s"
+      },
+      "helper": "Apply",
+      "index": 111,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 112,
+      "site": "extra-apply:111",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "0s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 112,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 113,
+      "site": "extra-apply:112",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 113,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 114,
+      "site": "extra-apply:113",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 114,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 115,
+      "site": "extra-apply:114",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout="
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 115,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 116,
+      "site": "extra-apply:115",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 1
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {
+        "write_timeout": "-1s"
+      },
+      "helper": "Apply",
+      "index": 116,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 117,
+      "site": "extra-apply:116",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=1ns"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]write-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {
+        "write_timeout": "-1s"
+      },
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 117,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 118,
+      "site": "extra-apply:117",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=-1s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 118,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 119,
+      "site": "extra-apply:118",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=0s&write-timeout=0s&read-timeout=0s"
+    },
+    {
+      "after": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: time: invalid duration \"invalid\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file": {},
+      "has_rfc_code": true,
+      "helper": "Apply",
+      "index": 119,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 120,
+      "site": "extra-apply:119",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?write-timeout=invalid&read-timeout=invalid"
+    },
+    {
+      "after": {
+        "dial_timeout": 1,
+        "read_timeout": 1,
+        "write_timeout": 1
+      },
+      "before": {
+        "dial_timeout": 10000000000,
+        "read_timeout": 10000000000,
+        "write_timeout": 10000000000
+      },
+      "error_nil": true,
+      "file": {},
+      "helper": "Apply",
+      "index": 120,
+      "kind": "supplemental_config_call",
+      "root": "TestCodexKafkaTimeoutWitnesses",
+      "sequence": 121,
+      "site": "extra-apply:120",
+      "test": "TestCodexKafkaTimeoutWitnesses",
+      "uri": "kafka://127.0.0.1:9092/topic?dial-timeout=1ns&write-timeout=1ns&read-timeout=1ns"
+    }
+  ],
+  "original_assertions": 32,
+  "config_calls": 7
+}

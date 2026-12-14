@@ -1,0 +1,3777 @@
+{
+  "cases": [
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430894,
+        "commitTs": 470040873313239060,
+        "sql": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+        "tableSchema": {
+          "columns": [
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "mysqlType": "unspecified"
+              },
+              "default": null,
+              "name": "id",
+              "nullable": true
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "mysqlType": "unspecified"
+              },
+              "default": null,
+              "name": "c1",
+              "nullable": true
+            }
+          ],
+          "indexes": [],
+          "schema": "common_1",
+          "table": "v1",
+          "tableID": 118,
+          "version": 470040873313239048
+        },
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-json",
+      "query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": {
+        "id": 118,
+        "name": {
+          "O": "v1",
+          "L": "v1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "c1",
+              "L": "c1"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873313239048,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `common_1`.`t1`.`id` AS `id`,`common_1`.`t1`.`c1` AS `c1` FROM `common_1`.`t1` WHERE `c1`\u003e2",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_1",
+      "target_table": "v1",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgVklFVyB2MSBBU1xuU0VMRUNUICpcbkZST00gdDFcbldIRVJFIGMxIFx1MDAzZSAyIiwiY29tbWl0VHMiOjQ3MDA0MDg3MzMxMzIzOTA2MCwiYnVpbGRUcyI6MTc5NTI5MjQzMDg5NCwidGFibGVTY2hlbWEiOnsic2NoZW1hIjoiY29tbW9uXzEiLCJ0YWJsZSI6InYxIiwidGFibGVJRCI6MTE4LCJ2ZXJzaW9uIjo0NzAwNDA4NzMzMTMyMzkwNDgsImNvbHVtbnMiOlt7Im5hbWUiOiJpZCIsImRhdGFUeXBlIjp7Im15c3FsVHlwZSI6InVuc3BlY2lmaWVkIiwiY2hhcnNldCI6IiIsImNvbGxhdGUiOiIifSwibnVsbGFibGUiOnRydWUsImRlZmF1bHQiOm51bGx9LHsibmFtZSI6ImMxIiwiZGF0YVR5cGUiOnsibXlzcWxUeXBlIjoidW5zcGVjaWZpZWQiLCJjaGFyc2V0IjoiIiwiY29sbGF0ZSI6IiJ9LCJudWxsYWJsZSI6dHJ1ZSwiZGVmYXVsdCI6bnVsbH1dLCJpbmRleGVzIjpbXX19"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430894,
+              "commitTs": 470040873313239060,
+              "preTableSchema": null,
+              "sql": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+              "tableSchema": {
+                "com.pingcap.simple.avro.TableSchema": {
+                  "columns": [
+                    {
+                      "dataType": {
+                        "charset": "",
+                        "collate": "",
+                        "decimal": null,
+                        "elements": null,
+                        "length": 0,
+                        "mysqlType": "unspecified",
+                        "unsigned": null,
+                        "zerofill": null
+                      },
+                      "default": null,
+                      "name": "id",
+                      "nullable": true
+                    },
+                    {
+                      "dataType": {
+                        "charset": "",
+                        "collate": "",
+                        "decimal": null,
+                        "elements": null,
+                        "length": 0,
+                        "mysqlType": "unspecified",
+                        "unsigned": null,
+                        "zerofill": null
+                      },
+                      "default": null,
+                      "name": "c1",
+                      "nullable": true
+                    }
+                  ],
+                  "database": "common_1",
+                  "indexes": [],
+                  "table": "v1",
+                  "tableID": 118,
+                  "version": 470040873313239048
+                }
+              },
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-avro",
+      "query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": {
+        "id": 118,
+        "name": {
+          "O": "v1",
+          "L": "v1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "c1",
+              "L": "c1"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873313239048,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `common_1`.`t1`.`id` AS `id`,`common_1`.`t1`.`c1` AS `c1` FROM `common_1`.`t1` WHERE `c1`\u003e2",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_1",
+      "target_table": "v1",
+      "value": "FgQEAg5eQ1JFQVRFIFZJRVcgdjEgQVMKU0VMRUNUICoKRlJPTSB0MQpXSEVSRSBjMSA+IDKogIC84uv1hQ3ciKT8v2gCEGNvbW1vbl8xBHYx7AGQgIC84uv1hQ0EBGlkFnVuc3BlY2lmaWVkAAAAAAAAAAEABGMxFnVuc3BlY2lmaWVkAAAAAAAAAAEAAAAA"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "payload": {
+          "databaseName": "common_1",
+          "ddl": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+          "schemaName": null,
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470040873313239060,
+            "connector": "TiCDC",
+            "db": "common_1",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "v1",
+            "thread": 0,
+            "ts_ms": 1793063634160,
+            "version": "2.4.0.Final"
+          },
+          "tableChanges": [
+            {
+              "id": "\"common_1\".\"v1\"",
+              "table": {
+                "columns": [
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": 12,
+                    "length": null,
+                    "name": "id",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 1,
+                    "scale": null,
+                    "typeExpression": "UNSPECIFIED",
+                    "typeName": "UNSPECIFIED"
+                  },
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": 12,
+                    "length": null,
+                    "name": "c1",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 2,
+                    "scale": null,
+                    "typeExpression": "UNSPECIFIED",
+                    "typeName": "UNSPECIFIED"
+                  }
+                ],
+                "comment": null,
+                "defaultCharsetName": "utf8mb4",
+                "primaryKeyColumnNames": []
+              },
+              "type": "CREATE"
+            }
+          ],
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "ts_ms",
+              "optional": false,
+              "type": "int64"
+            },
+            {
+              "field": "databaseName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "schemaName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "ddl",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "tableChanges",
+              "items": {
+                "fields": [
+                  {
+                    "field": "type",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "id",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "table",
+                    "fields": [
+                      {
+                        "field": "defaultCharsetName",
+                        "optional": true,
+                        "type": "string"
+                      },
+                      {
+                        "field": "primaryKeyColumnNames",
+                        "items": {
+                          "optional": false,
+                          "type": "string"
+                        },
+                        "optional": true,
+                        "type": "array"
+                      },
+                      {
+                        "field": "columns",
+                        "items": {
+                          "fields": [
+                            {
+                              "field": "name",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "jdbcType",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "nativeType",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "typeName",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "typeExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "charsetName",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "length",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "scale",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "position",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "optional",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "autoIncremented",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "generated",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "comment",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "defaultValueExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "enumValues",
+                              "items": {
+                                "optional": false,
+                                "type": "string"
+                              },
+                              "optional": true,
+                              "type": "array"
+                            }
+                          ],
+                          "name": "io.debezium.connector.schema.Column",
+                          "optional": false,
+                          "type": "struct",
+                          "version": 1
+                        },
+                        "optional": false,
+                        "type": "array"
+                      },
+                      {
+                        "field": "comment",
+                        "optional": true,
+                        "type": "string"
+                      }
+                    ],
+                    "name": "io.debezium.connector.schema.Table",
+                    "optional": true,
+                    "type": "struct",
+                    "version": 1
+                  }
+                ],
+                "name": "io.debezium.connector.schema.Change",
+                "optional": false,
+                "type": "struct",
+                "version": 1
+              },
+              "optional": false,
+              "type": "array"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeValue",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "databaseName": "common_1"
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "databaseName",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeKey",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImRhdGFiYXNlTmFtZSI6ImNvbW1vbl8xIn0sInNjaGVtYSI6eyJ0eXBlIjoic3RydWN0IiwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5TY2hlbWFDaGFuZ2VLZXkiLCJvcHRpb25hbCI6ZmFsc2UsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJkYXRhYmFzZU5hbWUiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJpbmcifV19fQ==",
+      "kind": "create-info",
+      "omitted": false,
+      "projected": false,
+      "protocol": "debezium",
+      "query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": {
+        "id": 118,
+        "name": {
+          "O": "v1",
+          "L": "v1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "c1",
+              "L": "c1"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873313239048,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `common_1`.`t1`.`id` AS `id`,`common_1`.`t1`.`c1` AS `c1` FROM `common_1`.`t1` WHERE `c1`\u003e2",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_1",
+      "target_table": "v1",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTMwNjM2MzQxNjAsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6ImNvbW1vbl8xIiwidGFibGUiOiJ2MSIsInNlcnZlcl9pZCI6MCwiZ3RpZCI6bnVsbCwiZmlsZSI6IiIsInBvcyI6MCwicm93IjowLCJ0aHJlYWQiOjAsInF1ZXJ5IjpudWxsLCJjb21taXRfdHMiOjQ3MDA0MDg3MzMxMzIzOTA2MCwiY2x1c3Rlcl9pZCI6ImNsdXN0ZXIuYWxwaGEifSwidHNfbXMiOjE3OTUyOTI0MzA4OTQsImRhdGFiYXNlTmFtZSI6ImNvbW1vbl8xIiwic2NoZW1hTmFtZSI6bnVsbCwiZGRsIjoiQ1JFQVRFIFZJRVcgdjEgQVNcblNFTEVDVCAqXG5GUk9NIHQxXG5XSEVSRSBjMSA+IDIiLCJ0YWJsZUNoYW5nZXMiOlt7InR5cGUiOiJDUkVBVEUiLCJpZCI6IlwiY29tbW9uXzFcIi5cInYxXCIiLCJ0YWJsZSI6eyJkZWZhdWx0Q2hhcnNldE5hbWUiOiJ1dGY4bWI0IiwicHJpbWFyeUtleUNvbHVtbk5hbWVzIjpbXSwiY29sdW1ucyI6W3sibmFtZSI6ImlkIiwiamRiY1R5cGUiOjEyLCJuYXRpdmVUeXBlIjpudWxsLCJjb21tZW50IjpudWxsLCJkZWZhdWx0VmFsdWVFeHByZXNzaW9uIjpudWxsLCJlbnVtVmFsdWVzIjpudWxsLCJ0eXBlTmFtZSI6IlVOU1BFQ0lGSUVEIiwidHlwZUV4cHJlc3Npb24iOiJVTlNQRUNJRklFRCIsImNoYXJzZXROYW1lIjpudWxsLCJsZW5ndGgiOm51bGwsInNjYWxlIjpudWxsLCJwb3NpdGlvbiI6MSwib3B0aW9uYWwiOnRydWUsImF1dG9JbmNyZW1lbnRlZCI6ZmFsc2UsImdlbmVyYXRlZCI6ZmFsc2V9LHsibmFtZSI6ImMxIiwiamRiY1R5cGUiOjEyLCJuYXRpdmVUeXBlIjpudWxsLCJjb21tZW50IjpudWxsLCJkZWZhdWx0VmFsdWVFeHByZXNzaW9uIjpudWxsLCJlbnVtVmFsdWVzIjpudWxsLCJ0eXBlTmFtZSI6IlVOU1BFQ0lGSUVEIiwidHlwZUV4cHJlc3Npb24iOiJVTlNQRUNJRklFRCIsImNoYXJzZXROYW1lIjpudWxsLCJsZW5ndGgiOm51bGwsInNjYWxlIjpudWxsLCJwb3NpdGlvbiI6Miwib3B0aW9uYWwiOnRydWUsImF1dG9JbmNyZW1lbnRlZCI6ZmFsc2UsImdlbmVyYXRlZCI6ZmFsc2V9XSwiY29tbWVudCI6bnVsbH19XX0sInNjaGVtYSI6eyJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJ1Y3QiLCJ2ZXJzaW9uIjoxLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLm15c3FsLlNjaGVtYUNoYW5nZVZhbHVlIiwiZmllbGRzIjpbeyJ0eXBlIjoic3RydWN0IiwiZmllbGRzIjpbeyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InZlcnNpb24ifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiY29ubmVjdG9yIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6Im5hbWUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJ0c19tcyJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJuYW1lIjoiaW8uZGViZXppdW0uZGF0YS5FbnVtIiwidmVyc2lvbiI6MSwicGFyYW1ldGVycyI6eyJhbGxvd2VkIjoidHJ1ZSxsYXN0LGZhbHNlLGluY3JlbWVudGFsIn0sImRlZmF1bHQiOiJmYWxzZSIsImZpZWxkIjoic25hcHNob3QifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiZGIifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJzZXF1ZW5jZSJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRhYmxlIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoic2VydmVyX2lkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoiZ3RpZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJmaWxlIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoicG9zIn0seyJ0eXBlIjoiaW50MzIiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoicm93In0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ0aHJlYWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJxdWVyeSJ9XSwib3B0aW9uYWwiOmZhbHNlLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLm15c3FsLlNvdXJjZSIsImZpZWxkIjoic291cmNlIn0seyJmaWVsZCI6InRzX21zIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiaW50NjQifSx7ImZpZWxkIjoiZGF0YWJhc2VOYW1lIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoic2NoZW1hTmFtZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImRkbCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InRhYmxlQ2hhbmdlcyIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5zY2hlbWEuQ2hhbmdlIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RydWN0IiwidmVyc2lvbiI6MSwiZmllbGRzIjpbeyJmaWVsZCI6InR5cGUiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiaWQiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoidGFibGUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cnVjdCIsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3Iuc2NoZW1hLlRhYmxlIiwidmVyc2lvbiI6MSwiZmllbGRzIjpbeyJmaWVsZCI6ImRlZmF1bHRDaGFyc2V0TmFtZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InByaW1hcnlLZXlDb2x1bW5OYW1lcyIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlfX0seyJmaWVsZCI6ImNvbHVtbnMiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7Im5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3Iuc2NoZW1hLkNvbHVtbiIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cnVjdCIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJuYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImpkYmNUeXBlIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiaW50MzIifSx7ImZpZWxkIjoibmF0aXZlVHlwZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiaW50MzIifSx7ImZpZWxkIjoidHlwZU5hbWUiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoidHlwZUV4cHJlc3Npb24iLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJjaGFyc2V0TmFtZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6Imxlbmd0aCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiaW50MzIifSx7ImZpZWxkIjoic2NhbGUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InBvc2l0aW9uIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiaW50MzIifSx7ImZpZWxkIjoib3B0aW9uYWwiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImJvb2xlYW4ifSx7ImZpZWxkIjoiYXV0b0luY3JlbWVudGVkIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJib29sZWFuIn0seyJmaWVsZCI6ImdlbmVyYXRlZCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYm9vbGVhbiJ9LHsiZmllbGQiOiJjb21tZW50Iiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiZGVmYXVsdFZhbHVlRXhwcmVzc2lvbiIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImVudW1WYWx1ZXMiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZX19XX19LHsiZmllbGQiOiJjb21tZW50Iiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifV19XX19XX19"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430895,
+        "commitTs": 470040873313239060,
+        "sql": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-json",
+      "query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1",
+      "target_table": "v1",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgVklFVyB2MSBBU1xuU0VMRUNUICpcbkZST00gdDFcbldIRVJFIGMxIFx1MDAzZSAyIiwiY29tbWl0VHMiOjQ3MDA0MDg3MzMxMzIzOTA2MCwiYnVpbGRUcyI6MTc5NTI5MjQzMDg5NX0="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430895,
+              "commitTs": 470040873313239060,
+              "preTableSchema": null,
+              "sql": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-avro",
+      "query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1",
+      "target_table": "v1",
+      "value": "FgQEAg5eQ1JFQVRFIFZJRVcgdjEgQVMKU0VMRUNUICoKRlJPTSB0MQpXSEVSRSBjMSA+IDKogIC84uv1hQ3eiKT8v2gAAA=="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "create-nil",
+      "omitted": true,
+      "projected": false,
+      "protocol": "debezium",
+      "query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1",
+      "target_table": "v1"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 24,
+      "expected": {
+        "buildTs": 1795292430895,
+        "commitTs": 470040873313239060,
+        "sql": "DROP VIEW `common_1`.`v1`",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-json",
+      "query": "DROP VIEW `common_1`.`v1`",
+      "source_query": "DROP VIEW `common_1`.`v1`",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1",
+      "target_table": "v1",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJEUk9QIFZJRVcgYGNvbW1vbl8xYC5gdjFgIiwiY29tbWl0VHMiOjQ3MDA0MDg3MzMxMzIzOTA2MCwiYnVpbGRUcyI6MTc5NTI5MjQzMDg5NX0="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 24,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430896,
+              "commitTs": 470040873313239060,
+              "preTableSchema": null,
+              "sql": "DROP VIEW `common_1`.`v1`",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-avro",
+      "query": "DROP VIEW `common_1`.`v1`",
+      "source_query": "DROP VIEW `common_1`.`v1`",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1",
+      "target_table": "v1",
+      "value": "FgQEAg4yRFJPUCBWSUVXIGBjb21tb25fMWAuYHYxYKiAgLzi6/WFDeCIpPy/aAAA"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 24,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "drop-nil",
+      "omitted": true,
+      "projected": false,
+      "protocol": "debezium",
+      "query": "DROP VIEW `common_1`.`v1`",
+      "source_query": "DROP VIEW `common_1`.`v1`",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1",
+      "target_table": "v1"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430896,
+        "commitTs": 470040873313239060,
+        "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+        "tableSchema": {
+          "columns": [
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "mysqlType": "unspecified"
+              },
+              "default": null,
+              "name": "id",
+              "nullable": true
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "mysqlType": "unspecified"
+              },
+              "default": null,
+              "name": "c1",
+              "nullable": true
+            }
+          ],
+          "indexes": [],
+          "schema": "common_1_dst",
+          "table": "v1_mirror",
+          "tableID": 118,
+          "version": 470040873313239048
+        },
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-json",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": {
+        "id": 118,
+        "name": {
+          "O": "v1",
+          "L": "v1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "c1",
+              "L": "c1"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873313239048,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `common_1`.`t1`.`id` AS `id`,`common_1`.`t1`.`c1` AS `c1` FROM `common_1`.`t1` WHERE `c1`\u003e2",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgQUxHT1JJVEhNID0gVU5ERUZJTkVEIERFRklORVIgPSBDVVJSRU5UX1VTRVIgU1FMIFNFQ1VSSVRZIERFRklORVIgVklFVyBgY29tbW9uXzFfZHN0YC5gdjFfbWlycm9yYCBBUyBTRUxFQ1QgKiBGUk9NIGBjb21tb25fMV9kc3RgLmB0MV9taXJyb3JgIFdIRVJFIGBjMWBcdTAwM2UyIiwiY29tbWl0VHMiOjQ3MDA0MDg3MzMxMzIzOTA2MCwiYnVpbGRUcyI6MTc5NTI5MjQzMDg5NiwidGFibGVTY2hlbWEiOnsic2NoZW1hIjoiY29tbW9uXzFfZHN0IiwidGFibGUiOiJ2MV9taXJyb3IiLCJ0YWJsZUlEIjoxMTgsInZlcnNpb24iOjQ3MDA0MDg3MzMxMzIzOTA0OCwiY29sdW1ucyI6W3sibmFtZSI6ImlkIiwiZGF0YVR5cGUiOnsibXlzcWxUeXBlIjoidW5zcGVjaWZpZWQiLCJjaGFyc2V0IjoiIiwiY29sbGF0ZSI6IiJ9LCJudWxsYWJsZSI6dHJ1ZSwiZGVmYXVsdCI6bnVsbH0seyJuYW1lIjoiYzEiLCJkYXRhVHlwZSI6eyJteXNxbFR5cGUiOiJ1bnNwZWNpZmllZCIsImNoYXJzZXQiOiIiLCJjb2xsYXRlIjoiIn0sIm51bGxhYmxlIjp0cnVlLCJkZWZhdWx0IjpudWxsfV0sImluZGV4ZXMiOltdfX0="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430896,
+              "commitTs": 470040873313239060,
+              "preTableSchema": null,
+              "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+              "tableSchema": {
+                "com.pingcap.simple.avro.TableSchema": {
+                  "columns": [
+                    {
+                      "dataType": {
+                        "charset": "",
+                        "collate": "",
+                        "decimal": null,
+                        "elements": null,
+                        "length": 0,
+                        "mysqlType": "unspecified",
+                        "unsigned": null,
+                        "zerofill": null
+                      },
+                      "default": null,
+                      "name": "id",
+                      "nullable": true
+                    },
+                    {
+                      "dataType": {
+                        "charset": "",
+                        "collate": "",
+                        "decimal": null,
+                        "elements": null,
+                        "length": 0,
+                        "mysqlType": "unspecified",
+                        "unsigned": null,
+                        "zerofill": null
+                      },
+                      "default": null,
+                      "name": "c1",
+                      "nullable": true
+                    }
+                  ],
+                  "database": "common_1_dst",
+                  "indexes": [],
+                  "table": "v1_mirror",
+                  "tableID": 118,
+                  "version": 470040873313239048
+                }
+              },
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-avro",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": {
+        "id": 118,
+        "name": {
+          "O": "v1",
+          "L": "v1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "c1",
+              "L": "c1"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873313239048,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `common_1`.`t1`.`id` AS `id`,`common_1`.`t1`.`c1` AS `c1` FROM `common_1`.`t1` WHERE `c1`\u003e2",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror",
+      "value": "FgQEAg7CAkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25fMV9kc3RgLmB2MV9taXJyb3JgIEFTIFNFTEVDVCAqIEZST00gYGNvbW1vbl8xX2RzdGAuYHQxX21pcnJvcmAgV0hFUkUgYGMxYD4yqICAvOLr9YUN4Iik/L9oAhhjb21tb25fMV9kc3QSdjFfbWlycm9y7AGQgIC84uv1hQ0EBGlkFnVuc3BlY2lmaWVkAAAAAAAAAAEABGMxFnVuc3BlY2lmaWVkAAAAAAAAAAEAAAAA"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "payload": {
+          "databaseName": "common_1_dst",
+          "ddl": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+          "schemaName": null,
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470040873313239060,
+            "connector": "TiCDC",
+            "db": "common_1_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "v1_mirror",
+            "thread": 0,
+            "ts_ms": 1793063634160,
+            "version": "2.4.0.Final"
+          },
+          "tableChanges": [
+            {
+              "id": "\"common_1_dst\".\"v1_mirror\"",
+              "table": {
+                "columns": [
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": 12,
+                    "length": null,
+                    "name": "id",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 1,
+                    "scale": null,
+                    "typeExpression": "UNSPECIFIED",
+                    "typeName": "UNSPECIFIED"
+                  },
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": 12,
+                    "length": null,
+                    "name": "c1",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 2,
+                    "scale": null,
+                    "typeExpression": "UNSPECIFIED",
+                    "typeName": "UNSPECIFIED"
+                  }
+                ],
+                "comment": null,
+                "defaultCharsetName": "utf8mb4",
+                "primaryKeyColumnNames": []
+              },
+              "type": "CREATE"
+            }
+          ],
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "ts_ms",
+              "optional": false,
+              "type": "int64"
+            },
+            {
+              "field": "databaseName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "schemaName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "ddl",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "tableChanges",
+              "items": {
+                "fields": [
+                  {
+                    "field": "type",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "id",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "table",
+                    "fields": [
+                      {
+                        "field": "defaultCharsetName",
+                        "optional": true,
+                        "type": "string"
+                      },
+                      {
+                        "field": "primaryKeyColumnNames",
+                        "items": {
+                          "optional": false,
+                          "type": "string"
+                        },
+                        "optional": true,
+                        "type": "array"
+                      },
+                      {
+                        "field": "columns",
+                        "items": {
+                          "fields": [
+                            {
+                              "field": "name",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "jdbcType",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "nativeType",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "typeName",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "typeExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "charsetName",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "length",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "scale",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "position",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "optional",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "autoIncremented",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "generated",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "comment",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "defaultValueExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "enumValues",
+                              "items": {
+                                "optional": false,
+                                "type": "string"
+                              },
+                              "optional": true,
+                              "type": "array"
+                            }
+                          ],
+                          "name": "io.debezium.connector.schema.Column",
+                          "optional": false,
+                          "type": "struct",
+                          "version": 1
+                        },
+                        "optional": false,
+                        "type": "array"
+                      },
+                      {
+                        "field": "comment",
+                        "optional": true,
+                        "type": "string"
+                      }
+                    ],
+                    "name": "io.debezium.connector.schema.Table",
+                    "optional": true,
+                    "type": "struct",
+                    "version": 1
+                  }
+                ],
+                "name": "io.debezium.connector.schema.Change",
+                "optional": false,
+                "type": "struct",
+                "version": 1
+              },
+              "optional": false,
+              "type": "array"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeValue",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "databaseName": "common_1_dst"
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "databaseName",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeKey",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImRhdGFiYXNlTmFtZSI6ImNvbW1vbl8xX2RzdCJ9LCJzY2hlbWEiOnsidHlwZSI6InN0cnVjdCIsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU2NoZW1hQ2hhbmdlS2V5Iiwib3B0aW9uYWwiOmZhbHNlLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoiZGF0YWJhc2VOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn1dfX0=",
+      "kind": "create-info",
+      "omitted": false,
+      "projected": true,
+      "protocol": "debezium",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": {
+        "id": 118,
+        "name": {
+          "O": "v1",
+          "L": "v1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "c1",
+              "L": "c1"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873313239048,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `common_1`.`t1`.`id` AS `id`,`common_1`.`t1`.`c1` AS `c1` FROM `common_1`.`t1` WHERE `c1`\u003e2",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTMwNjM2MzQxNjAsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6ImNvbW1vbl8xX2RzdCIsInRhYmxlIjoidjFfbWlycm9yIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMDQwODczMzEzMjM5MDYwLCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI5MjQzMDg5NiwiZGF0YWJhc2VOYW1lIjoiY29tbW9uXzFfZHN0Iiwic2NoZW1hTmFtZSI6bnVsbCwiZGRsIjoiQ1JFQVRFIEFMR09SSVRITSA9IFVOREVGSU5FRCBERUZJTkVSID0gQ1VSUkVOVF9VU0VSIFNRTCBTRUNVUklUWSBERUZJTkVSIFZJRVcgYGNvbW1vbl8xX2RzdGAuYHYxX21pcnJvcmAgQVMgU0VMRUNUICogRlJPTSBgY29tbW9uXzFfZHN0YC5gdDFfbWlycm9yYCBXSEVSRSBgYzFgPjIiLCJ0YWJsZUNoYW5nZXMiOlt7InR5cGUiOiJDUkVBVEUiLCJpZCI6IlwiY29tbW9uXzFfZHN0XCIuXCJ2MV9taXJyb3JcIiIsInRhYmxlIjp7ImRlZmF1bHRDaGFyc2V0TmFtZSI6InV0ZjhtYjQiLCJwcmltYXJ5S2V5Q29sdW1uTmFtZXMiOltdLCJjb2x1bW5zIjpbeyJuYW1lIjoiaWQiLCJqZGJjVHlwZSI6MTIsIm5hdGl2ZVR5cGUiOm51bGwsImNvbW1lbnQiOm51bGwsImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iOm51bGwsImVudW1WYWx1ZXMiOm51bGwsInR5cGVOYW1lIjoiVU5TUEVDSUZJRUQiLCJ0eXBlRXhwcmVzc2lvbiI6IlVOU1BFQ0lGSUVEIiwiY2hhcnNldE5hbWUiOm51bGwsImxlbmd0aCI6bnVsbCwic2NhbGUiOm51bGwsInBvc2l0aW9uIjoxLCJvcHRpb25hbCI6dHJ1ZSwiYXV0b0luY3JlbWVudGVkIjpmYWxzZSwiZ2VuZXJhdGVkIjpmYWxzZX0seyJuYW1lIjoiYzEiLCJqZGJjVHlwZSI6MTIsIm5hdGl2ZVR5cGUiOm51bGwsImNvbW1lbnQiOm51bGwsImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iOm51bGwsImVudW1WYWx1ZXMiOm51bGwsInR5cGVOYW1lIjoiVU5TUEVDSUZJRUQiLCJ0eXBlRXhwcmVzc2lvbiI6IlVOU1BFQ0lGSUVEIiwiY2hhcnNldE5hbWUiOm51bGwsImxlbmd0aCI6bnVsbCwic2NhbGUiOm51bGwsInBvc2l0aW9uIjoyLCJvcHRpb25hbCI6dHJ1ZSwiYXV0b0luY3JlbWVudGVkIjpmYWxzZSwiZ2VuZXJhdGVkIjpmYWxzZX1dLCJjb21tZW50IjpudWxsfX1dfSwic2NoZW1hIjp7Im9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cnVjdCIsInZlcnNpb24iOjEsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU2NoZW1hQ2hhbmdlVmFsdWUiLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJ1Y3QiLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidmVyc2lvbiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJjb25uZWN0b3IifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoibmFtZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InRzX21zIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsIm5hbWUiOiJpby5kZWJleml1bS5kYXRhLkVudW0iLCJ2ZXJzaW9uIjoxLCJwYXJhbWV0ZXJzIjp7ImFsbG93ZWQiOiJ0cnVlLGxhc3QsZmFsc2UsaW5jcmVtZW50YWwifSwiZGVmYXVsdCI6ImZhbHNlIiwiZmllbGQiOiJzbmFwc2hvdCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJkYiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InNlcXVlbmNlIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGFibGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJzZXJ2ZXJfaWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJndGlkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImZpbGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJwb3MifSx7InR5cGUiOiJpbnQzMiIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJyb3cifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRocmVhZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InF1ZXJ5In1dLCJvcHRpb25hbCI6ZmFsc2UsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU291cmNlIiwiZmllbGQiOiJzb3VyY2UifSx7ImZpZWxkIjoidHNfbXMiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJpbnQ2NCJ9LHsiZmllbGQiOiJkYXRhYmFzZU5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJzY2hlbWFOYW1lIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiZGRsIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoidGFibGVDaGFuZ2VzIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5DaGFuZ2UiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJ1Y3QiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoidHlwZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJpZCIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0YWJsZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RydWN0IiwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5zY2hlbWEuVGFibGUiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoiZGVmYXVsdENoYXJzZXROYW1lIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoicHJpbWFyeUtleUNvbHVtbk5hbWVzIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2V9fSx7ImZpZWxkIjoiY29sdW1ucyIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5zY2hlbWEuQ29sdW1uIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RydWN0IiwidmVyc2lvbiI6MSwiZmllbGRzIjpbeyJmaWVsZCI6Im5hbWUiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiamRiY1R5cGUiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJuYXRpdmVUeXBlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJ0eXBlTmFtZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0eXBlRXhwcmVzc2lvbiIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImNoYXJzZXROYW1lIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoibGVuZ3RoIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJzY2FsZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiaW50MzIifSx7ImZpZWxkIjoicG9zaXRpb24iLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJvcHRpb25hbCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYm9vbGVhbiJ9LHsiZmllbGQiOiJhdXRvSW5jcmVtZW50ZWQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImJvb2xlYW4ifSx7ImZpZWxkIjoiZ2VuZXJhdGVkIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJib29sZWFuIn0seyJmaWVsZCI6ImNvbW1lbnQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJkZWZhdWx0VmFsdWVFeHByZXNzaW9uIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiZW51bVZhbHVlcyIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlfX1dfX0seyJmaWVsZCI6ImNvbW1lbnQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9XX1dfX1dfX0="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430896,
+        "commitTs": 470040873313239060,
+        "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-json",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgQUxHT1JJVEhNID0gVU5ERUZJTkVEIERFRklORVIgPSBDVVJSRU5UX1VTRVIgU1FMIFNFQ1VSSVRZIERFRklORVIgVklFVyBgY29tbW9uXzFfZHN0YC5gdjFfbWlycm9yYCBBUyBTRUxFQ1QgKiBGUk9NIGBjb21tb25fMV9kc3RgLmB0MV9taXJyb3JgIFdIRVJFIGBjMWBcdTAwM2UyIiwiY29tbWl0VHMiOjQ3MDA0MDg3MzMxMzIzOTA2MCwiYnVpbGRUcyI6MTc5NTI5MjQzMDg5Nn0="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430897,
+              "commitTs": 470040873313239060,
+              "preTableSchema": null,
+              "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-avro",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror",
+      "value": "FgQEAg7CAkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25fMV9kc3RgLmB2MV9taXJyb3JgIEFTIFNFTEVDVCAqIEZST00gYGNvbW1vbl8xX2RzdGAuYHQxX21pcnJvcmAgV0hFUkUgYGMxYD4yqICAvOLr9YUN4oik/L9oAAA="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 21,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "create-nil",
+      "omitted": true,
+      "projected": true,
+      "protocol": "debezium",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_1_dst`.`v1_mirror` AS SELECT * FROM `common_1_dst`.`t1_mirror` WHERE `c1`\u003e2",
+      "source_query": "CREATE VIEW v1 AS\nSELECT *\nFROM t1\nWHERE c1 \u003e 2",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror"
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 24,
+      "expected": {
+        "buildTs": 1795292430897,
+        "commitTs": 470040873313239060,
+        "sql": "DROP VIEW `common_1_dst`.`v1_mirror`",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-json",
+      "query": "DROP VIEW `common_1_dst`.`v1_mirror`",
+      "source_query": "DROP VIEW `common_1`.`v1`",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJEUk9QIFZJRVcgYGNvbW1vbl8xX2RzdGAuYHYxX21pcnJvcmAiLCJjb21taXRUcyI6NDcwMDQwODczMzEzMjM5MDYwLCJidWlsZFRzIjoxNzk1MjkyNDMwODk3fQ=="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 24,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430897,
+              "commitTs": 470040873313239060,
+              "preTableSchema": null,
+              "sql": "DROP VIEW `common_1_dst`.`v1_mirror`",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-avro",
+      "query": "DROP VIEW `common_1_dst`.`v1_mirror`",
+      "source_query": "DROP VIEW `common_1`.`v1`",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror",
+      "value": "FgQEAg5IRFJPUCBWSUVXIGBjb21tb25fMV9kc3RgLmB2MV9taXJyb3JgqICAvOLr9YUN4oik/L9oAAA="
+    },
+    {
+      "commit_ts": 470040873313239060,
+      "ddl_type": 24,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "drop-nil",
+      "omitted": true,
+      "projected": true,
+      "protocol": "debezium",
+      "query": "DROP VIEW `common_1_dst`.`v1_mirror`",
+      "source_query": "DROP VIEW `common_1`.`v1`",
+      "source_schema": "common_1",
+      "source_table": "v1",
+      "table_info": null,
+      "target_schema": "common_1_dst",
+      "target_table": "v1_mirror"
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430897,
+        "commitTs": 470040873693085699,
+        "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+        "tableSchema": {
+          "columns": [
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "mysqlType": "unspecified"
+              },
+              "default": null,
+              "name": "id",
+              "nullable": true
+            }
+          ],
+          "indexes": [],
+          "schema": "common",
+          "table": "v",
+          "tableID": 140,
+          "version": 470040873679978523
+        },
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-json",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": {
+        "id": 140,
+        "name": {
+          "O": "v",
+          "L": "v"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 1,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873679978523,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `id` AS `id` FROM `common_1`.`users`",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common",
+      "target_table": "v",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgQUxHT1JJVEhNID0gVU5ERUZJTkVEIERFRklORVIgPSBDVVJSRU5UX1VTRVIgU1FMIFNFQ1VSSVRZIERFRklORVIgVklFVyBgY29tbW9uYC5gdmAgQVMgU0VMRUNUIGBpZGAgQVMgYGlkYCBGUk9NIGBjb21tb25fMWAuYHVzZXJzYCIsImNvbW1pdFRzIjo0NzAwNDA4NzM2OTMwODU2OTksImJ1aWxkVHMiOjE3OTUyOTI0MzA4OTcsInRhYmxlU2NoZW1hIjp7InNjaGVtYSI6ImNvbW1vbiIsInRhYmxlIjoidiIsInRhYmxlSUQiOjE0MCwidmVyc2lvbiI6NDcwMDQwODczNjc5OTc4NTIzLCJjb2x1bW5zIjpbeyJuYW1lIjoiaWQiLCJkYXRhVHlwZSI6eyJteXNxbFR5cGUiOiJ1bnNwZWNpZmllZCIsImNoYXJzZXQiOiIiLCJjb2xsYXRlIjoiIn0sIm51bGxhYmxlIjp0cnVlLCJkZWZhdWx0IjpudWxsfV0sImluZGV4ZXMiOltdfX0="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430897,
+              "commitTs": 470040873693085699,
+              "preTableSchema": null,
+              "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+              "tableSchema": {
+                "com.pingcap.simple.avro.TableSchema": {
+                  "columns": [
+                    {
+                      "dataType": {
+                        "charset": "",
+                        "collate": "",
+                        "decimal": null,
+                        "elements": null,
+                        "length": 0,
+                        "mysqlType": "unspecified",
+                        "unsigned": null,
+                        "zerofill": null
+                      },
+                      "default": null,
+                      "name": "id",
+                      "nullable": true
+                    }
+                  ],
+                  "database": "common",
+                  "indexes": [],
+                  "table": "v",
+                  "tableID": 140,
+                  "version": 470040873679978523
+                }
+              },
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-avro",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": {
+        "id": 140,
+        "name": {
+          "O": "v",
+          "L": "v"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 1,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873679978523,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `id` AS `id` FROM `common_1`.`users`",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common",
+      "target_table": "v",
+      "value": "FgQEAg6SAkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25gLmB2YCBBUyBTRUxFQ1QgYGlkYCBBUyBgaWRgIEZST00gYGNvbW1vbl8xYC5gdXNlcnNghoCgpuXr9YUN4oik/L9oAgxjb21tb24CdpgCtoDgmeXr9YUNAgRpZBZ1bnNwZWNpZmllZAAAAAAAAAABAAAAAA=="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "payload": {
+          "databaseName": "common",
+          "ddl": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+          "schemaName": null,
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470040873693085699,
+            "connector": "TiCDC",
+            "db": "common",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "v",
+            "thread": 0,
+            "ts_ms": 1793063635609,
+            "version": "2.4.0.Final"
+          },
+          "tableChanges": [
+            {
+              "id": "\"common\".\"v\"",
+              "table": {
+                "columns": [
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": 12,
+                    "length": null,
+                    "name": "id",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 1,
+                    "scale": null,
+                    "typeExpression": "UNSPECIFIED",
+                    "typeName": "UNSPECIFIED"
+                  }
+                ],
+                "comment": null,
+                "defaultCharsetName": "utf8mb4",
+                "primaryKeyColumnNames": []
+              },
+              "type": "CREATE"
+            }
+          ],
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "ts_ms",
+              "optional": false,
+              "type": "int64"
+            },
+            {
+              "field": "databaseName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "schemaName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "ddl",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "tableChanges",
+              "items": {
+                "fields": [
+                  {
+                    "field": "type",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "id",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "table",
+                    "fields": [
+                      {
+                        "field": "defaultCharsetName",
+                        "optional": true,
+                        "type": "string"
+                      },
+                      {
+                        "field": "primaryKeyColumnNames",
+                        "items": {
+                          "optional": false,
+                          "type": "string"
+                        },
+                        "optional": true,
+                        "type": "array"
+                      },
+                      {
+                        "field": "columns",
+                        "items": {
+                          "fields": [
+                            {
+                              "field": "name",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "jdbcType",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "nativeType",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "typeName",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "typeExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "charsetName",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "length",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "scale",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "position",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "optional",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "autoIncremented",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "generated",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "comment",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "defaultValueExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "enumValues",
+                              "items": {
+                                "optional": false,
+                                "type": "string"
+                              },
+                              "optional": true,
+                              "type": "array"
+                            }
+                          ],
+                          "name": "io.debezium.connector.schema.Column",
+                          "optional": false,
+                          "type": "struct",
+                          "version": 1
+                        },
+                        "optional": false,
+                        "type": "array"
+                      },
+                      {
+                        "field": "comment",
+                        "optional": true,
+                        "type": "string"
+                      }
+                    ],
+                    "name": "io.debezium.connector.schema.Table",
+                    "optional": true,
+                    "type": "struct",
+                    "version": 1
+                  }
+                ],
+                "name": "io.debezium.connector.schema.Change",
+                "optional": false,
+                "type": "struct",
+                "version": 1
+              },
+              "optional": false,
+              "type": "array"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeValue",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "databaseName": "common"
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "databaseName",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeKey",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImRhdGFiYXNlTmFtZSI6ImNvbW1vbiJ9LCJzY2hlbWEiOnsidHlwZSI6InN0cnVjdCIsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU2NoZW1hQ2hhbmdlS2V5Iiwib3B0aW9uYWwiOmZhbHNlLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoiZGF0YWJhc2VOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn1dfX0=",
+      "kind": "create-info",
+      "omitted": false,
+      "projected": false,
+      "protocol": "debezium",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": {
+        "id": 140,
+        "name": {
+          "O": "v",
+          "L": "v"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 1,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873679978523,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `id` AS `id` FROM `common_1`.`users`",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common",
+      "target_table": "v",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTMwNjM2MzU2MDksInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6ImNvbW1vbiIsInRhYmxlIjoidiIsInNlcnZlcl9pZCI6MCwiZ3RpZCI6bnVsbCwiZmlsZSI6IiIsInBvcyI6MCwicm93IjowLCJ0aHJlYWQiOjAsInF1ZXJ5IjpudWxsLCJjb21taXRfdHMiOjQ3MDA0MDg3MzY5MzA4NTY5OSwiY2x1c3Rlcl9pZCI6ImNsdXN0ZXIuYWxwaGEifSwidHNfbXMiOjE3OTUyOTI0MzA4OTcsImRhdGFiYXNlTmFtZSI6ImNvbW1vbiIsInNjaGVtYU5hbWUiOm51bGwsImRkbCI6IkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25gLmB2YCBBUyBTRUxFQ1QgYGlkYCBBUyBgaWRgIEZST00gYGNvbW1vbl8xYC5gdXNlcnNgIiwidGFibGVDaGFuZ2VzIjpbeyJ0eXBlIjoiQ1JFQVRFIiwiaWQiOiJcImNvbW1vblwiLlwidlwiIiwidGFibGUiOnsiZGVmYXVsdENoYXJzZXROYW1lIjoidXRmOG1iNCIsInByaW1hcnlLZXlDb2x1bW5OYW1lcyI6W10sImNvbHVtbnMiOlt7Im5hbWUiOiJpZCIsImpkYmNUeXBlIjoxMiwibmF0aXZlVHlwZSI6bnVsbCwiY29tbWVudCI6bnVsbCwiZGVmYXVsdFZhbHVlRXhwcmVzc2lvbiI6bnVsbCwiZW51bVZhbHVlcyI6bnVsbCwidHlwZU5hbWUiOiJVTlNQRUNJRklFRCIsInR5cGVFeHByZXNzaW9uIjoiVU5TUEVDSUZJRUQiLCJjaGFyc2V0TmFtZSI6bnVsbCwibGVuZ3RoIjpudWxsLCJzY2FsZSI6bnVsbCwicG9zaXRpb24iOjEsIm9wdGlvbmFsIjp0cnVlLCJhdXRvSW5jcmVtZW50ZWQiOmZhbHNlLCJnZW5lcmF0ZWQiOmZhbHNlfV0sImNvbW1lbnQiOm51bGx9fV19LCJzY2hlbWEiOnsib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RydWN0IiwidmVyc2lvbiI6MSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5TY2hlbWFDaGFuZ2VWYWx1ZSIsImZpZWxkcyI6W3sidHlwZSI6InN0cnVjdCIsImZpZWxkcyI6W3sidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJ2ZXJzaW9uIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImNvbm5lY3RvciJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJuYW1lIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidHNfbXMifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImlvLmRlYmV6aXVtLmRhdGEuRW51bSIsInZlcnNpb24iOjEsInBhcmFtZXRlcnMiOnsiYWxsb3dlZCI6InRydWUsbGFzdCxmYWxzZSxpbmNyZW1lbnRhbCJ9LCJkZWZhdWx0IjoiZmFsc2UiLCJmaWVsZCI6InNuYXBzaG90In0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImRiIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoic2VxdWVuY2UifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ0YWJsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InNlcnZlcl9pZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6Imd0aWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiZmlsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InBvcyJ9LHsidHlwZSI6ImludDMyIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InJvdyJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGhyZWFkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoicXVlcnkifV0sIm9wdGlvbmFsIjpmYWxzZSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5Tb3VyY2UiLCJmaWVsZCI6InNvdXJjZSJ9LHsiZmllbGQiOiJ0c19tcyIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDY0In0seyJmaWVsZCI6ImRhdGFiYXNlTmFtZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InNjaGVtYU5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJkZGwiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0YWJsZUNoYW5nZXMiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7Im5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3Iuc2NoZW1hLkNoYW5nZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cnVjdCIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJ0eXBlIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImlkIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InRhYmxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5UYWJsZSIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJkZWZhdWx0Q2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJwcmltYXJ5S2V5Q29sdW1uTmFtZXMiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZX19LHsiZmllbGQiOiJjb2x1bW5zIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5Db2x1bW4iLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJ1Y3QiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoibmFtZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJqZGJjVHlwZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im5hdGl2ZVR5cGUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InR5cGVOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InR5cGVFeHByZXNzaW9uIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiY2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJsZW5ndGgiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InNjYWxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJwb3NpdGlvbiIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im9wdGlvbmFsIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJib29sZWFuIn0seyJmaWVsZCI6ImF1dG9JbmNyZW1lbnRlZCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYm9vbGVhbiJ9LHsiZmllbGQiOiJnZW5lcmF0ZWQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImJvb2xlYW4ifSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJlbnVtVmFsdWVzIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2V9fV19fSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn1dfV19fV19fQ=="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430897,
+        "commitTs": 470040873693085699,
+        "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-json",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common",
+      "target_table": "v",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgQUxHT1JJVEhNID0gVU5ERUZJTkVEIERFRklORVIgPSBDVVJSRU5UX1VTRVIgU1FMIFNFQ1VSSVRZIERFRklORVIgVklFVyBgY29tbW9uYC5gdmAgQVMgU0VMRUNUIGBpZGAgQVMgYGlkYCBGUk9NIGBjb21tb25fMWAuYHVzZXJzYCIsImNvbW1pdFRzIjo0NzAwNDA4NzM2OTMwODU2OTksImJ1aWxkVHMiOjE3OTUyOTI0MzA4OTd9"
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430898,
+              "commitTs": 470040873693085699,
+              "preTableSchema": null,
+              "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-avro",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common",
+      "target_table": "v",
+      "value": "FgQEAg6SAkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25gLmB2YCBBUyBTRUxFQ1QgYGlkYCBBUyBgaWRgIEZST00gYGNvbW1vbl8xYC5gdXNlcnNghoCgpuXr9YUN5Iik/L9oAAA="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "create-nil",
+      "omitted": true,
+      "projected": false,
+      "protocol": "debezium",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common",
+      "target_table": "v"
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 24,
+      "expected": {
+        "buildTs": 1795292430898,
+        "commitTs": 470040873693085699,
+        "sql": "DROP VIEW `common`.`v`",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-json",
+      "query": "DROP VIEW `common`.`v`",
+      "source_query": "DROP VIEW `common`.`v`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common",
+      "target_table": "v",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJEUk9QIFZJRVcgYGNvbW1vbmAuYHZgIiwiY29tbWl0VHMiOjQ3MDA0MDg3MzY5MzA4NTY5OSwiYnVpbGRUcyI6MTc5NTI5MjQzMDg5OH0="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 24,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430898,
+              "commitTs": 470040873693085699,
+              "preTableSchema": null,
+              "sql": "DROP VIEW `common`.`v`",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": false,
+      "protocol": "simple-avro",
+      "query": "DROP VIEW `common`.`v`",
+      "source_query": "DROP VIEW `common`.`v`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common",
+      "target_table": "v",
+      "value": "FgQEAg4sRFJPUCBWSUVXIGBjb21tb25gLmB2YIaAoKbl6/WFDeSIpPy/aAAA"
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 24,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "drop-nil",
+      "omitted": true,
+      "projected": false,
+      "protocol": "debezium",
+      "query": "DROP VIEW `common`.`v`",
+      "source_query": "DROP VIEW `common`.`v`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common",
+      "target_table": "v"
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430899,
+        "commitTs": 470040873693085699,
+        "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+        "tableSchema": {
+          "columns": [
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "mysqlType": "unspecified"
+              },
+              "default": null,
+              "name": "id",
+              "nullable": true
+            }
+          ],
+          "indexes": [],
+          "schema": "common_dst",
+          "table": "v_mirror",
+          "tableID": 140,
+          "version": 470040873679978523
+        },
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-json",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": {
+        "id": 140,
+        "name": {
+          "O": "v",
+          "L": "v"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 1,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873679978523,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `id` AS `id` FROM `common_1`.`users`",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_dst",
+      "target_table": "v_mirror",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgQUxHT1JJVEhNID0gVU5ERUZJTkVEIERFRklORVIgPSBDVVJSRU5UX1VTRVIgU1FMIFNFQ1VSSVRZIERFRklORVIgVklFVyBgY29tbW9uX2RzdGAuYHZfbWlycm9yYCBBUyBTRUxFQ1QgYGlkYCBBUyBgaWRgIEZST00gYGNvbW1vbl8xX2RzdGAuYHVzZXJzX21pcnJvcmAiLCJjb21taXRUcyI6NDcwMDQwODczNjkzMDg1Njk5LCJidWlsZFRzIjoxNzk1MjkyNDMwODk5LCJ0YWJsZVNjaGVtYSI6eyJzY2hlbWEiOiJjb21tb25fZHN0IiwidGFibGUiOiJ2X21pcnJvciIsInRhYmxlSUQiOjE0MCwidmVyc2lvbiI6NDcwMDQwODczNjc5OTc4NTIzLCJjb2x1bW5zIjpbeyJuYW1lIjoiaWQiLCJkYXRhVHlwZSI6eyJteXNxbFR5cGUiOiJ1bnNwZWNpZmllZCIsImNoYXJzZXQiOiIiLCJjb2xsYXRlIjoiIn0sIm51bGxhYmxlIjp0cnVlLCJkZWZhdWx0IjpudWxsfV0sImluZGV4ZXMiOltdfX0="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430899,
+              "commitTs": 470040873693085699,
+              "preTableSchema": null,
+              "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+              "tableSchema": {
+                "com.pingcap.simple.avro.TableSchema": {
+                  "columns": [
+                    {
+                      "dataType": {
+                        "charset": "",
+                        "collate": "",
+                        "decimal": null,
+                        "elements": null,
+                        "length": 0,
+                        "mysqlType": "unspecified",
+                        "unsigned": null,
+                        "zerofill": null
+                      },
+                      "default": null,
+                      "name": "id",
+                      "nullable": true
+                    }
+                  ],
+                  "database": "common_dst",
+                  "indexes": [],
+                  "table": "v_mirror",
+                  "tableID": 140,
+                  "version": 470040873679978523
+                }
+              },
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-info",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-avro",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": {
+        "id": 140,
+        "name": {
+          "O": "v",
+          "L": "v"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 1,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873679978523,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `id` AS `id` FROM `common_1`.`users`",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_dst",
+      "target_table": "v_mirror",
+      "value": "FgQEAg6+AkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25fZHN0YC5gdl9taXJyb3JgIEFTIFNFTEVDVCBgaWRgIEFTIGBpZGAgRlJPTSBgY29tbW9uXzFfZHN0YC5gdXNlcnNfbWlycm9yYIaAoKbl6/WFDeaIpPy/aAIUY29tbW9uX2RzdBB2X21pcnJvcpgCtoDgmeXr9YUNAgRpZBZ1bnNwZWNpZmllZAAAAAAAAAABAAAAAA=="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "payload": {
+          "databaseName": "common_dst",
+          "ddl": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+          "schemaName": null,
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470040873693085699,
+            "connector": "TiCDC",
+            "db": "common_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "v_mirror",
+            "thread": 0,
+            "ts_ms": 1793063635609,
+            "version": "2.4.0.Final"
+          },
+          "tableChanges": [
+            {
+              "id": "\"common_dst\".\"v_mirror\"",
+              "table": {
+                "columns": [
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": 12,
+                    "length": null,
+                    "name": "id",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 1,
+                    "scale": null,
+                    "typeExpression": "UNSPECIFIED",
+                    "typeName": "UNSPECIFIED"
+                  }
+                ],
+                "comment": null,
+                "defaultCharsetName": "utf8mb4",
+                "primaryKeyColumnNames": []
+              },
+              "type": "CREATE"
+            }
+          ],
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "ts_ms",
+              "optional": false,
+              "type": "int64"
+            },
+            {
+              "field": "databaseName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "schemaName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "ddl",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "tableChanges",
+              "items": {
+                "fields": [
+                  {
+                    "field": "type",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "id",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "table",
+                    "fields": [
+                      {
+                        "field": "defaultCharsetName",
+                        "optional": true,
+                        "type": "string"
+                      },
+                      {
+                        "field": "primaryKeyColumnNames",
+                        "items": {
+                          "optional": false,
+                          "type": "string"
+                        },
+                        "optional": true,
+                        "type": "array"
+                      },
+                      {
+                        "field": "columns",
+                        "items": {
+                          "fields": [
+                            {
+                              "field": "name",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "jdbcType",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "nativeType",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "typeName",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "typeExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "charsetName",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "length",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "scale",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "position",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "optional",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "autoIncremented",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "generated",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "comment",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "defaultValueExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "enumValues",
+                              "items": {
+                                "optional": false,
+                                "type": "string"
+                              },
+                              "optional": true,
+                              "type": "array"
+                            }
+                          ],
+                          "name": "io.debezium.connector.schema.Column",
+                          "optional": false,
+                          "type": "struct",
+                          "version": 1
+                        },
+                        "optional": false,
+                        "type": "array"
+                      },
+                      {
+                        "field": "comment",
+                        "optional": true,
+                        "type": "string"
+                      }
+                    ],
+                    "name": "io.debezium.connector.schema.Table",
+                    "optional": true,
+                    "type": "struct",
+                    "version": 1
+                  }
+                ],
+                "name": "io.debezium.connector.schema.Change",
+                "optional": false,
+                "type": "struct",
+                "version": 1
+              },
+              "optional": false,
+              "type": "array"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeValue",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "databaseName": "common_dst"
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "databaseName",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeKey",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImRhdGFiYXNlTmFtZSI6ImNvbW1vbl9kc3QifSwic2NoZW1hIjp7InR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLm15c3FsLlNjaGVtYUNoYW5nZUtleSIsIm9wdGlvbmFsIjpmYWxzZSwidmVyc2lvbiI6MSwiZmllbGRzIjpbeyJmaWVsZCI6ImRhdGFiYXNlTmFtZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9XX19",
+      "kind": "create-info",
+      "omitted": false,
+      "projected": true,
+      "protocol": "debezium",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": {
+        "id": 140,
+        "name": {
+          "O": "v",
+          "L": "v"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_general_ci",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 0,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 1,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470040873679978523,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": {
+          "view_algorithm": 0,
+          "view_definer": {
+            "Username": "root",
+            "Hostname": "127.0.0.1",
+            "CurrentUser": false,
+            "AuthUsername": "root",
+            "AuthHostname": "%",
+            "AuthPlugin": "mysql_native_password"
+          },
+          "view_security": 0,
+          "view_select": "SELECT `id` AS `id` FROM `common_1`.`users`",
+          "view_checkoption": 1,
+          "view_cols": null
+        },
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "target_schema": "common_dst",
+      "target_table": "v_mirror",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTMwNjM2MzU2MDksInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6ImNvbW1vbl9kc3QiLCJ0YWJsZSI6InZfbWlycm9yIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMDQwODczNjkzMDg1Njk5LCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI5MjQzMDg5OSwiZGF0YWJhc2VOYW1lIjoiY29tbW9uX2RzdCIsInNjaGVtYU5hbWUiOm51bGwsImRkbCI6IkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25fZHN0YC5gdl9taXJyb3JgIEFTIFNFTEVDVCBgaWRgIEFTIGBpZGAgRlJPTSBgY29tbW9uXzFfZHN0YC5gdXNlcnNfbWlycm9yYCIsInRhYmxlQ2hhbmdlcyI6W3sidHlwZSI6IkNSRUFURSIsImlkIjoiXCJjb21tb25fZHN0XCIuXCJ2X21pcnJvclwiIiwidGFibGUiOnsiZGVmYXVsdENoYXJzZXROYW1lIjoidXRmOG1iNCIsInByaW1hcnlLZXlDb2x1bW5OYW1lcyI6W10sImNvbHVtbnMiOlt7Im5hbWUiOiJpZCIsImpkYmNUeXBlIjoxMiwibmF0aXZlVHlwZSI6bnVsbCwiY29tbWVudCI6bnVsbCwiZGVmYXVsdFZhbHVlRXhwcmVzc2lvbiI6bnVsbCwiZW51bVZhbHVlcyI6bnVsbCwidHlwZU5hbWUiOiJVTlNQRUNJRklFRCIsInR5cGVFeHByZXNzaW9uIjoiVU5TUEVDSUZJRUQiLCJjaGFyc2V0TmFtZSI6bnVsbCwibGVuZ3RoIjpudWxsLCJzY2FsZSI6bnVsbCwicG9zaXRpb24iOjEsIm9wdGlvbmFsIjp0cnVlLCJhdXRvSW5jcmVtZW50ZWQiOmZhbHNlLCJnZW5lcmF0ZWQiOmZhbHNlfV0sImNvbW1lbnQiOm51bGx9fV19LCJzY2hlbWEiOnsib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RydWN0IiwidmVyc2lvbiI6MSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5TY2hlbWFDaGFuZ2VWYWx1ZSIsImZpZWxkcyI6W3sidHlwZSI6InN0cnVjdCIsImZpZWxkcyI6W3sidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJ2ZXJzaW9uIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImNvbm5lY3RvciJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJuYW1lIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidHNfbXMifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImlvLmRlYmV6aXVtLmRhdGEuRW51bSIsInZlcnNpb24iOjEsInBhcmFtZXRlcnMiOnsiYWxsb3dlZCI6InRydWUsbGFzdCxmYWxzZSxpbmNyZW1lbnRhbCJ9LCJkZWZhdWx0IjoiZmFsc2UiLCJmaWVsZCI6InNuYXBzaG90In0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImRiIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoic2VxdWVuY2UifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ0YWJsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InNlcnZlcl9pZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6Imd0aWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiZmlsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InBvcyJ9LHsidHlwZSI6ImludDMyIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InJvdyJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGhyZWFkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoicXVlcnkifV0sIm9wdGlvbmFsIjpmYWxzZSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5Tb3VyY2UiLCJmaWVsZCI6InNvdXJjZSJ9LHsiZmllbGQiOiJ0c19tcyIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDY0In0seyJmaWVsZCI6ImRhdGFiYXNlTmFtZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InNjaGVtYU5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJkZGwiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0YWJsZUNoYW5nZXMiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7Im5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3Iuc2NoZW1hLkNoYW5nZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cnVjdCIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJ0eXBlIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImlkIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InRhYmxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5UYWJsZSIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJkZWZhdWx0Q2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJwcmltYXJ5S2V5Q29sdW1uTmFtZXMiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZX19LHsiZmllbGQiOiJjb2x1bW5zIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5Db2x1bW4iLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJ1Y3QiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoibmFtZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJqZGJjVHlwZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im5hdGl2ZVR5cGUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InR5cGVOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InR5cGVFeHByZXNzaW9uIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiY2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJsZW5ndGgiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InNjYWxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJwb3NpdGlvbiIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im9wdGlvbmFsIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJib29sZWFuIn0seyJmaWVsZCI6ImF1dG9JbmNyZW1lbnRlZCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYm9vbGVhbiJ9LHsiZmllbGQiOiJnZW5lcmF0ZWQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImJvb2xlYW4ifSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJlbnVtVmFsdWVzIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2V9fV19fSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn1dfV19fV19fQ=="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "buildTs": 1795292430899,
+        "commitTs": 470040873693085699,
+        "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-json",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common_dst",
+      "target_table": "v_mirror",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJDUkVBVEUgQUxHT1JJVEhNID0gVU5ERUZJTkVEIERFRklORVIgPSBDVVJSRU5UX1VTRVIgU1FMIFNFQ1VSSVRZIERFRklORVIgVklFVyBgY29tbW9uX2RzdGAuYHZfbWlycm9yYCBBUyBTRUxFQ1QgYGlkYCBBUyBgaWRgIEZST00gYGNvbW1vbl8xX2RzdGAuYHVzZXJzX21pcnJvcmAiLCJjb21taXRUcyI6NDcwMDQwODczNjkzMDg1Njk5LCJidWlsZFRzIjoxNzk1MjkyNDMwODk5fQ=="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430900,
+              "commitTs": 470040873693085699,
+              "preTableSchema": null,
+              "sql": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "create-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-avro",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common_dst",
+      "target_table": "v_mirror",
+      "value": "FgQEAg6+AkNSRUFURSBBTEdPUklUSE0gPSBVTkRFRklORUQgREVGSU5FUiA9IENVUlJFTlRfVVNFUiBTUUwgU0VDVVJJVFkgREVGSU5FUiBWSUVXIGBjb21tb25fZHN0YC5gdl9taXJyb3JgIEFTIFNFTEVDVCBgaWRgIEFTIGBpZGAgRlJPTSBgY29tbW9uXzFfZHN0YC5gdXNlcnNfbWlycm9yYIaAoKbl6/WFDeiIpPy/aAAA"
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 21,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "create-nil",
+      "omitted": true,
+      "projected": true,
+      "protocol": "debezium",
+      "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common_dst`.`v_mirror` AS SELECT `id` AS `id` FROM `common_1_dst`.`users_mirror`",
+      "source_query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `common`.`v` AS SELECT `id` AS `id` FROM `common_1`.`users`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common_dst",
+      "target_table": "v_mirror"
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 24,
+      "expected": {
+        "buildTs": 1795292430900,
+        "commitTs": 470040873693085699,
+        "sql": "DROP VIEW `common_dst`.`v_mirror`",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-json",
+      "query": "DROP VIEW `common_dst`.`v_mirror`",
+      "source_query": "DROP VIEW `common`.`v`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common_dst",
+      "target_table": "v_mirror",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJEUk9QIFZJRVcgYGNvbW1vbl9kc3RgLmB2X21pcnJvcmAiLCJjb21taXRUcyI6NDcwMDQwODczNjkzMDg1Njk5LCJidWlsZFRzIjoxNzk1MjkyNDMwOTAwfQ=="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 24,
+      "expected": {
+        "com.pingcap.simple.avro.Message": {
+          "payload": {
+            "com.pingcap.simple.avro.DDL": {
+              "buildTs": 1795292430901,
+              "commitTs": 470040873693085699,
+              "preTableSchema": null,
+              "sql": "DROP VIEW `common_dst`.`v_mirror`",
+              "tableSchema": null,
+              "type": "QUERY",
+              "version": 1
+            }
+          },
+          "type": "DDL"
+        }
+      },
+      "key": null,
+      "kind": "drop-nil",
+      "omitted": false,
+      "projected": true,
+      "protocol": "simple-avro",
+      "query": "DROP VIEW `common_dst`.`v_mirror`",
+      "source_query": "DROP VIEW `common`.`v`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common_dst",
+      "target_table": "v_mirror",
+      "value": "FgQEAg5CRFJPUCBWSUVXIGBjb21tb25fZHN0YC5gdl9taXJyb3JghoCgpuXr9YUN6oik/L9oAAA="
+    },
+    {
+      "commit_ts": 470040873693085699,
+      "ddl_type": 24,
+      "encode_panic": "runtime error: invalid memory address or nil pointer dereference",
+      "kind": "drop-nil",
+      "omitted": true,
+      "projected": true,
+      "protocol": "debezium",
+      "query": "DROP VIEW `common_dst`.`v_mirror`",
+      "source_query": "DROP VIEW `common`.`v`",
+      "source_schema": "common",
+      "source_table": "v",
+      "table_info": null,
+      "target_schema": "common_dst",
+      "target_table": "v_mirror"
+    }
+  ],
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790"
+}

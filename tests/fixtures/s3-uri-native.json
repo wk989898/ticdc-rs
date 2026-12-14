@@ -1,0 +1,486 @@
+[
+  {
+    "uri": "s3://bucket/prefix",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket//prefix///",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/p%2Fplus+space%20/",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "p/plus+space ",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?endpoint=http://127.0.0.1:9000/",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "http://127.0.0.1:9000",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?endpoint=https://example.test/base///",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "https://example.test/base//",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?REGION=eu-west-1&FORCE_PATH_STYLE=False",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": false,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "eu-west-1",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?region=first&region=second",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "first",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?force-path-style=not-bool",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?force-path-style=0",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": false,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?provider=alibaba",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": false,
+      "prefix": "prefix",
+      "provider": "alibaba",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?provider=netease",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": false,
+      "prefix": "prefix",
+      "provider": "netease",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?provider=minio",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "minio",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?use_accelerate_endpoint=True",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": false,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?unknown=ignored&allow-http=false",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?access-key=id&secret-access-key=sec+ret&session-token=tok%2Ben",
+    "value": {
+      "access_key": "id",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "sec+ret",
+      "session_token": "tok+en",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://user:ignored@bucket/prefix#ignored",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?storage-class=STANDARD_IA&sse=aws:kms&sse-kms-key-id=key&acl=private&role-arn=arn&external-id=id",
+    "value": {
+      "access_key": "",
+      "acl": "private",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "id",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "arn",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "aws:kms",
+      "sse_kms_key_id": "key",
+      "storage_class": "STANDARD_IA"
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?object-lock-enabled=true",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "error": "scheme not found in endpoint",
+    "uri": "s3://bucket/prefix?endpoint=missing-scheme"
+  },
+  {
+    "error": "secret_access_key not found: [BR:ExternalStorage:ErrStorageInvalidConfig]invalid external storage config",
+    "uri": "s3://bucket/prefix?access-key=id"
+  },
+  {
+    "error": "access_key not found: [BR:ExternalStorage:ErrStorageInvalidConfig]invalid external storage config",
+    "uri": "s3://bucket/prefix?secret-access-key=x"
+  },
+  {
+    "error": "please specify the bucket for s3 in s3:///prefix: [BR:ExternalStorage:ErrStorageInvalidConfig]invalid external storage config",
+    "uri": "s3:///prefix"
+  },
+  {
+    "error": "host not found in endpoint",
+    "uri": "s3://bucket/prefix?endpoint=http://"
+  },
+  {
+    "error": "parse \"s3://bucket/%zz\": invalid URL escape \"%zz\"",
+    "uri": "s3://bucket/%zz"
+  },
+  {
+    "uri": "s3://bucket/prefix?bad=%zz&region=us-east-1",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "us-east-1",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?region=a;bad=b&provider=minio",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "minio",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?unknown=%FF&region=us-east-1",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "us-east-1",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  },
+  {
+    "uri": "s3://bucket/prefix?force-path-style=%FF",
+    "value": {
+      "access_key": "",
+      "acl": "",
+      "bucket": "bucket",
+      "endpoint": "",
+      "external_id": "",
+      "path_style": true,
+      "prefix": "prefix",
+      "provider": "",
+      "region": "",
+      "role_arn": "",
+      "secret_access_key": "",
+      "session_token": "",
+      "sse": "",
+      "sse_kms_key_id": "",
+      "storage_class": ""
+    }
+  }
+]

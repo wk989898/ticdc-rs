@@ -1,0 +1,480 @@
+{
+  "cases": [
+    {
+      "config_ok": true,
+      "name": "mysql-none",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "mysql-cert-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fclient.pem\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "mysql-key-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key=$CERTS%2Fclient-key.pem"
+    },
+    {
+      "config_ok": true,
+      "name": "mysql-both-no-ca",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fmissing.pem\u0026ssl-key=$CERTS%2Fmissing-key.pem"
+    },
+    {
+      "config_ok": true,
+      "name": "mysql+ssl-none",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "mysql+ssl-cert-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fclient.pem\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "mysql+ssl-key-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key=$CERTS%2Fclient-key.pem"
+    },
+    {
+      "config_ok": true,
+      "name": "mysql+ssl-both-no-ca",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "mysql+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fmissing.pem\u0026ssl-key=$CERTS%2Fmissing-key.pem"
+    },
+    {
+      "config_ok": true,
+      "name": "tidb-none",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "tidb-cert-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fclient.pem\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "tidb-key-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key=$CERTS%2Fclient-key.pem"
+    },
+    {
+      "config_ok": true,
+      "name": "tidb-both-no-ca",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fmissing.pem\u0026ssl-key=$CERTS%2Fmissing-key.pem"
+    },
+    {
+      "config_ok": true,
+      "name": "tidb+ssl-none",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "tidb+ssl-cert-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fclient.pem\u0026ssl-key="
+    },
+    {
+      "config_ok": true,
+      "name": "tidb+ssl-key-only",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key=$CERTS%2Fclient-key.pem"
+    },
+    {
+      "config_ok": true,
+      "name": "tidb+ssl-both-no-ca",
+      "replica_config": {},
+      "tls_enabled": false,
+      "uri": "tidb+ssl://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fmissing.pem\u0026ssl-key=$CERTS%2Fmissing-key.pem"
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "present": false
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "ca-only",
+      "replica_config": {},
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "present": false
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "ca-cert-only",
+      "replica_config": {},
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=$CERTS%2Fmissing.pem\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "present": false
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "ca-key-only",
+      "replica_config": {},
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=\u0026ssl-key=$CERTS%2Fmissing-key.pem"
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "leaf_sha256": "62152aa2a23fa2ad447a56390faaf95fdac45d3aff00edb77d6c73c4ff7deb2d",
+        "ok": true,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "good-pair",
+      "replica_config": {},
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=$CERTS%2Fclient.pem\u0026ssl-key=$CERTS%2Fclient-key.pem"
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "ok": false,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "missing-pair",
+      "replica_config": {},
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=$CERTS%2Fmissing.pem\u0026ssl-key=$CERTS%2Fmissing-key.pem"
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "ok": false,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "mismatched-pair",
+      "replica_config": {},
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=$CERTS%2Fclient.pem\u0026ssl-key=$CERTS%2Fserver-key.pem"
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "ok": false,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "malformed-pair",
+      "replica_config": {},
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=$CERTS%2Finvalid.pem\u0026ssl-key=$CERTS%2Finvalid.pem"
+    },
+    {
+      "config_ok": false,
+      "name": "bad-ca",
+      "replica_config": {},
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Finvalid.pem\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "config_ok": false,
+      "name": "missing-ca",
+      "replica_config": {},
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Fmissing.pem\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "present": false
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "replica-ca",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/root.pem",
+            "ssl_cert": "",
+            "ssl_key": ""
+          }
+        }
+      },
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "present": false
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "replica-unknown-ca",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/unknown.pem",
+            "ssl_cert": "",
+            "ssl_key": ""
+          }
+        }
+      },
+      "root_subject_sha256": [
+        "43bc8bce26332caecd127f406dff3232c4ad4327b2dd32ac9bd46a056c9b21fc"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "leaf_sha256": "62152aa2a23fa2ad447a56390faaf95fdac45d3aff00edb77d6c73c4ff7deb2d",
+        "ok": true,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "replica-pair",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/root.pem",
+            "ssl_cert": "$CERTS/client.pem",
+            "ssl_key": "$CERTS/client-key.pem"
+          }
+        }
+      },
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "leaf_sha256": "62152aa2a23fa2ad447a56390faaf95fdac45d3aff00edb77d6c73c4ff7deb2d",
+        "ok": true,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "uri-ca-overrides-replica",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/unknown.pem",
+            "ssl_cert": "$CERTS/client.pem",
+            "ssl_key": "$CERTS/client-key.pem"
+          }
+        }
+      },
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Froot.pem\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "leaf_sha256": "62152aa2a23fa2ad447a56390faaf95fdac45d3aff00edb77d6c73c4ff7deb2d",
+        "ok": true,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "uri-unknown-ca-overrides-replica",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/root.pem",
+            "ssl_cert": "$CERTS/client.pem",
+            "ssl_key": "$CERTS/client-key.pem"
+          }
+        }
+      },
+      "root_subject_sha256": [
+        "43bc8bce26332caecd127f406dff3232c4ad4327b2dd32ac9bd46a056c9b21fc"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Funknown.pem\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "leaf_sha256": "62152aa2a23fa2ad447a56390faaf95fdac45d3aff00edb77d6c73c4ff7deb2d",
+        "ok": true,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "uri-pair-overrides-replica",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/root.pem",
+            "ssl_cert": "$CERTS/missing.pem",
+            "ssl_key": "$CERTS/missing-key.pem"
+          }
+        }
+      },
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=$CERTS%2Fclient.pem\u0026ssl-key=$CERTS%2Fclient-key.pem"
+    },
+    {
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "client_callback": {
+        "leaf_sha256": "62152aa2a23fa2ad447a56390faaf95fdac45d3aff00edb77d6c73c4ff7deb2d",
+        "ok": true,
+        "present": true
+      },
+      "config_ok": true,
+      "min_version": 771,
+      "name": "uri-empty-keeps-replica",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/root.pem",
+            "ssl_cert": "$CERTS/client.pem",
+            "ssl_key": "$CERTS/client-key.pem"
+          }
+        }
+      },
+      "root_subject_sha256": [
+        "ca46d249d45428c9ac835b9c4bbb18af85804275019dcfcec3076253379f5579"
+      ],
+      "skip_verify": false,
+      "tls_enabled": true,
+      "uri": "mysql://root@localhost:3306/?ssl-ca=\u0026ssl-cert=\u0026ssl-key="
+    },
+    {
+      "config_ok": false,
+      "name": "uri-ca-invalid",
+      "replica_config": {
+        "sink": {
+          "mysql_config": {
+            "ssl_ca": "$CERTS/root.pem",
+            "ssl_cert": "$CERTS/client.pem",
+            "ssl_key": "$CERTS/client-key.pem"
+          }
+        }
+      },
+      "uri": "mysql://root@localhost:3306/?ssl-ca=$CERTS%2Finvalid.pem\u0026ssl-cert=\u0026ssl-key="
+    }
+  ],
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790"
+}

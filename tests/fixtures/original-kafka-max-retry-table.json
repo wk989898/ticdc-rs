@@ -1,0 +1,56 @@
+{
+  "assertion_sites": [
+    {
+      "helper": "NoError",
+      "line": 199,
+      "offset": 5533
+    },
+    {
+      "helper": "NoError",
+      "line": 205,
+      "offset": 5714
+    },
+    {
+      "helper": "NoError",
+      "line": 208,
+      "offset": 5804
+    },
+    {
+      "helper": "Equal",
+      "line": 209,
+      "offset": 5831
+    }
+  ],
+  "completed": true,
+  "default_max_retry": 5,
+  "expected_dynamic_assertions": 16,
+  "fixture_only": true,
+  "full_goal_complete": false,
+  "go_root": "pkg/sink/kafka/sarama_config_test.go::TestNewSaramaConfigMaxRetryFromSinkURI",
+  "original_assertion_sites": 4,
+  "original_case_credit": 0,
+  "original_file_sha256": "3e808274e47c6ff3068383e92db3f31e74c6c1c17928b2366e3d612ff353ba76",
+  "original_root_sha256": "85ed4e43ef14156c9b8f40b6bab9dd65ee39ce311ebc8ae27e580d9ec6938f43",
+  "rows": [
+    {
+      "expected": 5,
+      "name": "default max retry",
+      "sinkURI": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0\u0026kafka-client-id=unit-test"
+    },
+    {
+      "expected": 7,
+      "name": "set max retry",
+      "sinkURI": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0\u0026kafka-client-id=unit-test\u0026max-retry=7"
+    },
+    {
+      "expected": 0,
+      "name": "zero max retry",
+      "sinkURI": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0\u0026kafka-client-id=unit-test\u0026max-retry=0"
+    },
+    {
+      "expected": 5,
+      "name": "negative max retry",
+      "sinkURI": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0\u0026kafka-client-id=unit-test\u0026max-retry=-1"
+    }
+  ]
+}

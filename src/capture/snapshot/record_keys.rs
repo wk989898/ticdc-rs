@@ -1,0 +1,294 @@
+//! Physical MVCC records keep their source keys throughout a full MQ snapshot.
+use super::*;
+use crate::mq::SnapshotRecord;
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+#[derive(Default, Serialize, Deserialize)]
+pub(super) struct Cursor {
+    partition: usize,
+    #[serde(default)]
+    key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    record_next: Option<String>,
+}
+
+impl Cursor {
+    fn decode(text: Option<&str>) -> Result<Self> {
+        let Some(text) = text else {
+            return Ok(Self::default());
+        };
+        if text.trim_start().starts_with('{') {
+            Ok(serde_json::from_str(text)?)
+        } else {
+            // A SQL-target snapshot may have a scalar/tuple cursor before a
+            // sink update. Keep that SQL boundary while scanning raw records.
+            Ok(Self {
+                key: Some(text.into()),
+                ..Default::default()
+            })
+        }
+    }
+
+    pub(super) fn is_record_cursor(text: Option<&str>) -> Result<bool> {
+        Ok(Self::decode(text)?.record_next.is_some())
+    }
+
+    fn start(&self, prefix: &[u8], end: &[u8]) -> Result<Vec<u8>> {
+        let start = self
+            .record_next
+            .as_deref()
+            .map(decode_hex)
+            .transpose()?
+            .unwrap_or_else(|| prefix.to_vec());
+        ensure!(
+            start.as_slice() >= prefix && start.as_slice() <= end,
+            "snapshot record cursor is outside its physical table"
+        );
+        Ok(start)
+    }
+}
+
+fn decode_hex(text: &str) -> Result<Vec<u8>> {
+    ensure!(text.len() % 2 == 0, "invalid snapshot record cursor");
+    text.as_bytes()
+        .chunks_exact(2)
+        .map(|pair| Ok(u8::from_str_radix(std::str::from_utf8(pair)?, 16)?))
+        .collect()
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut result = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        write!(result, "{byte:02x}").unwrap();
+    }
+    result
+}
+
+fn range(id: i64) -> (Vec<u8>, Vec<u8>) {
+    let mut prefix = vec![b't'];
+    prefix.extend_from_slice(&((id as u64) ^ (1 << 63)).to_be_bytes());
+    prefix.extend_from_slice(b"_r");
+    let mut end = prefix.clone();
+    *end.last_mut().unwrap() += 1;
+    (prefix, end)
+}
+
+fn source(table: &Table, key: &[u8], raw: &[u8], partition: &str) -> Result<String> {
+    let predicate = if !table.common && !table.integer {
+        let handle = key.get(11..).context("short snapshot record key")?;
+        ensure!(handle.len() == 8, "invalid snapshot row handle");
+        let handle = (u64::from_be_bytes(handle.try_into()?) ^ (1 << 63)) as i64;
+        format!("_tidb_rowid={handle}")
+    } else {
+        table.predicate(&table.key_values(key, raw)?)?
+    };
+    Ok(format!("{}{partition} WHERE {predicate}", table.qualified))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn run(
+    pd: &mut Pd,
+    control: &mut crate::worker::Control,
+    down: &mut MySqlConnection,
+    table: &Table,
+    feed: &str,
+    ts: u64,
+    mut previous: Option<String>,
+    mut copied: u64,
+    batch_size: usize,
+) -> Result<()> {
+    let mq = control
+        .mq
+        .as_ref()
+        .context("physical snapshots require an MQ sink")?
+        .clone();
+    let mut cursor = Cursor::decode(previous.as_deref())?;
+    ensure!(batch_size > 0, "snapshot batch size must be positive");
+    if let Some(last) = &cursor.key {
+        table.cursor(last)?;
+    }
+    let schema: serde_json::Value = serde_json::from_str(&table.fingerprint)?;
+    let partitions = schema["partition"]["definitions"]
+        .as_array()
+        .map(|definitions| {
+            definitions
+                .iter()
+                .map(|part| {
+                    Ok((
+                        part["name"]["O"]
+                            .as_str()
+                            .context("missing snapshot partition name")?
+                            .to_owned(),
+                        part["id"]
+                            .as_i64()
+                            .context("missing snapshot partition ID")?,
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+    ensure!(
+        cursor.partition < partitions.len().max(1),
+        "snapshot partition cursor out of bounds"
+    );
+    let mut snapshot = crate::metadata::Snapshot::open(pd.clone(), ts).await?;
+    let mut up = control.connect_upstream().await?;
+    crate::configure_session(&mut up).await?;
+    sqlx::query("SET SESSION tidb_snapshot=?")
+        .bind(ts.to_string())
+        .execute(&mut up)
+        .await?;
+    loop {
+        if control.stopped() {
+            return Ok(());
+        }
+        pd.protect(feed, ts).await?;
+        let physical = partitions.get(cursor.partition).map_or(table.id, |p| p.1);
+        let partition = partitions
+            .get(cursor.partition)
+            .map(|p| format!(" PARTITION({})", quote(&p.0)))
+            .unwrap_or_default();
+        let (prefix, end) = range(physical);
+        let mut next = cursor.start(&prefix, &end)?;
+        let mut records = Vec::new();
+        let mut bytes = 0usize;
+        let mut scanned = 0usize;
+        let mut batch_full = false;
+        while next < end && scanned < batch_size {
+            let response = tokio::select! {
+                _ = control.cancelled() => return Ok(()),
+                response = tokio::time::timeout(Duration::from_secs(65), snapshot.record_page(&next,&end)) => response.context("physical snapshot page timed out")??,
+            };
+            let (pairs, limit) = response;
+            if pairs.is_empty() {
+                ensure!(
+                    limit > next && limit <= end,
+                    "snapshot record page made no progress"
+                );
+                next = limit;
+                continue;
+            }
+            for pair in pairs {
+                ensure!(
+                    pair.key.starts_with(&prefix),
+                    "snapshot returned a foreign physical table"
+                );
+                let cost = pair
+                    .key
+                    .len()
+                    .saturating_mul(2)
+                    .saturating_add(pair.value.len().saturating_mul(8));
+                if scanned > 0 && bytes.saturating_add(cost) > control.sorter.batch_bytes() {
+                    batch_full = true;
+                    break;
+                }
+                bytes = bytes.saturating_add(cost);
+                scanned += 1;
+                let from = source(table, &pair.key, &pair.value, &partition)?;
+                let beyond_legacy = if let Some(last) = &cursor.key {
+                    let tuple = table.key_tuple(&table.cursor(last)?)?;
+                    sqlx::query_scalar::<_, u64>(&format!(
+                        "SELECT CAST(EXISTS(SELECT 1 FROM {from} AND ({})>({tuple})) AS UNSIGNED)",
+                        table.key_names()
+                    ))
+                    .fetch_one(&mut up)
+                    .await?
+                        != 0
+                } else {
+                    true
+                };
+                if beyond_legacy && !control.event_filter.snapshot(&mut up, table, &from).await? {
+                    records.push(SnapshotRecord {
+                        values: table.wire_values(&pair.key, &pair.value)?,
+                        row_key: pair.key.clone(),
+                    });
+                }
+                next = pair.key;
+                next.push(0);
+                if scanned == batch_size || bytes >= control.sorter.batch_bytes() {
+                    break;
+                }
+            }
+            if batch_full || scanned == batch_size || bytes >= control.sorter.batch_bytes() {
+                break;
+            }
+        }
+        control.stats.batch(scanned, bytes);
+        let partition_done = next >= end;
+        let done = partition_done && cursor.partition + 1 >= partitions.len().max(1);
+        if partition_done && !done {
+            cursor.partition += 1;
+            cursor.key = None;
+            let physical = partitions[cursor.partition].1;
+            cursor.record_next = Some(encode_hex(&range(physical).0));
+        } else {
+            cursor.record_next = Some(encode_hex(&next));
+        }
+        let encoded = serde_json::to_string(&cursor)?;
+        let mut tx = down.begin().await?;
+        let actual: u64 =
+            sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE")
+                .bind(feed)
+                .fetch_one(&mut *tx)
+                .await?;
+        ensure!(
+            actual == ts,
+            "another process advanced the feed during snapshot"
+        );
+        let state = sqlx::query("SELECT last_key,CAST(done AS UNSIGNED) AS done FROM tidb_cdc.snapshots WHERE feed=? FOR UPDATE").bind(feed).fetch_one(&mut *tx).await?;
+        ensure!(
+            state.try_get::<Option<String>, _>("last_key")? == previous
+                && state.try_get::<u64, _>("done")? == 0,
+            "another process advanced the snapshot cursor"
+        );
+        if previous.is_none() {
+            ensure!(ts > 2, "invalid snapshot TSO");
+            mq.ddl(
+                &[(table.db.clone(), table.name.clone())],
+                0,
+                ts - 2,
+                1,
+                &format!("CREATE DATABASE IF NOT EXISTS {}", quote(&table.db)),
+                &[table],
+            )
+            .await?;
+            mq.ddl(
+                &[(table.db.clone(), table.name.clone())],
+                0,
+                ts - 1,
+                3,
+                &table.create_sql(0)?,
+                &[table],
+            )
+            .await?;
+        }
+        let partition = partitions
+            .get(if partition_done && !done {
+                cursor.partition - 1
+            } else {
+                cursor.partition
+            })
+            .map(|p| p.1);
+        mq.snapshot_records(table, ts, partition, &records).await?;
+        mq.flush_rows().await?;
+        sqlx::query("UPDATE tidb_cdc.snapshots SET last_key=?,done=?,rows_copied=rows_copied+? WHERE feed=?").bind(&encoded).bind(done).bind(records.len() as u64).bind(feed).execute(&mut *tx).await?;
+        tx.commit().await?;
+        previous = Some(encoded);
+        copied += records.len() as u64;
+        log::info!(
+            "physical snapshot batch rows={} copied={copied} scanned={scanned} table={} ts={ts}",
+            records.len(),
+            table.qualified
+        );
+        if done {
+            return Ok(());
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "record_keys/tests.rs"]
+mod tests;

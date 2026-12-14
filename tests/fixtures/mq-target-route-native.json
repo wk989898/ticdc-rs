@@ -1,0 +1,3079 @@
+{
+  "cases": [
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": null,
+      "expected": {
+        "_tidb": {
+          "commitTs": 470232271403876354
+        },
+        "data": [
+          {
+            "id": "1",
+            "u": "20",
+            "v": "200"
+          }
+        ],
+        "database": "SourceDB_dst",
+        "es": 1793793759933,
+        "id": 0,
+        "isDdl": false,
+        "mysqlType": {
+          "id": "bigint",
+          "u": "bigint",
+          "v": "bigint"
+        },
+        "old": null,
+        "pkNames": [
+          "id"
+        ],
+        "sql": "",
+        "sqlType": {
+          "id": -5,
+          "u": -5,
+          "v": -5
+        },
+        "table": "items_mirror",
+        "ts": 0,
+        "type": "INSERT"
+      },
+      "key": null,
+      "kind": "INSERT",
+      "omitted": false,
+      "protocol": "canal-json",
+      "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJTb3VyY2VEQl9kc3QiLCJ0YWJsZSI6Iml0ZW1zX21pcnJvciIsInBrTmFtZXMiOlsiaWQiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiSU5TRVJUIiwiZXMiOjE3OTM3OTM3NTk5MzMsInRzIjoxNzk1Mjg4Mjk0ODk0LCJzcWwiOiIiLCJzcWxUeXBlIjp7ImlkIjotNSwidSI6LTUsInYiOi01fSwibXlzcWxUeXBlIjp7ImlkIjoiYmlnaW50IiwidSI6ImJpZ2ludCIsInYiOiJiaWdpbnQifSwib2xkIjpudWxsLCJkYXRhIjpbeyJpZCI6IjEiLCJ1IjoiMjAiLCJ2IjoiMjAwIn1dLCJfdGlkYiI6eyJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0fX0="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "_tidb": {
+          "commitTs": 470232271403876354
+        },
+        "data": [
+          {
+            "id": "1",
+            "u": "20",
+            "v": "200"
+          }
+        ],
+        "database": "SourceDB_dst",
+        "es": 1793793759933,
+        "id": 0,
+        "isDdl": false,
+        "mysqlType": {
+          "id": "bigint",
+          "u": "bigint",
+          "v": "bigint"
+        },
+        "old": [
+          {
+            "id": "1",
+            "u": "10",
+            "v": "100"
+          }
+        ],
+        "pkNames": [
+          "id"
+        ],
+        "sql": "",
+        "sqlType": {
+          "id": -5,
+          "u": -5,
+          "v": -5
+        },
+        "table": "items_mirror",
+        "ts": 0,
+        "type": "UPDATE"
+      },
+      "key": null,
+      "kind": "UPDATE",
+      "omitted": false,
+      "protocol": "canal-json",
+      "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJTb3VyY2VEQl9kc3QiLCJ0YWJsZSI6Iml0ZW1zX21pcnJvciIsInBrTmFtZXMiOlsiaWQiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiVVBEQVRFIiwiZXMiOjE3OTM3OTM3NTk5MzMsInRzIjoxNzk1Mjg4Mjk0ODk0LCJzcWwiOiIiLCJzcWxUeXBlIjp7ImlkIjotNSwidSI6LTUsInYiOi01fSwibXlzcWxUeXBlIjp7ImlkIjoiYmlnaW50IiwidSI6ImJpZ2ludCIsInYiOiJiaWdpbnQifSwib2xkIjpbeyJpZCI6IjEiLCJ1IjoiMTAiLCJ2IjoiMTAwIn1dLCJkYXRhIjpbeyJpZCI6IjEiLCJ1IjoiMjAiLCJ2IjoiMjAwIn1dLCJfdGlkYiI6eyJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0fX0="
+    },
+    {
+      "after": null,
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "_tidb": {
+          "commitTs": 470232271403876354
+        },
+        "data": [
+          {
+            "id": "1",
+            "u": "10",
+            "v": "100"
+          }
+        ],
+        "database": "SourceDB_dst",
+        "es": 1793793759933,
+        "id": 0,
+        "isDdl": false,
+        "mysqlType": {
+          "id": "bigint",
+          "u": "bigint",
+          "v": "bigint"
+        },
+        "old": null,
+        "pkNames": [
+          "id"
+        ],
+        "sql": "",
+        "sqlType": {
+          "id": -5,
+          "u": -5,
+          "v": -5
+        },
+        "table": "items_mirror",
+        "ts": 0,
+        "type": "DELETE"
+      },
+      "key": null,
+      "kind": "DELETE",
+      "omitted": false,
+      "protocol": "canal-json",
+      "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJTb3VyY2VEQl9kc3QiLCJ0YWJsZSI6Iml0ZW1zX21pcnJvciIsInBrTmFtZXMiOlsiaWQiXSwiaXNEZGwiOmZhbHNlLCJ0eXBlIjoiREVMRVRFIiwiZXMiOjE3OTM3OTM3NTk5MzMsInRzIjoxNzk1Mjg4Mjk0ODk0LCJzcWwiOiIiLCJzcWxUeXBlIjp7ImlkIjotNSwidSI6LTUsInYiOi01fSwibXlzcWxUeXBlIjp7InUiOiJiaWdpbnQiLCJ2IjoiYmlnaW50IiwiaWQiOiJiaWdpbnQifSwib2xkIjpudWxsLCJkYXRhIjpbeyJpZCI6IjEiLCJ1IjoiMTAiLCJ2IjoiMTAwIn1dLCJfdGlkYiI6eyJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0fX0="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": null,
+      "expected": {
+        "u": {
+          "id": {
+            "f": 10,
+            "h": true,
+            "t": 8,
+            "v": 1
+          },
+          "u": {
+            "f": 64,
+            "t": 8,
+            "v": 20
+          },
+          "v": {
+            "f": 64,
+            "t": 8,
+            "v": 200
+          }
+        }
+      },
+      "expected_key": {
+        "scm": "SourceDB_dst",
+        "t": 1,
+        "tbl": "items_mirror",
+        "ts": 470232271403876354
+      },
+      "key": "AAAAAAAAAAEAAAAAAAAASXsidHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwic2NtIjoiU291cmNlREJfZHN0IiwidGJsIjoiaXRlbXNfbWlycm9yIiwidCI6MX0=",
+      "kind": "INSERT",
+      "omitted": false,
+      "protocol": "open-protocol",
+      "value": "AAAAAAAAAF97InUiOnsiaWQiOnsidCI6OCwiaCI6dHJ1ZSwiZiI6MTAsInYiOjF9LCJ1Ijp7InQiOjgsImYiOjY0LCJ2IjoyMH0sInYiOnsidCI6OCwiZiI6NjQsInYiOjIwMH19fQ=="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "p": {
+          "id": {
+            "f": 10,
+            "h": true,
+            "t": 8,
+            "v": 1
+          },
+          "u": {
+            "f": 64,
+            "t": 8,
+            "v": 10
+          },
+          "v": {
+            "f": 64,
+            "t": 8,
+            "v": 100
+          }
+        },
+        "u": {
+          "id": {
+            "f": 10,
+            "h": true,
+            "t": 8,
+            "v": 1
+          },
+          "u": {
+            "f": 64,
+            "t": 8,
+            "v": 20
+          },
+          "v": {
+            "f": 64,
+            "t": 8,
+            "v": 200
+          }
+        }
+      },
+      "expected_key": {
+        "scm": "SourceDB_dst",
+        "t": 1,
+        "tbl": "items_mirror",
+        "ts": 470232271403876354
+      },
+      "key": "AAAAAAAAAAEAAAAAAAAASXsidHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwic2NtIjoiU291cmNlREJfZHN0IiwidGJsIjoiaXRlbXNfbWlycm9yIiwidCI6MX0=",
+      "kind": "UPDATE",
+      "omitted": false,
+      "protocol": "open-protocol",
+      "value": "AAAAAAAAAL17InUiOnsiaWQiOnsidCI6OCwiaCI6dHJ1ZSwiZiI6MTAsInYiOjF9LCJ1Ijp7InQiOjgsImYiOjY0LCJ2IjoyMH0sInYiOnsidCI6OCwiZiI6NjQsInYiOjIwMH19LCJwIjp7ImlkIjp7InQiOjgsImgiOnRydWUsImYiOjEwLCJ2IjoxfSwidSI6eyJ0Ijo4LCJmIjo2NCwidiI6MTB9LCJ2Ijp7InQiOjgsImYiOjY0LCJ2IjoxMDB9fX0="
+    },
+    {
+      "after": null,
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "d": {
+          "id": {
+            "f": 10,
+            "h": true,
+            "t": 8,
+            "v": 1
+          },
+          "u": {
+            "f": 64,
+            "t": 8,
+            "v": 10
+          },
+          "v": {
+            "f": 64,
+            "t": 8,
+            "v": 100
+          }
+        }
+      },
+      "expected_key": {
+        "scm": "SourceDB_dst",
+        "t": 1,
+        "tbl": "items_mirror",
+        "ts": 470232271403876354
+      },
+      "key": "AAAAAAAAAAEAAAAAAAAASXsidHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwic2NtIjoiU291cmNlREJfZHN0IiwidGJsIjoiaXRlbXNfbWlycm9yIiwidCI6MX0=",
+      "kind": "DELETE",
+      "omitted": false,
+      "protocol": "open-protocol",
+      "value": "AAAAAAAAAF97ImQiOnsiaWQiOnsidCI6OCwiaCI6dHJ1ZSwiZiI6MTAsInYiOjF9LCJ1Ijp7InQiOjgsImYiOjY0LCJ2IjoxMH0sInYiOnsidCI6OCwiZiI6NjQsInYiOjEwMH19fQ=="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": null,
+      "expected": {
+        "buildTs": 1795288294898,
+        "commitTs": 470232271403876354,
+        "data": {
+          "id": "1",
+          "u": "20",
+          "v": "200"
+        },
+        "database": "SourceDB_dst",
+        "schemaVersion": 470232271400000001,
+        "table": "items_mirror",
+        "tableID": 42,
+        "type": "INSERT",
+        "version": 1
+      },
+      "key": null,
+      "kind": "INSERT",
+      "omitted": false,
+      "protocol": "simple-json",
+      "value": "eyJ2ZXJzaW9uIjoxLCJkYXRhYmFzZSI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwidGFibGVJRCI6NDIsInR5cGUiOiJJTlNFUlQiLCJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0LCJidWlsZFRzIjoxNzk1Mjg4Mjk0ODk4LCJzY2hlbWFWZXJzaW9uIjo0NzAyMzIyNzE0MDAwMDAwMDEsImRhdGEiOnsiaWQiOiIxIiwidSI6IjIwIiwidiI6IjIwMCJ9fQ=="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "buildTs": 1795288294898,
+        "commitTs": 470232271403876354,
+        "data": {
+          "id": "1",
+          "u": "20",
+          "v": "200"
+        },
+        "database": "SourceDB_dst",
+        "old": {
+          "id": "1",
+          "u": "10",
+          "v": "100"
+        },
+        "schemaVersion": 470232271400000001,
+        "table": "items_mirror",
+        "tableID": 42,
+        "type": "UPDATE",
+        "version": 1
+      },
+      "key": null,
+      "kind": "UPDATE",
+      "omitted": false,
+      "protocol": "simple-json",
+      "value": "eyJ2ZXJzaW9uIjoxLCJkYXRhYmFzZSI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwidGFibGVJRCI6NDIsInR5cGUiOiJVUERBVEUiLCJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0LCJidWlsZFRzIjoxNzk1Mjg4Mjk0ODk4LCJzY2hlbWFWZXJzaW9uIjo0NzAyMzIyNzE0MDAwMDAwMDEsImRhdGEiOnsiaWQiOiIxIiwidSI6IjIwIiwidiI6IjIwMCJ9LCJvbGQiOnsiaWQiOiIxIiwidSI6IjEwIiwidiI6IjEwMCJ9fQ=="
+    },
+    {
+      "after": null,
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "buildTs": 1795288294898,
+        "commitTs": 470232271403876354,
+        "database": "SourceDB_dst",
+        "old": {
+          "id": "1",
+          "u": "10",
+          "v": "100"
+        },
+        "schemaVersion": 470232271400000001,
+        "table": "items_mirror",
+        "tableID": 42,
+        "type": "DELETE",
+        "version": 1
+      },
+      "key": null,
+      "kind": "DELETE",
+      "omitted": false,
+      "protocol": "simple-json",
+      "value": "eyJ2ZXJzaW9uIjoxLCJkYXRhYmFzZSI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwidGFibGVJRCI6NDIsInR5cGUiOiJERUxFVEUiLCJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0LCJidWlsZFRzIjoxNzk1Mjg4Mjk0ODk4LCJzY2hlbWFWZXJzaW9uIjo0NzAyMzIyNzE0MDAwMDAwMDEsIm9sZCI6eyJpZCI6IjEiLCJ1IjoiMTAiLCJ2IjoiMTAwIn19"
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": null,
+      "key": null,
+      "kind": "INSERT",
+      "omitted": false,
+      "protocol": "simple-avro",
+      "value": "FgYGAhhTb3VyY2VEQl9kc3QYaXRlbXNfbWlycm9yVACEgKCvzfDMhg3kl6v4v2iC6MarzfDMhg0AAAACBgRpZAICAnUCKAJ2ApADAAA="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "key": null,
+      "kind": "UPDATE",
+      "omitted": false,
+      "protocol": "simple-avro",
+      "value": "FgYGAhhTb3VyY2VEQl9kc3QYaXRlbXNfbWlycm9yVAKEgKCvzfDMhg3kl6v4v2iC6MarzfDMhg0AAAACBgRpZAICAnUCKAJ2ApADAAIGBGlkAgICdQIUAnYCyAEA"
+    },
+    {
+      "after": null,
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "key": null,
+      "kind": "DELETE",
+      "omitted": false,
+      "protocol": "simple-avro",
+      "value": "FgYGAhhTb3VyY2VEQl9kc3QYaXRlbXNfbWlycm9yVASEgKCvzfDMhg3ml6v4v2iC6MarzfDMhg0AAAAAAgYEaWQCAgJ1AhQCdgLIAQA="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": null,
+      "expected": {
+        "payload": {
+          "after": {
+            "id": 1,
+            "u": 20,
+            "v": 200
+          },
+          "before": null,
+          "op": "c",
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470232271403876354,
+            "connector": "TiCDC",
+            "db": "SourceDB_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "items_mirror",
+            "thread": 0,
+            "ts_ms": 1793793759933,
+            "version": "2.4.0.Final"
+          },
+          "transaction": null,
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "before",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "u",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "v",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                }
+              ],
+              "name": "cluster_alpha.SourceDB_dst.items_mirror.Value",
+              "optional": true,
+              "type": "struct"
+            },
+            {
+              "field": "after",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "u",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "v",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                }
+              ],
+              "name": "cluster_alpha.SourceDB_dst.items_mirror.Value",
+              "optional": true,
+              "type": "struct"
+            },
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "op",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "field": "ts_ms",
+              "optional": true,
+              "type": "int64"
+            },
+            {
+              "field": "transaction",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "total_order",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "data_collection_order",
+                  "optional": false,
+                  "type": "int64"
+                }
+              ],
+              "name": "event.block",
+              "optional": true,
+              "type": "struct",
+              "version": 1
+            }
+          ],
+          "name": "cluster_alpha.SourceDB_dst.items_mirror.Envelope",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "id": 1
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "id",
+              "optional": false,
+              "tidb_type": "bigint",
+              "type": "int64"
+            }
+          ],
+          "name": "cluster_alpha.SourceDB_dst.items_mirror.Key",
+          "optional": false,
+          "type": "struct"
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImlkIjoxfSwic2NoZW1hIjp7InR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiY2x1c3Rlcl9hbHBoYS5Tb3VyY2VEQl9kc3QuaXRlbXNfbWlycm9yLktleSIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGRzIjpbeyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiaWQifV19fQ==",
+      "kind": "INSERT",
+      "omitted": false,
+      "protocol": "debezium",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTM3OTM3NTk5MzMsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMjMyMjcxNDAzODc2MzU0LCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI4ODI5NDg5OSwidHJhbnNhY3Rpb24iOm51bGwsIm9wIjoiYyIsImJlZm9yZSI6bnVsbCwiYWZ0ZXIiOnsiaWQiOjEsInUiOjIwLCJ2IjoyMDB9fSwic2NoZW1hIjp7InR5cGUiOiJzdHJ1Y3QiLCJvcHRpb25hbCI6ZmFsc2UsIm5hbWUiOiJjbHVzdGVyX2FscGhhLlNvdXJjZURCX2RzdC5pdGVtc19taXJyb3IuRW52ZWxvcGUiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJ1Y3QiLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImNsdXN0ZXJfYWxwaGEuU291cmNlREJfZHN0Lml0ZW1zX21pcnJvci5WYWx1ZSIsImZpZWxkIjoiYmVmb3JlIiwiZmllbGRzIjpbeyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiaWQifSx7InRpZGJfdHlwZSI6ImJpZ2ludCIsInR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InUifSx7InRpZGJfdHlwZSI6ImJpZ2ludCIsInR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InYifV19LHsidHlwZSI6InN0cnVjdCIsIm9wdGlvbmFsIjp0cnVlLCJuYW1lIjoiY2x1c3Rlcl9hbHBoYS5Tb3VyY2VEQl9kc3QuaXRlbXNfbWlycm9yLlZhbHVlIiwiZmllbGQiOiJhZnRlciIsImZpZWxkcyI6W3sidGlkYl90eXBlIjoiYmlnaW50IiwidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImlkIn0seyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ1In0seyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ2In1dfSx7InR5cGUiOiJzdHJ1Y3QiLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidmVyc2lvbiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJjb25uZWN0b3IifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoibmFtZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InRzX21zIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsIm5hbWUiOiJpby5kZWJleml1bS5kYXRhLkVudW0iLCJ2ZXJzaW9uIjoxLCJwYXJhbWV0ZXJzIjp7ImFsbG93ZWQiOiJ0cnVlLGxhc3QsZmFsc2UsaW5jcmVtZW50YWwifSwiZGVmYXVsdCI6ImZhbHNlIiwiZmllbGQiOiJzbmFwc2hvdCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJkYiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InNlcXVlbmNlIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGFibGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJzZXJ2ZXJfaWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJndGlkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImZpbGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJwb3MifSx7InR5cGUiOiJpbnQzMiIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJyb3cifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRocmVhZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InF1ZXJ5In1dLCJvcHRpb25hbCI6ZmFsc2UsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU291cmNlIiwiZmllbGQiOiJzb3VyY2UifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoib3AifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRzX21zIn0seyJ0eXBlIjoic3RydWN0IiwiZmllbGRzIjpbeyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImlkIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidG90YWxfb3JkZXIifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJkYXRhX2NvbGxlY3Rpb25fb3JkZXIifV0sIm9wdGlvbmFsIjp0cnVlLCJuYW1lIjoiZXZlbnQuYmxvY2siLCJ2ZXJzaW9uIjoxLCJmaWVsZCI6InRyYW5zYWN0aW9uIn1dfX0="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "payload": {
+          "after": {
+            "id": 1,
+            "u": 20,
+            "v": 200
+          },
+          "before": {
+            "id": 1,
+            "u": 10,
+            "v": 100
+          },
+          "op": "u",
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470232271403876354,
+            "connector": "TiCDC",
+            "db": "SourceDB_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "items_mirror",
+            "thread": 0,
+            "ts_ms": 1793793759933,
+            "version": "2.4.0.Final"
+          },
+          "transaction": null,
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "before",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "u",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "v",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                }
+              ],
+              "name": "cluster_alpha.SourceDB_dst.items_mirror.Value",
+              "optional": true,
+              "type": "struct"
+            },
+            {
+              "field": "after",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "u",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "v",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                }
+              ],
+              "name": "cluster_alpha.SourceDB_dst.items_mirror.Value",
+              "optional": true,
+              "type": "struct"
+            },
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "op",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "field": "ts_ms",
+              "optional": true,
+              "type": "int64"
+            },
+            {
+              "field": "transaction",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "total_order",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "data_collection_order",
+                  "optional": false,
+                  "type": "int64"
+                }
+              ],
+              "name": "event.block",
+              "optional": true,
+              "type": "struct",
+              "version": 1
+            }
+          ],
+          "name": "cluster_alpha.SourceDB_dst.items_mirror.Envelope",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "id": 1
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "id",
+              "optional": false,
+              "tidb_type": "bigint",
+              "type": "int64"
+            }
+          ],
+          "name": "cluster_alpha.SourceDB_dst.items_mirror.Key",
+          "optional": false,
+          "type": "struct"
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImlkIjoxfSwic2NoZW1hIjp7InR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiY2x1c3Rlcl9hbHBoYS5Tb3VyY2VEQl9kc3QuaXRlbXNfbWlycm9yLktleSIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGRzIjpbeyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiaWQifV19fQ==",
+      "kind": "UPDATE",
+      "omitted": false,
+      "protocol": "debezium",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTM3OTM3NTk5MzMsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMjMyMjcxNDAzODc2MzU0LCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI4ODI5NDg5OSwidHJhbnNhY3Rpb24iOm51bGwsIm9wIjoidSIsImJlZm9yZSI6eyJpZCI6MSwidSI6MTAsInYiOjEwMH0sImFmdGVyIjp7ImlkIjoxLCJ1IjoyMCwidiI6MjAwfX0sInNjaGVtYSI6eyJ0eXBlIjoic3RydWN0Iiwib3B0aW9uYWwiOmZhbHNlLCJuYW1lIjoiY2x1c3Rlcl9hbHBoYS5Tb3VyY2VEQl9kc3QuaXRlbXNfbWlycm9yLkVudmVsb3BlIiwidmVyc2lvbiI6MSwiZmllbGRzIjpbeyJ0eXBlIjoic3RydWN0Iiwib3B0aW9uYWwiOnRydWUsIm5hbWUiOiJjbHVzdGVyX2FscGhhLlNvdXJjZURCX2RzdC5pdGVtc19taXJyb3IuVmFsdWUiLCJmaWVsZCI6ImJlZm9yZSIsImZpZWxkcyI6W3sidGlkYl90eXBlIjoiYmlnaW50IiwidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImlkIn0seyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ1In0seyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ2In1dfSx7InR5cGUiOiJzdHJ1Y3QiLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImNsdXN0ZXJfYWxwaGEuU291cmNlREJfZHN0Lml0ZW1zX21pcnJvci5WYWx1ZSIsImZpZWxkIjoiYWZ0ZXIiLCJmaWVsZHMiOlt7InRpZGJfdHlwZSI6ImJpZ2ludCIsInR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJpZCJ9LHsidGlkYl90eXBlIjoiYmlnaW50IiwidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidSJ9LHsidGlkYl90eXBlIjoiYmlnaW50IiwidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidiJ9XX0seyJ0eXBlIjoic3RydWN0IiwiZmllbGRzIjpbeyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InZlcnNpb24ifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiY29ubmVjdG9yIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6Im5hbWUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJ0c19tcyJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJuYW1lIjoiaW8uZGViZXppdW0uZGF0YS5FbnVtIiwidmVyc2lvbiI6MSwicGFyYW1ldGVycyI6eyJhbGxvd2VkIjoidHJ1ZSxsYXN0LGZhbHNlLGluY3JlbWVudGFsIn0sImRlZmF1bHQiOiJmYWxzZSIsImZpZWxkIjoic25hcHNob3QifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiZGIifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJzZXF1ZW5jZSJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRhYmxlIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoic2VydmVyX2lkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoiZ3RpZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJmaWxlIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoicG9zIn0seyJ0eXBlIjoiaW50MzIiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoicm93In0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ0aHJlYWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJxdWVyeSJ9XSwib3B0aW9uYWwiOmZhbHNlLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLm15c3FsLlNvdXJjZSIsImZpZWxkIjoic291cmNlIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6Im9wIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ0c19tcyJ9LHsidHlwZSI6InN0cnVjdCIsImZpZWxkcyI6W3sidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJpZCJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InRvdGFsX29yZGVyIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiZGF0YV9jb2xsZWN0aW9uX29yZGVyIn1dLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImV2ZW50LmJsb2NrIiwidmVyc2lvbiI6MSwiZmllbGQiOiJ0cmFuc2FjdGlvbiJ9XX19"
+    },
+    {
+      "after": null,
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "expected": {
+        "payload": {
+          "after": null,
+          "before": {
+            "id": 1,
+            "u": 10,
+            "v": 100
+          },
+          "op": "d",
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470232271403876354,
+            "connector": "TiCDC",
+            "db": "SourceDB_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "items_mirror",
+            "thread": 0,
+            "ts_ms": 1793793759933,
+            "version": "2.4.0.Final"
+          },
+          "transaction": null,
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "before",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "u",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "v",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                }
+              ],
+              "name": "cluster_alpha.SourceDB_dst.items_mirror.Value",
+              "optional": true,
+              "type": "struct"
+            },
+            {
+              "field": "after",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "u",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                },
+                {
+                  "field": "v",
+                  "optional": true,
+                  "tidb_type": "bigint",
+                  "type": "int64"
+                }
+              ],
+              "name": "cluster_alpha.SourceDB_dst.items_mirror.Value",
+              "optional": true,
+              "type": "struct"
+            },
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "op",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "field": "ts_ms",
+              "optional": true,
+              "type": "int64"
+            },
+            {
+              "field": "transaction",
+              "fields": [
+                {
+                  "field": "id",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "total_order",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "data_collection_order",
+                  "optional": false,
+                  "type": "int64"
+                }
+              ],
+              "name": "event.block",
+              "optional": true,
+              "type": "struct",
+              "version": 1
+            }
+          ],
+          "name": "cluster_alpha.SourceDB_dst.items_mirror.Envelope",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "id": 1
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "id",
+              "optional": false,
+              "tidb_type": "bigint",
+              "type": "int64"
+            }
+          ],
+          "name": "cluster_alpha.SourceDB_dst.items_mirror.Key",
+          "optional": false,
+          "type": "struct"
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImlkIjoxfSwic2NoZW1hIjp7InR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiY2x1c3Rlcl9hbHBoYS5Tb3VyY2VEQl9kc3QuaXRlbXNfbWlycm9yLktleSIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGRzIjpbeyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiaWQifV19fQ==",
+      "kind": "DELETE",
+      "omitted": false,
+      "protocol": "debezium",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTM3OTM3NTk5MzMsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMjMyMjcxNDAzODc2MzU0LCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI4ODI5NDg5OSwidHJhbnNhY3Rpb24iOm51bGwsIm9wIjoiZCIsImFmdGVyIjpudWxsLCJiZWZvcmUiOnsiaWQiOjEsInUiOjEwLCJ2IjoxMDB9fSwic2NoZW1hIjp7InR5cGUiOiJzdHJ1Y3QiLCJvcHRpb25hbCI6ZmFsc2UsIm5hbWUiOiJjbHVzdGVyX2FscGhhLlNvdXJjZURCX2RzdC5pdGVtc19taXJyb3IuRW52ZWxvcGUiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJ1Y3QiLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImNsdXN0ZXJfYWxwaGEuU291cmNlREJfZHN0Lml0ZW1zX21pcnJvci5WYWx1ZSIsImZpZWxkIjoiYmVmb3JlIiwiZmllbGRzIjpbeyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiaWQifSx7InRpZGJfdHlwZSI6ImJpZ2ludCIsInR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InUifSx7InRpZGJfdHlwZSI6ImJpZ2ludCIsInR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InYifV19LHsidHlwZSI6InN0cnVjdCIsIm9wdGlvbmFsIjp0cnVlLCJuYW1lIjoiY2x1c3Rlcl9hbHBoYS5Tb3VyY2VEQl9kc3QuaXRlbXNfbWlycm9yLlZhbHVlIiwiZmllbGQiOiJhZnRlciIsImZpZWxkcyI6W3sidGlkYl90eXBlIjoiYmlnaW50IiwidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImlkIn0seyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ1In0seyJ0aWRiX3R5cGUiOiJiaWdpbnQiLCJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ2In1dfSx7InR5cGUiOiJzdHJ1Y3QiLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidmVyc2lvbiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJjb25uZWN0b3IifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoibmFtZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InRzX21zIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsIm5hbWUiOiJpby5kZWJleml1bS5kYXRhLkVudW0iLCJ2ZXJzaW9uIjoxLCJwYXJhbWV0ZXJzIjp7ImFsbG93ZWQiOiJ0cnVlLGxhc3QsZmFsc2UsaW5jcmVtZW50YWwifSwiZGVmYXVsdCI6ImZhbHNlIiwiZmllbGQiOiJzbmFwc2hvdCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJkYiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InNlcXVlbmNlIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGFibGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJzZXJ2ZXJfaWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJndGlkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImZpbGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJwb3MifSx7InR5cGUiOiJpbnQzMiIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJyb3cifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRocmVhZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InF1ZXJ5In1dLCJvcHRpb25hbCI6ZmFsc2UsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU291cmNlIiwiZmllbGQiOiJzb3VyY2UifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoib3AifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRzX21zIn0seyJ0eXBlIjoic3RydWN0IiwiZmllbGRzIjpbeyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImlkIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidG90YWxfb3JkZXIifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJkYXRhX2NvbGxlY3Rpb25fb3JkZXIifV0sIm9wdGlvbmFsIjp0cnVlLCJuYW1lIjoiZXZlbnQuYmxvY2siLCJ2ZXJzaW9uIjoxLCJmaWVsZCI6InRyYW5zYWN0aW9uIn1dfX0="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": null,
+      "key": "AAAAAAEC",
+      "kind": "INSERT",
+      "omitted": false,
+      "protocol": "avro",
+      "value": "AAAAAAICAigCkAMCY4SAoK/N8MyGDfrqhOe0aA=="
+    },
+    {
+      "after": [
+        1,
+        20,
+        200
+      ],
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "key": "AAAAAAEC",
+      "kind": "UPDATE",
+      "omitted": false,
+      "protocol": "avro",
+      "value": "AAAAAAICAigCkAMCdYSAoK/N8MyGDfrqhOe0aA=="
+    },
+    {
+      "after": null,
+      "before": [
+        1,
+        10,
+        100
+      ],
+      "key": "AAAAAAEC",
+      "kind": "DELETE",
+      "omitted": false,
+      "protocol": "avro",
+      "value": "AwaGmcJq9AAC"
+    },
+    {
+      "kind": "INSERT",
+      "output_old_value": false,
+      "protocol": "csv",
+      "value": "IkkiLCJpdGVtc19taXJyb3IiLCJTb3VyY2VEQl9kc3QiLDQ3MDIzMjI3MTQwMzg3NjM1NCwxLDIwLDIwMAo="
+    },
+    {
+      "kind": "UPDATE",
+      "output_old_value": false,
+      "protocol": "csv",
+      "value": "IlUiLCJpdGVtc19taXJyb3IiLCJTb3VyY2VEQl9kc3QiLDQ3MDIzMjI3MTQwMzg3NjM1NCwxLDIwLDIwMAo="
+    },
+    {
+      "kind": "DELETE",
+      "output_old_value": false,
+      "protocol": "csv",
+      "value": "IkQiLCJpdGVtc19taXJyb3IiLCJTb3VyY2VEQl9kc3QiLDQ3MDIzMjI3MTQwMzg3NjM1NCwxLDEwLDEwMAo="
+    },
+    {
+      "kind": "INSERT",
+      "output_old_value": true,
+      "protocol": "csv",
+      "value": "IkkiLCJpdGVtc19taXJyb3IiLCJTb3VyY2VEQl9kc3QiLDQ3MDIzMjI3MTQwMzg3NjM1NCxmYWxzZSwxLDIwLDIwMAo="
+    },
+    {
+      "kind": "UPDATE",
+      "output_old_value": true,
+      "protocol": "csv",
+      "value": "IkQiLCJpdGVtc19taXJyb3IiLCJTb3VyY2VEQl9kc3QiLDQ3MDIzMjI3MTQwMzg3NjM1NCx0cnVlLDEsMTAsMTAwCiJJIiwiaXRlbXNfbWlycm9yIiwiU291cmNlREJfZHN0Iiw0NzAyMzIyNzE0MDM4NzYzNTQsdHJ1ZSwxLDIwLDIwMAo="
+    },
+    {
+      "kind": "DELETE",
+      "output_old_value": true,
+      "protocol": "csv",
+      "value": "IkQiLCJpdGVtc19taXJyb3IiLCJTb3VyY2VEQl9kc3QiLDQ3MDIzMjI3MTQwMzg3NjM1NCxmYWxzZSwxLDEwLDEwMAo="
+    }
+  ],
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "ddls": [
+    {
+      "ddl_type": 17,
+      "expected": {
+        "_tidb": {
+          "commitTs": 470232271403876354
+        },
+        "data": null,
+        "database": "SourceDB_dst",
+        "es": 1793793759933,
+        "id": 0,
+        "isDdl": true,
+        "mysqlType": null,
+        "old": null,
+        "pkNames": null,
+        "sql": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+        "sqlType": null,
+        "table": "items_mirror",
+        "ts": 0,
+        "type": "ALTER"
+      },
+      "key": null,
+      "kind": "alter",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "canal-json",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJTb3VyY2VEQl9kc3QiLCJ0YWJsZSI6Iml0ZW1zX21pcnJvciIsInBrTmFtZXMiOm51bGwsImlzRGRsIjp0cnVlLCJ0eXBlIjoiQUxURVIiLCJlcyI6MTc5Mzc5Mzc1OTkzMywidHMiOjE3OTUyODgyOTQ4OTQsInNxbCI6IkFMVEVSIFRBQkxFIGBTb3VyY2VEQl9kc3RgLmBpdGVtc19taXJyb3JgIENPTU1FTlQgPSAncm91dGVkJyIsInNxbFR5cGUiOm51bGwsIm15c3FsVHlwZSI6bnVsbCwiZGF0YSI6bnVsbCwib2xkIjpudWxsLCJfdGlkYiI6eyJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0fX0="
+    },
+    {
+      "ddl_type": 14,
+      "expected": {
+        "_tidb": {
+          "commitTs": 470232271403876354
+        },
+        "data": null,
+        "database": "SourceDB_dst",
+        "es": 1793793759933,
+        "id": 0,
+        "isDdl": true,
+        "mysqlType": null,
+        "old": null,
+        "pkNames": null,
+        "sql": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+        "sqlType": null,
+        "table": "items_mirror",
+        "ts": 0,
+        "type": "RENAME"
+      },
+      "key": null,
+      "kind": "rename",
+      "omitted": false,
+      "original_query": "RENAME TABLE `SourceDB`.`previous` TO `SourceDB`.`items`",
+      "protocol": "canal-json",
+      "query": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.previous",
+      "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJTb3VyY2VEQl9kc3QiLCJ0YWJsZSI6Iml0ZW1zX21pcnJvciIsInBrTmFtZXMiOm51bGwsImlzRGRsIjp0cnVlLCJ0eXBlIjoiUkVOQU1FIiwiZXMiOjE3OTM3OTM3NTk5MzMsInRzIjoxNzk1Mjg4Mjk0ODk4LCJzcWwiOiJSRU5BTUUgVEFCTEUgYFNvdXJjZURCX2RzdGAuYHByZXZpb3VzX21pcnJvcmAgVE8gYFNvdXJjZURCX2RzdGAuYGl0ZW1zX21pcnJvcmAiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsiY29tbWl0VHMiOjQ3MDIzMjI3MTQwMzg3NjM1NH19"
+    },
+    {
+      "ddl_type": 2,
+      "expected": {
+        "_tidb": {
+          "commitTs": 470232271403876354
+        },
+        "data": null,
+        "database": "SourceDB_dst",
+        "es": 1793793759933,
+        "id": 0,
+        "isDdl": true,
+        "mysqlType": null,
+        "old": null,
+        "pkNames": null,
+        "sql": "DROP DATABASE `SourceDB_dst`",
+        "sqlType": null,
+        "table": "",
+        "ts": 0,
+        "type": "QUERY"
+      },
+      "key": null,
+      "kind": "drop-database",
+      "omitted": false,
+      "original_query": "DROP DATABASE `SourceDB`",
+      "protocol": "canal-json",
+      "query": "DROP DATABASE `SourceDB_dst`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "",
+      "topic": "fallback",
+      "value": "eyJpZCI6MCwiZGF0YWJhc2UiOiJTb3VyY2VEQl9kc3QiLCJ0YWJsZSI6IiIsInBrTmFtZXMiOm51bGwsImlzRGRsIjp0cnVlLCJ0eXBlIjoiUVVFUlkiLCJlcyI6MTc5Mzc5Mzc1OTkzMywidHMiOjE3OTUyODgyOTQ4OTgsInNxbCI6IkRST1AgREFUQUJBU0UgYFNvdXJjZURCX2RzdGAiLCJzcWxUeXBlIjpudWxsLCJteXNxbFR5cGUiOm51bGwsImRhdGEiOm51bGwsIm9sZCI6bnVsbCwiX3RpZGIiOnsiY29tbWl0VHMiOjQ3MDIzMjI3MTQwMzg3NjM1NH19"
+    },
+    {
+      "ddl_type": 17,
+      "expected": {
+        "q": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+        "t": 17
+      },
+      "expected_key": {
+        "scm": "SourceDB_dst",
+        "t": 2,
+        "tbl": "items_mirror",
+        "ts": 470232271403876354
+      },
+      "key": "AAAAAAAAAAEAAAAAAAAASXsidHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwic2NtIjoiU291cmNlREJfZHN0IiwidGJsIjoiaXRlbXNfbWlycm9yIiwidCI6Mn0=",
+      "kind": "alter",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "open-protocol",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "AAAAAAAAAEt7InEiOiJBTFRFUiBUQUJMRSBgU291cmNlREJfZHN0YC5gaXRlbXNfbWlycm9yYCBDT01NRU5UID0gJ3JvdXRlZCciLCJ0IjoxN30="
+    },
+    {
+      "ddl_type": 14,
+      "expected": {
+        "q": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+        "t": 14
+      },
+      "expected_key": {
+        "scm": "SourceDB_dst",
+        "t": 2,
+        "tbl": "items_mirror",
+        "ts": 470232271403876354
+      },
+      "key": "AAAAAAAAAAEAAAAAAAAASXsidHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwic2NtIjoiU291cmNlREJfZHN0IiwidGJsIjoiaXRlbXNfbWlycm9yIiwidCI6Mn0=",
+      "kind": "rename",
+      "omitted": false,
+      "original_query": "RENAME TABLE `SourceDB`.`previous` TO `SourceDB`.`items`",
+      "protocol": "open-protocol",
+      "query": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.previous",
+      "value": "AAAAAAAAAF17InEiOiJSRU5BTUUgVEFCTEUgYFNvdXJjZURCX2RzdGAuYHByZXZpb3VzX21pcnJvcmAgVE8gYFNvdXJjZURCX2RzdGAuYGl0ZW1zX21pcnJvcmAiLCJ0IjoxNH0="
+    },
+    {
+      "ddl_type": 2,
+      "expected": {
+        "q": "DROP DATABASE `SourceDB_dst`",
+        "t": 2
+      },
+      "expected_key": {
+        "scm": "SourceDB_dst",
+        "t": 2,
+        "tbl": "",
+        "ts": 470232271403876354
+      },
+      "key": "AAAAAAAAAAEAAAAAAAAAPXsidHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwic2NtIjoiU291cmNlREJfZHN0IiwidGJsIjoiIiwidCI6Mn0=",
+      "kind": "drop-database",
+      "omitted": false,
+      "original_query": "DROP DATABASE `SourceDB`",
+      "protocol": "open-protocol",
+      "query": "DROP DATABASE `SourceDB_dst`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "",
+      "topic": "fallback",
+      "value": "AAAAAAAAACp7InEiOiJEUk9QIERBVEFCQVNFIGBTb3VyY2VEQl9kc3RgIiwidCI6Mn0="
+    },
+    {
+      "ddl_type": 17,
+      "expected": {
+        "buildTs": 1795288294898,
+        "commitTs": 0,
+        "tableSchema": {
+          "columns": [
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "id",
+              "nullable": false
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "u",
+              "nullable": true
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "v",
+              "nullable": true
+            }
+          ],
+          "indexes": [
+            {
+              "columns": [
+                "id"
+              ],
+              "name": "primary",
+              "nullable": false,
+              "primary": true,
+              "unique": true
+            }
+          ],
+          "schema": "SourceDB_dst",
+          "table": "items_mirror",
+          "tableID": 42,
+          "version": 470232271400000001
+        },
+        "type": "BOOTSTRAP",
+        "version": 1
+      },
+      "key": null,
+      "kind": "bootstrap",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "simple-json",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiQk9PVFNUUkFQIiwiY29tbWl0VHMiOjAsImJ1aWxkVHMiOjE3OTUyODgyOTQ4OTgsInRhYmxlU2NoZW1hIjp7InNjaGVtYSI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwidGFibGVJRCI6NDIsInZlcnNpb24iOjQ3MDIzMjI3MTQwMDAwMDAwMSwiY29sdW1ucyI6W3sibmFtZSI6ImlkIiwiZGF0YVR5cGUiOnsibXlzcWxUeXBlIjoiYmlnaW50IiwiY2hhcnNldCI6IiIsImNvbGxhdGUiOiIiLCJsZW5ndGgiOi0xLCJkZWNpbWFsIjotMX0sIm51bGxhYmxlIjpmYWxzZSwiZGVmYXVsdCI6bnVsbH0seyJuYW1lIjoidSIsImRhdGFUeXBlIjp7Im15c3FsVHlwZSI6ImJpZ2ludCIsImNoYXJzZXQiOiIiLCJjb2xsYXRlIjoiIiwibGVuZ3RoIjotMSwiZGVjaW1hbCI6LTF9LCJudWxsYWJsZSI6dHJ1ZSwiZGVmYXVsdCI6bnVsbH0seyJuYW1lIjoidiIsImRhdGFUeXBlIjp7Im15c3FsVHlwZSI6ImJpZ2ludCIsImNoYXJzZXQiOiIiLCJjb2xsYXRlIjoiIiwibGVuZ3RoIjotMSwiZGVjaW1hbCI6LTF9LCJudWxsYWJsZSI6dHJ1ZSwiZGVmYXVsdCI6bnVsbH1dLCJpbmRleGVzIjpbeyJuYW1lIjoicHJpbWFyeSIsInVuaXF1ZSI6dHJ1ZSwicHJpbWFyeSI6dHJ1ZSwibnVsbGFibGUiOmZhbHNlLCJjb2x1bW5zIjpbImlkIl19XX19"
+    },
+    {
+      "ddl_type": 17,
+      "expected": {
+        "buildTs": 1795288294898,
+        "commitTs": 470232271403876354,
+        "sql": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+        "tableSchema": {
+          "columns": [
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "id",
+              "nullable": false
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "u",
+              "nullable": true
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "v",
+              "nullable": true
+            }
+          ],
+          "indexes": [
+            {
+              "columns": [
+                "id"
+              ],
+              "name": "primary",
+              "nullable": false,
+              "primary": true,
+              "unique": true
+            }
+          ],
+          "schema": "SourceDB_dst",
+          "table": "items_mirror",
+          "tableID": 42,
+          "version": 470232271400000001
+        },
+        "type": "ALTER",
+        "version": 1
+      },
+      "key": null,
+      "kind": "alter",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "simple-json",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiQUxURVIiLCJzcWwiOiJBTFRFUiBUQUJMRSBgU291cmNlREJfZHN0YC5gaXRlbXNfbWlycm9yYCBDT01NRU5UID0gJ3JvdXRlZCciLCJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0LCJidWlsZFRzIjoxNzk1Mjg4Mjk0ODk4LCJ0YWJsZVNjaGVtYSI6eyJzY2hlbWEiOiJTb3VyY2VEQl9kc3QiLCJ0YWJsZSI6Iml0ZW1zX21pcnJvciIsInRhYmxlSUQiOjQyLCJ2ZXJzaW9uIjo0NzAyMzIyNzE0MDAwMDAwMDEsImNvbHVtbnMiOlt7Im5hbWUiOiJpZCIsImRhdGFUeXBlIjp7Im15c3FsVHlwZSI6ImJpZ2ludCIsImNoYXJzZXQiOiIiLCJjb2xsYXRlIjoiIiwibGVuZ3RoIjotMSwiZGVjaW1hbCI6LTF9LCJudWxsYWJsZSI6ZmFsc2UsImRlZmF1bHQiOm51bGx9LHsibmFtZSI6InUiLCJkYXRhVHlwZSI6eyJteXNxbFR5cGUiOiJiaWdpbnQiLCJjaGFyc2V0IjoiIiwiY29sbGF0ZSI6IiIsImxlbmd0aCI6LTEsImRlY2ltYWwiOi0xfSwibnVsbGFibGUiOnRydWUsImRlZmF1bHQiOm51bGx9LHsibmFtZSI6InYiLCJkYXRhVHlwZSI6eyJteXNxbFR5cGUiOiJiaWdpbnQiLCJjaGFyc2V0IjoiIiwiY29sbGF0ZSI6IiIsImxlbmd0aCI6LTEsImRlY2ltYWwiOi0xfSwibnVsbGFibGUiOnRydWUsImRlZmF1bHQiOm51bGx9XSwiaW5kZXhlcyI6W3sibmFtZSI6InByaW1hcnkiLCJ1bmlxdWUiOnRydWUsInByaW1hcnkiOnRydWUsIm51bGxhYmxlIjpmYWxzZSwiY29sdW1ucyI6WyJpZCJdfV19fQ=="
+    },
+    {
+      "ddl_type": 14,
+      "expected": {
+        "buildTs": 1795288294898,
+        "commitTs": 470232271403876354,
+        "sql": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+        "tableSchema": {
+          "columns": [
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "id",
+              "nullable": false
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "u",
+              "nullable": true
+            },
+            {
+              "dataType": {
+                "charset": "",
+                "collate": "",
+                "decimal": -1,
+                "length": -1,
+                "mysqlType": "bigint"
+              },
+              "default": null,
+              "name": "v",
+              "nullable": true
+            }
+          ],
+          "indexes": [
+            {
+              "columns": [
+                "id"
+              ],
+              "name": "primary",
+              "nullable": false,
+              "primary": true,
+              "unique": true
+            }
+          ],
+          "schema": "SourceDB_dst",
+          "table": "items_mirror",
+          "tableID": 42,
+          "version": 470232271400000001
+        },
+        "type": "RENAME",
+        "version": 1
+      },
+      "key": null,
+      "kind": "rename",
+      "omitted": false,
+      "original_query": "RENAME TABLE `SourceDB`.`previous` TO `SourceDB`.`items`",
+      "protocol": "simple-json",
+      "query": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.previous",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUkVOQU1FIiwic3FsIjoiUkVOQU1FIFRBQkxFIGBTb3VyY2VEQl9kc3RgLmBwcmV2aW91c19taXJyb3JgIFRPIGBTb3VyY2VEQl9kc3RgLmBpdGVtc19taXJyb3JgIiwiY29tbWl0VHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwiYnVpbGRUcyI6MTc5NTI4ODI5NDg5OCwidGFibGVTY2hlbWEiOnsic2NoZW1hIjoiU291cmNlREJfZHN0IiwidGFibGUiOiJpdGVtc19taXJyb3IiLCJ0YWJsZUlEIjo0MiwidmVyc2lvbiI6NDcwMjMyMjcxNDAwMDAwMDAxLCJjb2x1bW5zIjpbeyJuYW1lIjoiaWQiLCJkYXRhVHlwZSI6eyJteXNxbFR5cGUiOiJiaWdpbnQiLCJjaGFyc2V0IjoiIiwiY29sbGF0ZSI6IiIsImxlbmd0aCI6LTEsImRlY2ltYWwiOi0xfSwibnVsbGFibGUiOmZhbHNlLCJkZWZhdWx0IjpudWxsfSx7Im5hbWUiOiJ1IiwiZGF0YVR5cGUiOnsibXlzcWxUeXBlIjoiYmlnaW50IiwiY2hhcnNldCI6IiIsImNvbGxhdGUiOiIiLCJsZW5ndGgiOi0xLCJkZWNpbWFsIjotMX0sIm51bGxhYmxlIjp0cnVlLCJkZWZhdWx0IjpudWxsfSx7Im5hbWUiOiJ2IiwiZGF0YVR5cGUiOnsibXlzcWxUeXBlIjoiYmlnaW50IiwiY2hhcnNldCI6IiIsImNvbGxhdGUiOiIiLCJsZW5ndGgiOi0xLCJkZWNpbWFsIjotMX0sIm51bGxhYmxlIjp0cnVlLCJkZWZhdWx0IjpudWxsfV0sImluZGV4ZXMiOlt7Im5hbWUiOiJwcmltYXJ5IiwidW5pcXVlIjp0cnVlLCJwcmltYXJ5Ijp0cnVlLCJudWxsYWJsZSI6ZmFsc2UsImNvbHVtbnMiOlsiaWQiXX1dfX0="
+    },
+    {
+      "ddl_type": 2,
+      "expected": {
+        "buildTs": 1795288294898,
+        "commitTs": 470232271403876354,
+        "sql": "DROP DATABASE `SourceDB_dst`",
+        "type": "QUERY",
+        "version": 1
+      },
+      "key": null,
+      "kind": "drop-database",
+      "omitted": false,
+      "original_query": "DROP DATABASE `SourceDB`",
+      "protocol": "simple-json",
+      "query": "DROP DATABASE `SourceDB_dst`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "",
+      "topic": "fallback",
+      "value": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoiUVVFUlkiLCJzcWwiOiJEUk9QIERBVEFCQVNFIGBTb3VyY2VEQl9kc3RgIiwiY29tbWl0VHMiOjQ3MDIzMjI3MTQwMzg3NjM1NCwiYnVpbGRUcyI6MTc5NTI4ODI5NDg5OH0="
+    },
+    {
+      "ddl_type": 17,
+      "key": null,
+      "kind": "bootstrap",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "simple-avro",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "FgICAuaXq/i/aBhTb3VyY2VEQl9kc3QYaXRlbXNfbWlycm9yVILoxqvN8MyGDQYEaWQMYmlnaW50AAABAAACAAIAAAACdQxiaWdpbnQAAAEAAAIAAgABAAJ2DGJpZ2ludAAAAQAAAgACAAEAAAIOcHJpbWFyeQEBAAIEaWQAAA=="
+    },
+    {
+      "ddl_type": 17,
+      "key": null,
+      "kind": "alter",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "simple-avro",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "FgQEAgJ4QUxURVIgVEFCTEUgYFNvdXJjZURCX2RzdGAuYGl0ZW1zX21pcnJvcmAgQ09NTUVOVCA9ICdyb3V0ZWQnhICgr83wzIYN5per+L9oAhhTb3VyY2VEQl9kc3QYaXRlbXNfbWlycm9yVILoxqvN8MyGDQYEaWQMYmlnaW50AAABAAACAAIAAAACdQxiaWdpbnQAAAEAAAIAAgABAAJ2DGJpZ2ludAAAAQAAAgACAAEAAAIOcHJpbWFyeQEBAAIEaWQAAAA="
+    },
+    {
+      "ddl_type": 14,
+      "key": null,
+      "kind": "rename",
+      "omitted": false,
+      "original_query": "RENAME TABLE `SourceDB`.`previous` TO `SourceDB`.`items`",
+      "protocol": "simple-avro",
+      "query": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.previous",
+      "value": "FgQEAgacAVJFTkFNRSBUQUJMRSBgU291cmNlREJfZHN0YC5gcHJldmlvdXNfbWlycm9yYCBUTyBgU291cmNlREJfZHN0YC5gaXRlbXNfbWlycm9yYISAoK/N8MyGDeaXq/i/aAIYU291cmNlREJfZHN0GGl0ZW1zX21pcnJvclSC6MarzfDMhg0GBGlkDGJpZ2ludAAAAQAAAgACAAAAAnUMYmlnaW50AAABAAACAAIAAQACdgxiaWdpbnQAAAEAAAIAAgABAAACDnByaW1hcnkBAQACBGlkAAAA"
+    },
+    {
+      "ddl_type": 2,
+      "key": null,
+      "kind": "drop-database",
+      "omitted": false,
+      "original_query": "DROP DATABASE `SourceDB`",
+      "protocol": "simple-avro",
+      "query": "DROP DATABASE `SourceDB_dst`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "",
+      "topic": "fallback",
+      "value": "FgQEAg44RFJPUCBEQVRBQkFTRSBgU291cmNlREJfZHN0YISAoK/N8MyGDeaXq/i/aAAA"
+    },
+    {
+      "ddl_type": 17,
+      "expected": {
+        "payload": {
+          "databaseName": "SourceDB_dst",
+          "ddl": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+          "schemaName": null,
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470232271403876354,
+            "connector": "TiCDC",
+            "db": "SourceDB_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "items_mirror",
+            "thread": 0,
+            "ts_ms": 1793793759933,
+            "version": "2.4.0.Final"
+          },
+          "tableChanges": [
+            {
+              "id": "\"SourceDB_dst\".\"items_mirror\"",
+              "table": {
+                "columns": [
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": -5,
+                    "length": null,
+                    "name": "id",
+                    "nativeType": null,
+                    "optional": false,
+                    "position": 1,
+                    "scale": null,
+                    "typeExpression": "BIGINT",
+                    "typeName": "BIGINT"
+                  },
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": -5,
+                    "length": null,
+                    "name": "u",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 2,
+                    "scale": null,
+                    "typeExpression": "BIGINT",
+                    "typeName": "BIGINT"
+                  },
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": -5,
+                    "length": null,
+                    "name": "v",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 3,
+                    "scale": null,
+                    "typeExpression": "BIGINT",
+                    "typeName": "BIGINT"
+                  }
+                ],
+                "comment": null,
+                "defaultCharsetName": "",
+                "primaryKeyColumnNames": [
+                  "id"
+                ]
+              },
+              "type": "ALTER"
+            }
+          ],
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "ts_ms",
+              "optional": false,
+              "type": "int64"
+            },
+            {
+              "field": "databaseName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "schemaName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "ddl",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "tableChanges",
+              "items": {
+                "fields": [
+                  {
+                    "field": "type",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "id",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "table",
+                    "fields": [
+                      {
+                        "field": "defaultCharsetName",
+                        "optional": true,
+                        "type": "string"
+                      },
+                      {
+                        "field": "primaryKeyColumnNames",
+                        "items": {
+                          "optional": false,
+                          "type": "string"
+                        },
+                        "optional": true,
+                        "type": "array"
+                      },
+                      {
+                        "field": "columns",
+                        "items": {
+                          "fields": [
+                            {
+                              "field": "name",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "jdbcType",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "nativeType",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "typeName",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "typeExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "charsetName",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "length",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "scale",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "position",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "optional",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "autoIncremented",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "generated",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "comment",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "defaultValueExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "enumValues",
+                              "items": {
+                                "optional": false,
+                                "type": "string"
+                              },
+                              "optional": true,
+                              "type": "array"
+                            }
+                          ],
+                          "name": "io.debezium.connector.schema.Column",
+                          "optional": false,
+                          "type": "struct",
+                          "version": 1
+                        },
+                        "optional": false,
+                        "type": "array"
+                      },
+                      {
+                        "field": "comment",
+                        "optional": true,
+                        "type": "string"
+                      }
+                    ],
+                    "name": "io.debezium.connector.schema.Table",
+                    "optional": true,
+                    "type": "struct",
+                    "version": 1
+                  }
+                ],
+                "name": "io.debezium.connector.schema.Change",
+                "optional": false,
+                "type": "struct",
+                "version": 1
+              },
+              "optional": false,
+              "type": "array"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeValue",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "databaseName": "SourceDB_dst"
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "databaseName",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeKey",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImRhdGFiYXNlTmFtZSI6IlNvdXJjZURCX2RzdCJ9LCJzY2hlbWEiOnsidHlwZSI6InN0cnVjdCIsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU2NoZW1hQ2hhbmdlS2V5Iiwib3B0aW9uYWwiOmZhbHNlLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoiZGF0YWJhc2VOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn1dfX0=",
+      "kind": "alter",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "debezium",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTM3OTM3NTk5MzMsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMjMyMjcxNDAzODc2MzU0LCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI4ODI5NDg5OSwiZGF0YWJhc2VOYW1lIjoiU291cmNlREJfZHN0Iiwic2NoZW1hTmFtZSI6bnVsbCwiZGRsIjoiQUxURVIgVEFCTEUgYFNvdXJjZURCX2RzdGAuYGl0ZW1zX21pcnJvcmAgQ09NTUVOVCA9ICdyb3V0ZWQnIiwidGFibGVDaGFuZ2VzIjpbeyJ0eXBlIjoiQUxURVIiLCJpZCI6IlwiU291cmNlREJfZHN0XCIuXCJpdGVtc19taXJyb3JcIiIsInRhYmxlIjp7ImRlZmF1bHRDaGFyc2V0TmFtZSI6IiIsInByaW1hcnlLZXlDb2x1bW5OYW1lcyI6WyJpZCJdLCJjb2x1bW5zIjpbeyJuYW1lIjoiaWQiLCJqZGJjVHlwZSI6LTUsIm5hdGl2ZVR5cGUiOm51bGwsImNvbW1lbnQiOm51bGwsImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iOm51bGwsImVudW1WYWx1ZXMiOm51bGwsInR5cGVOYW1lIjoiQklHSU5UIiwidHlwZUV4cHJlc3Npb24iOiJCSUdJTlQiLCJjaGFyc2V0TmFtZSI6bnVsbCwibGVuZ3RoIjpudWxsLCJzY2FsZSI6bnVsbCwicG9zaXRpb24iOjEsIm9wdGlvbmFsIjpmYWxzZSwiYXV0b0luY3JlbWVudGVkIjpmYWxzZSwiZ2VuZXJhdGVkIjpmYWxzZX0seyJuYW1lIjoidSIsImpkYmNUeXBlIjotNSwibmF0aXZlVHlwZSI6bnVsbCwiY29tbWVudCI6bnVsbCwiZGVmYXVsdFZhbHVlRXhwcmVzc2lvbiI6bnVsbCwiZW51bVZhbHVlcyI6bnVsbCwidHlwZU5hbWUiOiJCSUdJTlQiLCJ0eXBlRXhwcmVzc2lvbiI6IkJJR0lOVCIsImNoYXJzZXROYW1lIjpudWxsLCJsZW5ndGgiOm51bGwsInNjYWxlIjpudWxsLCJwb3NpdGlvbiI6Miwib3B0aW9uYWwiOnRydWUsImF1dG9JbmNyZW1lbnRlZCI6ZmFsc2UsImdlbmVyYXRlZCI6ZmFsc2V9LHsibmFtZSI6InYiLCJqZGJjVHlwZSI6LTUsIm5hdGl2ZVR5cGUiOm51bGwsImNvbW1lbnQiOm51bGwsImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iOm51bGwsImVudW1WYWx1ZXMiOm51bGwsInR5cGVOYW1lIjoiQklHSU5UIiwidHlwZUV4cHJlc3Npb24iOiJCSUdJTlQiLCJjaGFyc2V0TmFtZSI6bnVsbCwibGVuZ3RoIjpudWxsLCJzY2FsZSI6bnVsbCwicG9zaXRpb24iOjMsIm9wdGlvbmFsIjp0cnVlLCJhdXRvSW5jcmVtZW50ZWQiOmZhbHNlLCJnZW5lcmF0ZWQiOmZhbHNlfV0sImNvbW1lbnQiOm51bGx9fV19LCJzY2hlbWEiOnsib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RydWN0IiwidmVyc2lvbiI6MSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5TY2hlbWFDaGFuZ2VWYWx1ZSIsImZpZWxkcyI6W3sidHlwZSI6InN0cnVjdCIsImZpZWxkcyI6W3sidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJ2ZXJzaW9uIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImNvbm5lY3RvciJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJuYW1lIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidHNfbXMifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImlvLmRlYmV6aXVtLmRhdGEuRW51bSIsInZlcnNpb24iOjEsInBhcmFtZXRlcnMiOnsiYWxsb3dlZCI6InRydWUsbGFzdCxmYWxzZSxpbmNyZW1lbnRhbCJ9LCJkZWZhdWx0IjoiZmFsc2UiLCJmaWVsZCI6InNuYXBzaG90In0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImRiIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoic2VxdWVuY2UifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ0YWJsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InNlcnZlcl9pZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6Imd0aWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiZmlsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InBvcyJ9LHsidHlwZSI6ImludDMyIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InJvdyJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGhyZWFkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoicXVlcnkifV0sIm9wdGlvbmFsIjpmYWxzZSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5Tb3VyY2UiLCJmaWVsZCI6InNvdXJjZSJ9LHsiZmllbGQiOiJ0c19tcyIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDY0In0seyJmaWVsZCI6ImRhdGFiYXNlTmFtZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InNjaGVtYU5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJkZGwiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0YWJsZUNoYW5nZXMiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7Im5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3Iuc2NoZW1hLkNoYW5nZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cnVjdCIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJ0eXBlIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImlkIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InRhYmxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5UYWJsZSIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJkZWZhdWx0Q2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJwcmltYXJ5S2V5Q29sdW1uTmFtZXMiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZX19LHsiZmllbGQiOiJjb2x1bW5zIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5Db2x1bW4iLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJ1Y3QiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoibmFtZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJqZGJjVHlwZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im5hdGl2ZVR5cGUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InR5cGVOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InR5cGVFeHByZXNzaW9uIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiY2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJsZW5ndGgiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InNjYWxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJwb3NpdGlvbiIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im9wdGlvbmFsIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJib29sZWFuIn0seyJmaWVsZCI6ImF1dG9JbmNyZW1lbnRlZCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYm9vbGVhbiJ9LHsiZmllbGQiOiJnZW5lcmF0ZWQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImJvb2xlYW4ifSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJlbnVtVmFsdWVzIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2V9fV19fSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn1dfV19fV19fQ=="
+    },
+    {
+      "ddl_type": 14,
+      "expected": {
+        "payload": {
+          "databaseName": "SourceDB_dst",
+          "ddl": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+          "schemaName": null,
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470232271403876354,
+            "connector": "TiCDC",
+            "db": "SourceDB_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "items_mirror",
+            "thread": 0,
+            "ts_ms": 1793793759933,
+            "version": "2.4.0.Final"
+          },
+          "tableChanges": [
+            {
+              "id": "\"SourceDB_dst\".\"previous_mirror\",\"SourceDB_dst\".\"items_mirror\"",
+              "table": {
+                "columns": [
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": -5,
+                    "length": null,
+                    "name": "id",
+                    "nativeType": null,
+                    "optional": false,
+                    "position": 1,
+                    "scale": null,
+                    "typeExpression": "BIGINT",
+                    "typeName": "BIGINT"
+                  },
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": -5,
+                    "length": null,
+                    "name": "u",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 2,
+                    "scale": null,
+                    "typeExpression": "BIGINT",
+                    "typeName": "BIGINT"
+                  },
+                  {
+                    "autoIncremented": false,
+                    "charsetName": null,
+                    "comment": null,
+                    "defaultValueExpression": null,
+                    "enumValues": null,
+                    "generated": false,
+                    "jdbcType": -5,
+                    "length": null,
+                    "name": "v",
+                    "nativeType": null,
+                    "optional": true,
+                    "position": 3,
+                    "scale": null,
+                    "typeExpression": "BIGINT",
+                    "typeName": "BIGINT"
+                  }
+                ],
+                "comment": null,
+                "defaultCharsetName": "",
+                "primaryKeyColumnNames": [
+                  "id"
+                ]
+              },
+              "type": "ALTER"
+            }
+          ],
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "ts_ms",
+              "optional": false,
+              "type": "int64"
+            },
+            {
+              "field": "databaseName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "schemaName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "ddl",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "tableChanges",
+              "items": {
+                "fields": [
+                  {
+                    "field": "type",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "id",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "table",
+                    "fields": [
+                      {
+                        "field": "defaultCharsetName",
+                        "optional": true,
+                        "type": "string"
+                      },
+                      {
+                        "field": "primaryKeyColumnNames",
+                        "items": {
+                          "optional": false,
+                          "type": "string"
+                        },
+                        "optional": true,
+                        "type": "array"
+                      },
+                      {
+                        "field": "columns",
+                        "items": {
+                          "fields": [
+                            {
+                              "field": "name",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "jdbcType",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "nativeType",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "typeName",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "typeExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "charsetName",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "length",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "scale",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "position",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "optional",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "autoIncremented",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "generated",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "comment",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "defaultValueExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "enumValues",
+                              "items": {
+                                "optional": false,
+                                "type": "string"
+                              },
+                              "optional": true,
+                              "type": "array"
+                            }
+                          ],
+                          "name": "io.debezium.connector.schema.Column",
+                          "optional": false,
+                          "type": "struct",
+                          "version": 1
+                        },
+                        "optional": false,
+                        "type": "array"
+                      },
+                      {
+                        "field": "comment",
+                        "optional": true,
+                        "type": "string"
+                      }
+                    ],
+                    "name": "io.debezium.connector.schema.Table",
+                    "optional": true,
+                    "type": "struct",
+                    "version": 1
+                  }
+                ],
+                "name": "io.debezium.connector.schema.Change",
+                "optional": false,
+                "type": "struct",
+                "version": 1
+              },
+              "optional": false,
+              "type": "array"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeValue",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "databaseName": "SourceDB_dst"
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "databaseName",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeKey",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImRhdGFiYXNlTmFtZSI6IlNvdXJjZURCX2RzdCJ9LCJzY2hlbWEiOnsidHlwZSI6InN0cnVjdCIsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU2NoZW1hQ2hhbmdlS2V5Iiwib3B0aW9uYWwiOmZhbHNlLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoiZGF0YWJhc2VOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn1dfX0=",
+      "kind": "rename",
+      "omitted": false,
+      "original_query": "RENAME TABLE `SourceDB`.`previous` TO `SourceDB`.`items`",
+      "protocol": "debezium",
+      "query": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.previous",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTM3OTM3NTk5MzMsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiaXRlbXNfbWlycm9yIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMjMyMjcxNDAzODc2MzU0LCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI4ODI5NDg5OSwiZGF0YWJhc2VOYW1lIjoiU291cmNlREJfZHN0Iiwic2NoZW1hTmFtZSI6bnVsbCwiZGRsIjoiUkVOQU1FIFRBQkxFIGBTb3VyY2VEQl9kc3RgLmBwcmV2aW91c19taXJyb3JgIFRPIGBTb3VyY2VEQl9kc3RgLmBpdGVtc19taXJyb3JgIiwidGFibGVDaGFuZ2VzIjpbeyJ0eXBlIjoiQUxURVIiLCJpZCI6IlwiU291cmNlREJfZHN0XCIuXCJwcmV2aW91c19taXJyb3JcIixcIlNvdXJjZURCX2RzdFwiLlwiaXRlbXNfbWlycm9yXCIiLCJ0YWJsZSI6eyJkZWZhdWx0Q2hhcnNldE5hbWUiOiIiLCJwcmltYXJ5S2V5Q29sdW1uTmFtZXMiOlsiaWQiXSwiY29sdW1ucyI6W3sibmFtZSI6ImlkIiwiamRiY1R5cGUiOi01LCJuYXRpdmVUeXBlIjpudWxsLCJjb21tZW50IjpudWxsLCJkZWZhdWx0VmFsdWVFeHByZXNzaW9uIjpudWxsLCJlbnVtVmFsdWVzIjpudWxsLCJ0eXBlTmFtZSI6IkJJR0lOVCIsInR5cGVFeHByZXNzaW9uIjoiQklHSU5UIiwiY2hhcnNldE5hbWUiOm51bGwsImxlbmd0aCI6bnVsbCwic2NhbGUiOm51bGwsInBvc2l0aW9uIjoxLCJvcHRpb25hbCI6ZmFsc2UsImF1dG9JbmNyZW1lbnRlZCI6ZmFsc2UsImdlbmVyYXRlZCI6ZmFsc2V9LHsibmFtZSI6InUiLCJqZGJjVHlwZSI6LTUsIm5hdGl2ZVR5cGUiOm51bGwsImNvbW1lbnQiOm51bGwsImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iOm51bGwsImVudW1WYWx1ZXMiOm51bGwsInR5cGVOYW1lIjoiQklHSU5UIiwidHlwZUV4cHJlc3Npb24iOiJCSUdJTlQiLCJjaGFyc2V0TmFtZSI6bnVsbCwibGVuZ3RoIjpudWxsLCJzY2FsZSI6bnVsbCwicG9zaXRpb24iOjIsIm9wdGlvbmFsIjp0cnVlLCJhdXRvSW5jcmVtZW50ZWQiOmZhbHNlLCJnZW5lcmF0ZWQiOmZhbHNlfSx7Im5hbWUiOiJ2IiwiamRiY1R5cGUiOi01LCJuYXRpdmVUeXBlIjpudWxsLCJjb21tZW50IjpudWxsLCJkZWZhdWx0VmFsdWVFeHByZXNzaW9uIjpudWxsLCJlbnVtVmFsdWVzIjpudWxsLCJ0eXBlTmFtZSI6IkJJR0lOVCIsInR5cGVFeHByZXNzaW9uIjoiQklHSU5UIiwiY2hhcnNldE5hbWUiOm51bGwsImxlbmd0aCI6bnVsbCwic2NhbGUiOm51bGwsInBvc2l0aW9uIjozLCJvcHRpb25hbCI6dHJ1ZSwiYXV0b0luY3JlbWVudGVkIjpmYWxzZSwiZ2VuZXJhdGVkIjpmYWxzZX1dLCJjb21tZW50IjpudWxsfX1dfSwic2NoZW1hIjp7Im9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cnVjdCIsInZlcnNpb24iOjEsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU2NoZW1hQ2hhbmdlVmFsdWUiLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJ1Y3QiLCJmaWVsZHMiOlt7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidmVyc2lvbiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJjb25uZWN0b3IifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoibmFtZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InRzX21zIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsIm5hbWUiOiJpby5kZWJleml1bS5kYXRhLkVudW0iLCJ2ZXJzaW9uIjoxLCJwYXJhbWV0ZXJzIjp7ImFsbG93ZWQiOiJ0cnVlLGxhc3QsZmFsc2UsaW5jcmVtZW50YWwifSwiZGVmYXVsdCI6ImZhbHNlIiwiZmllbGQiOiJzbmFwc2hvdCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJkYiJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InNlcXVlbmNlIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGFibGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJzZXJ2ZXJfaWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJndGlkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImZpbGUifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJwb3MifSx7InR5cGUiOiJpbnQzMiIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJyb3cifSx7InR5cGUiOiJpbnQ2NCIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InRocmVhZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6InF1ZXJ5In1dLCJvcHRpb25hbCI6ZmFsc2UsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU291cmNlIiwiZmllbGQiOiJzb3VyY2UifSx7ImZpZWxkIjoidHNfbXMiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJpbnQ2NCJ9LHsiZmllbGQiOiJkYXRhYmFzZU5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJzY2hlbWFOYW1lIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiZGRsIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoidGFibGVDaGFuZ2VzIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5DaGFuZ2UiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJ1Y3QiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoidHlwZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJpZCIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0YWJsZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RydWN0IiwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5zY2hlbWEuVGFibGUiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoiZGVmYXVsdENoYXJzZXROYW1lIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoicHJpbWFyeUtleUNvbHVtbk5hbWVzIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2V9fSx7ImZpZWxkIjoiY29sdW1ucyIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5zY2hlbWEuQ29sdW1uIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RydWN0IiwidmVyc2lvbiI6MSwiZmllbGRzIjpbeyJmaWVsZCI6Im5hbWUiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiamRiY1R5cGUiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJuYXRpdmVUeXBlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJ0eXBlTmFtZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0eXBlRXhwcmVzc2lvbiIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImNoYXJzZXROYW1lIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoibGVuZ3RoIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJzY2FsZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiaW50MzIifSx7ImZpZWxkIjoicG9zaXRpb24iLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJvcHRpb25hbCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYm9vbGVhbiJ9LHsiZmllbGQiOiJhdXRvSW5jcmVtZW50ZWQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImJvb2xlYW4ifSx7ImZpZWxkIjoiZ2VuZXJhdGVkIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJib29sZWFuIn0seyJmaWVsZCI6ImNvbW1lbnQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJkZWZhdWx0VmFsdWVFeHByZXNzaW9uIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiZW51bVZhbHVlcyIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlfX1dfX0seyJmaWVsZCI6ImNvbW1lbnQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9XX1dfX1dfX0="
+    },
+    {
+      "ddl_type": 2,
+      "expected": {
+        "payload": {
+          "databaseName": "SourceDB_dst",
+          "ddl": "DROP DATABASE `SourceDB_dst`",
+          "schemaName": null,
+          "source": {
+            "cluster_id": "cluster.alpha",
+            "commit_ts": 470232271403876354,
+            "connector": "TiCDC",
+            "db": "SourceDB_dst",
+            "file": "",
+            "gtid": null,
+            "name": "cluster.alpha",
+            "pos": 0,
+            "query": null,
+            "row": 0,
+            "server_id": 0,
+            "snapshot": "false",
+            "table": "",
+            "thread": 0,
+            "ts_ms": 1793793759933,
+            "version": "2.4.0.Final"
+          },
+          "tableChanges": [],
+          "ts_ms": 0
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "source",
+              "fields": [
+                {
+                  "field": "version",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "connector",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "name",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "ts_ms",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "default": "false",
+                  "field": "snapshot",
+                  "name": "io.debezium.data.Enum",
+                  "optional": true,
+                  "parameters": {
+                    "allowed": "true,last,false,incremental"
+                  },
+                  "type": "string",
+                  "version": 1
+                },
+                {
+                  "field": "db",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "sequence",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "table",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "server_id",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "gtid",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "field": "file",
+                  "optional": false,
+                  "type": "string"
+                },
+                {
+                  "field": "pos",
+                  "optional": false,
+                  "type": "int64"
+                },
+                {
+                  "field": "row",
+                  "optional": false,
+                  "type": "int32"
+                },
+                {
+                  "field": "thread",
+                  "optional": true,
+                  "type": "int64"
+                },
+                {
+                  "field": "query",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "name": "io.debezium.connector.mysql.Source",
+              "optional": false,
+              "type": "struct"
+            },
+            {
+              "field": "ts_ms",
+              "optional": false,
+              "type": "int64"
+            },
+            {
+              "field": "databaseName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "schemaName",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "ddl",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "field": "tableChanges",
+              "items": {
+                "fields": [
+                  {
+                    "field": "type",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "id",
+                    "optional": false,
+                    "type": "string"
+                  },
+                  {
+                    "field": "table",
+                    "fields": [
+                      {
+                        "field": "defaultCharsetName",
+                        "optional": true,
+                        "type": "string"
+                      },
+                      {
+                        "field": "primaryKeyColumnNames",
+                        "items": {
+                          "optional": false,
+                          "type": "string"
+                        },
+                        "optional": true,
+                        "type": "array"
+                      },
+                      {
+                        "field": "columns",
+                        "items": {
+                          "fields": [
+                            {
+                              "field": "name",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "jdbcType",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "nativeType",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "typeName",
+                              "optional": false,
+                              "type": "string"
+                            },
+                            {
+                              "field": "typeExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "charsetName",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "length",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "scale",
+                              "optional": true,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "position",
+                              "optional": false,
+                              "type": "int32"
+                            },
+                            {
+                              "field": "optional",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "autoIncremented",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "generated",
+                              "optional": true,
+                              "type": "boolean"
+                            },
+                            {
+                              "field": "comment",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "defaultValueExpression",
+                              "optional": true,
+                              "type": "string"
+                            },
+                            {
+                              "field": "enumValues",
+                              "items": {
+                                "optional": false,
+                                "type": "string"
+                              },
+                              "optional": true,
+                              "type": "array"
+                            }
+                          ],
+                          "name": "io.debezium.connector.schema.Column",
+                          "optional": false,
+                          "type": "struct",
+                          "version": 1
+                        },
+                        "optional": false,
+                        "type": "array"
+                      },
+                      {
+                        "field": "comment",
+                        "optional": true,
+                        "type": "string"
+                      }
+                    ],
+                    "name": "io.debezium.connector.schema.Table",
+                    "optional": true,
+                    "type": "struct",
+                    "version": 1
+                  }
+                ],
+                "name": "io.debezium.connector.schema.Change",
+                "optional": false,
+                "type": "struct",
+                "version": 1
+              },
+              "optional": false,
+              "type": "array"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeValue",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "expected_key": {
+        "payload": {
+          "databaseName": "SourceDB_dst"
+        },
+        "schema": {
+          "fields": [
+            {
+              "field": "databaseName",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "name": "io.debezium.connector.mysql.SchemaChangeKey",
+          "optional": false,
+          "type": "struct",
+          "version": 1
+        }
+      },
+      "key": "eyJwYXlsb2FkIjp7ImRhdGFiYXNlTmFtZSI6IlNvdXJjZURCX2RzdCJ9LCJzY2hlbWEiOnsidHlwZSI6InN0cnVjdCIsIm5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3IubXlzcWwuU2NoZW1hQ2hhbmdlS2V5Iiwib3B0aW9uYWwiOmZhbHNlLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoiZGF0YWJhc2VOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn1dfX0=",
+      "kind": "drop-database",
+      "omitted": false,
+      "original_query": "DROP DATABASE `SourceDB`",
+      "protocol": "debezium",
+      "query": "DROP DATABASE `SourceDB_dst`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "",
+      "topic": "fallback",
+      "value": "eyJwYXlsb2FkIjp7InNvdXJjZSI6eyJ2ZXJzaW9uIjoiMi40LjAuRmluYWwiLCJjb25uZWN0b3IiOiJUaUNEQyIsIm5hbWUiOiJjbHVzdGVyLmFscGhhIiwidHNfbXMiOjE3OTM3OTM3NTk5MzMsInNuYXBzaG90IjoiZmFsc2UiLCJkYiI6IlNvdXJjZURCX2RzdCIsInRhYmxlIjoiIiwic2VydmVyX2lkIjowLCJndGlkIjpudWxsLCJmaWxlIjoiIiwicG9zIjowLCJyb3ciOjAsInRocmVhZCI6MCwicXVlcnkiOm51bGwsImNvbW1pdF90cyI6NDcwMjMyMjcxNDAzODc2MzU0LCJjbHVzdGVyX2lkIjoiY2x1c3Rlci5hbHBoYSJ9LCJ0c19tcyI6MTc5NTI4ODI5NDg5OSwiZGF0YWJhc2VOYW1lIjoiU291cmNlREJfZHN0Iiwic2NoZW1hTmFtZSI6bnVsbCwiZGRsIjoiRFJPUCBEQVRBQkFTRSBgU291cmNlREJfZHN0YCIsInRhYmxlQ2hhbmdlcyI6W119LCJzY2hlbWEiOnsib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RydWN0IiwidmVyc2lvbiI6MSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5TY2hlbWFDaGFuZ2VWYWx1ZSIsImZpZWxkcyI6W3sidHlwZSI6InN0cnVjdCIsImZpZWxkcyI6W3sidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJ2ZXJzaW9uIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImNvbm5lY3RvciJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZSwiZmllbGQiOiJuYW1lIn0seyJ0eXBlIjoiaW50NjQiLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoidHNfbXMifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwibmFtZSI6ImlvLmRlYmV6aXVtLmRhdGEuRW51bSIsInZlcnNpb24iOjEsInBhcmFtZXRlcnMiOnsiYWxsb3dlZCI6InRydWUsbGFzdCxmYWxzZSxpbmNyZW1lbnRhbCJ9LCJkZWZhdWx0IjoiZmFsc2UiLCJmaWVsZCI6InNuYXBzaG90In0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6ImRiIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoic2VxdWVuY2UifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6dHJ1ZSwiZmllbGQiOiJ0YWJsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InNlcnZlcl9pZCJ9LHsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjp0cnVlLCJmaWVsZCI6Imd0aWQifSx7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2UsImZpZWxkIjoiZmlsZSJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InBvcyJ9LHsidHlwZSI6ImludDMyIiwib3B0aW9uYWwiOmZhbHNlLCJmaWVsZCI6InJvdyJ9LHsidHlwZSI6ImludDY0Iiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoidGhyZWFkIn0seyJ0eXBlIjoic3RyaW5nIiwib3B0aW9uYWwiOnRydWUsImZpZWxkIjoicXVlcnkifV0sIm9wdGlvbmFsIjpmYWxzZSwibmFtZSI6ImlvLmRlYmV6aXVtLmNvbm5lY3Rvci5teXNxbC5Tb3VyY2UiLCJmaWVsZCI6InNvdXJjZSJ9LHsiZmllbGQiOiJ0c19tcyIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDY0In0seyJmaWVsZCI6ImRhdGFiYXNlTmFtZSIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InNjaGVtYU5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJkZGwiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJ0YWJsZUNoYW5nZXMiLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7Im5hbWUiOiJpby5kZWJleml1bS5jb25uZWN0b3Iuc2NoZW1hLkNoYW5nZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cnVjdCIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJ0eXBlIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImlkIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InRhYmxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJ1Y3QiLCJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5UYWJsZSIsInZlcnNpb24iOjEsImZpZWxkcyI6W3siZmllbGQiOiJkZWZhdWx0Q2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJwcmltYXJ5S2V5Q29sdW1uTmFtZXMiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsidHlwZSI6InN0cmluZyIsIm9wdGlvbmFsIjpmYWxzZX19LHsiZmllbGQiOiJjb2x1bW5zIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoiYXJyYXkiLCJpdGVtcyI6eyJuYW1lIjoiaW8uZGViZXppdW0uY29ubmVjdG9yLnNjaGVtYS5Db2x1bW4iLCJvcHRpb25hbCI6ZmFsc2UsInR5cGUiOiJzdHJ1Y3QiLCJ2ZXJzaW9uIjoxLCJmaWVsZHMiOlt7ImZpZWxkIjoibmFtZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJqZGJjVHlwZSIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im5hdGl2ZVR5cGUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InR5cGVOYW1lIiwib3B0aW9uYWwiOmZhbHNlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6InR5cGVFeHByZXNzaW9uIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJzdHJpbmcifSx7ImZpZWxkIjoiY2hhcnNldE5hbWUiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJsZW5ndGgiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6InNjYWxlIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJpbnQzMiJ9LHsiZmllbGQiOiJwb3NpdGlvbiIsIm9wdGlvbmFsIjpmYWxzZSwidHlwZSI6ImludDMyIn0seyJmaWVsZCI6Im9wdGlvbmFsIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJib29sZWFuIn0seyJmaWVsZCI6ImF1dG9JbmNyZW1lbnRlZCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoiYm9vbGVhbiJ9LHsiZmllbGQiOiJnZW5lcmF0ZWQiLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6ImJvb2xlYW4ifSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn0seyJmaWVsZCI6ImRlZmF1bHRWYWx1ZUV4cHJlc3Npb24iLCJvcHRpb25hbCI6dHJ1ZSwidHlwZSI6InN0cmluZyJ9LHsiZmllbGQiOiJlbnVtVmFsdWVzIiwib3B0aW9uYWwiOnRydWUsInR5cGUiOiJhcnJheSIsIml0ZW1zIjp7InR5cGUiOiJzdHJpbmciLCJvcHRpb25hbCI6ZmFsc2V9fV19fSx7ImZpZWxkIjoiY29tbWVudCIsIm9wdGlvbmFsIjp0cnVlLCJ0eXBlIjoic3RyaW5nIn1dfV19fV19fQ=="
+    },
+    {
+      "ddl_type": 17,
+      "key": null,
+      "kind": "alter",
+      "omitted": false,
+      "original_query": "ALTER TABLE `SourceDB`.`items` COMMENT='routed'",
+      "protocol": "avro",
+      "query": "ALTER TABLE `SourceDB_dst`.`items_mirror` COMMENT = 'routed'",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.items",
+      "value": "AXsicXVlcnkiOiJBTFRFUiBUQUJMRSBgU291cmNlREJfZHN0YC5gaXRlbXNfbWlycm9yYCBDT01NRU5UID0gJ3JvdXRlZCciLCJ0eXBlIjoxNywic2NoZW1hIjoiU291cmNlREJfZHN0IiwidGFibGUiOiJpdGVtc19taXJyb3IiLCJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0fQ=="
+    },
+    {
+      "ddl_type": 14,
+      "key": null,
+      "kind": "rename",
+      "omitted": false,
+      "original_query": "RENAME TABLE `SourceDB`.`previous` TO `SourceDB`.`items`",
+      "protocol": "avro",
+      "query": "RENAME TABLE `SourceDB_dst`.`previous_mirror` TO `SourceDB_dst`.`items_mirror`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "items_mirror",
+      "topic": "route.SourceDB.previous",
+      "value": "AXsicXVlcnkiOiJSRU5BTUUgVEFCTEUgYFNvdXJjZURCX2RzdGAuYHByZXZpb3VzX21pcnJvcmAgVE8gYFNvdXJjZURCX2RzdGAuYGl0ZW1zX21pcnJvcmAiLCJ0eXBlIjoxNCwic2NoZW1hIjoiU291cmNlREJfZHN0IiwidGFibGUiOiJpdGVtc19taXJyb3IiLCJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0fQ=="
+    },
+    {
+      "ddl_type": 2,
+      "key": null,
+      "kind": "drop-database",
+      "omitted": false,
+      "original_query": "DROP DATABASE `SourceDB`",
+      "protocol": "avro",
+      "query": "DROP DATABASE `SourceDB_dst`",
+      "target_schema": "SourceDB_dst",
+      "target_table": "",
+      "topic": "fallback",
+      "value": "AXsicXVlcnkiOiJEUk9QIERBVEFCQVNFIGBTb3VyY2VEQl9kc3RgIiwidHlwZSI6Miwic2NoZW1hIjoiU291cmNlREJfZHN0IiwidGFibGUiOiIiLCJjb21taXRUcyI6NDcwMjMyMjcxNDAzODc2MzU0fQ=="
+    }
+  ],
+  "rules": [
+    {
+      "matcher": [
+        "SourceDB.*"
+      ],
+      "dispatcher": "",
+      "partition": "",
+      "index": "",
+      "columns": null,
+      "topic": "route.{schema}.{table}",
+      "target-schema": "{schema}_dst",
+      "target-table": "{table}_mirror"
+    }
+  ],
+  "schemas": [
+    {
+      "path": "/subjects/route_SourceDB_items-key/versions",
+      "schema": {
+        "fields": [
+          {
+            "name": "id",
+            "type": {
+              "connect.parameters": {
+                "tidb_type": "BIGINT"
+              },
+              "type": "long"
+            }
+          }
+        ],
+        "name": "items_mirror",
+        "namespace": "default.SourceDB_dst",
+        "type": "record"
+      }
+    },
+    {
+      "path": "/subjects/route_SourceDB_items-value/versions",
+      "schema": {
+        "fields": [
+          {
+            "name": "id",
+            "type": {
+              "connect.parameters": {
+                "tidb_type": "BIGINT"
+              },
+              "type": "long"
+            }
+          },
+          {
+            "default": null,
+            "name": "u",
+            "type": [
+              "null",
+              {
+                "connect.parameters": {
+                  "tidb_type": "BIGINT"
+                },
+                "type": "long"
+              }
+            ]
+          },
+          {
+            "default": null,
+            "name": "v",
+            "type": [
+              "null",
+              {
+                "connect.parameters": {
+                  "tidb_type": "BIGINT"
+                },
+                "type": "long"
+              }
+            ]
+          },
+          {
+            "default": "",
+            "name": "_tidb_op",
+            "type": "string"
+          },
+          {
+            "default": 0,
+            "name": "_tidb_commit_ts",
+            "type": "long"
+          },
+          {
+            "default": 0,
+            "name": "_tidb_commit_physical_time",
+            "type": "long"
+          }
+        ],
+        "name": "items_mirror",
+        "namespace": "default.SourceDB_dst",
+        "type": "record"
+      }
+    }
+  ],
+  "source_schema": "SourceDB",
+  "source_table": "items",
+  "table_info": {
+    "id": 42,
+    "name": {
+      "O": "items",
+      "L": "items"
+    },
+    "charset": "",
+    "collate": "",
+    "cols": [
+      {
+        "id": 1,
+        "name": {
+          "O": "id",
+          "L": "id"
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 8,
+          "Flag": 3,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "",
+          "Collate": "",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 0
+      },
+      {
+        "id": 2,
+        "name": {
+          "O": "u",
+          "L": "u"
+        },
+        "offset": 1,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 8,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "",
+          "Collate": "",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 0
+      },
+      {
+        "id": 3,
+        "name": {
+          "O": "v",
+          "L": "v"
+        },
+        "offset": 2,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 8,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "",
+          "Collate": "",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 0
+      }
+    ],
+    "index_info": null,
+    "constraint_info": null,
+    "fk_info": null,
+    "state": 5,
+    "pk_is_handle": true,
+    "is_common_handle": false,
+    "common_handle_version": 0,
+    "comment": "",
+    "auto_inc_id": 0,
+    "auto_id_cache": 0,
+    "auto_rand_id": 0,
+    "max_col_id": 0,
+    "max_idx_id": 0,
+    "max_fk_id": 0,
+    "max_cst_id": 0,
+    "update_timestamp": 470232271400000001,
+    "ShardRowIDBits": 0,
+    "max_shard_row_id_bits": 0,
+    "auto_random_bits": 0,
+    "auto_random_range_bits": 0,
+    "pre_split_regions": 0,
+    "partition": null,
+    "compression": "",
+    "view": null,
+    "sequence": null,
+    "Lock": null,
+    "version": 0,
+    "tiflash_replica": null,
+    "is_columnar": false,
+    "temp_table_type": 0,
+    "cache_table_status": 0,
+    "policy_ref_info": null,
+    "stats_options": null,
+    "exchange_partition_info": null,
+    "ttl_info": null,
+    "revision": 0
+  },
+  "target_schema": "SourceDB_dst",
+  "target_table": "items_mirror",
+  "topic": "route.SourceDB.items"
+}

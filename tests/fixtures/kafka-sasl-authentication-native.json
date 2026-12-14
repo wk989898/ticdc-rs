@@ -1,0 +1,929 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "rows": [
+    {
+      "begin_error": "",
+      "index": 0,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "ascii",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=x65nRxIJPw883xrG7JeQdLCkVEGzIzX0CyVuCpiwpx4=",
+          "error": ""
+        },
+        {
+          "challenge": "v=FPQtYxV/QYLTqGEE23PdTBbwlYY2HvqxZ0fIL4aeclo=",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 1,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "escaped-name",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=a=2Cb=3Dc,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=1U0+r2LAoPkxQdYzos5wOKsnc2ewYMtpNVSUuAo2D5c=",
+          "error": ""
+        },
+        {
+          "challenge": "v=pUtF7wZp8Ymk3HWy7wqeSjnFtY5BkrvLeOY1t3DLIHk=",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "612c623d63"
+    },
+    {
+      "begin_error": "",
+      "index": 2,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "saslprep-mapping",
+      "nonce": "clientnonce",
+      "password_hex": "e285a8",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=IX ,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=DseHsSgHu43buUuwuZg+RkZT8639p5jankLW0mCmdls=",
+          "error": ""
+        },
+        {
+          "challenge": "v=OLKMCIczfdGI2UHQosGJqdM8p36yK1HOgD8UDfuauH4=",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "49c2ad58e2808bc2a0"
+    },
+    {
+      "begin_error": "Error SASLprepping username 'a\ufffd\ufffd': prohibited character (rune: '\\ufffd')",
+      "index": 3,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "invalid-utf8",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "61e282"
+    },
+    {
+      "begin_error": "Error SASLprepping username 'u\u0000': prohibited character (rune: '\\u0000')",
+      "index": 4,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "prohibited-user",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "7500"
+    },
+    {
+      "begin_error": "Error SASLprepping password 'p\ue000': prohibited character (rune: '\\ue000')",
+      "index": 5,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "prohibited-password",
+      "nonce": "clientnonce",
+      "password_hex": "70ee8080",
+      "steps": [],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "Error SASLprepping username '\u0221': prohibited character (rune: '\\u0221')",
+      "index": 6,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "unassigned-user",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "c8a1"
+    },
+    {
+      "begin_error": "Error SASLprepping username '\u0627a\u0627': BiDi string can't have runes from category L (rune: '\\u0061')",
+      "index": 7,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "bidi-letter",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "d8a761d8a7"
+    },
+    {
+      "begin_error": "Error SASLprepping username '1\u0627': BiDi string first rune must have category R or AL (rune: '\\u0031')",
+      "index": 8,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "bidi-first",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "31d8a7"
+    },
+    {
+      "begin_error": "Error SASLprepping username '\u06271': BiDi string last rune must have category R or AL (rune: '\\u0031')",
+      "index": 9,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "bidi-last",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "d8a731"
+    },
+    {
+      "begin_error": "",
+      "index": 10,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "equal-nonce",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonce,p=e4+E9l9zYxTQozTi5YaV+vpyAFjm3jvWJC06atG4ll0=",
+          "error": ""
+        },
+        {
+          "challenge": "v=izzxa6XfRi1cKH+J9/eMGjDfyW/JOaLGJDb2Gcl1EOk=",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 11,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "extension",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096,x=ignored",
+          "response": "c=biws,r=clientnonceservernonce,p=9+SoHxhqFE4Ae0OjCeRJ/HZhUqjPtwO2ozivui47zDc=",
+          "error": ""
+        },
+        {
+          "challenge": "v=1dmhBeZz16utPYvrP/f1ndJaUo6wVM+lx/0/tsjX2uk=",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 12,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "short-nonce",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=wrong,s=c2FsdA==,i=4096",
+          "response": "",
+          "error": "server nonce did not extend client nonce"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 13,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "low-iterations",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4095",
+          "response": "",
+          "error": "server requested too few iterations (4095)"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 14,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "mandatory-extension",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "m=required,r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "",
+          "error": "SCRAM message extensions are not supported"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 15,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "short-server-first",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce",
+          "response": "",
+          "error": "not enough fields in first server message"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 16,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "wrong-first-field",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "x=clientnonce,s=c2FsdA==,i=4096",
+          "response": "",
+          "error": "error parsing 'x=clientnonce' for field 'r'"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 17,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "bad-salt",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce,s=!!!,i=4096",
+          "response": "",
+          "error": "illegal base64 data at input byte 0"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 18,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "bad-iterations",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce,s=c2FsdA==,i=bad",
+          "response": "",
+          "error": "error parsing field 'i': strconv.Atoi: parsing \"bad\": invalid syntax"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 19,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "server-error",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=x65nRxIJPw883xrG7JeQdLCkVEGzIzX0CyVuCpiwpx4=",
+          "error": ""
+        },
+        {
+          "challenge": "e=invalid-proof",
+          "response": "",
+          "error": "server error: invalid-proof"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 20,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-256",
+      "name": "bad-verifier",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=x65nRxIJPw883xrG7JeQdLCkVEGzIzX0CyVuCpiwpx4=",
+          "error": ""
+        },
+        {
+          "challenge": "v=AA==",
+          "response": "",
+          "error": "server validation failed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 21,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "ascii",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=r51rk3lLXwA5t57olR5EeIyKZHmPARXYK5Z98o/Pzs1jUJN/UlrSxR5QAJfyKL3spJYvMxnok55ccpMLql6GXw==",
+          "error": ""
+        },
+        {
+          "challenge": "v=Lj3DHQD/Mrb+zErkMCSyzGPhTYB1XtEhOCPOb3uvwRGAg1yoz5d4uxAiLuIZL6coFgD0dhSym2y6LLv4smoTig==",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 22,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "escaped-name",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=a=2Cb=3Dc,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=DNiMAy/mxMpZxjJH5aNonmyWPEqIJTdf6ZH4FG8IrHCAW90ZW6oAjH+JBrRi58ZNeHBKSVEyhVyxubH2ZJFy5g==",
+          "error": ""
+        },
+        {
+          "challenge": "v=6COxAAUG9/8L8BeWeTa9IZAR/qQho5ssZ7J9ePRl2tmhZgsroyrkCLsloE95963KRmRHiKlvNsiqwgim+D+Srw==",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "612c623d63"
+    },
+    {
+      "begin_error": "",
+      "index": 23,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "saslprep-mapping",
+      "nonce": "clientnonce",
+      "password_hex": "e285a8",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=IX ,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=pCUGZxV2gOD7UFvkL9HJBF+zhFgZRXboQ25nhp+o8filpIz3FDbvqSBxgMxG8CAIKIsT3wAyff7zL+lxrHQb8g==",
+          "error": ""
+        },
+        {
+          "challenge": "v=s14adBdzDfpnDCJQwxENoaB1W8oUctkVfNMbSDHlxJchbqp6ci9i2SbXAu/cwXazWPf3cEo360+8SGqpFefyEg==",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "49c2ad58e2808bc2a0"
+    },
+    {
+      "begin_error": "Error SASLprepping username 'a\ufffd\ufffd': prohibited character (rune: '\\ufffd')",
+      "index": 24,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "invalid-utf8",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "61e282"
+    },
+    {
+      "begin_error": "Error SASLprepping username 'u\u0000': prohibited character (rune: '\\u0000')",
+      "index": 25,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "prohibited-user",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "7500"
+    },
+    {
+      "begin_error": "Error SASLprepping password 'p\ue000': prohibited character (rune: '\\ue000')",
+      "index": 26,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "prohibited-password",
+      "nonce": "clientnonce",
+      "password_hex": "70ee8080",
+      "steps": [],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "Error SASLprepping username '\u0221': prohibited character (rune: '\\u0221')",
+      "index": 27,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "unassigned-user",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "c8a1"
+    },
+    {
+      "begin_error": "Error SASLprepping username '\u0627a\u0627': BiDi string can't have runes from category L (rune: '\\u0061')",
+      "index": 28,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "bidi-letter",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "d8a761d8a7"
+    },
+    {
+      "begin_error": "Error SASLprepping username '1\u0627': BiDi string first rune must have category R or AL (rune: '\\u0031')",
+      "index": 29,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "bidi-first",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "31d8a7"
+    },
+    {
+      "begin_error": "Error SASLprepping username '\u06271': BiDi string last rune must have category R or AL (rune: '\\u0031')",
+      "index": 30,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "bidi-last",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [],
+      "user_hex": "d8a731"
+    },
+    {
+      "begin_error": "",
+      "index": 31,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "equal-nonce",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonce,p=WpUn/PBwNQTZWTlda0JAvyE04N4Dns30EZ7+cQ72+zlUTs6TWolqoO5It5x35MFt3gtRLrA3Hx1xDtL2BpEirw==",
+          "error": ""
+        },
+        {
+          "challenge": "v=6SRKK1pNOm6+6jITmBRfa48RWwI08XXzJ7UslVU6wUPliQE7I1ietSxi+Id6ec8ZR/+DHIi8C0DkovuyXu124w==",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 32,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "extension",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096,x=ignored",
+          "response": "c=biws,r=clientnonceservernonce,p=zHfpCvSnLmMejwGk8iXCalF/fREmip280ncEjyjjrEjtxQpnMXN40dR/hBJb/BUpr3gRuyP0jsAY1TcKFx1c0A==",
+          "error": ""
+        },
+        {
+          "challenge": "v=XCCcjRxEzfm2feekx0h7WBmIMm2ZaVnOgc4SA3/5NBcAuVOv5qQ6wYFdC8/POKoRqsgd/uy8XMol6X/ZNRNToA==",
+          "response": "",
+          "error": ""
+        },
+        {
+          "challenge": "",
+          "response": "",
+          "error": "Conversation already completed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 33,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "short-nonce",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=wrong,s=c2FsdA==,i=4096",
+          "response": "",
+          "error": "server nonce did not extend client nonce"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 34,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "low-iterations",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4095",
+          "response": "",
+          "error": "server requested too few iterations (4095)"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 35,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "mandatory-extension",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "m=required,r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "",
+          "error": "SCRAM message extensions are not supported"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 36,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "short-server-first",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce",
+          "response": "",
+          "error": "not enough fields in first server message"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 37,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "wrong-first-field",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "x=clientnonce,s=c2FsdA==,i=4096",
+          "response": "",
+          "error": "error parsing 'x=clientnonce' for field 'r'"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 38,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "bad-salt",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce,s=!!!,i=4096",
+          "response": "",
+          "error": "illegal base64 data at input byte 0"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 39,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "bad-iterations",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonce,s=c2FsdA==,i=bad",
+          "response": "",
+          "error": "error parsing field 'i': strconv.Atoi: parsing \"bad\": invalid syntax"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 40,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "server-error",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=r51rk3lLXwA5t57olR5EeIyKZHmPARXYK5Z98o/Pzs1jUJN/UlrSxR5QAJfyKL3spJYvMxnok55ccpMLql6GXw==",
+          "error": ""
+        },
+        {
+          "challenge": "e=invalid-proof",
+          "response": "",
+          "error": "server error: invalid-proof"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "begin_error": "",
+      "index": 41,
+      "kind": "scram",
+      "mechanism": "SCRAM-SHA-512",
+      "name": "bad-verifier",
+      "nonce": "clientnonce",
+      "password_hex": "70656e63696c",
+      "steps": [
+        {
+          "challenge": "",
+          "response": "n,,n=user,r=clientnonce",
+          "error": ""
+        },
+        {
+          "challenge": "r=clientnonceservernonce,s=c2FsdA==,i=4096",
+          "response": "c=biws,r=clientnonceservernonce,p=r51rk3lLXwA5t57olR5EeIyKZHmPARXYK5Z98o/Pzs1jUJN/UlrSxR5QAJfyKL3spJYvMxnok55ccpMLql6GXw==",
+          "error": ""
+        },
+        {
+          "challenge": "v=AA==",
+          "response": "",
+          "error": "server validation failed"
+        }
+      ],
+      "user_hex": "75736572"
+    },
+    {
+      "kind": "oauth",
+      "requests": [
+        {
+          "authorization": "Basic YSUzQWIrJTJCJTJGfjpzJTNBZSUyNiUyQitjcmV0",
+          "body": "audience=broker+audience&grant_type=custom&scope=read+write",
+          "content_type": "application/x-www-form-urlencoded",
+          "method": "POST",
+          "path": "/token"
+        },
+        {
+          "authorization": "",
+          "body": "audience=broker+audience&client_id=a%3Ab+%2B%2F~&client_secret=s%3Ae%26%2B+cret&grant_type=custom&scope=read+write",
+          "content_type": "application/x-www-form-urlencoded",
+          "method": "POST",
+          "path": "/token"
+        },
+        {
+          "authorization": "",
+          "body": "audience=broker+audience&client_id=a%3Ab+%2B%2F~&client_secret=s%3Ae%26%2B+cret&grant_type=custom&scope=read+write",
+          "content_type": "application/x-www-form-urlencoded",
+          "method": "POST",
+          "path": "/token"
+        }
+      ],
+      "tokens": [
+        "short",
+        "long",
+        "long"
+      ]
+    }
+  ],
+  "original_case_credit": 0,
+  "full_goal_complete": false
+}

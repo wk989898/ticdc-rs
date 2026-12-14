@@ -1,0 +1,3689 @@
+{
+  "cases": [
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "insert",
+      "name": "stored_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "stored_key",
+      "sql": "INSERT INTO `target_db`.`stored_key` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9000,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "stored_key",
+          "L": "stored_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "stored_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "insert",
+      "name": "stored_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": true,
+      "source_schema": "test",
+      "source_table": "stored_key",
+      "sql": "REPLACE INTO `target_db`.`stored_key` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9000,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "stored_key",
+          "L": "stored_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "stored_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "delete",
+      "name": "stored_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "stored_key",
+      "sql": "DELETE FROM `target_db`.`stored_key` WHERE `g` = ? LIMIT 1",
+      "table_info": {
+        "id": 9000,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "stored_key",
+          "L": "stored_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "stored_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "update",
+      "name": "stored_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "stored_key",
+      "sql": "UPDATE `target_db`.`stored_key` SET `v` = ? WHERE `g` = ? LIMIT 1",
+      "table_info": {
+        "id": 9000,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "stored_key",
+          "L": "stored_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "stored_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "insert",
+      "name": "virtual_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "virtual_key",
+      "sql": "INSERT INTO `target_db`.`virtual_key` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9001,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "virtual_key",
+          "L": "virtual_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "virtual_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "insert",
+      "name": "virtual_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": true,
+      "source_schema": "test",
+      "source_table": "virtual_key",
+      "sql": "REPLACE INTO `target_db`.`virtual_key` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9001,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "virtual_key",
+          "L": "virtual_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "virtual_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "delete",
+      "name": "virtual_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "virtual_key",
+      "sql": "DELETE FROM `target_db`.`virtual_key` WHERE `v` = ? LIMIT 1",
+      "table_info": {
+        "id": 9001,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "virtual_key",
+          "L": "virtual_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "virtual_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        },
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2
+      ],
+      "kind": "update",
+      "name": "virtual_key",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "virtual_key",
+      "sql": "UPDATE `target_db`.`virtual_key` SET `v` = ? WHERE `v` = ? LIMIT 1",
+      "table_info": {
+        "id": 9001,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "virtual_key",
+          "L": "virtual_key"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "virtual_key",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "keyless_stored",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_stored",
+      "sql": "INSERT INTO `target_db`.`keyless_stored` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9002,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_stored",
+          "L": "keyless_stored"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_stored",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "keyless_stored",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": true,
+      "source_schema": "test",
+      "source_table": "keyless_stored",
+      "sql": "REPLACE INTO `target_db`.`keyless_stored` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9002,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_stored",
+          "L": "keyless_stored"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_stored",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "delete",
+      "name": "keyless_stored",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_stored",
+      "sql": "DELETE FROM `target_db`.`keyless_stored` WHERE `v` = ? AND `g` = ? LIMIT 1",
+      "table_info": {
+        "id": 9002,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_stored",
+          "L": "keyless_stored"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_stored",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        },
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "update",
+      "name": "keyless_stored",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_stored",
+      "sql": "UPDATE `target_db`.`keyless_stored` SET `v` = ? WHERE `v` = ? AND `g` = ? LIMIT 1",
+      "table_info": {
+        "id": 9002,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_stored",
+          "L": "keyless_stored"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_stored",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "keyless_null",
+      "previous": [
+        null,
+        null
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_null",
+      "sql": "INSERT INTO `target_db`.`keyless_null` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9003,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_null",
+          "L": "keyless_null"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_null",
+      "where_arguments": [
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        },
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "keyless_null",
+      "previous": [
+        null,
+        null
+      ],
+      "safe_mode": true,
+      "source_schema": "test",
+      "source_table": "keyless_null",
+      "sql": "REPLACE INTO `target_db`.`keyless_null` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9003,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_null",
+          "L": "keyless_null"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_null",
+      "where_arguments": [
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        },
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "delete",
+      "name": "keyless_null",
+      "previous": [
+        null,
+        null
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_null",
+      "sql": "DELETE FROM `target_db`.`keyless_null` WHERE `v` IS NULL AND `g` IS NULL LIMIT 1",
+      "table_info": {
+        "id": 9003,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_null",
+          "L": "keyless_null"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_null",
+      "where_arguments": [
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        },
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [],
+      "kind": "update",
+      "name": "keyless_null",
+      "previous": [
+        null,
+        null
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_null",
+      "sql": "UPDATE `target_db`.`keyless_null` SET `v` = ? WHERE `v` IS NULL AND `g` IS NULL LIMIT 1",
+      "table_info": {
+        "id": 9003,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_null",
+          "L": "keyless_null"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_null",
+      "where_arguments": [
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        },
+        {
+          "type": "\u003cnil\u003e",
+          "value": null
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21,
+        111
+      ],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "keyless_mixed",
+      "previous": [
+        10,
+        20,
+        110
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_mixed",
+      "sql": "INSERT INTO `target_db`.`keyless_mixed` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9004,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "vg",
+              "L": "vg"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 100",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_mixed",
+          "L": "keyless_mixed"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_mixed",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21,
+        111
+      ],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "keyless_mixed",
+      "previous": [
+        10,
+        20,
+        110
+      ],
+      "safe_mode": true,
+      "source_schema": "test",
+      "source_table": "keyless_mixed",
+      "sql": "REPLACE INTO `target_db`.`keyless_mixed` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9004,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "vg",
+              "L": "vg"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 100",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_mixed",
+          "L": "keyless_mixed"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_mixed",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21,
+        111
+      ],
+      "handle_column_ids": [],
+      "kind": "delete",
+      "name": "keyless_mixed",
+      "previous": [
+        10,
+        20,
+        110
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_mixed",
+      "sql": "DELETE FROM `target_db`.`keyless_mixed` WHERE `v` = ? AND `g` = ? LIMIT 1",
+      "table_info": {
+        "id": 9004,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "vg",
+              "L": "vg"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 100",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_mixed",
+          "L": "keyless_mixed"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_mixed",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        },
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21,
+        111
+      ],
+      "handle_column_ids": [],
+      "kind": "update",
+      "name": "keyless_mixed",
+      "previous": [
+        10,
+        20,
+        110
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "keyless_mixed",
+      "sql": "UPDATE `target_db`.`keyless_mixed` SET `v` = ? WHERE `v` = ? AND `g` = ? LIMIT 1",
+      "table_info": {
+        "id": 9004,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "vg",
+              "L": "vg"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 100",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "keyless_mixed",
+          "L": "keyless_mixed"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "keyless_mixed",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        },
+        {
+          "type": "int64",
+          "value": 20
+        }
+      ],
+      "where_columns": [
+        "v",
+        "g"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2,
+        1
+      ],
+      "kind": "insert",
+      "name": "mixed_handle",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "mixed_handle",
+      "sql": "INSERT INTO `target_db`.`mixed_handle` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9005,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 1,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              },
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 0,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "mixed_handle",
+          "L": "mixed_handle"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "mixed_handle",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2,
+        1
+      ],
+      "kind": "insert",
+      "name": "mixed_handle",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": true,
+      "source_schema": "test",
+      "source_table": "mixed_handle",
+      "sql": "REPLACE INTO `target_db`.`mixed_handle` (`v`) VALUES (?)",
+      "table_info": {
+        "id": 9005,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 1,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              },
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 0,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "mixed_handle",
+          "L": "mixed_handle"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "mixed_handle",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2,
+        1
+      ],
+      "kind": "delete",
+      "name": "mixed_handle",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "mixed_handle",
+      "sql": "DELETE FROM `target_db`.`mixed_handle` WHERE `v` = ? LIMIT 1",
+      "table_info": {
+        "id": 9005,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 1,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              },
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 0,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "mixed_handle",
+          "L": "mixed_handle"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "mixed_handle",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [
+        {
+          "type": "int64",
+          "value": 11
+        },
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "arguments_nil": false,
+      "command_empty": false,
+      "current": [
+        11,
+        21
+      ],
+      "handle_column_ids": [
+        2,
+        1
+      ],
+      "kind": "update",
+      "name": "mixed_handle",
+      "previous": [
+        10,
+        20
+      ],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "mixed_handle",
+      "sql": "UPDATE `target_db`.`mixed_handle` SET `v` = ? WHERE `v` = ? LIMIT 1",
+      "table_info": {
+        "id": 9005,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 1,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              },
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 0,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "mixed_handle",
+          "L": "mixed_handle"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "mixed_handle",
+      "where_arguments": [
+        {
+          "type": "int64",
+          "value": 10
+        }
+      ],
+      "where_columns": [
+        "v"
+      ]
+    },
+    {
+      "arguments": [],
+      "arguments_nil": true,
+      "command_empty": true,
+      "current": [],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "zero_columns",
+      "previous": [],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "zero_columns",
+      "sql": "",
+      "table_info": {
+        "id": 9006,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "zero_columns",
+          "L": "zero_columns"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "zero_columns",
+      "where_arguments": [],
+      "where_columns": []
+    },
+    {
+      "arguments": [],
+      "arguments_nil": true,
+      "command_empty": true,
+      "current": [],
+      "handle_column_ids": [],
+      "kind": "insert",
+      "name": "zero_columns",
+      "previous": [],
+      "safe_mode": true,
+      "source_schema": "test",
+      "source_table": "zero_columns",
+      "sql": "",
+      "table_info": {
+        "id": 9006,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "zero_columns",
+          "L": "zero_columns"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "zero_columns",
+      "where_arguments": [],
+      "where_columns": []
+    },
+    {
+      "arguments": [],
+      "arguments_nil": true,
+      "command_empty": true,
+      "current": [],
+      "handle_column_ids": [],
+      "kind": "delete",
+      "name": "zero_columns",
+      "previous": [],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "zero_columns",
+      "sql": "",
+      "table_info": {
+        "id": 9006,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "zero_columns",
+          "L": "zero_columns"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "zero_columns",
+      "where_arguments": [],
+      "where_columns": []
+    },
+    {
+      "arguments": [],
+      "arguments_nil": true,
+      "command_empty": true,
+      "current": [],
+      "handle_column_ids": [],
+      "kind": "update",
+      "name": "zero_columns",
+      "previous": [],
+      "safe_mode": false,
+      "source_schema": "test",
+      "source_table": "zero_columns",
+      "sql": "",
+      "table_info": {
+        "id": 9006,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [],
+        "index_info": [],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null,
+        "name": {
+          "O": "zero_columns",
+          "L": "zero_columns"
+        }
+      },
+      "target_schema": "target_db",
+      "target_table": "zero_columns",
+      "where_arguments": [],
+      "where_columns": []
+    }
+  ],
+  "completed": true,
+  "supplemental_only": true
+}

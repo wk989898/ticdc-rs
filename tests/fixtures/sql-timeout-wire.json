@@ -1,0 +1,12 @@
+[
+  {"name":"dial_excludes_greeting","read":"500ms","write":"500ms","dial":"20ms","mode":"greeting","delay_ms":200,"operation":"connect","error":false,"minimum_ms":180,"maximum_ms":2000},
+  {"name":"greeting_read_timeout","read":"60ms","write":"500ms","dial":"1s","mode":"greeting","delay_ms":300,"operation":"connect","error":true,"minimum_ms":40,"maximum_ms":250},
+  {"name":"read_stall","read":"70ms","write":"500ms","dial":"1s","mode":"delay","delay_ms":300,"operation":"query","error":true,"minimum_ms":50,"maximum_ms":250},
+  {"name":"read_progress","read":"70ms","write":"500ms","dial":"1s","mode":"dribble","chunk":16,"interval_ms":20,"operation":"query","error":false,"minimum_ms":120,"maximum_ms":3000},
+  {"name":"zero_read","read":"0","write":"500ms","dial":"1s","mode":"delay","delay_ms":150,"operation":"query","error":false,"minimum_ms":130,"maximum_ms":1500},
+  {"name":"negative_read","read":"-1s","write":"500ms","dial":"1s","mode":"delay","delay_ms":150,"operation":"query","error":false,"minimum_ms":130,"maximum_ms":1500},
+  {"name":"context_progress","read":"80ms","write":"-4.88s","dial":"1s","mode":"dribble","chunk":8,"interval_ms":20,"operation":"context","error":true,"minimum_ms":90,"maximum_ms":500},
+  {"name":"prepare_outlives_context","read":"500ms","write":"-4.97s","dial":"1s","mode":"prepare_delay","delay_ms":100,"operation":"prepare","error":true,"minimum_ms":80,"maximum_ms":600},
+  {"name":"write_stall","read":"2s","write":"70ms","dial":"1s","mode":"write_stall","operation":"write","error":true,"minimum_ms":40,"maximum_ms":1000},
+  {"name":"write_progress","read":"2s","write":"70ms","dial":"1s","mode":"write_progress","operation":"write","error":true,"minimum_ms":40,"maximum_ms":1000}
+]

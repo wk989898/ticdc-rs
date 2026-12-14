@@ -1,0 +1,4411 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestApplyParameterBySinkURI",
+    "TestChangeFeedInfoToChangefeedConfigBatchFields",
+    "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan",
+    "TestCheckCompatibilityWithSinkURI",
+    "TestClaimCheck4CanalJSON",
+    "TestClaimCheck4OpenProtocol",
+    "TestClaimCheck4SimpleProtocol",
+    "TestFeedStateIsResumable",
+    "TestHandleKeyOnly4CanalJSON",
+    "TestHandleKeyOnly4OpenProtocol",
+    "TestHandleKeyOnly4SimpleProtocol",
+    "TestLargeMessageHandle4Compression",
+    "TestLargeMessageHandle4NotSupportedProtocol",
+    "TestLargeMessageHandleRejectsUnknownOption",
+    "TestReplicaConfigValidateBatchConfig",
+    "TestReplicaConfig_EnableRedoIOCheck_CanDisableForCLI",
+    "TestReplicaConfig_EnableRedoIOCheck_DefaultEnabled",
+    "TestReplicaConfig_EnableRedoIOCheck_DefaultValue",
+    "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+    "TestReplicaConfig_EnableSplittableCheck_DefaultValue",
+    "TestSchedulerConfigValidateAndAdjustBalanceMoveBatchSize",
+    "TestServerConfigDecodeEncryptionConfigAtRoot",
+    "TestServerConfigEncryptionDefault",
+    "TestServerConfigExposeEncryptionAtRoot",
+    "TestShouldSendAllBootstrapAtStart",
+    "TestShouldSendBootstrapMsg",
+    "TestValidateAndAdjustCSVConfig",
+    "TestValidateAndAdjustStorageConfig",
+    "TestValidateProtocol",
+    "TestValidateRoutingExpression",
+    "TestValidateRoutingExpressionRejectsInvalidExpressions",
+    "TestValidateTableRoute",
+    "TestValidateTxnAtomicity"
+  ],
+  "assertion_expressions": {
+    "changefeed_test.go:42:3": "require.Equal(t, tt.resumable, tt.state.IsResumable())",
+    "changefeed_test.go:60:3": "require.Equal(t, batchCount, changefeedConfig.EventCollectorBatchCount)",
+    "changefeed_test.go:61:3": "require.Equal(t, batchBytes, changefeedConfig.EventCollectorBatchBytes)",
+    "large_message_test.go:102:2": "require.NoError(t, err)",
+    "large_message_test.go:103:2": "require.True(t, largeMessageHandle.Disabled())",
+    "large_message_test.go:112:3": "require.ErrorIs(t, err, cerror.ErrInvalidReplicaConfig)",
+    "large_message_test.go:116:3": "require.NoError(t, err)",
+    "large_message_test.go:117:3": "require.Equal(t, LargeMessageHandleOptionClaimCheck, largeMessageHandle.LargeMessageHandleOption)",
+    "large_message_test.go:128:2": "require.NoError(t, err)",
+    "large_message_test.go:129:2": "require.True(t, largeMessageHandle.Disabled())",
+    "large_message_test.go:134:2": "require.NoError(t, err)",
+    "large_message_test.go:138:2": "require.NoError(t, err)",
+    "large_message_test.go:139:2": "require.Equal(t, LargeMessageHandleOptionHandleKeyOnly, largeMessageHandle.LargeMessageHandleOption)",
+    "large_message_test.go:149:2": "require.NoError(t, err)",
+    "large_message_test.go:150:2": "require.True(t, largeMessageHandle.Disabled())",
+    "large_message_test.go:157:2": "require.NoError(t, err)",
+    "large_message_test.go:161:2": "require.NoError(t, err)",
+    "large_message_test.go:162:2": "require.Equal(t, LargeMessageHandleOptionClaimCheck, largeMessageHandle.LargeMessageHandleOption)",
+    "large_message_test.go:166:2": "require.ErrorIs(t, err, cerror.ErrInvalidReplicaConfig)",
+    "large_message_test.go:176:2": "require.NoError(t, err)",
+    "large_message_test.go:177:2": "require.True(t, largeMessageHandle.Disabled())",
+    "large_message_test.go:182:2": "require.NoError(t, err)",
+    "large_message_test.go:186:2": "require.NoError(t, err)",
+    "large_message_test.go:187:2": "require.Equal(t, LargeMessageHandleOptionHandleKeyOnly, largeMessageHandle.LargeMessageHandleOption)",
+    "large_message_test.go:197:2": "require.NoError(t, err)",
+    "large_message_test.go:198:2": "require.True(t, largeMessageHandle.Disabled())",
+    "large_message_test.go:205:2": "require.NoError(t, err)",
+    "large_message_test.go:209:2": "require.NoError(t, err)",
+    "large_message_test.go:210:2": "require.Equal(t, LargeMessageHandleOptionClaimCheck, largeMessageHandle.LargeMessageHandleOption)",
+    "large_message_test.go:214:2": "require.NoError(t, err)",
+    "large_message_test.go:33:2": "require.ErrorIs(t, err, cerror.ErrInvalidReplicaConfig)",
+    "large_message_test.go:37:2": "require.NoError(t, err)",
+    "large_message_test.go:41:2": "require.NoError(t, err)",
+    "large_message_test.go:45:2": "require.NoError(t, err)",
+    "large_message_test.go:54:2": "require.NoError(t, err)",
+    "large_message_test.go:58:2": "require.ErrorIs(t, err, cerror.ErrInvalidReplicaConfig)",
+    "large_message_test.go:67:2": "require.False(t, largeMessageHandle.Disabled())",
+    "large_message_test.go:69:2": "require.ErrorIs(t, err, cerror.ErrInvalidReplicaConfig)",
+    "large_message_test.go:70:2": "require.ErrorContains(t, err, \"unknown large-message-handle-option unknown\")",
+    "large_message_test.go:80:2": "require.NoError(t, err)",
+    "large_message_test.go:81:2": "require.True(t, largeMessageHandle.Disabled())",
+    "large_message_test.go:87:2": "require.ErrorIs(t, err, cerror.ErrInvalidReplicaConfig)",
+    "large_message_test.go:91:2": "require.NoError(t, err)",
+    "large_message_test.go:92:2": "require.Equal(t, LargeMessageHandleOptionHandleKeyOnly, largeMessageHandle.LargeMessageHandleOption)",
+    "replica_config_test.go:179:4": "require.NoError(t, err)",
+    "replica_config_test.go:183:4": "require.NoError(t, err)",
+    "replica_config_test.go:186:4": "require.Equal(t, tt.expectedValue, util.GetOrZero(config.Scheduler.EnableSplittableCheck))",
+    "replica_config_test.go:193:2": "require.NotNil(t, config.Scheduler)",
+    "replica_config_test.go:194:2": "require.False(t, util.GetOrZero(config.Scheduler.EnableSplittableCheck))",
+    "replica_config_test.go:201:2": "require.NoError(t, err)",
+    "replica_config_test.go:210:4": "require.ErrorContains(t, err, wantErr)",
+    "replica_config_test.go:213:3": "require.NoError(t, err)",
+    "replica_config_test.go:227:2": "require.True(t, util.GetOrZero(config.EnableRedoIOCheck))",
+    "replica_config_test.go:236:2": "require.NoError(t, err)",
+    "replica_config_test.go:237:2": "require.Error(t, config.ValidateAndAdjust(sinkURI))",
+    "replica_config_test.go:247:2": "require.NoError(t, err)",
+    "replica_config_test.go:248:2": "require.NoError(t, config.ValidateAndAdjust(sinkURI))",
+    "scheduler_config_test.go:27:2": "require.NoError(t, err)",
+    "scheduler_config_test.go:65:4": "require.NoError(t, err)",
+    "scheduler_config_test.go:66:4": "require.Equal(t, tt.expectedRegionCountPerSpan, util.GetOrZero(cfg.RegionCountPerSpan))",
+    "scheduler_config_test.go:73:2": "require.NoError(t, cfg.ValidateAndAdjust())",
+    "scheduler_config_test.go:76:2": "require.Error(t, cfg.ValidateAndAdjust())",
+    "server_config_test.go:33:2": "require.True(t, ok)",
+    "server_config_test.go:34:2": "require.Equal(t, \"encryption\", encryptionField.Tag.Get(\"toml\"))",
+    "server_config_test.go:38:2": "require.False(t, ok)",
+    "server_config_test.go:55:2": "require.NoError(t, os.WriteFile(configPath, []byte(configContent), 0o644))",
+    "server_config_test.go:59:2": "require.NoError(t, err)",
+    "server_config_test.go:60:2": "require.Empty(t, metaData.Undecoded())",
+    "server_config_test.go:63:2": "require.True(t, encryptionValue.IsValid())",
+    "server_config_test.go:64:2": "require.False(t, encryptionValue.IsNil())",
+    "server_config_test.go:67:2": "require.True(t, encryptionConfig.FieldByName(\"EnableEncryption\").Bool())",
+    "server_config_test.go:68:2": "require.Equal(t, TomlDuration(2*time.Hour), encryptionConfig.FieldByName(\"MetaRefreshInterval\").Interface().(TomlDuration))",
+    "server_config_test.go:69:2": "require.Equal(t, TomlDuration(30*time.Minute), encryptionConfig.FieldByName(\"MetaCacheTTL\").Interface().(TomlDuration))",
+    "server_config_test.go:70:2": "require.False(t, encryptionConfig.FieldByName(\"AllowDegradeOnError\").Bool())",
+    "server_config_test.go:73:2": "require.False(t, kmsValue.IsNil())",
+    "server_config_test.go:75:2": "require.False(t, awsValue.IsNil())",
+    "server_config_test.go:76:2": "require.Equal(t, \"us-west-2\", awsValue.Elem().FieldByName(\"Region\").String())",
+    "server_config_test.go:83:2": "require.NotNil(t, cfg.Encryption)",
+    "server_config_test.go:85:2": "require.NoError(t, cfg.ValidateAndAdjust())",
+    "server_config_test.go:86:2": "require.Equal(t, GetDefaultServerConfig().Encryption, cfg.Encryption)",
+    "sink_test.go:107:3": "require.Nil(t, err)",
+    "sink_test.go:109:4": "require.Nil(t, cfg.validateAndAdjust(parsedSinkURI))",
+    "sink_test.go:110:4": "require.Equal(t, tc.shouldSplitTxn, util.GetOrZero(cfg.TxnAtomicity).ShouldSplitTxn())",
+    "sink_test.go:112:4": "require.Regexp(t, tc.expectedErr, cfg.validateAndAdjust(parsedSinkURI))",
+    "sink_test.go:160:3": "require.Nil(t, err)",
+    "sink_test.go:162:3": "require.Equal(t, c.result, util.GetOrZero(c.sinkConfig.Protocol))",
+    "sink_test.go:217:3": "require.Nil(t, err)",
+    "sink_test.go:220:3": "require.Equal(t, util.AddressOf(tc.expectedProtocol), tc.sinkConfig.Protocol)",
+    "sink_test.go:221:3": "require.Equal(t, util.AddressOf(tc.expectedTxnAtomicity), tc.sinkConfig.TxnAtomicity)",
+    "sink_test.go:223:4": "require.NoError(t, err)",
+    "sink_test.go:225:4": "require.ErrorContains(t, err, tc.expectedErr)",
+    "sink_test.go:289:4": "require.NoError(t, err)",
+    "sink_test.go:291:4": "require.ErrorContains(t, err, tc.expectedErr)",
+    "sink_test.go:293:3": "require.Equal(t, tc.expectedProtocol, tc.newSinkConfig.Protocol)",
+    "sink_test.go:294:3": "require.Equal(t, tc.expectedTxnAtomicity, tc.newSinkConfig.TxnAtomicity)",
+    "sink_test.go:349:5": "require.NoError(t, err)",
+    "sink_test.go:351:5": "require.ErrorContains(t, err, tc.wantErr)",
+    "sink_test.go:383:4": "require.NoError(t, validateRoutingExpression(\"target-table\", expr))",
+    "sink_test.go:408:4": "require.Error(t, err)",
+    "sink_test.go:410:4": "require.True(t, ok)",
+    "sink_test.go:411:4": "require.Equal(t, errors.ErrInvalidTableRoutingRule.RFCCode(), code)",
+    "sink_test.go:532:5": "require.Nil(t, s.CSVConfig.validateAndAdjust())",
+    "sink_test.go:534:5": "require.Regexp(t, tc.wantErr, s.CSVConfig.validateAndAdjust())",
+    "sink_test.go:544:2": "require.NoError(t, err)",
+    "sink_test.go:547:2": "require.NoError(t, err)",
+    "sink_test.go:548:2": "require.Equal(t, DefaultFileIndexWidth, util.GetOrZero(s.Sink.FileIndexWidth))",
+    "sink_test.go:551:2": "require.NoError(t, err)",
+    "sink_test.go:552:2": "require.Equal(t, DefaultFileIndexWidth, util.GetOrZero(s.Sink.FileIndexWidth))",
+    "sink_test.go:556:2": "require.NoError(t, err)",
+    "sink_test.go:557:2": "require.Equal(t, 16, util.GetOrZero(s.Sink.FileIndexWidth))",
+    "sink_test.go:563:2": "require.False(t, sinkConfig.ShouldSendBootstrapMsg())",
+    "sink_test.go:567:2": "require.True(t, sinkConfig.ShouldSendBootstrapMsg())",
+    "sink_test.go:571:2": "require.False(t, sinkConfig.ShouldSendBootstrapMsg())",
+    "sink_test.go:579:2": "require.False(t, sinkConfig.ShouldSendAllBootstrapAtStart())",
+    "sink_test.go:583:2": "require.True(t, sinkConfig.ShouldSendAllBootstrapAtStart())"
+  },
+  "observations": [
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 1,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 2,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 3,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 4,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 5,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 6,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 7,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestFeedStateIsResumable",
+      "sequence": 8,
+      "site": "changefeed_test.go:42:3",
+      "test": "TestFeedStateIsResumable"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*int",
+          "value": null
+        },
+        {
+          "type": "*int",
+          "value": null
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangeFeedInfoToChangefeedConfigBatchFields",
+      "sequence": 1,
+      "site": "changefeed_test.go:60:3",
+      "test": "TestChangeFeedInfoToChangefeedConfigBatchFields"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*int",
+          "value": null
+        },
+        {
+          "type": "*int",
+          "value": null
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangeFeedInfoToChangefeedConfigBatchFields",
+      "sequence": 2,
+      "site": "changefeed_test.go:61:3",
+      "test": "TestChangeFeedInfoToChangefeedConfigBatchFields"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*int",
+          "value": 0
+        },
+        {
+          "type": "*int",
+          "value": 0
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangeFeedInfoToChangefeedConfigBatchFields",
+      "sequence": 3,
+      "site": "changefeed_test.go:60:3",
+      "test": "TestChangeFeedInfoToChangefeedConfigBatchFields"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*int",
+          "value": 0
+        },
+        {
+          "type": "*int",
+          "value": 0
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangeFeedInfoToChangefeedConfigBatchFields",
+      "sequence": 4,
+      "site": "changefeed_test.go:61:3",
+      "test": "TestChangeFeedInfoToChangefeedConfigBatchFields"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*int",
+          "value": 123
+        },
+        {
+          "type": "*int",
+          "value": 123
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangeFeedInfoToChangefeedConfigBatchFields",
+      "sequence": 5,
+      "site": "changefeed_test.go:60:3",
+      "test": "TestChangeFeedInfoToChangefeedConfigBatchFields"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*int",
+          "value": 456
+        },
+        {
+          "type": "*int",
+          "value": 456
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangeFeedInfoToChangefeedConfigBatchFields",
+      "sequence": 6,
+      "site": "changefeed_test.go:61:3",
+      "test": "TestChangeFeedInfoToChangefeedConfigBatchFields"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 1,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 2,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 3,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 4,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/TiDB_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 5,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/TiDB_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 6,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/TiDB_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 7,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_SSL_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 8,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_SSL_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 9,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/MySQL_SSL_downstream_-_auto_set_to_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 10,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 11,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 12,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_true"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 13,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_false"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 14,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_false"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 15,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_respect_user_config_false"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 16,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_use_default_value"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 17,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_use_default_value"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 18,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Kafka_downstream_-_use_default_value"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 19,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Pulsar_downstream_-_respect_user_config"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 20,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Pulsar_downstream_-_respect_user_config"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 21,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/Pulsar_downstream_-_respect_user_config"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 22,
+      "site": "replica_config_test.go:179:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/File_storage_downstream_-_respect_user_config"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 23,
+      "site": "replica_config_test.go:183:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/File_storage_downstream_-_respect_user_config"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust",
+      "sequence": 24,
+      "site": "replica_config_test.go:186:4",
+      "test": "TestReplicaConfig_EnableSplittableCheck_AutoAdjust/File_storage_downstream_-_respect_user_config"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.ChangefeedSchedulerConfig",
+          "value": {
+            "enable-table-across-nodes": false,
+            "region-threshold": 10000,
+            "region-count-per-span": 100,
+            "region-count-refresh-interval": 300000000000,
+            "write-key-threshold": 0,
+            "scheduling-task-count-per-node": 20,
+            "enable-splittable-check": false,
+            "force-split": false,
+            "balance-score-threshold": 20,
+            "min-traffic-percentage": 0.8,
+            "max-traffic-percentage": 1.25
+          }
+        }
+      ],
+      "helper": "NotNil",
+      "root": "TestReplicaConfig_EnableSplittableCheck_DefaultValue",
+      "sequence": 1,
+      "site": "replica_config_test.go:193:2",
+      "test": "TestReplicaConfig_EnableSplittableCheck_DefaultValue"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestReplicaConfig_EnableSplittableCheck_DefaultValue",
+      "sequence": 2,
+      "site": "replica_config_test.go:194:2",
+      "test": "TestReplicaConfig_EnableSplittableCheck_DefaultValue"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 1,
+      "site": "replica_config_test.go:201:2",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 2,
+      "site": "replica_config_test.go:213:3",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 3,
+      "site": "replica_config_test.go:213:3",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 4,
+      "site": "replica_config_test.go:213:3",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 5,
+      "site": "replica_config_test.go:213:3",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-count must be set not larger than %d%!(EXTRA int=8192)",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "event-collector-batch-count"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 6,
+      "site": "replica_config_test.go:210:4",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-count must be set not smaller than 0",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "event-collector-batch-count"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 7,
+      "site": "replica_config_test.go:210:4",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-bytes must be set not smaller than 0",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "event-collector-batch-bytes"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestReplicaConfigValidateBatchConfig",
+      "sequence": 8,
+      "site": "replica_config_test.go:210:4",
+      "test": "TestReplicaConfigValidateBatchConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestReplicaConfig_EnableRedoIOCheck_DefaultValue",
+      "sequence": 1,
+      "site": "replica_config_test.go:227:2",
+      "test": "TestReplicaConfig_EnableRedoIOCheck_DefaultValue"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableRedoIOCheck_DefaultEnabled",
+      "sequence": 1,
+      "site": "replica_config_test.go:236:2",
+      "test": "TestReplicaConfig_EnableRedoIOCheck_DefaultEnabled"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrStorageInitialize]fail to open storage for redo log: please specify the bucket for {Scheme:s3 Opaque: User: Host: Path:/redo-test-no-bucket RawPath: OmitHost:false ForceQuery:false RawQuery: Fragment: RawFragment:}",
+          "rfc_code": "CDC:ErrStorageInitialize",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "fail to open storage for redo log",
+            "rfccode": "CDC:ErrStorageInitialize"
+          }
+        }
+      ],
+      "helper": "Error",
+      "root": "TestReplicaConfig_EnableRedoIOCheck_DefaultEnabled",
+      "sequence": 2,
+      "site": "replica_config_test.go:237:2",
+      "test": "TestReplicaConfig_EnableRedoIOCheck_DefaultEnabled"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableRedoIOCheck_CanDisableForCLI",
+      "sequence": 1,
+      "site": "replica_config_test.go:247:2",
+      "test": "TestReplicaConfig_EnableRedoIOCheck_CanDisableForCLI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestReplicaConfig_EnableRedoIOCheck_CanDisableForCLI",
+      "sequence": 2,
+      "site": "replica_config_test.go:248:2",
+      "test": "TestReplicaConfig_EnableRedoIOCheck_CanDisableForCLI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan",
+      "sequence": 1,
+      "site": "scheduler_config_test.go:27:2",
+      "test": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan",
+      "sequence": 2,
+      "site": "scheduler_config_test.go:65:4",
+      "test": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan/adjust_when_region_count_per_span_exceeds_threshold"
+    },
+    {
+      "arguments": [
+        {
+          "type": "int",
+          "value": 100
+        },
+        {
+          "type": "int",
+          "value": 100
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan",
+      "sequence": 3,
+      "site": "scheduler_config_test.go:66:4",
+      "test": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan/adjust_when_region_count_per_span_exceeds_threshold"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan",
+      "sequence": 4,
+      "site": "scheduler_config_test.go:65:4",
+      "test": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan/keep_when_region_count_per_span_not_exceed_threshold"
+    },
+    {
+      "arguments": [
+        {
+          "type": "int",
+          "value": 80
+        },
+        {
+          "type": "int",
+          "value": 80
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan",
+      "sequence": 5,
+      "site": "scheduler_config_test.go:66:4",
+      "test": "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan/keep_when_region_count_per_span_not_exceed_threshold"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestSchedulerConfigValidateAndAdjustBalanceMoveBatchSize",
+      "sequence": 1,
+      "site": "scheduler_config_test.go:73:2",
+      "test": "TestSchedulerConfigValidateAndAdjustBalanceMoveBatchSize"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidServerOption]invalid server option%!(EXTRA string=balance-move-batch-size must be larger than 0)",
+          "rfc_code": "CDC:ErrInvalidServerOption",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestSchedulerConfigValidateAndAdjustBalanceMoveBatchSize",
+      "sequence": 2,
+      "site": "scheduler_config_test.go:76:2",
+      "test": "TestSchedulerConfigValidateAndAdjustBalanceMoveBatchSize"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]large message handle compression is not supported, got zstd",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, %s",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "invalid replica config, %s",
+            "rfccode": "CDC:ErrInvalidReplicaConfig"
+          }
+        }
+      ],
+      "helper": "ErrorIs",
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 1,
+      "site": "large_message_test.go:33:2",
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 2,
+      "site": "large_message_test.go:37:2",
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 3,
+      "site": "large_message_test.go:41:2",
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestLargeMessageHandle4Compression",
+      "sequence": 4,
+      "site": "large_message_test.go:45:2",
+      "test": "TestLargeMessageHandle4Compression"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestShouldSendAllBootstrapAtStart",
+      "sequence": 1,
+      "site": "sink_test.go:579:2",
+      "test": "TestShouldSendAllBootstrapAtStart"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestShouldSendAllBootstrapAtStart",
+      "sequence": 2,
+      "site": "sink_test.go:583:2",
+      "test": "TestShouldSendAllBootstrapAtStart"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestShouldSendBootstrapMsg",
+      "sequence": 1,
+      "site": "sink_test.go:563:2",
+      "test": "TestShouldSendBootstrapMsg"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestShouldSendBootstrapMsg",
+      "sequence": 2,
+      "site": "sink_test.go:567:2",
+      "test": "TestShouldSendBootstrapMsg"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestShouldSendBootstrapMsg",
+      "sequence": 3,
+      "site": "sink_test.go:571:2",
+      "test": "TestShouldSendBootstrapMsg"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 1,
+      "site": "sink_test.go:544:2",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 2,
+      "site": "sink_test.go:547:2",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "int",
+          "value": 20
+        },
+        {
+          "type": "int",
+          "value": 20
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 3,
+      "site": "sink_test.go:548:2",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 4,
+      "site": "sink_test.go:551:2",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "int",
+          "value": 20
+        },
+        {
+          "type": "int",
+          "value": 20
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 5,
+      "site": "sink_test.go:552:2",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 6,
+      "site": "sink_test.go:556:2",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "int",
+          "value": 16
+        },
+        {
+          "type": "int",
+          "value": 16
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateAndAdjustStorageConfig",
+      "sequence": 7,
+      "site": "sink_test.go:557:2",
+      "test": "TestValidateAndAdjustStorageConfig"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 1,
+      "site": "sink_test.go:532:5",
+      "test": "TestValidateAndAdjustCSVConfig/valid_quote"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{invalid}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 1,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{invalid}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 2,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{invalid}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 3,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{invalid}"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{Schema}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 4,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{Schema}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 5,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{Schema}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 6,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{Schema}"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{TABLE}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 7,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{TABLE}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 8,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{TABLE}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 9,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{TABLE}"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{schema\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 10,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 11,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 12,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"schema}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 13,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/schema}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 14,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/schema}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 15,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/schema}"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{table\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 16,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{table"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 17,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{table"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 18,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{table"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 19,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 20,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 21,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 22,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 23,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 24,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/}"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{{schema}}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 25,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{{schema}}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 26,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{{schema}}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 27,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{{schema}}"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{schema}{bad}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 28,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema}{bad}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 29,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema}{bad}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 30,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema}{bad}"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"prefix_{schema}_{bad}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Error",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 31,
+      "site": "sink_test.go:408:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/prefix_{schema}_{bad}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 32,
+      "site": "sink_test.go:410:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/prefix_{schema}_{bad}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        },
+        {
+          "type": "errors.RFCErrorCode",
+          "value": "CDC:ErrInvalidTableRoutingRule"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 33,
+      "site": "sink_test.go:411:4",
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/prefix_{schema}_{bad}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 1,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/empty"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 2,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/archive"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 3,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/orders_bak"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 4,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/archive_v2"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 5,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/db-01.table_02"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 6,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/{schema}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 7,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/{table}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 8,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/{schema}_{table}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 9,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/{table}_bak"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 10,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/bak_{table}_v2"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 11,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/{schema}_backup"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 12,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/archive_{schema}_{table}_v2"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 13,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/prefix_{schema}_middle_{table}_suffix"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 14,
+      "site": "sink_test.go:383:4",
+      "test": "TestValidateRoutingExpression/{schema}_{schema}_{table}"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateTableRoute",
+      "sequence": 1,
+      "site": "sink_test.go:349:5",
+      "test": "TestValidateTableRoute/valid_routing_rule"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"{bad}\" must contain only literal text, {schema}, and {table}",
+          "rfc_code": "CDC:ErrInvalidTableRoutingRule",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "target-schema"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestValidateTableRoute",
+      "sequence": 2,
+      "site": "sink_test.go:351:5",
+      "test": "TestValidateTableRoute/invalid_target_schema_expression"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestValidateTableRoute",
+      "sequence": 3,
+      "site": "sink_test.go:349:5",
+      "test": "TestValidateTableRoute/mq_dispatch_rule_ignored"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 1,
+      "site": "sink_test.go:289:4",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": null
+        },
+        {
+          "type": "*string",
+          "value": null
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 2,
+      "site": "sink_test.go:293:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": null
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": null
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 3,
+      "site": "sink_test.go:294:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrIncompatibleSinkConfig]incompatible configuration in sink uri(transaction-atomicity=none) and config file(transaction-atomicity=table), please try to update the configuration only through sink uri",
+          "rfc_code": "CDC:ErrIncompatibleSinkConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "incompatible configuration in sink uri"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 4,
+      "site": "sink_test.go:291:4",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": null
+        },
+        {
+          "type": "*string",
+          "value": null
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 5,
+      "site": "sink_test.go:293:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 6,
+      "site": "sink_test.go:294:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 7,
+      "site": "sink_test.go:289:4",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": "canal"
+        },
+        {
+          "type": "*string",
+          "value": "canal"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 8,
+      "site": "sink_test.go:293:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 9,
+      "site": "sink_test.go:294:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 10,
+      "site": "sink_test.go:289:4",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": null
+        },
+        {
+          "type": "*string",
+          "value": null
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 11,
+      "site": "sink_test.go:293:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "table"
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "table"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 12,
+      "site": "sink_test.go:294:3",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 1,
+      "site": "sink_test.go:217:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": "default"
+        },
+        {
+          "type": "*string",
+          "value": "default"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 2,
+      "site": "sink_test.go:220:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 3,
+      "site": "sink_test.go:221:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 4,
+      "site": "sink_test.go:223:4",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 5,
+      "site": "sink_test.go:217:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": "whatever"
+        },
+        {
+          "type": "*string",
+          "value": "whatever"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 6,
+      "site": "sink_test.go:220:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 7,
+      "site": "sink_test.go:221:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 8,
+      "site": "sink_test.go:223:4",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 9,
+      "site": "sink_test.go:217:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": "whatever"
+        },
+        {
+          "type": "*string",
+          "value": "whatever"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 10,
+      "site": "sink_test.go:220:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 11,
+      "site": "sink_test.go:221:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrIncompatibleSinkConfig]incompatible configuration in sink uri(transaction-atomicity=none, protocol=whatever) and config file(transaction-atomicity=table, protocol=default), please try to update the configuration only through sink uri",
+          "rfc_code": "CDC:ErrIncompatibleSinkConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "incompatible configuration in sink uri"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 12,
+      "site": "sink_test.go:225:4",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 13,
+      "site": "sink_test.go:217:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*string",
+          "value": "whatever"
+        },
+        {
+          "type": "*string",
+          "value": "whatever"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 14,
+      "site": "sink_test.go:220:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        },
+        {
+          "type": "*config.AtomicityLevel",
+          "value": "none"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 15,
+      "site": "sink_test.go:221:3",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrIncompatibleSinkConfig]incompatible configuration in sink uri(protocol=whatever) and config file(protocol=default), please try to update the configuration only through sink uri",
+          "rfc_code": "CDC:ErrIncompatibleSinkConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "incompatible configuration in sink uri"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 16,
+      "site": "sink_test.go:225:4",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateProtocol",
+      "sequence": 1,
+      "site": "sink_test.go:160:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "whatever"
+        },
+        {
+          "type": "string",
+          "value": "whatever"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateProtocol",
+      "sequence": 2,
+      "site": "sink_test.go:162:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateProtocol",
+      "sequence": 3,
+      "site": "sink_test.go:160:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "default"
+        },
+        {
+          "type": "string",
+          "value": "default"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateProtocol",
+      "sequence": 4,
+      "site": "sink_test.go:162:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateProtocol",
+      "sequence": 5,
+      "site": "sink_test.go:160:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "default"
+        },
+        {
+          "type": "string",
+          "value": "default"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateProtocol",
+      "sequence": 6,
+      "site": "sink_test.go:162:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateProtocol",
+      "sequence": 7,
+      "site": "sink_test.go:160:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "default"
+        },
+        {
+          "type": "string",
+          "value": "default"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateProtocol",
+      "sequence": 8,
+      "site": "sink_test.go:162:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateProtocol",
+      "sequence": 9,
+      "site": "sink_test.go:160:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "canal-json"
+        },
+        {
+          "type": "string",
+          "value": "canal-json"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateProtocol",
+      "sequence": 10,
+      "site": "sink_test.go:162:3",
+      "test": "TestValidateProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 1,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 2,
+      "site": "sink_test.go:109:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 3,
+      "site": "sink_test.go:110:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 4,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 5,
+      "site": "sink_test.go:109:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        },
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 6,
+      "site": "sink_test.go:110:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 7,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 8,
+      "site": "sink_test.go:109:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 9,
+      "site": "sink_test.go:110:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 10,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "global level atomicity is not supported by.*"
+        },
+        {
+          "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'global level atomicity is not supported by mysql scheme'",
+          "rfc_code": "CDC:ErrSinkURIInvalid",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 11,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 12,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": ".*protocol canal is incompatible with tidb scheme.*"
+        },
+        {
+          "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'protocol canal is incompatible with tidb scheme'",
+          "rfc_code": "CDC:ErrSinkURIInvalid",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 13,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 14,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": ".*protocol default is incompatible with tidb scheme.*"
+        },
+        {
+          "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'protocol default is incompatible with tidb scheme'",
+          "rfc_code": "CDC:ErrSinkURIInvalid",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 15,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 16,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": ".*protocol .* is incompatible with tidb scheme.*"
+        },
+        {
+          "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'protocol random is incompatible with tidb scheme'",
+          "rfc_code": "CDC:ErrSinkURIInvalid",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 17,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 18,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 19,
+      "site": "sink_test.go:109:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 20,
+      "site": "sink_test.go:110:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 21,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 22,
+      "site": "sink_test.go:109:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 23,
+      "site": "sink_test.go:110:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 24,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 25,
+      "site": "sink_test.go:109:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 26,
+      "site": "sink_test.go:110:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 27,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": ".*unknown .* message protocol for sink.*"
+        },
+        {
+          "error": "[CDC:ErrSinkUnknownProtocol]unknown '' message protocol for sink",
+          "rfc_code": "CDC:ErrSinkUnknownProtocol",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 28,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 29,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "table level atomicity is not supported by kafka scheme"
+        },
+        {
+          "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'table level atomicity is not supported by kafka scheme'",
+          "rfc_code": "CDC:ErrSinkURIInvalid",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 30,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 31,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "invalid level atomicity is not supported by kafka scheme"
+        },
+        {
+          "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'invalid level atomicity is not supported by kafka scheme'",
+          "rfc_code": "CDC:ErrSinkURIInvalid",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 32,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 33,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "invalid level atomicity is not supported by pulsar scheme"
+        },
+        {
+          "error": "[CDC:ErrSinkURIInvalid]sink uri invalid 'invalid level atomicity is not supported by pulsar scheme'",
+          "rfc_code": "CDC:ErrSinkURIInvalid",
+          "type": "*errors.withStack",
+          "value": {}
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 34,
+      "site": "sink_test.go:112:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 35,
+      "site": "sink_test.go:107:3",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 36,
+      "site": "sink_test.go:109:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        },
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestValidateTxnAtomicity",
+      "sequence": 37,
+      "site": "sink_test.go:110:4",
+      "test": "TestValidateTxnAtomicity"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.EncryptionConfig",
+          "value": {
+            "enable_encryption": false,
+            "meta_refresh_interval": 3600000000000,
+            "meta_cache_ttl": 3600000000000,
+            "allow_degrade_on_error": true,
+            "kms": {
+              "aws": {
+                "region": "",
+                "endpoint": "",
+                "profile": "",
+                "access_key": "",
+                "secret_access_key": "",
+                "session_token": ""
+              },
+              "gcp": {
+                "endpoint": "",
+                "credentials_file": "",
+                "credentials_json": ""
+              }
+            }
+          }
+        }
+      ],
+      "helper": "NotNil",
+      "root": "TestServerConfigEncryptionDefault",
+      "sequence": 1,
+      "site": "server_config_test.go:83:2",
+      "test": "TestServerConfigEncryptionDefault"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestServerConfigEncryptionDefault",
+      "sequence": 2,
+      "site": "server_config_test.go:85:2",
+      "test": "TestServerConfigEncryptionDefault"
+    },
+    {
+      "arguments": [
+        {
+          "type": "*config.EncryptionConfig",
+          "value": {
+            "enable_encryption": false,
+            "meta_refresh_interval": 3600000000000,
+            "meta_cache_ttl": 3600000000000,
+            "allow_degrade_on_error": true,
+            "kms": {
+              "aws": {
+                "region": "",
+                "endpoint": "",
+                "profile": "",
+                "access_key": "",
+                "secret_access_key": "",
+                "session_token": ""
+              },
+              "gcp": {
+                "endpoint": "",
+                "credentials_file": "",
+                "credentials_json": ""
+              }
+            }
+          }
+        },
+        {
+          "type": "*config.EncryptionConfig",
+          "value": {
+            "enable_encryption": false,
+            "meta_refresh_interval": 3600000000000,
+            "meta_cache_ttl": 3600000000000,
+            "allow_degrade_on_error": true,
+            "kms": {
+              "aws": {
+                "region": "",
+                "endpoint": "",
+                "profile": "",
+                "access_key": "",
+                "secret_access_key": "",
+                "session_token": ""
+              },
+              "gcp": {
+                "endpoint": "",
+                "credentials_file": "",
+                "credentials_json": ""
+              }
+            }
+          }
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestServerConfigEncryptionDefault",
+      "sequence": 3,
+      "site": "server_config_test.go:86:2",
+      "test": "TestServerConfigEncryptionDefault"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 1,
+      "site": "server_config_test.go:55:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 2,
+      "site": "server_config_test.go:59:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "[]toml.Key",
+          "value": []
+        }
+      ],
+      "helper": "Empty",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 3,
+      "site": "server_config_test.go:60:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 4,
+      "site": "server_config_test.go:63:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 5,
+      "site": "server_config_test.go:64:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 6,
+      "site": "server_config_test.go:67:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "config.TomlDuration",
+          "value": 7200000000000
+        },
+        {
+          "type": "config.TomlDuration",
+          "value": 7200000000000
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 7,
+      "site": "server_config_test.go:68:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "config.TomlDuration",
+          "value": 1800000000000
+        },
+        {
+          "type": "config.TomlDuration",
+          "value": 1800000000000
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 8,
+      "site": "server_config_test.go:69:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 9,
+      "site": "server_config_test.go:70:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 10,
+      "site": "server_config_test.go:73:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 11,
+      "site": "server_config_test.go:75:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "us-west-2"
+        },
+        {
+          "type": "string",
+          "value": "us-west-2"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestServerConfigDecodeEncryptionConfigAtRoot",
+      "sequence": 12,
+      "site": "server_config_test.go:76:2",
+      "test": "TestServerConfigDecodeEncryptionConfigAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestServerConfigExposeEncryptionAtRoot",
+      "sequence": 1,
+      "site": "server_config_test.go:33:2",
+      "test": "TestServerConfigExposeEncryptionAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "encryption"
+        },
+        {
+          "type": "string",
+          "value": "encryption"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestServerConfigExposeEncryptionAtRoot",
+      "sequence": 2,
+      "site": "server_config_test.go:34:2",
+      "test": "TestServerConfigExposeEncryptionAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestServerConfigExposeEncryptionAtRoot",
+      "sequence": 3,
+      "site": "server_config_test.go:38:2",
+      "test": "TestServerConfigExposeEncryptionAtRoot"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 1,
+      "site": "large_message_test.go:197:2",
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 2,
+      "site": "large_message_test.go:198:2",
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 3,
+      "site": "large_message_test.go:205:2",
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 4,
+      "site": "large_message_test.go:209:2",
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "claim-check"
+        },
+        {
+          "type": "string",
+          "value": "claim-check"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 5,
+      "site": "large_message_test.go:210:2",
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4SimpleProtocol",
+      "sequence": 6,
+      "site": "large_message_test.go:214:2",
+      "test": "TestClaimCheck4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 1,
+      "site": "large_message_test.go:176:2",
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 2,
+      "site": "large_message_test.go:177:2",
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 3,
+      "site": "large_message_test.go:182:2",
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 4,
+      "site": "large_message_test.go:186:2",
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "handle-key-only"
+        },
+        {
+          "type": "string",
+          "value": "handle-key-only"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestHandleKeyOnly4SimpleProtocol",
+      "sequence": 5,
+      "site": "large_message_test.go:187:2",
+      "test": "TestHandleKeyOnly4SimpleProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 1,
+      "site": "large_message_test.go:149:2",
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 2,
+      "site": "large_message_test.go:150:2",
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 3,
+      "site": "large_message_test.go:157:2",
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 4,
+      "site": "large_message_test.go:161:2",
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "claim-check"
+        },
+        {
+          "type": "string",
+          "value": "claim-check"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 5,
+      "site": "large_message_test.go:162:2",
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to claim-check, raw value is not supported for the open protocol",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, %s",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "invalid replica config, %s",
+            "rfccode": "CDC:ErrInvalidReplicaConfig"
+          }
+        }
+      ],
+      "helper": "ErrorIs",
+      "root": "TestClaimCheck4OpenProtocol",
+      "sequence": 6,
+      "site": "large_message_test.go:166:2",
+      "test": "TestClaimCheck4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 1,
+      "site": "large_message_test.go:128:2",
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 2,
+      "site": "large_message_test.go:129:2",
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 3,
+      "site": "large_message_test.go:134:2",
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 4,
+      "site": "large_message_test.go:138:2",
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "handle-key-only"
+        },
+        {
+          "type": "string",
+          "value": "handle-key-only"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestHandleKeyOnly4OpenProtocol",
+      "sequence": 5,
+      "site": "large_message_test.go:139:2",
+      "test": "TestHandleKeyOnly4OpenProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 1,
+      "site": "large_message_test.go:102:2",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 2,
+      "site": "large_message_test.go:103:2",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to claim-check, protocol is canal-json, but enable-tidb-extension is false",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, %s",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "invalid replica config, %s",
+            "rfccode": "CDC:ErrInvalidReplicaConfig"
+          }
+        }
+      ],
+      "helper": "ErrorIs",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 3,
+      "site": "large_message_test.go:112:3",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 4,
+      "site": "large_message_test.go:116:3",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "claim-check"
+        },
+        {
+          "type": "string",
+          "value": "claim-check"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 5,
+      "site": "large_message_test.go:117:3",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to claim-check, protocol is canal-json, but enable-tidb-extension is false",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, %s",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "invalid replica config, %s",
+            "rfccode": "CDC:ErrInvalidReplicaConfig"
+          }
+        }
+      ],
+      "helper": "ErrorIs",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 6,
+      "site": "large_message_test.go:112:3",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 7,
+      "site": "large_message_test.go:116:3",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "claim-check"
+        },
+        {
+          "type": "string",
+          "value": "claim-check"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestClaimCheck4CanalJSON",
+      "sequence": 8,
+      "site": "large_message_test.go:117:3",
+      "test": "TestClaimCheck4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 1,
+      "site": "large_message_test.go:80:2",
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 2,
+      "site": "large_message_test.go:81:2",
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to handle-key-only, protocol is canal-json, but enable-tidb-extension is false",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, %s",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "invalid replica config, %s",
+            "rfccode": "CDC:ErrInvalidReplicaConfig"
+          }
+        }
+      ],
+      "helper": "ErrorIs",
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 3,
+      "site": "large_message_test.go:87:2",
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 4,
+      "site": "large_message_test.go:91:2",
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "handle-key-only"
+        },
+        {
+          "type": "string",
+          "value": "handle-key-only"
+        }
+      ],
+      "helper": "Equal",
+      "root": "TestHandleKeyOnly4CanalJSON",
+      "sequence": 5,
+      "site": "large_message_test.go:92:2",
+      "test": "TestHandleKeyOnly4CanalJSON"
+    },
+    {
+      "arguments": [
+        {
+          "type": "bool",
+          "value": false
+        }
+      ],
+      "helper": "False",
+      "root": "TestLargeMessageHandleRejectsUnknownOption",
+      "sequence": 1,
+      "site": "large_message_test.go:67:2",
+      "test": "TestLargeMessageHandleRejectsUnknownOption"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]unknown large-message-handle-option unknown",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, %s",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "invalid replica config, %s",
+            "rfccode": "CDC:ErrInvalidReplicaConfig"
+          }
+        }
+      ],
+      "helper": "ErrorIs",
+      "root": "TestLargeMessageHandleRejectsUnknownOption",
+      "sequence": 2,
+      "site": "large_message_test.go:69:2",
+      "test": "TestLargeMessageHandleRejectsUnknownOption"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]unknown large-message-handle-option unknown",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "type": "string",
+          "value": "unknown large-message-handle-option unknown"
+        }
+      ],
+      "helper": "ErrorContains",
+      "root": "TestLargeMessageHandleRejectsUnknownOption",
+      "sequence": 3,
+      "site": "large_message_test.go:70:2",
+      "test": "TestLargeMessageHandleRejectsUnknownOption"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "root": "TestLargeMessageHandle4NotSupportedProtocol",
+      "sequence": 1,
+      "site": "large_message_test.go:54:2",
+      "test": "TestLargeMessageHandle4NotSupportedProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]large message handle is set to handle-key-only, protocol is canal, it's not supported",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.withStack",
+          "value": {}
+        },
+        {
+          "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, %s",
+          "rfc_code": "CDC:ErrInvalidReplicaConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "invalid replica config, %s",
+            "rfccode": "CDC:ErrInvalidReplicaConfig"
+          }
+        }
+      ],
+      "helper": "ErrorIs",
+      "root": "TestLargeMessageHandle4NotSupportedProtocol",
+      "sequence": 2,
+      "site": "large_message_test.go:58:2",
+      "test": "TestLargeMessageHandle4NotSupportedProtocol"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config binary-encoding-method can only be hex or base64"
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config binary-encoding-method can only be hex or base64",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 2,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/invalid_binary_encoding_method"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config quote and delimiter has common characters which is not allowed"
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote and delimiter has common characters which is not allowed",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 3,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_and_quote_contain_common_characters"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config quote and delimiter has common characters which is not allowed"
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote and delimiter has common characters which is not allowed",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 4,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_and_quote_are_same"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config delimiter contains more than three characters, note that escape sequences can only be used in double quotes in toml configuration items."
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config delimiter contains more than three characters, note that escape sequences can only be used in double quotes in toml configuration items.",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 5,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_contains_more_than_three_characters"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config delimiter contains line break characters"
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config delimiter contains line break characters",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 6,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_contains_line_break_character"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config delimiter cannot be empty"
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config delimiter cannot be empty",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 7,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/delimiter_is_empty"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 8,
+      "site": "sink_test.go:532:5",
+      "test": "TestValidateAndAdjustCSVConfig/valid_delimiter_with_3_characters"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 9,
+      "site": "sink_test.go:532:5",
+      "test": "TestValidateAndAdjustCSVConfig/valid_delimiter_with_2_characters"
+    },
+    {
+      "arguments": [
+        {
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 10,
+      "site": "sink_test.go:532:5",
+      "test": "TestValidateAndAdjustCSVConfig/valid_delimiter1"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config quote cannot be line break character"
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote cannot be line break character",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 11,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/quote_contains_line_break_character"
+    },
+    {
+      "arguments": [
+        {
+          "type": "string",
+          "value": "csv config quote contains more than one character"
+        },
+        {
+          "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: csv config quote contains more than one character",
+          "rfc_code": "CDC:ErrSinkInvalidConfig",
+          "type": "*errors.Error",
+          "value": {
+            "class": 0,
+            "code": 0,
+            "message": "sink config invalid",
+            "rfccode": "CDC:ErrSinkInvalidConfig"
+          }
+        }
+      ],
+      "helper": "Regexp",
+      "root": "TestValidateAndAdjustCSVConfig",
+      "sequence": 12,
+      "site": "sink_test.go:534:5",
+      "test": "TestValidateAndAdjustCSVConfig/quote_has_multiple_characters"
+    }
+  ],
+  "original_roots": 33,
+  "static_assertion_sites": 115,
+  "dynamic_assertion_calls": 271,
+  "executed_assertion_sites": 115,
+  "calls_by_root": {
+    "TestApplyParameterBySinkURI": 16,
+    "TestChangeFeedInfoToChangefeedConfigBatchFields": 6,
+    "TestChangefeedSchedulerConfigValidateAndAdjustRegionCountPerSpan": 5,
+    "TestCheckCompatibilityWithSinkURI": 12,
+    "TestClaimCheck4CanalJSON": 8,
+    "TestClaimCheck4OpenProtocol": 6,
+    "TestClaimCheck4SimpleProtocol": 6,
+    "TestFeedStateIsResumable": 8,
+    "TestHandleKeyOnly4CanalJSON": 5,
+    "TestHandleKeyOnly4OpenProtocol": 5,
+    "TestHandleKeyOnly4SimpleProtocol": 5,
+    "TestLargeMessageHandle4Compression": 4,
+    "TestLargeMessageHandle4NotSupportedProtocol": 2,
+    "TestLargeMessageHandleRejectsUnknownOption": 3,
+    "TestReplicaConfigValidateBatchConfig": 8,
+    "TestReplicaConfig_EnableRedoIOCheck_CanDisableForCLI": 2,
+    "TestReplicaConfig_EnableRedoIOCheck_DefaultEnabled": 2,
+    "TestReplicaConfig_EnableRedoIOCheck_DefaultValue": 1,
+    "TestReplicaConfig_EnableSplittableCheck_AutoAdjust": 24,
+    "TestReplicaConfig_EnableSplittableCheck_DefaultValue": 2,
+    "TestSchedulerConfigValidateAndAdjustBalanceMoveBatchSize": 2,
+    "TestServerConfigDecodeEncryptionConfigAtRoot": 12,
+    "TestServerConfigEncryptionDefault": 3,
+    "TestServerConfigExposeEncryptionAtRoot": 3,
+    "TestShouldSendAllBootstrapAtStart": 2,
+    "TestShouldSendBootstrapMsg": 3,
+    "TestValidateAndAdjustCSVConfig": 12,
+    "TestValidateAndAdjustStorageConfig": 7,
+    "TestValidateProtocol": 10,
+    "TestValidateRoutingExpression": 14,
+    "TestValidateRoutingExpressionRejectsInvalidExpressions": 33,
+    "TestValidateTableRoute": 3,
+    "TestValidateTxnAtomicity": 37
+  }
+}

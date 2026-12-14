@@ -1,0 +1,3695 @@
+{
+  "provenance": {
+    "tidb_commit": "8b857efa20363d50a8fa2ea7dd9809a85a61b115",
+    "ticdc_commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+    "snapshot_tso": 469987735790682122,
+    "table_info_source": "actual TiDB v8.5.8 status metadata, quiescent before the DDL tests"
+  },
+  "schema": "PF_Mixed_É_preflight_zoah4n80",
+  "tables": [
+    {
+      "id": 154,
+      "name": {
+        "O": "pk",
+        "L": "pk"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735568121884,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 156,
+      "name": {
+        "O": "composite",
+        "L": "composite"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "a",
+            "L": "a"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "b",
+            "L": "b"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "PRIMARY",
+            "L": "primary"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "a",
+                "L": "a"
+              },
+              "offset": 0,
+              "length": -1
+            },
+            {
+              "name": {
+                "O": "b",
+                "L": "b"
+              },
+              "offset": 1,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": true,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": true,
+      "common_handle_version": 1,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735580966935,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 158,
+      "name": {
+        "O": "nonclustered",
+        "L": "nonclustered"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "PRIMARY",
+            "L": "primary"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "id",
+                "L": "id"
+              },
+              "offset": 0,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": true,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735594074129,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 160,
+      "name": {
+        "O": "nokey",
+        "L": "nokey"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 0,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735607181340,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 162,
+      "name": {
+        "O": "nullable",
+        "L": "nullable"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "n",
+            "L": "n"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "n",
+            "L": "n"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "n",
+                "L": "n"
+              },
+              "offset": 0,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": false,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735620288529,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 164,
+      "name": {
+        "O": "uk",
+        "L": "uk"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "n",
+            "L": "n"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4101,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "n",
+            "L": "n"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "n",
+                "L": "n"
+              },
+              "offset": 0,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": false,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735633395718,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 166,
+      "name": {
+        "O": "mixed_nullable",
+        "L": "mixed_nullable"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "a",
+            "L": "a"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4105,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "b",
+            "L": "b"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 0,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "u",
+            "L": "u"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "a",
+                "L": "a"
+              },
+              "offset": 0,
+              "length": -1
+            },
+            {
+              "name": {
+                "O": "b",
+                "L": "b"
+              },
+              "offset": 1,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": false,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735646765062,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 168,
+      "name": {
+        "O": "expr",
+        "L": "expr"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "n",
+            "L": "n"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4097,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "_V$_only_expr_0",
+            "L": "_v$_only_expr_0"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "`n` + 1",
+          "generated_stored": false,
+          "dependences": {
+            "n": {}
+          },
+          "type": {
+            "Tp": 8,
+            "Flag": 133,
+            "Flen": 20,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": true,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "only_expr",
+            "L": "only_expr"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "_V$_only_expr_0",
+                "L": "_v$_only_expr_0"
+              },
+              "offset": 1,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": false,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735646765092,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 170,
+      "name": {
+        "O": "virtual_key",
+        "L": "virtual_key"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "n",
+            "L": "n"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 0,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "g",
+            "L": "g"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "`n` * 2",
+          "generated_stored": false,
+          "dependences": {
+            "n": {}
+          },
+          "type": {
+            "Tp": 3,
+            "Flag": 4101,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "u",
+            "L": "u"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "g",
+                "L": "g"
+              },
+              "offset": 1,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": false,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735659610139,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 172,
+      "name": {
+        "O": "stored_key",
+        "L": "stored_key"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "n",
+            "L": "n"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 0,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "g",
+            "L": "g"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "`n` * 2",
+          "generated_stored": true,
+          "dependences": {
+            "n": {}
+          },
+          "type": {
+            "Tp": 3,
+            "Flag": 4101,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "u",
+            "L": "u"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "g",
+                "L": "g"
+              },
+              "offset": 1,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": false,
+          "is_invisible": false,
+          "is_global": false,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735672717343,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 174,
+      "name": {
+        "O": "vector",
+        "L": "vector"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "v",
+            "L": "v"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 225,
+            "Flag": 128,
+            "Flen": 3,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735686086684,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 176,
+      "name": {
+        "O": "part",
+        "L": "part"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735698931728,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": {
+        "type": 1,
+        "expr": "`id`",
+        "columns": null,
+        "enable": true,
+        "is_empty_columns": false,
+        "definitions": [
+          {
+            "id": 177,
+            "name": {
+              "O": "p0",
+              "L": "p0"
+            },
+            "less_than": [
+              "10"
+            ],
+            "in_values": null,
+            "policy_ref_info": null
+          },
+          {
+            "id": 178,
+            "name": {
+              "O": "p1",
+              "L": "p1"
+            },
+            "less_than": [
+              "MAXVALUE"
+            ],
+            "in_values": null,
+            "policy_ref_info": null
+          }
+        ],
+        "adding_definitions": null,
+        "dropping_definitions": null,
+        "states": null,
+        "num": 2,
+        "ddl_state": 0
+      },
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 180,
+      "name": {
+        "O": "global_key",
+        "L": "global_key"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        {
+          "id": 2,
+          "name": {
+            "O": "n",
+            "L": "n"
+          },
+          "offset": 1,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4101,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": [
+        {
+          "id": 1,
+          "idx_name": {
+            "O": "u",
+            "L": "u"
+          },
+          "tbl_name": {
+            "O": "",
+            "L": ""
+          },
+          "idx_cols": [
+            {
+              "name": {
+                "O": "n",
+                "L": "n"
+              },
+              "offset": 1,
+              "length": -1
+            }
+          ],
+          "state": 5,
+          "backfill_state": 0,
+          "comment": "",
+          "index_type": 1,
+          "is_unique": true,
+          "is_primary": false,
+          "is_invisible": false,
+          "is_global": true,
+          "mv_index": false,
+          "vector_index": null,
+          "partial_condition_expr_string": ""
+        }
+      ],
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 2,
+      "max_idx_id": 1,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735698931773,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": {
+        "type": 2,
+        "expr": "`id`",
+        "columns": null,
+        "enable": true,
+        "is_empty_columns": false,
+        "definitions": [
+          {
+            "id": 181,
+            "name": {
+              "O": "p0",
+              "L": "p0"
+            },
+            "less_than": null,
+            "in_values": null,
+            "policy_ref_info": null
+          },
+          {
+            "id": 182,
+            "name": {
+              "O": "p1",
+              "L": "p1"
+            },
+            "less_than": null,
+            "in_values": null,
+            "policy_ref_info": null
+          }
+        ],
+        "adding_definitions": null,
+        "dropping_definitions": null,
+        "states": null,
+        "num": 2,
+        "ddl_state": 0
+      },
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 184,
+      "name": {
+        "O": "Σ",
+        "L": "σ"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735712038943,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 186,
+      "name": {
+        "O": "ς",
+        "L": "ς"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735725146140,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 188,
+      "name": {
+        "O": "İ",
+        "L": "i"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_bin",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 3,
+            "Flag": 4099,
+            "Flen": 11,
+            "Decimal": 0,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": true,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735738253342,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 190,
+      "name": {
+        "O": "v",
+        "L": "v"
+      },
+      "charset": "utf8mb4",
+      "collate": "utf8mb4_0900_ai_ci",
+      "cols": [
+        {
+          "id": 1,
+          "name": {
+            "O": "id",
+            "L": "id"
+          },
+          "offset": 0,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 0,
+            "Flag": 0,
+            "Flen": 0,
+            "Decimal": 0,
+            "Charset": "",
+            "Collate": "",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 0
+        }
+      ],
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 1,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735764729876,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": {
+        "view_algorithm": 0,
+        "view_definer": {
+          "Username": "root",
+          "Hostname": "127.0.0.1",
+          "CurrentUser": false,
+          "AuthUsername": "root",
+          "AuthHostname": "%",
+          "AuthPlugin": "mysql_native_password"
+        },
+        "view_security": 0,
+        "view_select": "SELECT `id` AS `id` FROM `PF_Mixed_É_preflight_zoah4n80`.`pk`",
+        "view_checkoption": 1,
+        "view_cols": null
+      },
+      "sequence": null,
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    },
+    {
+      "id": 192,
+      "name": {
+        "O": "seq",
+        "L": "seq"
+      },
+      "charset": "",
+      "collate": "",
+      "cols": null,
+      "index_info": null,
+      "constraint_info": null,
+      "fk_info": null,
+      "state": 5,
+      "pk_is_handle": false,
+      "is_common_handle": false,
+      "common_handle_version": 0,
+      "comment": "",
+      "auto_inc_id": 0,
+      "auto_id_cache": 0,
+      "auto_rand_id": 0,
+      "max_col_id": 0,
+      "max_idx_id": 0,
+      "max_fk_id": 0,
+      "max_cst_id": 0,
+      "update_timestamp": 469987735777574929,
+      "ShardRowIDBits": 0,
+      "max_shard_row_id_bits": 0,
+      "auto_random_bits": 0,
+      "auto_random_range_bits": 0,
+      "pre_split_regions": 0,
+      "partition": null,
+      "compression": "",
+      "view": null,
+      "sequence": {
+        "sequence_start": 1,
+        "sequence_cache": true,
+        "sequence_cycle": false,
+        "sequence_min_value": 1,
+        "sequence_max_value": 9223372036854775806,
+        "sequence_increment": 1,
+        "sequence_cache_value": 1000,
+        "sequence_comment": ""
+      },
+      "Lock": null,
+      "version": 5,
+      "tiflash_replica": null,
+      "is_columnar": false,
+      "temp_table_type": 0,
+      "cache_table_status": 0,
+      "policy_ref_info": null,
+      "stats_options": null,
+      "exchange_partition_info": null,
+      "ttl_info": null,
+      "revision": 0
+    }
+  ],
+  "cases": [
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.*"
+            ]
+          }
+        }
+      },
+      "response": {
+        "ineligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          }
+        ],
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "force_replicate": true,
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.*"
+            ]
+          }
+        }
+      },
+      "response": {
+        "ineligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          }
+        ],
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.σ"
+            ]
+          }
+        }
+      },
+      "response": {
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.`σ`"
+            ]
+          }
+        }
+      },
+      "response": {
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80./σ/"
+            ]
+          }
+        }
+      },
+      "response": {
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.i"
+            ]
+          }
+        }
+      },
+      "response": {
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "case_sensitive": true,
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.σ"
+            ]
+          }
+        }
+      },
+      "response": {}
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "case_sensitive": true,
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.Σ"
+            ]
+          }
+        }
+      },
+      "response": {
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.*",
+              "!PF_Mixed_É_preflight_zoah4n80.pk",
+              "PF_Mixed_É_preflight_zoah4n80.pk",
+              "!PF_Mixed_É_preflight_zoah4n80.nullable"
+            ]
+          }
+        }
+      },
+      "response": {
+        "ineligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          }
+        ],
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.*",
+              "!PF_Mixed_É_preflight_zoah4n80.*"
+            ]
+          }
+        }
+      },
+      "response": {}
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.missing"
+            ]
+          }
+        }
+      },
+      "response": {}
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "# comment only"
+            ]
+          }
+        }
+      },
+      "response": {}
+    },
+    {
+      "request": {
+        "start_ts": 469987735790682122,
+        "replica_config": {
+          "filter": {
+            "rules": [
+              "PF_Mixed_É_preflight_zoah4n80.*"
+            ],
+            "ignore_txn_start_ts": [
+              1
+            ],
+            "event_filters": [
+              {
+                "matcher": [
+                  "PF_Mixed_É_preflight_zoah4n80.*"
+                ],
+                "ignore_event": [
+                  "insert",
+                  "all ddl"
+                ],
+                "ignore_sql": [
+                  "ALTER.*"
+                ],
+                "ignore_insert_value_expr": "a deliberately uncompiled row expression"
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "ineligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          }
+        ],
+        "eligible_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ],
+        "all_tables": [
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "composite",
+            "table_id": 156,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "expr",
+            "table_id": 168,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "global_key",
+            "table_id": 180,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "mixed_nullable",
+            "table_id": 166,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nokey",
+            "table_id": 160,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nonclustered",
+            "table_id": 158,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "nullable",
+            "table_id": 162,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "part",
+            "table_id": 176,
+            "is_partition": true
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "pk",
+            "table_id": 154,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "seq",
+            "table_id": 192,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "stored_key",
+            "table_id": 172,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "uk",
+            "table_id": 164,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "v",
+            "table_id": 190,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "vector",
+            "table_id": 174,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "virtual_key",
+            "table_id": 170,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "İ",
+            "table_id": 188,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "Σ",
+            "table_id": 184,
+            "is_partition": false
+          },
+          {
+            "database_name": "PF_Mixed_É_preflight_zoah4n80",
+            "table_name": "ς",
+            "table_id": 186,
+            "is_partition": false
+          }
+        ]
+      }
+    }
+  ]
+}

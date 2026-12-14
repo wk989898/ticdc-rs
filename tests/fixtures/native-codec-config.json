@@ -1,0 +1,247 @@
+{
+  "cases": [
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "defaults",
+      "protocol": "avro",
+      "replica_config": {
+        "sink": {
+          "schema_registry": "http://127.0.0.1:8088"
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=avro\u0026enable-tidb-extension=true\u0026avro-enable-watermark=true\u0026avro-decimal-handling-mode=string\u0026avro-bigint-unsigned-handling-mode=string"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "legacy_none",
+      "protocol": "avro",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "warn",
+          "integrity_check_level": "none"
+        },
+        "sink": {
+          "schema_registry": "http://127.0.0.1:8088"
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=avro\u0026enable-tidb-extension=true\u0026avro-enable-watermark=true\u0026avro-decimal-handling-mode=string\u0026avro-bigint-unsigned-handling-mode=string"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "correctness",
+      "name": "legacy_correctness_warn",
+      "protocol": "avro",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "warn",
+          "integrity_check_level": "correctness"
+        },
+        "sink": {
+          "schema_registry": "http://127.0.0.1:8088"
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=avro\u0026enable-tidb-extension=true\u0026avro-enable-watermark=true\u0026avro-decimal-handling-mode=string\u0026avro-bigint-unsigned-handling-mode=string"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "correctness",
+      "name": "legacy_correctness_error",
+      "protocol": "avro",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "error",
+          "integrity_check_level": "correctness"
+        },
+        "sink": {
+          "schema_registry": "http://127.0.0.1:8088"
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=avro\u0026enable-tidb-extension=true\u0026avro-enable-watermark=true\u0026avro-decimal-handling-mode=string\u0026avro-bigint-unsigned-handling-mode=string"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "unknown_sink_integrity",
+      "protocol": "avro",
+      "replica_config": {
+        "sink": {
+          "integrity": {
+            "corruption_handle_level": "warn",
+            "integrity_check_level": "correctness"
+          },
+          "schema_registry": "http://127.0.0.1:8088"
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=avro\u0026enable-tidb-extension=true\u0026avro-enable-watermark=true\u0026avro-decimal-handling-mode=string\u0026avro-bigint-unsigned-handling-mode=string"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "correctness",
+      "name": "both_integrity_locations",
+      "protocol": "avro",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "warn",
+          "integrity_check_level": "correctness"
+        },
+        "sink": {
+          "integrity": {
+            "corruption_handle_level": "error",
+            "integrity_check_level": "correctness"
+          },
+          "schema_registry": "http://127.0.0.1:8088"
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=avro\u0026enable-tidb-extension=true\u0026avro-enable-watermark=true\u0026avro-decimal-handling-mode=string\u0026avro-bigint-unsigned-handling-mode=string"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "legacy_null",
+      "protocol": "avro",
+      "replica_config": {
+        "integrity": null,
+        "sink": {
+          "schema_registry": "http://127.0.0.1:8088"
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=avro\u0026enable-tidb-extension=true\u0026avro-enable-watermark=true\u0026avro-decimal-handling-mode=string\u0026avro-bigint-unsigned-handling-mode=string"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "defaults",
+      "protocol": "simple",
+      "replica_config": {
+        "sink": {}
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=simple"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "legacy_none",
+      "protocol": "simple",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "warn",
+          "integrity_check_level": "none"
+        },
+        "sink": {}
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=simple"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "correctness",
+      "name": "legacy_correctness_warn",
+      "protocol": "simple",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "warn",
+          "integrity_check_level": "correctness"
+        },
+        "sink": {}
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=simple"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "correctness",
+      "name": "legacy_correctness_error",
+      "protocol": "simple",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "error",
+          "integrity_check_level": "correctness"
+        },
+        "sink": {}
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=simple"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "unknown_sink_integrity",
+      "protocol": "simple",
+      "replica_config": {
+        "sink": {
+          "integrity": {
+            "corruption_handle_level": "warn",
+            "integrity_check_level": "correctness"
+          }
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=simple"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "correctness",
+      "name": "both_integrity_locations",
+      "protocol": "simple",
+      "replica_config": {
+        "integrity": {
+          "corruption_handle_level": "warn",
+          "integrity_check_level": "correctness"
+        },
+        "sink": {
+          "integrity": {
+            "corruption_handle_level": "error",
+            "integrity_check_level": "correctness"
+          }
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=simple"
+    },
+    {
+      "effective_sink_integrity_nil": true,
+      "enable_row_checksum": false,
+      "legacy_integrity_level": "none",
+      "name": "legacy_null",
+      "protocol": "simple",
+      "replica_config": {
+        "integrity": null,
+        "sink": {}
+      },
+      "uri": "kafka://127.0.0.1:9092/native.config?protocol=simple"
+    }
+  ],
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "direct_internal_sink_cases": [
+    {
+      "enable_row_checksum": false,
+      "protocol": "avro",
+      "sink_integrity_level": "none"
+    },
+    {
+      "enable_row_checksum": true,
+      "protocol": "avro",
+      "sink_integrity_level": "correctness"
+    },
+    {
+      "enable_row_checksum": false,
+      "protocol": "simple",
+      "sink_integrity_level": "none"
+    },
+    {
+      "enable_row_checksum": true,
+      "protocol": "simple",
+      "sink_integrity_level": "correctness"
+    }
+  ]
+}

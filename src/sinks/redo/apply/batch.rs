@@ -1,0 +1,178 @@
+//! Bounded strong-key DML on the caller's existing transaction. A Rows value
+//! belongs to one delete/insert phase, including ordered pure-insert windows;
+//! it never commits or changes the caller's transaction boundary.
+use super::*;
+use crate::sql_batch::{self, Kind, Row, Spec};
+
+pub(in crate::redo) struct Rows {
+    spec: Spec,
+    kind: Kind,
+    budget: usize,
+    bytes: usize,
+    table: Option<std::sync::Arc<Table>>,
+    rows: Vec<Row>,
+    packet: Option<usize>,
+}
+impl Rows {
+    pub fn new(uri: &str, budget: usize, delete: bool) -> Result<Self> {
+        Ok(Self {
+            spec: Spec::parse(uri)?,
+            kind: if delete { Kind::Delete } else { Kind::Insert },
+            budget: budget.min(64 << 10),
+            bytes: 0,
+            table: None,
+            rows: Vec::new(),
+            packet: None,
+        })
+    }
+    pub async fn write(
+        &mut self,
+        down: &mut MySqlConnection,
+        record: &Record,
+        validated: &mut HashSet<String>,
+        owner: &str,
+    ) -> Result<()> {
+        let delete = self.kind == Kind::Delete;
+        if self.budget > 0 && self.spec.enabled && self.spec.max_rows > 1 {
+            if let Some(ext) = record.extension()? {
+                ext.row_key(record)?;
+                if let Some(table) = table_from(&ext)? {
+                    // Weak/generated keys require per-row affected counts;
+                    // derived values require their original immediate audit.
+                    if self.spec.eligible(&table, 2) && table.audit.is_empty() {
+                        let values = if delete { ext.old_keys } else { ext.values };
+                        if let Some(values) = values {
+                            let row = if delete {
+                                Row {
+                                    keys: values,
+                                    values: Vec::new(),
+                                    audit: None,
+                                }
+                            } else {
+                                Row {
+                                    keys: Vec::new(),
+                                    values,
+                                    audit: None,
+                                }
+                            };
+                            // Reserve headroom for vector capacity and schema
+                            // metadata as well as the SQL rendering scratch.
+                            let schema = table
+                                .fingerprint
+                                .len()
+                                .saturating_mul(8)
+                                .saturating_add(std::mem::size_of::<Table>())
+                                .saturating_add(
+                                    table.columns.len()
+                                        * std::mem::size_of::<crate::codec::Column>(),
+                                );
+                            let bytes = row.bytes(&table, self.kind).saturating_mul(2);
+                            if schema.saturating_add(bytes) <= self.budget {
+                                let same = self
+                                    .table
+                                    .as_ref()
+                                    .is_some_and(|t| t.fingerprint == table.fingerprint);
+                                if !same
+                                    || self.bytes.saturating_add(bytes) > self.budget
+                                    || !validated.contains(&table.fingerprint)
+                                {
+                                    self.flush(down).await?;
+                                }
+                                if validated.insert(table.fingerprint.clone()) {
+                                    worker::track_table(
+                                        down,
+                                        owner,
+                                        table.target_db(),
+                                        table.target_name(),
+                                    )
+                                    .await?;
+                                    ddl::validate(down, &table).await?;
+                                }
+                                if self.table.is_none() {
+                                    self.table = Some(table);
+                                    self.bytes = schema;
+                                }
+                                self.bytes += bytes;
+                                self.rows.push(row);
+                                if self.rows.len() >= self.spec.max_rows {
+                                    self.flush(down).await?;
+                                }
+                                return Ok(());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.flush(down).await?;
+        row(down, record, delete, validated, owner).await
+    }
+    pub async fn flush(&mut self, down: &mut MySqlConnection) -> Result<()> {
+        let Some(table) = &self.table else {
+            return Ok(());
+        };
+        // Single-row batches keep the original query count. Read this physical
+        // connection's packet bound only when a group can actually be sent.
+        if self.rows.len() > 1 && self.packet.is_none() {
+            let packet: u64 = sqlx::query_scalar("SELECT CAST(@@max_allowed_packet AS UNSIGNED)")
+                .fetch_one(&mut *down)
+                .await?;
+            self.packet = Some(usize::try_from(packet / 2).unwrap_or(usize::MAX).max(1));
+        }
+        let limit = self.packet.unwrap_or(usize::MAX).min(self.budget);
+        let mut start = 0;
+        while start < self.rows.len() {
+            let (end, sql) = statement(
+                table,
+                &self.rows,
+                start,
+                self.kind,
+                self.spec.where_v2,
+                limit,
+            )?;
+            sqlx::query(&sql).execute(&mut *down).await?;
+            start = end;
+        }
+        self.rows.clear();
+        self.table = None;
+        self.bytes = 0;
+        Ok(())
+    }
+}
+
+// Halving bounds rendering work and guarantees progress for a single large
+// row. That row uses precisely the old SQL and the server's normal limit.
+fn statement(
+    table: &Table,
+    rows: &[Row],
+    start: usize,
+    kind: Kind,
+    v2: bool,
+    limit: usize,
+) -> Result<(usize, String)> {
+    let mut end = rows.len();
+    loop {
+        let sql = if end == start + 1 {
+            let row = &rows[start];
+            if kind == Kind::Delete {
+                table.delete_sql(&row.keys)?
+            } else {
+                format!(
+                    "{} ({})",
+                    table.replace_prefix(),
+                    table.values_sql(&row.values)
+                )
+            }
+        } else {
+            sql_batch::statement(table, &rows[start..end], kind, true, v2)?
+        };
+        if sql.len() <= limit || end == start + 1 {
+            return Ok((end, sql));
+        }
+        end = start + (end - start) / 2;
+    }
+}
+
+#[cfg(test)]
+#[path = "batch/tests.rs"]
+mod tests;

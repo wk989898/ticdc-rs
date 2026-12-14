@@ -1,0 +1,2967 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestShouldUseDefaultRules",
+    "TestShouldUseCustomRules",
+    "TestShouldIgnoreTable"
+  ],
+  "observations": [
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "mysql",
+      "sequence": 1,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "MYSQL",
+      "sequence": 2,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Mysql",
+      "sequence": 3,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_mysql",
+      "sequence": 4,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "mysql_app",
+      "sequence": 5,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "information_schema",
+      "sequence": 6,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "INFORMATION_SCHEMA",
+      "sequence": 7,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Information_schema",
+      "sequence": 8,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_information_schema",
+      "sequence": 9,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "information_schema_app",
+      "sequence": 10,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "performance_schema",
+      "sequence": 11,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "PERFORMANCE_SCHEMA",
+      "sequence": 12,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Performance_schema",
+      "sequence": 13,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_performance_schema",
+      "sequence": 14,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "performance_schema_app",
+      "sequence": 15,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "sys",
+      "sequence": 16,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "SYS",
+      "sequence": 17,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Sys",
+      "sequence": 18,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_sys",
+      "sequence": 19,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "sys_app",
+      "sequence": 20,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metrics_schema",
+      "sequence": 21,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "METRICS_SCHEMA",
+      "sequence": 22,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Metrics_schema",
+      "sequence": 23,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_metrics_schema",
+      "sequence": 24,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metrics_schema_app",
+      "sequence": 25,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "inspection_schema",
+      "sequence": 26,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "INSPECTION_SCHEMA",
+      "sequence": 27,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Inspection_schema",
+      "sequence": 28,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_inspection_schema",
+      "sequence": 29,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "inspection_schema_app",
+      "sequence": 30,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat",
+      "sequence": 31,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "DM_HEARTBEAT",
+      "sequence": 32,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Dm_heartbeat",
+      "sequence": 33,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_dm_heartbeat",
+      "sequence": 34,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat_app",
+      "sequence": 35,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc",
+      "sequence": 36,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TIDB_CDC",
+      "sequence": 37,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Tidb_cdc",
+      "sequence": 38,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_tidb_cdc",
+      "sequence": 39,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc_app",
+      "sequence": 40,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info",
+      "sequence": 41,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "LIGHTNING_TASK_INFO",
+      "sequence": 42,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Lightning_task_info",
+      "sequence": 43,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_lightning_task_info",
+      "sequence": 44,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info_app",
+      "sequence": 45,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema",
+      "sequence": 46,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "WORKLOAD_SCHEMA",
+      "sequence": 47,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Workload_schema",
+      "sequence": 48,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_workload_schema",
+      "sequence": 49,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema_app",
+      "sequence": 50,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metric_schema",
+      "sequence": 51,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "METRIC_SCHEMA",
+      "sequence": 52,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Metric_schema",
+      "sequence": 53,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_metric_schema",
+      "sequence": 54,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metric_schema_app",
+      "sequence": 55,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_workload",
+      "sequence": 56,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TIDB_WORKLOAD",
+      "sequence": 57,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Tidb_workload",
+      "sequence": 58,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_tidb_workload",
+      "sequence": 59,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_workload_app",
+      "sequence": 60,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "test",
+      "sequence": 61,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TEST",
+      "sequence": 62,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Test",
+      "sequence": 63,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_test",
+      "sequence": 64,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "test_app",
+      "sequence": 65,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc_app",
+      "sequence": 66,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TIDB_CDC_APP",
+      "sequence": 67,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Tidb_cdc_app",
+      "sequence": 68,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_tidb_cdc_app",
+      "sequence": 69,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc_app_app",
+      "sequence": 70,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info_app",
+      "sequence": 71,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "LIGHTNING_TASK_INFO_APP",
+      "sequence": 72,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Lightning_task_info_app",
+      "sequence": 73,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_lightning_task_info_app",
+      "sequence": 74,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info_app_app",
+      "sequence": 75,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema_app",
+      "sequence": 76,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "WORKLOAD_SCHEMA_APP",
+      "sequence": 77,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Workload_schema_app",
+      "sequence": 78,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_workload_schema_app",
+      "sequence": 79,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema_app_app",
+      "sequence": 80,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat_app",
+      "sequence": 81,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "DM_HEARTBEAT_APP",
+      "sequence": 82,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Dm_heartbeat_app",
+      "sequence": 83,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_dm_heartbeat_app",
+      "sequence": 84,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat_app_app",
+      "sequence": 85,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_ticdc_rs",
+      "sequence": 86,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_TICDC_RS",
+      "sequence": 87,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_ticdc_rs",
+      "sequence": 88,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "__ticdc_rs",
+      "sequence": 89,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": false,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_ticdc_rs_app",
+      "sequence": 90,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "mysql",
+      "sequence": 91,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "MYSQL",
+      "sequence": 92,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Mysql",
+      "sequence": 93,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_mysql",
+      "sequence": 94,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "mysql_app",
+      "sequence": 95,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "information_schema",
+      "sequence": 96,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "INFORMATION_SCHEMA",
+      "sequence": 97,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Information_schema",
+      "sequence": 98,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_information_schema",
+      "sequence": 99,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "information_schema_app",
+      "sequence": 100,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "performance_schema",
+      "sequence": 101,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "PERFORMANCE_SCHEMA",
+      "sequence": 102,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Performance_schema",
+      "sequence": 103,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_performance_schema",
+      "sequence": 104,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "performance_schema_app",
+      "sequence": 105,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "sys",
+      "sequence": 106,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "SYS",
+      "sequence": 107,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Sys",
+      "sequence": 108,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_sys",
+      "sequence": 109,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "sys_app",
+      "sequence": 110,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metrics_schema",
+      "sequence": 111,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "METRICS_SCHEMA",
+      "sequence": 112,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Metrics_schema",
+      "sequence": 113,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_metrics_schema",
+      "sequence": 114,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metrics_schema_app",
+      "sequence": 115,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "inspection_schema",
+      "sequence": 116,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "INSPECTION_SCHEMA",
+      "sequence": 117,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Inspection_schema",
+      "sequence": 118,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_inspection_schema",
+      "sequence": 119,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "inspection_schema_app",
+      "sequence": 120,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat",
+      "sequence": 121,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "DM_HEARTBEAT",
+      "sequence": 122,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Dm_heartbeat",
+      "sequence": 123,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_dm_heartbeat",
+      "sequence": 124,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat_app",
+      "sequence": 125,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc",
+      "sequence": 126,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TIDB_CDC",
+      "sequence": 127,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Tidb_cdc",
+      "sequence": 128,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_tidb_cdc",
+      "sequence": 129,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc_app",
+      "sequence": 130,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info",
+      "sequence": 131,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "LIGHTNING_TASK_INFO",
+      "sequence": 132,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Lightning_task_info",
+      "sequence": 133,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_lightning_task_info",
+      "sequence": 134,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info_app",
+      "sequence": 135,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema",
+      "sequence": 136,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "WORKLOAD_SCHEMA",
+      "sequence": 137,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": true,
+      "ignore_table": true,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Workload_schema",
+      "sequence": 138,
+      "system": true,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_workload_schema",
+      "sequence": 139,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema_app",
+      "sequence": 140,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metric_schema",
+      "sequence": 141,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "METRIC_SCHEMA",
+      "sequence": 142,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Metric_schema",
+      "sequence": 143,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_metric_schema",
+      "sequence": 144,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "metric_schema_app",
+      "sequence": 145,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_workload",
+      "sequence": 146,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TIDB_WORKLOAD",
+      "sequence": 147,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Tidb_workload",
+      "sequence": 148,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_tidb_workload",
+      "sequence": 149,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_workload_app",
+      "sequence": 150,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "test",
+      "sequence": 151,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TEST",
+      "sequence": 152,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Test",
+      "sequence": 153,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_test",
+      "sequence": 154,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "test_app",
+      "sequence": 155,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc_app",
+      "sequence": 156,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "TIDB_CDC_APP",
+      "sequence": 157,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Tidb_cdc_app",
+      "sequence": 158,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_tidb_cdc_app",
+      "sequence": 159,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "tidb_cdc_app_app",
+      "sequence": 160,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info_app",
+      "sequence": 161,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "LIGHTNING_TASK_INFO_APP",
+      "sequence": 162,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Lightning_task_info_app",
+      "sequence": 163,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_lightning_task_info_app",
+      "sequence": 164,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "lightning_task_info_app_app",
+      "sequence": 165,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema_app",
+      "sequence": 166,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "WORKLOAD_SCHEMA_APP",
+      "sequence": 167,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Workload_schema_app",
+      "sequence": 168,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_workload_schema_app",
+      "sequence": 169,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "workload_schema_app_app",
+      "sequence": 170,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat_app",
+      "sequence": 171,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "DM_HEARTBEAT_APP",
+      "sequence": 172,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "Dm_heartbeat_app",
+      "sequence": 173,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_dm_heartbeat_app",
+      "sequence": 174,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "dm_heartbeat_app_app",
+      "sequence": 175,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_ticdc_rs",
+      "sequence": 176,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_TICDC_RS",
+      "sequence": 177,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_ticdc_rs",
+      "sequence": 178,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "__ticdc_rs",
+      "sequence": 179,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "case_sensitive": true,
+      "ignore_schema": false,
+      "ignore_table": false,
+      "kind": "system",
+      "root": "TestCodexSystemSchemaReference",
+      "schema": "_ticdc_rs_app",
+      "sequence": 180,
+      "system": false,
+      "test": "TestCodexSystemSchemaReference"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldUseDefaultRules",
+      "sequence": 1,
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "information_schema",
+      "sequence": 2,
+      "table": "",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "information_schema",
+      "sequence": 3,
+      "table": "statistics",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "performance_schema",
+      "sequence": 4,
+      "table": "",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "workload_schema",
+      "sequence": 5,
+      "table": "hist_snapshots",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "metric_schema",
+      "sequence": 6,
+      "table": "query_duration",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "sns",
+      "sequence": 7,
+      "table": "user",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "tidb_cdc",
+      "sequence": 8,
+      "table": "repl_mark_a_a",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseDefaultRules",
+      "schema": "lightning_task_info",
+      "sequence": 9,
+      "table": "conflict_records",
+      "test": "TestShouldUseDefaultRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 1,
+      "test": "TestShouldIgnoreTable/Replicate_all_tables"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "test",
+      "sequence": 2,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable/Replicate_all_tables"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "test1.*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 3,
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_in_test1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "test1.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "test1",
+      "sequence": 4,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_in_test1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "test1.*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 5,
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_in_test1,_but_input_is_test2"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "test1.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "test2",
+      "sequence": 6,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_in_test1,_but_input_is_test2"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!scm1.tbl2"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 7,
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_except_scm1.tbl2"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!scm1.tbl2"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "scm1",
+      "sequence": 8,
+      "table": "tbl2",
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_except_scm1.tbl2"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!scm1.tbl2"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 9,
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_except_scm1.tbl2,_but_input_is_scm1.tbl1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!scm1.tbl2"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "scm1",
+      "sequence": 10,
+      "table": "tbl1",
+      "test": "TestShouldIgnoreTable/Replicate_all_tables_except_scm1.tbl2,_but_input_is_scm1.tbl1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tbl2",
+          "scm1.tbl3"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 11,
+      "test": "TestShouldIgnoreTable/Only_replicate_tables_scm1.tbl2_and_scm1.tbl3"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tbl2",
+          "scm1.tbl3"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "scm1",
+      "sequence": 12,
+      "table": "tbl2",
+      "test": "TestShouldIgnoreTable/Only_replicate_tables_scm1.tbl2_and_scm1.tbl3"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tbl2",
+          "scm1.tbl3"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 13,
+      "test": "TestShouldIgnoreTable/Only_replicate_tables_scm1.tbl2_and_scm1.tbl3,_but_input_is_scm1.tbl1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tbl2",
+          "scm1.tbl3"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "scm1",
+      "sequence": 14,
+      "table": "tbl1",
+      "test": "TestShouldIgnoreTable/Only_replicate_tables_scm1.tbl2_and_scm1.tbl3,_but_input_is_scm1.tbl1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tidb_*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 15,
+      "test": "TestShouldIgnoreTable/Replicate_tables_whose_names_start_with_tidb__in_scm1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tidb_*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "scm1",
+      "sequence": 16,
+      "table": "tidb_t1",
+      "test": "TestShouldIgnoreTable/Replicate_tables_whose_names_start_with_tidb__in_scm1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tidb_*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 17,
+      "test": "TestShouldIgnoreTable/Replicate_tables_whose_names_start_with_tidb__in_scm1,_but_input_is_scm1.t1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "scm1.tidb_*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "scm1",
+      "sequence": 18,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable/Replicate_tables_whose_names_start_with_tidb__in_scm1,_but_input_is_scm1.t1"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 19,
+      "test": "TestShouldIgnoreTable/Ignore_system_schemas"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "mysql",
+      "sequence": 20,
+      "table": "users",
+      "test": "TestShouldIgnoreTable/Ignore_system_schemas"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "TEST.*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 21,
+      "test": "TestShouldIgnoreTable"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "TEST.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "test",
+      "sequence": 22,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "TEST.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "Test",
+      "sequence": 23,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable"
+    },
+    {
+      "config": {
+        "case_sensitive": true,
+        "force_replicate": false,
+        "rules": [
+          "TEST.*"
+        ],
+        "timezone": "UTC"
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldIgnoreTable",
+      "sequence": 24,
+      "test": "TestShouldIgnoreTable"
+    },
+    {
+      "config": {
+        "case_sensitive": true,
+        "force_replicate": false,
+        "rules": [
+          "TEST.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "test",
+      "sequence": 25,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable"
+    },
+    {
+      "config": {
+        "case_sensitive": true,
+        "force_replicate": false,
+        "rules": [
+          "TEST.*"
+        ],
+        "timezone": "UTC"
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldIgnoreTable",
+      "schema": "TEST",
+      "sequence": 26,
+      "table": "t1",
+      "test": "TestShouldIgnoreTable"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldUseCustomRules",
+      "sequence": 1,
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "other",
+      "sequence": 2,
+      "table": "",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "other",
+      "sequence": 3,
+      "table": "what",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "sns",
+      "sequence": 4,
+      "table": "",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "ecom",
+      "sequence": 5,
+      "table": "order",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "ecom",
+      "sequence": 6,
+      "table": "order",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "ecom",
+      "sequence": 7,
+      "table": "test",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "sns",
+      "sequence": 8,
+      "table": "log",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "information_schema",
+      "sequence": 9,
+      "table": "",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "haha",
+      "sequence": 10,
+      "table": "",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "sns.*",
+          "ecom.*",
+          "!sns.log",
+          "!ecom.test",
+          "haha.xixi"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "schema",
+      "root": "TestShouldUseCustomRules",
+      "schema": "haha",
+      "sequence": 11,
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.season",
+          "school.*",
+          "!school.teacher"
+        ],
+        "timezone": ""
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldUseCustomRules",
+      "sequence": 12,
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.season",
+          "school.*",
+          "!school.teacher"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "test",
+      "sequence": 13,
+      "table": "season",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.season",
+          "school.*",
+          "!school.teacher"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "other",
+      "sequence": 14,
+      "table": "",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.season",
+          "school.*",
+          "!school.teacher"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "school",
+      "sequence": 15,
+      "table": "student",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.season",
+          "school.*",
+          "!school.teacher"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "school",
+      "sequence": 16,
+      "table": "teacher",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.t1",
+          "!test.t2"
+        ],
+        "timezone": ""
+      },
+      "error": "",
+      "kind": "constructor",
+      "root": "TestShouldUseCustomRules",
+      "sequence": 17,
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.t1",
+          "!test.t2"
+        ],
+        "timezone": ""
+      },
+      "ignore": false,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "test",
+      "sequence": 18,
+      "table": "season",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.t1",
+          "!test.t2"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "test",
+      "sequence": 19,
+      "table": "t1",
+      "test": "TestShouldUseCustomRules"
+    },
+    {
+      "config": {
+        "case_sensitive": false,
+        "force_replicate": false,
+        "rules": [
+          "*.*",
+          "!test.t1",
+          "!test.t2"
+        ],
+        "timezone": ""
+      },
+      "ignore": true,
+      "kind": "table",
+      "root": "TestShouldUseCustomRules",
+      "schema": "test",
+      "sequence": 20,
+      "table": "t2",
+      "test": "TestShouldUseCustomRules"
+    }
+  ]
+}

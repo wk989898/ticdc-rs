@@ -1,0 +1,439 @@
+{
+  "config": [
+    {
+      "cache": true,
+      "multi": true,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/"
+    },
+    {
+      "cache": false,
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/"
+    },
+    {
+      "cache": true,
+      "multi": false,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=false"
+    },
+    {
+      "cache": false,
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=false"
+    },
+    {
+      "cache": false,
+      "multi": true,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?cache-prep-stmts=false"
+    },
+    {
+      "cache": false,
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?cache-prep-stmts=false"
+    },
+    {
+      "cache": true,
+      "multi": true,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=\u0026cache-prep-stmts="
+    },
+    {
+      "cache": false,
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=\u0026cache-prep-stmts="
+    },
+    {
+      "cache": false,
+      "multi": false,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=FALSE\u0026cache-prep-stmts=0"
+    },
+    {
+      "cache": false,
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=FALSE\u0026cache-prep-stmts=0"
+    },
+    {
+      "cache": true,
+      "multi": true,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=True\u0026cache-prep-stmts=t"
+    },
+    {
+      "cache": true,
+      "multi": true,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=True\u0026cache-prep-stmts=t"
+    },
+    {
+      "cache": true,
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.ParseBool: parsing \"yes\": invalid syntax",
+      "multi": true,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=yes"
+    },
+    {
+      "cache": false,
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.ParseBool: parsing \"yes\": invalid syntax",
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=yes"
+    },
+    {
+      "cache": true,
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.ParseBool: parsing \"no\": invalid syntax",
+      "multi": true,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?cache-prep-stmts=no"
+    },
+    {
+      "cache": false,
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: strconv.ParseBool: parsing \"no\": invalid syntax",
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?cache-prep-stmts=no"
+    },
+    {
+      "cache": true,
+      "multi": false,
+      "nested_false": false,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=false\u0026multi-stmt-enable=true"
+    },
+    {
+      "cache": false,
+      "multi": false,
+      "nested_false": true,
+      "uri": "mysql://root@localhost/?multi-stmt-enable=false\u0026multi-stmt-enable=true"
+    }
+  ],
+  "executions": [
+    {
+      "approximate_size": 0,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 0,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 0,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 0,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": false,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 0,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "multi",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 0,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": true,
+      "max_packet": 128,
+      "mode": "multi_then_sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "multi",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": true,
+      "max_packet": 128,
+      "mode": "multi_then_sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "multi",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": true,
+      "max_packet": 128,
+      "mode": "multi_then_sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": false,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 0,
+      "cache": true,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "multi",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 0,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": true,
+      "max_packet": 128,
+      "mode": "multi_then_sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": true,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "multi",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 63,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": true,
+      "max_packet": 128,
+      "mode": "multi_then_sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": true,
+      "cached_templates": 0,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "multi",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 64,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": true,
+      "max_packet": 128,
+      "mode": "multi_then_sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": true,
+      "statement_count": 2
+    },
+    {
+      "approximate_size": 65,
+      "cache": true,
+      "cached_templates": 1,
+      "injected_multi_error": false,
+      "max_packet": 128,
+      "mode": "sequence",
+      "multi": true,
+      "statement_count": 2
+    }
+  ],
+  "native_cache_capacity": 16384
+}

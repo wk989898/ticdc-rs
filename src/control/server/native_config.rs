@@ -1,0 +1,431 @@
+//! Shared validation and commit path for API updates and persisted native edits.
+use super::*;
+
+pub(super) struct Update<'a> {
+    state: &'a Shared,
+    pub(super) id: &'a str,
+    pub(super) entry: Entry,
+    pub(super) key: String,
+    pub(super) cluster: u64,
+    pub(super) address: String,
+    pub(super) cdc_cluster_id: String,
+    downstream: String,
+    resuming: bool,
+}
+
+impl<'a> Update<'a> {
+    /// The caller holds the per-feed lifecycle reservation until this returns.
+    pub(super) async fn run(
+        state: &'a Shared,
+        id: &'a str,
+        bound: &Value,
+        resuming: bool,
+    ) -> Result<(), ApiError> {
+        {
+            let manager = state.lock().await;
+            Self::check(&manager, id, resuming)?;
+        }
+        native_mq::BindingChange::reconcile_reserved(state, id).await?;
+        let update = {
+            let manager = state.lock().await;
+            let entry = Self::check(&manager, id, resuming)?.clone();
+            Self {
+                state,
+                id,
+                key: manager.key(id),
+                cluster: manager.manifest.binding.cluster_id,
+                address: manager.address.clone(),
+                cdc_cluster_id: manager.manifest.binding.cdc_cluster_id.clone(),
+                downstream: entry.downstream(&manager.base.downstream).to_owned(),
+                entry,
+                resuming,
+            }
+        };
+        let uri = &update
+            .entry
+            .native
+            .as_ref()
+            .context("missing native configuration")?
+            .sink_uri;
+        if crate::kafka::is_kafka(uri) || crate::pulsar::is_pulsar(uri) {
+            update.update_native_mq(bound).await?;
+        } else if update.entry.storage.is_some() {
+            update.update_native_storage(bound).await?;
+        } else {
+            update.update_sql_or_blackhole(bound).await?;
+        }
+        native_mq::BindingChange::reconcile_reserved(state, id).await?;
+        Ok(())
+    }
+
+    fn check<'m>(manager: &'m Manager, id: &str, resuming: bool) -> Result<&'m Entry, ApiError> {
+        exists(manager, id)?;
+        if !manager.lifecycle_reserved(id) {
+            return Err(anyhow::anyhow!("native update has no lifecycle reservation").into());
+        }
+        let entry = &manager.manifest.feeds[id];
+        if !(matches!(entry.state.as_str(), "stopped" | "failed")
+            || resuming && entry.state == "finished")
+        {
+            return Err(bad(
+                "[CDC:ErrChangefeedUpdateRefused]native changefeed must be stopped before updating",
+            ));
+        }
+        if manager.workers.contains_key(id) || entry.draining || entry.resume.is_some() {
+            return Err(bad(
+                "[CDC:ErrChangefeedUpdateRefused]previous lifecycle operation is still draining",
+            ));
+        }
+        Ok(entry)
+    }
+
+    async fn manager(&self) -> Result<tokio::sync::MutexGuard<'_, Manager>, ApiError> {
+        let manager = self.state.lock().await;
+        let current = Self::check(&manager, self.id, self.resuming)?;
+        if current.generation != self.entry.generation || current.state != self.entry.state {
+            return Err(ApiError(
+                StatusCode::CONFLICT,
+                "changefeed changed during configuration update".into(),
+            ));
+        }
+        Ok(manager)
+    }
+
+    pub(super) async fn persist(&self, entry: Entry) -> Result<(), ApiError> {
+        let mut manager = self.manager().await?;
+        let mut next = manager.manifest.clone();
+        next.feeds.insert(self.id.to_owned(), entry);
+        manager.persist(next).await?;
+        Ok(())
+    }
+
+    pub(super) async fn fenced_config(&self) -> Result<Config, ApiError> {
+        let mut manager = self.manager().await?;
+        manager.restore_placement(self.id).await?;
+        drop(manager);
+        let (manager, _) = lifecycle::stop(self.state, self.id).await?;
+        Self::check(&manager, self.id, self.resuming)?;
+        Ok(manager.config(self.id))
+    }
+
+    pub(super) async fn check_target_update(&self, target: u64) -> Result<(), ApiError> {
+        let boundary = self.manager().await?.target_update(self.id, target)?;
+        boundary.check(target).await
+    }
+
+    pub(super) async fn verify_native_selection(
+        &self,
+        replica: &Value,
+        uri: &str,
+        protocol: &str,
+    ) -> std::result::Result<(), ApiError> {
+        let parsed = crate::go_uri::Uri::parse(uri)
+            .map_err(|e| bad(format!("[CDC:ErrSinkURIInvalid]{e}")))?;
+        let topic = String::from_utf8_lossy(&parsed.path)
+            .trim_matches('/')
+            .to_owned();
+        if matches!(
+            parsed.scheme.as_str(),
+            "kafka" | "kafka+ssl" | "pulsar" | "pulsar+ssl" | "pulsar+http" | "pulsar+https"
+        ) && topic.is_empty()
+        {
+            return Err(bad(
+                "[CDC:ErrSinkURIInvalid]no topic is specified in sink-uri",
+            ));
+        }
+        let (mut config, source, info, target) = {
+            let manager = self.manager().await?;
+            (
+                manager.config(self.id),
+                manager.feed_source(self.id)?,
+                manager.base_info(self.id),
+                manager.info_target(self.id)?,
+            )
+        };
+        let start = self.entry.start_ts.context("missing native baseline")?;
+        let checkpoint = match &target {
+            InfoTarget::Blackhole {
+                authority,
+                key,
+                cluster_id,
+                ..
+            } => crate::blackhole::read(authority, key, *cluster_id, start)
+                .await?
+                .map_or(start, |record| record.checkpoint),
+            _ => target.read(info).await?["checkpoint_tso"]
+                .as_u64()
+                .unwrap_or(start),
+        };
+        let filter = crate::native_create::filter(replica).map_err(bad)?;
+        config.force_replicate = true;
+        let mut pd = source.bound_pd().await?;
+        let snapshot =
+            crate::catalog::snapshot(&config, &filter, &mut pd, &self.key, checkpoint).await?;
+        let tables = snapshot
+            .tables
+            .iter()
+            .map(|info| crate::table_verifier::Table {
+                schema: info["db_name"].as_str().unwrap(),
+                info,
+                eligible: crate::preflight::eligible(info),
+            })
+            .collect::<Vec<_>>();
+        crate::table_verifier::verify(
+            &serde_json::from_value(replica.clone()).map_err(bad)?,
+            &parsed.scheme,
+            &topic,
+            protocol,
+            &tables,
+        )
+        .map_err(|error| bad(format!("[CDC:ErrChangefeedUpdateRefused]{error}")))?;
+        if replica["force_replicate"] != true
+            && replica["ignore_ineligible_table"] != true
+            && tables.iter().any(|table| !table.eligible)
+        {
+            return Err(bad(
+                "[CDC:ErrTableIneligible]table selection includes an ineligible table",
+            ));
+        }
+        Ok(())
+    }
+
+    async fn update_sql_or_blackhole(&self, bound: &Value) -> Result<(), ApiError> {
+        let sink = bound["sink_uri"].as_str().filter(|uri| !uri.is_empty());
+        let blackhole = self.entry.blackhole();
+        let redo = self.entry.redo.is_some();
+        let native = self.entry.native.as_ref().unwrap();
+        if blackhole && sink.is_some_and(|uri| !uri.starts_with("blackhole://")) {
+            if bound["replica_config"].is_object() {
+                let mut request = bound.clone();
+                request["sink_uri"] = json!(sink.unwrap());
+                let prepared =
+                    crate::replica_validation::prepare(&request, crate::preflight_storage::check)
+                        .await
+                        .map_err(|error| bad(format!("[CDC:ErrInvalidReplicaConfig]{error}")))?;
+                self.verify_native_selection(&prepared.replica, sink.unwrap(), &prepared.protocol)
+                    .await?;
+            }
+            return Err(bad(
+                "[CDC:ErrRustUnsupportedFeature]changing blackhole sink type requires a new feed",
+            ));
+        }
+        let replacement = if bound["replica_config"].is_object() {
+            if !blackhole && !crate::sql_sink::is_sql(&native.sink_uri) {
+                return Err(bad("[CDC:ErrRustUnsupportedFeature]native configuration replacement currently requires a SQL feed"));
+            }
+            let mut request = bound.clone();
+            request["sink_uri"] = json!(sink.unwrap_or(&native.sink_uri));
+            let prepared =
+                crate::replica_validation::prepare(&request, crate::preflight_storage::check)
+                    .await
+                    .map_err(|e| bad(format!("[CDC:ErrInvalidReplicaConfig]{e}")))?;
+            crate::native_create::runtime_guard(
+                &prepared.replica,
+                sink.unwrap_or(&native.sink_uri),
+            )
+            .await
+            .map_err(|e| bad(format!("[CDC:ErrRustUnsupportedFeature]{e}")))?;
+            if crate::syncpoint::Spec::from_replica(&prepared.replica)
+                .map_err(bad)?
+                .is_some()
+            {
+                let mut down = connect_feed(&self.downstream).await?;
+                let result = sqlx::query_scalar::<_, String>("SELECT @@tidb_current_ts")
+                    .fetch_one(&mut down)
+                    .await;
+                down.close().await.map_err(anyhow::Error::from)?;
+                result.map_err(|e| {
+                    bad(format!(
+                        "[CDC:ErrInvalidReplicaConfig]syncpoints require a TiDB downstream: {e}"
+                    ))
+                })?;
+            }
+            if redo {
+                validate_redo_collector_update(&native.replica, &prepared.replica)
+                    .map_err(|error| bad(format!("[CDC:ErrRustUnsupportedFeature]{error}")))?;
+            } else if crate::native_create::redo(
+                &prepared.replica,
+                sink.unwrap_or(&native.sink_uri),
+            )
+            .map_err(bad)?
+            .is_some()
+                || !blackhole
+                    && prepared.replica["force_replicate"] != native.replica["force_replicate"]
+            {
+                return Err(bad("[CDC:ErrRustUnsupportedFeature]replacing force_replicate or redo requires a new baseline"));
+            }
+            if !blackhole && !redo {
+                if crate::table_route::Spec::from_replica(&prepared.replica).map_err(bad)?
+                    != crate::table_route::Spec::from_replica(&native.replica).map_err(bad)?
+                    || crate::native_create::filter(&prepared.replica).map_err(bad)?
+                        != crate::native_create::filter(&native.replica).map_err(bad)?
+                {
+                    self.settle_selection().await?;
+                }
+                self.verify_native_selection(
+                    &prepared.replica,
+                    sink.unwrap_or(&native.sink_uri),
+                    &prepared.protocol,
+                )
+                .await?;
+            }
+            Some(prepared.replica)
+        } else {
+            None
+        };
+        let replica = replacement.as_ref().unwrap_or(&native.replica);
+        if let Some(uri) = sink.filter(|uri| crate::sql_sink::is_sql(uri)) {
+            let dsn = crate::sql_batch::project(uri, replica).map_err(bad)?;
+            let mut down = crate::sql_sink::connect(&dsn)
+                .await
+                .map_err(anyhow::Error::from)?;
+            if let Err(error) = crate::resume::check_target(&mut down, self.cluster).await {
+                if self.resuming {
+                    return Err(resume_error(error));
+                }
+                if error.is::<crate::resume::SameCluster>() {
+                    return Err(bad(format!(
+                        "[CDC:ErrSameUpstreamDownstream]{}",
+                        crate::resume::SameCluster::during("updating")
+                    )));
+                }
+                return Err(ApiError::from(error));
+            }
+            down.close().await.map_err(anyhow::Error::from)?;
+        }
+        let downstream = if blackhole {
+            if replacement.is_some() || sink.is_some() {
+                let uri = sink.unwrap_or(&native.sink_uri);
+                crate::mq::Spec::parse(uri, vec![]).map_err(bad)?;
+                crate::native_create::runtime_guard(replica, uri)
+                    .await
+                    .map_err(|e| bad(format!("[CDC:ErrRustUnsupportedFeature]{e}")))?;
+                self.verify_native_selection(replica, uri, "").await?;
+            }
+            None
+        } else if let Some(uri) = sink {
+            crate::native_create::runtime_guard(replica, uri)
+                .await
+                .map_err(bad)?;
+            Some(crate::sql_batch::update_uri(&native.sink_uri, uri, replica).map_err(bad)?)
+        } else if replacement.is_some() {
+            Some(crate::sql_batch::project(&native.sink_uri, replica).map_err(bad)?)
+        } else {
+            None
+        };
+        let target = bound["target_ts"].as_u64().unwrap_or(0);
+        if target != 0 {
+            self.check_target_update(target).await?;
+        }
+        if target != 0 || sink.is_some() || replacement.is_some() {
+            let mut entry = self.entry.clone();
+            if target != 0 {
+                entry.target_ts = target;
+            }
+            if let Some(uri) = sink {
+                let native = entry.native.as_mut().unwrap();
+                native.sink_uri = uri.into();
+            }
+            if let Some(downstream) = downstream {
+                entry.native.as_mut().unwrap().downstream = Some(downstream);
+            }
+            if let Some(replica) = replacement {
+                entry.sorter.memory_quota_bytes = replica["memory_quota"].as_u64().unwrap();
+                entry.sorter.validate().map_err(bad)?;
+                entry.integrity =
+                    serde_json::from_value(replica["integrity"].clone()).map_err(bad)?;
+                entry.filter = Some(crate::native_create::filter(&replica).map_err(bad)?);
+                if blackhole {
+                    entry.force_replicate = replica["force_replicate"].as_bool().unwrap_or(false);
+                }
+                entry.native.as_mut().unwrap().replica = replica;
+            }
+            self.persist(entry).await?;
+        }
+        Ok(())
+    }
+}
+
+pub(super) enum TargetBoundary {
+    Blackhole {
+        authority: Box<crate::presence::Authority>,
+        key: String,
+        cluster: u64,
+        start: u64,
+    },
+    Redo {
+        location: crate::redo::Location,
+        owner: String,
+    },
+    Sql {
+        config: Box<Config>,
+        key: String,
+        cluster: u64,
+    },
+}
+
+impl TargetBoundary {
+    pub(super) async fn check(self, target: u64) -> Result<(), ApiError> {
+        // A lower target cannot retract published redo or partially applied DDL.
+        let pending = match self {
+            Self::Blackhole {
+                authority,
+                key,
+                cluster,
+                start,
+            } => crate::blackhole::read(&authority, &key, cluster, start)
+                .await?
+                .map(|record| record.checkpoint),
+            Self::Redo { location, owner } => crate::redo::managed::meta(&location, &owner)
+                .await?
+                .map(|meta| meta.resolved),
+            Self::Sql {
+                config,
+                key,
+                cluster,
+            } => {
+                let mut down = lifecycle::connect_mutating(&config, &key, cluster).await?;
+                crate::worker::metadata(&mut down).await?;
+                sqlx::query_scalar::<_, u64>("SELECT ts FROM tidb_cdc.pending_ddl WHERE feed=?")
+                    .bind(key)
+                    .fetch_optional(&mut down)
+                    .await
+                    .map_err(anyhow::Error::from)?
+            }
+        };
+        if pending.is_some_and(|ts| ts > target) {
+            return Err(bad("[CDC:ErrRustUnsupportedFeature]target_ts precedes a pending DDL or published redo boundary"));
+        }
+        Ok(())
+    }
+}
+
+/// Changing a reader limit must keep the persisted archive binding and all
+/// other execution settings intact. ReplicaConfig updates replace the whole
+/// object, so compare the validated full objects rather than merging a patch.
+fn validate_redo_collector_update(old: &Value, replacement: &Value) -> anyhow::Result<()> {
+    for replica in [old, replacement] {
+        anyhow::ensure!(
+            replica["consistent"]["level"] == "eventual",
+            "changing redo consistency requires a new baseline"
+        );
+        crate::source::collector_batch::Spec::from_consistent(replica)?;
+    }
+    let without_count = |replica: &Value| {
+        let mut replica = replica.clone();
+        replica["consistent"]
+            .as_object_mut()
+            .expect("validated eventual consistency is an object")
+            .remove("event_collector_batch_count");
+        replica
+    };
+    anyhow::ensure!(
+        without_count(old) == without_count(replacement),
+        "redo configuration replacement only supports consistent.event_collector_batch_count; other changes require a new baseline"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "native_config/tests.rs"]
+mod tests;

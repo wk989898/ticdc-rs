@@ -1,0 +1,685 @@
+{
+  "broker_started": false,
+  "completed": true,
+  "constructor_cases": 37,
+  "go_cdc_server_started": false,
+  "new_rust_root_credit": 0,
+  "reference_only": true,
+  "rows": [
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 0,
+      "name": "nil configuration",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": false,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 1,
+      "name": "empty configuration",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 2,
+      "name": "original configured values",
+      "uri": "pulsar://127.0.0.1:6650/persistent://tenant/namespace/test-topic?send-timeout=0123\u0026compression=lz4\u0026operation-timeout=998",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://127.0.0.1:6650",
+        "compression": 1,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "70657273697374656e743a2f2f74656e616e742f6e616d6573706163652f746573742d746f706963",
+        "operation_timeout_ns": 998000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 123000000000,
+        "sink_uri": "pulsar://127.0.0.1:6650/persistent://tenant/namespace/test-topic?send-timeout=0123\u0026compression=lz4\u0026operation-timeout=998"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 3,
+      "name": "compression None",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 4,
+      "name": "compression lz4",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 1,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 5,
+      "name": "compression LZ4",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 1,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 6,
+      "name": "compression zlib",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 2,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 7,
+      "name": "compression ZLIB",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 2,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 8,
+      "name": "compression zstd",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 3,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 9,
+      "name": "compression ZSTD",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 3,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 10,
+      "name": "compression none",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 11,
+      "name": "compression snappy",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 12,
+      "name": "compression unknown",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 13,
+      "name": "explicit zeros",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 0,
+        "batching_max_publish_delay_ns": 0,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 0,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 0,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 0,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 14,
+      "name": "negative signed durations",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": -4000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": -1000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": -2000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": -3000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 15,
+      "name": "independent client and producer values",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 17,
+        "batching_max_publish_delay_ns": 23000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 2000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 3000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 7000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 16,
+      "name": "maximum signed duration inputs",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": -1000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": -1000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": -1000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": -1000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 17,
+      "name": "minimum signed duration inputs",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 0,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 0,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 0,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 0,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 18,
+      "name": "maximum unsigned batch count",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 18446744073709551615,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 19,
+      "name": "explicit null fields",
+      "uri": "pulsar://localhost:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost:6650/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 20,
+      "name": "implicit port",
+      "uri": "pulsar://localhost/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 21,
+      "name": "qualified persistent topic",
+      "uri": "pulsar://127.0.0.1:6650/persistent://tenant/namespace/test-topic",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://127.0.0.1:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "70657273697374656e743a2f2f74656e616e742f6e616d6573706163652f746573742d746f706963",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://127.0.0.1:6650/persistent://tenant/namespace/test-topic"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 22,
+      "name": "qualified nonpersistent topic",
+      "uri": "pulsar://localhost/non-persistent://tenant/namespace/test-topic",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "6e6f6e2d70657273697374656e743a2f2f74656e616e742f6e616d6573706163652f746573742d746f706963",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost/non-persistent://tenant/namespace/test-topic"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 23,
+      "name": "retain extra leading and trailing slashes",
+      "uri": "pulsar://localhost//test///",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "2f746573742f2f2f",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost//test///"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 24,
+      "name": "retain ignored query fields",
+      "uri": "pulsar://localhost/test?operation-timeout=8\u0026send-timeout=7\u0026compression=zstd",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost/test?operation-timeout=8\u0026send-timeout=7\u0026compression=zstd"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 25,
+      "name": "http broker mapping",
+      "uri": "pulsar+http://localhost:8080/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "http://localhost:8080",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar+http://localhost:8080/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 26,
+      "name": "https broker mapping",
+      "uri": "pulsar+https://localhost:8443/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "https://localhost:8443",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar+https://localhost:8443/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 27,
+      "name": "ssl broker scheme",
+      "uri": "pulsar+ssl://localhost:6651/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar+ssl://localhost:6651",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar+ssl://localhost:6651/test"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 28,
+      "name": "empty topic after a single slash",
+      "uri": "pulsar://localhost/",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost/"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 29,
+      "name": "escaped path separator",
+      "uri": "pulsar://localhost/a%2fb",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "612f62",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost/a%2fb"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 30,
+      "name": "raw nonutf8 topic octet",
+      "uri": "pulsar://localhost/%FF",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://localhost",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "ff",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://localhost/%FF"
+      }
+    },
+    {
+      "error": "",
+      "error_stage": "",
+      "index": 31,
+      "name": "ipv6 broker",
+      "uri": "pulsar://[::1]:6650/test",
+      "values": {
+        "batching_max_messages": 1000,
+        "batching_max_publish_delay_ns": 10000000,
+        "broker_url": "pulsar://[::1]:6650",
+        "compression": 0,
+        "connection_timeout_ns": 5000000000,
+        "default_topic_hex": "74657374",
+        "operation_timeout_ns": 30000000000,
+        "same_config_object": true,
+        "same_uri_object": true,
+        "send_timeout_ns": 30000000000,
+        "sink_uri": "pulsar://[::1]:6650/test"
+      }
+    },
+    {
+      "error": "scheme is empty",
+      "error_stage": "constructor",
+      "index": 32,
+      "name": "missing scheme",
+      "uri": "//localhost/test"
+    },
+    {
+      "error": "host is empty",
+      "error_stage": "constructor",
+      "index": 33,
+      "name": "missing host",
+      "uri": "pulsar:///test"
+    },
+    {
+      "error": "path is empty",
+      "error_stage": "constructor",
+      "index": 34,
+      "name": "missing path",
+      "uri": "pulsar://localhost"
+    },
+    {
+      "error": "invalid pulsar scheme pulsar+htp",
+      "error_stage": "constructor",
+      "index": 35,
+      "name": "invalid pulsar scheme",
+      "uri": "pulsar+htp://localhost/test"
+    },
+    {
+      "error": "parse \"pulsar://localhost/%zz\": invalid URL escape \"%zz\"",
+      "error_stage": "uri_parse",
+      "index": 36,
+      "name": "invalid path escape",
+      "uri": "pulsar://localhost/%zz"
+    }
+  ]
+}

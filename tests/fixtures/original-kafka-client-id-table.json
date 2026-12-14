@@ -1,0 +1,65 @@
+{
+  "assertion_sites": [
+    {
+      "helper": "Error",
+      "line": 355,
+      "offset": 12423
+    },
+    {
+      "helper": "NoError",
+      "line": 357,
+      "offset": 12459
+    },
+    {
+      "helper": "Equal",
+      "line": 358,
+      "offset": 12486
+    }
+  ],
+  "completed": true,
+  "expected_dynamic_assertions": 9,
+  "fixture_only": true,
+  "full_goal_complete": false,
+  "go_root": "pkg/sink/kafka/options_test.go::TestClientID",
+  "original_assertion_sites": 3,
+  "original_case_credit": 0,
+  "original_file_sha256": "130a21d36ff0650106f50a72cf464ca01d4754eb449372095e9d9b1e7f7ecf4c",
+  "original_root_sha256": "d1abb8a533ed47111729115c8408d3abadca04b11265ea7c7fd1844ecff7455e",
+  "rows": [
+    {
+      "capture": "domain:1234",
+      "configured_id": "",
+      "error": false,
+      "expected": "TiCDC_producer_domain_1234_default_123-121-121-121",
+      "name": "123-121-121-121"
+    },
+    {
+      "capture": "127.0.0.1:1234",
+      "configured_id": "",
+      "error": false,
+      "expected": "TiCDC_producer_127.0.0.1_1234_default_123-121-121-121",
+      "name": "123-121-121-121"
+    },
+    {
+      "capture": "127.0.0.1:1234?:,\"",
+      "configured_id": "",
+      "error": false,
+      "expected": "TiCDC_producer_127.0.0.1_1234_____default_123-121-121-121",
+      "name": "123-121-121-121"
+    },
+    {
+      "capture": "中文",
+      "configured_id": "",
+      "error": true,
+      "expected": "",
+      "name": "123-121-121-121"
+    },
+    {
+      "capture": "127.0.0.1:1234",
+      "configured_id": "cdc-changefeed-1",
+      "error": false,
+      "expected": "cdc-changefeed-1",
+      "name": "123-121-121-121"
+    }
+  ]
+}

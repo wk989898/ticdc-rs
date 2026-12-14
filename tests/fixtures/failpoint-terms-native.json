@@ -1,0 +1,506 @@
+[
+  {
+    "term": "off",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "return",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      }
+    ]
+  },
+  {
+    "term": "return()",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": true,
+        "value": {}
+      }
+    ]
+  },
+  {
+    "term": "return(true)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      }
+    ]
+  },
+  {
+    "term": "return(false)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      }
+    ]
+  },
+  {
+    "term": "return(0)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": 0
+      },
+      {
+        "active": true,
+        "value": 0
+      },
+      {
+        "active": true,
+        "value": 0
+      },
+      {
+        "active": true,
+        "value": 0
+      },
+      {
+        "active": true,
+        "value": 0
+      }
+    ]
+  },
+  {
+    "term": "return(-1)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": -1
+      },
+      {
+        "active": true,
+        "value": -1
+      },
+      {
+        "active": true,
+        "value": -1
+      },
+      {
+        "active": true,
+        "value": -1
+      },
+      {
+        "active": true,
+        "value": -1
+      }
+    ]
+  },
+  {
+    "term": "return(\"metadata\")",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": "metadata"
+      },
+      {
+        "active": true,
+        "value": "metadata"
+      },
+      {
+        "active": true,
+        "value": "metadata"
+      },
+      {
+        "active": true,
+        "value": "metadata"
+      },
+      {
+        "active": true,
+        "value": "metadata"
+      }
+    ]
+  },
+  {
+    "term": "1*return(true)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      }
+    ]
+  },
+  {
+    "term": "2*return(false)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      }
+    ]
+  },
+  {
+    "term": "0*return(true)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      }
+    ]
+  },
+  {
+    "term": "1*return(true)->return(false)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": true,
+        "value": false
+      }
+    ]
+  },
+  {
+    "term": "2*return(true)->1*return(false)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": false
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      }
+    ]
+  },
+  {
+    "term": "1*off->return(true)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      }
+    ]
+  },
+  {
+    "term": "3*return(9)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": true,
+        "value": 9
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      }
+    ]
+  },
+  {
+    "term": "1*return()",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": {}
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      }
+    ]
+  },
+  {
+    "term": "bad",
+    "enabled": false,
+    "error": "error on physical-tables: failpoint: failed to parse \"bad\" past \"bad\""
+  },
+  {
+    "term": "1*bad",
+    "enabled": false,
+    "error": "error on physical-tables: failpoint: failed to parse \"1*bad\" past \"bad\", expected \"->\""
+  },
+  {
+    "term": "1*return(true)->off",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      },
+      {
+        "active": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "term": "100%return(true)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      },
+      {
+        "active": true,
+        "value": true
+      }
+    ]
+  },
+  {
+    "term": "0%return(true)",
+    "enabled": true,
+    "calls": [
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      },
+      {
+        "active": false,
+        "error": "failpoint: not allowed"
+      }
+    ]
+  }
+]

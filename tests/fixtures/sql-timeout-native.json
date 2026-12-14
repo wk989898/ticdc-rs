@@ -1,0 +1,939 @@
+{
+  "config": [
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?read-timeout=\u0026write-timeout=\u0026timeout=",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?read-timeout=\u0026write-timeout=\u0026timeout=",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 0,
+      "dml_context_ns": 5000000000,
+      "mysql_config": {},
+      "read_ns": 0,
+      "uri": "mysql://root@localhost/?read-timeout=0\u0026write-timeout=0\u0026timeout=0",
+      "write_ns": 0
+    },
+    {
+      "dial_ns": 0,
+      "dml_context_ns": 5000000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 0,
+      "uri": "mysql://root@localhost/?read-timeout=0\u0026write-timeout=0\u0026timeout=0",
+      "write_ns": 0
+    },
+    {
+      "dial_ns": -1000000000,
+      "dml_context_ns": -1000000000,
+      "mysql_config": {},
+      "read_ns": -1000000000,
+      "uri": "mysql://root@localhost/?read-timeout=-1s\u0026write-timeout=-6s\u0026timeout=-1s",
+      "write_ns": -6000000000
+    },
+    {
+      "dial_ns": -1000000000,
+      "dml_context_ns": -1000000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": -1000000000,
+      "uri": "mysql://root@localhost/?read-timeout=-1s\u0026write-timeout=-6s\u0026timeout=-1s",
+      "write_ns": -6000000000
+    },
+    {
+      "dial_ns": 2000,
+      "dml_context_ns": 9005000000000,
+      "mysql_config": {},
+      "read_ns": 1500000,
+      "uri": "mysql://root@localhost/?read-timeout=1.5ms\u0026write-timeout=2h30m\u0026timeout=2us",
+      "write_ns": 9000000000000
+    },
+    {
+      "dial_ns": 2000,
+      "dml_context_ns": 9005000000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 1500000,
+      "uri": "mysql://root@localhost/?read-timeout=1.5ms\u0026write-timeout=2h30m\u0026timeout=2us",
+      "write_ns": 9000000000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?read-timeout=\u0026read-timeout=3s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?read-timeout=\u0026read-timeout=3s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 8000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?write-timeout=3s\u0026write-timeout=9s",
+      "write_ns": 3000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 8000000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?write-timeout=3s\u0026write-timeout=9s",
+      "write_ns": 3000000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": -5000000000,
+      "uri": "mysql://root@localhost/?read-timeout=-5s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": -5000000000,
+      "uri": "mysql://root@localhost/?read-timeout=-5s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": -4980000000,
+      "uri": "mysql://root@localhost/?read-timeout=-4.98s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": -4980000000,
+      "uri": "mysql://root@localhost/?read-timeout=-4.98s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 1,
+      "uri": "mysql://root@localhost/?read-timeout=1ns",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 1,
+      "uri": "mysql://root@localhost/?read-timeout=1ns",
+      "write_ns": 3000000
+    },
+    {
+      "error": "time: unknown unit \"%C\" in duration \"1%C2%B5s\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?read-timeout=1%C2%B5s"
+    },
+    {
+      "error": "time: unknown unit \"%C\" in duration \"1%C2%B5s\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?read-timeout=1%C2%B5s"
+    },
+    {
+      "error": "time: invalid duration \"%2B1s\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?read-timeout=%2B1s"
+    },
+    {
+      "error": "time: invalid duration \"%2B1s\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?read-timeout=%2B1s"
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 9223372036854775807,
+      "uri": "mysql://root@localhost/?read-timeout=2562047h47m16.854775807s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 9223372036854775807,
+      "uri": "mysql://root@localhost/?read-timeout=2562047h47m16.854775807s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": -9223372036854775808,
+      "uri": "mysql://root@localhost/?read-timeout=-2562047h47m16.854775808s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": -9223372036854775808,
+      "uri": "mysql://root@localhost/?read-timeout=-2562047h47m16.854775808s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?read-timeout=",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?read-timeout=",
+      "write_ns": 3000000
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"broken\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?read-timeout=broken"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"broken\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?read-timeout=broken"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: missing unit in duration \"1\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?read-timeout=1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: missing unit in duration \"1\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?read-timeout=1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: unknown unit \"d\" in duration \"1d\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?read-timeout=1d"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: unknown unit \"d\" in duration \"1d\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?read-timeout=1d"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?read-timeout=9223372036854775808ns"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?read-timeout=9223372036854775808ns"
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 0,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?write-timeout=-5s",
+      "write_ns": -5000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 0,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?write-timeout=-5s",
+      "write_ns": -5000000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 20000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?write-timeout=-4.98s",
+      "write_ns": -4980000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 20000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?write-timeout=-4.98s",
+      "write_ns": -4980000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 5000000001,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?write-timeout=1ns",
+      "write_ns": 1
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5000000001,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?write-timeout=1ns",
+      "write_ns": 1
+    },
+    {
+      "error": "time: unknown unit \"%C\" in duration \"1%C2%B5s\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?write-timeout=1%C2%B5s"
+    },
+    {
+      "error": "time: unknown unit \"%C\" in duration \"1%C2%B5s\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?write-timeout=1%C2%B5s"
+    },
+    {
+      "error": "time: invalid duration \"%2B1s\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?write-timeout=%2B1s"
+    },
+    {
+      "error": "time: invalid duration \"%2B1s\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?write-timeout=%2B1s"
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": -9223372031854775809,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?write-timeout=2562047h47m16.854775807s",
+      "write_ns": 9223372036854775807
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": -9223372031854775809,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?write-timeout=2562047h47m16.854775807s",
+      "write_ns": 9223372036854775807
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": -9223372031854775808,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?write-timeout=-2562047h47m16.854775808s",
+      "write_ns": -9223372036854775808
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": -9223372031854775808,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?write-timeout=-2562047h47m16.854775808s",
+      "write_ns": -9223372036854775808
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?write-timeout=",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?write-timeout=",
+      "write_ns": 3000000
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"broken\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?write-timeout=broken"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"broken\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?write-timeout=broken"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: missing unit in duration \"1\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?write-timeout=1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: missing unit in duration \"1\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?write-timeout=1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: unknown unit \"d\" in duration \"1d\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?write-timeout=1d"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: unknown unit \"d\" in duration \"1d\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?write-timeout=1d"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?write-timeout=9223372036854775808ns"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?write-timeout=9223372036854775808ns"
+    },
+    {
+      "dial_ns": -5000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?timeout=-5s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": -5000000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?timeout=-5s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": -4980000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?timeout=-4.98s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": -4980000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?timeout=-4.98s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 1,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?timeout=1ns",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 1,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?timeout=1ns",
+      "write_ns": 3000000
+    },
+    {
+      "error": "time: unknown unit \"%C\" in duration \"1%C2%B5s\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?timeout=1%C2%B5s"
+    },
+    {
+      "error": "time: unknown unit \"%C\" in duration \"1%C2%B5s\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?timeout=1%C2%B5s"
+    },
+    {
+      "error": "time: invalid duration \"%2B1s\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?timeout=%2B1s"
+    },
+    {
+      "error": "time: invalid duration \"%2B1s\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?timeout=%2B1s"
+    },
+    {
+      "dial_ns": 9223372036854775807,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?timeout=2562047h47m16.854775807s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 9223372036854775807,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?timeout=2562047h47m16.854775807s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": -9223372036854775808,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?timeout=-2562047h47m16.854775808s",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": -9223372036854775808,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?timeout=-2562047h47m16.854775808s",
+      "write_ns": 3000000
+    },
+    {
+      "dial_ns": 120000000000,
+      "dml_context_ns": 125000000000,
+      "mysql_config": {},
+      "read_ns": 120000000000,
+      "uri": "mysql://root@localhost/?timeout=",
+      "write_ns": 120000000000
+    },
+    {
+      "dial_ns": 5000000,
+      "dml_context_ns": 5003000000,
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "read_ns": 17000000,
+      "uri": "mysql://root@localhost/?timeout=",
+      "write_ns": 3000000
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"broken\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?timeout=broken"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"broken\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?timeout=broken"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: missing unit in duration \"1\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?timeout=1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: missing unit in duration \"1\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?timeout=1"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: unknown unit \"d\" in duration \"1d\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?timeout=1d"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: unknown unit \"d\" in duration \"1d\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?timeout=1d"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "mysql_config": {},
+      "uri": "mysql://root@localhost/?timeout=9223372036854775808ns"
+    },
+    {
+      "error": "[CDC:ErrMySQLInvalidConfig]MySQL config invalid: time: invalid duration \"9223372036854775808ns\"",
+      "mysql_config": {
+        "read_timeout": "17ms",
+        "timeout": "5ms",
+        "write_timeout": "3ms"
+      },
+      "uri": "mysql://root@localhost/?timeout=9223372036854775808ns"
+    },
+    {
+      "error": "time: invalid duration \"\"",
+      "mysql_config": {
+        "read_timeout": ""
+      },
+      "uri": "mysql://root@localhost/"
+    },
+    {
+      "error": "time: invalid duration \"broken\"",
+      "mysql_config": {
+        "read_timeout": "broken"
+      },
+      "uri": "mysql://root@localhost/"
+    },
+    {
+      "error": "time: invalid duration \"\"",
+      "mysql_config": {
+        "write_timeout": ""
+      },
+      "uri": "mysql://root@localhost/"
+    },
+    {
+      "error": "time: invalid duration \"broken\"",
+      "mysql_config": {
+        "write_timeout": "broken"
+      },
+      "uri": "mysql://root@localhost/"
+    },
+    {
+      "error": "time: invalid duration \"\"",
+      "mysql_config": {
+        "timeout": ""
+      },
+      "uri": "mysql://root@localhost/"
+    },
+    {
+      "error": "time: invalid duration \"broken\"",
+      "mysql_config": {
+        "timeout": "broken"
+      },
+      "uri": "mysql://root@localhost/"
+    }
+  ],
+  "executions": [
+    {
+      "context_ns": 125000000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": false,
+      "queries": [
+        "INSERT INTO timeout_probe VALUES (?)"
+      ],
+      "write_timeout": "2m"
+    },
+    {
+      "context_ns": 5000000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": false,
+      "queries": [
+        "INSERT INTO timeout_probe VALUES (?)"
+      ],
+      "write_timeout": "0"
+    },
+    {
+      "context_ns": 4000000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": false,
+      "queries": [
+        "INSERT INTO timeout_probe VALUES (?)"
+      ],
+      "write_timeout": "-1s"
+    },
+    {
+      "context_ns": 20000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": false,
+      "queries": [
+        "INSERT INTO timeout_probe VALUES (?)"
+      ],
+      "write_timeout": "-4.98s"
+    },
+    {
+      "context_ns": 0,
+      "error": true,
+      "exec_calls": 0,
+      "multi": false,
+      "queries": null,
+      "write_timeout": "-5s"
+    },
+    {
+      "context_ns": -1000000000,
+      "error": true,
+      "exec_calls": 0,
+      "multi": false,
+      "queries": null,
+      "write_timeout": "-6s"
+    },
+    {
+      "context_ns": -9223372031854775809,
+      "error": true,
+      "exec_calls": 0,
+      "multi": false,
+      "queries": null,
+      "write_timeout": "2562047h47m16.854775807s"
+    },
+    {
+      "context_ns": 125000000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": true,
+      "queries": [
+        "BEGIN;INSERT INTO timeout_probe VALUES (?);COMMIT;"
+      ],
+      "write_timeout": "2m"
+    },
+    {
+      "context_ns": 5000000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": true,
+      "queries": [
+        "BEGIN;INSERT INTO timeout_probe VALUES (?);COMMIT;"
+      ],
+      "write_timeout": "0"
+    },
+    {
+      "context_ns": 4000000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": true,
+      "queries": [
+        "BEGIN;INSERT INTO timeout_probe VALUES (?);COMMIT;"
+      ],
+      "write_timeout": "-1s"
+    },
+    {
+      "context_ns": 20000000,
+      "error": false,
+      "exec_calls": 1,
+      "multi": true,
+      "queries": [
+        "BEGIN;INSERT INTO timeout_probe VALUES (?);COMMIT;"
+      ],
+      "write_timeout": "-4.98s"
+    },
+    {
+      "context_ns": 0,
+      "error": true,
+      "exec_calls": 0,
+      "multi": true,
+      "queries": null,
+      "write_timeout": "-5s"
+    },
+    {
+      "context_ns": -1000000000,
+      "error": true,
+      "exec_calls": 0,
+      "multi": true,
+      "queries": null,
+      "write_timeout": "-6s"
+    },
+    {
+      "context_ns": -9223372031854775809,
+      "error": true,
+      "exec_calls": 0,
+      "multi": true,
+      "queries": null,
+      "write_timeout": "2562047h47m16.854775807s"
+    },
+    {
+      "context_ns": 20000000,
+      "error": true,
+      "exec_calls": 0,
+      "multi": false,
+      "prepare_delay_ns": 30000000,
+      "prepare_finished_before_deadline_rejection": true,
+      "prepares": 2,
+      "write_timeout": "-4.98s"
+    }
+  ],
+  "network_drift_ns": 5000000000
+}

@@ -1,0 +1,333 @@
+//! Source-scoped drain admission, persisted independently of writer authorities.
+use super::*;
+use serde::{Deserialize, Serialize};
+pub(crate) mod local;
+pub(crate) use local::Local;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Target {
+    pub(crate) capture: String,
+    pub(crate) registration_epoch: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Registration {
+    pub(crate) capture: String,
+    pub(crate) address: String,
+    pub(crate) epoch: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct State {
+    source: u64,
+    target: Option<Target>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clearing: Option<Target>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    completed: Option<Target>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Snapshot {
+    pub(crate) source: u64,
+    pub(crate) target: Option<Target>,
+    pub(crate) clearing: Option<Target>,
+    pub(crate) completed: Option<Target>,
+    pub(crate) revision: u64,
+}
+impl Snapshot {
+    fn decode(source: u64, record: AssignmentRecord) -> Result<Self> {
+        ensure!(source > 0, "invalid drain source");
+        let Some((bytes, revision)) = record else {
+            return Ok(Self {
+                source,
+                target: None,
+                clearing: None,
+                completed: None,
+                revision: 0,
+            });
+        };
+        ensure!(
+            revision > 0 && revision <= i64::MAX as u64,
+            "invalid drain epoch"
+        );
+        let state: State = serde_json::from_slice(&bytes)?;
+        ensure!(state.source == source, "foreign drain source");
+        ensure!(
+            state.target.is_none() || state.clearing.is_none(),
+            "active drain is also clearing"
+        );
+        ensure!(
+            state.clearing.is_none() || state.clearing == state.completed,
+            "drain clear does not match completed target"
+        );
+        for target in [&state.target, &state.clearing, &state.completed]
+            .into_iter()
+            .flatten()
+        {
+            ensure!(
+                !target.capture.is_empty()
+                    && target.registration_epoch > 0
+                    && target.registration_epoch <= i64::MAX as u64,
+                "invalid drain target"
+            );
+        }
+        Ok(Self {
+            source,
+            target: state.target,
+            clearing: state.clearing,
+            completed: state.completed,
+            revision,
+        })
+    }
+
+    pub(crate) fn permits(&self, capture: &str) -> bool {
+        self.target
+            .as_ref()
+            .is_none_or(|target| target.capture != capture)
+    }
+
+    fn compare(&self, authority: &Authority) -> Compare {
+        compare(
+            &authority.assignment_key(&role(self.source)),
+            2,
+            TargetUnion::ModRevision(self.revision as i64),
+        )
+    }
+}
+
+fn role(source: u64) -> String {
+    format!("source:{source}:capture-drain-target")
+}
+
+impl Authority {
+    pub(crate) async fn capture_registrations(&self) -> Result<Vec<Registration>> {
+        self.check().await?;
+        let prefix = format!("/tidb/cdc/{}/__cdc_meta__/capture/", self.cdc_cluster).into_bytes();
+        let response = tokio::time::timeout(
+            RPC,
+            self.client.clone().range(RangeRequest {
+                key: prefix.clone(),
+                range_end: crate::discovery::prefix_end(&prefix),
+                ..Default::default()
+            }),
+        )
+        .await
+        .context("capture epoch inventory timed out")??
+        .into_inner();
+        ensure!(
+            cluster(response.header)? == self.etcd_cluster,
+            "etcd cluster changed"
+        );
+        let mut seen = std::collections::BTreeSet::new();
+        let mut registrations = Vec::new();
+        for record in response.kvs {
+            let value: serde_json::Value = serde_json::from_slice(&record.value)?;
+            let capture = value["id"].as_str().context("capture ID missing")?;
+            let address = value["address"]
+                .as_str()
+                .context("capture address missing")?;
+            ensure!(
+                !capture.is_empty()
+                    && !address.is_empty()
+                    && seen.insert(capture.to_owned())
+                    && record.key == [prefix.as_slice(), capture.as_bytes()].concat()
+                    && record.create_revision > 0
+                    && record.lease != 0,
+                "invalid capture registration"
+            );
+            registrations.push(Registration {
+                capture: capture.into(),
+                address: address.into(),
+                epoch: record.create_revision as u64,
+            });
+        }
+        registrations.sort_by(|a, b| a.capture.cmp(&b.capture));
+        self.check().await?;
+        Ok(registrations)
+    }
+
+    pub(crate) async fn drain_target(&self, source: u64) -> Result<Snapshot> {
+        Snapshot::decode(source, self.assignment(&role(source)).await?)
+    }
+
+    pub(crate) async fn schedulable_captures(&self, source: u64) -> Result<Vec<(String, String)>> {
+        let snapshot = self.drain_target(source).await?;
+        Ok(self
+            .captures()
+            .await?
+            .into_iter()
+            .filter(|(id, _)| snapshot.permits(id))
+            .collect())
+    }
+
+    /// Recheck a selection atomically with assignment publication. Drain clear
+    /// and target changes cannot silently admit a selection from an old view.
+    pub(crate) async fn assign_schedulable(
+        &self,
+        source: u64,
+        feed: &str,
+        value: Vec<u8>,
+        capture: &str,
+    ) -> Result<Authority> {
+        let snapshot = self.drain_target(source).await?;
+        ensure!(snapshot.permits(capture), "capture is draining");
+        self.assign_with_admission(feed, value, capture, &[snapshot.compare(self)])
+            .await
+    }
+
+    /// The coordinator serializes activation with logical placement. A record
+    /// remains active until removal and the clear protocol have converged.
+    pub(crate) async fn begin_drain(&self, source: u64, capture: &str) -> Result<Snapshot> {
+        ensure!(
+            source > 0 && !capture.is_empty(),
+            "invalid drain target/source"
+        );
+        ensure!(capture != self.capture_id, "cannot drain the coordinator");
+        let old = self.drain_target(source).await?;
+        ensure!(
+            old.clearing.is_none(),
+            "previous drain clear is not acknowledged"
+        );
+        if let Some(target) = &old.target {
+            ensure!(target.capture == capture, "another capture drain is active");
+        }
+        let key = format!(
+            "/tidb/cdc/{}/__cdc_meta__/capture/{capture}",
+            self.cdc_cluster
+        )
+        .into_bytes();
+        let response = tokio::time::timeout(
+            RPC,
+            self.client.clone().range(RangeRequest {
+                key: key.clone(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .context("drain capture lookup timed out")??
+        .into_inner();
+        ensure!(
+            cluster(response.header)? == self.etcd_cluster,
+            "etcd cluster changed"
+        );
+        ensure!(response.kvs.len() == 1, "drain capture is absent");
+        let registration = &response.kvs[0];
+        ensure!(
+            registration.key == key && registration.create_revision > 0 && registration.lease != 0,
+            "invalid drain capture registration"
+        );
+        let target = Target {
+            capture: capture.into(),
+            registration_epoch: registration.create_revision as u64,
+        };
+        if old.target.as_ref() == Some(&target) {
+            return Ok(old);
+        }
+        self.commit_drain(
+            &old,
+            State {
+                source,
+                target: Some(target),
+                clearing: None,
+                completed: old.completed.clone(),
+            },
+            &[
+                compare(
+                    &key,
+                    1,
+                    TargetUnion::CreateRevision(registration.create_revision),
+                ),
+                compare(&key, 4, TargetUnion::Lease(registration.lease)),
+                compare(&key, 3, TargetUnion::Value(registration.value.clone())),
+            ],
+        )
+        .await
+    }
+
+    // The caller owns convergence checks. The exact epoch compare prevents an
+    // old completion/clear acknowledgement from retiring a newer session.
+    pub(crate) async fn clear_drain(&self, snapshot: &Snapshot) -> Result<Snapshot> {
+        ensure!(snapshot.target.is_some(), "no active drain to clear");
+        self.commit_drain(
+            snapshot,
+            State {
+                source: snapshot.source,
+                target: None,
+                clearing: snapshot.target.clone(),
+                completed: snapshot.target.clone(),
+            },
+            &[],
+        )
+        .await
+    }
+
+    pub(crate) async fn finish_drain_clear(&self, snapshot: &Snapshot) -> Result<Snapshot> {
+        ensure!(
+            snapshot.target.is_none() && snapshot.clearing.is_some(),
+            "no drain clear to finish"
+        );
+        self.commit_drain(
+            snapshot,
+            State {
+                source: snapshot.source,
+                target: None,
+                clearing: None,
+                completed: snapshot.completed.clone(),
+            },
+            &[],
+        )
+        .await
+    }
+
+    async fn commit_drain(
+        &self,
+        old: &Snapshot,
+        state: State,
+        extra: &[Compare],
+    ) -> Result<Snapshot> {
+        self.check().await?;
+        ensure!(state.source == old.source, "foreign drain transition");
+        let value = serde_json::to_vec(&state)?;
+        let mut checks = self.checks.clone();
+        checks.push(old.compare(self));
+        checks.extend_from_slice(extra);
+        ensure!(checks.len() <= 120, "drain admission exceeds compare limit");
+        let mut pending = PendingAssignment(Some(self.failed.clone()));
+        let response = tokio::time::timeout(
+            RPC,
+            self.client.clone().txn(TxnRequest {
+                compare: checks,
+                success: vec![put(&self.assignment_key(&role(old.source)), &value, 0)],
+                failure: vec![],
+            }),
+        )
+        .await
+        .context("drain publication timed out; outcome uncertain")??
+        .into_inner();
+        let header = response
+            .header
+            .context("missing drain publication header")?;
+        ensure!(
+            cluster(Some(header))? == self.etcd_cluster,
+            "etcd cluster changed"
+        );
+        if !response.succeeded {
+            pending.0.take();
+            self.check().await?;
+            return Err(AssignmentChanged.into());
+        }
+        ensure!(
+            header.revision > old.revision as i64,
+            "invalid drain publication epoch"
+        );
+        pending.0.take();
+        Snapshot::decode(old.source, Some((value, header.revision as u64)))
+    }
+}
+
+#[cfg(test)]
+#[path = "drain/tests.rs"]
+mod tests;

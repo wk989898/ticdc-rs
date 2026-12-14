@@ -1,0 +1,223 @@
+# Running ticdc-rs
+
+Use the [README quick start](../README.md#replicate-on-an-existing-cluster) for a managed SQL snapshot. The commands
+below assume you ran `cargo build --locked` and are at the repository root.
+
+```sh
+cdc=target/debug/ticdc-rs
+server=http://127.0.0.1:8300
+```
+
+## TiUP
+
+This Linux x86-64 example packages the existing build and exercises TiUP signing and installation in an isolated
+profile. A private mirror can distribute `ticdc-rs` as its own component. Use your mirror's approved signing key
+for shared distribution. [TiUP private mirrors](https://docs.pingcap.com/tidb/stable/tiup-mirror/)
+
+```sh
+tiup_sandbox=$(mktemp -d)
+release=v0.1.0
+archive="$tiup_sandbox/ticdc-rs-$release-linux-amd64.tar.gz"
+tar -czf "$archive" -C "$PWD/target/debug" ticdc-rs
+
+(
+  cd "$tiup_sandbox" || exit 1
+  set -e
+  unset TIUP_MIRRORS
+  export TIUP_HOME="$tiup_sandbox/profile"
+  mkdir -p "$TIUP_HOME/bin"
+
+  tiup mirror init "$tiup_sandbox/mirror"
+  tiup mirror set "$tiup_sandbox/mirror"
+  tiup mirror genkey
+  tiup mirror grant ticdc-rs
+  tiup mirror publish ticdc-rs "$release" "$archive" ticdc-rs \
+    --os linux --arch amd64 --standalone
+  tiup install "ticdc-rs:$release"
+  tiup "ticdc-rs:$release" version
+)
+```
+
+## Connect a capture
+
+Set `UPSTREAM` to a TiDB SQL URI, `STATUS` to an HTTP or HTTPS status endpoint from that cluster, and `PD` to a
+reachable PD endpoint. `server --pd` overrides `PD`. The capture must also be able to reach the addresses advertised
+by TiKV. When you pass `--pd`, the server can discover TiDB endpoints for that PD cluster while using the SQL
+credentials from `UPSTREAM`. Use URL encoding for special characters in URI credentials.
+
+Set `DOWNSTREAM` to the SQL target for Rust snapshot requests and the metadata registry. A incremental
+incremental SQL changefeed chooses its target with `--sink-uri`. Kafka, Pulsar, and data-storage changefeeds use
+`DOWNSTREAM` for their SQL progress registry. The source SQL account needs table, metadata, and snapshot reads. The
+target or registry account needs the DDL and DML permissions required by the feed and access to its metadata schema
+`tidb_cdc`.
+
+For a multi-capture deployment, use the same source and `--cluster-id` on each instance with its own `--data-dir`
+and a peer-reachable `--advertise-addr`. Inspect the node and feed from the CLI or REST API. Here are read-only
+probes for a local server.
+
+```sh
+"$cdc" cli tso query --pd http://127.0.0.1:2379
+curl --fail --silent --show-error "$server/api/v2/health"
+curl --fail --silent --show-error "$server/api/v2/captures"
+curl --fail --silent --show-error "$server/api/v2/changefeeds"
+```
+
+### TLS and API authentication
+
+Pass `server --config server.toml` to load server configuration. The `[security]` section accepts `ca-path`,
+`cert-path`, `key-path`, `mtls`, and `cert-allowed-cn`. The CLI accepts `--ca`, `--cert`, and `--key` or the
+`TICDC_RS_CA_PATH`, `TICDC_RS_CERT_PATH`, and `TICDC_RS_KEY_PATH` environment variables. When server user authentication is
+enabled with `client-user-required` and `client-allowed-user`, clients can supply `TICDC_RS_USER` and `TICDC_RS_PASSWORD`.
+Configure TLS and authentication for each sink using that sink's options.
+[Server configuration parser](../src/control/server_options/mod.rs) · [CLI authentication](../src/control/api_auth.rs)
+
+## Managed changefeeds
+
+The Rust extension supports an initial snapshot with `--table DB.TABLE --snapshot 1` or repeated `--filter RULE`
+options for a catalog. For SQL delivery in this mode, set the target in the capture’s `DOWNSTREAM` environment
+variable. A new snapshot needs an absent or empty target table. Set `--snapshot 0` only when you have prepared the
+corresponding target baseline. `--start-ts` selects a historical starting point that is still available to TiDB. A
+stopped feed resumes using its existing recorded progress. Inspect and control a snapshot feed through the Rust API.
+
+```sh
+curl --fail --silent --show-error "$server/api/rust/changefeeds/items"
+curl --fail --silent --show-error -X POST "$server/api/rust/changefeeds/items/pause"
+curl --fail --silent --show-error -X POST "$server/api/rust/changefeeds/items/resume"
+```
+
+For incremental creation, put the filter in a replica TOML file and pass it with `--config`. This
+example uses a new, empty `test.current_items` table in both databases as the baseline. With the local ports from
+the README, prepare it on both sides before creating the feed.
+
+```sh
+for port in 4000 4001; do
+  mysql --protocol=tcp -h127.0.0.1 -P"$port" -uroot -e \
+    'CREATE DATABASE IF NOT EXISTS test;
+     CREATE TABLE test.current_items (id INT PRIMARY KEY, value VARCHAR(100));'
+done
+```
+
+```toml
+# changefeed.toml
+case-sensitive = true
+
+[filter]
+rules = ["test.current_items"]
+```
+
+```sh
+"$cdc" cli changefeed create --server "$server" \
+  --changefeed-id current-items \
+  --sink-uri 'mysql://root@127.0.0.1:4001/' \
+  --config changefeed.toml --no-confirm
+```
+
+For an existing table with writes in progress, take a consistent baseline at a known TSO and pass that value using
+`--start-ts`. Use `--target-ts` for finite replication through a chosen source timestamp. Use
+`cli changefeed query`, `pause`, `resume`, or `remove` with the server and changefeed ID to manage a
+incremental feed.
+
+### Broker and storage sinks
+
+Pass the relevant sink URI when creating the feed. Use a dedicated topic or storage prefix for each feed unless you
+have configured a supported shared ownership mode. Kafka and Pulsar must be reachable from the capture, and file
+paths are resolved on the capture host.
+
+| Output | Example sink URI |
+| --- | --- |
+| Kafka Open Protocol | `kafka://127.0.0.1:9092/items?protocol=open-protocol&partition-num=3` |
+| Kafka Canal-JSON | `kafka://127.0.0.1:9092/items-canal?protocol=canal-json` |
+| Pulsar Canal-JSON | `pulsar://127.0.0.1:6650/items?protocol=canal-json` |
+| Local CSV | `file:///absolute/path/to/items-export?protocol=csv` |
+| S3-compatible Canal-JSON | `s3://my-bucket/items-export?protocol=canal-json` |
+
+Quote sink URIs in the shell, especially when they include `&`. Kafka Confluent Avro also requires the corresponding
+schema registry configuration. The `decode-open`, `decode-canal`, `decode-simple`, `decode-avro`, `decode-debezium`,
+and `decode-csv` subcommands are available to consumers and test tools. See the decoder options in `ticdc-rs --help`
+and the [Python replay drivers](../tests/integration_tests/_utils/workloads/).
+
+`decode-csv` treats a quoted NULL marker as text. Only the bare marker represents SQL NULL.
+With quoting disabled it decodes the storage writer's backslash escapes, including escaped delimiters.
+
+## Standalone single-table replication
+
+With no subcommand, the binary follows one logical table and uses environment variables for configuration. Run this
+example against a separate SQL target with an absent or empty `test.items` table.
+
+```sh
+UPSTREAM='mysql://root@127.0.0.1:4000' \
+STATUS='http://127.0.0.1:10080' \
+PD='http://127.0.0.1:2379' \
+DOWNSTREAM='mysql://root@127.0.0.1:4001/' \
+TABLE='test.items' SNAPSHOT=1 \
+"$cdc"
+```
+
+`SNAPSHOT=1` is the default for a new standalone feed. Use `SNAPSHOT=0` with a preloaded baseline and `START_TS` for
+an explicitly selected positive TSO. The same `TABLE` value identifies the feed after restart, even when replication
+has followed the table through a rename.
+
+## Capture and replay redo
+
+The example captures a filtered baseline and its subsequent changes into a local directory. Start with an unused
+archive path. Stop capture gracefully after it has reached the desired frontier, then inspect and apply the archive.
+
+```sh
+archive='file:///absolute/path/to/items-redo'
+
+UPSTREAM='mysql://root@127.0.0.1:4000' \
+STATUS='http://127.0.0.1:10080' \
+PD='http://127.0.0.1:2379' SNAPSHOT=1 \
+"$cdc" redo capture --storage "$archive" --filter 'test.items' --no-apply
+
+"$cdc" redo meta --storage "$archive" --format=json
+"$cdc" redo apply --storage "$archive" \
+  --sink-uri 'mysql://root@127.0.0.1:4001/'
+```
+
+Use an empty replay target for an archive with a baseline or a target with the corresponding preloaded or previously
+applied state. A local archive must include its index and data segments when moved. The `nfs://` alias expects a
+mounted filesystem. For S3 archives, set the required S3 credentials and use `REDO_CACHE_DIR` or `--tmp-dir` to
+place rebuildable cache files. Use `--downstream-uri` with `--follow` to apply new publications continuously or
+`--until-ts` to replay through a specific published boundary.
+
+Managed SQL feeds can enable redo in replica TOML with `[consistent]`, `level = "eventual"`, and a `storage` URI.
+The Rust managed CLI also accepts `--redo-storage` with the snapshot extension. Redo capture and replay have
+separate progress and retention settings. By default the standalone archive retains all logs. Enable
+`--retention-seconds` or use `redo gc` only when the remaining archive and downstream baseline can support the
+intended recovery point. [Redo CLI](../src/sinks/redo/mod.rs) ·
+[Redo recovery design](architecture.md#redo-capture-and-replay)
+
+## Runtime state and resource settings
+
+| Setting | Effect |
+| --- | --- |
+| `SNAPSHOT_BATCH_SIZE` | Standalone snapshot page size in rows, default 256. Managed snapshots accept `--snapshot-batch-size`. |
+| `SORTER_DIR` | Standalone sorter location. The capture data directory holds managed working state by default. |
+| `SORTER_MEMORY_QUOTA_BYTES` | Standalone sorter buffering target, default 64 MiB. |
+| `SORTER_DISK_QUOTA_BYTES` | Standalone per-feed sorter disk budget, default 10 GiB. |
+| `--sorter-memory-quota-bytes` and `--sorter-disk-quota-bytes` | Managed per-feed sorter settings on the Rust CLI. |
+| `--disk-quota-bytes` | Redo capture archive log budget. Local cache, temporary decode files, and metadata can add disk usage. |
+
+The sorter uses an isolated directory per active feed. The default `sorter-lsm` feature uses RocksDB, which
+commits cache writes in atomic batches with WAL disabled. Builds with `sorter-btree` select redb. The disk budget
+accounts for live entries, actual allocated filesystem blocks, and separately spilled source values. Writes
+check the logical quota. Physical allocation is sampled on active batches and checked sooner as writes consume
+the last measured headroom. Preserve the durable checkpoint and its required source history when rebuilding
+a sorter.
+
+Keep the SQL metadata schema and any required redo archive when restarting or moving a workload. For managed
+failover the manifest can be recovered from PD's etcd. The local sorter and remote redo cache have different
+lifetimes from these durable records. Once PD has discarded history needed by the checkpoint, establish a new valid
+baseline. [Persistent state and recovery](architecture.md#persistent-state-and-recovery)
+
+## Integration tests
+
+The local Classic suite uses a Rust executable built from this checkout, Python workloads and consumers, and
+a bundle of local database and broker services. The runner retains receipts and logs and compacts rebuildable data
+after verified passes. [Local integration setup](../tests/integration_tests/README.md)
+
+```sh
+make verify-integration
+python3 -B tests/scenarios/run.py integration-resource-test.py
+```

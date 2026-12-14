@@ -1,0 +1,270 @@
+{
+  "source": "pingcap/ticdc v8.5.8 at 07713a9579ca948514e5e208cb8aa81a2afc6790; real frozen Go CLI request capture",
+  "scope": "Request selectors/native create keyspace fields, not a NextGen runtime or complete CLI workflow oracle.",
+  "native_case_count": 14,
+  "cases": [
+    {
+      "label": "pause-omitted",
+      "action": "pause",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "pause",
+        "--changefeed-id",
+        "wire-probe"
+      ],
+      "expected_selector": "",
+      "rust_extension": false
+    },
+    {
+      "label": "pause-empty",
+      "action": "pause",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "pause",
+        "--changefeed-id",
+        "wire-probe",
+        "--keyspace="
+      ],
+      "expected_selector": "",
+      "rust_extension": false
+    },
+    {
+      "label": "pause-default",
+      "action": "pause",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "pause",
+        "--changefeed-id",
+        "wire-probe",
+        "--keyspace=default"
+      ],
+      "expected_selector": "default",
+      "rust_extension": false
+    },
+    {
+      "label": "pause-short",
+      "action": "pause",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "pause",
+        "--changefeed-id",
+        "wire-probe",
+        "-ktenant-a"
+      ],
+      "expected_selector": "tenant-a",
+      "rust_extension": false
+    },
+    {
+      "label": "create-omitted",
+      "action": "create",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "create",
+        "--changefeed-id",
+        "wire-probe",
+        "--sink-uri",
+        "blackhole://"
+      ],
+      "expected_selector": "",
+      "rust_extension": false
+    },
+    {
+      "label": "create-empty",
+      "action": "create",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "create",
+        "--changefeed-id",
+        "wire-probe",
+        "--sink-uri",
+        "blackhole://",
+        "--keyspace="
+      ],
+      "expected_selector": "",
+      "rust_extension": false
+    },
+    {
+      "label": "create-default",
+      "action": "create",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "create",
+        "--changefeed-id",
+        "wire-probe",
+        "--sink-uri",
+        "blackhole://",
+        "--keyspace=default"
+      ],
+      "expected_selector": "default",
+      "rust_extension": false
+    },
+    {
+      "label": "create-short",
+      "action": "create",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "create",
+        "--changefeed-id",
+        "wire-probe",
+        "--sink-uri",
+        "blackhole://",
+        "-ktenant-a"
+      ],
+      "expected_selector": "tenant-a",
+      "rust_extension": false
+    },
+    {
+      "label": "list-omitted",
+      "action": "list",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "list"
+      ],
+      "expected_selector": "default",
+      "rust_extension": false
+    },
+    {
+      "label": "query-omitted",
+      "action": "query",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "query",
+        "--changefeed-id",
+        "wire-probe"
+      ],
+      "expected_selector": "default",
+      "rust_extension": false
+    },
+    {
+      "label": "remove-omitted",
+      "action": "remove",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "remove",
+        "--changefeed-id",
+        "wire-probe"
+      ],
+      "expected_selector": "default",
+      "rust_extension": false
+    },
+    {
+      "label": "resume-omitted",
+      "action": "resume",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "resume",
+        "--changefeed-id",
+        "wire-probe",
+        "--no-confirm"
+      ],
+      "expected_selector": "default",
+      "rust_extension": false
+    },
+    {
+      "label": "update-omitted",
+      "action": "update",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "update",
+        "--changefeed-id",
+        "wire-probe",
+        "--sink-uri",
+        "blackhole://",
+        "--no-confirm"
+      ],
+      "expected_selector": "default",
+      "rust_extension": false
+    },
+    {
+      "label": "create-no-confirm",
+      "action": "create",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "create",
+        "--changefeed-id",
+        "wire-probe",
+        "--sink-uri",
+        "blackhole://",
+        "--no-confirm"
+      ],
+      "expected_selector": "",
+      "rust_extension": false
+    },
+    {
+      "label": "rust-legacy-create",
+      "action": "create",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "create",
+        "--changefeed-id",
+        "legacy_feed",
+        "--table",
+        "test.rows",
+        "--sink-uri",
+        "blackhole://"
+      ],
+      "expected_selector": "default",
+      "rust_extension": true
+    },
+    {
+      "label": "rust-legacy-pause",
+      "action": "pause",
+      "args": [
+        "cli",
+        "--server",
+        "@server",
+        "changefeed",
+        "pause",
+        "--changefeed-id",
+        "legacy_feed"
+      ],
+      "expected_selector": "default",
+      "rust_extension": true
+    }
+  ]
+}

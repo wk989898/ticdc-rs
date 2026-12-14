@@ -1,0 +1,260 @@
+{
+  "fields": [
+    {
+      "field": "source",
+      "fields": [
+        {
+          "field": "version",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "field": "connector",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "field": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "field": "ts_ms",
+          "optional": false,
+          "type": "int64"
+        },
+        {
+          "default": "false",
+          "field": "snapshot",
+          "name": "io.debezium.data.Enum",
+          "optional": true,
+          "parameters": {
+            "allowed": "true,last,false,incremental"
+          },
+          "type": "string",
+          "version": 1
+        },
+        {
+          "field": "db",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "field": "sequence",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "field": "table",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "field": "server_id",
+          "optional": false,
+          "type": "int64"
+        },
+        {
+          "field": "gtid",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "field": "file",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "field": "pos",
+          "optional": false,
+          "type": "int64"
+        },
+        {
+          "field": "row",
+          "optional": false,
+          "type": "int32"
+        },
+        {
+          "field": "thread",
+          "optional": true,
+          "type": "int64"
+        },
+        {
+          "field": "query",
+          "optional": true,
+          "type": "string"
+        }
+      ],
+      "name": "io.debezium.connector.mysql.Source",
+      "optional": false,
+      "type": "struct"
+    },
+    {
+      "field": "ts_ms",
+      "optional": false,
+      "type": "int64"
+    },
+    {
+      "field": "databaseName",
+      "optional": true,
+      "type": "string"
+    },
+    {
+      "field": "schemaName",
+      "optional": true,
+      "type": "string"
+    },
+    {
+      "field": "ddl",
+      "optional": true,
+      "type": "string"
+    },
+    {
+      "field": "tableChanges",
+      "items": {
+        "fields": [
+          {
+            "field": "type",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "field": "id",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "field": "table",
+            "fields": [
+              {
+                "field": "defaultCharsetName",
+                "optional": true,
+                "type": "string"
+              },
+              {
+                "field": "primaryKeyColumnNames",
+                "items": {
+                  "optional": false,
+                  "type": "string"
+                },
+                "optional": true,
+                "type": "array"
+              },
+              {
+                "field": "columns",
+                "items": {
+                  "fields": [
+                    {
+                      "field": "name",
+                      "optional": false,
+                      "type": "string"
+                    },
+                    {
+                      "field": "jdbcType",
+                      "optional": false,
+                      "type": "int32"
+                    },
+                    {
+                      "field": "nativeType",
+                      "optional": true,
+                      "type": "int32"
+                    },
+                    {
+                      "field": "typeName",
+                      "optional": false,
+                      "type": "string"
+                    },
+                    {
+                      "field": "typeExpression",
+                      "optional": true,
+                      "type": "string"
+                    },
+                    {
+                      "field": "charsetName",
+                      "optional": true,
+                      "type": "string"
+                    },
+                    {
+                      "field": "length",
+                      "optional": true,
+                      "type": "int32"
+                    },
+                    {
+                      "field": "scale",
+                      "optional": true,
+                      "type": "int32"
+                    },
+                    {
+                      "field": "position",
+                      "optional": false,
+                      "type": "int32"
+                    },
+                    {
+                      "field": "optional",
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    {
+                      "field": "autoIncremented",
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    {
+                      "field": "generated",
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    {
+                      "field": "comment",
+                      "optional": true,
+                      "type": "string"
+                    },
+                    {
+                      "field": "defaultValueExpression",
+                      "optional": true,
+                      "type": "string"
+                    },
+                    {
+                      "field": "enumValues",
+                      "items": {
+                        "optional": false,
+                        "type": "string"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  ],
+                  "name": "io.debezium.connector.schema.Column",
+                  "optional": false,
+                  "type": "struct",
+                  "version": 1
+                },
+                "optional": false,
+                "type": "array"
+              },
+              {
+                "field": "comment",
+                "optional": true,
+                "type": "string"
+              }
+            ],
+            "name": "io.debezium.connector.schema.Table",
+            "optional": true,
+            "type": "struct",
+            "version": 1
+          }
+        ],
+        "name": "io.debezium.connector.schema.Change",
+        "optional": false,
+        "type": "struct",
+        "version": 1
+      },
+      "optional": false,
+      "type": "array"
+    }
+  ],
+  "name": "io.debezium.connector.mysql.SchemaChangeValue",
+  "optional": false,
+  "type": "struct",
+  "version": 1
+}

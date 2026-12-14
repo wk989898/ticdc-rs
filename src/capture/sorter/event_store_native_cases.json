@@ -1,0 +1,232 @@
+[
+  {
+    "input": "",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\nunknown-field=1",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "debug.\"event-store\"=true",
+    "ok": false
+  },
+  {
+    "input": "debug.\"event-store\"=[]",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=0",
+    "ok": true,
+    "value": {
+      "compression_threshold": 0,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=-1",
+    "ok": true,
+    "value": {
+      "compression_threshold": -1,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=1",
+    "ok": true,
+    "value": {
+      "compression_threshold": 1,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=9223372036854775807",
+    "ok": true,
+    "value": {
+      "compression_threshold": 9223372036854775807,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=-9223372036854775808",
+    "ok": true,
+    "value": {
+      "compression_threshold": -9223372036854775808,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=9223372036854775808",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=1.0",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=true",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=\"32\"",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=[]",
+    "ok": false
+  },
+  {
+    "input": "[debug.EVENT-STORE]\nCOMPRESSION-THRESHOLD=0",
+    "ok": true,
+    "value": {
+      "compression_threshold": 0,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\ncompression-threshold=0\nCOMPRESSION-THRESHOLD=-1",
+    "ok": true,
+    "value": {
+      "compression_threshold": -1,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression=true",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": true
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression=false",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression=0",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression=1",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression=\"true\"",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression=[]",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression={}",
+    "ok": false
+  },
+  {
+    "input": "[debug.EVENT-STORE]\nENABLE-ZSTD-COMPRESSION=true",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": true
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-zstd-compression=true\nENABLE-ZSTD-COMPRESSION=false",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing=true",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": true,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing=false",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing=0",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing=1",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing=\"true\"",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing=[]",
+    "ok": false
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing={}",
+    "ok": false
+  },
+  {
+    "input": "[debug.EVENT-STORE]\nENABLE-DATA-SHARING=true",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": true,
+      "enable_zstd_compression": false
+    }
+  },
+  {
+    "input": "[debug.event-store]\nenable-data-sharing=true\nENABLE-DATA-SHARING=false",
+    "ok": true,
+    "value": {
+      "compression_threshold": 16384,
+      "enable_data_sharing": false,
+      "enable_zstd_compression": false
+    }
+  }
+]

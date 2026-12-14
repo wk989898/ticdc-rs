@@ -1,0 +1,66 @@
+{
+  "completed": true,
+  "new_collation_enabled": true,
+  "tables": [
+    {
+      "bytes": 131072,
+      "collation": "utf8mb4_general_ci",
+      "dense_u16": true,
+      "explicit_pages": 0,
+      "file": "general.bin",
+      "native_panics": [],
+      "native_rune_key_stream_sha256": "a6b0d5422e67cd31f4df290c6dd29c61add2587cfed698f24269450c3bacfb8c",
+      "point_limit": 65536,
+      "sha256": "ec3934a2752ecf6a63369563055058e7b3a1bb830cf5b46774813a5aededfe42"
+    },
+    {
+      "bytes": 131072,
+      "collation": "gbk_chinese_ci",
+      "dense_u16": true,
+      "explicit_pages": 0,
+      "file": "gbk_chinese.bin",
+      "native_panics": [],
+      "native_rune_key_stream_sha256": "0f7f8f47d9bf9622482faecbbc792513ad43da2042d6bd834abfc51424808098",
+      "point_limit": 65536,
+      "sha256": "f6f63c33fa57eeaffa5d46841694adab58bd9cddfac3f92389dec4564a6036d6"
+    },
+    {
+      "bytes": 131072,
+      "collation": "gbk_bin",
+      "dense_u16": true,
+      "explicit_pages": 0,
+      "file": "gbk_bin.bin",
+      "native_panics": [],
+      "native_rune_key_stream_sha256": "fe906ec17a3790edece1725b1d5ee9230ed9d805bef5cab0db30e0d6fed6f63e",
+      "point_limit": 65536,
+      "sha256": "ca1201a62b9a718abe7d11c94b12f2dc5d2aa155e2419389bd63a3163efaa128"
+    },
+    {
+      "bytes": 333942,
+      "collation": "utf8mb4_unicode_ci",
+      "dense_u16": false,
+      "explicit_pages": 174,
+      "file": "unicode_0400.bin",
+      "native_panics": [],
+      "native_rune_key_stream_sha256": "c120d0aeb28d27e2ab56d93dc1e589b3f055416e55732f16c164d3d962b817ec",
+      "point_limit": 65536,
+      "sha256": "be41fc88cf6a0d7753ec99fc58a45af4dd99e46b8c6042345c4cb2b4536276ea"
+    },
+    {
+      "bytes": 1080740,
+      "collation": "utf8mb4_0900_ai_ci",
+      "dense_u16": false,
+      "explicit_pages": 536,
+      "file": "unicode_0900.bin",
+      "native_panics": [
+        {
+          "panic": "runtime error: index out of range [183969] with length 183969",
+          "rune": 183969
+        }
+      ],
+      "native_rune_key_stream_sha256": "5e8f62f3a4ef092a9b76e28cc51a329685f095732c5ff7666c3138bdfb2f10e4",
+      "point_limit": 1114112,
+      "sha256": "c443ee90e0f514c07a2150ff66180f641c1ffffc3cf7b609c1f397781127d8e3"
+    }
+  ]
+}

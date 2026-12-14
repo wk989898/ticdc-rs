@@ -1,0 +1,12 @@
+// Wire-compatible projection of etcd api/v3 v3.5.15, mvccpb/kv.proto
+// (Apache-2.0). Revisions and leases also protect shared controller state.
+syntax = "proto3";
+package mvccpb;
+message KeyValue {
+  bytes key = 1;
+  int64 create_revision = 2;
+  int64 mod_revision = 3;
+  int64 version = 4;
+  bytes value = 5;
+  int64 lease = 6;
+}

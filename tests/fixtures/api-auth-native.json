@@ -1,0 +1,773 @@
+{
+  "basic": [
+    {
+      "header": "",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWM=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMg",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIHRva2Vu",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgYQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgISEhIQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgWVE9PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgWVRvPQ==",
+      "ok": true,
+      "password": "",
+      "user": "YQ=="
+    },
+    {
+      "header": "QmFzaWMgWVRwPQ==",
+      "ok": true,
+      "password": "",
+      "user": "YQ=="
+    },
+    {
+      "header": "QmFzaWMgWVRv",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgWVQNCm89",
+      "ok": true,
+      "password": "",
+      "user": "YQ=="
+    },
+    {
+      "header": "QmFzaWMgWVRvPSA=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgIFlUbz0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgT2c9PQ==",
+      "ok": true,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgT2c9PT0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgT2c=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgWVd4cFkyVTZjSGM9",
+      "ok": true,
+      "password": "cHc=",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YmFzaWMgWVd4cFkyVTZjSGM9",
+      "ok": true,
+      "password": "cHc=",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "QkFTSUMgWVd4cFkyVTZjSGM9",
+      "ok": true,
+      "password": "cHc=",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YkFzSWMgWVd4cFkyVTZjSGM9",
+      "ok": true,
+      "password": "cHc=",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "IEJhc2ljIFlXeHBZMlU2Y0hjPQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIFlXeHBZMlU2Y0hjPQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgWVd4cFkyVTZjRHAzYjNKaw==",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YmFzaWMgWVd4cFkyVTZjRHAzYjNKaw==",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "QkFTSUMgWVd4cFkyVTZjRHAzYjNKaw==",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YkFzSWMgWVd4cFkyVTZjRHAzYjNKaw==",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "IEJhc2ljIFlXeHBZMlU2Y0RwM2IzSms=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIFlXeHBZMlU2Y0RwM2IzSms=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgWVd4cFkyVTY=",
+      "ok": true,
+      "password": "",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YmFzaWMgWVd4cFkyVTY=",
+      "ok": true,
+      "password": "",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "QkFTSUMgWVd4cFkyVTY=",
+      "ok": true,
+      "password": "",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YkFzSWMgWVd4cFkyVTY=",
+      "ok": true,
+      "password": "",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "IEJhc2ljIFlXeHBZMlU2",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIFlXeHBZMlU2",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgWVd4cFkyVTYvdz09",
+      "ok": true,
+      "password": "/w==",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YmFzaWMgWVd4cFkyVTYvdz09",
+      "ok": true,
+      "password": "/w==",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "QkFTSUMgWVd4cFkyVTYvdz09",
+      "ok": true,
+      "password": "/w==",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "YkFzSWMgWVd4cFkyVTYvdz09",
+      "ok": true,
+      "password": "/w==",
+      "user": "YWxpY2U="
+    },
+    {
+      "header": "IEJhc2ljIFlXeHBZMlU2L3c9PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIFlXeHBZMlU2L3c9PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgT25CMw==",
+      "ok": true,
+      "password": "cHc=",
+      "user": ""
+    },
+    {
+      "header": "YmFzaWMgT25CMw==",
+      "ok": true,
+      "password": "cHc=",
+      "user": ""
+    },
+    {
+      "header": "QkFTSUMgT25CMw==",
+      "ok": true,
+      "password": "cHc=",
+      "user": ""
+    },
+    {
+      "header": "YkFzSWMgT25CMw==",
+      "ok": true,
+      "password": "cHc=",
+      "user": ""
+    },
+    {
+      "header": "IEJhc2ljIE9uQjM=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIE9uQjM=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgT25BNmQyOXlaQT09",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": ""
+    },
+    {
+      "header": "YmFzaWMgT25BNmQyOXlaQT09",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": ""
+    },
+    {
+      "header": "QkFTSUMgT25BNmQyOXlaQT09",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": ""
+    },
+    {
+      "header": "YkFzSWMgT25BNmQyOXlaQT09",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": ""
+    },
+    {
+      "header": "IEJhc2ljIE9uQTZkMjl5WkE9PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIE9uQTZkMjl5WkE9PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgT2c9PQ==",
+      "ok": true,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "YmFzaWMgT2c9PQ==",
+      "ok": true,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QkFTSUMgT2c9PQ==",
+      "ok": true,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "YkFzSWMgT2c9PQ==",
+      "ok": true,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "IEJhc2ljIE9nPT0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIE9nPT0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgT3Y4PQ==",
+      "ok": true,
+      "password": "/w==",
+      "user": ""
+    },
+    {
+      "header": "YmFzaWMgT3Y4PQ==",
+      "ok": true,
+      "password": "/w==",
+      "user": ""
+    },
+    {
+      "header": "QkFTSUMgT3Y4PQ==",
+      "ok": true,
+      "password": "/w==",
+      "user": ""
+    },
+    {
+      "header": "YkFzSWMgT3Y4PQ==",
+      "ok": true,
+      "password": "/w==",
+      "user": ""
+    },
+    {
+      "header": "IEJhc2ljIE92OD0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIE92OD0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgNXJHSjVhMlhPbkIz",
+      "ok": true,
+      "password": "cHc=",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YmFzaWMgNXJHSjVhMlhPbkIz",
+      "ok": true,
+      "password": "cHc=",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "QkFTSUMgNXJHSjVhMlhPbkIz",
+      "ok": true,
+      "password": "cHc=",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YkFzSWMgNXJHSjVhMlhPbkIz",
+      "ok": true,
+      "password": "cHc=",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "IEJhc2ljIDVyR0o1YTJYT25CMw==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIDVyR0o1YTJYT25CMw==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgNXJHSjVhMlhPbkE2ZDI5eVpBPT0=",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YmFzaWMgNXJHSjVhMlhPbkE2ZDI5eVpBPT0=",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "QkFTSUMgNXJHSjVhMlhPbkE2ZDI5eVpBPT0=",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YkFzSWMgNXJHSjVhMlhPbkE2ZDI5eVpBPT0=",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "IEJhc2ljIDVyR0o1YTJYT25BNmQyOXlaQT09",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIDVyR0o1YTJYT25BNmQyOXlaQT09",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgNXJHSjVhMlhPZz09",
+      "ok": true,
+      "password": "",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YmFzaWMgNXJHSjVhMlhPZz09",
+      "ok": true,
+      "password": "",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "QkFTSUMgNXJHSjVhMlhPZz09",
+      "ok": true,
+      "password": "",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YkFzSWMgNXJHSjVhMlhPZz09",
+      "ok": true,
+      "password": "",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "IEJhc2ljIDVyR0o1YTJYT2c9PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIDVyR0o1YTJYT2c9PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgNXJHSjVhMlhPdjg9",
+      "ok": true,
+      "password": "/w==",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YmFzaWMgNXJHSjVhMlhPdjg9",
+      "ok": true,
+      "password": "/w==",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "QkFTSUMgNXJHSjVhMlhPdjg9",
+      "ok": true,
+      "password": "/w==",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "YkFzSWMgNXJHSjVhMlhPdjg9",
+      "ok": true,
+      "password": "/w==",
+      "user": "5rGJ5a2X"
+    },
+    {
+      "header": "IEJhc2ljIDVyR0o1YTJYT3Y4PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIDVyR0o1YTJYT3Y4PQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgL3pwd2R3PT0=",
+      "ok": true,
+      "password": "cHc=",
+      "user": "/w=="
+    },
+    {
+      "header": "YmFzaWMgL3pwd2R3PT0=",
+      "ok": true,
+      "password": "cHc=",
+      "user": "/w=="
+    },
+    {
+      "header": "QkFTSUMgL3pwd2R3PT0=",
+      "ok": true,
+      "password": "cHc=",
+      "user": "/w=="
+    },
+    {
+      "header": "YkFzSWMgL3pwd2R3PT0=",
+      "ok": true,
+      "password": "cHc=",
+      "user": "/w=="
+    },
+    {
+      "header": "IEJhc2ljIC96cHdkdz09",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIC96cHdkdz09",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgL3pwd09uZHZjbVE9",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "/w=="
+    },
+    {
+      "header": "YmFzaWMgL3pwd09uZHZjbVE9",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "/w=="
+    },
+    {
+      "header": "QkFTSUMgL3pwd09uZHZjbVE9",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "/w=="
+    },
+    {
+      "header": "YkFzSWMgL3pwd09uZHZjbVE9",
+      "ok": true,
+      "password": "cDp3b3Jk",
+      "user": "/w=="
+    },
+    {
+      "header": "IEJhc2ljIC96cHdPbmR2Y21RPQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIC96cHdPbmR2Y21RPQ==",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgL3pvPQ==",
+      "ok": true,
+      "password": "",
+      "user": "/w=="
+    },
+    {
+      "header": "YmFzaWMgL3pvPQ==",
+      "ok": true,
+      "password": "",
+      "user": "/w=="
+    },
+    {
+      "header": "QkFTSUMgL3pvPQ==",
+      "ok": true,
+      "password": "",
+      "user": "/w=="
+    },
+    {
+      "header": "YkFzSWMgL3pvPQ==",
+      "ok": true,
+      "password": "",
+      "user": "/w=="
+    },
+    {
+      "header": "IEJhc2ljIC96bz0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIC96bz0=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmFzaWMgL3pyLw==",
+      "ok": true,
+      "password": "/w==",
+      "user": "/w=="
+    },
+    {
+      "header": "YmFzaWMgL3pyLw==",
+      "ok": true,
+      "password": "/w==",
+      "user": "/w=="
+    },
+    {
+      "header": "QkFTSUMgL3pyLw==",
+      "ok": true,
+      "password": "/w==",
+      "user": "/w=="
+    },
+    {
+      "header": "YkFzSWMgL3pyLw==",
+      "ok": true,
+      "password": "/w==",
+      "user": "/w=="
+    },
+    {
+      "header": "IEJhc2ljIC96ci8=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    },
+    {
+      "header": "QmVhcmVyIC96ci8=",
+      "ok": false,
+      "password": "",
+      "user": ""
+    }
+  ],
+  "disallowed": {
+    "error_msg": "[CDC:ErrUnauthorized]user alice unauthorized, error: The user is not allowed.",
+    "error_code": "CDC:ErrUnauthorized"
+  },
+  "empty": {
+    "error_msg": "[CDC:ErrUnauthorized]user  unauthorized, error: Empty username is not allowed.",
+    "error_code": "CDC:ErrUnauthorized"
+  },
+  "missing": {
+    "error_msg": "[CDC:ErrCredentialNotFound]credential not found: please specify the user and password via authorization header",
+    "error_code": "CDC:ErrCredentialNotFound"
+  },
+  "scope": "Executed Go Request.BasicAuth and native ServerConfig.ValidateAndAdjust plus native HTTP error formatting; no SQL credential verification or route dispatch is claimed",
+  "validation": [
+    {
+      "allowed": null,
+      "required": false,
+      "valid": true
+    },
+    {
+      "allowed": [],
+      "required": false,
+      "valid": true
+    },
+    {
+      "allowed": [
+        "alice"
+      ],
+      "required": false,
+      "valid": true
+    },
+    {
+      "allowed": [
+        ""
+      ],
+      "required": false,
+      "valid": true
+    },
+    {
+      "allowed": [
+        "alice",
+        "alice"
+      ],
+      "required": false,
+      "valid": true
+    },
+    {
+      "allowed": [
+        "alice",
+        "bob"
+      ],
+      "required": false,
+      "valid": true
+    },
+    {
+      "allowed": null,
+      "error": "[CDC:ErrInvalidServerOption]client-allowed-user should not be empty when client-user-required is true",
+      "required": true,
+      "valid": false
+    },
+    {
+      "allowed": [],
+      "error": "[CDC:ErrInvalidServerOption]client-allowed-user should not be empty when client-user-required is true",
+      "required": true,
+      "valid": false
+    },
+    {
+      "allowed": [
+        "alice"
+      ],
+      "required": true,
+      "valid": true
+    },
+    {
+      "allowed": [
+        ""
+      ],
+      "required": true,
+      "valid": true
+    },
+    {
+      "allowed": [
+        "alice",
+        "alice"
+      ],
+      "required": true,
+      "valid": true
+    },
+    {
+      "allowed": [
+        "alice",
+        "bob"
+      ],
+      "required": true,
+      "valid": true
+    }
+  ]
+}

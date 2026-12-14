@@ -1,0 +1,86 @@
+[package]
+name = "ticdc-rs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+license = "Apache-2.0"
+description = "A small, runnable TiKV CDC to MySQL replication pipeline"
+
+[workspace]
+exclude = ["vendor/pulsar", "vendor/sqlx-mysql", "vendor/sqlx-core", "vendor/rskrb5", "vendor/rasn", "vendor/reqwest", "vendor/hyper-rustls"]
+
+[features]
+default = ["sorter-lsm"]
+sorter-lsm = ["dep:rocksdb"]
+sorter-btree = ["dep:redb"]
+# Test instrumentation for replication scenarios.
+failpoints = []
+nextgen = []
+
+[patch.crates-io]
+reqwest = { path = "vendor/reqwest" }
+hyper-rustls = { path = "vendor/hyper-rustls" }
+pulsar = { path = "vendor/pulsar" }
+sqlx-mysql = { path = "vendor/sqlx-mysql" }
+sqlx-core = { path = "vendor/sqlx-core" }
+rskrb5 = { path = "vendor/rskrb5" }
+rasn = { path = "vendor/rasn" }
+
+[dependencies]
+aws-sdk-kms = "=1.99.0"
+google-cloud-auth = { version = "=1.15.0", default-features = false, features = ["gdch"] }
+aws-config = "=1.8.8"
+aws-lc-rs = { version = "=1.19.0", default-features = false }
+aws-sdk-glue = "1"
+anyhow = "1"
+async-trait = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+crc = "3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+libc = "=0.2.191"
+log = { version = "0.4", features = ["std"] }
+axum = { version = "0.7", default-features = false, features = ["json", "tokio", "http1", "query"] }
+base64 = "0.22"
+object_store = { version = "=0.12.4", default-features = false, features = ["aws", "gcp", "azure", "tls-webpki-roots"] }
+prost = "0.13"
+pulsar = { version = "=6.9.1", default-features = false, features = ["tokio-rustls-runtime-ring", "lz4", "flate2", "zstd"] }
+percent-encoding = "2"
+regex = "1"
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+rskrb5 = { version = "=0.2.0", default-features = false, features = ["spnego", "tokio"] }
+rdkafka = { version = "0.39", default-features = false, features = ["tokio", "libz-static", "zstd"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
+sha2 = "0.10"
+stringprep = "=0.1.5"
+unicode-normalization = "=0.1.26"
+sqlparser = { version = "0.63", default-features = false, features = ["std", "visitor", "derive-dialect", "recursive-protection"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "mysql", "sqlite"] }
+sqlx-mysql = { version = "=0.8.6", default-features = false, features = ["ticdc-rustls-config"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
+tokio-stream = "0.1"
+toml_edit = { version = "=0.25.17", default-features = false, features = ["parse"] }
+tonic = { version = "0.12", features = ["tls"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+rustls-pemfile = "=2.2.0"
+rustls-native-certs = "=0.8.5"
+rustls-webpki = { version = "=0.103.16", default-features = false, features = ["ring", "std"] }
+x509-cert = { version = "=0.2.5", default-features = false, features = ["std"] }
+hyper-util = { version = "=0.1.21", features = ["server-auto", "tokio", "service"] }
+tower = { version = "0.5", features = ["util"] }
+uuid = { version = "1", features = ["v4"] }
+lz4_flex = "=0.14.0"
+chrono-tz = "=0.10.4"
+iana-time-zone = "=0.1.65"
+snap = "=1.1.1"
+redb = { version = "=5.0.1", optional = true }
+rocksdb = { version = "=0.25.0", default-features = false, features = ["bindgen-runtime", "snappy"], optional = true }
+tikv-client = { version = "=0.4.0", default-features = false }
+flate2 = "=1.1.10"
+zstd = { version = "=0.13.3", default-features = false }
+xj_atone = "=0.1.1"
+
+[build-dependencies]
+tonic-build = "0.12"

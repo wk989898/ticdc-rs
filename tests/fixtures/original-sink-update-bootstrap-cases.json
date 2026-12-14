@@ -1,0 +1,356 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestApplyParameterBySinkURI",
+    "TestCheckCompatibilityWithSinkURI",
+    "TestShouldSendBootstrapMsg",
+    "TestShouldSendAllBootstrapAtStart"
+  ],
+  "observations": [
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": "default",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "kind": "apply",
+      "output": {
+        "protocol": "default",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 1,
+      "sink_uri": "kafka://127.0.0.1:9092",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": null
+      },
+      "kind": "apply",
+      "output": {
+        "protocol": "whatever",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 2,
+      "sink_uri": "kafka://127.0.0.1:9092?protocol=whatever&transaction-atomicity=none",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "code": "CDC:ErrIncompatibleSinkConfig",
+      "error": "[CDC:ErrIncompatibleSinkConfig]incompatible configuration in sink uri(transaction-atomicity=none, protocol=whatever) and config file(transaction-atomicity=table, protocol=default), please try to update the configuration only through sink uri",
+      "input": {
+        "protocol": "default",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "table"
+      },
+      "kind": "apply",
+      "output": {
+        "protocol": "whatever",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 3,
+      "sink_uri": "kafka://127.0.0.1:9092?protocol=whatever&transaction-atomicity=none",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "code": "CDC:ErrIncompatibleSinkConfig",
+      "error": "[CDC:ErrIncompatibleSinkConfig]incompatible configuration in sink uri(protocol=whatever) and config file(protocol=default), please try to update the configuration only through sink uri",
+      "input": {
+        "protocol": "default",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": ""
+      },
+      "kind": "apply",
+      "output": {
+        "protocol": "whatever",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestApplyParameterBySinkURI",
+      "sequence": 4,
+      "sink_uri": "kafka://127.0.0.1:9092?protocol=whatever&transaction-atomicity=none",
+      "test": "TestApplyParameterBySinkURI"
+    },
+    {
+      "enabled": false,
+      "input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "kind": "bootstrap",
+      "output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "root": "TestShouldSendBootstrapMsg",
+      "sequence": 1,
+      "test": "TestShouldSendBootstrapMsg"
+    },
+    {
+      "enabled": true,
+      "input": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "kind": "bootstrap",
+      "output": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "root": "TestShouldSendBootstrapMsg",
+      "sequence": 2,
+      "test": "TestShouldSendBootstrapMsg"
+    },
+    {
+      "enabled": false,
+      "input": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 0,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "kind": "bootstrap",
+      "output": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 0,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "root": "TestShouldSendBootstrapMsg",
+      "sequence": 3,
+      "test": "TestShouldSendBootstrapMsg"
+    },
+    {
+      "enabled": false,
+      "input": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "kind": "bootstrap_all",
+      "output": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": false,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "root": "TestShouldSendAllBootstrapAtStart",
+      "sequence": 1,
+      "test": "TestShouldSendAllBootstrapAtStart"
+    },
+    {
+      "enabled": true,
+      "input": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": true,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "kind": "bootstrap_all",
+      "output": {
+        "protocol": "simple",
+        "send_all_bootstrap_at_start": true,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_interval_in_sec": 120,
+        "transaction_atomicity": null
+      },
+      "root": "TestShouldSendAllBootstrapAtStart",
+      "sequence": 2,
+      "test": "TestShouldSendAllBootstrapAtStart"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": null
+      },
+      "kind": "compatibility",
+      "output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": null
+      },
+      "previous_input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": null
+      },
+      "previous_output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": null
+      },
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 1,
+      "sink_uri": "kafka://",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "code": "CDC:ErrIncompatibleSinkConfig",
+      "error": "[CDC:ErrIncompatibleSinkConfig]incompatible configuration in sink uri(transaction-atomicity=none) and config file(transaction-atomicity=table), please try to update the configuration only through sink uri",
+      "input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "table"
+      },
+      "kind": "compatibility",
+      "output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "previous_input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "previous_output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 2,
+      "sink_uri": "kafka://127.0.0.1:9092?transaction-atomicity=none",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": "canal",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": null
+      },
+      "kind": "compatibility",
+      "output": {
+        "protocol": "canal",
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "previous_input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "previous_output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 3,
+      "sink_uri": "kafka://127.0.0.1:9092?transaction-atomicity=none",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    },
+    {
+      "code": null,
+      "error": "",
+      "input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "kind": "compatibility",
+      "output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "table"
+      },
+      "previous_input": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "previous_output": {
+        "protocol": null,
+        "send_all_bootstrap_at_start": null,
+        "send_bootstrap_in_msg_count": null,
+        "send_bootstrap_interval_in_sec": null,
+        "transaction_atomicity": "none"
+      },
+      "root": "TestCheckCompatibilityWithSinkURI",
+      "sequence": 4,
+      "sink_uri": "kafka://127.0.0.1:9092?transaction-atomicity=table",
+      "test": "TestCheckCompatibilityWithSinkURI"
+    }
+  ]
+}

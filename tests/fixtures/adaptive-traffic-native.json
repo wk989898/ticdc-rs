@@ -1,0 +1,2076 @@
+{
+  "cases": [
+    {
+      "name": "sustained_imbalance_moves_existing_span",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "a",
+        "b",
+        "c"
+      ],
+      "regions": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "mode": "traffic",
+      "rates": [
+        9437184,
+        3145728,
+        3145728,
+        1048576
+      ],
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "c"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "sustained_imbalance_requires_weighted_split",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "b",
+        "c"
+      ],
+      "regions": [
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "mode": "traffic",
+      "rates": [
+        9437184,
+        1048576,
+        2097152
+      ],
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "low_traffic_does_not_balance",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "b",
+        "c"
+      ],
+      "regions": [
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "mode": "traffic",
+      "rates": [
+        900,
+        1,
+        2
+      ],
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "balanced_high_traffic",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "b",
+        "c"
+      ],
+      "regions": [
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "mode": "traffic",
+      "rates": [
+        3145728,
+        3145728,
+        3145728
+      ],
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "compensated_moves_enable_adjacent_merge",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "b",
+        "c",
+        "a",
+        "b",
+        "c",
+        "a",
+        "b",
+        "c",
+        "a"
+      ],
+      "regions": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "mode": "move",
+      "rates": [
+        2,
+        1,
+        3,
+        4,
+        5,
+        2,
+        1,
+        1,
+        6,
+        2
+      ],
+      "checks": [
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              0
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              2
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              7
+            ],
+            "target": "c"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              4
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              9
+            ],
+            "target": "c"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "compensated_batch_with_two_owners",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "b",
+        "a",
+        "b",
+        "a",
+        "b",
+        "a",
+        "b",
+        "a",
+        "b",
+        "a",
+        "b"
+      ],
+      "regions": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b"
+      ],
+      "lag": 10,
+      "mode": "move",
+      "rates": [
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2
+      ],
+      "checks": [
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ],
+        [
+          {
+            "op": "move",
+            "spans": [
+              1
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              3
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              5
+            ],
+            "target": "a"
+          },
+          {
+            "op": "move",
+            "spans": [
+              8
+            ],
+            "target": "b"
+          },
+          {
+            "op": "move",
+            "spans": [
+              10
+            ],
+            "target": "b"
+          }
+        ]
+      ]
+    }
+  ]
+}

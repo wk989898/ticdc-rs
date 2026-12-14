@@ -1,0 +1,1557 @@
+{
+  "source": "TiDB/TiKV v8.5.8; writes and timestamp DDL in +08:00; SELECT in UTC; /mvcc/key/test/temporal_fixture/{handle}; old rows omit added after its default was changed",
+  "table_info": {
+    "id": 112,
+    "charset": "utf8mb4",
+    "collate": "utf8mb4_bin",
+    "cols": [
+      {
+        "id": 1,
+        "name": {
+          "O": "id",
+          "L": "id"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 8,
+          "Flag": 4099,
+          "Flen": 20,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 2,
+        "name": {
+          "O": "d",
+          "L": "d"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 10,
+          "Flag": 128,
+          "Flen": 10,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 3,
+        "name": {
+          "O": "dt",
+          "L": "dt"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 12,
+          "Flag": 128,
+          "Flen": 26,
+          "Decimal": 6,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 4,
+        "name": {
+          "O": "ts",
+          "L": "ts"
+        },
+        "origin_default": null,
+        "default": "2001-02-02 20:05:06.123456",
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 7,
+          "Flag": 128,
+          "Flen": 26,
+          "Decimal": 6,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 5,
+        "name": {
+          "O": "duration",
+          "L": "duration"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 11,
+          "Flag": 128,
+          "Flen": 17,
+          "Decimal": 6,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 6,
+        "name": {
+          "O": "t0",
+          "L": "t0"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 11,
+          "Flag": 128,
+          "Flen": 10,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 7,
+        "name": {
+          "O": "dt3",
+          "L": "dt3"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 12,
+          "Flag": 128,
+          "Flen": 23,
+          "Decimal": 3,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 8,
+        "name": {
+          "O": "created",
+          "L": "created"
+        },
+        "origin_default": null,
+        "default": "CURRENT_TIMESTAMP",
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 7,
+          "Flag": 8320,
+          "Flen": 26,
+          "Decimal": 6,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 9,
+        "name": {
+          "O": "added",
+          "L": "added"
+        },
+        "origin_default": "2002-03-03 21:06:07.123456",
+        "default": "2003-04-04 22:07:08.654321",
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 7,
+          "Flag": 129,
+          "Flen": 26,
+          "Decimal": 6,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      }
+    ],
+    "index_info": null,
+    "pk_is_handle": true,
+    "comment": "",
+    "partition": null
+  },
+  "rows": [
+    {
+      "handle": "1",
+      "row": "gAAHAAAAAgMEBQYHCAgAEAAYACAAKAAwADgAAAAAAABCsgwBAAAAAEKyDEDiAYAHu7IZAGqGjvZE9f8AaoaO9kT1/3jgAft+u7IZQOIBgAe7shk=",
+      "sql": [
+        "1",
+        "1000-01-01",
+        "1000-01-01 00:00:00.000001",
+        "2024-02-29 16:30:00.123456",
+        "-838:59:59.000000",
+        "-838:59:59",
+        "2024-02-29 23:59:59.123",
+        "2024-02-29 16:30:00.123456",
+        "2002-03-03 21:06:07.123456"
+      ]
+    },
+    {
+      "handle": "2",
+      "row": "gAAHAAAAAgMEBQYHCAgAEAAYACAAKAAwADgAAAAAAAD+834/Qg/7fv/zfj9CD4cz5t8ZAJZ5cQm7CgAAlnlxCbsKAFg+D/t+//N+P0IPhzPm3xk=",
+      "sql": [
+        "2",
+        "9999-12-31",
+        "9999-12-31 23:59:59.999999",
+        "2038-01-19 03:14:07.999999",
+        "838:59:59.000000",
+        "838:59:59",
+        "9999-12-31 23:59:59.999",
+        "2038-01-19 03:14:07.999999",
+        "2002-03-03 21:06:07.123456"
+      ]
+    },
+    {
+      "handle": "3",
+      "row": "gAAHAAAAAgMEBQYHCAEAAgADAAUABgAHAAgAAAAAGPwAAAA=",
+      "sql": [
+        "3",
+        "0000-00-00",
+        "0000-00-00 00:00:00.000000",
+        "0000-00-00 00:00:00.000000",
+        "-00:00:00.000001",
+        "00:00:00",
+        "0000-00-00 00:00:00.000",
+        "0000-00-00 00:00:00.000000",
+        "2002-03-03 21:06:07.123456"
+      ]
+    },
+    {
+      "handle": "4",
+      "row": "gAAAAAIABAg=",
+      "sql": [
+        "4",
+        "NULL",
+        "NULL",
+        "NULL",
+        "NULL",
+        "NULL",
+        "NULL",
+        "NULL",
+        "2002-03-03 21:06:07.123456"
+      ]
+    },
+    {
+      "handle": "5",
+      "row": "gAAHAAAAAgMEBQYHCAgAEAAYABoAHgAmAC4AAAAAAAAAshnx+wkAAL6yGQEAAAEAwgIZ6AMAypo7eOABAAAAshkBAAABAMICGQ==",
+      "sql": [
+        "5",
+        "2024-00-00",
+        "2024-02-31 00:00:00.654321",
+        "1970-01-01 00:00:01.000001",
+        "00:00:00.000001",
+        "00:00:01",
+        "2024-00-00 00:00:00.123",
+        "1970-01-01 00:00:01.000001",
+        "2002-03-03 21:06:07.123456"
+      ]
+    }
+  ],
+  "jobs": {
+    "15": {
+      "id": 115,
+      "type": 15,
+      "state": 6,
+      "query": "ALTER TABLE test.temporal_fixture ALTER COLUMN added SET DEFAULT '2003-04-05 06:07:08.654321'",
+      "schema_name": "test",
+      "table_id": 112,
+      "sql_mode": 4299685888,
+      "binlog": {
+        "SchemaVersion": 61,
+        "DBInfo": null,
+        "TableInfo": {
+          "id": 112,
+          "name": {
+            "O": "temporal_fixture",
+            "L": "temporal_fixture"
+          },
+          "charset": "utf8mb4",
+          "collate": "utf8mb4_bin",
+          "cols": [
+            {
+              "id": 1,
+              "name": {
+                "O": "id",
+                "L": "id"
+              },
+              "offset": 0,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 8,
+                "Flag": 4099,
+                "Flen": 20,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 2,
+              "name": {
+                "O": "d",
+                "L": "d"
+              },
+              "offset": 1,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 10,
+                "Flag": 128,
+                "Flen": 10,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 3,
+              "name": {
+                "O": "dt",
+                "L": "dt"
+              },
+              "offset": 2,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 12,
+                "Flag": 128,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 4,
+              "name": {
+                "O": "ts",
+                "L": "ts"
+              },
+              "offset": 3,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": "2001-02-02 20:05:06.123456",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 128,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 5,
+              "name": {
+                "O": "duration",
+                "L": "duration"
+              },
+              "offset": 4,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 11,
+                "Flag": 128,
+                "Flen": 17,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 6,
+              "name": {
+                "O": "t0",
+                "L": "t0"
+              },
+              "offset": 5,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 11,
+                "Flag": 128,
+                "Flen": 10,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 7,
+              "name": {
+                "O": "dt3",
+                "L": "dt3"
+              },
+              "offset": 6,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 12,
+                "Flag": 128,
+                "Flen": 23,
+                "Decimal": 3,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 8,
+              "name": {
+                "O": "created",
+                "L": "created"
+              },
+              "offset": 7,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": "CURRENT_TIMESTAMP",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 8320,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 9,
+              "name": {
+                "O": "added",
+                "L": "added"
+              },
+              "offset": 8,
+              "origin_default": "2002-03-03 21:06:07.123456",
+              "origin_default_bit": null,
+              "default": "2003-04-04 22:07:08.654321",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 129,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            }
+          ],
+          "index_info": null,
+          "constraint_info": null,
+          "fk_info": null,
+          "state": 5,
+          "pk_is_handle": true,
+          "is_common_handle": false,
+          "common_handle_version": 0,
+          "comment": "",
+          "auto_inc_id": 0,
+          "auto_id_cache": 0,
+          "auto_rand_id": 0,
+          "max_col_id": 9,
+          "max_idx_id": 0,
+          "max_fk_id": 0,
+          "max_cst_id": 0,
+          "update_timestamp": 469958356803256324,
+          "ShardRowIDBits": 0,
+          "max_shard_row_id_bits": 0,
+          "auto_random_bits": 0,
+          "auto_random_range_bits": 0,
+          "pre_split_regions": 0,
+          "partition": null,
+          "compression": "",
+          "view": null,
+          "sequence": null,
+          "Lock": null,
+          "version": 5,
+          "tiflash_replica": null,
+          "is_columnar": false,
+          "temp_table_type": 0,
+          "cache_table_status": 0,
+          "policy_ref_info": null,
+          "stats_options": null,
+          "exchange_partition_info": null,
+          "ttl_info": null,
+          "revision": 5
+        },
+        "FinishedTS": 469958356816363527,
+        "MultipleTableInfos": null
+      }
+    },
+    "5": {
+      "id": 114,
+      "type": 5,
+      "state": 6,
+      "query": "ALTER TABLE test.temporal_fixture ADD COLUMN added TIMESTAMP(6) NOT NULL DEFAULT '2002-03-04 05:06:07.123456'",
+      "schema_name": "test",
+      "table_id": 112,
+      "sql_mode": 4299685888,
+      "binlog": {
+        "SchemaVersion": 60,
+        "DBInfo": null,
+        "TableInfo": {
+          "id": 112,
+          "name": {
+            "O": "temporal_fixture",
+            "L": "temporal_fixture"
+          },
+          "charset": "utf8mb4",
+          "collate": "utf8mb4_bin",
+          "cols": [
+            {
+              "id": 1,
+              "name": {
+                "O": "id",
+                "L": "id"
+              },
+              "offset": 0,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 8,
+                "Flag": 4099,
+                "Flen": 20,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 2,
+              "name": {
+                "O": "d",
+                "L": "d"
+              },
+              "offset": 1,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 10,
+                "Flag": 128,
+                "Flen": 10,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 3,
+              "name": {
+                "O": "dt",
+                "L": "dt"
+              },
+              "offset": 2,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 12,
+                "Flag": 128,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 4,
+              "name": {
+                "O": "ts",
+                "L": "ts"
+              },
+              "offset": 3,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": "2001-02-02 20:05:06.123456",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 128,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 5,
+              "name": {
+                "O": "duration",
+                "L": "duration"
+              },
+              "offset": 4,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 11,
+                "Flag": 128,
+                "Flen": 17,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 6,
+              "name": {
+                "O": "t0",
+                "L": "t0"
+              },
+              "offset": 5,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 11,
+                "Flag": 128,
+                "Flen": 10,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 7,
+              "name": {
+                "O": "dt3",
+                "L": "dt3"
+              },
+              "offset": 6,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 12,
+                "Flag": 128,
+                "Flen": 23,
+                "Decimal": 3,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 8,
+              "name": {
+                "O": "created",
+                "L": "created"
+              },
+              "offset": 7,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": "CURRENT_TIMESTAMP",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 8320,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 9,
+              "name": {
+                "O": "added",
+                "L": "added"
+              },
+              "offset": 8,
+              "origin_default": "2002-03-03 21:06:07.123456",
+              "origin_default_bit": null,
+              "default": "2002-03-03 21:06:07.123456",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 129,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            }
+          ],
+          "index_info": null,
+          "constraint_info": null,
+          "fk_info": null,
+          "state": 5,
+          "pk_is_handle": true,
+          "is_common_handle": false,
+          "common_handle_version": 0,
+          "comment": "",
+          "auto_inc_id": 0,
+          "auto_id_cache": 0,
+          "auto_rand_id": 0,
+          "max_col_id": 9,
+          "max_idx_id": 0,
+          "max_fk_id": 0,
+          "max_cst_id": 0,
+          "update_timestamp": 469958356554219537,
+          "ShardRowIDBits": 0,
+          "max_shard_row_id_bits": 0,
+          "auto_random_bits": 0,
+          "auto_random_range_bits": 0,
+          "pre_split_regions": 0,
+          "partition": null,
+          "compression": "",
+          "view": null,
+          "sequence": null,
+          "Lock": null,
+          "version": 5,
+          "tiflash_replica": null,
+          "is_columnar": false,
+          "temp_table_type": 0,
+          "cache_table_status": 0,
+          "policy_ref_info": null,
+          "stats_options": null,
+          "exchange_partition_info": null,
+          "ttl_info": null,
+          "revision": 4
+        },
+        "FinishedTS": 469958356567588866,
+        "MultipleTableInfos": null
+      }
+    },
+    "12": {
+      "id": 125,
+      "type": 12,
+      "table_id": 119,
+      "schema_name": "test",
+      "state": 6,
+      "raw_args": {
+        "column": {
+          "id": 5,
+          "name": {
+            "O": "span",
+            "L": "span"
+          },
+          "offset": 5,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 11,
+            "Flag": 128,
+            "Flen": 14,
+            "Decimal": 3,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 5,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": null,
+          "version": 2
+        },
+        "old_column_id": 5,
+        "old_column_name": {
+          "O": "duration",
+          "L": "duration"
+        },
+        "position": {
+          "Tp": 2,
+          "RelativeColumn": {
+            "Schema": {
+              "O": "",
+              "L": ""
+            },
+            "Table": {
+              "O": "",
+              "L": ""
+            },
+            "Name": {
+              "O": "d",
+              "L": "d"
+            }
+          }
+        },
+        "modify_column_type": 4,
+        "changing_column": {
+          "id": 11,
+          "name": {
+            "O": "_Col$_duration_0",
+            "L": "_col$_duration_0"
+          },
+          "offset": 10,
+          "origin_default": null,
+          "origin_default_bit": null,
+          "default": null,
+          "default_bit": null,
+          "default_is_expr": false,
+          "generated_expr_string": "",
+          "generated_stored": false,
+          "dependences": null,
+          "type": {
+            "Tp": 11,
+            "Flag": 128,
+            "Flen": 14,
+            "Decimal": 3,
+            "Charset": "binary",
+            "Collate": "binary",
+            "Elems": null,
+            "ElemsIsBinaryLit": null,
+            "Array": false
+          },
+          "state": 1,
+          "comment": "",
+          "hidden": false,
+          "change_state_info": {
+            "relative_col_offset": 5
+          },
+          "version": 2
+        }
+      },
+      "query": "ALTER TABLE test.temporal_items CHANGE COLUMN duration span TIME(3) AFTER d",
+      "binlog": {
+        "SchemaVersion": 97,
+        "DBInfo": null,
+        "TableInfo": {
+          "id": 119,
+          "name": {
+            "O": "temporal_items",
+            "L": "temporal_items"
+          },
+          "charset": "utf8mb4",
+          "collate": "utf8mb4_bin",
+          "cols": [
+            {
+              "id": 1,
+              "name": {
+                "O": "id",
+                "L": "id"
+              },
+              "offset": 0,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 8,
+                "Flag": 4099,
+                "Flen": 20,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 2,
+              "name": {
+                "O": "d",
+                "L": "d"
+              },
+              "offset": 1,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 10,
+                "Flag": 128,
+                "Flen": 10,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 11,
+              "name": {
+                "O": "span",
+                "L": "span"
+              },
+              "offset": 2,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 11,
+                "Flag": 128,
+                "Flen": 14,
+                "Decimal": 3,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 3,
+              "name": {
+                "O": "dt",
+                "L": "dt"
+              },
+              "offset": 3,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 12,
+                "Flag": 136,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 4,
+              "name": {
+                "O": "ts",
+                "L": "ts"
+              },
+              "offset": 4,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": "2001-02-02 20:05:06.123456",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 128,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 9,
+              "name": {
+                "O": "added_ts",
+                "L": "added_ts"
+              },
+              "offset": 5,
+              "origin_default": "2010-01-01 21:19:05.654321",
+              "origin_default_bit": null,
+              "default": "2011-02-02 22:20:06.123456",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 137,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 6,
+              "name": {
+                "O": "t0",
+                "L": "t0"
+              },
+              "offset": 6,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 11,
+                "Flag": 128,
+                "Flen": 10,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 7,
+              "name": {
+                "O": "dt3",
+                "L": "dt3"
+              },
+              "offset": 7,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 12,
+                "Flag": 128,
+                "Flen": 23,
+                "Decimal": 3,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 8,
+              "name": {
+                "O": "created",
+                "L": "created"
+              },
+              "offset": 8,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": "CURRENT_TIMESTAMP",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 7,
+                "Flag": 8320,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 10,
+              "name": {
+                "O": "added_dt",
+                "L": "added_dt"
+              },
+              "offset": 9,
+              "origin_default": "2012-03-04 05:06:07.123456",
+              "origin_default_bit": null,
+              "default": "2012-03-04 05:06:07.123456",
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 12,
+                "Flag": 129,
+                "Flen": 26,
+                "Decimal": 6,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            }
+          ],
+          "index_info": [
+            {
+              "id": 1,
+              "idx_name": {
+                "O": "ix_datetime",
+                "L": "ix_datetime"
+              },
+              "tbl_name": {
+                "O": "",
+                "L": ""
+              },
+              "idx_cols": [
+                {
+                  "name": {
+                    "O": "dt",
+                    "L": "dt"
+                  },
+                  "offset": 3,
+                  "length": -1
+                }
+              ],
+              "state": 5,
+              "backfill_state": 0,
+              "comment": "",
+              "index_type": 1,
+              "is_unique": false,
+              "is_primary": false,
+              "is_invisible": false,
+              "is_global": false,
+              "mv_index": false,
+              "vector_index": null,
+              "partial_condition_expr_string": ""
+            },
+            {
+              "id": 2,
+              "idx_name": {
+                "O": "ix_added",
+                "L": "ix_added"
+              },
+              "tbl_name": {
+                "O": "",
+                "L": ""
+              },
+              "idx_cols": [
+                {
+                  "name": {
+                    "O": "added_ts",
+                    "L": "added_ts"
+                  },
+                  "offset": 5,
+                  "length": -1
+                }
+              ],
+              "state": 5,
+              "backfill_state": 0,
+              "comment": "",
+              "index_type": 1,
+              "is_unique": false,
+              "is_primary": false,
+              "is_invisible": false,
+              "is_global": false,
+              "mv_index": false,
+              "vector_index": null,
+              "partial_condition_expr_string": ""
+            }
+          ],
+          "constraint_info": null,
+          "fk_info": null,
+          "state": 5,
+          "pk_is_handle": true,
+          "is_common_handle": false,
+          "common_handle_version": 0,
+          "comment": "",
+          "auto_inc_id": 0,
+          "auto_id_cache": 0,
+          "auto_rand_id": 0,
+          "max_col_id": 11,
+          "max_idx_id": 2,
+          "max_fk_id": 0,
+          "max_cst_id": 0,
+          "update_timestamp": 469958507758878741,
+          "ShardRowIDBits": 0,
+          "max_shard_row_id_bits": 0,
+          "auto_random_bits": 0,
+          "auto_random_range_bits": 0,
+          "pre_split_regions": 0,
+          "partition": null,
+          "compression": "",
+          "view": null,
+          "sequence": null,
+          "Lock": null,
+          "version": 5,
+          "tiflash_replica": null,
+          "is_columnar": false,
+          "temp_table_type": 0,
+          "cache_table_status": 0,
+          "policy_ref_info": null,
+          "stats_options": null,
+          "exchange_partition_info": null,
+          "ttl_info": null,
+          "revision": 24
+        },
+        "FinishedTS": 469958507771985927,
+        "MultipleTableInfos": null
+      },
+      "version": 2,
+      "sql_mode": 1436549152
+    }
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "target": {
+    "address": "127.0.0.1:8301",
+    "cluster_id": "default",
+    "id": "0cea59c6-6014-4344-8c6a-63ad9e30ab64",
+    "is_owner": false
+  },
+  "tables": [
+    {
+      "name": "origin_0",
+      "id": 114,
+      "raw_target": "2e5f6010-629d-4aed-9442-a73695cd9b90"
+    },
+    {
+      "name": "origin_1",
+      "id": 116,
+      "raw_target": "2e5f6010-629d-4aed-9442-a73695cd9b90"
+    },
+    {
+      "name": "origin_2",
+      "id": 118,
+      "raw_target": "2e5f6010-629d-4aed-9442-a73695cd9b90"
+    },
+    {
+      "name": "origin_3",
+      "id": 120,
+      "raw_target": "bdc30334-d87f-4125-8ca1-fbf626079719"
+    },
+    {
+      "name": "origin_4",
+      "id": 122,
+      "raw_target": "2e5f6010-629d-4aed-9442-a73695cd9b90"
+    },
+    {
+      "name": "origin_5",
+      "id": 124,
+      "raw_target": "bdc30334-d87f-4125-8ca1-fbf626079719"
+    },
+    {
+      "name": "origin_6",
+      "id": 126,
+      "raw_target": "bdc30334-d87f-4125-8ca1-fbf626079719"
+    },
+    {
+      "name": "origin_7",
+      "id": 128,
+      "raw_target": "2e5f6010-629d-4aed-9442-a73695cd9b90"
+    },
+    {
+      "name": "origin_8",
+      "id": 130,
+      "raw_target": "0cea59c6-6014-4344-8c6a-63ad9e30ab64"
+    }
+  ],
+  "selected": 130,
+  "origin": {
+    "capture": "bdc30334-d87f-4125-8ca1-fbf626079719",
+    "catalog_revision": 986,
+    "checkpoint": 470910632935817222,
+    "control_parent": 450,
+    "feed": "7715399707239947839:managed:67e72088-80a0-469b-b4c6-339d07f7b3c6:topology-drain",
+    "id": "table-130",
+    "instance": 665,
+    "layout_revision": 0,
+    "revision": 993,
+    "role": "7715399707239947839:managed:67e72088-80a0-469b-b4c6-339d07f7b3c6:topology-drain/dispatcher/span/aa0b2d39b36e38fadf0b659dcdba38083bec08b1c0359fec87e8acc0fcb8ae83",
+    "span": {
+      "end": [
+        116,
+        128,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        255,
+        130,
+        95,
+        115,
+        0,
+        0,
+        0,
+        0,
+        0,
+        250
+      ],
+      "start": [
+        116,
+        128,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        255,
+        130,
+        95,
+        114,
+        0,
+        0,
+        0,
+        0,
+        0,
+        250
+      ],
+      "table_id": 130
+    },
+    "start": {
+      "skip_dml": false,
+      "skip_syncpoint": false,
+      "ts": 470910632935817222
+    },
+    "state": "applying",
+    "table": 130,
+    "host": "bdc30334-d87f-4125-8ca1-fbf626079719"
+  },
+  "destination": {
+    "address": "127.0.0.1:8302",
+    "cluster_id": "default",
+    "id": "2e5f6010-629d-4aed-9442-a73695cd9b90",
+    "is_owner": false
+  },
+  "before": {
+    "pending": {
+      "parent": 0,
+      "transitions": {}
+    },
+    "plan": {
+      "tables": {}
+    },
+    "revision": 0
+  },
+  "captures": {
+    "items": [
+      {
+        "address": "127.0.0.1:8301",
+        "cluster_id": "default",
+        "id": "0cea59c6-6014-4344-8c6a-63ad9e30ab64",
+        "is_owner": false
+      },
+      {
+        "address": "127.0.0.1:8302",
+        "cluster_id": "default",
+        "id": "2e5f6010-629d-4aed-9442-a73695cd9b90",
+        "is_owner": false
+      },
+      {
+        "address": "127.0.0.1:8300",
+        "cluster_id": "default",
+        "id": "bdc30334-d87f-4125-8ca1-fbf626079719",
+        "is_owner": true
+      }
+    ],
+    "total": 3
+  },
+  "failpoints": [
+    {
+      "name": "ticdc-rs/dispatcher/NotReadyToCloseDispatcher",
+      "expr": "return(true)"
+    }
+  ]
+}

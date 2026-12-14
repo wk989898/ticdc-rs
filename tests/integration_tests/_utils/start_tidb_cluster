@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+
+if [ "$NEXT_GEN" = "1" ]; then
+	start_tidb_cluster_nextgen $@
+else
+	start_tidb_cluster_classic $@
+fi

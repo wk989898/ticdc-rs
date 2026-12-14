@@ -1,0 +1,196 @@
+//! PD member discovery for reconnects. The connector never replays an RPC:
+//! callers retain responsibility for fencing uncertain writes.
+use super::{check, pdpb, PdClient};
+use anyhow::{ensure, Context, Result};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tonic::transport::{Channel, Uri};
+
+#[derive(Clone)]
+pub(crate) struct Connections {
+    tls: crate::tls::Transport,
+    cluster: u64,
+    members: Arc<Mutex<Members>>,
+}
+struct Members {
+    urls: Vec<String>,
+    next: usize,
+    #[cfg(test)]
+    connected: Option<String>,
+}
+
+pub(crate) fn parse(value: &str, tls: bool) -> Result<Vec<String>> {
+    let mut urls = Vec::new();
+    for value in value.split(',') {
+        let url = reqwest::Url::parse(value)?;
+        ensure!(
+            url.host_str().is_some() && url.scheme() == if tls { "https" } else { "http" },
+            "PD endpoint scheme does not match TLS credentials"
+        );
+        let value = url.to_string();
+        if !urls.contains(&value) {
+            urls.push(value);
+        }
+    }
+    Ok(urls)
+}
+
+async fn probe(tls: &crate::tls::Transport, url: &str) -> Result<pdpb::GetMembersResponse> {
+    // Bound a failed member's share of the existing connection deadline. A
+    // blackholed seed must not consume the whole capture ownership RPC budget.
+    tokio::time::timeout(Duration::from_millis(500), async {
+        let mut client = PdClient::new(tls.channel(url).await?);
+        Ok::<_, anyhow::Error>(
+            client
+                .get_members(pdpb::GetMembersRequest::default())
+                .await?
+                .into_inner(),
+        )
+    })
+    .await
+    .context("PD member probe timed out")?
+}
+
+impl Connections {
+    pub(crate) async fn connect(value: &str, tls: crate::tls::Transport) -> Result<Self> {
+        let urls = parse(value, tls.active())?;
+        let mut last = None;
+        for (index, url) in urls.iter().enumerate() {
+            match probe(&tls, url).await {
+                Ok(response) => {
+                    let cluster = check(response.header.clone())?;
+                    let result = Self {
+                        tls,
+                        cluster,
+                        members: Arc::new(Mutex::new(Members {
+                            urls: urls.clone(),
+                            next: index,
+                            #[cfg(test)]
+                            connected: None,
+                        })),
+                    };
+                    result.learn(response)?;
+                    return Ok(result);
+                }
+                Err(error) => last = Some(error),
+            }
+        }
+        Err(last.context("no PD endpoint")?)
+    }
+
+    pub(crate) fn cluster(&self) -> u64 {
+        self.cluster
+    }
+
+    fn learn(&self, response: pdpb::GetMembersResponse) -> Result<()> {
+        ensure!(
+            check(response.header)? == self.cluster,
+            "PD cluster mismatch during reconnect"
+        );
+        let mut members = self.members.lock().unwrap();
+        for member in response.members {
+            for url in member.client_urls {
+                // Discovery cannot silently change the configured TLS policy.
+                if let Ok(urls) = parse(&url, self.tls.active()) {
+                    for url in urls {
+                        if !members.urls.contains(&url) {
+                            members.urls.push(url);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn candidates(&self) -> Vec<String> {
+        let members = self.members.lock().unwrap();
+        (0..members.urls.len())
+            .map(|offset| members.urls[(members.next + offset) % members.urls.len()].clone())
+            .collect()
+    }
+
+    fn position(&self, url: &str, failed: bool) {
+        let mut members = self.members.lock().unwrap();
+        if let Some(index) = members.urls.iter().position(|value| value == url) {
+            members.next = (index + usize::from(failed)) % members.urls.len();
+        }
+    }
+
+    pub(crate) async fn verified_url(&self) -> Result<String> {
+        let mut last = None;
+        for url in self.candidates() {
+            let result = async { self.learn(probe(&self.tls, &url).await?) }.await;
+            match result {
+                Ok(()) => {
+                    self.position(&url, false);
+                    return Ok(url);
+                }
+                Err(error) => {
+                    self.position(&url, true);
+                    last = Some(error);
+                }
+            }
+        }
+        Err(last.context("no matching live PD member")?)
+    }
+
+    async fn stream(&self) -> Result<crate::tls::GrpcStream> {
+        let mut last = None;
+        for url in self.candidates() {
+            let result = tokio::time::timeout(Duration::from_millis(500), async {
+                self.learn(probe(&self.tls, &url).await?)?;
+                self.tls.grpc_stream(&url.parse()?).await
+            })
+            .await
+            .context("PD reconnect timed out")
+            .and_then(|result| result);
+            match result {
+                Ok(stream) => {
+                    self.position(&url, false);
+                    #[cfg(test)]
+                    {
+                        self.members.lock().unwrap().connected = Some(url.clone());
+                    }
+                    log::debug!("connected PD member {url} cluster={}", self.cluster);
+                    return Ok(stream);
+                }
+                Err(error) => {
+                    self.position(&url, true);
+                    last = Some(error);
+                }
+            }
+        }
+        Err(last.context("no matching live PD member")?)
+    }
+
+
+    pub(crate) async fn channel(&self) -> Result<Channel> {
+        let origin = self
+            .candidates()
+            .into_iter()
+            .next()
+            .context("no PD member")?;
+        let connections = self.clone();
+        Ok(self
+            .tls
+            .grpc_endpoint(&origin)?
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(5))
+            .connect_with_connector(tower::service_fn(move |_: Uri| {
+                let connections = connections.clone();
+                async move { connections.stream().await }
+            }))
+            .await?)
+    }
+}
+#[cfg(test)]
+include!("endpoints/endpoints_inline_tests.rs");
+
+#[cfg(test)]
+include!("endpoints/endpoints_inline_tests_2.rs");
+
+
+#[cfg(test)]
+#[path = "endpoints/tests.rs"]
+mod tests;

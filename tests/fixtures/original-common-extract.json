@@ -1,0 +1,1863 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "original_roots": [
+    "TestExtractColValBit",
+    "TestExtractColValBytesAndCharset",
+    "TestExtractColValDecimal",
+    "TestExtractColValDefaultDatumValue",
+    "TestExtractColValDuration",
+    "TestExtractColValEnumAndSet",
+    "TestExtractColValFloatInvalid",
+    "TestExtractColValJSON",
+    "TestExtractColValNull",
+    "TestExtractColValTimeTypes",
+    "TestExtractColValVectorFloat32"
+  ],
+  "original_assertion_sites": {
+    "helper_test.go:110:2": {
+      "expression": "require.Equal(t, \"12:34:56.78\", val)",
+      "helper": "Equal",
+      "root": "TestExtractColValDuration"
+    },
+    "helper_test.go:118:2": {
+      "expression": "require.NoError(t, err)",
+      "helper": "NoError",
+      "root": "TestExtractColValJSON"
+    },
+    "helper_test.go:124:2": {
+      "expression": "require.Equal(t, j.String(), val)",
+      "helper": "Equal",
+      "root": "TestExtractColValJSON"
+    },
+    "helper_test.go:137:2": {
+      "expression": "require.Equal(t, \"123.45\", val)",
+      "helper": "Equal",
+      "root": "TestExtractColValDecimal"
+    },
+    "helper_test.go:153:3": {
+      "expression": "require.Equal(t, uint64(2), val)",
+      "helper": "Equal",
+      "root": "TestExtractColValEnumAndSet"
+    },
+    "helper_test.go:166:3": {
+      "expression": "require.Equal(t, uint64(3), val)",
+      "helper": "Equal",
+      "root": "TestExtractColValEnumAndSet"
+    },
+    "helper_test.go:178:2": {
+      "expression": "require.Equal(t, uint64(65), val)",
+      "helper": "Equal",
+      "root": "TestExtractColValBit"
+    },
+    "helper_test.go:194:3": {
+      "expression": "require.Equal(t, \"abc\", val)",
+      "helper": "Equal",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:212:3": {
+      "expression": "require.Equal(t, []byte(\"abc\"), val)",
+      "helper": "Equal",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:225:3": {
+      "expression": "require.Equal(t, \"\", val)",
+      "helper": "Equal",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:239:3": {
+      "expression": "require.True(t, ok)",
+      "helper": "True",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:240:3": {
+      "expression": "require.NotNil(t, b)",
+      "helper": "NotNil",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:241:3": {
+      "expression": "require.Len(t, b, 0)",
+      "helper": "Len",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:259:3": {
+      "expression": "require.Equal(t, float32(0), ExtractColVal(&firstRow, col, 0))",
+      "helper": "Equal",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:260:3": {
+      "expression": "require.Equal(t, float32(0), ExtractColVal(&secondRow, col, 0))",
+      "helper": "Equal",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:274:3": {
+      "expression": "require.Equal(t, float64(0), ExtractColVal(&firstRow, col, 0))",
+      "helper": "Equal",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:275:3": {
+      "expression": "require.Equal(t, float64(0), ExtractColVal(&secondRow, col, 0))",
+      "helper": "Equal",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:292:2": {
+      "expression": "require.Equal(t, v.String(), val)",
+      "helper": "Equal",
+      "root": "TestExtractColValVectorFloat32"
+    },
+    "helper_test.go:339:4": {
+      "expression": "require.Equal(t, tc.expected, val)",
+      "helper": "Equal",
+      "root": "TestExtractColValDefaultDatumValue"
+    },
+    "helper_test.go:49:2": {
+      "expression": "require.Nil(t, val)",
+      "helper": "Nil",
+      "root": "TestExtractColValNull"
+    },
+    "helper_test.go:86:4": {
+      "expression": "require.NoError(t, err)",
+      "helper": "NoError",
+      "root": "TestExtractColValTimeTypes"
+    },
+    "helper_test.go:92:4": {
+      "expression": "require.Equal(t, parsed.String(), val)",
+      "helper": "Equal",
+      "root": "TestExtractColValTimeTypes"
+    }
+  },
+  "original_operation_sites": {
+    "helper_test.go:109:9": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValDuration"
+    },
+    "helper_test.go:123:9": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValJSON"
+    },
+    "helper_test.go:136:9": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValDecimal"
+    },
+    "helper_test.go:152:10": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValEnumAndSet"
+    },
+    "helper_test.go:165:10": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValEnumAndSet"
+    },
+    "helper_test.go:177:9": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValBit"
+    },
+    "helper_test.go:193:10": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:211:10": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:224:10": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:237:10": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValBytesAndCharset"
+    },
+    "helper_test.go:259:32": {
+      "expression": "ExtractColVal(&firstRow, col, 0)",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:260:32": {
+      "expression": "ExtractColVal(&secondRow, col, 0)",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:274:32": {
+      "expression": "ExtractColVal(&firstRow, col, 0)",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:275:32": {
+      "expression": "ExtractColVal(&secondRow, col, 0)",
+      "root": "TestExtractColValFloatInvalid"
+    },
+    "helper_test.go:291:9": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValVectorFloat32"
+    },
+    "helper_test.go:338:11": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValDefaultDatumValue"
+    },
+    "helper_test.go:48:9": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValNull"
+    },
+    "helper_test.go:91:11": {
+      "expression": "ExtractColVal(&row, col, 0)",
+      "root": "TestExtractColValTimeTypes"
+    }
+  },
+  "observations": [
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 8,
+          "Flag": 0,
+          "Flen": 20,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 0,
+      "encoded_row": "gAAAAAEAAA==",
+      "input_datum": {
+        "text": "<nil>",
+        "type": "<nil>",
+        "value": null
+      },
+      "kind": "extract",
+      "result": {
+        "text": "<nil>",
+        "type": "<nil>",
+        "value": null
+      },
+      "root": "TestExtractColValNull",
+      "row_is_null": true,
+      "sequence": 1,
+      "site": "helper_test.go:48:9"
+    },
+    {
+      "arguments": [
+        {
+          "text": "<nil>",
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "Nil",
+      "kind": "assertion",
+      "root": "TestExtractColValNull",
+      "sequence": 2,
+      "site": "helper_test.go:49:2",
+      "test": "TestExtractColValNull"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 11,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": 2,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 9,
+      "encoded_row": "gAABAAAAAAgAkJp8ejIpAAA=",
+      "input_datum": {
+        "text": "12:34:56.78",
+        "type": "types.Duration",
+        "value": {
+          "Duration": 45296780090000,
+          "Fsp": 2
+        }
+      },
+      "kind": "extract",
+      "result": {
+        "text": "12:34:56.78",
+        "type": "string",
+        "value": "12:34:56.78"
+      },
+      "root": "TestExtractColValDuration",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:109:9"
+    },
+    {
+      "arguments": [
+        {
+          "text": "12:34:56.78",
+          "type": "string",
+          "value": "12:34:56.78"
+        },
+        {
+          "text": "12:34:56.78",
+          "type": "string",
+          "value": "12:34:56.78"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValDuration",
+      "sequence": 2,
+      "site": "helper_test.go:110:2",
+      "test": "TestExtractColValDuration"
+    },
+    {
+      "arguments": [
+        {
+          "text": "<nil>",
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestExtractColValJSON",
+      "sequence": 1,
+      "site": "helper_test.go:118:2",
+      "test": "TestExtractColValJSON"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 245,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 18,
+      "encoded_row": "gAABAAAAAB0AAQEAAAAcAAAAEwAAAAMADBYAAABrZXkFdmFsdWU=",
+      "input_datum": {
+        "text": "{\"key\": \"value\"}",
+        "type": "types.BinaryJSON",
+        "value": {
+          "key": "value"
+        }
+      },
+      "kind": "extract",
+      "result": {
+        "text": "{\"key\": \"value\"}",
+        "type": "string",
+        "value": "{\"key\": \"value\"}"
+      },
+      "root": "TestExtractColValJSON",
+      "row_is_null": false,
+      "sequence": 2,
+      "site": "helper_test.go:123:9"
+    },
+    {
+      "arguments": [
+        {
+          "text": "{\"key\": \"value\"}",
+          "type": "string",
+          "value": "{\"key\": \"value\"}"
+        },
+        {
+          "text": "{\"key\": \"value\"}",
+          "type": "string",
+          "value": "{\"key\": \"value\"}"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValJSON",
+      "sequence": 3,
+      "site": "helper_test.go:124:2",
+      "test": "TestExtractColValJSON"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 246,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 8,
+      "encoded_row": "gAABAAAAAAUABQKAey0=",
+      "input_datum": {
+        "text": "123.45",
+        "type": "*types.MyDecimal",
+        "value": {
+          "DigitsInt": 3,
+          "DigitsFrac": 2,
+          "ResultFrac": 2,
+          "Negative": false,
+          "WordBuf": [
+            123,
+            450000000,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "kind": "extract",
+      "result": {
+        "text": "123.45",
+        "type": "string",
+        "value": "123.45"
+      },
+      "root": "TestExtractColValDecimal",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:136:9",
+      "original_observation_encoding_error": "[types:8029]Bad Number",
+      "encoding_recovery": {
+        "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/test-runs/1796222275140917606/decimal-encoding-recovery.json",
+        "sha256": "e5b1bd01a54715b460fd31c14ea5f42d6aec07d0659f57ffb36800b6955a4871"
+      }
+    },
+    {
+      "arguments": [
+        {
+          "text": "123.45",
+          "type": "string",
+          "value": "123.45"
+        },
+        {
+          "text": "123.45",
+          "type": "string",
+          "value": "123.45"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValDecimal",
+      "sequence": 2,
+      "site": "helper_test.go:137:2",
+      "test": "TestExtractColValDecimal"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 16,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 11,
+      "encoded_row": "gAABAAAAAAEAQQ==",
+      "input_datum": {
+        "nil_slice": false,
+        "text": "0x41",
+        "type": "types.BinaryLiteral",
+        "value": "QQ=="
+      },
+      "kind": "extract",
+      "result": {
+        "text": "65",
+        "type": "uint64",
+        "value": 65
+      },
+      "root": "TestExtractColValBit",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:177:9"
+    },
+    {
+      "arguments": [
+        {
+          "text": "65",
+          "type": "uint64",
+          "value": 65
+        },
+        {
+          "text": "65",
+          "type": "uint64",
+          "value": 65
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValBit",
+      "sequence": 2,
+      "site": "helper_test.go:178:2",
+      "test": "TestExtractColValBit"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 225,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 19,
+      "encoded_row": "gAABAAAAABAAAwAAAAAAwD8AAADAAABAQA==",
+      "input_datum": {
+        "text": "[1.5,-2,3]",
+        "type": "types.VectorFloat32",
+        "value": {}
+      },
+      "kind": "extract",
+      "result": {
+        "text": "[1.5,-2,3]",
+        "type": "string",
+        "value": "[1.5,-2,3]"
+      },
+      "root": "TestExtractColValVectorFloat32",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:291:9"
+    },
+    {
+      "arguments": [
+        {
+          "text": "[1.5,-2,3]",
+          "type": "string",
+          "value": "[1.5,-2,3]"
+        },
+        {
+          "text": "[1.5,-2,3]",
+          "type": "string",
+          "value": "[1.5,-2,3]"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValVectorFloat32",
+      "sequence": 2,
+      "site": "helper_test.go:292:2",
+      "test": "TestExtractColValVectorFloat32"
+    },
+    {
+      "arguments": [
+        {
+          "text": "<nil>",
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestExtractColValTimeTypes",
+      "sequence": 1,
+      "site": "helper_test.go:86:4",
+      "test": "TestExtractColValTimeTypes/date"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 10,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 13,
+      "encoded_row": "gAABAAAAAAgAAAAAAABEpRk=",
+      "input_datum": {
+        "text": "2020-01-02",
+        "type": "types.Time",
+        "value": 2274392578612789262
+      },
+      "kind": "extract",
+      "result": {
+        "text": "2020-01-02",
+        "type": "string",
+        "value": "2020-01-02"
+      },
+      "root": "TestExtractColValTimeTypes",
+      "row_is_null": false,
+      "sequence": 2,
+      "site": "helper_test.go:91:11"
+    },
+    {
+      "arguments": [
+        {
+          "text": "2020-01-02",
+          "type": "string",
+          "value": "2020-01-02"
+        },
+        {
+          "text": "2020-01-02",
+          "type": "string",
+          "value": "2020-01-02"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValTimeTypes",
+      "sequence": 3,
+      "site": "helper_test.go:92:4",
+      "test": "TestExtractColValTimeTypes/date"
+    },
+    {
+      "arguments": [
+        {
+          "text": "<nil>",
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestExtractColValTimeTypes",
+      "sequence": 4,
+      "site": "helper_test.go:86:4",
+      "test": "TestExtractColValTimeTypes/timestamp"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 7,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 13,
+      "encoded_row": "gAABAAAAAAgAAAAABTFEpRk=",
+      "input_datum": {
+        "text": "2020-01-02 03:04:05",
+        "type": "types.Time",
+        "value": 2274392789150072833
+      },
+      "kind": "extract",
+      "result": {
+        "text": "2020-01-02 03:04:05",
+        "type": "string",
+        "value": "2020-01-02 03:04:05"
+      },
+      "root": "TestExtractColValTimeTypes",
+      "row_is_null": false,
+      "sequence": 5,
+      "site": "helper_test.go:91:11"
+    },
+    {
+      "arguments": [
+        {
+          "text": "2020-01-02 03:04:05",
+          "type": "string",
+          "value": "2020-01-02 03:04:05"
+        },
+        {
+          "text": "2020-01-02 03:04:05",
+          "type": "string",
+          "value": "2020-01-02 03:04:05"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValTimeTypes",
+      "sequence": 6,
+      "site": "helper_test.go:92:4",
+      "test": "TestExtractColValTimeTypes/timestamp"
+    },
+    {
+      "arguments": [
+        {
+          "text": "<nil>",
+          "type": "<nil>",
+          "value": null
+        }
+      ],
+      "helper": "NoError",
+      "kind": "assertion",
+      "root": "TestExtractColValTimeTypes",
+      "sequence": 7,
+      "site": "helper_test.go:86:4",
+      "test": "TestExtractColValTimeTypes/datetime"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 12,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 13,
+      "encoded_row": "gAABAAAAAAgAAAAABTFEpRk=",
+      "input_datum": {
+        "text": "2020-01-02 03:04:05",
+        "type": "types.Time",
+        "value": 2274392789150072832
+      },
+      "kind": "extract",
+      "result": {
+        "text": "2020-01-02 03:04:05",
+        "type": "string",
+        "value": "2020-01-02 03:04:05"
+      },
+      "root": "TestExtractColValTimeTypes",
+      "row_is_null": false,
+      "sequence": 8,
+      "site": "helper_test.go:91:11"
+    },
+    {
+      "arguments": [
+        {
+          "text": "2020-01-02 03:04:05",
+          "type": "string",
+          "value": "2020-01-02 03:04:05"
+        },
+        {
+          "text": "2020-01-02 03:04:05",
+          "type": "string",
+          "value": "2020-01-02 03:04:05"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValTimeTypes",
+      "sequence": 9,
+      "site": "helper_test.go:92:4",
+      "test": "TestExtractColValTimeTypes/datetime"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 15,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "utf8mb4",
+          "Collate": "utf8mb4_bin",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 5,
+      "encoded_row": "gAABAAAAAAMAYWJj",
+      "input_datum": {
+        "text": "abc",
+        "type": "string",
+        "value": "abc"
+      },
+      "kind": "extract",
+      "result": {
+        "text": "abc",
+        "type": "string",
+        "value": "abc"
+      },
+      "root": "TestExtractColValBytesAndCharset",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:193:10"
+    },
+    {
+      "arguments": [
+        {
+          "text": "abc",
+          "type": "string",
+          "value": "abc"
+        },
+        {
+          "text": "abc",
+          "type": "string",
+          "value": "abc"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValBytesAndCharset",
+      "sequence": 2,
+      "site": "helper_test.go:194:3",
+      "test": "TestExtractColValBytesAndCharset/nonbinary_charset_returns_string"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 15,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "utf8mb4",
+          "Collate": "utf8mb4_bin",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 5,
+      "encoded_row": "gAABAAAAAAAA",
+      "input_datum": {
+        "text": "",
+        "type": "string",
+        "value": ""
+      },
+      "kind": "extract",
+      "result": {
+        "text": "",
+        "type": "string",
+        "value": ""
+      },
+      "root": "TestExtractColValBytesAndCharset",
+      "row_is_null": false,
+      "sequence": 3,
+      "site": "helper_test.go:224:10"
+    },
+    {
+      "arguments": [
+        {
+          "text": "",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "text": "",
+          "type": "string",
+          "value": ""
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValBytesAndCharset",
+      "sequence": 4,
+      "site": "helper_test.go:225:3",
+      "test": "TestExtractColValBytesAndCharset/empty_bytes_and_nonbinary_charset_returns_empty_string"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 252,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 5,
+      "encoded_row": "gAABAAAAAAAA",
+      "input_datum": {
+        "text": "",
+        "type": "string",
+        "value": ""
+      },
+      "kind": "extract",
+      "result": {
+        "nil_slice": false,
+        "text": "[]",
+        "type": "[]uint8",
+        "value": ""
+      },
+      "root": "TestExtractColValBytesAndCharset",
+      "row_is_null": false,
+      "sequence": 5,
+      "site": "helper_test.go:237:10"
+    },
+    {
+      "arguments": [
+        {
+          "text": "true",
+          "type": "bool",
+          "value": true
+        }
+      ],
+      "helper": "True",
+      "kind": "assertion",
+      "root": "TestExtractColValBytesAndCharset",
+      "sequence": 6,
+      "site": "helper_test.go:239:3",
+      "test": "TestExtractColValBytesAndCharset/nil_bytes_and_binary_charset_returns_empty_slice"
+    },
+    {
+      "arguments": [
+        {
+          "nil_slice": false,
+          "text": "[]",
+          "type": "[]uint8",
+          "value": ""
+        }
+      ],
+      "helper": "NotNil",
+      "kind": "assertion",
+      "root": "TestExtractColValBytesAndCharset",
+      "sequence": 7,
+      "site": "helper_test.go:240:3",
+      "test": "TestExtractColValBytesAndCharset/nil_bytes_and_binary_charset_returns_empty_slice"
+    },
+    {
+      "arguments": [
+        {
+          "nil_slice": false,
+          "text": "[]",
+          "type": "[]uint8",
+          "value": ""
+        },
+        {
+          "text": "0",
+          "type": "int",
+          "value": 0
+        }
+      ],
+      "helper": "Len",
+      "kind": "assertion",
+      "root": "TestExtractColValBytesAndCharset",
+      "sequence": 8,
+      "site": "helper_test.go:241:3",
+      "test": "TestExtractColValBytesAndCharset/nil_bytes_and_binary_charset_returns_empty_slice"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 15,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 5,
+      "encoded_row": "gAABAAAAAAMAYWJj",
+      "input_datum": {
+        "text": "abc",
+        "type": "string",
+        "value": "abc"
+      },
+      "kind": "extract",
+      "result": {
+        "nil_slice": false,
+        "text": "[97 98 99]",
+        "type": "[]uint8",
+        "value": "YWJj"
+      },
+      "root": "TestExtractColValBytesAndCharset",
+      "row_is_null": false,
+      "sequence": 9,
+      "site": "helper_test.go:211:10"
+    },
+    {
+      "arguments": [
+        {
+          "nil_slice": false,
+          "text": "[97 98 99]",
+          "type": "[]uint8",
+          "value": "YWJj"
+        },
+        {
+          "nil_slice": false,
+          "text": "[97 98 99]",
+          "type": "[]uint8",
+          "value": "YWJj"
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValBytesAndCharset",
+      "sequence": 10,
+      "site": "helper_test.go:212:3",
+      "test": "TestExtractColValBytesAndCharset/binary_charset_keeps_bytes"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 8,
+          "Flag": 0,
+          "Flen": 20,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 1,
+      "encoded_row": "gAABAAAAAAEAhQ==",
+      "input_datum": {
+        "text": "-123",
+        "type": "int64",
+        "value": -123
+      },
+      "kind": "extract",
+      "result": {
+        "text": "-123",
+        "type": "int64",
+        "value": -123
+      },
+      "root": "TestExtractColValDefaultDatumValue",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:338:11"
+    },
+    {
+      "arguments": [
+        {
+          "text": "-123",
+          "type": "int64",
+          "value": -123
+        },
+        {
+          "text": "-123",
+          "type": "int64",
+          "value": -123
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValDefaultDatumValue",
+      "sequence": 2,
+      "site": "helper_test.go:339:4",
+      "test": "TestExtractColValDefaultDatumValue/signed_int"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 4,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 3,
+      "encoded_row": "gAABAAAAAAgAgAf///////8=",
+      "input_datum": {
+        "float_bits": 2143289344,
+        "non_finite": "NaN",
+        "text": "NaN",
+        "type": "float32",
+        "value": null
+      },
+      "kind": "extract",
+      "result": {
+        "float_bits": 0,
+        "text": "0",
+        "type": "float32",
+        "value": 0
+      },
+      "root": "TestExtractColValFloatInvalid",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:259:32"
+    },
+    {
+      "arguments": [
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float32",
+          "value": 0
+        },
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float32",
+          "value": 0
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValFloatInvalid",
+      "sequence": 2,
+      "site": "helper_test.go:259:3",
+      "test": "TestExtractColValFloatInvalid/float32_NaN_and_Inf_become_0"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 4,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 3,
+      "encoded_row": "gAABAAAAAAgA//AAAAAAAAA=",
+      "input_datum": {
+        "float_bits": 2139095040,
+        "non_finite": "+Inf",
+        "text": "+Inf",
+        "type": "float32",
+        "value": null
+      },
+      "kind": "extract",
+      "result": {
+        "float_bits": 0,
+        "text": "0",
+        "type": "float32",
+        "value": 0
+      },
+      "root": "TestExtractColValFloatInvalid",
+      "row_is_null": false,
+      "sequence": 3,
+      "site": "helper_test.go:260:32"
+    },
+    {
+      "arguments": [
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float32",
+          "value": 0
+        },
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float32",
+          "value": 0
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValFloatInvalid",
+      "sequence": 4,
+      "site": "helper_test.go:260:3",
+      "test": "TestExtractColValFloatInvalid/float32_NaN_and_Inf_become_0"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 8,
+          "Flag": 32,
+          "Flen": 20,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 2,
+      "encoded_row": "gAABAAAAAAEAew==",
+      "input_datum": {
+        "text": "123",
+        "type": "uint64",
+        "value": 123
+      },
+      "kind": "extract",
+      "result": {
+        "text": "123",
+        "type": "uint64",
+        "value": 123
+      },
+      "root": "TestExtractColValDefaultDatumValue",
+      "row_is_null": false,
+      "sequence": 3,
+      "site": "helper_test.go:338:11"
+    },
+    {
+      "arguments": [
+        {
+          "text": "123",
+          "type": "uint64",
+          "value": 123
+        },
+        {
+          "text": "123",
+          "type": "uint64",
+          "value": 123
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValDefaultDatumValue",
+      "sequence": 4,
+      "site": "helper_test.go:339:4",
+      "test": "TestExtractColValDefaultDatumValue/unsigned_int"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 5,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 4,
+      "encoded_row": "gAABAAAAAAgAgAf///////4=",
+      "input_datum": {
+        "float_bits": 9221120237041090561,
+        "non_finite": "NaN",
+        "text": "NaN",
+        "type": "float64",
+        "value": null
+      },
+      "kind": "extract",
+      "result": {
+        "float_bits": 0,
+        "text": "0",
+        "type": "float64",
+        "value": 0
+      },
+      "root": "TestExtractColValFloatInvalid",
+      "row_is_null": false,
+      "sequence": 5,
+      "site": "helper_test.go:274:32"
+    },
+    {
+      "arguments": [
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float64",
+          "value": 0
+        },
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float64",
+          "value": 0
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValFloatInvalid",
+      "sequence": 6,
+      "site": "helper_test.go:274:3",
+      "test": "TestExtractColValFloatInvalid/float64_NaN_and_Inf_become_0"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 5,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 4,
+      "encoded_row": "gAABAAAAAAgAAA////////8=",
+      "input_datum": {
+        "float_bits": 18442240474082181120,
+        "non_finite": "-Inf",
+        "text": "-Inf",
+        "type": "float64",
+        "value": null
+      },
+      "kind": "extract",
+      "result": {
+        "float_bits": 0,
+        "text": "0",
+        "type": "float64",
+        "value": 0
+      },
+      "root": "TestExtractColValFloatInvalid",
+      "row_is_null": false,
+      "sequence": 7,
+      "site": "helper_test.go:275:32"
+    },
+    {
+      "arguments": [
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float64",
+          "value": 0
+        },
+        {
+          "float_bits": 0,
+          "text": "0",
+          "type": "float64",
+          "value": 0
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValFloatInvalid",
+      "sequence": 8,
+      "site": "helper_test.go:275:3",
+      "test": "TestExtractColValFloatInvalid/float64_NaN_and_Inf_become_0"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 247,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 10,
+      "encoded_row": "gAABAAAAAAEAAg==",
+      "input_datum": {
+        "text": "a",
+        "type": "types.Enum",
+        "value": {
+          "Name": "a",
+          "Value": 2
+        }
+      },
+      "kind": "extract",
+      "result": {
+        "text": "2",
+        "type": "uint64",
+        "value": 2
+      },
+      "root": "TestExtractColValEnumAndSet",
+      "row_is_null": false,
+      "sequence": 1,
+      "site": "helper_test.go:152:10"
+    },
+    {
+      "arguments": [
+        {
+          "text": "2",
+          "type": "uint64",
+          "value": 2
+        },
+        {
+          "text": "2",
+          "type": "uint64",
+          "value": 2
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValEnumAndSet",
+      "sequence": 2,
+      "site": "helper_test.go:153:3",
+      "test": "TestExtractColValEnumAndSet/enum"
+    },
+    {
+      "column": {
+        "id": 0,
+        "name": {
+          "O": "",
+          "L": ""
+        },
+        "offset": 0,
+        "origin_default": null,
+        "origin_default_bit": null,
+        "default": null,
+        "default_bit": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "generated_stored": false,
+        "dependences": null,
+        "type": {
+          "Tp": 248,
+          "Flag": 0,
+          "Flen": -1,
+          "Decimal": -1,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "comment": "",
+        "hidden": false,
+        "change_state_info": null,
+        "version": 2
+      },
+      "column_index": 0,
+      "datum_kind": 12,
+      "encoded_row": "gAABAAAAAAEAAw==",
+      "input_datum": {
+        "text": "a,b",
+        "type": "types.Set",
+        "value": {
+          "Name": "a,b",
+          "Value": 3
+        }
+      },
+      "kind": "extract",
+      "result": {
+        "text": "3",
+        "type": "uint64",
+        "value": 3
+      },
+      "root": "TestExtractColValEnumAndSet",
+      "row_is_null": false,
+      "sequence": 3,
+      "site": "helper_test.go:165:10"
+    },
+    {
+      "arguments": [
+        {
+          "text": "3",
+          "type": "uint64",
+          "value": 3
+        },
+        {
+          "text": "3",
+          "type": "uint64",
+          "value": 3
+        }
+      ],
+      "helper": "Equal",
+      "kind": "assertion",
+      "root": "TestExtractColValEnumAndSet",
+      "sequence": 4,
+      "site": "helper_test.go:166:3",
+      "test": "TestExtractColValEnumAndSet/set"
+    }
+  ],
+  "original_dynamic_assertions": 27,
+  "native_encoded_rows": 21,
+  "original_root_credit": 0
+}

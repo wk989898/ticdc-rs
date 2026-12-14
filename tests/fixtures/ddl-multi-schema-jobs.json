@@ -1,0 +1,18 @@
+{
+  "source": "TiDB v8.5.8 INFORMATION_SCHEMA.DDL_JOBS from the unchanged ddl_wait run",
+  "captured_at": "2026-10-26T10:26:27.167546+00:00",
+  "rows": [
+    {
+      "id": 161,
+      "kind": "alter table multi-schema change",
+      "state": "synced",
+      "query": "/*ticdc-rs:7700918866982065775:managed:430cfb26-ab18-4655-a2f8-42cd553d0147:ddl-wait*/ ALTER TABLE `test`.`t_anon_idx` ADD KEY `idx_b` (`b`),ADD KEY `a_2` (`a`)"
+    },
+    {
+      "id": 161,
+      "kind": "add index /* subjob */",
+      "state": "done",
+      "query": "/*ticdc-rs:7700918866982065775:managed:430cfb26-ab18-4655-a2f8-42cd553d0147:ddl-wait*/ ALTER TABLE `test`.`t_anon_idx` ADD KEY `idx_b` (`b`),ADD KEY `a_2` (`a`)"
+    }
+  ]
+}

@@ -1,0 +1,7769 @@
+[
+  {
+    "case": {
+      "name": "point_0_ts_0_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_0_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 0,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_1_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 1,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_41_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 41,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_42_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 42,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 1970-01-01 00:00:00 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_43_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 43,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.831 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775807_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775807,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 3084-12-12 12:41:28.832 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_9223372036854775808_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 9223372036854775808,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_0_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 0,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_1_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 1,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_40_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 40,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_41_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 41,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_42_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 42,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_43_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 43,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 1970-01-01 00:00:00 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_44_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 44,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.831 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775807_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775807,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.832 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.832 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.832 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "error": "GC life time is shorter than transaction duration, transaction starts at 3084-12-12 12:41:28.832 +0000 UTC, GC safe point is 4199-11-24 01:22:57.663 +0000 UTC",
+    "stage": "gc"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_9223372036854775808_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 9223372036854775808,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_0",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_1000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 1000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_98000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 98000,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_98999",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 98999,
+      "hex": ""
+    },
+    "stage": "visible"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_99001",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 99001,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_99100",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 99100,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_100000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 100000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "point_18446744073709551615_ts_18446744073709551615_age_200000",
+      "kind": "visibility",
+      "point": 18446744073709551615,
+      "ts": 18446744073709551615,
+      "age_ms": 200000,
+      "hex": ""
+    },
+    "error": "start timestamp may fall behind safe point",
+    "stage": "expired"
+  },
+  {
+    "case": {
+      "name": "parse_0",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": ""
+    },
+    "stage": "valid",
+    "value": 0
+  },
+  {
+    "case": {
+      "name": "parse_1",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "30"
+    },
+    "stage": "valid",
+    "value": 0
+  },
+  {
+    "case": {
+      "name": "parse_2",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "30303031"
+    },
+    "stage": "valid",
+    "value": 1
+  },
+  {
+    "case": {
+      "name": "parse_3",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "31"
+    },
+    "stage": "valid",
+    "value": 1
+  },
+  {
+    "case": {
+      "name": "parse_4",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "3432"
+    },
+    "stage": "valid",
+    "value": 42
+  },
+  {
+    "case": {
+      "name": "parse_5",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "2b30"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_6",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "2b31"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_7",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "2d30"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_8",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "2d31"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_9",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "2031"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_10",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "3120"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_11",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "310a"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_12",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "307831"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_13",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "315f30"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_14",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "312e30"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_15",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "316532"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_16",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "3138343436373434303733373039353531363135"
+    },
+    "stage": "valid",
+    "value": 18446744073709551615
+  },
+  {
+    "case": {
+      "name": "parse_17",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "3138343436373434303733373039353531363136"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_18",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "3939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_19",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "ff"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_20",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "efbc91efbc92"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_21",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "3100"
+    },
+    "stage": "invalid"
+  },
+  {
+    "case": {
+      "name": "parse_22",
+      "kind": "parse",
+      "point": 0,
+      "ts": 0,
+      "age_ms": 0,
+      "hex": "00"
+    },
+    "stage": "invalid"
+  }
+]

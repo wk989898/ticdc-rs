@@ -1,0 +1,2014 @@
+{
+  "catalog": {
+    "rows": [],
+    "configs": [
+      {
+        "label": "kafka-00",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=",
+        "replica": {}
+      },
+      {
+        "label": "kafka-01",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=0",
+        "replica": {}
+      },
+      {
+        "label": "kafka-02",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=f",
+        "replica": {}
+      },
+      {
+        "label": "kafka-03",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=F",
+        "replica": {}
+      },
+      {
+        "label": "kafka-04",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=FALSE",
+        "replica": {}
+      },
+      {
+        "label": "kafka-05",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "kafka-06",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=False",
+        "replica": {}
+      },
+      {
+        "label": "kafka-07",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=1",
+        "replica": {}
+      },
+      {
+        "label": "kafka-08",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=t",
+        "replica": {}
+      },
+      {
+        "label": "kafka-09",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=T",
+        "replica": {}
+      },
+      {
+        "label": "kafka-10",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=TRUE",
+        "replica": {}
+      },
+      {
+        "label": "kafka-11",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "kafka-12",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=True",
+        "replica": {}
+      },
+      {
+        "label": "kafka-13",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=yes",
+        "replica": {}
+      },
+      {
+        "label": "kafka-14",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%FF",
+        "replica": {}
+      },
+      {
+        "label": "kafka-15",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%00",
+        "replica": {}
+      },
+      {
+        "label": "kafka-16",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%E4%B8%AD",
+        "replica": {}
+      },
+      {
+        "label": "kafka-17",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=2",
+        "replica": {}
+      },
+      {
+        "label": "kafka-18",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "kafka-19",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "kafka-20",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=false&output-row-key=invalid",
+        "replica": {}
+      },
+      {
+        "label": "kafka-21",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=invalid&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "kafka-22",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%ZZ",
+        "replica": {}
+      },
+      {
+        "label": "kafka-23",
+        "uri": "kafka://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true;other=false",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-00",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-01",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=0",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-02",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=f",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-03",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=F",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-04",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=FALSE",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-05",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-06",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=False",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-07",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=1",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-08",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=t",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-09",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=T",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-10",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=TRUE",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-11",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-12",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=True",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-13",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=yes",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-14",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%FF",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-15",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%00",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-16",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%E4%B8%AD",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-17",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=2",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-18",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-19",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-20",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=false&output-row-key=invalid",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-21",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=invalid&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-22",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%ZZ",
+        "replica": {}
+      },
+      {
+        "label": "pulsar-23",
+        "uri": "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true;other=false",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-00",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-01",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=0",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-02",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=f",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-03",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=F",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-04",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=FALSE",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-05",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-06",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=False",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-07",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=1",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-08",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=t",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-09",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=T",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-10",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=TRUE",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-11",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-12",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=True",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-13",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=yes",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-14",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%FF",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-15",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%00",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-16",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%E4%B8%AD",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-17",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=2",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-18",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-19",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-20",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=false&output-row-key=invalid",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-21",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=invalid&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-22",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=%ZZ",
+        "replica": {}
+      },
+      {
+        "label": "pulsar+http-23",
+        "uri": "pulsar+http://host/events?protocol=canal-json&enable-tidb-extension=true&output-row-key=true;other=false",
+        "replica": {}
+      },
+      {
+        "label": "file-00",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=",
+        "replica": {}
+      },
+      {
+        "label": "file-01",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=0",
+        "replica": {}
+      },
+      {
+        "label": "file-02",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=f",
+        "replica": {}
+      },
+      {
+        "label": "file-03",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=F",
+        "replica": {}
+      },
+      {
+        "label": "file-04",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=FALSE",
+        "replica": {}
+      },
+      {
+        "label": "file-05",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "file-06",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=False",
+        "replica": {}
+      },
+      {
+        "label": "file-07",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=1",
+        "replica": {}
+      },
+      {
+        "label": "file-08",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=t",
+        "replica": {}
+      },
+      {
+        "label": "file-09",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=T",
+        "replica": {}
+      },
+      {
+        "label": "file-10",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=TRUE",
+        "replica": {}
+      },
+      {
+        "label": "file-11",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "file-12",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=True",
+        "replica": {}
+      },
+      {
+        "label": "file-13",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=yes",
+        "replica": {}
+      },
+      {
+        "label": "file-14",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%FF",
+        "replica": {}
+      },
+      {
+        "label": "file-15",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%00",
+        "replica": {}
+      },
+      {
+        "label": "file-16",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%E4%B8%AD",
+        "replica": {}
+      },
+      {
+        "label": "file-17",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=2",
+        "replica": {}
+      },
+      {
+        "label": "file-18",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "file-19",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "file-20",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=false&output-row-key=invalid",
+        "replica": {}
+      },
+      {
+        "label": "file-21",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=invalid&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "file-22",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%ZZ",
+        "replica": {}
+      },
+      {
+        "label": "file-23",
+        "uri": "file:///tmp/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=true;other=false",
+        "replica": {}
+      },
+      {
+        "label": "s3-00",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=",
+        "replica": {}
+      },
+      {
+        "label": "s3-01",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=0",
+        "replica": {}
+      },
+      {
+        "label": "s3-02",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=f",
+        "replica": {}
+      },
+      {
+        "label": "s3-03",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=F",
+        "replica": {}
+      },
+      {
+        "label": "s3-04",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=FALSE",
+        "replica": {}
+      },
+      {
+        "label": "s3-05",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "s3-06",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=False",
+        "replica": {}
+      },
+      {
+        "label": "s3-07",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=1",
+        "replica": {}
+      },
+      {
+        "label": "s3-08",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=t",
+        "replica": {}
+      },
+      {
+        "label": "s3-09",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=T",
+        "replica": {}
+      },
+      {
+        "label": "s3-10",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=TRUE",
+        "replica": {}
+      },
+      {
+        "label": "s3-11",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "s3-12",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=True",
+        "replica": {}
+      },
+      {
+        "label": "s3-13",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=yes",
+        "replica": {}
+      },
+      {
+        "label": "s3-14",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%FF",
+        "replica": {}
+      },
+      {
+        "label": "s3-15",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%00",
+        "replica": {}
+      },
+      {
+        "label": "s3-16",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%E4%B8%AD",
+        "replica": {}
+      },
+      {
+        "label": "s3-17",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=2",
+        "replica": {}
+      },
+      {
+        "label": "s3-18",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=true&output-row-key=false",
+        "replica": {}
+      },
+      {
+        "label": "s3-19",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "s3-20",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=false&output-row-key=invalid",
+        "replica": {}
+      },
+      {
+        "label": "s3-21",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=invalid&output-row-key=true",
+        "replica": {}
+      },
+      {
+        "label": "s3-22",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=%ZZ",
+        "replica": {}
+      },
+      {
+        "label": "s3-23",
+        "uri": "s3://bucket/owned-canal?protocol=canal-json&enable-tidb-extension=true&output-row-key=true;other=false",
+        "replica": {}
+      }
+    ]
+  },
+  "observations": {
+    "actual_native_row_encoder": true,
+    "actual_native_v2_API_to_Config_Apply": true,
+    "completed": true,
+    "component_only": true,
+    "configs": [
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-00",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-01",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-02",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-03",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-04",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-05",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-06",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-07",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-08",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-09",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-10",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-11",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-12",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"yes\": invalid syntax",
+        "label": "kafka-13",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\xff\": invalid syntax",
+        "label": "kafka-14",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\x00\": invalid syntax",
+        "label": "kafka-15",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\u4e2d\": invalid syntax",
+        "label": "kafka-16",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"2\": invalid syntax",
+        "label": "kafka-17",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-18",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-19",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-20",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"invalid\": invalid syntax",
+        "label": "kafka-21",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-22",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "kafka-23",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-00",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-01",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-02",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-03",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-04",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-05",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-06",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-07",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-08",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-09",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-10",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-11",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-12",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"yes\": invalid syntax",
+        "label": "pulsar-13",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\xff\": invalid syntax",
+        "label": "pulsar-14",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\x00\": invalid syntax",
+        "label": "pulsar-15",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\u4e2d\": invalid syntax",
+        "label": "pulsar-16",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"2\": invalid syntax",
+        "label": "pulsar-17",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-18",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-19",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-20",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"invalid\": invalid syntax",
+        "label": "pulsar-21",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-22",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar-23",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-00",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-01",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-02",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-03",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-04",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-05",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-06",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-07",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-08",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-09",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-10",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-11",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-12",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"yes\": invalid syntax",
+        "label": "pulsar+http-13",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\xff\": invalid syntax",
+        "label": "pulsar+http-14",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\x00\": invalid syntax",
+        "label": "pulsar+http-15",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\u4e2d\": invalid syntax",
+        "label": "pulsar+http-16",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"2\": invalid syntax",
+        "label": "pulsar+http-17",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-18",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-19",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-20",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"invalid\": invalid syntax",
+        "label": "pulsar+http-21",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-22",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "pulsar+http-23",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-00",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-01",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-02",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-03",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-04",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-05",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-06",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "file-07",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "file-08",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "file-09",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "file-10",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "file-11",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "file-12",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"yes\": invalid syntax",
+        "label": "file-13",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\xff\": invalid syntax",
+        "label": "file-14",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\x00\": invalid syntax",
+        "label": "file-15",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\u4e2d\": invalid syntax",
+        "label": "file-16",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"2\": invalid syntax",
+        "label": "file-17",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "file-18",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-19",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-20",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"invalid\": invalid syntax",
+        "label": "file-21",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-22",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "file-23",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-00",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-01",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-02",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-03",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-04",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-05",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-06",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "s3-07",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "s3-08",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "s3-09",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "s3-10",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "s3-11",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "s3-12",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"yes\": invalid syntax",
+        "label": "s3-13",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\xff\": invalid syntax",
+        "label": "s3-14",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\\x00\": invalid syntax",
+        "label": "s3-15",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"\u4e2d\": invalid syntax",
+        "label": "s3-16",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"2\": invalid syntax",
+        "label": "s3-17",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": true
+        },
+        "embedded_force_nil": true,
+        "label": "s3-18",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-19",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-20",
+        "top_level_force": null
+      },
+      {
+        "accepted": false,
+        "embedded_force_nil": true,
+        "error": "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing \"invalid\": invalid syntax",
+        "label": "s3-21",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-22",
+        "top_level_force": null
+      },
+      {
+        "accepted": true,
+        "config": {
+          "content_compatible": false,
+          "delete_only_handle_key_columns": false,
+          "enable_tidb_extension": true,
+          "only_output_updated_columns": false,
+          "output_row_key": false
+        },
+        "embedded_force_nil": true,
+        "label": "s3-23",
+        "top_level_force": null
+      }
+    ],
+    "new_original_root_credit": 0,
+    "original_SQL_tests_reexecuted": false,
+    "rows": []
+  },
+  "provenance": {
+    "component_only": true,
+    "native_audit": {
+      "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/x232110-canal-output-row-key-native-URI-independent-audit.json",
+      "sha256": "8fc65afcbffef683f03aebcc56fd874907c47b5a375b975ae095535b329458ff"
+    },
+    "catalog": {
+      "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/x232020-canal-output-row-key-native-URI-catalog.json",
+      "sha256": "a20e3744fb2f3f5bbefbfa9b3b00ea01e012f9303b77623e87745d9c9ad9c2d6"
+    },
+    "observations": {
+      "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/test-runs/1795912552045867221/native-observations.json",
+      "sha256": "d67516cb277abce61f8dd001d560d8907e8a804c2f5086009c7da5773e455f04"
+    },
+    "new_original_root_credit": 0
+  }
+}

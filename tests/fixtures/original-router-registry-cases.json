@@ -1,0 +1,2251 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestSubstituteExpression",
+    "TestNewRouter",
+    "TestRouterRoute",
+    "TestRouterFirstMatchWins",
+    "TestRouterCaseSensitivity",
+    "TestTargetTableRegistry",
+    "TestValidateNoStaticRouteConflict"
+  ],
+  "observations": [
+    {
+      "capacity": 0,
+      "kind": "registry",
+      "non_nil": true,
+      "registry": 1,
+      "root": "TestTargetTableRegistry",
+      "sequence": 1,
+      "source_count": 0,
+      "target_count": 0,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db1",
+            "table": "t1"
+          },
+          "target": {
+            "schema": "db1",
+            "table": "t1"
+          }
+        },
+        {
+          "source": {
+            "schema": "db1",
+            "table": "t2"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "t2"
+          }
+        },
+        {
+          "source": {
+            "schema": "db1",
+            "table": "t3"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "orders"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db1",
+          "t3",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 2,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db2",
+            "table": "t1"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "orders"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db1",
+          "t3",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db1",
+          "t3",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": "CDC:ErrTableRouteConflict",
+      "error": "[CDC:ErrTableRouteConflict]table route conflict: target `archive`.`orders` is mapped by both source `db1`.`t3` and source `db2`.`t1`",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 3,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db1",
+            "table": "t1"
+          },
+          "target": {
+            "schema": "db1",
+            "table": "t1"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db1",
+          "t3",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db1",
+          "t3",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 4,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db1",
+          "t3",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [
+        {
+          "schema": "db1",
+          "table": "t3"
+        }
+      ],
+      "root": "TestTargetTableRegistry",
+      "sequence": 5,
+      "source_count": 2,
+      "target_count": 2,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db2",
+            "table": "t1"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "orders"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 6,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [
+        {
+          "schema": "db1",
+          "table": "t3"
+        }
+      ],
+      "root": "TestTargetTableRegistry",
+      "sequence": 7,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db2",
+            "table": "t1_new"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "orders"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [
+        {
+          "schema": "db2",
+          "table": "t1"
+        }
+      ],
+      "root": "TestTargetTableRegistry",
+      "sequence": 8,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db3",
+            "table": "t3"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "orders"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": "CDC:ErrTableRouteConflict",
+      "error": "[CDC:ErrTableRouteConflict]table route conflict: target `archive`.`orders` is mapped by both source `db2`.`t1_new` and source `db3`.`t3`",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 9,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db3",
+            "table": "t3"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "t2"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": "CDC:ErrTableRouteConflict",
+      "error": "[CDC:ErrTableRouteConflict]table route conflict: target `archive`.`t2` is mapped by both source `db1`.`t2` and source `db3`.`t3`",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [
+        {
+          "schema": "db2",
+          "table": "t1_new"
+        }
+      ],
+      "root": "TestTargetTableRegistry",
+      "sequence": 10,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db2",
+            "table": "t1_new"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "orders"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 11,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db4",
+            "table": "t4"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "invoices"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": false,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 12,
+      "source_count": 3,
+      "target_count": 3,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db4",
+            "table": "t4"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "invoices"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ],
+        [
+          "db4",
+          "t4",
+          "archive",
+          "invoices"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ]
+      ],
+      "code": null,
+      "error": "",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 13,
+      "source_count": 4,
+      "target_count": 4,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db5",
+            "table": "t5"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "invoices"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ],
+        [
+          "db4",
+          "t4",
+          "archive",
+          "invoices"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ],
+        [
+          "db4",
+          "t4",
+          "archive",
+          "invoices"
+        ]
+      ],
+      "code": "CDC:ErrTableRouteConflict",
+      "error": "[CDC:ErrTableRouteConflict]table route conflict: target `archive`.`invoices` is mapped by both source `db4`.`t4` and source `db5`.`t5`",
+      "kind": "transition",
+      "mutate": false,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 14,
+      "source_count": 4,
+      "target_count": 4,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "adds": [
+        {
+          "source": {
+            "schema": "db6",
+            "table": "t6"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "payments"
+          }
+        },
+        {
+          "source": {
+            "schema": "db7",
+            "table": "t7"
+          },
+          "target": {
+            "schema": "archive",
+            "table": "payments"
+          }
+        }
+      ],
+      "after": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ],
+        [
+          "db4",
+          "t4",
+          "archive",
+          "invoices"
+        ]
+      ],
+      "before": [
+        [
+          "db1",
+          "t1",
+          "db1",
+          "t1"
+        ],
+        [
+          "db1",
+          "t2",
+          "archive",
+          "t2"
+        ],
+        [
+          "db2",
+          "t1_new",
+          "archive",
+          "orders"
+        ],
+        [
+          "db4",
+          "t4",
+          "archive",
+          "invoices"
+        ]
+      ],
+      "code": "CDC:ErrTableRouteConflict",
+      "error": "[CDC:ErrTableRouteConflict]table route conflict: target `archive`.`payments` is mapped by both source `db6`.`t6` and source `db7`.`t7`",
+      "kind": "transition",
+      "mutate": true,
+      "registry": 1,
+      "removes": [],
+      "root": "TestTargetTableRegistry",
+      "sequence": 15,
+      "source_count": 4,
+      "target_count": 4,
+      "test": "TestTargetTableRegistry"
+    },
+    {
+      "binding_source": {
+        "schema": "source_db",
+        "table": "source_table"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": []
+      },
+      "sequence": 1,
+      "source": {
+        "schema": "source_db",
+        "table": "source_table"
+      },
+      "target": {
+        "schema": "source_db",
+        "table": "source_table"
+      },
+      "test": "TestRouterRoute"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 4,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterRoute",
+      "rules": [
+        {
+          "matcher": [
+            "db1.specific"
+          ],
+          "target-schema": "specific_db",
+          "target-table": "specific_table"
+        },
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "target-schema": "db1_archive",
+          "target-table": "{table}"
+        },
+        {
+          "matcher": [
+            "staging.*"
+          ],
+          "target-schema": "prod",
+          "target-table": "{schema}_{table}"
+        },
+        {
+          "matcher": [
+            "*.*"
+          ],
+          "target-schema": "fallback",
+          "target-table": "{table}"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 2,
+      "test": "TestRouterRoute"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": "specific"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.specific"
+            ],
+            "target-schema": "specific_db",
+            "target-table": "specific_table"
+          },
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "staging.*"
+            ],
+            "target-schema": "prod",
+            "target-table": "{schema}_{table}"
+          },
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "fallback",
+            "target-table": "{table}"
+          }
+        ]
+      },
+      "sequence": 3,
+      "source": {
+        "schema": "db1",
+        "table": "specific"
+      },
+      "target": {
+        "schema": "specific_db",
+        "table": "specific_table"
+      },
+      "test": "TestRouterRoute/specific_matcher_rewrites_both_names"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": "orders"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.specific"
+            ],
+            "target-schema": "specific_db",
+            "target-table": "specific_table"
+          },
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "staging.*"
+            ],
+            "target-schema": "prod",
+            "target-table": "{schema}_{table}"
+          },
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "fallback",
+            "target-table": "{table}"
+          }
+        ]
+      },
+      "sequence": 4,
+      "source": {
+        "schema": "db1",
+        "table": "orders"
+      },
+      "target": {
+        "schema": "db1_archive",
+        "table": "orders"
+      },
+      "test": "TestRouterRoute/schema_wildcard_rewrites_schema_only"
+    },
+    {
+      "binding_source": {
+        "schema": "staging",
+        "table": "events"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.specific"
+            ],
+            "target-schema": "specific_db",
+            "target-table": "specific_table"
+          },
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "staging.*"
+            ],
+            "target-schema": "prod",
+            "target-table": "{schema}_{table}"
+          },
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "fallback",
+            "target-table": "{table}"
+          }
+        ]
+      },
+      "sequence": 5,
+      "source": {
+        "schema": "staging",
+        "table": "events"
+      },
+      "target": {
+        "schema": "prod",
+        "table": "staging_events"
+      },
+      "test": "TestRouterRoute/placeholders_use_source_names"
+    },
+    {
+      "binding_source": {
+        "schema": "db2",
+        "table": "products"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.specific"
+            ],
+            "target-schema": "specific_db",
+            "target-table": "specific_table"
+          },
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "staging.*"
+            ],
+            "target-schema": "prod",
+            "target-table": "{schema}_{table}"
+          },
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "fallback",
+            "target-table": "{table}"
+          }
+        ]
+      },
+      "sequence": 6,
+      "source": {
+        "schema": "db2",
+        "table": "products"
+      },
+      "target": {
+        "schema": "fallback",
+        "table": "products"
+      },
+      "test": "TestRouterRoute/fallback_matcher_applies_when_no_prior_rule_matches"
+    },
+    {
+      "binding_source": {
+        "schema": "",
+        "table": ""
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.specific"
+            ],
+            "target-schema": "specific_db",
+            "target-table": "specific_table"
+          },
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "staging.*"
+            ],
+            "target-schema": "prod",
+            "target-table": "{schema}_{table}"
+          },
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "fallback",
+            "target-table": "{table}"
+          }
+        ]
+      },
+      "sequence": 7,
+      "source": {
+        "schema": "",
+        "table": ""
+      },
+      "target": {
+        "schema": "",
+        "table": ""
+      },
+      "test": "TestRouterRoute/empty_schema_and_table_do_not_match_any_rule"
+    },
+    {
+      "binding_source": {
+        "schema": "",
+        "table": "products"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.specific"
+            ],
+            "target-schema": "specific_db",
+            "target-table": "specific_table"
+          },
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "staging.*"
+            ],
+            "target-schema": "prod",
+            "target-table": "{schema}_{table}"
+          },
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "fallback",
+            "target-table": "{table}"
+          }
+        ]
+      },
+      "sequence": 8,
+      "source": {
+        "schema": "",
+        "table": "products"
+      },
+      "target": {
+        "schema": "",
+        "table": "products"
+      },
+      "test": "TestRouterRoute/empty_schema_with_table_does_not_match_any_rule"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 1,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterRoute",
+      "rules": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "target-schema": "db1_archive",
+          "target-table": "should_not_apply"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 9,
+      "test": "TestRouterRoute/schema_only_routing_does_not_produce_target_table"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": ""
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "should_not_apply"
+          }
+        ]
+      },
+      "sequence": 10,
+      "source": {
+        "schema": "db1",
+        "table": ""
+      },
+      "target": {
+        "schema": "db1_archive",
+        "table": ""
+      },
+      "test": "TestRouterRoute/schema_only_routing_does_not_produce_target_table"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 2,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterRoute",
+      "rules": [
+        {
+          "matcher": [
+            "db1.orders"
+          ],
+          "target-schema": "db1_archive",
+          "target-table": "orders_archive"
+        },
+        {
+          "matcher": [
+            "db1.users"
+          ],
+          "target-schema": "db1_archive",
+          "target-table": "users_archive"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 11,
+      "test": "TestRouterRoute/schema_only_routing_allows_table_rules_with_same_target_schema"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": ""
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.orders"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "orders_archive"
+          },
+          {
+            "matcher": [
+              "db1.users"
+            ],
+            "target-schema": "db1_archive",
+            "target-table": "users_archive"
+          }
+        ]
+      },
+      "sequence": 12,
+      "source": {
+        "schema": "db1",
+        "table": ""
+      },
+      "target": {
+        "schema": "db1_archive",
+        "table": ""
+      },
+      "test": "TestRouterRoute/schema_only_routing_allows_table_rules_with_same_target_schema"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 2,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterRoute",
+      "rules": [
+        {
+          "matcher": [
+            "db1.orders"
+          ],
+          "target-schema": "orders_db",
+          "target-table": "orders"
+        },
+        {
+          "matcher": [
+            "db1.users"
+          ],
+          "target-schema": "users_db",
+          "target-table": "users"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 13,
+      "test": "TestRouterRoute/schema_only_routing_rejects_table_rules_with_different_target_schemas"
+    },
+    {
+      "binding_source": {
+        "schema": "",
+        "table": ""
+      },
+      "code": "CDC:ErrTableRoutingFailed",
+      "error": "[CDC:ErrTableRoutingFailed]ambiguous schema routing for schema db1: target schema users_db conflicts with orders_db",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.orders"
+            ],
+            "target-schema": "orders_db",
+            "target-table": "orders"
+          },
+          {
+            "matcher": [
+              "db1.users"
+            ],
+            "target-schema": "users_db",
+            "target-table": "users"
+          }
+        ]
+      },
+      "sequence": 14,
+      "source": {
+        "schema": "db1",
+        "table": ""
+      },
+      "target": {
+        "schema": "",
+        "table": ""
+      },
+      "test": "TestRouterRoute/schema_only_routing_rejects_table_rules_with_different_target_schemas"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 1,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterRoute",
+      "rules": [
+        {
+          "matcher": [
+            "*.*"
+          ],
+          "target-schema": "fallback",
+          "target-table": "should_not_apply"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 15,
+      "test": "TestRouterRoute/empty_schema_and_table_do_not_trigger_routing"
+    },
+    {
+      "binding_source": {
+        "schema": "",
+        "table": ""
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterRoute",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "fallback",
+            "target-table": "should_not_apply"
+          }
+        ]
+      },
+      "sequence": 16,
+      "source": {
+        "schema": "",
+        "table": ""
+      },
+      "target": {
+        "schema": "",
+        "table": ""
+      },
+      "test": "TestRouterRoute/empty_schema_and_table_do_not_trigger_routing"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 3,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterFirstMatchWins",
+      "rules": [
+        {
+          "matcher": [
+            "*.*"
+          ],
+          "target-schema": "catch_all",
+          "target-table": "{table}"
+        },
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "target-schema": "db1_only",
+          "target-table": "{table}"
+        },
+        {
+          "matcher": [
+            "db1.users"
+          ],
+          "target-schema": "users_only",
+          "target-table": "users_bak"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 1,
+      "test": "TestRouterFirstMatchWins"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": "users"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterFirstMatchWins",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "*.*"
+            ],
+            "target-schema": "catch_all",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "db1_only",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "db1.users"
+            ],
+            "target-schema": "users_only",
+            "target-table": "users_bak"
+          }
+        ]
+      },
+      "sequence": 2,
+      "source": {
+        "schema": "db1",
+        "table": "users"
+      },
+      "target": {
+        "schema": "catch_all",
+        "table": "users"
+      },
+      "test": "TestRouterFirstMatchWins"
+    },
+    {
+      "expression": "",
+      "fallback": "mydb",
+      "kind": "substitute",
+      "result": "mydb",
+      "root": "TestSubstituteExpression",
+      "schema": "mydb",
+      "sequence": 1,
+      "table": "mytable",
+      "test": "TestSubstituteExpression/empty_expression_falls_back_to_default"
+    },
+    {
+      "expression": "{schema}",
+      "fallback": "unused",
+      "kind": "substitute",
+      "result": "mydb",
+      "root": "TestSubstituteExpression",
+      "schema": "mydb",
+      "sequence": 2,
+      "table": "mytable",
+      "test": "TestSubstituteExpression/schema_placeholder"
+    },
+    {
+      "expression": "{table}_bak",
+      "fallback": "unused",
+      "kind": "substitute",
+      "result": "mytable_bak",
+      "root": "TestSubstituteExpression",
+      "schema": "mydb",
+      "sequence": 3,
+      "table": "mytable",
+      "test": "TestSubstituteExpression/table_placeholder"
+    },
+    {
+      "expression": "db_{schema}_{table}_v2",
+      "fallback": "unused",
+      "kind": "substitute",
+      "result": "db_prod_users_v2",
+      "root": "TestSubstituteExpression",
+      "schema": "prod",
+      "sequence": 4,
+      "table": "users",
+      "test": "TestSubstituteExpression/literal_with_both_placeholders"
+    },
+    {
+      "case_sensitive": false,
+      "code": "CDC:ErrTableRouteConflict",
+      "error": "[CDC:ErrTableRouteConflict]table route conflict: target `archive`.`orders` is mapped by both source `db1`.`orders` and source `db2`.`orders`",
+      "groups": [
+        [
+          {
+            "schema": "db1",
+            "table": "orders"
+          }
+        ],
+        [
+          {
+            "schema": "db2",
+            "table": "orders"
+          }
+        ]
+      ],
+      "kind": "static",
+      "root": "TestValidateNoStaticRouteConflict",
+      "rules": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "target-schema": "archive",
+          "target-table": "{table}"
+        },
+        {
+          "matcher": [
+            "db2.*"
+          ],
+          "target-schema": "archive",
+          "target-table": "{table}"
+        }
+      ],
+      "sequence": 1,
+      "test": "TestValidateNoStaticRouteConflict"
+    },
+    {
+      "case_sensitive": false,
+      "code": null,
+      "error": "",
+      "groups": [
+        [
+          {
+            "schema": "db1",
+            "table": "orders"
+          },
+          {
+            "schema": "db2",
+            "table": "customers"
+          }
+        ]
+      ],
+      "kind": "static",
+      "root": "TestValidateNoStaticRouteConflict",
+      "rules": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "target-schema": "archive",
+          "target-table": "{table}"
+        },
+        {
+          "matcher": [
+            "db2.*"
+          ],
+          "target-schema": "archive",
+          "target-table": "{table}"
+        }
+      ],
+      "sequence": 2,
+      "test": "TestValidateNoStaticRouteConflict"
+    },
+    {
+      "case_sensitive": false,
+      "code": "CDC:ErrTableRouteConflict",
+      "error": "[CDC:ErrTableRouteConflict]table route conflict: target `db1`.`orders` is mapped by both source `db1`.`orders` and source `db2`.`orders`",
+      "groups": [
+        [
+          {
+            "schema": "db1",
+            "table": "orders"
+          },
+          {
+            "schema": "db2",
+            "table": "orders"
+          }
+        ]
+      ],
+      "kind": "static",
+      "root": "TestValidateNoStaticRouteConflict",
+      "rules": [
+        {
+          "matcher": [
+            "db2.*"
+          ],
+          "target-schema": "db1",
+          "target-table": "{table}"
+        }
+      ],
+      "sequence": 3,
+      "test": "TestValidateNoStaticRouteConflict"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 1,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterCaseSensitivity",
+      "rules": [
+        {
+          "matcher": [
+            "MyDB.MyTable"
+          ],
+          "target-schema": "target_db",
+          "target-table": "target_table"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 1,
+      "test": "TestRouterCaseSensitivity/case_sensitive_router_requires_exact_match"
+    },
+    {
+      "binding_source": {
+        "schema": "MyDB",
+        "table": "MyTable"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterCaseSensitivity",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "MyDB.MyTable"
+            ],
+            "target-schema": "target_db",
+            "target-table": "target_table"
+          }
+        ]
+      },
+      "sequence": 2,
+      "source": {
+        "schema": "MyDB",
+        "table": "MyTable"
+      },
+      "target": {
+        "schema": "target_db",
+        "table": "target_table"
+      },
+      "test": "TestRouterCaseSensitivity/case_sensitive_router_requires_exact_match"
+    },
+    {
+      "binding_source": {
+        "schema": "mydb",
+        "table": "mytable"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterCaseSensitivity",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "MyDB.MyTable"
+            ],
+            "target-schema": "target_db",
+            "target-table": "target_table"
+          }
+        ]
+      },
+      "sequence": 3,
+      "source": {
+        "schema": "mydb",
+        "table": "mytable"
+      },
+      "target": {
+        "schema": "mydb",
+        "table": "mytable"
+      },
+      "test": "TestRouterCaseSensitivity/case_sensitive_router_requires_exact_match"
+    },
+    {
+      "case_sensitive": false,
+      "code": null,
+      "compiled_rules": 1,
+      "error": "",
+      "kind": "compile",
+      "root": "TestRouterCaseSensitivity",
+      "rules": [
+        {
+          "matcher": [
+            "MyDB.*"
+          ],
+          "target-schema": "backup_{schema}",
+          "target-table": "{table}"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 4,
+      "test": "TestRouterCaseSensitivity/case_insensitive_router_preserves_source_case_in_placeholders"
+    },
+    {
+      "binding_source": {
+        "schema": "mydb",
+        "table": "MyTable"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestRouterCaseSensitivity",
+      "routed": true,
+      "router": {
+        "case_sensitive": false,
+        "rules": [
+          {
+            "matcher": [
+              "MyDB.*"
+            ],
+            "target-schema": "backup_{schema}",
+            "target-table": "{table}"
+          }
+        ]
+      },
+      "sequence": 5,
+      "source": {
+        "schema": "mydb",
+        "table": "MyTable"
+      },
+      "target": {
+        "schema": "backup_mydb",
+        "table": "MyTable"
+      },
+      "test": "TestRouterCaseSensitivity/case_insensitive_router_preserves_source_case_in_placeholders"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 0,
+      "error": "",
+      "kind": "compile",
+      "root": "TestNewRouter",
+      "rules": [],
+      "rules_nil": true,
+      "sequence": 1,
+      "test": "TestNewRouter/nil_or_empty_rules_return_zero_value_router"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": "t1"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestNewRouter",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": []
+      },
+      "sequence": 2,
+      "source": {
+        "schema": "db1",
+        "table": "t1"
+      },
+      "target": {
+        "schema": "db1",
+        "table": "t1"
+      },
+      "test": "TestNewRouter/nil_or_empty_rules_return_zero_value_router"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 0,
+      "error": "",
+      "kind": "compile",
+      "root": "TestNewRouter",
+      "rules": [],
+      "rules_nil": false,
+      "sequence": 3,
+      "test": "TestNewRouter/nil_or_empty_rules_return_zero_value_router"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": "t1"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestNewRouter",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": []
+      },
+      "sequence": 4,
+      "source": {
+        "schema": "db1",
+        "table": "t1"
+      },
+      "target": {
+        "schema": "db1",
+        "table": "t1"
+      },
+      "test": "TestNewRouter/nil_or_empty_rules_return_zero_value_router"
+    },
+    {
+      "case_sensitive": true,
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "compiled_rules": 0,
+      "error": "[CDC:ErrInvalidTableRoutingRule]invalid table routing rule: at <cmdline>:1: syntax error: failed to parse character class",
+      "kind": "compile",
+      "root": "TestNewRouter",
+      "rules": [
+        {
+          "matcher": [
+            "[invalid"
+          ],
+          "target-schema": "target",
+          "target-table": "{table}"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 5,
+      "test": "TestNewRouter/invalid_matcher_returns_error"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 2,
+      "error": "",
+      "kind": "compile",
+      "root": "TestNewRouter",
+      "rules": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "target-schema": "",
+          "target-table": ""
+        },
+        {
+          "matcher": [
+            "db2.*"
+          ],
+          "target-schema": "archive",
+          "target-table": "{table}"
+        },
+        {
+          "matcher": [
+            "db3.users"
+          ],
+          "target-schema": "{schema}",
+          "target-table": "users_bak"
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 6,
+      "test": "TestNewRouter/builds_router_from_rules_with_target_fields_and_ignores_pure_dispatch_rules"
+    },
+    {
+      "binding_source": {
+        "schema": "db1",
+        "table": "orders"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestNewRouter",
+      "routed": false,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "",
+            "target-table": ""
+          },
+          {
+            "matcher": [
+              "db2.*"
+            ],
+            "target-schema": "archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "db3.users"
+            ],
+            "target-schema": "{schema}",
+            "target-table": "users_bak"
+          }
+        ]
+      },
+      "sequence": 7,
+      "source": {
+        "schema": "db1",
+        "table": "orders"
+      },
+      "target": {
+        "schema": "db1",
+        "table": "orders"
+      },
+      "test": "TestNewRouter/builds_router_from_rules_with_target_fields_and_ignores_pure_dispatch_rules"
+    },
+    {
+      "binding_source": {
+        "schema": "db2",
+        "table": "orders"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestNewRouter",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "",
+            "target-table": ""
+          },
+          {
+            "matcher": [
+              "db2.*"
+            ],
+            "target-schema": "archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "db3.users"
+            ],
+            "target-schema": "{schema}",
+            "target-table": "users_bak"
+          }
+        ]
+      },
+      "sequence": 8,
+      "source": {
+        "schema": "db2",
+        "table": "orders"
+      },
+      "target": {
+        "schema": "archive",
+        "table": "orders"
+      },
+      "test": "TestNewRouter/builds_router_from_rules_with_target_fields_and_ignores_pure_dispatch_rules"
+    },
+    {
+      "binding_source": {
+        "schema": "db3",
+        "table": "users"
+      },
+      "code": null,
+      "error": "",
+      "kind": "route",
+      "root": "TestNewRouter",
+      "routed": true,
+      "router": {
+        "case_sensitive": true,
+        "rules": [
+          {
+            "matcher": [
+              "db1.*"
+            ],
+            "target-schema": "",
+            "target-table": ""
+          },
+          {
+            "matcher": [
+              "db2.*"
+            ],
+            "target-schema": "archive",
+            "target-table": "{table}"
+          },
+          {
+            "matcher": [
+              "db3.users"
+            ],
+            "target-schema": "{schema}",
+            "target-table": "users_bak"
+          }
+        ]
+      },
+      "sequence": 9,
+      "source": {
+        "schema": "db3",
+        "table": "users"
+      },
+      "target": {
+        "schema": "db3",
+        "table": "users_bak"
+      },
+      "test": "TestNewRouter/builds_router_from_rules_with_target_fields_and_ignores_pure_dispatch_rules"
+    },
+    {
+      "case_sensitive": true,
+      "code": null,
+      "compiled_rules": 0,
+      "error": "",
+      "kind": "compile",
+      "root": "TestNewRouter",
+      "rules": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "target-schema": "",
+          "target-table": ""
+        }
+      ],
+      "rules_nil": false,
+      "sequence": 10,
+      "test": "TestNewRouter/rules_without_routing_targets_are_skipped"
+    }
+  ]
+}

@@ -1,0 +1,694 @@
+{
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "original_go_roots": [
+    "TestTiKVEncryptionHTTPClientGetKeyspaceEncryptionMeta",
+    "TestTiKVEncryptionHTTPClientGetKeyspaceEncryptionMetaFromProtobuf",
+    "TestTiKVEncryptionHTTPClientNotFoundReturnsErrEncryptionMetaNotFound",
+    "TestTiKVEncryptionHTTPClientRejectsVersionZeroMeta",
+    "TestTiKVEncryptionHTTPClientRejectsMetaMissingCurrentDataKey"
+  ],
+  "original_test_inputs_unmodified": true,
+  "observations": {
+    "decode": [
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "valid",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "protobuf payload does not contain encryption meta fields",
+        "master_hex": {},
+        "meta": null,
+        "name": "empty",
+        "payload_hex": "",
+        "phase": "decode"
+      },
+      {
+        "code": "",
+        "error": "protobuf payload does not contain encryption meta fields",
+        "master_hex": {},
+        "meta": null,
+        "name": "unknown_field",
+        "payload_hex": "7801",
+        "phase": "decode"
+      },
+      {
+        "code": "CDC:ErrEncryptionMetaNotFound",
+        "error": "[CDC:ErrEncryptionMetaNotFound]encryption meta not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "only_keyspace",
+        "payload_hex": "0801",
+        "phase": "convert"
+      },
+      {
+        "code": "CDC:ErrEncryptionMetaNotFound",
+        "error": "[CDC:ErrEncryptionMetaNotFound]encryption meta not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "empty_current",
+        "payload_hex": "1200",
+        "phase": "convert"
+      },
+      {
+        "code": "CDC:ErrEncryptionMetaNotFound",
+        "error": "[CDC:ErrEncryptionMetaNotFound]encryption meta not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "empty_master",
+        "payload_hex": "1a00",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "unexpected EOF",
+        "master_hex": {},
+        "meta": null,
+        "name": "invalid_tag",
+        "payload_hex": "ff",
+        "phase": "decode"
+      },
+      {
+        "code": "",
+        "error": "unexpected EOF",
+        "master_hex": {},
+        "meta": null,
+        "name": "truncated_message",
+        "payload_hex": "120501",
+        "phase": "decode"
+      },
+      {
+        "code": "",
+        "error": "protobuf payload does not contain encryption meta fields",
+        "master_hex": {},
+        "meta": null,
+        "name": "wrong_wire_type",
+        "payload_hex": "0a00",
+        "phase": "decode"
+      },
+      {
+        "code": "CDC:ErrEncryptionMetaNotFound",
+        "error": "[CDC:ErrEncryptionMetaNotFound]encryption meta not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "missing_current",
+        "payload_hex": "08011a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "CDC:ErrEncryptionFailed",
+        "error": "[CDC:ErrEncryptionFailed]encryption failed: version must be non-zero",
+        "master_hex": {},
+        "meta": null,
+        "name": "zero_version",
+        "payload_hex": "08011208080110808404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "CDC:ErrEncryptionMetaNotFound",
+        "error": "[CDC:ErrEncryptionMetaNotFound]encryption meta not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "zero_current_id",
+        "payload_hex": "080112040801187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "CDC:ErrDataKeyNotFound",
+        "error": "[CDC:ErrDataKeyNotFound]data key not found: current data key not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "missing_current_key",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff2a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "",
+          "cmek_id": "",
+          "endpoint": "",
+          "region": "",
+          "vendor": ""
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {},
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "missing_master",
+        "payload_hex": "08011208080110838404187b220c0883840412060a04090807002a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "CDC:ErrDataKeyNotFound",
+        "error": "[CDC:ErrDataKeyNotFound]data key not found: current data key not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "nil_map_value",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff2204088384042a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 99,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "mismatching_keyspace",
+        "payload_hex": "08631208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 18446744073709551615,
+            "data_key_id": 66051,
+            "created_at": 18446744073709551615
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "uint64_boundaries",
+        "payload_hex": "0801121a08ffffffffffffffffff011083840418ffffffffffffffffff011a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c",
+        "phase": "convert"
+      },
+      {
+        "code": "CDC:ErrDataKeyNotFound",
+        "error": "[CDC:ErrDataKeyNotFound]data key not found: current data key not found",
+        "master_hex": {},
+        "meta": null,
+        "name": "duplicate_map_nil_last",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c220408838404",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "BAMC"
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "duplicate_map_value_last",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c220408838404220b0883840412050a03040302",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "proto: field \".vendor\" contains invalid UTF-8",
+        "master_hex": {},
+        "meta": null,
+        "name": "opaque_master_strings",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c1a090a0361ff622202ff00",
+        "phase": "decode"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "wrong_wire_after_valid",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c0a00",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "unknown_group",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c7b08017c",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 9,
+            "data_key_id": 66051,
+            "created_at": 7
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "merge_current",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c120408091807",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "Ag=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "duplicate_value_in_entry",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187c220e0883840412030a010112030a0102",
+        "phase": "convert"
+      },
+      {
+        "code": "",
+        "error": "",
+        "master_hex": {
+          "ciphertext": "000102ff",
+          "cmek_id": "636d656b2d31",
+          "endpoint": "68747470733a2f2f6b6d732e6578616d706c65",
+          "region": "75732d776573742d31",
+          "vendor": "6177732d6b6d73"
+        },
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "unknown_fixed_fields",
+        "payload_hex": "08011208080110838404187b1a370a076177732d6b6d731206636d656b2d311a0975732d776573742d31221368747470733a2f2f6b6d732e6578616d706c652a04000102ff220c0883840412060a04090807002a08080210838404187cb9010102030405060708c501090a0b0c",
+        "phase": "convert"
+      }
+    ],
+    "routing": [
+      {
+        "code": "",
+        "error": "",
+        "exclude_tombstone": true,
+        "meta": {
+          "keyspace_id": 1,
+          "current": {
+            "file_id": 1,
+            "data_key_id": 66051,
+            "created_at": 123
+          },
+          "master_key": {
+            "vendor": "aws-kms",
+            "cmek_id": "cmek-1",
+            "region": "us-west-1",
+            "endpoint": "https://kms.example",
+            "ciphertext": "AAEC/w=="
+          },
+          "data_keys": {
+            "66051": {
+              "ciphertext": "CQgHAA=="
+            }
+          },
+          "history": [
+            {
+              "file_id": 2,
+              "data_key_id": 66051,
+              "created_at": 124
+            }
+          ]
+        },
+        "name": "skip_engines_and_retry",
+        "requests": [
+          "first:GET:/encryption/get-meta?keyspace_id=1",
+          "missing:GET:/encryption/get-meta?keyspace_id=1",
+          "ok:GET:/encryption/get-meta?keyspace_id=1"
+        ]
+      },
+      {
+        "code": "CDC:ErrEncryptionMetaNotFound",
+        "error": "[CDC:ErrEncryptionMetaNotFound]encryption meta not found",
+        "exclude_tombstone": true,
+        "meta": null,
+        "name": "last_not_found",
+        "requests": [
+          "first:GET:/encryption/get-meta?keyspace_id=1",
+          "missing:GET:/encryption/get-meta?keyspace_id=1"
+        ]
+      },
+      {
+        "code": "",
+        "error": "[500] first failed",
+        "exclude_tombstone": true,
+        "meta": null,
+        "name": "last_server_error",
+        "requests": [
+          "missing:GET:/encryption/get-meta?keyspace_id=1",
+          "first:GET:/encryption/get-meta?keyspace_id=1"
+        ]
+      },
+      {
+        "code": "CDC:ErrEncryptionMetaNotFound",
+        "error": "[CDC:ErrEncryptionMetaNotFound]encryption meta not found",
+        "exclude_tombstone": true,
+        "meta": null,
+        "name": "no_stores",
+        "requests": []
+      },
+      {
+        "code": "",
+        "error": "PD list unavailable",
+        "exclude_tombstone": true,
+        "meta": null,
+        "name": "pd_error",
+        "requests": []
+      }
+    ],
+    "urls": [
+      {
+        "address": "127.0.0.1:20180",
+        "scheme": "http",
+        "url": "http://127.0.0.1:20180/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "localhost:20180/",
+        "scheme": "http",
+        "url": "http://localhost:20180//encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "http://localhost:20180///",
+        "scheme": "http",
+        "url": "http://localhost:20180/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "https://localhost:20180/prefix/",
+        "scheme": "http",
+        "url": "https://localhost:20180/prefix/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "HTTP://localhost:20180/",
+        "scheme": "http",
+        "url": "HTTP://localhost:20180/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "localhost:20180/prefix",
+        "scheme": "http",
+        "url": "http://localhost:20180/prefix/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "127.0.0.1:20180",
+        "scheme": "https",
+        "url": "https://127.0.0.1:20180/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "localhost:20180/",
+        "scheme": "https",
+        "url": "https://localhost:20180//encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "http://localhost:20180///",
+        "scheme": "https",
+        "url": "http://localhost:20180/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "https://localhost:20180/prefix/",
+        "scheme": "https",
+        "url": "https://localhost:20180/prefix/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "HTTP://localhost:20180/",
+        "scheme": "https",
+        "url": "HTTP://localhost:20180/encryption/get-meta?keyspace_id=4294967295"
+      },
+      {
+        "address": "localhost:20180/prefix",
+        "scheme": "https",
+        "url": "https://localhost:20180/prefix/encryption/get-meta?keyspace_id=4294967295"
+      }
+    ]
+  }
+}

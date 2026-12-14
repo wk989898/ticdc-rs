@@ -1,0 +1,487 @@
+[
+  {
+    "uri": "file:///tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "file://ignored-host/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "file://user:pass@ignored:1234/tmp/redo?ignored=%zz#fragment",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "file:///tmp/a+b/%25/%E4%B8%AD/%FF",
+    "value": {
+      "raw_path_hex": "2f746d702f612b622f252fe4b8ad2fff",
+      "root_hex": "2f746d702f612b622f252fe4b8ad2fff"
+    }
+  },
+  {
+    "uri": "file:///tmp/a%2Fb",
+    "value": {
+      "raw_path_hex": "2f746d702f612f62",
+      "root_hex": "2f746d702f612f62"
+    }
+  },
+  {
+    "uri": "file:///tmp/a/./b/../c/",
+    "value": {
+      "raw_path_hex": "2f746d702f612f2e2f622f2e2e2f632f",
+      "root_hex": "2f746d702f612f63"
+    }
+  },
+  {
+    "uri": "file:///../../tmp//a///b",
+    "value": {
+      "raw_path_hex": "2f2e2e2f2e2e2f746d702f2f612f2f2f62",
+      "root_hex": "2f746d702f612f62"
+    }
+  },
+  {
+    "uri": "file:///tmp/a\\b",
+    "value": {
+      "raw_path_hex": "2f746d702f615c62",
+      "root_hex": "2f746d702f615c62"
+    }
+  },
+  {
+    "uri": "file:/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "file:///tmp/space here/中文",
+    "value": {
+      "raw_path_hex": "2f746d702f737061636520686572652fe4b8ade69687",
+      "root_hex": "2f746d702f737061636520686572652fe4b8ade69687"
+    }
+  },
+  {
+    "uri": "file://[::1]:1234/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "file:///tmp/a?x=1;x=2#ignored",
+    "value": {
+      "raw_path_hex": "2f746d702f61",
+      "root_hex": "2f746d702f61"
+    }
+  },
+  {
+    "uri": "file:////double/slash",
+    "value": {
+      "raw_path_hex": "2f2f646f75626c652f736c617368",
+      "root_hex": "2f646f75626c652f736c617368"
+    }
+  },
+  {
+    "uri": "file:///tmp/%2e%2e/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f2e2e2f7265646f",
+      "root_hex": "2f7265646f"
+    }
+  },
+  {
+    "uri": "file:///",
+    "value": {
+      "raw_path_hex": "2f",
+      "root_hex": "2f"
+    }
+  },
+  {
+    "uri": "file:///tmp/%C0%AF/%FE",
+    "value": {
+      "raw_path_hex": "2f746d702fc0af2ffe",
+      "root_hex": "2f746d702fc0af2ffe"
+    }
+  },
+  {
+    "error": "not a local redo URI",
+    "uri": "file"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "file:opaque"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "file:"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "file://host"
+  },
+  {
+    "error": "parse \"file:/tmp/%xx\": invalid URL escape \"%xx\"",
+    "uri": "file:/tmp/%xx"
+  },
+  {
+    "error": "parse \"file:/tmp/a#%xx\": invalid URL escape \"%xx\"",
+    "uri": "file:/tmp/a#%xx"
+  },
+  {
+    "error": "parse \"file://user%zz@host/tmp/a\": invalid URL escape \"%zz\"",
+    "uri": "file://user%zz@host/tmp/a"
+  },
+  {
+    "error": "parse \"file://host:bad/tmp/a\": invalid port \":bad\" after host",
+    "uri": "file://host:bad/tmp/a"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "file:///tmp/%00"
+  },
+  {
+    "error": "parse \"file://[invalid]/tmp/a\": invalid host: ParseAddr(\"invalid\"): unable to parse IP",
+    "uri": "file://[invalid]/tmp/a"
+  },
+  {
+    "uri": "local:///tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "local://ignored-host/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "local://user:pass@ignored:1234/tmp/redo?ignored=%zz#fragment",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "local:///tmp/a+b/%25/%E4%B8%AD/%FF",
+    "value": {
+      "raw_path_hex": "2f746d702f612b622f252fe4b8ad2fff",
+      "root_hex": "2f746d702f612b622f252fe4b8ad2fff"
+    }
+  },
+  {
+    "uri": "local:///tmp/a%2Fb",
+    "value": {
+      "raw_path_hex": "2f746d702f612f62",
+      "root_hex": "2f746d702f612f62"
+    }
+  },
+  {
+    "uri": "local:///tmp/a/./b/../c/",
+    "value": {
+      "raw_path_hex": "2f746d702f612f2e2f622f2e2e2f632f",
+      "root_hex": "2f746d702f612f63"
+    }
+  },
+  {
+    "uri": "local:///../../tmp//a///b",
+    "value": {
+      "raw_path_hex": "2f2e2e2f2e2e2f746d702f2f612f2f2f62",
+      "root_hex": "2f746d702f612f62"
+    }
+  },
+  {
+    "uri": "local:///tmp/a\\b",
+    "value": {
+      "raw_path_hex": "2f746d702f615c62",
+      "root_hex": "2f746d702f615c62"
+    }
+  },
+  {
+    "uri": "local:/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "local:///tmp/space here/中文",
+    "value": {
+      "raw_path_hex": "2f746d702f737061636520686572652fe4b8ade69687",
+      "root_hex": "2f746d702f737061636520686572652fe4b8ade69687"
+    }
+  },
+  {
+    "uri": "local://[::1]:1234/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "local:///tmp/a?x=1;x=2#ignored",
+    "value": {
+      "raw_path_hex": "2f746d702f61",
+      "root_hex": "2f746d702f61"
+    }
+  },
+  {
+    "uri": "local:////double/slash",
+    "value": {
+      "raw_path_hex": "2f2f646f75626c652f736c617368",
+      "root_hex": "2f646f75626c652f736c617368"
+    }
+  },
+  {
+    "uri": "local:///tmp/%2e%2e/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f2e2e2f7265646f",
+      "root_hex": "2f7265646f"
+    }
+  },
+  {
+    "uri": "local:///",
+    "value": {
+      "raw_path_hex": "2f",
+      "root_hex": "2f"
+    }
+  },
+  {
+    "uri": "local:///tmp/%C0%AF/%FE",
+    "value": {
+      "raw_path_hex": "2f746d702fc0af2ffe",
+      "root_hex": "2f746d702fc0af2ffe"
+    }
+  },
+  {
+    "error": "not a local redo URI",
+    "uri": "local"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "local:opaque"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "local:"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "local://host"
+  },
+  {
+    "error": "parse \"local:/tmp/%xx\": invalid URL escape \"%xx\"",
+    "uri": "local:/tmp/%xx"
+  },
+  {
+    "error": "parse \"local:/tmp/a#%xx\": invalid URL escape \"%xx\"",
+    "uri": "local:/tmp/a#%xx"
+  },
+  {
+    "error": "parse \"local://user%zz@host/tmp/a\": invalid URL escape \"%zz\"",
+    "uri": "local://user%zz@host/tmp/a"
+  },
+  {
+    "error": "parse \"local://host:bad/tmp/a\": invalid port \":bad\" after host",
+    "uri": "local://host:bad/tmp/a"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "local:///tmp/%00"
+  },
+  {
+    "error": "parse \"local://[invalid]/tmp/a\": invalid host: ParseAddr(\"invalid\"): unable to parse IP",
+    "uri": "local://[invalid]/tmp/a"
+  },
+  {
+    "uri": "nfs:///tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "nfs://ignored-host/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "nfs://user:pass@ignored:1234/tmp/redo?ignored=%zz#fragment",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/a+b/%25/%E4%B8%AD/%FF",
+    "value": {
+      "raw_path_hex": "2f746d702f612b622f252fe4b8ad2fff",
+      "root_hex": "2f746d702f612b622f252fe4b8ad2fff"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/a%2Fb",
+    "value": {
+      "raw_path_hex": "2f746d702f612f62",
+      "root_hex": "2f746d702f612f62"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/a/./b/../c/",
+    "value": {
+      "raw_path_hex": "2f746d702f612f2e2f622f2e2e2f632f",
+      "root_hex": "2f746d702f612f63"
+    }
+  },
+  {
+    "uri": "nfs:///../../tmp//a///b",
+    "value": {
+      "raw_path_hex": "2f2e2e2f2e2e2f746d702f2f612f2f2f62",
+      "root_hex": "2f746d702f612f62"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/a\\b",
+    "value": {
+      "raw_path_hex": "2f746d702f615c62",
+      "root_hex": "2f746d702f615c62"
+    }
+  },
+  {
+    "uri": "nfs:/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/space here/中文",
+    "value": {
+      "raw_path_hex": "2f746d702f737061636520686572652fe4b8ade69687",
+      "root_hex": "2f746d702f737061636520686572652fe4b8ade69687"
+    }
+  },
+  {
+    "uri": "nfs://[::1]:1234/tmp/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f7265646f",
+      "root_hex": "2f746d702f7265646f"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/a?x=1;x=2#ignored",
+    "value": {
+      "raw_path_hex": "2f746d702f61",
+      "root_hex": "2f746d702f61"
+    }
+  },
+  {
+    "uri": "nfs:////double/slash",
+    "value": {
+      "raw_path_hex": "2f2f646f75626c652f736c617368",
+      "root_hex": "2f646f75626c652f736c617368"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/%2e%2e/redo",
+    "value": {
+      "raw_path_hex": "2f746d702f2e2e2f7265646f",
+      "root_hex": "2f7265646f"
+    }
+  },
+  {
+    "uri": "nfs:///",
+    "value": {
+      "raw_path_hex": "2f",
+      "root_hex": "2f"
+    }
+  },
+  {
+    "uri": "nfs:///tmp/%C0%AF/%FE",
+    "value": {
+      "raw_path_hex": "2f746d702fc0af2ffe",
+      "root_hex": "2f746d702fc0af2ffe"
+    }
+  },
+  {
+    "error": "not a local redo URI",
+    "uri": "nfs"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "nfs:opaque"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "nfs:"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "nfs://host"
+  },
+  {
+    "error": "parse \"nfs:/tmp/%xx\": invalid URL escape \"%xx\"",
+    "uri": "nfs:/tmp/%xx"
+  },
+  {
+    "error": "parse \"nfs:/tmp/a#%xx\": invalid URL escape \"%xx\"",
+    "uri": "nfs:/tmp/a#%xx"
+  },
+  {
+    "error": "parse \"nfs://user%zz@host/tmp/a\": invalid URL escape \"%zz\"",
+    "uri": "nfs://user%zz@host/tmp/a"
+  },
+  {
+    "error": "parse \"nfs://host:bad/tmp/a\": invalid port \":bad\" after host",
+    "uri": "nfs://host:bad/tmp/a"
+  },
+  {
+    "error": "empty or NUL local path cannot initialize local storage",
+    "uri": "nfs:///tmp/%00"
+  },
+  {
+    "error": "parse \"nfs://[invalid]/tmp/a\": invalid host: ParseAddr(\"invalid\"): unable to parse IP",
+    "uri": "nfs://[invalid]/tmp/a"
+  },
+  {
+    "uri": "FILE:///tmp/a",
+    "value": {
+      "raw_path_hex": "2f746d702f61",
+      "root_hex": "2f746d702f61"
+    }
+  },
+  {
+    "uri": "NFS:///tmp/a",
+    "value": {
+      "raw_path_hex": "2f746d702f61",
+      "root_hex": "2f746d702f61"
+    }
+  },
+  {
+    "uri": "LOCAL:///tmp/a",
+    "value": {
+      "raw_path_hex": "2f746d702f61",
+      "root_hex": "2f746d702f61"
+    }
+  },
+  {
+    "error": "not a local redo URI",
+    "uri": "s3://bucket/a"
+  },
+  {
+    "error": "not a local redo URI",
+    "uri": "relative/path"
+  }
+]

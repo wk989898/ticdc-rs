@@ -1,0 +1,429 @@
+{
+  "cases": [
+    {
+      "name": "adjacent_groups_after_five_checks",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "a",
+        "b",
+        "b",
+        "c",
+        "c",
+        "a",
+        "b",
+        "c",
+        "a"
+      ],
+      "regions": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        [
+          {
+            "op": "merge",
+            "parents": [
+              0,
+              1
+            ]
+          },
+          {
+            "op": "merge",
+            "parents": [
+              2,
+              3
+            ]
+          },
+          {
+            "op": "merge",
+            "parents": [
+              4,
+              5
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "at_upper_bound",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "b",
+        "c",
+        "a",
+        "b",
+        "c"
+      ],
+      "regions": [
+        20,
+        20,
+        20,
+        20,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "lag_over_30s",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "a",
+        "b",
+        "b",
+        "c",
+        "c",
+        "a",
+        "b",
+        "c",
+        "a"
+      ],
+      "regions": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 31,
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "missing_status_history",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "a",
+        "b",
+        "b",
+        "c",
+        "c",
+        "a",
+        "b",
+        "c",
+        "a"
+      ],
+      "regions": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "unavailable": true,
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "whole_merge_uses_half_threshold",
+      "threshold": 80,
+      "owners": [
+        "a",
+        "a"
+      ],
+      "regions": [
+        10,
+        10
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "checks": [
+        [
+          {
+            "op": "merge",
+            "parents": [
+              0,
+              1
+            ]
+          }
+        ],
+        [
+          {
+            "op": "merge",
+            "parents": [
+              0,
+              1
+            ]
+          }
+        ],
+        [
+          {
+            "op": "merge",
+            "parents": [
+              0,
+              1
+            ]
+          }
+        ],
+        [
+          {
+            "op": "merge",
+            "parents": [
+              0,
+              1
+            ]
+          }
+        ],
+        [
+          {
+            "op": "merge",
+            "parents": [
+              0,
+              1
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "three_quarter_integer_boundary",
+      "threshold": 8,
+      "owners": [
+        "a",
+        "a",
+        "a",
+        "a"
+      ],
+      "regions": [
+        3,
+        3,
+        1,
+        1
+      ],
+      "nodes": [
+        "a"
+      ],
+      "lag": 10,
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        [
+          {
+            "op": "merge",
+            "parents": [
+              0,
+              1
+            ]
+          },
+          {
+            "op": "merge",
+            "parents": [
+              2,
+              3
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "integer_cap_below_four",
+      "threshold": 3,
+      "owners": [
+        "a",
+        "a",
+        "a",
+        "a",
+        "a",
+        "a"
+      ],
+      "regions": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "nodes": [
+        "a"
+      ],
+      "lag": 10,
+      "checks": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "existing_span_region_split",
+      "threshold": 10,
+      "owners": [
+        "a",
+        "b"
+      ],
+      "regions": [
+        11,
+        3
+      ],
+      "nodes": [
+        "a",
+        "b"
+      ],
+      "lag": 10,
+      "checks": [
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "default_equal_region_threshold",
+      "threshold": 80,
+      "owners": [
+        "a"
+      ],
+      "regions": [
+        80
+      ],
+      "nodes": [
+        "a",
+        "b",
+        "c"
+      ],
+      "lag": 10,
+      "default": true,
+      "checks": [
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ],
+        [
+          {
+            "count": 2,
+            "op": "split",
+            "span": 0
+          }
+        ]
+      ]
+    }
+  ]
+}

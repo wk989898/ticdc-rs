@@ -1,0 +1,13 @@
+{
+  "fields": [
+    {
+      "field": "databaseName",
+      "optional": false,
+      "type": "string"
+    }
+  ],
+  "name": "io.debezium.connector.mysql.SchemaChangeKey",
+  "optional": false,
+  "type": "struct",
+  "version": 1
+}

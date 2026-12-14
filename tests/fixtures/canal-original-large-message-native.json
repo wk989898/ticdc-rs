@@ -1,0 +1,1912 @@
+[
+  {
+    "root": "TestMessageLargeHandleKeyOnly",
+    "sequence": 16,
+    "data": {
+      "commit_ts": 1,
+      "event_id": "0xc0384a3680",
+      "message_id": "0xc03846e6c0",
+      "original_iterator_preserved": true,
+      "rows": [
+        {
+          "after": [
+            {
+              "name": "a",
+              "tp": 1,
+              "flags": 7,
+              "value": {
+                "kind": "signed",
+                "value": 1
+              }
+            }
+          ],
+          "before": null,
+          "row_type": 1
+        }
+      ],
+      "schema": "test",
+      "table": "t",
+      "table_id": 1,
+      "table_info": {
+        "id": 1,
+        "name": {
+          "O": "t",
+          "L": "t"
+        },
+        "charset": "",
+        "collate": "",
+        "cols": [
+          {
+            "id": 0,
+            "name": {
+              "O": "a",
+              "L": "a"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 7,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "primary",
+              "L": "primary"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "length": 0
+              }
+            ],
+            "state": 0,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 0,
+            "is_unique": true,
+            "is_primary": true,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "table_info_pointer": "0xc038458a00"
+    }
+  },
+  {
+    "root": "TestLargeMessageClaimCheck",
+    "sequence": 16,
+    "data": {
+      "commit_ts": 1,
+      "event_id": "0xc0300a0b40",
+      "message_id": "0xc030072c00",
+      "original_iterator_preserved": true,
+      "rows": [
+        {
+          "after": [
+            {
+              "name": "c_bigint",
+              "tp": 8,
+              "flags": 0,
+              "value": {
+                "kind": "signed",
+                "value": 5
+              }
+            },
+            {
+              "name": "c_binary",
+              "tp": 254,
+              "flags": 128,
+              "value": {
+                "kind": "bytes",
+                "hex": "89504e470d0a1a0a0000000000000000"
+              }
+            },
+            {
+              "name": "c_bit",
+              "tp": 16,
+              "flags": 0,
+              "value": {
+                "kind": "bit",
+                "value": 65,
+                "native_literal_hex": "41"
+              }
+            },
+            {
+              "name": "c_blob",
+              "tp": 252,
+              "flags": 128,
+              "value": {
+                "kind": "bytes",
+                "hex": "89504e470d0a1a0a"
+              }
+            },
+            {
+              "name": "c_char",
+              "tp": 254,
+              "flags": 0,
+              "value": {
+                "kind": "bytes",
+                "hex": "38393530344534373044304131413041"
+              }
+            },
+            {
+              "name": "c_date",
+              "tp": 10,
+              "flags": 0,
+              "value": {
+                "kind": "date_time",
+                "value": [
+                  2020,
+                  2,
+                  20,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "name": "c_datetime",
+              "tp": 12,
+              "flags": 0,
+              "value": {
+                "kind": "date_time",
+                "value": [
+                  2020,
+                  2,
+                  20,
+                  2,
+                  20,
+                  20,
+                  0
+                ]
+              }
+            },
+            {
+              "name": "c_decimal",
+              "tp": 246,
+              "flags": 0,
+              "value": {
+                "kind": "decimal",
+                "value": "2020"
+              }
+            },
+            {
+              "name": "c_decimal_2",
+              "tp": 246,
+              "flags": 0,
+              "value": {
+                "kind": "decimal",
+                "value": "2021.1208"
+              }
+            },
+            {
+              "name": "c_double",
+              "tp": 5,
+              "flags": 0,
+              "value": {
+                "kind": "float64",
+                "bits": 4656599002659591238
+              }
+            },
+            {
+              "name": "c_enum",
+              "tp": 247,
+              "flags": 0,
+              "value": {
+                "kind": "enum",
+                "value": 2
+              }
+            },
+            {
+              "name": "c_float",
+              "tp": 4,
+              "flags": 0,
+              "value": {
+                "kind": "float32",
+                "bits": 1157398693
+              }
+            },
+            {
+              "name": "c_int",
+              "tp": 3,
+              "flags": 0,
+              "value": {
+                "kind": "signed",
+                "value": 4
+              }
+            },
+            {
+              "name": "c_json",
+              "tp": 245,
+              "flags": 0,
+              "value": {
+                "kind": "json",
+                "hex": "0103000000470000002900000004002d00000004003100000004000c350000000c3c0000000c430000006b6579316b6579326b6579330676616c7565310676616c75653203313233"
+              }
+            },
+            {
+              "name": "c_longblob",
+              "tp": 251,
+              "flags": 128,
+              "value": {
+                "kind": "bytes",
+                "hex": "89504e470d0a1a0a"
+              }
+            },
+            {
+              "name": "c_longtext",
+              "tp": 251,
+              "flags": 0,
+              "value": {
+                "kind": "bytes",
+                "hex": "38393530344534373044304131413041"
+              }
+            },
+            {
+              "name": "c_mediumblob",
+              "tp": 250,
+              "flags": 128,
+              "value": {
+                "kind": "bytes",
+                "hex": "89504e470d0a1a0a"
+              }
+            },
+            {
+              "name": "c_mediumint",
+              "tp": 9,
+              "flags": 0,
+              "value": {
+                "kind": "signed",
+                "value": 3
+              }
+            },
+            {
+              "name": "c_mediumtext",
+              "tp": 250,
+              "flags": 0,
+              "value": {
+                "kind": "bytes",
+                "hex": "38393530344534373044304131413041"
+              }
+            },
+            {
+              "name": "c_set",
+              "tp": 248,
+              "flags": 0,
+              "value": {
+                "kind": "set",
+                "value": 6
+              }
+            },
+            {
+              "name": "c_smallint",
+              "tp": 2,
+              "flags": 0,
+              "value": {
+                "kind": "signed",
+                "value": 2
+              }
+            },
+            {
+              "name": "c_text",
+              "tp": 252,
+              "flags": 0,
+              "value": {
+                "kind": "bytes",
+                "hex": "38393530344534373044304131413041"
+              }
+            },
+            {
+              "name": "c_time",
+              "tp": 11,
+              "flags": 0,
+              "value": {
+                "kind": "duration_micros",
+                "value": 8420000000
+              }
+            },
+            {
+              "name": "c_timestamp",
+              "tp": 7,
+              "flags": 0,
+              "value": {
+                "kind": "date_time",
+                "value": [
+                  2020,
+                  2,
+                  20,
+                  2,
+                  20,
+                  20,
+                  0
+                ]
+              }
+            },
+            {
+              "name": "c_tinyblob",
+              "tp": 249,
+              "flags": 128,
+              "value": {
+                "kind": "bytes",
+                "hex": "89504e470d0a1a0a"
+              }
+            },
+            {
+              "name": "c_tinyint",
+              "tp": 1,
+              "flags": 0,
+              "value": {
+                "kind": "signed",
+                "value": 1
+              }
+            },
+            {
+              "name": "c_tinytext",
+              "tp": 249,
+              "flags": 0,
+              "value": {
+                "kind": "bytes",
+                "hex": "38393530344534373044304131413041"
+              }
+            },
+            {
+              "name": "c_unsigned_bigint",
+              "tp": 8,
+              "flags": 32,
+              "value": {
+                "kind": "unsigned",
+                "value": 5
+              }
+            },
+            {
+              "name": "c_unsigned_decimal",
+              "tp": 246,
+              "flags": 32,
+              "value": {
+                "kind": "decimal",
+                "value": "8000"
+              }
+            },
+            {
+              "name": "c_unsigned_decimal_2",
+              "tp": 246,
+              "flags": 32,
+              "value": {
+                "kind": "decimal",
+                "value": "179394.2330"
+              }
+            },
+            {
+              "name": "c_unsigned_double",
+              "tp": 5,
+              "flags": 32,
+              "value": {
+                "kind": "float64",
+                "bits": 4613303261053576649
+              }
+            },
+            {
+              "name": "c_unsigned_float",
+              "tp": 4,
+              "flags": 32,
+              "value": {
+                "kind": "float32",
+                "bits": 1078529622
+              }
+            },
+            {
+              "name": "c_unsigned_int",
+              "tp": 3,
+              "flags": 32,
+              "value": {
+                "kind": "unsigned",
+                "value": 4
+              }
+            },
+            {
+              "name": "c_unsigned_mediumint",
+              "tp": 9,
+              "flags": 32,
+              "value": {
+                "kind": "unsigned",
+                "value": 3
+              }
+            },
+            {
+              "name": "c_unsigned_smallint",
+              "tp": 2,
+              "flags": 32,
+              "value": {
+                "kind": "unsigned",
+                "value": 2
+              }
+            },
+            {
+              "name": "c_unsigned_tinyint",
+              "tp": 1,
+              "flags": 32,
+              "value": {
+                "kind": "unsigned",
+                "value": 1
+              }
+            },
+            {
+              "name": "c_varbinary",
+              "tp": 15,
+              "flags": 128,
+              "value": {
+                "kind": "bytes",
+                "hex": "89504e470d0a1a0a"
+              }
+            },
+            {
+              "name": "c_varchar",
+              "tp": 15,
+              "flags": 0,
+              "value": {
+                "kind": "bytes",
+                "hex": "38393530344534373044304131413041"
+              }
+            },
+            {
+              "name": "c_year",
+              "tp": 13,
+              "flags": 0,
+              "value": {
+                "kind": "signed",
+                "value": 2020
+              }
+            },
+            {
+              "name": "id",
+              "tp": 3,
+              "flags": 7,
+              "value": {
+                "kind": "signed",
+                "value": 1
+              }
+            }
+          ],
+          "before": null,
+          "row_type": 1
+        }
+      ],
+      "schema": "test",
+      "table": "t",
+      "table_id": 1,
+      "table_info": {
+        "id": 1,
+        "name": {
+          "O": "t",
+          "L": "t"
+        },
+        "charset": "",
+        "collate": "",
+        "cols": [
+          {
+            "id": 0,
+            "name": {
+              "O": "c_bigint",
+              "L": "c_bigint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 0,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 1,
+            "name": {
+              "O": "c_binary",
+              "L": "c_binary"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 254,
+              "Flag": 128,
+              "Flen": 1,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "c_bit",
+              "L": "c_bit"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 16,
+              "Flag": 0,
+              "Flen": 1,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "c_blob",
+              "L": "c_blob"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 252,
+              "Flag": 128,
+              "Flen": 65535,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 4,
+            "name": {
+              "O": "c_char",
+              "L": "c_char"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 254,
+              "Flag": 0,
+              "Flen": 1,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 5,
+            "name": {
+              "O": "c_date",
+              "L": "c_date"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 10,
+              "Flag": 0,
+              "Flen": 10,
+              "Decimal": 6,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 6,
+            "name": {
+              "O": "c_datetime",
+              "L": "c_datetime"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 12,
+              "Flag": 0,
+              "Flen": 19,
+              "Decimal": 6,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 7,
+            "name": {
+              "O": "c_decimal",
+              "L": "c_decimal"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 246,
+              "Flag": 0,
+              "Flen": 10,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 8,
+            "name": {
+              "O": "c_decimal_2",
+              "L": "c_decimal_2"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 246,
+              "Flag": 0,
+              "Flen": 10,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 9,
+            "name": {
+              "O": "c_double",
+              "L": "c_double"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 5,
+              "Flag": 0,
+              "Flen": 22,
+              "Decimal": -1,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 10,
+            "name": {
+              "O": "c_enum",
+              "L": "c_enum"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 247,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 11,
+            "name": {
+              "O": "c_float",
+              "L": "c_float"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 4,
+              "Flag": 0,
+              "Flen": 12,
+              "Decimal": -1,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 12,
+            "name": {
+              "O": "c_int",
+              "L": "c_int"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 13,
+            "name": {
+              "O": "c_json",
+              "L": "c_json"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 245,
+              "Flag": 0,
+              "Flen": 4294967295,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 14,
+            "name": {
+              "O": "c_longblob",
+              "L": "c_longblob"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 251,
+              "Flag": 128,
+              "Flen": 4294967295,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 15,
+            "name": {
+              "O": "c_longtext",
+              "L": "c_longtext"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 251,
+              "Flag": 0,
+              "Flen": 4294967295,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 16,
+            "name": {
+              "O": "c_mediumblob",
+              "L": "c_mediumblob"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 250,
+              "Flag": 128,
+              "Flen": 16777215,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 17,
+            "name": {
+              "O": "c_mediumint",
+              "L": "c_mediumint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 9,
+              "Flag": 0,
+              "Flen": 9,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 18,
+            "name": {
+              "O": "c_mediumtext",
+              "L": "c_mediumtext"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 250,
+              "Flag": 0,
+              "Flen": 16777215,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 19,
+            "name": {
+              "O": "c_set",
+              "L": "c_set"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 248,
+              "Flag": 0,
+              "Flen": 0,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 20,
+            "name": {
+              "O": "c_smallint",
+              "L": "c_smallint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 2,
+              "Flag": 0,
+              "Flen": 6,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 21,
+            "name": {
+              "O": "c_text",
+              "L": "c_text"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 252,
+              "Flag": 0,
+              "Flen": 65535,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 22,
+            "name": {
+              "O": "c_time",
+              "L": "c_time"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 11,
+              "Flag": 0,
+              "Flen": 10,
+              "Decimal": 6,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 23,
+            "name": {
+              "O": "c_timestamp",
+              "L": "c_timestamp"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 7,
+              "Flag": 0,
+              "Flen": 19,
+              "Decimal": 6,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 24,
+            "name": {
+              "O": "c_tinyblob",
+              "L": "c_tinyblob"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 249,
+              "Flag": 128,
+              "Flen": 255,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 25,
+            "name": {
+              "O": "c_tinyint",
+              "L": "c_tinyint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 0,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 26,
+            "name": {
+              "O": "c_tinytext",
+              "L": "c_tinytext"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 249,
+              "Flag": 0,
+              "Flen": 255,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 27,
+            "name": {
+              "O": "c_unsigned_bigint",
+              "L": "c_unsigned_bigint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 32,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 28,
+            "name": {
+              "O": "c_unsigned_decimal",
+              "L": "c_unsigned_decimal"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 246,
+              "Flag": 32,
+              "Flen": 10,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 29,
+            "name": {
+              "O": "c_unsigned_decimal_2",
+              "L": "c_unsigned_decimal_2"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 246,
+              "Flag": 32,
+              "Flen": 10,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 30,
+            "name": {
+              "O": "c_unsigned_double",
+              "L": "c_unsigned_double"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 5,
+              "Flag": 32,
+              "Flen": 22,
+              "Decimal": -1,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 31,
+            "name": {
+              "O": "c_unsigned_float",
+              "L": "c_unsigned_float"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 4,
+              "Flag": 32,
+              "Flen": 12,
+              "Decimal": -1,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 32,
+            "name": {
+              "O": "c_unsigned_int",
+              "L": "c_unsigned_int"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 32,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 33,
+            "name": {
+              "O": "c_unsigned_mediumint",
+              "L": "c_unsigned_mediumint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 9,
+              "Flag": 32,
+              "Flen": 9,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 34,
+            "name": {
+              "O": "c_unsigned_smallint",
+              "L": "c_unsigned_smallint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 2,
+              "Flag": 32,
+              "Flen": 6,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 35,
+            "name": {
+              "O": "c_unsigned_tinyint",
+              "L": "c_unsigned_tinyint"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 1,
+              "Flag": 32,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 36,
+            "name": {
+              "O": "c_varbinary",
+              "L": "c_varbinary"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 128,
+              "Flen": 5,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 37,
+            "name": {
+              "O": "c_varchar",
+              "L": "c_varchar"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 5,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 38,
+            "name": {
+              "O": "c_year",
+              "L": "c_year"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 13,
+              "Flag": 0,
+              "Flen": 4,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          },
+          {
+            "id": 39,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 7,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "",
+              "Collate": "",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 0,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 0
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "primary",
+              "L": "primary"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 39,
+                "length": 0
+              }
+            ],
+            "state": 0,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 0,
+            "is_unique": true,
+            "is_primary": true,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 0,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 0,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 0,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 0,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      },
+      "table_info_pointer": "0xc0300b2100"
+    }
+  }
+]

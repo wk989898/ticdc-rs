@@ -1,0 +1,839 @@
+[
+  {
+    "id": 115,
+    "type": 3,
+    "state": 4,
+    "schema_name": "test",
+    "table_name": "life",
+    "table_id": 114,
+    "query": "CREATE TABLE test.life(id BIGINT PRIMARY KEY CLUSTERED,v VARCHAR(50) DEFAULT 'x', KEY ix(v))",
+    "sql_mode": 1436549152,
+    "binlog": {
+      "SchemaVersion": 57,
+      "DBInfo": null,
+      "TableInfo": {
+        "id": 114,
+        "name": {
+          "O": "life",
+          "L": "life"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": "x",
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 8,
+              "Flen": 50,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "ix",
+              "L": "ix"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": true,
+        "partition": null,
+        "update_timestamp": 469957213062430731,
+        "comment": ""
+      },
+      "FinishedTS": 0,
+      "MultipleTableInfos": null
+    },
+    "involving_schema_info": null
+  },
+  {
+    "id": 116,
+    "type": 14,
+    "state": 4,
+    "schema_name": "life_dest",
+    "table_name": "life",
+    "table_id": 114,
+    "query": "RENAME TABLE test.life TO life_dest.renamed",
+    "sql_mode": 1436549152,
+    "binlog": {
+      "SchemaVersion": 59,
+      "DBInfo": null,
+      "TableInfo": {
+        "id": 114,
+        "name": {
+          "O": "renamed",
+          "L": "renamed"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": "x",
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 8,
+              "Flen": 50,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "ix",
+              "L": "ix"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": true,
+        "partition": null,
+        "update_timestamp": 469957213062430731,
+        "comment": ""
+      },
+      "FinishedTS": 0,
+      "MultipleTableInfos": null
+    },
+    "involving_schema_info": [
+      {
+        "database": "test",
+        "table": "life"
+      },
+      {
+        "database": "life_dest",
+        "table": "renamed"
+      }
+    ]
+  },
+  {
+    "id": 118,
+    "type": 11,
+    "state": 4,
+    "schema_name": "life_dest",
+    "table_name": "renamed",
+    "table_id": 114,
+    "query": "TRUNCATE TABLE life_dest.renamed",
+    "sql_mode": 1436549152,
+    "binlog": {
+      "SchemaVersion": 60,
+      "DBInfo": null,
+      "TableInfo": {
+        "id": 117,
+        "name": {
+          "O": "renamed",
+          "L": "renamed"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": "x",
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 8,
+              "Flen": 50,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "ix",
+              "L": "ix"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": true,
+        "partition": null,
+        "update_timestamp": 469957213062430731,
+        "comment": ""
+      },
+      "FinishedTS": 0,
+      "MultipleTableInfos": null
+    },
+    "involving_schema_info": null
+  },
+  {
+    "id": 119,
+    "type": 4,
+    "state": 4,
+    "schema_name": "life_dest",
+    "table_name": "renamed",
+    "table_id": 117,
+    "query": "DROP TABLE life_dest.renamed",
+    "sql_mode": 1436549152,
+    "binlog": {
+      "SchemaVersion": 63,
+      "DBInfo": null,
+      "TableInfo": {
+        "id": 117,
+        "name": {
+          "O": "renamed",
+          "L": "renamed"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": "x",
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 8,
+              "Flen": 50,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "ix",
+              "L": "ix"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": true,
+        "partition": null,
+        "update_timestamp": 469957213062430731,
+        "comment": ""
+      },
+      "FinishedTS": 0,
+      "MultipleTableInfos": null
+    },
+    "involving_schema_info": null
+  },
+  {
+    "id": 121,
+    "type": 3,
+    "state": 4,
+    "schema_name": "life_dest",
+    "table_name": "renamed",
+    "table_id": 120,
+    "query": "CREATE TABLE life_dest.renamed(id BIGINT PRIMARY KEY CLUSTERED,v VARCHAR(20))",
+    "sql_mode": 1436549152,
+    "binlog": {
+      "SchemaVersion": 64,
+      "DBInfo": null,
+      "TableInfo": {
+        "id": 120,
+        "name": {
+          "O": "renamed",
+          "L": "renamed"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "pk_is_handle": true,
+        "partition": null,
+        "update_timestamp": 469957213127442454,
+        "comment": ""
+      },
+      "FinishedTS": 0,
+      "MultipleTableInfos": null
+    },
+    "involving_schema_info": null
+  },
+  {
+    "id": 124,
+    "type": 47,
+    "state": 4,
+    "schema_name": "test",
+    "table_name": "other",
+    "table_id": 122,
+    "query": "RENAME TABLE life_dest.renamed TO life_dest.final, test.other TO test.other_new",
+    "sql_mode": 1436549152,
+    "binlog": {
+      "SchemaVersion": 67,
+      "DBInfo": null,
+      "TableInfo": {
+        "id": 122,
+        "name": {
+          "O": "other_new",
+          "L": "other_new"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "pk_is_handle": true,
+        "partition": null,
+        "update_timestamp": 469957213140811795,
+        "comment": ""
+      },
+      "FinishedTS": 0,
+      "MultipleTableInfos": [
+        {
+          "id": 120,
+          "name": {
+            "O": "final",
+            "L": "final"
+          },
+          "charset": "utf8mb4",
+          "collate": "utf8mb4_bin",
+          "cols": [
+            {
+              "id": 1,
+              "name": {
+                "O": "id",
+                "L": "id"
+              },
+              "offset": 0,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 8,
+                "Flag": 4099,
+                "Flen": 20,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            },
+            {
+              "id": 2,
+              "name": {
+                "O": "v",
+                "L": "v"
+              },
+              "offset": 1,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 15,
+                "Flag": 0,
+                "Flen": 20,
+                "Decimal": 0,
+                "Charset": "utf8mb4",
+                "Collate": "utf8mb4_bin",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            }
+          ],
+          "index_info": null,
+          "pk_is_handle": true,
+          "partition": null,
+          "update_timestamp": 469957213127442454,
+          "comment": ""
+        },
+        {
+          "id": 122,
+          "name": {
+            "O": "other_new",
+            "L": "other_new"
+          },
+          "charset": "utf8mb4",
+          "collate": "utf8mb4_bin",
+          "cols": [
+            {
+              "id": 1,
+              "name": {
+                "O": "id",
+                "L": "id"
+              },
+              "offset": 0,
+              "origin_default": null,
+              "origin_default_bit": null,
+              "default": null,
+              "default_bit": null,
+              "default_is_expr": false,
+              "generated_expr_string": "",
+              "generated_stored": false,
+              "dependences": null,
+              "type": {
+                "Tp": 8,
+                "Flag": 4099,
+                "Flen": 20,
+                "Decimal": 0,
+                "Charset": "binary",
+                "Collate": "binary",
+                "Elems": null,
+                "ElemsIsBinaryLit": null,
+                "Array": false
+              },
+              "state": 5,
+              "comment": "",
+              "hidden": false,
+              "change_state_info": null,
+              "version": 2
+            }
+          ],
+          "index_info": null,
+          "pk_is_handle": true,
+          "partition": null,
+          "update_timestamp": 469957213140811795,
+          "comment": ""
+        }
+      ]
+    },
+    "involving_schema_info": [
+      {
+        "database": "life_dest",
+        "table": "renamed"
+      },
+      {
+        "database": "life_dest",
+        "table": "final"
+      },
+      {
+        "database": "test",
+        "table": "other"
+      },
+      {
+        "database": "test",
+        "table": "other_new"
+      }
+    ]
+  }
+]

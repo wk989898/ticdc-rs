@@ -1,0 +1,738 @@
+{
+  "cases": [
+    {
+      "name": "unset",
+      "authority": "pd.example:2379",
+      "env": {},
+      "proxy": null
+    },
+    {
+      "name": "https_proxy",
+      "authority": "pd.example:2379",
+      "env": {
+        "https_proxy": "http://proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "HTTPS_PROXY",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "http_proxy",
+      "authority": "pd.example:2379",
+      "env": {
+        "http_proxy": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "HTTP_PROXY",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTP_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "ALL_PROXY",
+      "authority": "pd.example:2379",
+      "env": {
+        "ALL_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "all_proxy",
+      "authority": "pd.example:2379",
+      "env": {
+        "all_proxy": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "uppercase-first",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "https_proxy": "http://other.example:9000"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "empty-uppercase",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "",
+        "https_proxy": "http://proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "cgi-https",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "REQUEST_METHOD": "GET"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "built-in/localhost:2379",
+      "authority": "localhost:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "built-in/LOCALHOST:2379",
+      "authority": "LOCALHOST:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "built-in/localhost.:2379",
+      "authority": "localhost.:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "built-in/127.0.0.1:2379",
+      "authority": "127.0.0.1:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "built-in/127.42.1.2:2379",
+      "authority": "127.42.1.2:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "built-in/[::1]:2379",
+      "authority": "[::1]:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "built-in/[::ffff:127.0.0.1]:2379",
+      "authority": "[::ffff:127.0.0.1]:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": null
+    },
+    {
+      "name": "built-in/192.0.2.1:20160",
+      "authority": "192.0.2.1:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/*/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "*"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/example/example:2379",
+      "authority": "example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "example"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/example/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "example"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/example/notexample:2379",
+      "authority": "notexample:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "example"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/.example/example:2379",
+      "authority": "example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": ".example"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/.example/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": ".example"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/*.example/example:2379",
+      "authority": "example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "*.example"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/*.example/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "*.example"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/EXAMPLE/PD.EXAMPLE:2379",
+      "authority": "PD.EXAMPLE:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "EXAMPLE"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/pd.example:2379/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "pd.example:2379"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/pd.example:20160/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "pd.example:20160"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/.example:2379/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": ".example:2379"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/.example:20160/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": ".example:20160"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/192.0.2.1/192.0.2.1:20160",
+      "authority": "192.0.2.1:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "192.0.2.1"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/192.0.2.1:20160/192.0.2.1:20160",
+      "authority": "192.0.2.1:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "192.0.2.1:20160"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/192.0.2.1:2379/192.0.2.1:20160",
+      "authority": "192.0.2.1:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "192.0.2.1:2379"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/192.0.2.0/24/192.0.2.1:20160",
+      "authority": "192.0.2.1:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "192.0.2.0/24"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/192.0.2.0/25/192.0.2.200:20160",
+      "authority": "192.0.2.200:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "192.0.2.0/25"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/[2001:db8::1]:20160/[2001:db8::1]:20160",
+      "authority": "[2001:db8::1]:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "[2001:db8::1]:20160"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/[2001:db8::1]:2379/[2001:db8::1]:20160",
+      "authority": "[2001:db8::1]:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "[2001:db8::1]:2379"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/2001:db8::/32/[2001:db8::1]:20160",
+      "authority": "[2001:db8::1]:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "2001:db8::/32"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/2001:db8::/64/[2001:db8:1::1]:20160",
+      "authority": "[2001:db8:1::1]:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "2001:db8::/64"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/192.0.2.1/[::ffff:192.0.2.1]:20160",
+      "authority": "[::ffff:192.0.2.1]:20160",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "192.0.2.1"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/bücher.example/xn--bcher-kva.example:2379",
+      "authority": "xn--bcher-kva.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "bücher.example"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/.bücher.example/a.xn--bcher-kva.example:2379",
+      "authority": "a.xn--bcher-kva.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": ".bücher.example"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/pd.example:443/pd.example",
+      "authority": "pd.example",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "pd.example:443"
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/pd.example:80/pd.example",
+      "authority": "pd.example",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "pd.example:80"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy/ , invalid:/rule, .example , /pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": " , invalid:/rule, .example , "
+      },
+      "proxy": null
+    },
+    {
+      "name": "no-proxy/:2379/pd.example:2379",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": ":2379"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy-uppercase-first",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "other.example",
+        "no_proxy": "pd.example"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "no-proxy-empty-uppercase",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:8080",
+        "NO_PROXY": "",
+        "no_proxy": "pd.example"
+      },
+      "proxy": null
+    },
+    {
+      "name": "proxy-url/proxy.example:8080",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "proxy-url/proxy.example",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "proxy.example"
+      },
+      "proxy": {
+        "url": "http://proxy.example",
+        "host": "proxy.example",
+        "authority": "proxy.example",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "proxy-url/http://proxy.example:80",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example:80"
+      },
+      "proxy": {
+        "url": "http://proxy.example:80",
+        "host": "proxy.example",
+        "authority": "proxy.example:80",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "proxy-url/http://proxy.example",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://proxy.example"
+      },
+      "proxy": {
+        "url": "http://proxy.example",
+        "host": "proxy.example",
+        "authority": "proxy.example",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "proxy-url/https://proxy.example:443",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "https://proxy.example:443"
+      },
+      "proxy": {
+        "url": "https://proxy.example:443",
+        "host": "proxy.example",
+        "authority": "proxy.example:443",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "proxy-url/http://u:p@proxy.example:8080",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://u:p@proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://u:p@proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "u",
+        "password": "p",
+        "auth": "Basic dTpw"
+      }
+    },
+    {
+      "name": "proxy-url/http://u%40v:p%3Aq@proxy.example:8080",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://u%40v:p%3Aq@proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://u%40v:p%3Aq@proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "u@v",
+        "password": "p:q",
+        "auth": "Basic dUB2OnA6cQ=="
+      }
+    },
+    {
+      "name": "proxy-url/http://@proxy.example:8080",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://@proxy.example:8080"
+      },
+      "proxy": {
+        "url": "http://@proxy.example:8080",
+        "host": "proxy.example",
+        "authority": "proxy.example:8080",
+        "user": "",
+        "password": "",
+        "auth": "Basic Og=="
+      }
+    },
+    {
+      "name": "proxy-url/http://bad:port",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "http://bad:port"
+      },
+      "proxy": {
+        "url": "http://http://bad:port",
+        "host": "http",
+        "authority": "http:",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "proxy-url/://",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "://"
+      },
+      "proxy": {
+        "url": "http://://",
+        "host": "",
+        "authority": ":",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    },
+    {
+      "name": "proxy-url/socks5://proxy.example:1080",
+      "authority": "pd.example:2379",
+      "env": {
+        "HTTPS_PROXY": "socks5://proxy.example:1080"
+      },
+      "proxy": {
+        "url": "socks5://proxy.example:1080",
+        "host": "proxy.example",
+        "authority": "proxy.example:1080",
+        "user": "",
+        "password": "",
+        "auth": ""
+      }
+    }
+  ],
+  "go_version": "go1.25.12",
+  "grpc_version": "v1.82.1",
+  "origin_scheme": "https"
+}

@@ -1,0 +1,2268 @@
+{
+  "cases": {
+    "TestDDLEventToRedoLogHandlesNilTableInfo": {
+      "assertions": [
+        {
+          "actual": "create database target_db",
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": "create database target_db",
+          "expression": "require.Equal(t, ddlEvent.Query, redoLog.RedoDDL.DDL.Query)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": 33,
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": 33,
+          "expression": "require.Equal(t, ddlEvent.StartTs, redoLog.RedoDDL.DDL.StartTs)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": 44,
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": 44,
+          "expression": "require.Equal(t, ddlEvent.FinishedTs, redoLog.RedoDDL.DDL.CommitTs)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Nil(t, redoLog.RedoDDL.DDL.Columns)",
+          "kind": "require.Nil",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", redoLog.RedoDDL.TableName.Schema)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Empty(t, redoLog.RedoDDL.TableName.Table)",
+          "kind": "require.Empty",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", roundTrip.SchemaName)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", roundTrip.GetTargetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "target_db",
+              "TableName": ""
+            }
+          ],
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": [
+            {
+              "SchemaName": "target_db",
+              "TableName": ""
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"target_db\", TableName: \"\"}}, roundTrip.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.NotPanics(t, func() {\n\tredoLog := ddlEvent.ToRedoLog()\n\trequire.Equal(t, ddlEvent.Query, redoLog.RedoDDL.DDL.Query)\n\trequire.Equal(t, ddlEvent.StartTs, redoLog.RedoDDL.DDL.StartTs)\n\trequire.Equal(t, ddlEvent.FinishedTs, redoLog.RedoDDL.DDL.CommitTs)\n\trequire.Nil(t, redoLog.RedoDDL.DDL.Columns)\n\trequire.Equal(t, \"target_db\", redoLog.RedoDDL.TableName.Schema)\n\trequire.Empty(t, redoLog.RedoDDL.TableName.Table)\n\troundTrip := redoLog.RedoDDL.ToDDLEvent()\n\trequire.Equal(t, \"target_db\", roundTrip.SchemaName)\n\trequire.Equal(t, \"target_db\", roundTrip.GetTargetSchemaName())\n\trequire.Equal(t, []SchemaTableName{{SchemaName: \"target_db\", TableName: \"\"}}, roundTrip.BlockedTableNames)\n})",
+          "kind": "require.NotPanics",
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "event": {
+            "version": 0,
+            "type": 1,
+            "schema_id": 0,
+            "schema_name": "source_db",
+            "table_name": "",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "create database target_db",
+            "start_ts": 33,
+            "finished_ts": 44,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "has_table_info": false,
+          "kind": "ddl",
+          "msgpack_hex": "83a3726f77c0a364646c84a364646c88a873746172742d747321a9636f6d6d69742d74732ca57175657279b9637265617465206461746162617365207461726765745f6462a7636f6c756d6e7390ae626c6f636b65642d7461626c6573c0b3626c6f636b65642d7461626c652d6e616d657390b36e6565642d64726f707065642d7461626c6573c0b16e6565645f61646465645f7461626c657390a47479706501aa7461626c652d6e616d6584a764622d6e616d65a97461726765745f6462a874626c2d6e616d65a0a674626c2d696400ac69732d706172746974696f6ec2b27461626c652d736368656d612d73746f7265c0a47479706502",
+          "redo": {
+            "RedoRow": null,
+            "RedoDDL": {
+              "DDL": {
+                "StartTs": 33,
+                "CommitTs": 44,
+                "Query": "create database target_db",
+                "Columns": null,
+                "BlockedTables": null,
+                "BlockedTableNames": null,
+                "NeedDroppedTables": null,
+                "NeedAddedTables": null
+              },
+              "Type": 1,
+              "TableName": {
+                "Schema": "target_db",
+                "Table": "",
+                "TableID": 0,
+                "IsPartition": false,
+                "TargetSchema": "",
+                "TargetTable": ""
+              },
+              "TableSchemaStore": null
+            },
+            "Type": 2
+          },
+          "root": "TestDDLEventToRedoLogHandlesNilTableInfo",
+          "stage": 0,
+          "target_schema": "target_db",
+          "target_table": ""
+        }
+      ]
+    },
+    "TestDDLEventToRedoLogHandlesUninitializedTableInfo": {
+      "assertions": [
+        {
+          "actual": "alter table test_redo.t add column c int",
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": "alter table test_redo.t add column c int",
+          "expression": "require.Equal(t, ddlEvent.Query, redoLog.RedoDDL.DDL.Query)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": 55,
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": 55,
+          "expression": "require.Equal(t, ddlEvent.StartTs, redoLog.RedoDDL.DDL.StartTs)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": 66,
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": 66,
+          "expression": "require.Equal(t, ddlEvent.FinishedTs, redoLog.RedoDDL.DDL.CommitTs)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": true,
+          "expression": "require.Empty(t, redoLog.RedoDDL.DDL.Columns)",
+          "kind": "require.Empty",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": true,
+          "expression": "require.Empty(t, redoLog.RedoDDL.TableName.Schema)",
+          "kind": "require.Empty",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": true,
+          "expression": "require.Empty(t, redoLog.RedoDDL.TableName.Table)",
+          "kind": "require.Empty",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": 0,
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": 0,
+          "expression": "require.Equal(t, int64(0), redoLog.RedoDDL.TableName.TableID)",
+          "kind": "require.Equal",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": false,
+          "case_name": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "expected": false,
+          "expression": "require.False(t, redoLog.RedoDDL.TableName.IsPartition)",
+          "kind": "require.False",
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "event": {
+            "version": 0,
+            "type": 5,
+            "schema_id": 0,
+            "schema_name": "",
+            "table_name": "",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "alter table test_redo.t add column c int",
+            "start_ts": 55,
+            "finished_ts": 66,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "has_table_info": true,
+          "kind": "ddl",
+          "msgpack_hex": "83a3726f77c0a364646c84a364646c88a873746172742d747337a9636f6d6d69742d747342a57175657279d928616c746572207461626c6520746573745f7265646f2e742061646420636f6c756d6e206320696e74a7636f6c756d6e7390ae626c6f636b65642d7461626c6573c0b3626c6f636b65642d7461626c652d6e616d657390b36e6565642d64726f707065642d7461626c6573c0b16e6565645f61646465645f7461626c657390a47479706505aa7461626c652d6e616d6584a764622d6e616d65a0a874626c2d6e616d65a0a674626c2d696400ac69732d706172746974696f6ec2b27461626c652d736368656d612d73746f7265c0a47479706502",
+          "redo": {
+            "RedoRow": null,
+            "RedoDDL": {
+              "DDL": {
+                "StartTs": 55,
+                "CommitTs": 66,
+                "Query": "alter table test_redo.t add column c int",
+                "Columns": [],
+                "BlockedTables": null,
+                "BlockedTableNames": null,
+                "NeedDroppedTables": null,
+                "NeedAddedTables": null
+              },
+              "Type": 5,
+              "TableName": {
+                "Schema": "",
+                "Table": "",
+                "TableID": 0,
+                "IsPartition": false,
+                "TargetSchema": "",
+                "TargetTable": ""
+              },
+              "TableSchemaStore": null
+            },
+            "Type": 2
+          },
+          "root": "TestDDLEventToRedoLogHandlesUninitializedTableInfo",
+          "stage": 0,
+          "table_info": {
+            "cols": [],
+            "id": 0,
+            "name": {
+              "O": ""
+            }
+          },
+          "table_name": {
+            "Schema": "",
+            "Table": "",
+            "TableID": 0,
+            "IsPartition": false,
+            "TargetSchema": "",
+            "TargetTable": ""
+          },
+          "target_schema": "",
+          "target_table": ""
+        }
+      ]
+    },
+    "TestRedoDDLEventRoundTripPreservesColumnMetadata": {
+      "assertions": [
+        {
+          "actual": true,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": true,
+          "expression": "require.NoError(t, err)",
+          "kind": "require.NoError",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": true,
+          "expression": "require.NoError(t, err)",
+          "kind": "require.NoError",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": true,
+          "expression": "require.Empty(t, left)",
+          "kind": "require.Empty",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "create table test.t_redo(id bigint, status varchar(16) default 'ready')",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "create table test.t_redo(id bigint, status varchar(16) default 'ready')",
+          "expression": "require.Equal(t, ddlEvent.Query, roundTrip.Query)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 11,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 11,
+          "expression": "require.Equal(t, ddlEvent.StartTs, roundTrip.StartTs)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 22,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 22,
+          "expression": "require.Equal(t, ddlEvent.FinishedTs, roundTrip.FinishedTs)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test",
+              "TableName": "t_redo"
+            }
+          ],
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": [
+            {
+              "SchemaName": "test",
+              "TableName": "t_redo"
+            }
+          ],
+          "expression": "require.Equal(t, ddlEvent.BlockedTableNames, roundTrip.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": {
+            "Schema": "test",
+            "Table": "t_redo",
+            "TableID": 1001,
+            "IsPartition": true,
+            "TargetSchema": "",
+            "TargetTable": ""
+          },
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": {
+            "Schema": "test",
+            "Table": "t_redo",
+            "TableID": 1001,
+            "IsPartition": true,
+            "TargetSchema": "",
+            "TargetTable": ""
+          },
+          "expression": "require.Equal(t, originalTableInfo.TableName, roundTrip.TableInfo.TableName)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 4,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 4,
+          "expression": "require.Len(t, roundTripColumns, len(originalColumns))",
+          "kind": "require.Len",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "id",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "id",
+          "expression": "require.Equal(t, originalColumn.Name.O, roundTripColumn.Name.O)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 8,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 8,
+          "expression": "require.Equal(t, originalColumn.GetType(), roundTripColumn.GetType())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": null,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": null,
+          "expression": "require.Equal(t, originalColumn.GetOriginDefaultValue(), roundTripColumn.GetOriginDefaultValue())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 2,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 2,
+          "expression": "require.Equal(t, originalColumn.Version, roundTripColumn.Version)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "status",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "status",
+          "expression": "require.Equal(t, originalColumn.Name.O, roundTripColumn.Name.O)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 15,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 15,
+          "expression": "require.Equal(t, originalColumn.GetType(), roundTripColumn.GetType())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "ready",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "ready",
+          "expression": "require.Equal(t, originalColumn.GetOriginDefaultValue(), roundTripColumn.GetOriginDefaultValue())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 2,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 2,
+          "expression": "require.Equal(t, originalColumn.Version, roundTripColumn.Version)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "created_at",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "created_at",
+          "expression": "require.Equal(t, originalColumn.Name.O, roundTripColumn.Name.O)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 7,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 7,
+          "expression": "require.Equal(t, originalColumn.GetType(), roundTripColumn.GetType())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "2024-01-02 03:04:05",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "2024-01-02 03:04:05",
+          "expression": "require.Equal(t, originalColumn.GetOriginDefaultValue(), roundTripColumn.GetOriginDefaultValue())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 0,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 0,
+          "expression": "require.Equal(t, originalColumn.Version, roundTripColumn.Version)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "flags",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "flags",
+          "expression": "require.Equal(t, originalColumn.Name.O, roundTripColumn.Name.O)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 16,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 16,
+          "expression": "require.Equal(t, originalColumn.GetType(), roundTripColumn.GetType())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "1",
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": "1",
+          "expression": "require.Equal(t, originalColumn.GetOriginDefaultValue(), roundTripColumn.GetOriginDefaultValue())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 2,
+          "case_name": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "expected": 2,
+          "expression": "require.Equal(t, originalColumn.Version, roundTripColumn.Version)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "event": {
+            "version": 0,
+            "type": 3,
+            "schema_id": 0,
+            "schema_name": "test",
+            "table_name": "t_redo",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "create table test.t_redo(id bigint, status varchar(16) default 'ready')",
+            "start_ts": 11,
+            "finished_ts": 22,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": [
+              {
+                "SchemaName": "test",
+                "TableName": "t_redo"
+              }
+            ],
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "has_table_info": true,
+          "kind": "ddl",
+          "msgpack_hex": "83a3726f77c0a364646c84a364646c88a873746172742d74730ba9636f6d6d69742d747316a57175657279d947637265617465207461626c6520746573742e745f7265646f28696420626967696e742c207374617475732076617263686172283136292064656661756c74202772656164792729a7636f6c756d6e739484a46e616d65a26964ae6f726967696e5f64656661756c74c0a47479706508a776657273696f6e0284a46e616d65a6737461747573ae6f726967696e5f64656661756c74a57265616479a4747970650fa776657273696f6e0284a46e616d65aa637265617465645f6174ae6f726967696e5f64656661756c74b3323032342d30312d30322030333a30343a3035a47479706507a776657273696f6e0084a46e616d65a5666c616773ae6f726967696e5f64656661756c74a131a47479706510a776657273696f6e02ae626c6f636b65642d7461626c6573c0b3626c6f636b65642d7461626c652d6e616d65739182ab736368656d612d6e616d65a474657374aa7461626c652d6e616d65a6745f7265646fb36e6565642d64726f707065642d7461626c6573c0b16e6565645f61646465645f7461626c657390a47479706503aa7461626c652d6e616d6584a764622d6e616d65a474657374a874626c2d6e616d65a6745f7265646fa674626c2d6964d103e9ac69732d706172746974696f6ec3b27461626c652d736368656d612d73746f7265c0a47479706502",
+          "redo": {
+            "RedoRow": null,
+            "RedoDDL": {
+              "DDL": {
+                "StartTs": 11,
+                "CommitTs": 22,
+                "Query": "create table test.t_redo(id bigint, status varchar(16) default 'ready')",
+                "Columns": [
+                  {
+                    "Name": "id",
+                    "OriginDefaultValue": null,
+                    "Type": 8,
+                    "Version": 2
+                  },
+                  {
+                    "Name": "status",
+                    "OriginDefaultValue": "ready",
+                    "Type": 15,
+                    "Version": 2
+                  },
+                  {
+                    "Name": "created_at",
+                    "OriginDefaultValue": "2024-01-02 03:04:05",
+                    "Type": 7,
+                    "Version": 0
+                  },
+                  {
+                    "Name": "flags",
+                    "OriginDefaultValue": "1",
+                    "Type": 16,
+                    "Version": 2
+                  }
+                ],
+                "BlockedTables": null,
+                "BlockedTableNames": [
+                  {
+                    "SchemaName": "test",
+                    "TableName": "t_redo"
+                  }
+                ],
+                "NeedDroppedTables": null,
+                "NeedAddedTables": null
+              },
+              "Type": 3,
+              "TableName": {
+                "Schema": "test",
+                "Table": "t_redo",
+                "TableID": 1001,
+                "IsPartition": true,
+                "TargetSchema": "",
+                "TargetTable": ""
+              },
+              "TableSchemaStore": null
+            },
+            "Type": 2
+          },
+          "root": "TestRedoDDLEventRoundTripPreservesColumnMetadata",
+          "stage": 0,
+          "table_info": {
+            "id": 1001,
+            "name": {
+              "O": "t_redo",
+              "L": "t_redo"
+            },
+            "charset": "",
+            "collate": "",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 8,
+                  "Flag": 0,
+                  "Flen": 20,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "status",
+                  "L": "status"
+                },
+                "offset": 1,
+                "origin_default": "ready",
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": -1,
+                  "Decimal": -1,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 3,
+                "name": {
+                  "O": "created_at",
+                  "L": "created_at"
+                },
+                "offset": 2,
+                "origin_default": "2024-01-02 03:04:05",
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 7,
+                  "Flag": 0,
+                  "Flen": -1,
+                  "Decimal": -1,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              },
+              {
+                "id": 4,
+                "name": {
+                  "O": "flags",
+                  "L": "flags"
+                },
+                "offset": 3,
+                "origin_default": "1",
+                "origin_default_bit": "MQ==",
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 16,
+                  "Flag": 0,
+                  "Flen": -1,
+                  "Decimal": -1,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "table_name": {
+            "Schema": "test",
+            "Table": "t_redo",
+            "TableID": 1001,
+            "IsPartition": true,
+            "TargetSchema": "",
+            "TargetTable": ""
+          },
+          "target_schema": "test",
+          "target_table": "t_redo"
+        }
+      ]
+    },
+    "TestRedoDDLEventToRedoLogWithoutRouting": {
+      "assertions": [
+        {
+          "actual": true,
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": true,
+          "expression": "require.NotNil(t, job)",
+          "kind": "require.NotNil",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": -1
+        },
+        {
+          "actual": "test",
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": "test",
+          "expression": "require.Equal(t, \"test\", redoDDL.TableName.Schema)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "t",
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": "t",
+          "expression": "require.Equal(t, \"t\", redoDDL.TableName.Table)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": 112,
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": 112,
+          "expression": "require.Equal(t, sourceTableInfo.TableName.TableID, redoDDL.TableName.TableID)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": false,
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": false,
+          "expression": "require.False(t, redoDDL.TableName.IsPartition)",
+          "kind": "require.False",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "test",
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": "test",
+          "expression": "require.Equal(t, \"test\", roundTrip.SchemaName)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "t",
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": "t",
+          "expression": "require.Equal(t, \"t\", roundTrip.TableName)",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "test",
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": "test",
+          "expression": "require.Equal(t, \"test\", roundTrip.GetTargetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "t",
+          "case_name": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "expected": "t",
+          "expression": "require.Equal(t, \"t\", roundTrip.GetTargetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "event": {
+            "version": 0,
+            "type": 5,
+            "schema_id": 0,
+            "schema_name": "test",
+            "table_name": "t",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "ALTER TABLE `test`.`t` ADD COLUMN age INT",
+            "start_ts": 100,
+            "finished_ts": 200,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "has_table_info": true,
+          "kind": "ddl",
+          "msgpack_hex": "83a3726f77c0a364646c84a364646c88a873746172742d747364a9636f6d6d69742d7473ccc8a57175657279d929414c544552205441424c45206074657374602e6074602041444420434f4c554d4e2061676520494e54a7636f6c756d6e739284a46e616d65a26964ae6f726967696e5f64656661756c74c0a47479706503a776657273696f6e0284a46e616d65a46e616d65ae6f726967696e5f64656661756c74c0a4747970650fa776657273696f6e02ae626c6f636b65642d7461626c6573c0b3626c6f636b65642d7461626c652d6e616d657390b36e6565642d64726f707065642d7461626c6573c0b16e6565645f61646465645f7461626c657390a47479706505aa7461626c652d6e616d6584a764622d6e616d65a474657374a874626c2d6e616d65a174a674626c2d696470ac69732d706172746974696f6ec2b27461626c652d736368656d612d73746f7265c0a47479706502",
+          "redo": {
+            "RedoRow": null,
+            "RedoDDL": {
+              "DDL": {
+                "StartTs": 100,
+                "CommitTs": 200,
+                "Query": "ALTER TABLE `test`.`t` ADD COLUMN age INT",
+                "Columns": [
+                  {
+                    "Name": "id",
+                    "OriginDefaultValue": null,
+                    "Type": 3,
+                    "Version": 2
+                  },
+                  {
+                    "Name": "name",
+                    "OriginDefaultValue": null,
+                    "Type": 15,
+                    "Version": 2
+                  }
+                ],
+                "BlockedTables": null,
+                "BlockedTableNames": null,
+                "NeedDroppedTables": null,
+                "NeedAddedTables": null
+              },
+              "Type": 5,
+              "TableName": {
+                "Schema": "test",
+                "Table": "t",
+                "TableID": 112,
+                "IsPartition": false,
+                "TargetSchema": "",
+                "TargetTable": ""
+              },
+              "TableSchemaStore": null
+            },
+            "Type": 2
+          },
+          "root": "TestRedoDDLEventToRedoLogWithoutRouting",
+          "stage": 0,
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "table_name": {
+            "Schema": "test",
+            "Table": "t",
+            "TableID": 112,
+            "IsPartition": false,
+            "TargetSchema": "",
+            "TargetTable": ""
+          },
+          "target_schema": "test",
+          "target_table": "t"
+        }
+      ]
+    },
+    "TestRedoRowEventToRedoLogHandlesNilTableInfo": {
+      "assertions": [
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.NotNil(t, redoRow)",
+          "kind": "require.NotNil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.NotNil(t, redoRow.Row)",
+          "kind": "require.NotNil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": 100,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": 100,
+          "expression": "require.Equal(t, uint64(100), redoRow.Row.StartTs)",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": 200,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": 200,
+          "expression": "require.Equal(t, uint64(200), redoRow.Row.CommitTs)",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Nil(t, redoRow.Row.Table)",
+          "kind": "require.Nil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Nil(t, redoRow.Row.Columns)",
+          "kind": "require.Nil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Nil(t, redoRow.Row.PreColumns)",
+          "kind": "require.Nil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Nil(t, redoRow.Row.IndexColumns)",
+          "kind": "require.Nil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Nil(t, redoRow.Columns)",
+          "kind": "require.Nil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "expected": true,
+          "expression": "require.Nil(t, redoRow.PreColumns)",
+          "kind": "require.Nil",
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "commit_ts": 200,
+          "has_table_info": false,
+          "kind": "row",
+          "msgpack_hex": "83a3726f7783a3726f7786a873746172742d747364a9636f6d6d69742d7473ccc8a57461626c65c0a7636f6c756d6e7390ab7072652d636f6c756d6e7390ad696e6465782d636f6c756d6e7390a7636f6c756d6e7390ab7072652d636f6c756d6e7390a364646cc0a47479706501",
+          "physical_table_id": 0,
+          "redo": {
+            "RedoRow": {
+              "Row": {
+                "StartTs": 100,
+                "CommitTs": 200,
+                "Table": null,
+                "Columns": null,
+                "PreColumns": null,
+                "IndexColumns": null
+              },
+              "Columns": null,
+              "PreColumns": null
+            },
+            "RedoDDL": null,
+            "Type": 1
+          },
+          "root": "TestRedoRowEventToRedoLogHandlesNilTableInfo",
+          "stage": 0,
+          "start_ts": 100,
+          "values": []
+        }
+      ]
+    },
+    "TestRedoRowEventToRedoLogWithoutRouting": {
+      "assertions": [
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": true,
+          "expression": "require.NotNil(t, job)",
+          "kind": "require.NotNil",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": -1
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": true,
+          "expression": "require.True(t, ok)",
+          "kind": "require.True",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": -1
+        },
+        {
+          "actual": "test",
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": "test",
+          "expression": "require.Equal(t, \"test\", redoRow.Row.Table.Schema)",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "t",
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": "t",
+          "expression": "require.Equal(t, \"t\", redoRow.Row.Table.Table)",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": 112,
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": 112,
+          "expression": "require.Equal(t, sourceTableInfo.TableName.TableID, redoRow.Row.Table.TableID)",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": false,
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": false,
+          "expression": "require.False(t, redoRow.Row.Table.IsPartition)",
+          "kind": "require.False",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": true,
+          "expression": "require.Empty(t, redoRow.Row.Table.TargetSchema)",
+          "kind": "require.Empty",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": true,
+          "expression": "require.Empty(t, redoRow.Row.Table.TargetTable)",
+          "kind": "require.Empty",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "test",
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": "test",
+          "expression": "require.Equal(t, \"test\", decoded.TableInfo.GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "t",
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": "t",
+          "expression": "require.Equal(t, \"t\", decoded.TableInfo.GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "test",
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": "test",
+          "expression": "require.Equal(t, \"test\", decoded.TableInfo.GetTargetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        },
+        {
+          "actual": "t",
+          "case_name": "TestRedoRowEventToRedoLogWithoutRouting",
+          "expected": "t",
+          "expression": "require.Equal(t, \"t\", decoded.TableInfo.GetTargetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "commit_ts": 470669031894679553,
+          "has_table_info": true,
+          "kind": "row",
+          "msgpack_hex": "83a3726f7783a3726f7786a873746172742d7473cf068826fda4dbffffa9636f6d6d69742d7473cf068826fda4dc0001a57461626c6584a764622d6e616d65a474657374a874626c2d6e616d65a174a674626c2d696470ac69732d706172746974696f6ec2a7636f6c756d6e739384a46e616d65a26964a47479706503a763686172736574a662696e617279a9636f6c6c6174696f6ea662696e61727984a46e616d65a46e616d65a4747970650fa763686172736574a7757466386d6234a9636f6c6c6174696f6eab757466386d62345f62696e84a46e616d65a3616765a47479706503a763686172736574a662696e617279a9636f6c6c6174696f6ea662696e617279ab7072652d636f6c756d6e7390ad696e6465782d636f6c756d6e73919100a7636f6c756d6e739383a6636f6c756d6e01b476616c75652d69732d656d7074792d6279746573c2a4666c61670b83a6636f6c756d6ec405616c696365b476616c75652d69732d656d7074792d6279746573c2a4666c61674083a6636f6c756d6e19b476616c75652d69732d656d7074792d6279746573c2a4666c616741ab7072652d636f6c756d6e7390a364646cc0a47479706501",
+          "physical_table_id": 112,
+          "redo": {
+            "RedoRow": {
+              "Row": {
+                "StartTs": 470669031894679551,
+                "CommitTs": 470669031894679553,
+                "Table": {
+                  "Schema": "test",
+                  "Table": "t",
+                  "TableID": 112,
+                  "IsPartition": false,
+                  "TargetSchema": "",
+                  "TargetTable": ""
+                },
+                "Columns": [
+                  {
+                    "Name": "id",
+                    "Type": 3,
+                    "Charset": "binary",
+                    "Collation": "binary"
+                  },
+                  {
+                    "Name": "name",
+                    "Type": 15,
+                    "Charset": "utf8mb4",
+                    "Collation": "utf8mb4_bin"
+                  },
+                  {
+                    "Name": "age",
+                    "Type": 3,
+                    "Charset": "binary",
+                    "Collation": "binary"
+                  }
+                ],
+                "PreColumns": null,
+                "IndexColumns": [
+                  [
+                    0
+                  ]
+                ]
+              },
+              "Columns": [
+                {
+                  "Value": 1,
+                  "ValueIsEmptyBytes": false,
+                  "Flag": 11
+                },
+                {
+                  "Value": "YWxpY2U=",
+                  "ValueIsEmptyBytes": false,
+                  "Flag": 64
+                },
+                {
+                  "Value": 25,
+                  "ValueIsEmptyBytes": false,
+                  "Flag": 65
+                }
+              ],
+              "PreColumns": null
+            },
+            "RedoDDL": null,
+            "Type": 1
+          },
+          "root": "TestRedoRowEventToRedoLogWithoutRouting",
+          "stage": 0,
+          "start_ts": 470669031894679551,
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 3,
+                "name": {
+                  "O": "age",
+                  "L": "age"
+                },
+                "offset": 2,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 0,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "table_name": {
+            "Schema": "test",
+            "Table": "t",
+            "TableID": 112,
+            "IsPartition": false,
+            "TargetSchema": "",
+            "TargetTable": ""
+          },
+          "values": [
+            {
+              "kind": 1,
+              "name": "id",
+              "text": "1",
+              "value": 1
+            },
+            {
+              "kind": 5,
+              "name": "name",
+              "text": "alice",
+              "value": "alice"
+            },
+            {
+              "kind": 1,
+              "name": "age",
+              "text": "25",
+              "value": 25
+            }
+          ]
+        }
+      ]
+    },
+    "TestRedoUsesRoutedTableNames": {
+      "assertions": [
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.NotNil(t, job)",
+          "kind": "require.NotNil",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": -1
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", redoDDLEvent.TableName.Schema)",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", redoDDLEvent.TableName.Table)",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, redoDDLEvent.TableName.TargetSchema)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, redoDDLEvent.TableName.TargetTable)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", ddlEvent.SchemaName)",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", ddlEvent.TableName)",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, ddlEvent.targetSchemaName)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, ddlEvent.targetTableName)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", ddlEvent.GetTargetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", ddlEvent.GetTargetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", ddlEvent.TableInfo.GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", ddlEvent.TableInfo.GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, ddlEvent.TableInfo.TableName.TargetSchema)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, ddlEvent.TableInfo.TableName.TargetTable)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", ddlEvent.TableInfo.GetTargetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", ddlEvent.TableInfo.GetTargetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "target_db",
+              "TableName": "target_table"
+            }
+          ],
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": [
+            {
+              "SchemaName": "target_db",
+              "TableName": "target_table"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"target_db\", TableName: \"target_table\"}}, ddlEvent.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.True(t, ok)",
+          "kind": "require.True",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", redoRow.Row.Table.Schema)",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", redoRow.Row.Table.Table)",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, redoRow.Row.Table.TargetSchema)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        },
+        {
+          "actual": true,
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": true,
+          "expression": "require.Empty(t, redoRow.Row.Table.TargetTable)",
+          "kind": "require.Empty",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", decoded.TableInfo.GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", decoded.TableInfo.GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        },
+        {
+          "actual": "target_db",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_db",
+          "expression": "require.Equal(t, \"target_db\", decoded.TableInfo.GetTargetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        },
+        {
+          "actual": "target_table",
+          "case_name": "TestRedoUsesRoutedTableNames",
+          "expected": "target_table",
+          "expression": "require.Equal(t, \"target_table\", decoded.TableInfo.GetTargetTableName())",
+          "kind": "require.Equal",
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1
+        }
+      ],
+      "events": [
+        {
+          "event": {
+            "version": 0,
+            "type": 5,
+            "schema_id": 0,
+            "schema_name": "test",
+            "table_name": "t",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "ALTER TABLE `target_db`.`target_table` ADD COLUMN age INT",
+            "start_ts": 100,
+            "finished_ts": 200,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "has_table_info": true,
+          "kind": "ddl",
+          "msgpack_hex": "83a3726f77c0a364646c84a364646c88a873746172742d747364a9636f6d6d69742d7473ccc8a57175657279d939414c544552205441424c4520607461726765745f6462602e607461726765745f7461626c65602041444420434f4c554d4e2061676520494e54a7636f6c756d6e739284a46e616d65a26964ae6f726967696e5f64656661756c74c0a47479706503a776657273696f6e0284a46e616d65a46e616d65ae6f726967696e5f64656661756c74c0a4747970650fa776657273696f6e02ae626c6f636b65642d7461626c6573c0b3626c6f636b65642d7461626c652d6e616d657390b36e6565642d64726f707065642d7461626c6573c0b16e6565645f61646465645f7461626c657390a47479706505aa7461626c652d6e616d6584a764622d6e616d65a97461726765745f6462a874626c2d6e616d65ac7461726765745f7461626c65a674626c2d696470ac69732d706172746974696f6ec2b27461626c652d736368656d612d73746f7265c0a47479706502",
+          "redo": {
+            "RedoRow": null,
+            "RedoDDL": {
+              "DDL": {
+                "StartTs": 100,
+                "CommitTs": 200,
+                "Query": "ALTER TABLE `target_db`.`target_table` ADD COLUMN age INT",
+                "Columns": [
+                  {
+                    "Name": "id",
+                    "OriginDefaultValue": null,
+                    "Type": 3,
+                    "Version": 2
+                  },
+                  {
+                    "Name": "name",
+                    "OriginDefaultValue": null,
+                    "Type": 15,
+                    "Version": 2
+                  }
+                ],
+                "BlockedTables": null,
+                "BlockedTableNames": null,
+                "NeedDroppedTables": null,
+                "NeedAddedTables": null
+              },
+              "Type": 5,
+              "TableName": {
+                "Schema": "target_db",
+                "Table": "target_table",
+                "TableID": 112,
+                "IsPartition": false,
+                "TargetSchema": "",
+                "TargetTable": ""
+              },
+              "TableSchemaStore": null
+            },
+            "Type": 2
+          },
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 0,
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "table_name": {
+            "Schema": "test",
+            "Table": "t",
+            "TableID": 112,
+            "IsPartition": false,
+            "TargetSchema": "target_db",
+            "TargetTable": "target_table"
+          },
+          "target_schema": "target_db",
+          "target_table": "target_table"
+        },
+        {
+          "commit_ts": 470669031488618499,
+          "has_table_info": true,
+          "kind": "row",
+          "msgpack_hex": "83a3726f7783a3726f7786a873746172742d7473cf068826fd8ca80001a9636f6d6d69742d7473cf068826fd8ca80003a57461626c6584a764622d6e616d65a97461726765745f6462a874626c2d6e616d65ac7461726765745f7461626c65a674626c2d696470ac69732d706172746974696f6ec2a7636f6c756d6e739284a46e616d65a26964a47479706503a763686172736574a662696e617279a9636f6c6c6174696f6ea662696e61727984a46e616d65a46e616d65a4747970650fa763686172736574a7757466386d6234a9636f6c6c6174696f6eab757466386d62345f62696eab7072652d636f6c756d6e7390ad696e6465782d636f6c756d6e73919100a7636f6c756d6e739283a6636f6c756d6e01b476616c75652d69732d656d7074792d6279746573c2a4666c61670b83a6636f6c756d6ec405616c696365b476616c75652d69732d656d7074792d6279746573c2a4666c616740ab7072652d636f6c756d6e7390a364646cc0a47479706501",
+          "physical_table_id": 112,
+          "redo": {
+            "RedoRow": {
+              "Row": {
+                "StartTs": 470669031488618497,
+                "CommitTs": 470669031488618499,
+                "Table": {
+                  "Schema": "target_db",
+                  "Table": "target_table",
+                  "TableID": 112,
+                  "IsPartition": false,
+                  "TargetSchema": "",
+                  "TargetTable": ""
+                },
+                "Columns": [
+                  {
+                    "Name": "id",
+                    "Type": 3,
+                    "Charset": "binary",
+                    "Collation": "binary"
+                  },
+                  {
+                    "Name": "name",
+                    "Type": 15,
+                    "Charset": "utf8mb4",
+                    "Collation": "utf8mb4_bin"
+                  }
+                ],
+                "PreColumns": null,
+                "IndexColumns": [
+                  [
+                    0
+                  ]
+                ]
+              },
+              "Columns": [
+                {
+                  "Value": 1,
+                  "ValueIsEmptyBytes": false,
+                  "Flag": 11
+                },
+                {
+                  "Value": "YWxpY2U=",
+                  "ValueIsEmptyBytes": false,
+                  "Flag": 64
+                }
+              ],
+              "PreColumns": null
+            },
+            "RedoDDL": null,
+            "Type": 1
+          },
+          "root": "TestRedoUsesRoutedTableNames",
+          "stage": 1,
+          "start_ts": 470669031488618497,
+          "table_info": {
+            "id": 112,
+            "name": {
+              "O": "t",
+              "L": "t"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 15,
+                  "Flag": 0,
+                  "Flen": 32,
+                  "Decimal": 0,
+                  "Charset": "utf8mb4",
+                  "Collate": "utf8mb4_bin",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          },
+          "table_name": {
+            "Schema": "test",
+            "Table": "t",
+            "TableID": 112,
+            "IsPartition": false,
+            "TargetSchema": "target_db",
+            "TargetTable": "target_table"
+          },
+          "values": [
+            {
+              "kind": 1,
+              "name": "id",
+              "text": "1",
+              "value": 1
+            },
+            {
+              "kind": 5,
+              "name": "name",
+              "text": "alice",
+              "value": "alice"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "original_assertions_retained": true,
+  "reference_only": true,
+  "new_rust_root_credit": 0
+}

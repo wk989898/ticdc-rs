@@ -1,0 +1,1224 @@
+{
+  "source": "TiDB/TiKV v8.5.8 SQL snapshot 469960443799535618, HTTP schema/MVCC; MySQL 8.2.0 SHOW CREATE",
+  "tables": [
+    {
+      "name": "generated_fixture",
+      "table_info": {
+        "id": 112,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "(`n` + 1) * 2",
+            "generated_stored": false,
+            "dependences": {
+              "n": {}
+            },
+            "type": {
+              "Tp": 8,
+              "Flag": 0,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "n",
+              "L": "n"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 4,
+            "name": {
+              "O": "price",
+              "L": "price"
+            },
+            "offset": 3,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 246,
+              "Flag": 0,
+              "Flen": 20,
+              "Decimal": 6,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 5,
+            "name": {
+              "O": "s",
+              "L": "s"
+            },
+            "offset": 4,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 40,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 6,
+            "name": {
+              "O": "payload",
+              "L": "payload"
+            },
+            "offset": 5,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 245,
+              "Flag": 128,
+              "Flen": 4294967295,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 7,
+            "name": {
+              "O": "total",
+              "L": "total"
+            },
+            "offset": 6,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`price` * 2",
+            "generated_stored": true,
+            "dependences": {
+              "price": {}
+            },
+            "type": {
+              "Tp": 246,
+              "Flag": 0,
+              "Flen": 22,
+              "Decimal": 6,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 8,
+            "name": {
+              "O": "label",
+              "L": "label"
+            },
+            "offset": 7,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "concat(`s`, _utf8mb4':', `n`)",
+            "generated_stored": true,
+            "dependences": {
+              "n": {},
+              "s": {}
+            },
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 60,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 9,
+            "name": {
+              "O": "jkey",
+              "L": "jkey"
+            },
+            "offset": 8,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "json_unquote(json_extract(`payload`, _utf8mb4'$.k'))",
+            "generated_stored": false,
+            "dependences": {
+              "payload": {}
+            },
+            "type": {
+              "Tp": 15,
+              "Flag": 8,
+              "Flen": 40,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 10,
+            "name": {
+              "O": "addv",
+              "L": "addv"
+            },
+            "offset": 9,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`n` * 3",
+            "generated_stored": false,
+            "dependences": {
+              "n": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 2,
+            "idx_name": {
+              "O": "jidx",
+              "L": "jidx"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "jkey",
+                  "L": "jkey"
+                },
+                "offset": 8,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null
+      },
+      "rows": [
+        {
+          "key": "7480000000000000705F728000000000000001",
+          "row": "gAAGAAAAAwQFBgcIAQANABMALAA5AEIAFBQGgAAAALxhTgHiQOabtOaWsAEBAAAAGAAAABMAAAABAAwUAAAAawNuZXcWBoAAAAABeMKcA8SA5pu05pawOjIw",
+          "sql": [
+            "42",
+            "1",
+            "20",
+            "12345678.123456",
+            "X'E69BB4E696B0'",
+            "{\"k\": \"new\"}",
+            "24691356.246912",
+            "X'E69BB4E696B03A3230'",
+            "X'6E6577'",
+            "60"
+          ]
+        },
+        {
+          "key": "7480000000000000705F728000000000000002",
+          "row": "gAAAAAAA",
+          "sql": [
+            "NULL",
+            "2",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL"
+          ]
+        }
+      ],
+      "show_create": "CREATE TABLE `generated_fixture` (\n  `g` bigint GENERATED ALWAYS AS ((`n` + 1) * 2) VIRTUAL,\n  `id` bigint NOT NULL,\n  `n` int DEFAULT NULL,\n  `price` decimal(20,6) DEFAULT NULL,\n  `s` varchar(40) DEFAULT NULL,\n  `payload` json DEFAULT NULL,\n  `total` decimal(22,6) GENERATED ALWAYS AS (`price` * 2) STORED,\n  `label` varchar(60) GENERATED ALWAYS AS (concat(`s`, _utf8mb4':', `n`)) STORED,\n  `jkey` varchar(40) GENERATED ALWAYS AS (json_unquote(json_extract(`payload`, _utf8mb4'$.k'))) VIRTUAL,\n  `addv` int GENERATED ALWAYS AS (`n` * 3) VIRTUAL,\n  PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,\n  KEY `jidx` (`jkey`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"
+    },
+    {
+      "name": "generated_mysql_fixture",
+      "table_info": {
+        "id": 121,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`n` + 1",
+            "generated_stored": false,
+            "dependences": {
+              "n": {}
+            },
+            "type": {
+              "Tp": 8,
+              "Flag": 8,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 8,
+              "Flag": 4099,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "n",
+              "L": "n"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 4,
+            "name": {
+              "O": "price",
+              "L": "price"
+            },
+            "offset": 3,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 246,
+              "Flag": 0,
+              "Flen": 20,
+              "Decimal": 6,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 5,
+            "name": {
+              "O": "s",
+              "L": "s"
+            },
+            "offset": 4,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 40,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 6,
+            "name": {
+              "O": "payload",
+              "L": "payload"
+            },
+            "offset": 5,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 245,
+              "Flag": 128,
+              "Flen": 4294967295,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 7,
+            "name": {
+              "O": "total",
+              "L": "total"
+            },
+            "offset": 6,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`price` * 2",
+            "generated_stored": true,
+            "dependences": {
+              "price": {}
+            },
+            "type": {
+              "Tp": 246,
+              "Flag": 0,
+              "Flen": 22,
+              "Decimal": 6,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 8,
+            "name": {
+              "O": "label",
+              "L": "label"
+            },
+            "offset": 7,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "concat(`s`, _utf8mb4':', `n`)",
+            "generated_stored": true,
+            "dependences": {
+              "n": {},
+              "s": {}
+            },
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 60,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 9,
+            "name": {
+              "O": "jkey",
+              "L": "jkey"
+            },
+            "offset": 8,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "json_unquote(json_extract(`payload`, _utf8mb4'$.k'))",
+            "generated_stored": false,
+            "dependences": {
+              "payload": {}
+            },
+            "type": {
+              "Tp": 15,
+              "Flag": 8,
+              "Flen": 40,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 10,
+            "name": {
+              "O": "addv",
+              "L": "addv"
+            },
+            "offset": 9,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`n` * 3",
+            "generated_stored": false,
+            "dependences": {
+              "n": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "gidx",
+              "L": "gidx"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 0,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          },
+          {
+            "id": 2,
+            "idx_name": {
+              "O": "jidx",
+              "L": "jidx"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "jkey",
+                  "L": "jkey"
+                },
+                "offset": 8,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null
+      },
+      "rows": [
+        {
+          "key": "7480000000000000795F728000000000000001",
+          "row": "gAAGAAAAAwQFBgcIAQANABMALgA7AEQAChQGgAAAALxhTgHiQOS4reaWhwEBAAAAGgAAABMAAAABAAwUAAAAawV2YWx1ZRYGgAAAAAF4wpwDxIDkuK3mloc6MTA=",
+          "sql": [
+            "11",
+            "1",
+            "10",
+            "12345678.123456",
+            "X'E4B8ADE69687'",
+            "{\"k\": \"value\"}",
+            "24691356.246912",
+            "X'E4B8ADE696873A3130'",
+            "X'76616C7565'",
+            "30"
+          ]
+        },
+        {
+          "key": "7480000000000000795F728000000000000002",
+          "row": "gAAAAAAA",
+          "sql": [
+            "NULL",
+            "2",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL",
+            "NULL"
+          ]
+        }
+      ],
+      "show_create": "CREATE TABLE `generated_mysql_fixture` (\n  `g` bigint GENERATED ALWAYS AS (`n` + 1) VIRTUAL,\n  `id` bigint NOT NULL,\n  `n` int DEFAULT NULL,\n  `price` decimal(20,6) DEFAULT NULL,\n  `s` varchar(40) DEFAULT NULL,\n  `payload` json DEFAULT NULL,\n  `total` decimal(22,6) GENERATED ALWAYS AS (`price` * 2) STORED,\n  `label` varchar(60) GENERATED ALWAYS AS (concat(`s`, _utf8mb4':', `n`)) STORED,\n  `jkey` varchar(40) GENERATED ALWAYS AS (json_unquote(json_extract(`payload`, _utf8mb4'$.k'))) VIRTUAL,\n  `addv` int GENERATED ALWAYS AS (`n` * 3) VIRTUAL,\n  PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,\n  KEY `gidx` (`g`),\n  KEY `jidx` (`jkey`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
+      "mysql_show_create": "CREATE TABLE `generated_mysql_fixture` (\n  `g` bigint GENERATED ALWAYS AS ((`n` + 1)) VIRTUAL,\n  `id` bigint NOT NULL,\n  `n` int DEFAULT NULL,\n  `price` decimal(20,6) DEFAULT NULL,\n  `s` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,\n  `payload` json DEFAULT NULL,\n  `total` decimal(22,6) GENERATED ALWAYS AS ((`price` * 2)) STORED,\n  `label` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (concat(`s`,_utf8mb4':',`n`)) STORED,\n  `jkey` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (json_unquote(json_extract(`payload`,_utf8mb4'$.k'))) VIRTUAL,\n  `addv` int GENERATED ALWAYS AS ((`n` * 3)) VIRTUAL,\n  PRIMARY KEY (`id`),\n  KEY `gidx` (`g`),\n  KEY `jidx` (`jkey`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"
+    },
+    {
+      "name": "generated_key",
+      "table_info": {
+        "id": 114,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null
+      },
+      "rows": [
+        {
+          "key": "7480000000000000725F728000000000000001",
+          "row": "gAACAAAAAQIBAAIAChQ=",
+          "sql": [
+            "10",
+            "20"
+          ]
+        }
+      ],
+      "show_create": "CREATE TABLE `generated_key` (\n  `v` int DEFAULT NULL,\n  `g` int GENERATED ALWAYS AS (`v` + 10) STORED NOT NULL,\n  UNIQUE KEY `identity_key` (`g`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
+      "mysql_show_create": "CREATE TABLE `generated_key` (\n  `v` int DEFAULT NULL,\n  `g` int GENERATED ALWAYS AS ((`v` + 10)) STORED NOT NULL,\n  UNIQUE KEY `identity_key` (`g`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"
+    },
+    {
+      "name": "generated_virtual_key",
+      "table_info": {
+        "id": 116,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": false,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4101,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "identity_key",
+              "L": "identity_key"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "g",
+                  "L": "g"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null
+      },
+      "rows": [
+        {
+          "key": "7480000000000000745F728000000000000001",
+          "row": "gAABAAAAAQEACg==",
+          "sql": [
+            "10",
+            "20"
+          ]
+        }
+      ],
+      "show_create": "CREATE TABLE `generated_virtual_key` (\n  `v` int DEFAULT NULL,\n  `g` int GENERATED ALWAYS AS (`v` + 10) VIRTUAL NOT NULL,\n  UNIQUE KEY `identity_key` (`g`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
+      "mysql_show_create": "CREATE TABLE `generated_virtual_key` (\n  `v` int DEFAULT NULL,\n  `g` int GENERATED ALWAYS AS ((`v` + 10)) VIRTUAL NOT NULL,\n  UNIQUE KEY `identity_key` (`g`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"
+    },
+    {
+      "name": "generated_primary",
+      "table_info": {
+        "id": 118,
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "g",
+              "L": "g"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "`v` + 10",
+            "generated_stored": true,
+            "dependences": {
+              "v": {}
+            },
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "partition": null
+      },
+      "rows": [
+        {
+          "key": "7480000000000000765F72800000000000000B",
+          "row": "gAABAAAAAQEAAQ==",
+          "sql": [
+            "1",
+            "11"
+          ]
+        },
+        {
+          "key": "7480000000000000765F72800000000000000C",
+          "row": "gAABAAAAAQEAAg==",
+          "sql": [
+            "2",
+            "12"
+          ]
+        }
+      ],
+      "show_create": "CREATE TABLE `generated_primary` (\n  `v` int DEFAULT NULL,\n  `g` int GENERATED ALWAYS AS (`v` + 10) STORED NOT NULL,\n  PRIMARY KEY (`g`) /*T![clustered_index] CLUSTERED */\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
+      "mysql_show_create": "CREATE TABLE `generated_primary` (\n  `v` int DEFAULT NULL,\n  `g` int GENERATED ALWAYS AS ((`v` + 10)) STORED NOT NULL,\n  PRIMARY KEY (`g`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    }
+  ]
+}

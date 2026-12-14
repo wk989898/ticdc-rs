@@ -1,0 +1,1437 @@
+[
+  {
+    "toml": "",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[consistent]\nlevel=\"eventual\"\nstorage=\"file:///tmp/redo\"",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "eventual",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "file:///tmp/redo",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "case-sensitive=true\nforce-replicate=true\nmemory-quota=123456",
+    "value": {
+      "memory_quota": 123456,
+      "case_sensitive": true,
+      "force_replicate": true,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[filter]\nrules=[\"db.*\",\"!db.skip\"]",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "db.*",
+          "!db.skip"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[sink]\nprotocol=\"canal-json\"",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "protocol": "canal-json",
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[sink.csv]\nquote=\"\\\"\"\ndelimiter=\"|\"",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": "|",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "sync-point-interval=\"1h2m3.4s\"",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 3723400000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "changefeed-error-stuck-duration=\"30m\"",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "error": "toml: line 1 (last key \"force-replicate\"): incompatible types: TOML value has type string; destination has type boolean",
+    "toml": "force-replicate=\"true\""
+  },
+  {
+    "toml": "unknown=true",
+    "unknown": [
+      [
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "error": "toml: line 2 (last key \"consistent.flush-interval\"): incompatible types: TOML value has type string; destination has type integer",
+    "toml": "[consistent]\nflush-interval=\"2s\""
+  },
+  {
+    "toml": "[consistent]\nflush-worker-num=-1",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": -1,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[[sink.dispatchers]]\nmatcher=[\"db.*\"]\npartition=\"table\"\ntopic=\"x\"",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "dispatchers": [
+          {
+            "matcher": [
+              "db.*"
+            ],
+            "partition": "table",
+            "topic": "x"
+          }
+        ],
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[sink.mysql-config]\nworker-count=4",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "mysql_config": {
+          "worker_count": 4
+        },
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[filter]\nrules=[]",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {},
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[sink]\nadvance-timeout-in-sec=10",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 10,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[consistent.memory-usage]\nmemory-quota-percentage=51",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 51
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[sink.open]\noutput-old-value=true\n",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  },
+  {
+    "toml": "[sink.debezium]\noutput-old-value=true\n",
+    "value": {
+      "memory_quota": 1073741824,
+      "case_sensitive": false,
+      "check_gc_safe_point": true,
+      "enable_sync_point": false,
+      "enable_table_monitor": false,
+      "bdr_mode": false,
+      "sync_point_interval": 600000000000,
+      "sync_point_retention": 86400000000000,
+      "filter": {
+        "rules": [
+          "*.*"
+        ]
+      },
+      "mounter": {
+        "worker_num": 16
+      },
+      "sink": {
+        "csv": {
+          "delimiter": ",",
+          "quote": "\"",
+          "null": "\\N",
+          "include_commit_ts": false,
+          "binary_encoding_method": "base64",
+          "output_old_value": false,
+          "output_handle_key": false,
+          "output_field_header": false
+        },
+        "encoder_concurrency": 32,
+        "terminator": "\r\n",
+        "date_separator": "day",
+        "enable_partition_separator": true,
+        "only_output_updated_columns": false,
+        "delete_only_output_handle_key_columns": false,
+        "content_compatible": false,
+        "advance_timeout": 150,
+        "send_bootstrap_interval_in_sec": 120,
+        "send_bootstrap_in_msg_count": 10000,
+        "send_bootstrap_to_all_partition": true,
+        "send-all-bootstrap-at-start": false,
+        "debezium_disable_schema": false,
+        "debezium": {
+          "output_old_value": true
+        },
+        "open": {
+          "output_old_value": true
+        }
+      },
+      "consistent": {
+        "level": "none",
+        "max_log_size": 64,
+        "flush_interval": 2000,
+        "meta_flush_interval": 200,
+        "encoding_worker_num": 16,
+        "flush_worker_num": 8,
+        "storage": "",
+        "use_file_backend": false,
+        "compression": "",
+        "memory_usage": {
+          "memory_quota_percentage": 50
+        }
+      },
+      "scheduler": {
+        "enable_table_across_nodes": false,
+        "region_threshold": 10000,
+        "region_count_per_span": 100,
+        "region_count_refresh_interval": 300000000000,
+        "write_key_threshold": 0,
+        "scheduling_task_count_per_node": 20,
+        "enable_splittable_check": false,
+        "force_split": false,
+        "balance_score_threshold": 20,
+        "min_traffic_percentage": 0.8,
+        "max_traffic_percentage": 1.25
+      },
+      "integrity": {
+        "integrity_check_level": "none",
+        "corruption_handle_level": "warn"
+      },
+      "changefeed_error_stuck_duration": 1800000000000,
+      "synced_status": {
+        "synced_check_interval": 300,
+        "checkpoint_interval": 15
+      }
+    }
+  }
+]

@@ -1,0 +1,29 @@
+CARGO ?= cargo
+PYTHON ?= python3
+SINK ?= mysql
+CASES ?= simple
+TEST_ARGS ?=
+INTEGRATION_ARGS ?=
+
+.PHONY: build release test verify-integration integration-prepare integration-list integration
+
+build:
+	$(CARGO) build --locked
+
+release:
+	$(CARGO) build --locked --release
+
+test:
+	$(CARGO) test --locked $(TEST_ARGS)
+
+verify-integration:
+	$(PYTHON) -B scripts/integration-test.py --verify
+
+integration-prepare:
+	bash scripts/prepare-integration.sh
+
+integration-list:
+	$(PYTHON) -B tests/integration_tests/run.py "$(SINK)" --list
+
+integration:
+	TICDC_TEST_CARGO="$(CARGO)" $(PYTHON) -B tests/integration_tests/run.py "$(SINK)" "$(CASES)" -- $(INTEGRATION_ARGS)

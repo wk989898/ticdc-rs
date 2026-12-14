@@ -1,0 +1,12 @@
+// Wire-compatible projection of pingcap/kvproto @ 92b0414aeed8 (Apache-2.0).
+syntax = "proto3";
+package tikvpb;
+import "kvrpcpb.proto";
+service Tikv {
+  rpc KvScan(kvrpcpb.ScanRequest) returns (kvrpcpb.ScanResponse);
+  rpc KvScanLock(kvrpcpb.ScanLockRequest) returns (kvrpcpb.ScanLockResponse);
+  rpc KvCheckTxnStatus(kvrpcpb.CheckTxnStatusRequest) returns (kvrpcpb.CheckTxnStatusResponse);
+  rpc KvCheckSecondaryLocks(kvrpcpb.CheckSecondaryLocksRequest) returns (kvrpcpb.CheckSecondaryLocksResponse);
+  rpc KvResolveLock(kvrpcpb.ResolveLockRequest) returns (kvrpcpb.ResolveLockResponse);
+  rpc KVPessimisticRollback(kvrpcpb.PessimisticRollbackRequest) returns (kvrpcpb.PessimisticRollbackResponse);
+}

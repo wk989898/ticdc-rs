@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "name": "count_zero",
+      "count": 0,
+      "bytes": null,
+      "original": true,
+      "contains": "",
+      "error": ""
+    },
+    {
+      "name": "bytes_zero",
+      "count": null,
+      "bytes": 0,
+      "original": true,
+      "contains": "",
+      "error": ""
+    },
+    {
+      "name": "both_one",
+      "count": 1,
+      "bytes": 1,
+      "original": true,
+      "contains": "",
+      "error": ""
+    },
+    {
+      "name": "maximum_count",
+      "count": 8192,
+      "bytes": null,
+      "original": true,
+      "contains": "",
+      "error": ""
+    },
+    {
+      "name": "oversized_count",
+      "count": 8193,
+      "bytes": null,
+      "original": true,
+      "contains": "event-collector-batch-count",
+      "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-count must be set not larger than %d%!(EXTRA int=8192)"
+    },
+    {
+      "name": "negative_count",
+      "count": -1,
+      "bytes": null,
+      "original": true,
+      "contains": "event-collector-batch-count",
+      "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-count must be set not smaller than 0"
+    },
+    {
+      "name": "negative_bytes",
+      "count": null,
+      "bytes": -1,
+      "original": true,
+      "contains": "event-collector-batch-bytes",
+      "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-bytes must be set not smaller than 0"
+    },
+    {
+      "name": "negative_count_before_bytes",
+      "count": -1,
+      "bytes": -1,
+      "original": false,
+      "contains": "",
+      "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-count must be set not smaller than 0"
+    },
+    {
+      "name": "oversized_count_before_bytes",
+      "count": 8193,
+      "bytes": -1,
+      "original": false,
+      "contains": "",
+      "error": "[CDC:ErrInvalidReplicaConfig]invalid replica config, event-collector-batch-count must be set not larger than %d%!(EXTRA int=8192)"
+    },
+    {
+      "name": "absent_overrides",
+      "count": null,
+      "bytes": null,
+      "original": false,
+      "contains": "",
+      "error": ""
+    }
+  ],
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "maximum_count": 8192,
+  "original_root": "pkg/config/replica_config_test.go::TestReplicaConfigValidateBatchConfig",
+  "sink_uri": "mysql://localhost:3306/test"
+}

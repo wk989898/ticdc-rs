@@ -1,0 +1,347 @@
+[
+  {
+    "name": "id",
+    "tp": 3,
+    "value": {
+      "kind": "signed",
+      "value": 1
+    }
+  },
+  {
+    "name": "c_tinyint",
+    "tp": 1,
+    "value": {
+      "kind": "signed",
+      "value": 1
+    }
+  },
+  {
+    "name": "c_smallint",
+    "tp": 2,
+    "value": {
+      "kind": "signed",
+      "value": 2
+    }
+  },
+  {
+    "name": "c_mediumint",
+    "tp": 9,
+    "value": {
+      "kind": "signed",
+      "value": 3
+    }
+  },
+  {
+    "name": "c_int",
+    "tp": 3,
+    "value": {
+      "kind": "signed",
+      "value": 4
+    }
+  },
+  {
+    "name": "c_bigint",
+    "tp": 8,
+    "value": {
+      "kind": "signed",
+      "value": 5
+    }
+  },
+  {
+    "name": "c_unsigned_tinyint",
+    "tp": 1,
+    "value": {
+      "kind": "unsigned",
+      "value": 1
+    }
+  },
+  {
+    "name": "c_unsigned_smallint",
+    "tp": 2,
+    "value": {
+      "kind": "unsigned",
+      "value": 2
+    }
+  },
+  {
+    "name": "c_unsigned_mediumint",
+    "tp": 9,
+    "value": {
+      "kind": "unsigned",
+      "value": 3
+    }
+  },
+  {
+    "name": "c_unsigned_int",
+    "tp": 3,
+    "value": {
+      "kind": "unsigned",
+      "value": 4
+    }
+  },
+  {
+    "name": "c_unsigned_bigint",
+    "tp": 8,
+    "value": {
+      "kind": "unsigned",
+      "value": 5
+    }
+  },
+  {
+    "name": "c_float",
+    "tp": 4,
+    "value": {
+      "kind": "float32",
+      "bits": 1157398693
+    }
+  },
+  {
+    "name": "c_double",
+    "tp": 5,
+    "value": {
+      "kind": "float64",
+      "bits": 4656599002659591238
+    }
+  },
+  {
+    "name": "c_decimal",
+    "tp": 246,
+    "value": {
+      "kind": "decimal",
+      "value": "2020"
+    }
+  },
+  {
+    "name": "c_decimal_2",
+    "tp": 246,
+    "value": {
+      "kind": "decimal",
+      "value": "2021.1208"
+    }
+  },
+  {
+    "name": "c_unsigned_float",
+    "tp": 4,
+    "value": {
+      "kind": "float32",
+      "bits": 1078529622
+    }
+  },
+  {
+    "name": "c_unsigned_double",
+    "tp": 5,
+    "value": {
+      "kind": "float64",
+      "bits": 4613303261053576649
+    }
+  },
+  {
+    "name": "c_unsigned_decimal",
+    "tp": 246,
+    "value": {
+      "kind": "decimal",
+      "value": "8000"
+    }
+  },
+  {
+    "name": "c_unsigned_decimal_2",
+    "tp": 246,
+    "value": {
+      "kind": "decimal",
+      "value": "179394.2330"
+    }
+  },
+  {
+    "name": "c_date",
+    "tp": 10,
+    "value": {
+      "kind": "date_time",
+      "value": [
+        2020,
+        2,
+        20,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "name": "c_datetime",
+    "tp": 12,
+    "value": {
+      "kind": "date_time",
+      "value": [
+        2020,
+        2,
+        20,
+        2,
+        20,
+        20,
+        0
+      ]
+    }
+  },
+  {
+    "name": "c_timestamp",
+    "tp": 7,
+    "value": {
+      "kind": "date_time",
+      "value": [
+        2020,
+        2,
+        20,
+        2,
+        20,
+        20,
+        0
+      ]
+    }
+  },
+  {
+    "name": "c_time",
+    "tp": 11,
+    "value": {
+      "kind": "duration_micros",
+      "value": 8420000000
+    }
+  },
+  {
+    "name": "c_year",
+    "tp": 13,
+    "value": {
+      "kind": "signed",
+      "value": 2020
+    }
+  },
+  {
+    "name": "c_tinytext",
+    "tp": 249,
+    "value": {
+      "kind": "bytes",
+      "hex": "38393530344534373044304131413041"
+    }
+  },
+  {
+    "name": "c_text",
+    "tp": 252,
+    "value": {
+      "kind": "bytes",
+      "hex": "38393530344534373044304131413041"
+    }
+  },
+  {
+    "name": "c_mediumtext",
+    "tp": 250,
+    "value": {
+      "kind": "bytes",
+      "hex": "38393530344534373044304131413041"
+    }
+  },
+  {
+    "name": "c_longtext",
+    "tp": 251,
+    "value": {
+      "kind": "bytes",
+      "hex": "38393530344534373044304131413041"
+    }
+  },
+  {
+    "name": "c_tinyblob",
+    "tp": 249,
+    "value": {
+      "kind": "bytes",
+      "hex": "89504e470d0a1a0a"
+    }
+  },
+  {
+    "name": "c_blob",
+    "tp": 252,
+    "value": {
+      "kind": "bytes",
+      "hex": "89504e470d0a1a0a"
+    }
+  },
+  {
+    "name": "c_mediumblob",
+    "tp": 250,
+    "value": {
+      "kind": "bytes",
+      "hex": "89504e470d0a1a0a"
+    }
+  },
+  {
+    "name": "c_longblob",
+    "tp": 251,
+    "value": {
+      "kind": "bytes",
+      "hex": "89504e470d0a1a0a"
+    }
+  },
+  {
+    "name": "c_char",
+    "tp": 254,
+    "value": {
+      "kind": "bytes",
+      "hex": "38393530344534373044304131413041"
+    }
+  },
+  {
+    "name": "c_varchar",
+    "tp": 15,
+    "value": {
+      "kind": "bytes",
+      "hex": "38393530344534373044304131413041"
+    }
+  },
+  {
+    "name": "c_binary",
+    "tp": 254,
+    "value": {
+      "kind": "bytes",
+      "hex": "89504e470d0a1a0a0000000000000000"
+    }
+  },
+  {
+    "name": "c_varbinary",
+    "tp": 15,
+    "value": {
+      "kind": "bytes",
+      "hex": "89504e470d0a1a0a"
+    }
+  },
+  {
+    "name": "c_enum",
+    "tp": 247,
+    "value": {
+      "kind": "enum",
+      "value": 2
+    }
+  },
+  {
+    "name": "c_set",
+    "tp": 248,
+    "value": {
+      "kind": "set",
+      "value": 6
+    }
+  },
+  {
+    "name": "c_bit",
+    "tp": 16,
+    "value": {
+      "kind": "bit",
+      "value": 65,
+      "native_literal_hex": "0000000000000041"
+    }
+  },
+  {
+    "name": "c_json",
+    "tp": 245,
+    "value": {
+      "kind": "json",
+      "hex": "0103000000470000002900000004002d00000004003100000004000c350000000c3c0000000c430000006b6579316b6579326b6579330676616c7565310676616c75653203313233"
+    }
+  }
+]

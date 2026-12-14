@@ -1,0 +1,281 @@
+{
+  "cases": [
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?"
+    },
+    {
+      "mode": "",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?"
+    },
+    {
+      "mode": "invalid",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=invalid"
+    },
+    {
+      "mode": "",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=invalid"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=invalid"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=invalid"
+    },
+    {
+      "mode": "invalid",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=invalid"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=PESSIMISTIC"
+    },
+    {
+      "mode": "",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=PESSIMISTIC"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=PESSIMISTIC"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=PESSIMISTIC"
+    },
+    {
+      "mode": "invalid",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=PESSIMISTIC"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=+pessimistic"
+    },
+    {
+      "mode": "",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=+pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=+pessimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=+pessimistic"
+    },
+    {
+      "mode": "invalid",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=+pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%00"
+    },
+    {
+      "mode": "",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%00"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%00"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%00"
+    },
+    {
+      "mode": "invalid",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%00"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%FF"
+    },
+    {
+      "mode": "",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%FF"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%FF"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%FF"
+    },
+    {
+      "mode": "invalid",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=%FF"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "invalid",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic\u0026tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic\u0026tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic\u0026tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic\u0026tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "pessimistic",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=pessimistic\u0026tidb-txn-mode=optimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": null,
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "optimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "pessimistic",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic\u0026tidb-txn-mode=pessimistic"
+    },
+    {
+      "mode": "optimistic",
+      "nested": "invalid",
+      "uri": "mysql://root@127.0.0.1:3306/?tidb-txn-mode=optimistic\u0026tidb-txn-mode=pessimistic"
+    }
+  ],
+  "completed": true,
+  "original_root_credit": 0
+}

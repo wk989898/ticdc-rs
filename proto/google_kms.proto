@@ -1,0 +1,15 @@
+syntax = "proto3";
+package google.cloud.kms.v1;
+
+// Canonical fields used by the pinned cloud KMS Decrypt operation. Other
+// response fields remain unknown fields, as they are ignored by this caller.
+message DecryptRequest {
+  string name = 1;
+  bytes ciphertext = 2;
+}
+message DecryptResponse {
+  bytes plaintext = 1;
+}
+service KeyManagementService {
+  rpc Decrypt(DecryptRequest) returns (DecryptResponse);
+}

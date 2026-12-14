@@ -1,0 +1,565 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "rows": [
+    {
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "file_after": null,
+      "file_before": null,
+      "index": 0,
+      "kind": "options",
+      "name": "no params",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc"
+    },
+    {
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "file_after": null,
+      "file_before": null,
+      "index": 1,
+      "kind": "options",
+      "name": "valid PLAIN SASL",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "user",
+        "SASLPassword": "password",
+        "SASLMechanism": "PLAIN",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-user=user&sasl-password=password&sasl-mechanism=plain"
+    },
+    {
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "file_after": null,
+      "file_before": null,
+      "index": 2,
+      "kind": "options",
+      "name": "valid SCRAM SASL",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "user",
+        "SASLPassword": "password",
+        "SASLMechanism": "SCRAM-SHA-512",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-user=user&sasl-password=password&sasl-mechanism=SCRAM-SHA-512"
+    },
+    {
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "file_after": null,
+      "file_before": null,
+      "index": 3,
+      "kind": "options",
+      "name": "valid GSSAPI user auth SASL",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "GSSAPI",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 1,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "/root/config",
+          "sasl-gssapi-service-name": "a",
+          "sasl-gssapi-user": "user",
+          "sasl-gssapi-password": "pwd",
+          "sasl-gssapi-realm": "realm",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=GSSAPI&sasl-gssapi-auth-type=USER&sasl-gssapi-kerberos-config-path=/root/config&sasl-gssapi-service-name=a&sasl-gssapi-user=user&sasl-gssapi-password=pwd&sasl-gssapi-realm=realm&sasl-gssapi-disable-pafxfast=false"
+    },
+    {
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "file_after": null,
+      "file_before": null,
+      "index": 4,
+      "kind": "options",
+      "name": "valid GSSAPI keytab auth SASL",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "GSSAPI",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 2,
+          "sasl-gssapi-keytab-path": "/root/keytab",
+          "sasl-gssapi-kerberos-config-path": "/root/config",
+          "sasl-gssapi-service-name": "a",
+          "sasl-gssapi-user": "user",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "realm",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=GSSAPI&sasl-gssapi-auth-type=keytab&sasl-gssapi-kerberos-config-path=/root/config&sasl-gssapi-service-name=a&sasl-gssapi-user=user&sasl-gssapi-keytab-path=/root/keytab&sasl-gssapi-realm=realm&sasl-gssapi-disable-pafxfast=false"
+    },
+    {
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: unknown a SASL mechanism",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file_after": null,
+      "file_before": null,
+      "index": 5,
+      "kind": "options",
+      "name": "invalid mechanism",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=a"
+    },
+    {
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: unknown keyta1b auth type",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file_after": null,
+      "file_before": null,
+      "index": 6,
+      "kind": "options",
+      "name": "invalid GSSAPI auth type",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "GSSAPI",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=gssapi&sasl-gssapi-auth-type=keyta1b"
+    },
+    {
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "file_after": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "file_before": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "index": 7,
+      "kind": "options",
+      "name": "valid OAUTHBEARER SASL",
+      "oauth_secret_hex": "636c69656e745f736563726574",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "OAUTHBEARER",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "client_id",
+          "ClientSecret": "client_secret",
+          "TokenURL": "127.0.0.1:9093/token",
+          "Scopes": null,
+          "GrantType": "client_credentials",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=OAUTHBEARER"
+    },
+    {
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: OAuth2 client id is empty",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file_after": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "file_before": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "index": 8,
+      "kind": "options",
+      "name": "invalid OAUTHBEARER SASL: missing client id",
+      "oauth_secret_hex": "636c69656e745f736563726574",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "OAUTHBEARER",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "",
+          "ClientSecret": "client_secret",
+          "TokenURL": "127.0.0.1:9093/token",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=OAUTHBEARER"
+    },
+    {
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: OAuth2 client secret is empty",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file_after": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "file_before": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "index": 9,
+      "kind": "options",
+      "name": "invalid OAUTHBEARER SASL: missing client secret",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "OAUTHBEARER",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "client_id",
+          "ClientSecret": "",
+          "TokenURL": "127.0.0.1:9093/token",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=OAUTHBEARER"
+    },
+    {
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: OAuth2 token url is empty",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file_after": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "glue-schema-registry-config": null
+      },
+      "file_before": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "glue-schema-registry-config": null
+      },
+      "index": 10,
+      "kind": "options",
+      "name": "invalid OAUTHBEARER SASL: missing token url",
+      "oauth_secret_hex": "636c69656e745f736563726574",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "OAUTHBEARER",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "client_id",
+          "ClientSecret": "client_secret",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=OAUTHBEARER"
+    },
+    {
+      "error": "[CDC:ErrKafkaInvalidConfig]OAuth2 client secret is not base64 encoded",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file_after": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "client_secret",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "file_before": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "client_secret",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "index": 11,
+      "kind": "options",
+      "name": "invalid OAUTHBEARER SASL: non base64 client secret",
+      "oauth_secret_hex": "",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "OAUTHBEARER",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "client_id",
+          "ClientSecret": "",
+          "TokenURL": "",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=OAUTHBEARER"
+    },
+    {
+      "error": "[CDC:ErrKafkaInvalidConfig]OAuth2 is only supported with SASL mechanism type OAUTHBEARER, but got GSSAPI",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "file_after": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "file_before": {
+        "sasl-mechanism": "OAUTHBEARER",
+        "sasl-oauth-client-id": "client_id",
+        "sasl-oauth-client-secret": "Y2xpZW50X3NlY3JldA==",
+        "sasl-oauth-token-url": "127.0.0.1:9093/token",
+        "glue-schema-registry-config": null
+      },
+      "index": 12,
+      "kind": "options",
+      "name": "invalid OAUTHBEARER SASL: wrong mechanism",
+      "oauth_secret_hex": "636c69656e745f736563726574",
+      "sasl": {
+        "SASLUser": "",
+        "SASLPassword": "",
+        "SASLMechanism": "GSSAPI",
+        "GSSAPI": {
+          "sasl-gssapi-auth-type": 0,
+          "sasl-gssapi-keytab-path": "",
+          "sasl-gssapi-kerberos-config-path": "",
+          "sasl-gssapi-service-name": "",
+          "sasl-gssapi-user": "",
+          "sasl-gssapi-password": "",
+          "sasl-gssapi-realm": "",
+          "sasl-gssapi-disable-pafxfast": false
+        },
+        "OAuth2": {
+          "ClientID": "client_id",
+          "ClientSecret": "client_secret",
+          "TokenURL": "127.0.0.1:9093/token",
+          "Scopes": null,
+          "GrantType": "",
+          "Audience": ""
+        }
+      },
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0&sasl-mechanism=GSSAPI"
+    },
+    {
+      "enabled": false,
+      "index": 0,
+      "kind": "factory",
+      "mechanism": "",
+      "password": "",
+      "scram_generator_present": false,
+      "user": ""
+    },
+    {
+      "enabled": true,
+      "index": 1,
+      "kind": "factory",
+      "mechanism": "plain",
+      "password": "",
+      "scram_generator_present": false,
+      "user": ""
+    },
+    {
+      "enabled": true,
+      "index": 2,
+      "kind": "factory",
+      "mechanism": "plain",
+      "password": "",
+      "scram_generator_present": false,
+      "user": ""
+    },
+    {
+      "enabled": true,
+      "index": 3,
+      "kind": "factory",
+      "mechanism": "SCRAM-SHA-512",
+      "password": "password",
+      "scram_generator_present": true,
+      "user": "user"
+    }
+  ],
+  "original_case_credit": 0,
+  "full_goal_complete": false
+}

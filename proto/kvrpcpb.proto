@@ -1,0 +1,51 @@
+// Wire-compatible projection of pingcap/kvproto @ 92b0414aeed8 (Apache-2.0).
+syntax = "proto3";
+package kvrpcpb;
+import "metapb.proto";
+message Context {
+  uint64 region_id = 1;
+  metapb.RegionEpoch region_epoch = 2;
+  metapb.Peer peer = 3;
+  bool not_fill_cache = 8;
+  uint64 max_execution_duration_ms = 14;
+  int32 api_version = 21; // APIVersion: V1 = 0, V2 = 2.
+  uint32 keyspace_id = 32;
+}
+// Presence is significant even when an upstream error has only omitted fields.
+message RegionError { string message = 1; }
+message LockInfo {
+  bytes primary_lock = 1; uint64 lock_version = 2; bytes key = 3; uint64 lock_ttl = 4;
+  uint64 txn_size = 5; int32 lock_type = 6; uint64 lock_for_update_ts = 7;
+  bool use_async_commit = 8; uint64 min_commit_ts = 9; repeated bytes secondaries = 10;
+  repeated LockInfo shared_lock_infos = 12; bool is_txn_file = 100;
+}
+message TxnNotFound { uint64 start_ts = 1; bytes primary_key = 2; }
+message PrimaryMismatch { LockInfo lock_info = 1; }
+message KeyError {
+  LockInfo locked = 1; string retryable = 2; string abort = 3;
+  TxnNotFound txn_not_found = 8; PrimaryMismatch primary_mismatch = 11;
+}
+message KvPair { KeyError error = 1; bytes key = 2; bytes value = 3; }
+message ScanRequest {
+  Context context = 1;
+  bytes start_key = 2;
+  uint32 limit = 3;
+  uint64 version = 4;
+  bytes end_key = 7;
+}
+message ScanResponse { RegionError region_error = 1; repeated KvPair pairs = 2; KeyError error = 3; }
+// Lock-management projection from kvproto 50b863799195, used by native v8.5.8.
+message ScanLockRequest { Context context = 1; uint64 max_version = 2; bytes start_key = 3; uint32 limit = 4; bytes end_key = 5; }
+message ScanLockResponse { RegionError region_error = 1; KeyError error = 2; repeated LockInfo locks = 3; }
+message CheckTxnStatusRequest {
+  Context context = 1; bytes primary_key = 2; uint64 lock_ts = 3; uint64 caller_start_ts = 4;
+  uint64 current_ts = 5; bool rollback_if_not_exist = 6; bool force_sync_commit = 7;
+  bool resolving_pessimistic_lock = 8; bool verify_is_primary = 9;
+}
+message CheckTxnStatusResponse { RegionError region_error = 1; KeyError error = 2; uint64 lock_ttl = 3; uint64 commit_version = 4; int32 action = 5; LockInfo lock_info = 6; }
+message CheckSecondaryLocksRequest { Context context = 1; repeated bytes keys = 2; uint64 start_version = 3; }
+message CheckSecondaryLocksResponse { RegionError region_error = 1; KeyError error = 2; repeated LockInfo locks = 3; uint64 commit_ts = 4; }
+message ResolveLockRequest { Context context = 1; uint64 start_version = 2; uint64 commit_version = 3; repeated bytes keys = 5; }
+message ResolveLockResponse { RegionError region_error = 1; KeyError error = 2; }
+message PessimisticRollbackRequest { Context context = 1; uint64 start_version = 2; uint64 for_update_ts = 3; repeated bytes keys = 4; }
+message PessimisticRollbackResponse { RegionError region_error = 1; repeated KeyError errors = 2; }

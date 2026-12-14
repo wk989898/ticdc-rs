@@ -1,0 +1,1530 @@
+{
+  "actions": [
+    {
+      "kind": 0,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 1,
+      "name": "create schema",
+      "allowed": true
+    },
+    {
+      "kind": 2,
+      "name": "drop schema",
+      "allowed": true
+    },
+    {
+      "kind": 3,
+      "name": "create table",
+      "allowed": true
+    },
+    {
+      "kind": 4,
+      "name": "drop table",
+      "allowed": true
+    },
+    {
+      "kind": 5,
+      "name": "add column",
+      "allowed": true
+    },
+    {
+      "kind": 6,
+      "name": "drop column",
+      "allowed": true
+    },
+    {
+      "kind": 7,
+      "name": "add index",
+      "allowed": true
+    },
+    {
+      "kind": 8,
+      "name": "drop index",
+      "allowed": true
+    },
+    {
+      "kind": 9,
+      "name": "add foreign key",
+      "allowed": true
+    },
+    {
+      "kind": 10,
+      "name": "drop foreign key",
+      "allowed": true
+    },
+    {
+      "kind": 11,
+      "name": "truncate table",
+      "allowed": true
+    },
+    {
+      "kind": 12,
+      "name": "modify column",
+      "allowed": true
+    },
+    {
+      "kind": 13,
+      "name": "rebase auto_increment ID",
+      "allowed": true
+    },
+    {
+      "kind": 14,
+      "name": "rename table",
+      "allowed": true
+    },
+    {
+      "kind": 15,
+      "name": "set default value",
+      "allowed": true
+    },
+    {
+      "kind": 16,
+      "name": "shard row ID",
+      "allowed": false
+    },
+    {
+      "kind": 17,
+      "name": "modify table comment",
+      "allowed": true
+    },
+    {
+      "kind": 18,
+      "name": "rename index",
+      "allowed": true
+    },
+    {
+      "kind": 19,
+      "name": "add partition",
+      "allowed": true
+    },
+    {
+      "kind": 20,
+      "name": "drop partition",
+      "allowed": true
+    },
+    {
+      "kind": 21,
+      "name": "create view",
+      "allowed": true
+    },
+    {
+      "kind": 22,
+      "name": "modify table charset and collate",
+      "allowed": true
+    },
+    {
+      "kind": 23,
+      "name": "truncate partition",
+      "allowed": true
+    },
+    {
+      "kind": 24,
+      "name": "drop view",
+      "allowed": true
+    },
+    {
+      "kind": 25,
+      "name": "recover table",
+      "allowed": true
+    },
+    {
+      "kind": 26,
+      "name": "modify schema charset and collate",
+      "allowed": true
+    },
+    {
+      "kind": 27,
+      "name": "lock table",
+      "allowed": false
+    },
+    {
+      "kind": 28,
+      "name": "unlock table",
+      "allowed": false
+    },
+    {
+      "kind": 29,
+      "name": "repair table",
+      "allowed": false
+    },
+    {
+      "kind": 30,
+      "name": "set tiflash replica",
+      "allowed": false
+    },
+    {
+      "kind": 31,
+      "name": "update tiflash replica status",
+      "allowed": false
+    },
+    {
+      "kind": 32,
+      "name": "add primary key",
+      "allowed": true
+    },
+    {
+      "kind": 33,
+      "name": "drop primary key",
+      "allowed": true
+    },
+    {
+      "kind": 34,
+      "name": "create sequence",
+      "allowed": false
+    },
+    {
+      "kind": 35,
+      "name": "alter sequence",
+      "allowed": false
+    },
+    {
+      "kind": 36,
+      "name": "drop sequence",
+      "allowed": false
+    },
+    {
+      "kind": 37,
+      "name": "none",
+      "allowed": true
+    },
+    {
+      "kind": 38,
+      "name": "none",
+      "allowed": true
+    },
+    {
+      "kind": 39,
+      "name": "modify auto id cache",
+      "allowed": false
+    },
+    {
+      "kind": 40,
+      "name": "rebase auto_random ID",
+      "allowed": false
+    },
+    {
+      "kind": 41,
+      "name": "alter index visibility",
+      "allowed": true
+    },
+    {
+      "kind": 42,
+      "name": "exchange partition",
+      "allowed": true
+    },
+    {
+      "kind": 43,
+      "name": "add check constraint",
+      "allowed": false
+    },
+    {
+      "kind": 44,
+      "name": "drop check constraint",
+      "allowed": false
+    },
+    {
+      "kind": 45,
+      "name": "alter check constraint",
+      "allowed": false
+    },
+    {
+      "kind": 46,
+      "name": "alter partition",
+      "allowed": false
+    },
+    {
+      "kind": 47,
+      "name": "rename tables",
+      "allowed": true
+    },
+    {
+      "kind": 48,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 49,
+      "name": "alter table attributes",
+      "allowed": false
+    },
+    {
+      "kind": 50,
+      "name": "alter table partition attributes",
+      "allowed": false
+    },
+    {
+      "kind": 51,
+      "name": "create placement policy",
+      "allowed": false
+    },
+    {
+      "kind": 52,
+      "name": "alter placement policy",
+      "allowed": false
+    },
+    {
+      "kind": 53,
+      "name": "drop placement policy",
+      "allowed": false
+    },
+    {
+      "kind": 54,
+      "name": "alter table partition placement",
+      "allowed": false
+    },
+    {
+      "kind": 55,
+      "name": "modify schema default placement",
+      "allowed": false
+    },
+    {
+      "kind": 56,
+      "name": "alter table placement",
+      "allowed": false
+    },
+    {
+      "kind": 57,
+      "name": "alter table cache",
+      "allowed": false
+    },
+    {
+      "kind": 58,
+      "name": "alter table statistics options",
+      "allowed": false
+    },
+    {
+      "kind": 59,
+      "name": "alter table nocache",
+      "allowed": false
+    },
+    {
+      "kind": 60,
+      "name": "create tables",
+      "allowed": true
+    },
+    {
+      "kind": 61,
+      "name": "alter table multi-schema change",
+      "allowed": true
+    },
+    {
+      "kind": 62,
+      "name": "flashback cluster",
+      "allowed": false
+    },
+    {
+      "kind": 63,
+      "name": "flashback schema",
+      "allowed": false
+    },
+    {
+      "kind": 64,
+      "name": "alter table reorganize partition",
+      "allowed": true
+    },
+    {
+      "kind": 65,
+      "name": "alter table ttl",
+      "allowed": true
+    },
+    {
+      "kind": 66,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 67,
+      "name": "alter table no_ttl",
+      "allowed": true
+    },
+    {
+      "kind": 68,
+      "name": "create resource group",
+      "allowed": false
+    },
+    {
+      "kind": 69,
+      "name": "alter resource group",
+      "allowed": false
+    },
+    {
+      "kind": 70,
+      "name": "drop resource group",
+      "allowed": false
+    },
+    {
+      "kind": 71,
+      "name": "alter table partition by",
+      "allowed": true
+    },
+    {
+      "kind": 72,
+      "name": "alter table remove partitioning",
+      "allowed": true
+    },
+    {
+      "kind": 73,
+      "name": "add vector index",
+      "allowed": false
+    },
+    {
+      "kind": 74,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 75,
+      "name": "alter table mode",
+      "allowed": false
+    },
+    {
+      "kind": 76,
+      "name": "refresh meta",
+      "allowed": false
+    },
+    {
+      "kind": 77,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 78,
+      "name": "alter table affinity",
+      "allowed": false
+    },
+    {
+      "kind": 79,
+      "name": "alter soft delete info",
+      "allowed": false
+    },
+    {
+      "kind": 80,
+      "name": "modify schema soft delete and active active",
+      "allowed": false
+    },
+    {
+      "kind": 81,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 82,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 83,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 84,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 85,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 86,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 87,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 88,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 89,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 90,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 91,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 92,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 93,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 94,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 95,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 96,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 97,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 98,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 99,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 100,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 101,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 102,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 103,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 104,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 105,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 106,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 107,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 108,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 109,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 110,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 111,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 112,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 113,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 114,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 115,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 116,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 117,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 118,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 119,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 120,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 121,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 122,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 123,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 124,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 125,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 126,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 127,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 128,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 129,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 130,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 131,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 132,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 133,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 134,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 135,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 136,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 137,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 138,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 139,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 140,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 141,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 142,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 143,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 144,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 145,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 146,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 147,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 148,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 149,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 150,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 151,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 152,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 153,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 154,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 155,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 156,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 157,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 158,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 159,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 160,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 161,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 162,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 163,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 164,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 165,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 166,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 167,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 168,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 169,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 170,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 171,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 172,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 173,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 174,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 175,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 176,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 177,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 178,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 179,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 180,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 181,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 182,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 183,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 184,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 185,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 186,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 187,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 188,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 189,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 190,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 191,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 192,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 193,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 194,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 195,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 196,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 197,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 198,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 199,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 200,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 201,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 202,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 203,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 204,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 205,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 206,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 207,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 208,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 209,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 210,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 211,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 212,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 213,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 214,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 215,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 216,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 217,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 218,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 219,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 220,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 221,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 222,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 223,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 224,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 225,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 226,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 227,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 228,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 229,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 230,
+      "name": "none",
+      "allowed": true
+    },
+    {
+      "kind": 231,
+      "name": "none",
+      "allowed": true
+    },
+    {
+      "kind": 232,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 233,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 234,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 235,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 236,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 237,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 238,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 239,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 240,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 241,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 242,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 243,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 244,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 245,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 246,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 247,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 248,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 249,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 250,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 251,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 252,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 253,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 254,
+      "name": "none",
+      "allowed": false
+    },
+    {
+      "kind": 255,
+      "name": "none",
+      "allowed": false
+    }
+  ],
+  "queries": [
+    {
+      "sql": "DROP DATABASE IF EXISTS `ddl_attributes`",
+      "sql_mode": 0,
+      "restored": "DROP DATABASE IF EXISTS `ddl_attributes`"
+    },
+    {
+      "sql": "CREATE DATABASE `ddl_attributes`",
+      "sql_mode": 0,
+      "restored": "CREATE DATABASE `ddl_attributes`"
+    },
+    {
+      "sql": "USE `ddl_attributes`",
+      "sql_mode": 0,
+      "restored": "USE `ddl_attributes`"
+    },
+    {
+      "sql": "CREATE TABLE attributes_t1 (id INT PRIMARY KEY, name VARCHAR(50))",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `attributes_t1` (`id` INT PRIMARY KEY,`name` VARCHAR(50))"
+    },
+    {
+      "sql": "ALTER TABLE attributes_t1 ATTRIBUTES='merge_option=deny'",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `attributes_t1`"
+    },
+    {
+      "sql": "INSERT INTO attributes_t1 (id, name) VALUES (1, \"test1\")",
+      "sql_mode": 0,
+      "restored": "INSERT INTO `attributes_t1` (`id`,`name`) VALUES (1,_UTF8MB4'test1')"
+    },
+    {
+      "sql": "INSERT INTO attributes_t1 (id) VALUES (2)",
+      "sql_mode": 0,
+      "restored": "INSERT INTO `attributes_t1` (`id`) VALUES (2)"
+    },
+    {
+      "sql": "CREATE TABLE attributes_t2 (id INT PRIMARY KEY, name VARCHAR(50)) PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10000), PARTITION p1 VALUES LESS THAN (MAXVALUE))",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `attributes_t2` (`id` INT PRIMARY KEY,`name` VARCHAR(50)) PARTITION BY RANGE (`id`) (PARTITION `p0` VALUES LESS THAN (10000),PARTITION `p1` VALUES LESS THAN (MAXVALUE))"
+    },
+    {
+      "sql": "ALTER TABLE attributes_t2 ATTRIBUTES='merge_option=deny'",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `attributes_t2`"
+    },
+    {
+      "sql": "ALTER TABLE attributes_t2 PARTITION p0 ATTRIBUTES='merge_option=allow'",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `attributes_t2`"
+    },
+    {
+      "sql": "INSERT INTO attributes_t2 (id, name) VALUES (2, \"test2\")",
+      "sql_mode": 0,
+      "restored": "INSERT INTO `attributes_t2` (`id`,`name`) VALUES (2,_UTF8MB4'test2')"
+    },
+    {
+      "sql": "INSERT INTO attributes_t2 (id) VALUES (3)",
+      "sql_mode": 0,
+      "restored": "INSERT INTO `attributes_t2` (`id`) VALUES (3)"
+    },
+    {
+      "sql": "DROP TABLE attributes_t1",
+      "sql_mode": 0,
+      "restored": "DROP TABLE `attributes_t1`"
+    },
+    {
+      "sql": "RECOVER TABLE attributes_t1",
+      "sql_mode": 0,
+      "restored": "RECOVER TABLE `attributes_t1`"
+    },
+    {
+      "sql": "TRUNCATE TABLE attributes_t1",
+      "sql_mode": 0,
+      "restored": "TRUNCATE TABLE `attributes_t1`"
+    },
+    {
+      "sql": "FLASHBACK TABLE attributes_t1 TO attributes_t1_back",
+      "sql_mode": 0,
+      "restored": "FLASHBACK TABLE `attributes_t1` TO `attributes_t1_back`"
+    },
+    {
+      "sql": "RENAME TABLE attributes_t1_back TO attributes_t1_new",
+      "sql_mode": 0,
+      "restored": "RENAME TABLE `attributes_t1_back` TO `attributes_t1_new`"
+    },
+    {
+      "sql": "ALTER TABLE attributes_t2 DROP PARTITION p0",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `attributes_t2` DROP PARTITION `p0`"
+    },
+    {
+      "sql": "ALTER TABLE attributes_t2 TRUNCATE PARTITION p1",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `attributes_t2` TRUNCATE PARTITION `p1`"
+    },
+    {
+      "sql": "DROP PLACEMENT POLICY IF EXISTS placement1",
+      "sql_mode": 0,
+      "restored": "/*T![placement] DROP PLACEMENT POLICY IF EXISTS `placement1` */"
+    },
+    {
+      "sql": "CREATE PLACEMENT POLICY placement1 followers=2",
+      "sql_mode": 0,
+      "restored": "/*T![placement] CREATE PLACEMENT POLICY `placement1`  */"
+    },
+    {
+      "sql": "CREATE TABLE placement_t1 (id BIGINT NOT NULL PRIMARY KEY auto_increment, b varchar(255)) PLACEMENT POLICY=placement1",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `placement_t1` (`id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,`b` VARCHAR(255)) "
+    },
+    {
+      "sql": "CREATE TABLE `placement_t2` (id BIGINT NOT NULL PRIMARY KEY auto_increment) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![placement] PLACEMENT POLICY=`placement1` */",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `placement_t2` (`id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT) ENGINE = InnoDB DEFAULT CHARACTER SET = UTF8MB4 DEFAULT COLLATE = UTF8MB4_BIN "
+    },
+    {
+      "sql": "DROP TABLE IF EXISTS ttl_t1, ttl_t2, ttl_t3, ttl_t4",
+      "sql_mode": 0,
+      "restored": "DROP TABLE IF EXISTS `ttl_t1`, `ttl_t2`, `ttl_t3`, `ttl_t4`"
+    },
+    {
+      "sql": "CREATE TABLE ttl_t1(id BIGINT NOT NULL PRIMARY KEY auto_increment, t datetime) TTL=`t` + INTERVAL 1 DAY",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `ttl_t1` (`id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,`t` DATETIME) /*T![ttl] TTL = `t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE = 'OFF' */"
+    },
+    {
+      "sql": "CREATE TABLE ttl_t2(id BIGINT NOT NULL PRIMARY KEY auto_increment, t datetime)",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `ttl_t2` (`id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,`t` DATETIME)"
+    },
+    {
+      "sql": "CREATE TABLE ttl_t3(id BIGINT NOT NULL PRIMARY KEY auto_increment, t datetime) TTL=`t` + INTERVAL 1 DAY TTL_ENABLE='OFF'",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `ttl_t3` (`id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,`t` DATETIME) /*T![ttl] TTL = `t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE = 'OFF' */"
+    },
+    {
+      "sql": "CREATE TABLE ttl_t4(id BIGINT NOT NULL PRIMARY KEY auto_increment, t datetime) TTL=`t` + INTERVAL 1 DAY",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `ttl_t4` (`id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,`t` DATETIME) /*T![ttl] TTL = `t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE = 'OFF' */"
+    },
+    {
+      "sql": "CREATE TABLE ttl_t5(id BIGINT NOT NULL PRIMARY KEY auto_increment, t datetime) TTL=`t` + INTERVAL 1 DAY",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `ttl_t5` (`id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,`t` DATETIME) /*T![ttl] TTL = `t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE = 'OFF' */"
+    },
+    {
+      "sql": "ALTER TABLE ttl_t2 TTL=`t` + INTERVAL 1 DAY",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `ttl_t2` /*T![ttl] TTL = `t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE = 'OFF' */"
+    },
+    {
+      "sql": "ALTER TABLE ttl_t3 TTL_ENABLE='ON'",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `ttl_t3`"
+    },
+    {
+      "sql": "ALTER TABLE ttl_t4 REMOVE TTL",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `ttl_t4` /*T![ttl] REMOVE TTL */"
+    },
+    {
+      "sql": "ALTER TABLE ttl_t5 TTL_JOB_INTERVAL='7h'",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `ttl_t5` /*T![ttl] TTL_JOB_INTERVAL = '7h' */"
+    },
+    {
+      "sql": "CREATE TABLE finish_mark(a INT PRIMARY KEY)",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `finish_mark` (`a` INT PRIMARY KEY)"
+    },
+    {
+      "sql": "CREATE TABLE t(id INT PRIMARY KEY,t DATETIME) TTL=t + INTERVAL '1' DAY TTL_ENABLE='ON' TTL_JOB_INTERVAL='2h'",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `t` (`id` INT PRIMARY KEY,`t` DATETIME) /*T![ttl] TTL = `t` + INTERVAL _UTF8MB4'1' DAY */ /*T![ttl] TTL_ENABLE = 'OFF' */ /*T![ttl] TTL_JOB_INTERVAL = '2h' */"
+    },
+    {
+      "sql": "ALTER TABLE t TTL=t + INTERVAL (1+2) DAY",
+      "sql_mode": 0,
+      "error": "line 1 column 32 near \"(1+2) DAY\" "
+    },
+    {
+      "sql": "ALTER TABLE t TTL_ENABLE='ON'",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `t`"
+    },
+    {
+      "sql": "ALTER TABLE t TTL_JOB_INTERVAL='7h'",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `t` /*T![ttl] TTL_JOB_INTERVAL = '7h' */"
+    },
+    {
+      "sql": "ALTER TABLE \"t\" TTL=\"time\" + INTERVAL 1 MONTH",
+      "sql_mode": 4,
+      "restored": "ALTER TABLE `t` /*T![ttl] TTL = `time` + INTERVAL 1 MONTH */ /*T![ttl] TTL_ENABLE = 'OFF' */"
+    },
+    {
+      "sql": "CREATE TABLE t(id INT PRIMARY KEY,t DATETIME) TTL=t + INTERVAL 1 DAY PLACEMENT POLICY=abc",
+      "sql_mode": 0,
+      "restored": "CREATE TABLE `t` (`id` INT PRIMARY KEY,`t` DATETIME) /*T![ttl] TTL = `t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE = 'OFF' */ "
+    },
+    {
+      "sql": "ALTER TABLE t PLACEMENT POLICY=abc",
+      "sql_mode": 0,
+      "restored": "ALTER TABLE `t`"
+    },
+    {
+      "sql": "RECOVER TABLE t",
+      "sql_mode": 0,
+      "restored": "RECOVER TABLE `t`"
+    },
+    {
+      "sql": "RECOVER TABLE BY JOB 123",
+      "sql_mode": 0,
+      "restored": "RECOVER TABLE BY JOB 123"
+    },
+    {
+      "sql": "FLASHBACK TABLE t TO tt",
+      "sql_mode": 0,
+      "restored": "FLASHBACK TABLE `t` TO `tt`"
+    }
+  ],
+  "units": [
+    "",
+    "MICROSECOND",
+    "SECOND",
+    "MINUTE",
+    "HOUR",
+    "DAY",
+    "WEEK",
+    "MONTH",
+    "QUARTER",
+    "YEAR",
+    "SECOND_MICROSECOND",
+    "MINUTE_MICROSECOND",
+    "MINUTE_SECOND",
+    "HOUR_MICROSECOND",
+    "HOUR_SECOND",
+    "HOUR_MINUTE",
+    "DAY_MICROSECOND",
+    "DAY_SECOND",
+    "DAY_MINUTE",
+    "DAY_HOUR",
+    "YEAR_MONTH"
+  ],
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790"
+}

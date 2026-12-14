@@ -1,0 +1,28 @@
+#!/bin/bash
+
+# the script is used to get tableid based on the table name
+
+# parameter 1: db name
+# parameter 2: table name
+# parameter 3: retry count
+
+set -exo pipefail
+
+dbName=${1}
+tableName=${2}
+
+MAX_RETRIES=5
+retries=0
+
+while [ $retries -lt $MAX_RETRIES ]; do
+	# Follow the configured upstream status endpoint so tests can run against non-default local ports.
+	if id=$(curl -fsS "http://${UP_TIDB_HOST:-127.0.0.1}:${UP_TIDB_STATUS:-10080}/schema/${dbName}/${tableName}" | jq -er '.id'); then
+		echo "$id"
+		exit 0
+	fi
+	retries=$((retries + 1))
+	sleep 1
+done
+
+echo "Failed to get table id"
+exit 1

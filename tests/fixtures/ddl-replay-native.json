@@ -1,0 +1,27 @@
+[
+  {
+    "sql": "create database ddl_reentrant",
+    "restored": "CREATE DATABASE `ddl_reentrant`",
+    "kind": 1
+  },
+  {
+    "sql": "create table ddl_reentrant.t3 (a int primary key, b int) partition by range(a) (partition p0 values less than (1000), partition p1 values less than (2000))",
+    "restored": "CREATE TABLE `ddl_reentrant`.`t3` (`a` INT PRIMARY KEY,`b` INT) PARTITION BY RANGE (`a`) (PARTITION `p0` VALUES LESS THAN (1000),PARTITION `p1` VALUES LESS THAN (2000))",
+    "kind": 3
+  },
+  {
+    "sql": "create table ddl_reentrant.t4 (a int primary key, b int)",
+    "restored": "CREATE TABLE `ddl_reentrant`.`t4` (`a` INT PRIMARY KEY,`b` INT)",
+    "kind": 3
+  },
+  {
+    "sql": "create table `order`.`select` (`key` int primary key, s varchar(32) default 'a, b')",
+    "restored": "CREATE TABLE `order`.`select` (`key` INT PRIMARY KEY,`s` VARCHAR(32) DEFAULT _UTF8MB4'a, b')",
+    "kind": 3
+  },
+  {
+    "sql": "create table app.t(a int primary key) partition by range(a) (partition p0 values less than (10), partition p1 values less than (maxvalue))",
+    "restored": "CREATE TABLE `app`.`t` (`a` INT PRIMARY KEY) PARTITION BY RANGE (`a`) (PARTITION `p0` VALUES LESS THAN (10),PARTITION `p1` VALUES LESS THAN (MAXVALUE))",
+    "kind": 3
+  }
+]

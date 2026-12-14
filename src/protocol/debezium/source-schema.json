@@ -1,0 +1,89 @@
+{
+  "field": "source",
+  "fields": [
+    {
+      "field": "version",
+      "optional": false,
+      "type": "string"
+    },
+    {
+      "field": "connector",
+      "optional": false,
+      "type": "string"
+    },
+    {
+      "field": "name",
+      "optional": false,
+      "type": "string"
+    },
+    {
+      "field": "ts_ms",
+      "optional": false,
+      "type": "int64"
+    },
+    {
+      "default": "false",
+      "field": "snapshot",
+      "name": "io.debezium.data.Enum",
+      "optional": true,
+      "parameters": {
+        "allowed": "true,last,false,incremental"
+      },
+      "type": "string",
+      "version": 1
+    },
+    {
+      "field": "db",
+      "optional": false,
+      "type": "string"
+    },
+    {
+      "field": "sequence",
+      "optional": true,
+      "type": "string"
+    },
+    {
+      "field": "table",
+      "optional": true,
+      "type": "string"
+    },
+    {
+      "field": "server_id",
+      "optional": false,
+      "type": "int64"
+    },
+    {
+      "field": "gtid",
+      "optional": true,
+      "type": "string"
+    },
+    {
+      "field": "file",
+      "optional": false,
+      "type": "string"
+    },
+    {
+      "field": "pos",
+      "optional": false,
+      "type": "int64"
+    },
+    {
+      "field": "row",
+      "optional": false,
+      "type": "int32"
+    },
+    {
+      "field": "thread",
+      "optional": true,
+      "type": "int64"
+    },
+    {
+      "field": "query",
+      "optional": true,
+      "type": "string"
+    }
+  ],
+  "name": "io.debezium.connector.mysql.Source",
+  "optional": false,
+  "type": "struct"
+}

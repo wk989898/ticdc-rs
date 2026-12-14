@@ -1,0 +1,556 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "roots": [
+    "TestValidateTableRoute",
+    "TestValidateRoutingExpression",
+    "TestValidateRoutingExpressionRejectsInvalidExpressions"
+  ],
+  "original_observations": 28,
+  "auxiliary_observations": 18,
+  "observations": [
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"\u524d\u7f00{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u524d\u7f00{bad}",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 1,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"\u524d\u7f00{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u524d\u7f00{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 2,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"{bad}\\\"quote\\\"\" must contain only literal text, {schema}, and {table}",
+      "expression": "{bad}\"quote\"",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 3,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{bad}\\\"quote\\\"\" must contain only literal text, {schema}, and {table}",
+      "expression": "{bad}\"quote\"",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 4,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"a\\n{bad}\\t\\x01\" must contain only literal text, {schema}, and {table}",
+      "expression": "a\n{bad}\t\u0001",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 5,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"a\\n{bad}\\t\\x01\" must contain only literal text, {schema}, and {table}",
+      "expression": "a\n{bad}\t\u0001",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 6,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"\\u00a0{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u00a0{bad}",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 7,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"\\u00a0{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u00a0{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 8,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"\\u2028{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u2028{bad}",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 9,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"\\u2028{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u2028{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 10,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"\\\\{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\\{bad}",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 11,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"\\\\{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\\{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 12,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"\\x00{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u0000{bad}",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 13,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"\\x00{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u0000{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 14,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"\\x7f{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u007f{bad}",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 15,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"\\x7f{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\u007f{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 16,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"\ud83d\ude00{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\ud83d\ude00{bad}",
+      "field": "target-schema",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 17,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"\ud83d\ude00{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "\ud83d\ude00{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestCodexRoutingQuotationSupplement",
+      "sequence": 18,
+      "test": "TestCodexRoutingQuotationSupplement"
+    },
+    {
+      "code": null,
+      "error": "",
+      "kind": "table_route",
+      "root": "TestValidateTableRoute",
+      "rules_after": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "dispatcher": "",
+          "partition": "",
+          "index": "",
+          "columns": null,
+          "topic": "",
+          "target-schema": "archive",
+          "target-table": "{table}_bak"
+        }
+      ],
+      "rules_before": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "dispatcher": "",
+          "partition": "",
+          "index": "",
+          "columns": null,
+          "topic": "",
+          "target-schema": "archive",
+          "target-table": "{table}_bak"
+        }
+      ],
+      "sequence": 1,
+      "test": "TestValidateTableRoute/valid_routing_rule"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-schema \"{bad}\" must contain only literal text, {schema}, and {table}",
+      "kind": "table_route",
+      "root": "TestValidateTableRoute",
+      "rules_after": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "dispatcher": "",
+          "partition": "",
+          "index": "",
+          "columns": null,
+          "topic": "",
+          "target-schema": "{bad}",
+          "target-table": "{table}_bak"
+        }
+      ],
+      "rules_before": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "dispatcher": "",
+          "partition": "",
+          "index": "",
+          "columns": null,
+          "topic": "",
+          "target-schema": "{bad}",
+          "target-table": "{table}_bak"
+        }
+      ],
+      "sequence": 2,
+      "test": "TestValidateTableRoute/invalid_target_schema_expression"
+    },
+    {
+      "code": null,
+      "error": "",
+      "kind": "table_route",
+      "root": "TestValidateTableRoute",
+      "rules_after": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "dispatcher": "",
+          "partition": "columns",
+          "index": "",
+          "columns": [
+            "id"
+          ],
+          "topic": "",
+          "target-schema": "",
+          "target-table": ""
+        }
+      ],
+      "rules_before": [
+        {
+          "matcher": [
+            "db1.*"
+          ],
+          "dispatcher": "",
+          "partition": "columns",
+          "index": "",
+          "columns": [
+            "id"
+          ],
+          "topic": "",
+          "target-schema": "",
+          "target-table": ""
+        }
+      ],
+      "sequence": 3,
+      "test": "TestValidateTableRoute/mq_dispatch_rule_ignored"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{invalid}\" must contain only literal text, {schema}, and {table}",
+      "expression": "{invalid}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 1,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{invalid}"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{Schema}\" must contain only literal text, {schema}, and {table}",
+      "expression": "{Schema}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 2,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{Schema}"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{TABLE}\" must contain only literal text, {schema}, and {table}",
+      "expression": "{TABLE}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 3,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{TABLE}"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{schema\" must contain only literal text, {schema}, and {table}",
+      "expression": "{schema",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 4,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"schema}\" must contain only literal text, {schema}, and {table}",
+      "expression": "schema}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 5,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/schema}"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{table\" must contain only literal text, {schema}, and {table}",
+      "expression": "{table",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 6,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{table"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{\" must contain only literal text, {schema}, and {table}",
+      "expression": "{",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 7,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"}\" must contain only literal text, {schema}, and {table}",
+      "expression": "}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 8,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/}"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{{schema}}\" must contain only literal text, {schema}, and {table}",
+      "expression": "{{schema}}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 9,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{{schema}}"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"{schema}{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "{schema}{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 10,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/{schema}{bad}"
+    },
+    {
+      "code": "CDC:ErrInvalidTableRoutingRule",
+      "error": "[CDC:ErrInvalidTableRoutingRule]target-table \"prefix_{schema}_{bad}\" must contain only literal text, {schema}, and {table}",
+      "expression": "prefix_{schema}_{bad}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpressionRejectsInvalidExpressions",
+      "sequence": 11,
+      "test": "TestValidateRoutingExpressionRejectsInvalidExpressions/prefix_{schema}_{bad}"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 1,
+      "test": "TestValidateRoutingExpression/empty"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "archive",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 2,
+      "test": "TestValidateRoutingExpression/archive"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "orders_bak",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 3,
+      "test": "TestValidateRoutingExpression/orders_bak"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "archive_v2",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 4,
+      "test": "TestValidateRoutingExpression/archive_v2"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "db-01.table_02",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 5,
+      "test": "TestValidateRoutingExpression/db-01.table_02"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "{schema}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 6,
+      "test": "TestValidateRoutingExpression/{schema}"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "{table}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 7,
+      "test": "TestValidateRoutingExpression/{table}"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "{schema}_{table}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 8,
+      "test": "TestValidateRoutingExpression/{schema}_{table}"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "{table}_bak",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 9,
+      "test": "TestValidateRoutingExpression/{table}_bak"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "bak_{table}_v2",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 10,
+      "test": "TestValidateRoutingExpression/bak_{table}_v2"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "{schema}_backup",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 11,
+      "test": "TestValidateRoutingExpression/{schema}_backup"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "archive_{schema}_{table}_v2",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 12,
+      "test": "TestValidateRoutingExpression/archive_{schema}_{table}_v2"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "prefix_{schema}_middle_{table}_suffix",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 13,
+      "test": "TestValidateRoutingExpression/prefix_{schema}_middle_{table}_suffix"
+    },
+    {
+      "code": null,
+      "error": "",
+      "expression": "{schema}_{schema}_{table}",
+      "field": "target-table",
+      "kind": "expression",
+      "root": "TestValidateRoutingExpression",
+      "sequence": 14,
+      "test": "TestValidateRoutingExpression/{schema}_{schema}_{table}"
+    }
+  ]
+}

@@ -1,0 +1,290 @@
+{
+  "completed": true,
+  "fixture_only": true,
+  "rows": [
+    {
+      "auto_create": false,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "unit-test",
+      "compression": "gzip",
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 0,
+      "max_message_bytes": 4096,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 1,
+      "replication_factor": 3,
+      "required_acks": 1,
+      "uri": "kafka://127.0.0.1:9092/kafka-test?kafka-version=2.6.0&max-batch-size=5&max-message-bytes=4096&partition-num=1&replication-factor=3&kafka-client-id=unit-test&auto-create-topic=false&compression=gzip&required-acks=1",
+      "version": "2.6.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092",
+        "127.0.0.1:9091",
+        "127.0.0.1:9090"
+      ],
+      "client_id": "TiCDC_producer__default_test",
+      "compression": "none",
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 1,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092,127.0.0.1:9091,127.0.0.1:9090/kafka-test?",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"a\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 2,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&replication-factor=a",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]invalid replication-factor 0",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 3,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?replication-factor=0",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]invalid replication-factor -1",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 4,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?replication-factor=-1",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"a\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 5,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&max-message-bytes=a",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"a\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 6,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&max-retry=a",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]kafka config invalid: strconv.ParseInt: parsing \"a\": invalid syntax",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 7,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=a",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]invalid partition num 0",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 8,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&partition-num=0",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "TiCDC_producer__default_test",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]invalid required acks 3, only support these values: 0(NoResponse), 1(WaitForLocal) and -1(WaitForAll)",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 9,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-version=2.6.0&required-acks=3",
+      "version": "2.6.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "",
+      "compression": "none",
+      "error": "[CDC:ErrKafkaInvalidConfig]invalid kafka client ID \"^invalid$\"",
+      "error_code": "CDC:ErrKafkaInvalidConfig",
+      "error_nil": false,
+      "index": 10,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?kafka-client-id=^invalid$",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "TiCDC_producer__default_test",
+      "compression": "none",
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 11,
+      "max_message_bytes": 10485760,
+      "max_retry": 7,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?max-retry=7",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "TiCDC_producer__default_test",
+      "compression": "none",
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 12,
+      "max_message_bytes": 10485760,
+      "max_retry": 0,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?max-retry=0",
+      "version": "2.4.0"
+    },
+    {
+      "auto_create": true,
+      "brokers": [
+        "127.0.0.1:9092"
+      ],
+      "client_id": "TiCDC_producer__default_test",
+      "compression": "none",
+      "error": "",
+      "error_code": "",
+      "error_nil": true,
+      "index": 13,
+      "max_message_bytes": 10485760,
+      "max_retry": 5,
+      "parse_success": true,
+      "partitions": 0,
+      "replication_factor": 1,
+      "required_acks": -1,
+      "uri": "kafka://127.0.0.1:9092/abc?max-retry=-1",
+      "version": "2.4.0"
+    }
+  ],
+  "original_case_credit": 0,
+  "full_goal_complete": false
+}

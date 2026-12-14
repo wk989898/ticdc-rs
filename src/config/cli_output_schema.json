@@ -1,0 +1,2255 @@
+{
+  "detail": {
+    "fields": [
+      {
+        "name": "upstream_id",
+        "omit_empty": true,
+        "schema": {
+          "bits": 64,
+          "kind": "unsigned"
+        }
+      },
+      {
+        "name": "id",
+        "schema": {
+          "kind": "string"
+        }
+      },
+      {
+        "name": "keyspace",
+        "schema": {
+          "kind": "string"
+        }
+      },
+      {
+        "name": "sink_uri",
+        "omit_empty": true,
+        "schema": {
+          "kind": "string"
+        }
+      },
+      {
+        "name": "create_time",
+        "schema": {
+          "kind": "walltime"
+        }
+      },
+      {
+        "name": "start_ts",
+        "omit_empty": true,
+        "schema": {
+          "bits": 64,
+          "kind": "unsigned"
+        }
+      },
+      {
+        "name": "target_ts",
+        "omit_empty": true,
+        "schema": {
+          "bits": 64,
+          "kind": "unsigned"
+        }
+      },
+      {
+        "name": "admin_job_type",
+        "omit_empty": true,
+        "schema": {
+          "bits": 64,
+          "kind": "integer"
+        }
+      },
+      {
+        "name": "config",
+        "omit_empty": true,
+        "schema": {
+          "fields": [
+            {
+              "name": "memory_quota",
+              "omit_empty": true,
+              "schema": {
+                "bits": 64,
+                "kind": "unsigned",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "event_collector_batch_count",
+              "omit_empty": true,
+              "schema": {
+                "bits": 64,
+                "kind": "integer",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "event_collector_batch_bytes",
+              "omit_empty": true,
+              "schema": {
+                "bits": 64,
+                "kind": "integer",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "case_sensitive",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "force_replicate",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "ignore_ineligible_table",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "check_gc_safe_point",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "enable_sync_point",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "enable_table_monitor",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "bdr_mode",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "sync_point_interval",
+              "omit_empty": true,
+              "schema": {
+                "bits": 64,
+                "kind": "duration",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "sync_point_retention",
+              "omit_empty": true,
+              "schema": {
+                "bits": 64,
+                "kind": "duration",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "filter",
+              "omit_empty": true,
+              "schema": {
+                "fields": [
+                  {
+                    "name": "rules",
+                    "omit_empty": true,
+                    "schema": {
+                      "element": {
+                        "kind": "string"
+                      },
+                      "kind": "array",
+                      "nullable": true
+                    }
+                  },
+                  {
+                    "name": "ignore_txn_start_ts",
+                    "omit_empty": true,
+                    "schema": {
+                      "element": {
+                        "bits": 64,
+                        "kind": "unsigned"
+                      },
+                      "kind": "array",
+                      "nullable": true
+                    }
+                  },
+                  {
+                    "name": "event_filters",
+                    "omit_empty": true,
+                    "schema": {
+                      "element": {
+                        "fields": [
+                          {
+                            "name": "matcher",
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          },
+                          {
+                            "name": "ignore_event",
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          },
+                          {
+                            "name": "ignore_sql",
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          },
+                          {
+                            "name": "ignore_insert_value_expr",
+                            "schema": {
+                              "kind": "string"
+                            }
+                          },
+                          {
+                            "name": "ignore_update_new_value_expr",
+                            "schema": {
+                              "kind": "string"
+                            }
+                          },
+                          {
+                            "name": "ignore_update_old_value_expr",
+                            "schema": {
+                              "kind": "string"
+                            }
+                          },
+                          {
+                            "name": "ignore_delete_value_expr",
+                            "schema": {
+                              "kind": "string"
+                            }
+                          }
+                        ],
+                        "kind": "object"
+                      },
+                      "kind": "array",
+                      "nullable": true
+                    }
+                  }
+                ],
+                "kind": "object",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "mounter",
+              "omit_empty": true,
+              "schema": {
+                "fields": [
+                  {
+                    "name": "worker_num",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  }
+                ],
+                "kind": "object",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "sink",
+              "omit_empty": true,
+              "schema": {
+                "fields": [
+                  {
+                    "name": "protocol",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "schema_registry",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "csv",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "delimiter",
+                          "schema": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "name": "quote",
+                          "schema": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "name": "null",
+                          "schema": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "name": "include_commit_ts",
+                          "schema": {
+                            "kind": "bool"
+                          }
+                        },
+                        {
+                          "name": "binary_encoding_method",
+                          "schema": {
+                            "kind": "string"
+                          }
+                        },
+                        {
+                          "name": "output_old_value",
+                          "schema": {
+                            "kind": "bool"
+                          }
+                        },
+                        {
+                          "name": "output_handle_key",
+                          "schema": {
+                            "kind": "bool"
+                          }
+                        },
+                        {
+                          "name": "output_field_header",
+                          "schema": {
+                            "kind": "bool"
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "dispatchers",
+                    "omit_empty": true,
+                    "schema": {
+                      "element": {
+                        "fields": [
+                          {
+                            "name": "matcher",
+                            "omit_empty": true,
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          },
+                          {
+                            "name": "partition",
+                            "omit_empty": true,
+                            "schema": {
+                              "kind": "string"
+                            }
+                          },
+                          {
+                            "name": "index",
+                            "omit_empty": true,
+                            "schema": {
+                              "kind": "string"
+                            }
+                          },
+                          {
+                            "name": "columns",
+                            "omit_empty": true,
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          },
+                          {
+                            "name": "topic",
+                            "omit_empty": true,
+                            "schema": {
+                              "kind": "string"
+                            }
+                          },
+                          {
+                            "name": "target-schema",
+                            "omit_empty": true,
+                            "schema": {
+                              "kind": "string"
+                            }
+                          },
+                          {
+                            "name": "target-table",
+                            "omit_empty": true,
+                            "schema": {
+                              "kind": "string"
+                            }
+                          }
+                        ],
+                        "kind": "object",
+                        "nullable": true,
+                        "pointer": true
+                      },
+                      "kind": "array",
+                      "nullable": true
+                    }
+                  },
+                  {
+                    "name": "column_selectors",
+                    "omit_empty": true,
+                    "schema": {
+                      "element": {
+                        "fields": [
+                          {
+                            "name": "matcher",
+                            "omit_empty": true,
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          },
+                          {
+                            "name": "columns",
+                            "omit_empty": true,
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          }
+                        ],
+                        "kind": "object",
+                        "nullable": true,
+                        "pointer": true
+                      },
+                      "kind": "array",
+                      "nullable": true
+                    }
+                  },
+                  {
+                    "name": "transaction_atomicity",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "encoder_concurrency",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "terminator",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "date_separator",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "enable_partition_separator",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "file_index_width",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "enable_kafka_sink_v2",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "only_output_updated_columns",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "delete_only_output_handle_key_columns",
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "content_compatible",
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "safe_mode",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "kafka_config",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "partition_num",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 32,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "replication_factor",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 16,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "kafka_version",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "max_message_bytes",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "compression",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "kafka_client_id",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "auto_create_topic",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "dial_timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "write_timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "read_timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "required_acks",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_user",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_password",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_mechanism",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_auth_type",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_keytab_path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_kerberos_config_path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_service_name",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_user",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_password",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_realm",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_gssapi_disable_pafxfast",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_oauth_client_id",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_oauth_client_secret",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_oauth_token_url",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_oauth_scopes",
+                          "omit_empty": true,
+                          "schema": {
+                            "element": {
+                              "kind": "string"
+                            },
+                            "kind": "array",
+                            "nullable": true
+                          }
+                        },
+                        {
+                          "name": "sasl_oauth_grant_type",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "sasl_oauth_audience",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "enable_tls",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "ca",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "cert",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "key",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "insecure_skip_verify",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "codec_config",
+                          "omit_empty": true,
+                          "schema": {
+                            "fields": [
+                              {
+                                "name": "enable_tidb_extension",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "bool",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              },
+                              {
+                                "name": "max_batch_size",
+                                "omit_empty": true,
+                                "schema": {
+                                  "bits": 64,
+                                  "kind": "integer",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              },
+                              {
+                                "name": "avro_enable_watermark",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "bool",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              },
+                              {
+                                "name": "avro_decimal_handling_mode",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              },
+                              {
+                                "name": "avro_bigint_unsigned_handling_mode",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              },
+                              {
+                                "name": "encoding_format",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              }
+                            ],
+                            "kind": "object",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "large_message_handle",
+                          "omit_empty": true,
+                          "schema": {
+                            "fields": [
+                              {
+                                "name": "large_message_handle_option",
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "large_message_handle_compression",
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "claim_check_storage_uri",
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "claim_check_raw_value",
+                                "schema": {
+                                  "kind": "bool"
+                                }
+                              }
+                            ],
+                            "kind": "object",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "glue_schema_registry_config",
+                          "omit_empty": true,
+                          "schema": {
+                            "fields": [
+                              {
+                                "name": "registry_name",
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "region",
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "access_key",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "secret_access_key",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "token",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              }
+                            ],
+                            "kind": "object",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "output_raw_change_event",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "pulsar_config",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "tls-certificate-path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "tls-private-key-path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "tls-trust-certs-file-path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "pulsar-producer-cache-size",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 32,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "pulsar-version",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "compression-type",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "authentication-token",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "connection-timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "operation-timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "batching-max-messages",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "unsigned",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "batching-max-publish-delay",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "send-timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "token-from-file",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "basic-user-name",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "basic-password",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "auth-tls-certificate-path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "auth-tls-private-key-path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "oauth2",
+                          "omit_empty": true,
+                          "schema": {
+                            "fields": [
+                              {
+                                "name": "oauth2-issuer-url",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "oauth2-audience",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "oauth2-private-key",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "oauth2-client-id",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              },
+                              {
+                                "name": "oauth2-scope",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "string"
+                                }
+                              }
+                            ],
+                            "kind": "object",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "output-raw-change-event",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "mysql_config",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "worker_count",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "max_txn_row",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "max_multi_update_row_size",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "max_multi_update_row_count",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "tidb_txn_mode",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "ssl_ca",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "ssl_cert",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "ssl_key",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "time_zone",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "write_timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "read_timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "timeout",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "enable_batch_dml",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "enable_multi_statement",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "enable_cache_prepared_statement",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "cloud_storage_config",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "worker_count",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "flush_interval",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "file_size",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "spool_disk_quota",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "spool_base_dir",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "output_column_id",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "file_expiration_days",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "file_cleanup_cron_spec",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "flush_concurrency",
+                          "omit_empty": true,
+                          "schema": {
+                            "bits": 64,
+                            "kind": "integer",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "output_raw_change_event",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "use_table_id_as_path",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "advance_timeout",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "unsigned",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "send_bootstrap_interval_in_sec",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "send_bootstrap_in_msg_count",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 32,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "send_bootstrap_to_all_partition",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "send-all-bootstrap-at-start",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "debezium_disable_schema",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "debezium",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "output_old_value",
+                          "schema": {
+                            "kind": "bool"
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "open",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "output_old_value",
+                          "schema": {
+                            "kind": "bool"
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  }
+                ],
+                "kind": "object",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "consistent",
+              "omit_empty": true,
+              "schema": {
+                "fields": [
+                  {
+                    "name": "level",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "max_log_size",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "flush_interval",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "meta_flush_interval",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "encoding_worker_num",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "flush_worker_num",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "storage",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "use_file_backend",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "compression",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "flush_concurrency",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "memory_usage",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "memory_quota_percentage",
+                          "schema": {
+                            "bits": 64,
+                            "kind": "unsigned"
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "event_collector_batch_count",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  }
+                ],
+                "kind": "object",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "scheduler",
+              "omit_empty": true,
+              "schema": {
+                "fields": [
+                  {
+                    "name": "enable_table_across_nodes",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "region_threshold",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "region_count_per_span",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "region_count_refresh_interval",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "write_key_threshold",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "scheduling_task_count_per_node",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "enable_splittable_check",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "force_split",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "bool",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "balance_score_threshold",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "min_traffic_percentage",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "float",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "max_traffic_percentage",
+                    "omit_empty": true,
+                    "schema": {
+                      "bits": 64,
+                      "kind": "float",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  }
+                ],
+                "kind": "object",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "integrity",
+              "omit_empty": true,
+              "schema": {
+                "fields": [
+                  {
+                    "name": "integrity_check_level",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "corruption_handle_level",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  }
+                ],
+                "kind": "object",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "changefeed_error_stuck_duration",
+              "omit_empty": true,
+              "schema": {
+                "bits": 64,
+                "kind": "duration",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "synced_status",
+              "omit_empty": true,
+              "schema": {
+                "fields": [
+                  {
+                    "name": "synced_check_interval",
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "checkpoint_interval",
+                    "schema": {
+                      "bits": 64,
+                      "kind": "integer",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  }
+                ],
+                "kind": "object",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
+              "name": "sql_mode",
+              "omit_empty": true,
+              "schema": {
+                "kind": "string",
+                "nullable": true,
+                "pointer": true
+              }
+            }
+          ],
+          "kind": "object",
+          "nullable": true,
+          "pointer": true
+        }
+      },
+      {
+        "name": "state",
+        "omit_empty": true,
+        "schema": {
+          "kind": "string"
+        }
+      },
+      {
+        "name": "error",
+        "omit_empty": true,
+        "schema": {
+          "fields": [
+            {
+              "name": "time",
+              "schema": {
+                "kind": "time"
+              }
+            },
+            {
+              "name": "addr",
+              "schema": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "code",
+              "schema": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "message",
+              "schema": {
+                "kind": "string"
+              }
+            }
+          ],
+          "kind": "object",
+          "nullable": true,
+          "pointer": true
+        }
+      },
+      {
+        "name": "creator_version",
+        "omit_empty": true,
+        "schema": {
+          "kind": "string"
+        }
+      },
+      {
+        "name": "resolved_ts",
+        "schema": {
+          "bits": 64,
+          "kind": "unsigned"
+        }
+      },
+      {
+        "name": "checkpoint_ts",
+        "schema": {
+          "bits": 64,
+          "kind": "unsigned"
+        }
+      },
+      {
+        "name": "checkpoint_time",
+        "schema": {
+          "kind": "jsontime"
+        }
+      },
+      {
+        "name": "task_status",
+        "omit_empty": true,
+        "schema": {
+          "element": {
+            "fields": [
+              {
+                "name": "capture_id",
+                "schema": {
+                  "kind": "string"
+                }
+              },
+              {
+                "name": "table_ids",
+                "omit_empty": true,
+                "schema": {
+                  "element": {
+                    "bits": 64,
+                    "kind": "integer"
+                  },
+                  "kind": "array",
+                  "nullable": true
+                }
+              },
+              {
+                "name": "table_operations",
+                "omit_empty": true,
+                "schema": {
+                  "element": {
+                    "fields": [
+                      {
+                        "name": "delete",
+                        "schema": {
+                          "kind": "bool"
+                        }
+                      },
+                      {
+                        "name": "flag",
+                        "omit_empty": true,
+                        "schema": {
+                          "bits": 64,
+                          "kind": "unsigned"
+                        }
+                      },
+                      {
+                        "name": "boundary_ts",
+                        "schema": {
+                          "bits": 64,
+                          "kind": "unsigned"
+                        }
+                      },
+                      {
+                        "name": "status",
+                        "omit_empty": true,
+                        "schema": {
+                          "bits": 64,
+                          "kind": "unsigned"
+                        }
+                      }
+                    ],
+                    "kind": "object",
+                    "nullable": true,
+                    "pointer": true
+                  },
+                  "key_bits": 64,
+                  "kind": "map",
+                  "nullable": true
+                }
+              }
+            ],
+            "kind": "object"
+          },
+          "kind": "array",
+          "nullable": true
+        }
+      },
+      {
+        "name": "gid",
+        "schema": {
+          "fields": [
+            {
+              "name": "low",
+              "schema": {
+                "bits": 64,
+                "kind": "unsigned"
+              }
+            },
+            {
+              "name": "high",
+              "schema": {
+                "bits": 64,
+                "kind": "unsigned"
+              }
+            }
+          ],
+          "kind": "object"
+        }
+      },
+      {
+        "name": "maintainer_addr",
+        "omit_empty": true,
+        "schema": {
+          "kind": "string"
+        }
+      }
+    ],
+    "kind": "object"
+  },
+  "list": {
+    "fields": [
+      {
+        "name": "total",
+        "schema": {
+          "bits": 64,
+          "kind": "integer"
+        }
+      },
+      {
+        "name": "items",
+        "schema": {
+          "element": {
+            "fields": [
+              {
+                "name": "upstream_id",
+                "schema": {
+                  "bits": 64,
+                  "kind": "unsigned"
+                }
+              },
+              {
+                "name": "id",
+                "schema": {
+                  "kind": "string"
+                }
+              },
+              {
+                "name": "keyspace",
+                "schema": {
+                  "kind": "string"
+                }
+              },
+              {
+                "name": "state",
+                "schema": {
+                  "kind": "string"
+                }
+              },
+              {
+                "name": "checkpoint_tso",
+                "schema": {
+                  "bits": 64,
+                  "kind": "unsigned"
+                }
+              },
+              {
+                "name": "checkpoint_time",
+                "schema": {
+                  "kind": "jsontime"
+                }
+              },
+              {
+                "name": "error",
+                "schema": {
+                  "fields": [
+                    {
+                      "name": "time",
+                      "schema": {
+                        "kind": "time"
+                      }
+                    },
+                    {
+                      "name": "addr",
+                      "schema": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "name": "code",
+                      "schema": {
+                        "kind": "string"
+                      }
+                    },
+                    {
+                      "name": "message",
+                      "schema": {
+                        "kind": "string"
+                      }
+                    }
+                  ],
+                  "kind": "object",
+                  "nullable": true,
+                  "pointer": true
+                }
+              }
+            ],
+            "kind": "object"
+          },
+          "kind": "array",
+          "nullable": true
+        }
+      }
+    ],
+    "kind": "object"
+  }
+}

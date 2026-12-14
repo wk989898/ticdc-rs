@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "name": "idle_strict_greater",
+      "writes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "requested": 2,
+      "counts": [
+        6,
+        4
+      ]
+    },
+    {
+      "name": "hot_first",
+      "writes": [
+        1000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "requested": 2,
+      "counts": [
+        1,
+        7
+      ]
+    },
+    {
+      "name": "hot_last",
+      "writes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1000
+      ],
+      "requested": 2,
+      "counts": [
+        7,
+        1
+      ]
+    },
+    {
+      "name": "hot_middle",
+      "writes": [
+        1,
+        2,
+        3,
+        1000,
+        3,
+        2,
+        1
+      ],
+      "requested": 3,
+      "counts": [
+        4,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "alternating",
+      "writes": [
+        50,
+        0,
+        50,
+        0,
+        50,
+        0,
+        50,
+        0
+      ],
+      "requested": 3,
+      "counts": [
+        3,
+        4,
+        1
+      ]
+    },
+    {
+      "name": "one_region",
+      "writes": [
+        1000
+      ],
+      "requested": 2,
+      "counts": [
+        1
+      ]
+    },
+    {
+      "name": "one_span",
+      "writes": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "requested": 1,
+      "counts": [
+        4
+      ]
+    },
+    {
+      "name": "more_spans_than_regions",
+      "writes": [
+        10,
+        10,
+        10
+      ],
+      "requested": 8,
+      "counts": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "equal_weight",
+      "writes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "requested": 3,
+      "counts": [
+        4,
+        4,
+        1
+      ]
+    }
+  ]
+}

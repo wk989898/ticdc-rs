@@ -1,0 +1,344 @@
+[
+  {
+    "binary": "DgAAAAAAAAAA",
+    "kind": "DATE",
+    "kinds": [
+      "DATE"
+    ],
+    "name": "type10-[0 0 0 0 0 0 0]",
+    "text": "\"0000-00-00\""
+  },
+  {
+    "binary": "DgAAAAAAAEQf",
+    "kind": "DATE",
+    "kinds": [
+      "DATE"
+    ],
+    "name": "type10-[2001 0 0 0 0 0 0]",
+    "text": "\"2001-00-00\""
+  },
+  {
+    "binary": "DgAAAAAAhkQf",
+    "kind": "DATE",
+    "kinds": [
+      "DATE"
+    ],
+    "name": "type10-[2001 2 3 0 0 0 0]",
+    "text": "\"2001-02-03\""
+  },
+  {
+    "binary": "DgAAAAAAukAf",
+    "kind": "DATE",
+    "kinds": [
+      "DATE"
+    ],
+    "name": "type10-[2000 2 29 0 0 0 0]",
+    "text": "\"2000-02-29\""
+  },
+  {
+    "binary": "DgAAAAAAPj+c",
+    "kind": "DATE",
+    "kinds": [
+      "DATE"
+    ],
+    "name": "type10-[9999 12 31 0 0 0 0]",
+    "text": "\"9999-12-31\""
+  },
+  {
+    "binary": "DwAAAAAAAAAA",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type12-[0 0 0 0 0 0 0]",
+    "text": "\"0000-00-00 00:00:00.000000\""
+  },
+  {
+    "binary": "DwAAAAAAAEQf",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type12-[2001 0 0 0 0 0 0]",
+    "text": "\"2001-00-00 00:00:00.000000\""
+  },
+  {
+    "binary": "DwAAAEZBhkQf",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type12-[2001 2 3 4 5 6 0]",
+    "text": "\"2001-02-03 04:05:06.000000\""
+  },
+  {
+    "binary": "D4AHHvt+u0Af",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type12-[2000 2 29 23 59 59 123000]",
+    "text": "\"2000-02-29 23:59:59.123000\""
+  },
+  {
+    "binary": "D/Aj9Pt+Pz+c",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type12-[9999 12 31 23 59 59 999999]",
+    "text": "\"9999-12-31 23:59:59.999999\""
+  },
+  {
+    "binary": "EAAAAAAAAAAA",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type7-[0 0 0 0 0 0 0]",
+    "text": "\"0000-00-00 00:00:00.000000\""
+  },
+  {
+    "binary": "EAAAAAAAAEQf",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type7-[2001 0 0 0 0 0 0]",
+    "text": "\"2001-00-00 00:00:00.000000\""
+  },
+  {
+    "binary": "EAAAAEZBhkQf",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type7-[2001 2 3 4 5 6 0]",
+    "text": "\"2001-02-03 04:05:06.000000\""
+  },
+  {
+    "binary": "EIAHHvt+u0Af",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type7-[2000 2 29 23 59 59 123000]",
+    "text": "\"2000-02-29 23:59:59.123000\""
+  },
+  {
+    "binary": "EPAj9Pt+Pz+c",
+    "kind": "DATETIME",
+    "kinds": [
+      "DATETIME"
+    ],
+    "name": "type7-[9999 12 31 23 59 59 999999]",
+    "text": "\"9999-12-31 23:59:59.999999\""
+  },
+  {
+    "binary": "EQAAAAAAAAAAAAAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-0-fsp0",
+    "text": "\"00:00:00.000000\""
+  },
+  {
+    "binary": "EQAAAAAAAAAAAwAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-0-fsp3",
+    "text": "\"00:00:00.000000\""
+  },
+  {
+    "binary": "EQAAAAAAAAAABgAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-0-fsp6",
+    "text": "\"00:00:00.000000\""
+  },
+  {
+    "binary": "EegDAAAAAAAAAAAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-1000-fsp0",
+    "text": "\"00:00:00.000001\""
+  },
+  {
+    "binary": "EegDAAAAAAAAAwAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-1000-fsp3",
+    "text": "\"00:00:00.000001\""
+  },
+  {
+    "binary": "EegDAAAAAAAABgAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-1000-fsp6",
+    "text": "\"00:00:00.000001\""
+  },
+  {
+    "binary": "ERj8////////AAAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration--1000-fsp0",
+    "text": "\"-00:00:00.000001\""
+  },
+  {
+    "binary": "ERj8////////AwAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration--1000-fsp3",
+    "text": "\"-00:00:00.000001\""
+  },
+  {
+    "binary": "ERj8////////BgAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration--1000-fsp6",
+    "text": "\"-00:00:00.000001\""
+  },
+  {
+    "binary": "EQAqWVMyKQAAAAAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-45296123456000-fsp0",
+    "text": "\"12:34:56.123456\""
+  },
+  {
+    "binary": "EQAqWVMyKQAAAwAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-45296123456000-fsp3",
+    "text": "\"12:34:56.123456\""
+  },
+  {
+    "binary": "EQAqWVMyKQAABgAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-45296123456000-fsp6",
+    "text": "\"12:34:56.123456\""
+  },
+  {
+    "binary": "EQBqho72RPX/AAAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration--3020399000000000-fsp0",
+    "text": "\"-838:59:59.000000\""
+  },
+  {
+    "binary": "EQBqho72RPX/AwAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration--3020399000000000-fsp3",
+    "text": "\"-838:59:59.000000\""
+  },
+  {
+    "binary": "EQBqho72RPX/BgAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration--3020399000000000-fsp6",
+    "text": "\"-838:59:59.000000\""
+  },
+  {
+    "binary": "ERhcFK0JuwoAAAAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-3020399999999000-fsp0",
+    "text": "\"838:59:59.999999\""
+  },
+  {
+    "binary": "ERhcFK0JuwoAAwAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-3020399999999000-fsp3",
+    "text": "\"838:59:59.999999\""
+  },
+  {
+    "binary": "ERhcFK0JuwoABgAAAA==",
+    "kind": "TIME",
+    "kinds": [
+      "TIME"
+    ],
+    "name": "duration-3020399999999000-fsp6",
+    "text": "\"838:59:59.999999\""
+  },
+  {
+    "binary": "AQIAAABkAgAAHgAAAAMAIQAAAAMAAyQAAAADIQIAAGEuYnEiXCEAAAD9AQAADq0AAAAOtQAAAA69AAAADsUAAAAOzQAAAA/VAAAAD90AAAAP5QAAAA/tAAAAD/UAAAAQ/QAAABAFAQAAEA0BAAAQFQEAABAdAQAAESUBAAARMQEAABE9AQAAEUkBAAARVQEAABFhAQAAEW0BAAAReQEAABGFAQAAEZEBAAARnQEAABGpAQAAEbUBAAARwQEAABHNAQAAEdkBAAAR5QEAABHxAQAAAAAAAAAAAAAAAAAAAABEHwAAAAAAhkQfAAAAAAC6QB8AAAAAAD4/nAAAAAAAAAAAAAAAAAAARB8AAABGQYZEH4AHHvt+u0Af8CP0+34/P5wAAAAAAAAAAAAAAAAAAEQfAAAARkGGRB+ABx77frtAH/Aj9Pt+Pz+cAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAGAAAA6AMAAAAAAAAAAAAA6AMAAAAAAAADAAAA6AMAAAAAAAAGAAAAGPz///////8AAAAAGPz///////8DAAAAGPz///////8GAAAAACpZUzIpAAAAAAAAACpZUzIpAAADAAAAACpZUzIpAAAGAAAAAGqGjvZE9f8AAAAAAGqGjvZE9f8DAAAAAGqGjvZE9f8GAAAAGFwUrQm7CgAAAAAAGFwUrQm7CgADAAAAGFwUrQm7CgAGAAAABgAAAEMAAAAEAAAAAAQBAAAADCYAAAAJKwAAAAozAAAACzsAAAAEREFURf//////////BwAAAAAAAAAAAAAAAADwPw==",
+    "kind": "OBJECT",
+    "kinds": [
+      "DATE",
+      "DATE",
+      "DATE",
+      "DATE",
+      "DATE",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "DATETIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "TIME",
+      "STRING",
+      "INTEGER",
+      "UNSIGNED INTEGER",
+      "DOUBLE"
+    ],
+    "name": "nested",
+    "text": "{\"a.b\": [\"0000-00-00\", \"2001-00-00\", \"2001-02-03\", \"2000-02-29\", \"9999-12-31\", \"0000-00-00 00:00:00.000000\", \"2001-00-00 00:00:00.000000\", \"2001-02-03 04:05:06.000000\", \"2000-02-29 23:59:59.123000\", \"9999-12-31 23:59:59.999999\", \"0000-00-00 00:00:00.000000\", \"2001-00-00 00:00:00.000000\", \"2001-02-03 04:05:06.000000\", \"2000-02-29 23:59:59.123000\", \"9999-12-31 23:59:59.999999\", \"00:00:00.000000\", \"00:00:00.000000\", \"00:00:00.000000\", \"00:00:00.000001\", \"00:00:00.000001\", \"00:00:00.000001\", \"-00:00:00.000001\", \"-00:00:00.000001\", \"-00:00:00.000001\", \"12:34:56.123456\", \"12:34:56.123456\", \"12:34:56.123456\", \"-838:59:59.000000\", \"-838:59:59.000000\", \"-838:59:59.000000\", \"838:59:59.999999\", \"838:59:59.999999\", \"838:59:59.999999\"], \"q\\\"\\\\\": [null, true, \"DATE\", -1, 7, 1]}"
+  }
+]

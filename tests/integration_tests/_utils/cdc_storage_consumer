@@ -1,0 +1,8 @@
+#!/usr/bin/env -S python3 -B
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "workloads"))
+from storage_consumer import main
+
+main()

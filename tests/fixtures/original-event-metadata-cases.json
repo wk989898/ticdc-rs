@@ -1,0 +1,5587 @@
+{
+  "cases": {
+    "TestBatchCreateTableDDLs2EventFillsMetadata": {
+      "assertions": [
+        {
+          "actual": 60,
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": 60,
+          "expression": "require.Equal(t, byte(timodel.ActionCreateTables), ddlEvent.Type)",
+          "kind": "require.Equal",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.SchemaName)",
+          "kind": "require.Equal",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": true,
+          "expression": "require.Nil(t, ddlEvent.TableInfo)",
+          "kind": "require.Nil",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": 2,
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": 2,
+          "expression": "require.Len(t, ddlEvent.MultipleTableInfos, 2)",
+          "kind": "require.Len",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.MultipleTableInfos[0].GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "t1",
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": "t1",
+          "expression": "require.Equal(t, \"t1\", ddlEvent.MultipleTableInfos[0].GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.MultipleTableInfos[1].GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "t2",
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": "t2",
+          "expression": "require.Equal(t, \"t2\", ddlEvent.MultipleTableInfos[1].GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2"
+            }
+          ],
+          "case_name": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"t1\"}, {SchemaName: \"test_db\", TableName: \"t2\"}}, ddlEvent.TableNameChange.AddName)",
+          "kind": "require.Equal",
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "before_tables": [],
+          "event": {
+            "version": 1,
+            "type": 60,
+            "schema_id": 112,
+            "schema_name": "test_db",
+            "table_name": "",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "CREATE TABLE `test_db`.`t1` (`id` INT PRIMARY KEY);CREATE TABLE `test_db`.`t2` (`id` INT PRIMARY KEY);",
+            "start_ts": 470668378475331586,
+            "finished_ts": 470668378477166594,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": {
+              "AddName": [
+                {
+                  "SchemaName": "test_db",
+                  "TableName": "t1"
+                },
+                {
+                  "SchemaName": "test_db",
+                  "TableName": "t2"
+                }
+              ],
+              "DropName": null,
+              "DropDatabaseName": ""
+            },
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 116,
+            "type": 60,
+            "schema_id": 112,
+            "table_id": 0,
+            "schema_name": "test_db",
+            "table_name": "",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": null,
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668378475855872,
+            "start_ts": 470668378475331586,
+            "dependency_id": 0,
+            "query": "CREATE TABLE `test_db`.`t1` (`id` INT PRIMARY KEY);CREATE TABLE `test_db`.`t2` (`id` INT PRIMARY KEY);",
+            "binlog": {
+              "SchemaVersion": 57,
+              "DBInfo": null,
+              "TableInfo": null,
+              "FinishedTS": 470668378477166594,
+              "MultipleTableInfos": [
+                {
+                  "id": 114,
+                  "name": {
+                    "O": "t1",
+                    "L": "t1"
+                  },
+                  "charset": "",
+                  "collate": "",
+                  "cols": [
+                    {
+                      "id": 1,
+                      "name": {
+                        "O": "id",
+                        "L": "id"
+                      },
+                      "offset": 0,
+                      "origin_default": null,
+                      "origin_default_bit": null,
+                      "default": null,
+                      "default_bit": null,
+                      "default_is_expr": false,
+                      "generated_expr_string": "",
+                      "generated_stored": false,
+                      "dependences": null,
+                      "type": {
+                        "Tp": 3,
+                        "Flag": 4099,
+                        "Flen": 11,
+                        "Decimal": 0,
+                        "Charset": "binary",
+                        "Collate": "binary",
+                        "Elems": null,
+                        "ElemsIsBinaryLit": null,
+                        "Array": false
+                      },
+                      "state": 5,
+                      "comment": "",
+                      "hidden": false,
+                      "change_state_info": null,
+                      "version": 2
+                    }
+                  ],
+                  "index_info": null,
+                  "constraint_info": null,
+                  "fk_info": null,
+                  "state": 5,
+                  "pk_is_handle": true,
+                  "is_common_handle": false,
+                  "common_handle_version": 0,
+                  "comment": "",
+                  "auto_inc_id": 0,
+                  "auto_id_cache": 0,
+                  "auto_rand_id": 0,
+                  "max_col_id": 1,
+                  "max_idx_id": 0,
+                  "max_fk_id": 0,
+                  "max_cst_id": 0,
+                  "update_timestamp": 470668378475855872,
+                  "ShardRowIDBits": 0,
+                  "max_shard_row_id_bits": 0,
+                  "auto_random_bits": 0,
+                  "auto_random_range_bits": 0,
+                  "pre_split_regions": 0,
+                  "partition": null,
+                  "compression": "",
+                  "view": null,
+                  "sequence": null,
+                  "Lock": null,
+                  "version": 5,
+                  "tiflash_replica": null,
+                  "is_columnar": false,
+                  "temp_table_type": 0,
+                  "cache_table_status": 0,
+                  "policy_ref_info": null,
+                  "stats_options": null,
+                  "exchange_partition_info": null,
+                  "ttl_info": null,
+                  "revision": 0
+                },
+                {
+                  "id": 115,
+                  "name": {
+                    "O": "t2",
+                    "L": "t2"
+                  },
+                  "charset": "",
+                  "collate": "",
+                  "cols": [
+                    {
+                      "id": 1,
+                      "name": {
+                        "O": "id",
+                        "L": "id"
+                      },
+                      "offset": 0,
+                      "origin_default": null,
+                      "origin_default_bit": null,
+                      "default": null,
+                      "default_bit": null,
+                      "default_is_expr": false,
+                      "generated_expr_string": "",
+                      "generated_stored": false,
+                      "dependences": null,
+                      "type": {
+                        "Tp": 3,
+                        "Flag": 4099,
+                        "Flen": 11,
+                        "Decimal": 0,
+                        "Charset": "binary",
+                        "Collate": "binary",
+                        "Elems": null,
+                        "ElemsIsBinaryLit": null,
+                        "Array": false
+                      },
+                      "state": 5,
+                      "comment": "",
+                      "hidden": false,
+                      "change_state_info": null,
+                      "version": 2
+                    }
+                  ],
+                  "index_info": null,
+                  "constraint_info": null,
+                  "fk_info": null,
+                  "state": 5,
+                  "pk_is_handle": true,
+                  "is_common_handle": false,
+                  "common_handle_version": 0,
+                  "comment": "",
+                  "auto_inc_id": 0,
+                  "auto_id_cache": 0,
+                  "auto_rand_id": 0,
+                  "max_col_id": 1,
+                  "max_idx_id": 0,
+                  "max_fk_id": 0,
+                  "max_cst_id": 0,
+                  "update_timestamp": 470668378475855872,
+                  "ShardRowIDBits": 0,
+                  "max_shard_row_id_bits": 0,
+                  "auto_random_bits": 0,
+                  "auto_random_range_bits": 0,
+                  "pre_split_regions": 0,
+                  "partition": null,
+                  "compression": "",
+                  "view": null,
+                  "sequence": null,
+                  "Lock": null,
+                  "version": 5,
+                  "tiflash_replica": null,
+                  "is_columnar": false,
+                  "temp_table_type": 0,
+                  "cache_table_status": 0,
+                  "policy_ref_info": null,
+                  "stats_options": null,
+                  "exchange_partition_info": null,
+                  "ttl_info": null,
+                  "revision": 0
+                }
+              ]
+            },
+            "version": 2,
+            "reorg_meta": null,
+            "multi_schema_info": null,
+            "priority": 0,
+            "seq_num": 2,
+            "charset": "",
+            "collate": "",
+            "involving_schema_info": [
+              {
+                "database": "test_db",
+                "table": "t1"
+              },
+              {
+                "database": "test_db",
+                "table": "t2"
+              }
+            ],
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 8,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152,
+            "session_vars": {
+              "tidb_scatter_region": ""
+            }
+          },
+          "multiple_table_infos": [
+            {
+              "id": 114,
+              "name": {
+                "O": "t1",
+                "L": "t1"
+              },
+              "charset": "",
+              "collate": "",
+              "cols": [
+                {
+                  "id": 1,
+                  "name": {
+                    "O": "id",
+                    "L": "id"
+                  },
+                  "offset": 0,
+                  "origin_default": null,
+                  "origin_default_bit": null,
+                  "default": null,
+                  "default_bit": null,
+                  "default_is_expr": false,
+                  "generated_expr_string": "",
+                  "generated_stored": false,
+                  "dependences": null,
+                  "type": {
+                    "Tp": 3,
+                    "Flag": 4099,
+                    "Flen": 11,
+                    "Decimal": 0,
+                    "Charset": "binary",
+                    "Collate": "binary",
+                    "Elems": null,
+                    "ElemsIsBinaryLit": null,
+                    "Array": false
+                  },
+                  "state": 5,
+                  "comment": "",
+                  "hidden": false,
+                  "change_state_info": null,
+                  "version": 2
+                }
+              ],
+              "index_info": null,
+              "constraint_info": null,
+              "fk_info": null,
+              "state": 0,
+              "pk_is_handle": true,
+              "is_common_handle": false,
+              "common_handle_version": 0,
+              "comment": "",
+              "auto_inc_id": 0,
+              "auto_id_cache": 0,
+              "auto_rand_id": 0,
+              "max_col_id": 0,
+              "max_idx_id": 0,
+              "max_fk_id": 0,
+              "max_cst_id": 0,
+              "update_timestamp": 0,
+              "ShardRowIDBits": 0,
+              "max_shard_row_id_bits": 0,
+              "auto_random_bits": 0,
+              "auto_random_range_bits": 0,
+              "pre_split_regions": 0,
+              "partition": null,
+              "compression": "",
+              "view": null,
+              "sequence": null,
+              "Lock": null,
+              "version": 0,
+              "tiflash_replica": null,
+              "is_columnar": false,
+              "temp_table_type": 0,
+              "cache_table_status": 0,
+              "policy_ref_info": null,
+              "stats_options": null,
+              "exchange_partition_info": null,
+              "ttl_info": null,
+              "revision": 0
+            },
+            {
+              "id": 115,
+              "name": {
+                "O": "t2",
+                "L": "t2"
+              },
+              "charset": "",
+              "collate": "",
+              "cols": [
+                {
+                  "id": 1,
+                  "name": {
+                    "O": "id",
+                    "L": "id"
+                  },
+                  "offset": 0,
+                  "origin_default": null,
+                  "origin_default_bit": null,
+                  "default": null,
+                  "default_bit": null,
+                  "default_is_expr": false,
+                  "generated_expr_string": "",
+                  "generated_stored": false,
+                  "dependences": null,
+                  "type": {
+                    "Tp": 3,
+                    "Flag": 4099,
+                    "Flen": 11,
+                    "Decimal": 0,
+                    "Charset": "binary",
+                    "Collate": "binary",
+                    "Elems": null,
+                    "ElemsIsBinaryLit": null,
+                    "Array": false
+                  },
+                  "state": 5,
+                  "comment": "",
+                  "hidden": false,
+                  "change_state_info": null,
+                  "version": 2
+                }
+              ],
+              "index_info": null,
+              "constraint_info": null,
+              "fk_info": null,
+              "state": 0,
+              "pk_is_handle": true,
+              "is_common_handle": false,
+              "common_handle_version": 0,
+              "comment": "",
+              "auto_inc_id": 0,
+              "auto_id_cache": 0,
+              "auto_rand_id": 0,
+              "max_col_id": 0,
+              "max_idx_id": 0,
+              "max_fk_id": 0,
+              "max_cst_id": 0,
+              "update_timestamp": 0,
+              "ShardRowIDBits": 0,
+              "max_shard_row_id_bits": 0,
+              "auto_random_bits": 0,
+              "auto_random_range_bits": 0,
+              "pre_split_regions": 0,
+              "partition": null,
+              "compression": "",
+              "view": null,
+              "sequence": null,
+              "Lock": null,
+              "version": 0,
+              "tiflash_replica": null,
+              "is_columnar": false,
+              "temp_table_type": 0,
+              "cache_table_status": 0,
+              "policy_ref_info": null,
+              "stats_options": null,
+              "exchange_partition_info": null,
+              "ttl_info": null,
+              "revision": 0
+            }
+          ],
+          "root": "TestBatchCreateTableDDLs2EventFillsMetadata",
+          "stage": 0,
+          "table_info": null
+        }
+      ]
+    },
+    "TestDDL2EventFillsAddIndexMetadata": {
+      "assertions": [
+        {
+          "actual": 7,
+          "case_name": "TestDDL2EventFillsAddIndexMetadata",
+          "expected": 7,
+          "expression": "require.Equal(t, byte(timodel.ActionAddIndex), ddlEvent.Type)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestDDL2EventFillsAddIndexMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.SchemaName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "t1",
+          "case_name": "TestDDL2EventFillsAddIndexMetadata",
+          "expected": "t1",
+          "expression": "require.Equal(t, \"t1\", ddlEvent.TableName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsAddIndexMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"t1\"}}, ddlEvent.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDL2EventFillsAddIndexMetadata",
+          "expected": true,
+          "expression": "require.NotNil(t, ddlEvent.TableInfo)",
+          "kind": "require.NotNil",
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestDDL2EventFillsAddIndexMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.TableInfo.GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "t1",
+          "case_name": "TestDDL2EventFillsAddIndexMetadata",
+          "expected": "t1",
+          "expression": "require.Equal(t, \"t1\", ddlEvent.TableInfo.GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "before_tables": [
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 114,
+                "name": {
+                  "O": "t1",
+                  "L": "t1"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377546293248,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            }
+          ],
+          "event": {
+            "version": 1,
+            "type": 7,
+            "schema_id": 112,
+            "schema_name": "test_db",
+            "table_name": "t1",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "ALTER TABLE `test_db`.`t1` ADD INDEX `idx_id`(`id`)",
+            "start_ts": 470668377548914688,
+            "finished_ts": 470668377557041152,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": [
+              {
+                "SchemaName": "test_db",
+                "TableName": "t1"
+              }
+            ],
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 116,
+            "type": 7,
+            "schema_id": 112,
+            "table_id": 114,
+            "schema_name": "test_db",
+            "table_name": "t1",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": {
+              "index_args": [
+                {
+                  "index_name": {
+                    "O": "",
+                    "L": ""
+                  },
+                  "index_part_specifications": null,
+                  "index_id": 1
+                }
+              ]
+            },
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668377549176833,
+            "start_ts": 470668377548914688,
+            "dependency_id": 0,
+            "query": "ALTER TABLE `test_db`.`t1` ADD INDEX `idx_id`(`id`)",
+            "binlog": {
+              "SchemaVersion": 64,
+              "DBInfo": null,
+              "TableInfo": {
+                "id": 114,
+                "name": {
+                  "O": "t1",
+                  "L": "t1"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4107,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": [
+                  {
+                    "id": 1,
+                    "idx_name": {
+                      "O": "idx_id",
+                      "L": "idx_id"
+                    },
+                    "tbl_name": {
+                      "O": "",
+                      "L": ""
+                    },
+                    "idx_cols": [
+                      {
+                        "name": {
+                          "O": "id",
+                          "L": "id"
+                        },
+                        "offset": 0,
+                        "length": -1
+                      }
+                    ],
+                    "state": 5,
+                    "backfill_state": 0,
+                    "comment": "",
+                    "index_type": 1,
+                    "is_unique": false,
+                    "is_primary": false,
+                    "is_invisible": false,
+                    "is_global": false,
+                    "mv_index": false,
+                    "vector_index": null,
+                    "partial_condition_expr_string": ""
+                  }
+                ],
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 1,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377555730434,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 7
+              },
+              "FinishedTS": 470668377557041152,
+              "MultipleTableInfos": null
+            },
+            "version": 2,
+            "reorg_meta": {
+              "sql_mode": 1436549152,
+              "warnings": {},
+              "warnings_count": {},
+              "location": {
+                "name": "Etc/UTC",
+                "offset": 0
+              },
+              "reorg_tp": 3,
+              "is_fast_reorg": true,
+              "is_dist_reorg": true,
+              "use_cloud_storage": false,
+              "resource_group_name": "default",
+              "version": 1,
+              "target_scope": "",
+              "analyze_state": 2,
+              "stage": 0,
+              "max_node_count": 3,
+              "concurrency": 4,
+              "batch_size": 256,
+              "max_write_speed": 0
+            },
+            "multi_schema_info": null,
+            "priority": 1,
+            "seq_num": 3,
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 3,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152,
+            "session_vars": {
+              "tidb_analyze_version": "2",
+              "tidb_stats_update_during_ddl": "OFF"
+            }
+          },
+          "multiple_table_infos": [],
+          "root": "TestDDL2EventFillsAddIndexMetadata",
+          "stage": 0,
+          "table_info": {
+            "id": 114,
+            "name": {
+              "O": "t1",
+              "L": "t1"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4107,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": [
+              {
+                "id": 1,
+                "idx_name": {
+                  "O": "idx_id",
+                  "L": "idx_id"
+                },
+                "tbl_name": {
+                  "O": "",
+                  "L": ""
+                },
+                "idx_cols": [
+                  {
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "length": -1
+                  }
+                ],
+                "state": 5,
+                "backfill_state": 0,
+                "comment": "",
+                "index_type": 1,
+                "is_unique": false,
+                "is_primary": false,
+                "is_invisible": false,
+                "is_global": false,
+                "mv_index": false,
+                "vector_index": null,
+                "partial_condition_expr_string": ""
+              }
+            ],
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          }
+        }
+      ]
+    },
+    "TestDDL2EventFillsCreateTableLikeMetadata": {
+      "assertions": [
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "src"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "src"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"src\"}}, ddlEvent.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "dst"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "dst"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"dst\"}}, ddlEvent.TableNameChange.AddName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "CREATE TABLE `extra_db`.`dst` LIKE `test_db`.`src`",
+          "case_name": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "expected": "CREATE TABLE `extra_db`.`dst` LIKE `test_db`.`src`",
+          "expression": "require.Equal(t, \"CREATE TABLE `extra_db`.`dst` LIKE `test_db`.`src`\", ddlEvent.Query)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "stage": 1
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "src"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "src"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"src\"}}, ddlEvent.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "stage": 1
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "extra_db",
+              "TableName": "dst"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "expected": [
+            {
+              "SchemaName": "extra_db",
+              "TableName": "dst"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"extra_db\", TableName: \"dst\"}}, ddlEvent.TableNameChange.AddName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "stage": 1
+        }
+      ],
+      "events": [
+        {
+          "before_tables": [
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 114,
+                "name": {
+                  "O": "src",
+                  "L": "src"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377757319168,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            }
+          ],
+          "event": {
+            "version": 1,
+            "type": 3,
+            "schema_id": 112,
+            "schema_name": "test_db",
+            "table_name": "dst",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "CREATE TABLE `test_db`.`dst` LIKE `test_db`.`src`",
+            "start_ts": 470668377759154176,
+            "finished_ts": 470668377760464898,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": [
+              {
+                "SchemaName": "test_db",
+                "TableName": "src"
+              }
+            ],
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": {
+              "AddName": [
+                {
+                  "SchemaName": "test_db",
+                  "TableName": "dst"
+                }
+              ],
+              "DropName": null,
+              "DropDatabaseName": ""
+            },
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 117,
+            "type": 3,
+            "schema_id": 112,
+            "table_id": 116,
+            "schema_name": "test_db",
+            "table_name": "dst",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": null,
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668377759416320,
+            "start_ts": 470668377759154176,
+            "dependency_id": 0,
+            "query": "CREATE TABLE `test_db`.`dst` LIKE `test_db`.`src`",
+            "binlog": {
+              "SchemaVersion": 58,
+              "DBInfo": null,
+              "TableInfo": {
+                "id": 116,
+                "name": {
+                  "O": "dst",
+                  "L": "dst"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": [],
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377759416320,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              },
+              "FinishedTS": 470668377760464898,
+              "MultipleTableInfos": null
+            },
+            "version": 2,
+            "reorg_meta": null,
+            "multi_schema_info": null,
+            "priority": 0,
+            "seq_num": 3,
+            "charset": "",
+            "collate": "",
+            "involving_schema_info": [
+              {
+                "database": "test_db",
+                "table": "dst"
+              },
+              {
+                "database": "test_db",
+                "table": "src",
+                "mode": 1
+              }
+            ],
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 4,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152,
+            "session_vars": {
+              "tidb_scatter_region": ""
+            }
+          },
+          "multiple_table_infos": [],
+          "root": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "stage": 0,
+          "table_info": {
+            "id": 116,
+            "name": {
+              "O": "dst",
+              "L": "dst"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": [],
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          }
+        },
+        {
+          "before_tables": [
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 114,
+                "name": {
+                  "O": "src",
+                  "L": "src"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377757319168,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            },
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 116,
+                "name": {
+                  "O": "dst",
+                  "L": "dst"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": [],
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377759416320,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            }
+          ],
+          "event": {
+            "version": 1,
+            "type": 3,
+            "schema_id": 118,
+            "schema_name": "extra_db",
+            "table_name": "dst",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "CREATE TABLE `extra_db`.`dst` LIKE `test_db`.`src`",
+            "start_ts": 470668377763348480,
+            "finished_ts": 470668377764659202,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": [
+              {
+                "SchemaName": "test_db",
+                "TableName": "src"
+              }
+            ],
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": {
+              "AddName": [
+                {
+                  "SchemaName": "extra_db",
+                  "TableName": "dst"
+                }
+              ],
+              "DropName": null,
+              "DropDatabaseName": ""
+            },
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 121,
+            "type": 3,
+            "schema_id": 118,
+            "table_id": 120,
+            "schema_name": "extra_db",
+            "table_name": "dst",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": null,
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668377763610624,
+            "start_ts": 470668377763348480,
+            "dependency_id": 0,
+            "query": "CREATE TABLE `extra_db`.`dst` LIKE `src`",
+            "binlog": {
+              "SchemaVersion": 60,
+              "DBInfo": null,
+              "TableInfo": {
+                "id": 120,
+                "name": {
+                  "O": "dst",
+                  "L": "dst"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": [],
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377763610624,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              },
+              "FinishedTS": 470668377764659202,
+              "MultipleTableInfos": null
+            },
+            "version": 2,
+            "reorg_meta": null,
+            "multi_schema_info": null,
+            "priority": 0,
+            "seq_num": 5,
+            "charset": "",
+            "collate": "",
+            "involving_schema_info": [
+              {
+                "database": "extra_db",
+                "table": "dst"
+              },
+              {
+                "database": "test_db",
+                "table": "src",
+                "mode": 1
+              }
+            ],
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 4,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152,
+            "session_vars": {
+              "tidb_scatter_region": ""
+            }
+          },
+          "multiple_table_infos": [],
+          "root": "TestDDL2EventFillsCreateTableLikeMetadata",
+          "stage": 1,
+          "table_info": {
+            "id": 120,
+            "name": {
+              "O": "dst",
+              "L": "dst"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": [],
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          }
+        }
+      ]
+    },
+    "TestDDL2EventFillsRenameTableMetadata": {
+      "assertions": [
+        {
+          "actual": "old_db",
+          "case_name": "TestDDL2EventFillsRenameTableMetadata",
+          "expected": "old_db",
+          "expression": "require.Equal(t, \"old_db\", ddlEvent.ExtraSchemaName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "orders",
+          "case_name": "TestDDL2EventFillsRenameTableMetadata",
+          "expected": "orders",
+          "expression": "require.Equal(t, \"orders\", ddlEvent.ExtraTableName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "new_db",
+          "case_name": "TestDDL2EventFillsRenameTableMetadata",
+          "expected": "new_db",
+          "expression": "require.Equal(t, \"new_db\", ddlEvent.SchemaName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "orders_archive",
+          "case_name": "TestDDL2EventFillsRenameTableMetadata",
+          "expected": "orders_archive",
+          "expression": "require.Equal(t, \"orders_archive\", ddlEvent.TableName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "old_db",
+              "TableName": "orders"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsRenameTableMetadata",
+          "expected": [
+            {
+              "SchemaName": "old_db",
+              "TableName": "orders"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"old_db\", TableName: \"orders\"}}, ddlEvent.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "new_db",
+              "TableName": "orders_archive"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsRenameTableMetadata",
+          "expected": [
+            {
+              "SchemaName": "new_db",
+              "TableName": "orders_archive"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"new_db\", TableName: \"orders_archive\"}}, ddlEvent.TableNameChange.AddName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "old_db",
+              "TableName": "orders"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsRenameTableMetadata",
+          "expected": [
+            {
+              "SchemaName": "old_db",
+              "TableName": "orders"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"old_db\", TableName: \"orders\"}}, ddlEvent.TableNameChange.DropName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "before_tables": [
+            {
+              "schema": "old_db",
+              "table_info": {
+                "id": 116,
+                "name": {
+                  "O": "orders",
+                  "L": "orders"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668378174128129,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            }
+          ],
+          "event": {
+            "version": 1,
+            "type": 14,
+            "schema_id": 114,
+            "schema_name": "new_db",
+            "table_name": "orders_archive",
+            "extra_schema_name": "old_db",
+            "extra_table_name": "orders",
+            "query": "RENAME TABLE `old_db`.`orders` TO `new_db`.`orders_archive`",
+            "start_ts": 470668378175963139,
+            "finished_ts": 470668378178584578,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": [
+              {
+                "SchemaName": "old_db",
+                "TableName": "orders"
+              }
+            ],
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": {
+              "AddName": [
+                {
+                  "SchemaName": "new_db",
+                  "TableName": "orders_archive"
+                }
+              ],
+              "DropName": [
+                {
+                  "SchemaName": "old_db",
+                  "TableName": "orders"
+                }
+              ],
+              "DropDatabaseName": ""
+            },
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 118,
+            "type": 14,
+            "schema_id": 114,
+            "table_id": 116,
+            "schema_name": "new_db",
+            "table_name": "orders",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": null,
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668378176225282,
+            "start_ts": 470668378175963139,
+            "dependency_id": 0,
+            "query": "RENAME TABLE `old_db`.`orders` TO `new_db`.`orders_archive`",
+            "binlog": {
+              "SchemaVersion": 60,
+              "DBInfo": null,
+              "TableInfo": {
+                "id": 116,
+                "name": {
+                  "O": "orders_archive",
+                  "L": "orders_archive"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668378174128129,
+                "old_schema_id": 112,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              },
+              "FinishedTS": 470668378178584578,
+              "MultipleTableInfos": null
+            },
+            "version": 2,
+            "reorg_meta": null,
+            "multi_schema_info": null,
+            "priority": 0,
+            "seq_num": 4,
+            "charset": "",
+            "collate": "",
+            "involving_schema_info": [
+              {
+                "database": "old_db",
+                "table": "orders"
+              },
+              {
+                "database": "new_db",
+                "table": "orders_archive"
+              }
+            ],
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 6,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152
+          },
+          "multiple_table_infos": [],
+          "root": "TestDDL2EventFillsRenameTableMetadata",
+          "stage": 0,
+          "table_info": {
+            "id": 116,
+            "name": {
+              "O": "orders_archive",
+              "L": "orders_archive"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          }
+        }
+      ]
+    },
+    "TestDDL2EventFillsRenameTablesMetadata": {
+      "assertions": [
+        {
+          "actual": 2,
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": 2,
+          "expression": "require.Len(t, ddlEvent.MultipleTableInfos, 2)",
+          "kind": "require.Len",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.MultipleTableInfos[0].GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "t1_new",
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": "t1_new",
+          "expression": "require.Equal(t, \"t1_new\", ddlEvent.MultipleTableInfos[0].GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.MultipleTableInfos[1].GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "t2_new",
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": "t2_new",
+          "expression": "require.Equal(t, \"t2_new\", ddlEvent.MultipleTableInfos[1].GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"t1\"}, {SchemaName: \"test_db\", TableName: \"t2\"}}, ddlEvent.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1_new"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2_new"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1_new"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2_new"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"t1_new\"}, {SchemaName: \"test_db\", TableName: \"t2_new\"}}, ddlEvent.TableNameChange.AddName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        },
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsRenameTablesMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            },
+            {
+              "SchemaName": "test_db",
+              "TableName": "t2"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"t1\"}, {SchemaName: \"test_db\", TableName: \"t2\"}}, ddlEvent.TableNameChange.DropName)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "before_tables": [
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 114,
+                "name": {
+                  "O": "t1",
+                  "L": "t1"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668378321977344,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            },
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 116,
+                "name": {
+                  "O": "t2",
+                  "L": "t2"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668378324074497,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            }
+          ],
+          "event": {
+            "version": 1,
+            "type": 47,
+            "schema_id": 112,
+            "schema_name": "test_db",
+            "table_name": "t2",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "RENAME TABLE `test_db`.`t1` TO `test_db`.`t1_new`, `test_db`.`t2` TO `test_db`.`t2_new`",
+            "start_ts": 470668378325909504,
+            "finished_ts": 470668378328268800,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": [
+              {
+                "SchemaName": "test_db",
+                "TableName": "t1"
+              },
+              {
+                "SchemaName": "test_db",
+                "TableName": "t2"
+              }
+            ],
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": {
+              "AddName": [
+                {
+                  "SchemaName": "test_db",
+                  "TableName": "t1_new"
+                },
+                {
+                  "SchemaName": "test_db",
+                  "TableName": "t2_new"
+                }
+              ],
+              "DropName": [
+                {
+                  "SchemaName": "test_db",
+                  "TableName": "t1"
+                },
+                {
+                  "SchemaName": "test_db",
+                  "TableName": "t2"
+                }
+              ],
+              "DropDatabaseName": ""
+            },
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 118,
+            "type": 47,
+            "schema_id": 112,
+            "table_id": 116,
+            "schema_name": "test_db",
+            "table_name": "t2",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": [
+              [
+                112,
+                112
+              ],
+              [
+                112,
+                112
+              ],
+              [
+                {
+                  "O": "t1_new",
+                  "L": "t1_new"
+                },
+                {
+                  "O": "t2_new",
+                  "L": "t2_new"
+                }
+              ],
+              [
+                114,
+                116
+              ],
+              [
+                {
+                  "O": "`test_db`",
+                  "L": "`test_db`"
+                },
+                {
+                  "O": "`test_db`",
+                  "L": "`test_db`"
+                }
+              ]
+            ],
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668378326171648,
+            "start_ts": 470668378325909504,
+            "dependency_id": 0,
+            "query": "RENAME TABLE `test_db`.`t1` TO `test_db`.`t1_new`, `test_db`.`t2` TO `test_db`.`t2_new`",
+            "binlog": {
+              "SchemaVersion": 60,
+              "DBInfo": null,
+              "TableInfo": {
+                "id": 116,
+                "name": {
+                  "O": "t2_new",
+                  "L": "t2_new"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668378324074497,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              },
+              "FinishedTS": 470668378328268800,
+              "MultipleTableInfos": [
+                {
+                  "id": 114,
+                  "name": {
+                    "O": "t1_new",
+                    "L": "t1_new"
+                  },
+                  "charset": "utf8mb4",
+                  "collate": "utf8mb4_bin",
+                  "cols": [
+                    {
+                      "id": 1,
+                      "name": {
+                        "O": "id",
+                        "L": "id"
+                      },
+                      "offset": 0,
+                      "origin_default": null,
+                      "origin_default_bit": null,
+                      "default": null,
+                      "default_bit": null,
+                      "default_is_expr": false,
+                      "generated_expr_string": "",
+                      "generated_stored": false,
+                      "dependences": null,
+                      "type": {
+                        "Tp": 3,
+                        "Flag": 4099,
+                        "Flen": 11,
+                        "Decimal": 0,
+                        "Charset": "binary",
+                        "Collate": "binary",
+                        "Elems": null,
+                        "ElemsIsBinaryLit": null,
+                        "Array": false
+                      },
+                      "state": 5,
+                      "comment": "",
+                      "hidden": false,
+                      "change_state_info": null,
+                      "version": 2
+                    }
+                  ],
+                  "index_info": null,
+                  "constraint_info": null,
+                  "fk_info": null,
+                  "state": 5,
+                  "pk_is_handle": true,
+                  "is_common_handle": false,
+                  "common_handle_version": 0,
+                  "comment": "",
+                  "auto_inc_id": 0,
+                  "auto_id_cache": 0,
+                  "auto_rand_id": 0,
+                  "max_col_id": 1,
+                  "max_idx_id": 0,
+                  "max_fk_id": 0,
+                  "max_cst_id": 0,
+                  "update_timestamp": 470668378321977344,
+                  "ShardRowIDBits": 0,
+                  "max_shard_row_id_bits": 0,
+                  "auto_random_bits": 0,
+                  "auto_random_range_bits": 0,
+                  "pre_split_regions": 0,
+                  "partition": null,
+                  "compression": "",
+                  "view": null,
+                  "sequence": null,
+                  "Lock": null,
+                  "version": 5,
+                  "tiflash_replica": null,
+                  "is_columnar": false,
+                  "temp_table_type": 0,
+                  "cache_table_status": 0,
+                  "policy_ref_info": null,
+                  "stats_options": null,
+                  "exchange_partition_info": null,
+                  "ttl_info": null,
+                  "revision": 0
+                },
+                {
+                  "id": 116,
+                  "name": {
+                    "O": "t2_new",
+                    "L": "t2_new"
+                  },
+                  "charset": "utf8mb4",
+                  "collate": "utf8mb4_bin",
+                  "cols": [
+                    {
+                      "id": 1,
+                      "name": {
+                        "O": "id",
+                        "L": "id"
+                      },
+                      "offset": 0,
+                      "origin_default": null,
+                      "origin_default_bit": null,
+                      "default": null,
+                      "default_bit": null,
+                      "default_is_expr": false,
+                      "generated_expr_string": "",
+                      "generated_stored": false,
+                      "dependences": null,
+                      "type": {
+                        "Tp": 3,
+                        "Flag": 4099,
+                        "Flen": 11,
+                        "Decimal": 0,
+                        "Charset": "binary",
+                        "Collate": "binary",
+                        "Elems": null,
+                        "ElemsIsBinaryLit": null,
+                        "Array": false
+                      },
+                      "state": 5,
+                      "comment": "",
+                      "hidden": false,
+                      "change_state_info": null,
+                      "version": 2
+                    }
+                  ],
+                  "index_info": null,
+                  "constraint_info": null,
+                  "fk_info": null,
+                  "state": 5,
+                  "pk_is_handle": true,
+                  "is_common_handle": false,
+                  "common_handle_version": 0,
+                  "comment": "",
+                  "auto_inc_id": 0,
+                  "auto_id_cache": 0,
+                  "auto_rand_id": 0,
+                  "max_col_id": 1,
+                  "max_idx_id": 0,
+                  "max_fk_id": 0,
+                  "max_cst_id": 0,
+                  "update_timestamp": 470668378324074497,
+                  "ShardRowIDBits": 0,
+                  "max_shard_row_id_bits": 0,
+                  "auto_random_bits": 0,
+                  "auto_random_range_bits": 0,
+                  "pre_split_regions": 0,
+                  "partition": null,
+                  "compression": "",
+                  "view": null,
+                  "sequence": null,
+                  "Lock": null,
+                  "version": 5,
+                  "tiflash_replica": null,
+                  "is_columnar": false,
+                  "temp_table_type": 0,
+                  "cache_table_status": 0,
+                  "policy_ref_info": null,
+                  "stats_options": null,
+                  "exchange_partition_info": null,
+                  "ttl_info": null,
+                  "revision": 0
+                }
+              ]
+            },
+            "version": 2,
+            "reorg_meta": null,
+            "multi_schema_info": null,
+            "priority": 0,
+            "seq_num": 4,
+            "charset": "",
+            "collate": "",
+            "involving_schema_info": [
+              {
+                "database": "test_db",
+                "table": "t1"
+              },
+              {
+                "database": "test_db",
+                "table": "t1_new"
+              },
+              {
+                "database": "test_db",
+                "table": "t2"
+              },
+              {
+                "database": "test_db",
+                "table": "t2_new"
+              }
+            ],
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 7,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152
+          },
+          "multiple_table_infos": [
+            {
+              "id": 114,
+              "name": {
+                "O": "t1_new",
+                "L": "t1_new"
+              },
+              "charset": "utf8mb4",
+              "collate": "utf8mb4_bin",
+              "cols": [
+                {
+                  "id": 1,
+                  "name": {
+                    "O": "id",
+                    "L": "id"
+                  },
+                  "offset": 0,
+                  "origin_default": null,
+                  "origin_default_bit": null,
+                  "default": null,
+                  "default_bit": null,
+                  "default_is_expr": false,
+                  "generated_expr_string": "",
+                  "generated_stored": false,
+                  "dependences": null,
+                  "type": {
+                    "Tp": 3,
+                    "Flag": 4099,
+                    "Flen": 11,
+                    "Decimal": 0,
+                    "Charset": "binary",
+                    "Collate": "binary",
+                    "Elems": null,
+                    "ElemsIsBinaryLit": null,
+                    "Array": false
+                  },
+                  "state": 5,
+                  "comment": "",
+                  "hidden": false,
+                  "change_state_info": null,
+                  "version": 2
+                }
+              ],
+              "index_info": null,
+              "constraint_info": null,
+              "fk_info": null,
+              "state": 0,
+              "pk_is_handle": true,
+              "is_common_handle": false,
+              "common_handle_version": 0,
+              "comment": "",
+              "auto_inc_id": 0,
+              "auto_id_cache": 0,
+              "auto_rand_id": 0,
+              "max_col_id": 0,
+              "max_idx_id": 0,
+              "max_fk_id": 0,
+              "max_cst_id": 0,
+              "update_timestamp": 0,
+              "ShardRowIDBits": 0,
+              "max_shard_row_id_bits": 0,
+              "auto_random_bits": 0,
+              "auto_random_range_bits": 0,
+              "pre_split_regions": 0,
+              "partition": null,
+              "compression": "",
+              "view": null,
+              "sequence": null,
+              "Lock": null,
+              "version": 0,
+              "tiflash_replica": null,
+              "is_columnar": false,
+              "temp_table_type": 0,
+              "cache_table_status": 0,
+              "policy_ref_info": null,
+              "stats_options": null,
+              "exchange_partition_info": null,
+              "ttl_info": null,
+              "revision": 0
+            },
+            {
+              "id": 116,
+              "name": {
+                "O": "t2_new",
+                "L": "t2_new"
+              },
+              "charset": "utf8mb4",
+              "collate": "utf8mb4_bin",
+              "cols": [
+                {
+                  "id": 1,
+                  "name": {
+                    "O": "id",
+                    "L": "id"
+                  },
+                  "offset": 0,
+                  "origin_default": null,
+                  "origin_default_bit": null,
+                  "default": null,
+                  "default_bit": null,
+                  "default_is_expr": false,
+                  "generated_expr_string": "",
+                  "generated_stored": false,
+                  "dependences": null,
+                  "type": {
+                    "Tp": 3,
+                    "Flag": 4099,
+                    "Flen": 11,
+                    "Decimal": 0,
+                    "Charset": "binary",
+                    "Collate": "binary",
+                    "Elems": null,
+                    "ElemsIsBinaryLit": null,
+                    "Array": false
+                  },
+                  "state": 5,
+                  "comment": "",
+                  "hidden": false,
+                  "change_state_info": null,
+                  "version": 2
+                }
+              ],
+              "index_info": null,
+              "constraint_info": null,
+              "fk_info": null,
+              "state": 0,
+              "pk_is_handle": true,
+              "is_common_handle": false,
+              "common_handle_version": 0,
+              "comment": "",
+              "auto_inc_id": 0,
+              "auto_id_cache": 0,
+              "auto_rand_id": 0,
+              "max_col_id": 0,
+              "max_idx_id": 0,
+              "max_fk_id": 0,
+              "max_cst_id": 0,
+              "update_timestamp": 0,
+              "ShardRowIDBits": 0,
+              "max_shard_row_id_bits": 0,
+              "auto_random_bits": 0,
+              "auto_random_range_bits": 0,
+              "pre_split_regions": 0,
+              "partition": null,
+              "compression": "",
+              "view": null,
+              "sequence": null,
+              "Lock": null,
+              "version": 0,
+              "tiflash_replica": null,
+              "is_columnar": false,
+              "temp_table_type": 0,
+              "cache_table_status": 0,
+              "policy_ref_info": null,
+              "stats_options": null,
+              "exchange_partition_info": null,
+              "ttl_info": null,
+              "revision": 0
+            }
+          ],
+          "root": "TestDDL2EventFillsRenameTablesMetadata",
+          "stage": 0,
+          "table_info": {
+            "id": 116,
+            "name": {
+              "O": "t2_new",
+              "L": "t2_new"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          }
+        }
+      ]
+    },
+    "TestDDL2EventFillsSingleTableMetadata": {
+      "assertions": [
+        {
+          "actual": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            }
+          ],
+          "case_name": "TestDDL2EventFillsSingleTableMetadata",
+          "expected": [
+            {
+              "SchemaName": "test_db",
+              "TableName": "t1"
+            }
+          ],
+          "expression": "require.Equal(t, []SchemaTableName{{SchemaName: \"test_db\", TableName: \"t1\"}}, ddlEvent.BlockedTableNames)",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsSingleTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": true,
+          "case_name": "TestDDL2EventFillsSingleTableMetadata",
+          "expected": true,
+          "expression": "require.NotNil(t, ddlEvent.TableInfo)",
+          "kind": "require.NotNil",
+          "root": "TestDDL2EventFillsSingleTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "test_db",
+          "case_name": "TestDDL2EventFillsSingleTableMetadata",
+          "expected": "test_db",
+          "expression": "require.Equal(t, \"test_db\", ddlEvent.TableInfo.GetSchemaName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsSingleTableMetadata",
+          "stage": 0
+        },
+        {
+          "actual": "t1",
+          "case_name": "TestDDL2EventFillsSingleTableMetadata",
+          "expected": "t1",
+          "expression": "require.Equal(t, \"t1\", ddlEvent.TableInfo.GetTableName())",
+          "kind": "require.Equal",
+          "root": "TestDDL2EventFillsSingleTableMetadata",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "before_tables": [
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 114,
+                "name": {
+                  "O": "t1",
+                  "L": "t1"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377325043712,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            }
+          ],
+          "event": {
+            "version": 1,
+            "type": 5,
+            "schema_id": 112,
+            "schema_name": "test_db",
+            "table_name": "t1",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "ALTER TABLE `test_db`.`t1` ADD COLUMN `c1` INT",
+            "start_ts": 470668377326878721,
+            "finished_ts": 470668377331335170,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": [
+              {
+                "SchemaName": "test_db",
+                "TableName": "t1"
+              }
+            ],
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 116,
+            "type": 5,
+            "schema_id": 112,
+            "table_id": 114,
+            "schema_name": "test_db",
+            "table_name": "t1",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": null,
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668377327140864,
+            "start_ts": 470668377326878721,
+            "dependency_id": 0,
+            "query": "ALTER TABLE `test_db`.`t1` ADD COLUMN `c1` INT",
+            "binlog": {
+              "SchemaVersion": 61,
+              "DBInfo": null,
+              "TableInfo": {
+                "id": 114,
+                "name": {
+                  "O": "t1",
+                  "L": "t1"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  },
+                  {
+                    "id": 2,
+                    "name": {
+                      "O": "c1",
+                      "L": "c1"
+                    },
+                    "offset": 1,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 0,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 2,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377330286593,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 4
+              },
+              "FinishedTS": 470668377331335170,
+              "MultipleTableInfos": null
+            },
+            "version": 2,
+            "reorg_meta": null,
+            "multi_schema_info": null,
+            "priority": 0,
+            "seq_num": 3,
+            "charset": "",
+            "collate": "",
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 2,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152
+          },
+          "multiple_table_infos": [],
+          "root": "TestDDL2EventFillsSingleTableMetadata",
+          "stage": 0,
+          "table_info": {
+            "id": 114,
+            "name": {
+              "O": "t1",
+              "L": "t1"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 4099,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              },
+              {
+                "id": 2,
+                "name": {
+                  "O": "c1",
+                  "L": "c1"
+                },
+                "offset": 1,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 3,
+                  "Flag": 0,
+                  "Flen": 11,
+                  "Decimal": 0,
+                  "Charset": "binary",
+                  "Collate": "binary",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 2
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": true,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": null,
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          }
+        }
+      ]
+    },
+    "TestDDL2EventNormalizesCrossSchemaCreateView": {
+      "assertions": [
+        {
+          "actual": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `extra_db`.`v` AS SELECT `id` AS `id` FROM `test_db`.`src`",
+          "case_name": "TestDDL2EventNormalizesCrossSchemaCreateView",
+          "expected": "FROM `test_db`.`src`",
+          "expression": "require.Contains(t, ddlEvent.Query, \"FROM `test_db`.`src`\")",
+          "kind": "require.Contains",
+          "root": "TestDDL2EventNormalizesCrossSchemaCreateView",
+          "stage": 0
+        }
+      ],
+      "events": [
+        {
+          "before_tables": [
+            {
+              "schema": "test_db",
+              "table_info": {
+                "id": 116,
+                "name": {
+                  "O": "src",
+                  "L": "src"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 3,
+                      "Flag": 4099,
+                      "Flen": 11,
+                      "Decimal": 0,
+                      "Charset": "binary",
+                      "Collate": "binary",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 2
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": true,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377967558657,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": null,
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              }
+            }
+          ],
+          "event": {
+            "version": 1,
+            "type": 21,
+            "schema_id": 114,
+            "schema_name": "extra_db",
+            "table_name": "v",
+            "extra_schema_name": "",
+            "extra_table_name": "",
+            "query": "CREATE ALGORITHM = UNDEFINED DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW `extra_db`.`v` AS SELECT `id` AS `id` FROM `test_db`.`src`",
+            "start_ts": 470668377969655808,
+            "finished_ts": 470668377970704386,
+            "seq": 0,
+            "epoch": 0,
+            "blocked_tables": null,
+            "blocked_table_names": null,
+            "need_dropped_tables": null,
+            "need_added_tables": null,
+            "updated_schemas": null,
+            "table_name_change": null,
+            "tidb_only": false,
+            "bdr_mode": "",
+            "err": "",
+            "not_sync": false,
+            "index_ids": null,
+            "NotSync": false
+          },
+          "job": {
+            "id": 119,
+            "type": 21,
+            "schema_id": 114,
+            "table_id": 118,
+            "schema_name": "extra_db",
+            "table_name": "v",
+            "state": 4,
+            "warning": null,
+            "err": null,
+            "err_count": 0,
+            "row_count": 0,
+            "raw_args": null,
+            "schema_state": 5,
+            "snapshot_ver": 0,
+            "real_start_ts": 470668377969917952,
+            "start_ts": 470668377969655808,
+            "dependency_id": 0,
+            "query": "CREATE VIEW `extra_db`.`v` AS SELECT `id` FROM `src`",
+            "binlog": {
+              "SchemaVersion": 59,
+              "DBInfo": null,
+              "TableInfo": {
+                "id": 118,
+                "name": {
+                  "O": "v",
+                  "L": "v"
+                },
+                "charset": "utf8mb4",
+                "collate": "utf8mb4_bin",
+                "cols": [
+                  {
+                    "id": 1,
+                    "name": {
+                      "O": "id",
+                      "L": "id"
+                    },
+                    "offset": 0,
+                    "origin_default": null,
+                    "origin_default_bit": null,
+                    "default": null,
+                    "default_bit": null,
+                    "default_is_expr": false,
+                    "generated_expr_string": "",
+                    "generated_stored": false,
+                    "dependences": null,
+                    "type": {
+                      "Tp": 0,
+                      "Flag": 0,
+                      "Flen": 0,
+                      "Decimal": 0,
+                      "Charset": "",
+                      "Collate": "",
+                      "Elems": null,
+                      "ElemsIsBinaryLit": null,
+                      "Array": false
+                    },
+                    "state": 5,
+                    "comment": "",
+                    "hidden": false,
+                    "change_state_info": null,
+                    "version": 0
+                  }
+                ],
+                "index_info": null,
+                "constraint_info": null,
+                "fk_info": null,
+                "state": 5,
+                "pk_is_handle": false,
+                "is_common_handle": false,
+                "common_handle_version": 0,
+                "comment": "",
+                "auto_inc_id": 0,
+                "auto_id_cache": 0,
+                "auto_rand_id": 0,
+                "max_col_id": 1,
+                "max_idx_id": 0,
+                "max_fk_id": 0,
+                "max_cst_id": 0,
+                "update_timestamp": 470668377969917952,
+                "ShardRowIDBits": 0,
+                "max_shard_row_id_bits": 0,
+                "auto_random_bits": 0,
+                "auto_random_range_bits": 0,
+                "pre_split_regions": 0,
+                "partition": null,
+                "compression": "",
+                "view": {
+                  "view_algorithm": 0,
+                  "view_definer": {
+                    "Username": "",
+                    "Hostname": "",
+                    "CurrentUser": true,
+                    "AuthUsername": "",
+                    "AuthHostname": "",
+                    "AuthPlugin": ""
+                  },
+                  "view_security": 0,
+                  "view_select": "SELECT `id` AS `id` FROM `test_db`.`src`",
+                  "view_checkoption": 1,
+                  "view_cols": null
+                },
+                "sequence": null,
+                "Lock": null,
+                "version": 5,
+                "tiflash_replica": null,
+                "is_columnar": false,
+                "temp_table_type": 0,
+                "cache_table_status": 0,
+                "policy_ref_info": null,
+                "stats_options": null,
+                "exchange_partition_info": null,
+                "ttl_info": null,
+                "revision": 0
+              },
+              "FinishedTS": 470668377970704386,
+              "MultipleTableInfos": null
+            },
+            "version": 2,
+            "reorg_meta": null,
+            "multi_schema_info": null,
+            "priority": 0,
+            "seq_num": 4,
+            "charset": "",
+            "collate": "",
+            "admin_operator": 0,
+            "trace_info": {
+              "connection_id": 5,
+              "session_alias": ""
+            },
+            "bdr_role": "",
+            "cdc_write_source": 0,
+            "local_mode": false,
+            "sql_mode": 1436549152,
+            "session_vars": {
+              "tidb_scatter_region": ""
+            }
+          },
+          "multiple_table_infos": [],
+          "root": "TestDDL2EventNormalizesCrossSchemaCreateView",
+          "stage": 0,
+          "table_info": {
+            "id": 118,
+            "name": {
+              "O": "v",
+              "L": "v"
+            },
+            "charset": "utf8mb4",
+            "collate": "utf8mb4_bin",
+            "cols": [
+              {
+                "id": 1,
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "origin_default": null,
+                "origin_default_bit": null,
+                "default": null,
+                "default_bit": null,
+                "default_is_expr": false,
+                "generated_expr_string": "",
+                "generated_stored": false,
+                "dependences": null,
+                "type": {
+                  "Tp": 0,
+                  "Flag": 0,
+                  "Flen": 0,
+                  "Decimal": 0,
+                  "Charset": "",
+                  "Collate": "",
+                  "Elems": null,
+                  "ElemsIsBinaryLit": null,
+                  "Array": false
+                },
+                "state": 5,
+                "comment": "",
+                "hidden": false,
+                "change_state_info": null,
+                "version": 0
+              }
+            ],
+            "index_info": null,
+            "constraint_info": null,
+            "fk_info": null,
+            "state": 0,
+            "pk_is_handle": false,
+            "is_common_handle": false,
+            "common_handle_version": 0,
+            "comment": "",
+            "auto_inc_id": 0,
+            "auto_id_cache": 0,
+            "auto_rand_id": 0,
+            "max_col_id": 0,
+            "max_idx_id": 0,
+            "max_fk_id": 0,
+            "max_cst_id": 0,
+            "update_timestamp": 0,
+            "ShardRowIDBits": 0,
+            "max_shard_row_id_bits": 0,
+            "auto_random_bits": 0,
+            "auto_random_range_bits": 0,
+            "pre_split_regions": 0,
+            "partition": null,
+            "compression": "",
+            "view": {
+              "view_algorithm": 0,
+              "view_definer": {
+                "Username": "",
+                "Hostname": "",
+                "CurrentUser": true,
+                "AuthUsername": "",
+                "AuthHostname": "",
+                "AuthPlugin": ""
+              },
+              "view_security": 0,
+              "view_select": "SELECT `id` AS `id` FROM `test_db`.`src`",
+              "view_checkoption": 1,
+              "view_cols": null
+            },
+            "sequence": null,
+            "Lock": null,
+            "version": 0,
+            "tiflash_replica": null,
+            "is_columnar": false,
+            "temp_table_type": 0,
+            "cache_table_status": 0,
+            "policy_ref_info": null,
+            "stats_options": null,
+            "exchange_partition_info": null,
+            "ttl_info": null,
+            "revision": 0
+          }
+        }
+      ]
+    },
+    "TestIsSplitable": {
+      "assertions": [
+        {
+          "actual": true,
+          "case_name": "TestIsSplitable/table_with_pk_no_uk",
+          "expected": true,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": false,
+          "case_name": "TestIsSplitable/table_with_pk_and_uk",
+          "expected": false,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": false,
+          "case_name": "TestIsSplitable/table_with_no_pk",
+          "expected": false,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": true,
+          "case_name": "TestIsSplitable/table_with_varchar_pk",
+          "expected": true,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": true,
+          "case_name": "TestIsSplitable/table_with_nonclustered_pk",
+          "expected": true,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": true,
+          "case_name": "TestIsSplitable/table_with_composite_pk",
+          "expected": true,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": false,
+          "case_name": "TestIsSplitable/table_with_uk_no_pk",
+          "expected": false,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": false,
+          "case_name": "TestIsSplitable/table_with_multiple_uk",
+          "expected": false,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        },
+        {
+          "actual": true,
+          "case_name": "TestIsSplitable/table_with_pk_and_index",
+          "expected": true,
+          "expression": "require.Equal(t, tc.expected, commonResult, \"Test case: %s - %s\", tc.name, tc.description)",
+          "kind": "require.Equal",
+          "root": "TestIsSplitable",
+          "stage": -1
+        }
+      ],
+      "events": []
+    }
+  },
+  "split_cases": [
+    {
+      "actual": true,
+      "ddl": "CREATE TABLE t1 (id INT PRIMARY KEY, name VARCHAR(32));",
+      "expected": true,
+      "name": "table_with_pk_no_uk",
+      "schema": "test",
+      "table_info": {
+        "id": 112,
+        "name": {
+          "O": "t1",
+          "L": "t1"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "name",
+              "L": "name"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 32,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377151242240,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": false,
+      "ddl": "CREATE TABLE t2 (student_id INT PRIMARY KEY, first_name VARCHAR(50) NOT NULL, last_name VARCHAR(50) NOT NULL, email VARCHAR(100) UNIQUE);",
+      "expected": false,
+      "name": "table_with_pk_and_uk",
+      "schema": "test",
+      "table_info": {
+        "id": 114,
+        "name": {
+          "O": "t2",
+          "L": "t2"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "student_id",
+              "L": "student_id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "first_name",
+              "L": "first_name"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 4097,
+              "Flen": 50,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "last_name",
+              "L": "last_name"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 4097,
+              "Flen": 50,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 4,
+            "name": {
+              "O": "email",
+              "L": "email"
+            },
+            "offset": 3,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 4,
+              "Flen": 100,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "email",
+              "L": "email"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "email",
+                  "L": "email"
+                },
+                "offset": 3,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 4,
+        "max_idx_id": 1,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377153601536,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": false,
+      "ddl": "CREATE TABLE t3 (id INT, name VARCHAR(32));",
+      "expected": false,
+      "name": "table_with_no_pk",
+      "schema": "test",
+      "table_info": {
+        "id": 116,
+        "name": {
+          "O": "t3",
+          "L": "t3"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "name",
+              "L": "name"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 32,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": null,
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 0,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377155960833,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": true,
+      "ddl": "CREATE TABLE t4 (id VARCHAR(32) PRIMARY KEY, name VARCHAR(32));",
+      "expected": true,
+      "name": "table_with_varchar_pk",
+      "schema": "test",
+      "table_info": {
+        "id": 118,
+        "name": {
+          "O": "t4",
+          "L": "t4"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 4099,
+              "Flen": 32,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "name",
+              "L": "name"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 0,
+              "Flen": 32,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "PRIMARY",
+              "L": "primary"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "id",
+                  "L": "id"
+                },
+                "offset": 0,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": true,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": true,
+        "common_handle_version": 1,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 1,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377158320128,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": true,
+      "ddl": "CREATE TABLE t5 (a VARCHAR(200), b INT, PRIMARY KEY(a) NONCLUSTERED);",
+      "expected": true,
+      "name": "table_with_nonclustered_pk",
+      "schema": "test",
+      "table_info": {
+        "id": 120,
+        "name": {
+          "O": "t5",
+          "L": "t5"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "a",
+              "L": "a"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 4099,
+              "Flen": 200,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "b",
+              "L": "b"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "PRIMARY",
+              "L": "primary"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": true,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 1,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377160417280,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": true,
+      "ddl": "CREATE TABLE t6 (a INT, b INT, PRIMARY KEY(a, b));",
+      "expected": true,
+      "name": "table_with_composite_pk",
+      "schema": "test",
+      "table_info": {
+        "id": 122,
+        "name": {
+          "O": "t6",
+          "L": "t6"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "a",
+              "L": "a"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "b",
+              "L": "b"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "PRIMARY",
+              "L": "primary"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "length": -1
+              },
+              {
+                "name": {
+                  "O": "b",
+                  "L": "b"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": true,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": true,
+        "common_handle_version": 1,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 1,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377162514434,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": false,
+      "ddl": "CREATE TABLE t7 (a INT, b INT, UNIQUE KEY(a, b));",
+      "expected": false,
+      "name": "table_with_uk_no_pk",
+      "schema": "test",
+      "table_info": {
+        "id": 124,
+        "name": {
+          "O": "t7",
+          "L": "t7"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "a",
+              "L": "a"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 8,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "b",
+              "L": "b"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 0,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "a",
+              "L": "a"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "a",
+                  "L": "a"
+                },
+                "offset": 0,
+                "length": -1
+              },
+              {
+                "name": {
+                  "O": "b",
+                  "L": "b"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": false,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 1,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377165398018,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": false,
+      "ddl": "CREATE TABLE t8 (id INT PRIMARY KEY, email VARCHAR(100) UNIQUE, phone VARCHAR(20) UNIQUE);",
+      "expected": false,
+      "name": "table_with_multiple_uk",
+      "schema": "test",
+      "table_info": {
+        "id": 126,
+        "name": {
+          "O": "t8",
+          "L": "t8"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "email",
+              "L": "email"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 4,
+              "Flen": 100,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 3,
+            "name": {
+              "O": "phone",
+              "L": "phone"
+            },
+            "offset": 2,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 4,
+              "Flen": 20,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "email",
+              "L": "email"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "email",
+                  "L": "email"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          },
+          {
+            "id": 2,
+            "idx_name": {
+              "O": "phone",
+              "L": "phone"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "phone",
+                  "L": "phone"
+                },
+                "offset": 2,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": true,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 3,
+        "max_idx_id": 2,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377167757313,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    },
+    {
+      "actual": true,
+      "ddl": "CREATE TABLE t9 (id INT PRIMARY KEY, name VARCHAR(32), INDEX idx_name(name));",
+      "expected": true,
+      "name": "table_with_pk_and_index",
+      "schema": "test",
+      "table_info": {
+        "id": 128,
+        "name": {
+          "O": "t9",
+          "L": "t9"
+        },
+        "charset": "utf8mb4",
+        "collate": "utf8mb4_bin",
+        "cols": [
+          {
+            "id": 1,
+            "name": {
+              "O": "id",
+              "L": "id"
+            },
+            "offset": 0,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 3,
+              "Flag": 4099,
+              "Flen": 11,
+              "Decimal": 0,
+              "Charset": "binary",
+              "Collate": "binary",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          },
+          {
+            "id": 2,
+            "name": {
+              "O": "name",
+              "L": "name"
+            },
+            "offset": 1,
+            "origin_default": null,
+            "origin_default_bit": null,
+            "default": null,
+            "default_bit": null,
+            "default_is_expr": false,
+            "generated_expr_string": "",
+            "generated_stored": false,
+            "dependences": null,
+            "type": {
+              "Tp": 15,
+              "Flag": 8,
+              "Flen": 32,
+              "Decimal": 0,
+              "Charset": "utf8mb4",
+              "Collate": "utf8mb4_bin",
+              "Elems": null,
+              "ElemsIsBinaryLit": null,
+              "Array": false
+            },
+            "state": 5,
+            "comment": "",
+            "hidden": false,
+            "change_state_info": null,
+            "version": 2
+          }
+        ],
+        "index_info": [
+          {
+            "id": 1,
+            "idx_name": {
+              "O": "idx_name",
+              "L": "idx_name"
+            },
+            "tbl_name": {
+              "O": "",
+              "L": ""
+            },
+            "idx_cols": [
+              {
+                "name": {
+                  "O": "name",
+                  "L": "name"
+                },
+                "offset": 1,
+                "length": -1
+              }
+            ],
+            "state": 5,
+            "backfill_state": 0,
+            "comment": "",
+            "index_type": 1,
+            "is_unique": false,
+            "is_primary": false,
+            "is_invisible": false,
+            "is_global": false,
+            "mv_index": false,
+            "vector_index": null,
+            "partial_condition_expr_string": ""
+          }
+        ],
+        "constraint_info": null,
+        "fk_info": null,
+        "state": 5,
+        "pk_is_handle": true,
+        "is_common_handle": false,
+        "common_handle_version": 0,
+        "comment": "",
+        "auto_inc_id": 0,
+        "auto_id_cache": 0,
+        "auto_rand_id": 0,
+        "max_col_id": 2,
+        "max_idx_id": 1,
+        "max_fk_id": 0,
+        "max_cst_id": 0,
+        "update_timestamp": 470668377170116608,
+        "ShardRowIDBits": 0,
+        "max_shard_row_id_bits": 0,
+        "auto_random_bits": 0,
+        "auto_random_range_bits": 0,
+        "pre_split_regions": 0,
+        "partition": null,
+        "compression": "",
+        "view": null,
+        "sequence": null,
+        "Lock": null,
+        "version": 5,
+        "tiflash_replica": null,
+        "is_columnar": false,
+        "temp_table_type": 0,
+        "cache_table_status": 0,
+        "policy_ref_info": null,
+        "stats_options": null,
+        "exchange_partition_info": null,
+        "ttl_info": null,
+        "revision": 0
+      }
+    }
+  ],
+  "original_assertions_retained": true,
+  "reference_only": true,
+  "new_rust_root_credit": 0
+}

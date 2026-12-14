@@ -1,0 +1,499 @@
+{
+  "source_commit": "07713a9579ca948514e5e208cb8aa81a2afc6790",
+  "rows": [
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "empty",
+      "source_names": [],
+      "topics": [
+        "fallback"
+      ],
+      "ts": 1
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "initial",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "old"
+        }
+      ],
+      "topics": [
+        "src_old",
+        "fallback"
+      ],
+      "ts": 50
+    },
+    {
+      "backend": "kafka",
+      "event": {
+        "version": 0,
+        "type": 14,
+        "schema_id": 0,
+        "schema_name": "src",
+        "table_name": "new",
+        "extra_schema_name": "src",
+        "extra_table_name": "old",
+        "query": "RENAME TABLE `target`.`old_routed` TO `target`.`new_routed`",
+        "start_ts": 0,
+        "finished_ts": 100,
+        "seq": 0,
+        "epoch": 0,
+        "blocked_tables": null,
+        "blocked_table_names": null,
+        "need_dropped_tables": null,
+        "need_added_tables": null,
+        "updated_schemas": null,
+        "table_name_change": {
+          "AddName": [
+            {
+              "SchemaName": "src",
+              "TableName": "new"
+            }
+          ],
+          "DropName": [
+            {
+              "SchemaName": "src",
+              "TableName": "old"
+            }
+          ],
+          "DropDatabaseName": ""
+        },
+        "tidb_only": false,
+        "bdr_mode": "",
+        "err": "",
+        "not_sync": false,
+        "index_ids": null,
+        "NotSync": false
+      },
+      "kind": "routed_event",
+      "target_extra_schema": "target",
+      "target_extra_table": "old_routed",
+      "target_schema": "target",
+      "target_table": "new_routed"
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "before_rename",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "old"
+        }
+      ],
+      "topics": [
+        "src_old",
+        "fallback"
+      ],
+      "ts": 75
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "rename",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "old"
+        },
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_old",
+        "src_new",
+        "fallback"
+      ],
+      "ts": 100
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "after_rename",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_new",
+        "fallback"
+      ],
+      "ts": 101
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "before_drop",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_new",
+        "fallback"
+      ],
+      "ts": 125
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "drop",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_new",
+        "fallback"
+      ],
+      "ts": 150
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "after_drop",
+      "source_names": [],
+      "topics": [
+        "fallback"
+      ],
+      "ts": 151
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "create_pair",
+      "source_names": [
+        {
+          "SchemaName": "fresh",
+          "TableName": "a"
+        },
+        {
+          "SchemaName": "fresh",
+          "TableName": "b"
+        }
+      ],
+      "topics": [
+        "fresh_a",
+        "fresh_b",
+        "fallback"
+      ],
+      "ts": 175
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "before_drop_schema",
+      "source_names": [
+        {
+          "SchemaName": "fresh",
+          "TableName": "b"
+        },
+        {
+          "SchemaName": "fresh",
+          "TableName": "a"
+        }
+      ],
+      "topics": [
+        "fresh_b",
+        "fresh_a",
+        "fallback"
+      ],
+      "ts": 199
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "drop_schema",
+      "source_names": [
+        {
+          "SchemaName": "fresh",
+          "TableName": ""
+        }
+      ],
+      "topics": [
+        "fresh_",
+        "fallback"
+      ],
+      "ts": 200
+    },
+    {
+      "backend": "kafka",
+      "kind": "checkpoint",
+      "label": "after_drop_schema",
+      "source_names": [],
+      "topics": [
+        "fallback"
+      ],
+      "ts": 201
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "empty",
+      "source_names": [],
+      "topics": [
+        "fallback"
+      ],
+      "ts": 1
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "initial",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "old"
+        }
+      ],
+      "topics": [
+        "src_old",
+        "fallback"
+      ],
+      "ts": 50
+    },
+    {
+      "backend": "pulsar",
+      "event": {
+        "version": 0,
+        "type": 14,
+        "schema_id": 0,
+        "schema_name": "src",
+        "table_name": "new",
+        "extra_schema_name": "src",
+        "extra_table_name": "old",
+        "query": "RENAME TABLE `target`.`old_routed` TO `target`.`new_routed`",
+        "start_ts": 0,
+        "finished_ts": 100,
+        "seq": 0,
+        "epoch": 0,
+        "blocked_tables": null,
+        "blocked_table_names": null,
+        "need_dropped_tables": null,
+        "need_added_tables": null,
+        "updated_schemas": null,
+        "table_name_change": {
+          "AddName": [
+            {
+              "SchemaName": "src",
+              "TableName": "new"
+            }
+          ],
+          "DropName": [
+            {
+              "SchemaName": "src",
+              "TableName": "old"
+            }
+          ],
+          "DropDatabaseName": ""
+        },
+        "tidb_only": false,
+        "bdr_mode": "",
+        "err": "",
+        "not_sync": false,
+        "index_ids": null,
+        "NotSync": false
+      },
+      "kind": "routed_event",
+      "target_extra_schema": "target",
+      "target_extra_table": "old_routed",
+      "target_schema": "target",
+      "target_table": "new_routed"
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "before_rename",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "old"
+        }
+      ],
+      "topics": [
+        "src_old",
+        "fallback"
+      ],
+      "ts": 75
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "rename",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "old"
+        },
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_old",
+        "src_new",
+        "fallback"
+      ],
+      "ts": 100
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "after_rename",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_new",
+        "fallback"
+      ],
+      "ts": 101
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "before_drop",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_new",
+        "fallback"
+      ],
+      "ts": 125
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "drop",
+      "source_names": [
+        {
+          "SchemaName": "src",
+          "TableName": "new"
+        }
+      ],
+      "topics": [
+        "src_new",
+        "fallback"
+      ],
+      "ts": 150
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "after_drop",
+      "source_names": [],
+      "topics": [
+        "fallback"
+      ],
+      "ts": 151
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "create_pair",
+      "source_names": [
+        {
+          "SchemaName": "fresh",
+          "TableName": "a"
+        },
+        {
+          "SchemaName": "fresh",
+          "TableName": "b"
+        }
+      ],
+      "topics": [
+        "fresh_a",
+        "fresh_b",
+        "fallback"
+      ],
+      "ts": 175
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "before_drop_schema",
+      "source_names": [
+        {
+          "SchemaName": "fresh",
+          "TableName": "a"
+        },
+        {
+          "SchemaName": "fresh",
+          "TableName": "b"
+        }
+      ],
+      "topics": [
+        "fresh_a",
+        "fresh_b",
+        "fallback"
+      ],
+      "ts": 199
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "drop_schema",
+      "source_names": [
+        {
+          "SchemaName": "fresh",
+          "TableName": ""
+        }
+      ],
+      "topics": [
+        "fresh_",
+        "fallback"
+      ],
+      "ts": 200
+    },
+    {
+      "backend": "pulsar",
+      "kind": "checkpoint",
+      "label": "after_drop_schema",
+      "source_names": [],
+      "topics": [
+        "fallback"
+      ],
+      "ts": 201
+    },
+    {
+      "Rust_equivalence_verified": false,
+      "checkpoint_samples": 24,
+      "completed": true,
+      "kind": "summary",
+      "new_original_root_credit": 0,
+      "original_test_functions_executed": 0
+    }
+  ],
+  "reference": {
+    "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/test-runs/1796141752748809641/mq-checkpoint-native-reference.json",
+    "sha256": "8c87e7321e8974b92f9ec1f060e7edea260a12086fb3cc071f4661500f243228"
+  },
+  "observations": {
+    "path": "/root/workspace/my_fork/ticdc-rs-recovery-20261104/test-runs/1796141752748809641/mq-checkpoint-native-observations.jsonl",
+    "sha256": "e0f2271e890e855e25eab5df693cbc18ce8c58f0bc78f6980d251333f1e17093"
+  },
+  "supporting_oracle_only": true,
+  "original_test_functions_executed": 0,
+  "new_original_root_credit": 0,
+  "Rust_equivalence_verified": false
+}

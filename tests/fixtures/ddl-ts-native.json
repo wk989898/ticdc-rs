@@ -1,0 +1,648 @@
+[
+  {
+    "name": "TableNotExists",
+    "operation": "read",
+    "ids": [
+      1,
+      2,
+      3
+    ],
+    "rows": [],
+    "fault": "missing_table",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', 3), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', 3), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "TableMissingByMetadata",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "metadata_absent",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'"
+    ]
+  },
+  {
+    "name": "TableExistsReportsOriginalError",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "metadata_present",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": true,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'"
+    ]
+  },
+  {
+    "name": "MetadataUnavailableCreateAndRetry",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "retry",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'",
+      "BEGIN",
+      "CREATE DATABASE IF NOT EXISTS tidb_cdc",
+      "USE tidb_cdc",
+      "CREATE TABLE IF NOT EXISTS ddl_ts_v1",
+      "COMMIT",
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "MetadataUnavailableCreateFailed",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "create_fail",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": true,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'",
+      "BEGIN",
+      "CREATE DATABASE IF NOT EXISTS tidb_cdc",
+      "ROLLBACK"
+    ]
+  },
+  {
+    "name": "MetadataUnavailableRetryFailed",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "retry_fail",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": true,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'",
+      "BEGIN",
+      "CREATE DATABASE IF NOT EXISTS tidb_cdc",
+      "USE tidb_cdc",
+      "CREATE TABLE IF NOT EXISTS ddl_ts_v1",
+      "COMMIT",
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "FinishedDDL_NonTiDB",
+    "operation": "read",
+    "ids": [
+      1,
+      2
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": true
+      },
+      {
+        "table_id": 2,
+        "ddl_ts": 200,
+        "finished": true,
+        "is_syncpoint": false
+      }
+    ],
+    "fault": "none",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      },
+      {
+        "ts": 200,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "FinishedDDL_TiDB",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": true
+      }
+    ],
+    "fault": "none",
+    "tidb": true,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "UnfinishedDDL",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": false,
+        "is_syncpoint": false
+      }
+    ],
+    "fault": "none",
+    "tidb": true,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 99,
+        "skip_syncpoint": false,
+        "skip_dml": true
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "UnfinishedSyncpoint_DDLFinished",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": false,
+        "is_syncpoint": true
+      }
+    ],
+    "fault": "none",
+    "tidb": true,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "SyncpointMetaRow_FinishedOverridesPerTableFinished",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 90,
+        "finished": true,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": -1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": true
+      }
+    ],
+    "fault": "none",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "SyncpointMetaRow_UnfinishedOverridesPerTableFinished",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 90,
+        "finished": true,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": -1,
+        "ddl_ts": 100,
+        "finished": false,
+        "is_syncpoint": true
+      }
+    ],
+    "fault": "none",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "SyncpointMetaRow_IgnoredWhenNoTableRow",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": -1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": true
+      }
+    ],
+    "fault": "none",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 0,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "SyncpointMetaRow_TiePreferMetaRow",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": -1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": true
+      }
+    ],
+    "fault": "none",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "PerTableRowOverridesSyncpointMetaRowWhenNewer",
+    "operation": "read",
+    "ids": [
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 120,
+        "finished": false,
+        "is_syncpoint": false
+      },
+      {
+        "table_id": -1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": true
+      }
+    ],
+    "fault": "none",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 119,
+        "skip_syncpoint": false,
+        "skip_dml": true
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "DuplicateTableIDs",
+    "operation": "read",
+    "ids": [
+      1,
+      1,
+      2,
+      1
+    ],
+    "rows": [
+      {
+        "table_id": 1,
+        "ddl_ts": 100,
+        "finished": true,
+        "is_syncpoint": true
+      },
+      {
+        "table_id": 2,
+        "ddl_ts": 200,
+        "finished": true,
+        "is_syncpoint": false
+      }
+    ],
+    "fault": "none",
+    "tidb": false,
+    "query": "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', 1), ('default', 'test/test', -1))",
+    "recovery": [
+      {
+        "ts": 100,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      },
+      {
+        "ts": 100,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      },
+      {
+        "ts": 200,
+        "skip_syncpoint": false,
+        "skip_dml": false
+      },
+      {
+        "ts": 100,
+        "skip_syncpoint": true,
+        "skip_dml": false
+      }
+    ],
+    "error": false,
+    "sequence": [
+      "SELECT table_id, ddl_ts, finished, is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed, table_id) IN (('default', 'test/test', 1), ('default', 'test/test', 1), ('default', 'test/test', 2), ('default', 'test/test', 1), ('default', 'test/test', -1))"
+    ]
+  },
+  {
+    "name": "StandardErrorCode",
+    "operation": "remove",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "missing_database",
+    "tidb": false,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "recovery": null,
+    "error": false,
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK"
+    ]
+  },
+  {
+    "name": "TableMissingByMetadata",
+    "operation": "remove",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "metadata_absent",
+    "tidb": false,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "recovery": null,
+    "error": false,
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'"
+    ]
+  },
+  {
+    "name": "TableExistsReportsOriginalError",
+    "operation": "remove",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "metadata_present",
+    "tidb": false,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "recovery": null,
+    "error": true,
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'"
+    ]
+  },
+  {
+    "name": "MetadataUnavailableCreateFailed",
+    "operation": "remove",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "create_fail",
+    "tidb": false,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "recovery": null,
+    "error": true,
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'",
+      "BEGIN",
+      "CREATE DATABASE IF NOT EXISTS tidb_cdc",
+      "ROLLBACK"
+    ]
+  },
+  {
+    "name": "MetadataUnavailableRetryFailed",
+    "operation": "remove",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "retry_fail",
+    "tidb": false,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "recovery": null,
+    "error": true,
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'",
+      "BEGIN",
+      "CREATE DATABASE IF NOT EXISTS tidb_cdc",
+      "USE tidb_cdc",
+      "CREATE TABLE IF NOT EXISTS ddl_ts_v1",
+      "COMMIT",
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK"
+    ]
+  },
+  {
+    "name": "MetadataUnavailableCreateAndRetry",
+    "operation": "remove",
+    "ids": [
+      1
+    ],
+    "rows": [],
+    "fault": "retry",
+    "tidb": false,
+    "query": "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+    "recovery": null,
+    "error": false,
+    "sequence": [
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "ROLLBACK",
+      "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'",
+      "BEGIN",
+      "CREATE DATABASE IF NOT EXISTS tidb_cdc",
+      "USE tidb_cdc",
+      "CREATE TABLE IF NOT EXISTS ddl_ts_v1",
+      "COMMIT",
+      "BEGIN",
+      "DELETE FROM tidb_cdc.ddl_ts_v1 WHERE (ticdc_cluster_id, changefeed) IN (('default', 'test/test'))",
+      "COMMIT"
+    ]
+  }
+]

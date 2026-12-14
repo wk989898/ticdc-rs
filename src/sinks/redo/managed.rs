@@ -1,0 +1,418 @@
+//! Managed redo configuration and archive-backed control-plane observations.
+use super::{
+    apply,
+    archive::{Meta, Reader},
+    remote::Location,
+};
+use crate::{source::Pd, worker};
+use anyhow::{ensure, Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sqlx::{Connection, Executor, MySqlConnection};
+use std::{
+    fs::{File, OpenOptions},
+    path::Path,
+    sync::Mutex,
+    time::Duration,
+};
+
+fn none() -> String {
+    "none".into()
+}
+fn quota() -> u64 {
+    10 << 30
+}
+fn concurrency() -> i64 {
+    1
+}
+fn single(value: &i64) -> bool {
+    *value == 1
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Consistent {
+    #[serde(default = "none")]
+    pub level: String,
+    #[serde(default)]
+    pub storage: String,
+    #[serde(default = "quota", rename = "disk-quota-bytes")]
+    pub disk_quota_bytes: u64,
+    #[serde(default, skip_serializing_if = "super::Compression::is_none")]
+    pub compression: super::Compression,
+    #[serde(
+        default = "concurrency",
+        rename = "flush-concurrency",
+        skip_serializing_if = "single"
+    )]
+    pub flush_concurrency: i64,
+    #[serde(
+        default,
+        rename = "retention-seconds",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub retention_seconds: Option<u64>,
+}
+impl Consistent {
+    pub fn enabled(&self) -> Result<bool> {
+        ensure!(
+            matches!(self.level.as_str(), "none" | "eventual"),
+            "consistent.level must be none or eventual"
+        );
+        if self.level == "none" {
+            ensure!(
+                self.storage.is_empty(),
+                "consistent.storage requires level=eventual"
+            );
+            ensure!(
+                self.retention_seconds.is_none(),
+                "consistent.retention-seconds requires level=eventual"
+            );
+            return Ok(false);
+        }
+        Location::parse(&self.storage)?;
+        ensure!(
+            (1 << 20..=1 << 40).contains(&self.disk_quota_bytes),
+            "redo disk quota must be 1 MiB..1 TiB"
+        );
+        Ok(true)
+    }
+    pub fn location(&self, controller: &str, id: &str, generation: &str) -> Result<Location> {
+        Location::parse(&self.storage)?.child(&[controller, id, generation])
+    }
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReplicaConfig {
+    #[serde(default)]
+    pub integrity: Option<crate::integrity::Spec>,
+    #[serde(default, alias = "force-replicate")]
+    pub force_replicate: Option<bool>,
+    #[serde(default)]
+    pub consistent: Option<Consistent>,
+}
+impl ReplicaConfig {
+    pub fn redo(&self) -> Result<Option<Consistent>> {
+        self.consistent
+            .as_ref()
+            .map(|spec| {
+                Ok(if spec.enabled()? {
+                    Some(spec.clone())
+                } else {
+                    None
+                })
+            })
+            .transpose()
+            .map(Option::flatten)
+    }
+}
+#[derive(Default)]
+pub struct Delivery(Mutex<Value>);
+impl Delivery {
+    pub fn snapshot(&self) -> Value {
+        self.0.lock().unwrap().clone()
+    }
+    pub fn bind(&self, archive: &str, checkpoint: u64) {
+        *self.0.lock().unwrap() = json!({"state":"initializing","archive_id":archive,"checkpoint_tso":checkpoint,"last_synced_tso":0,"error":null});
+    }
+    pub fn acknowledged(&self, checkpoint: u64, last: u64) {
+        let mut value = self.0.lock().unwrap();
+        if value.is_null() {
+            *value = json!({});
+        }
+        value["checkpoint_tso"] = json!(checkpoint);
+        value["last_synced_tso"] = json!(last.max(value["last_synced_tso"].as_u64().unwrap_or(0)));
+    }
+    pub fn result(&self, result: &Result<u64>) {
+        let mut value = self.0.lock().unwrap();
+        if value.is_null() {
+            *value = json!({});
+        }
+        match result {
+            Ok(ts) => {
+                value["state"] = json!("normal");
+                value["checkpoint_tso"] = json!(ts);
+                value["error"] = Value::Null;
+            }
+            Err(error) => {
+                value["state"] = json!("retrying");
+                value["error"] = json!(format!("{error:#}"));
+            }
+        }
+    }
+}
+pub async fn meta(location: &Location, owner: &str) -> Result<Option<Meta>> {
+    if location.s3 {
+        let Some(meta) = location
+            .client()
+            .await?
+            .root()
+            .await?
+            .and_then(|root| root.meta)
+        else {
+            return Ok(None);
+        };
+        ensure!(
+            meta.capture["owner"].as_str() == Some(owner),
+            "redo archive belongs to a different managed changefeed"
+        );
+        return Ok(Some(meta));
+    }
+    let root = &location.root;
+    if !root.join("archive.sqlite").is_file() {
+        return Ok(None);
+    }
+    let mut reader = Reader::open(root).await?;
+    let meta = match reader.meta().await {
+        Ok(meta) => meta,
+        Err(error)
+            if error.downcast_ref::<sqlx::Error>().is_some_and(|e| {
+                matches!(e, sqlx::Error::RowNotFound)
+                    || e.as_database_error()
+                        .is_some_and(|e| e.message() == "no such table: state")
+            }) =>
+        {
+            return Ok(None)
+        }
+        Err(error) => return Err(error),
+    };
+    ensure!(
+        meta.capture["owner"].as_str() == Some(owner),
+        "redo archive belongs to a different managed changefeed"
+    );
+    Ok(Some(meta))
+}
+pub async fn gc_meta(location: &Location, owner: &str) -> Result<Option<Meta>> {
+    if location.s3 {
+        if let Some(meta) = super::archive::cached_meta(location).await? {
+            ensure!(
+                meta.capture["owner"].as_str() == Some(owner),
+                "cached S3 redo belongs to another changefeed"
+            );
+            return Ok(Some(meta));
+        }
+    }
+    meta(location, owner).await
+}
+pub fn gc(meta: &Meta, cluster: u64) -> Result<(String, u64)> {
+    ensure!(
+        meta.capture["cluster_id"].as_u64() == Some(cluster),
+        "redo source cluster changed"
+    );
+    Ok((
+        format!("{cluster}:redo:{}", meta.id),
+        meta.capture["source_ts"]
+            .as_u64()
+            .context("missing redo source watermark")?,
+    ))
+}
+pub fn status(meta: &Meta) -> Value {
+    let tables=meta.capture["catalog"]["tables"].as_array().into_iter().flatten().map(|member| {
+        let schema=&member["schema"];
+        json!({"table":format!("{}.{}",schema["db_name"].as_str().unwrap_or(""),schema["table_name"].as_str().unwrap_or("")),"table_id":schema["id"].as_i64().unwrap_or(0),"present":schema["absent"]!=true})
+    }).collect::<Vec<_>>();
+    json!({"archive_id":meta.id,"checkpoint_tso":meta.checkpoint,"resolved_tso":meta.resolved,"retained_from_tso":meta.floor(),"snapshot_tso":meta.capture["baseline"],"snapshot_done":meta.capture["snapshot_done"]==true,"rows_copied":meta.capture["copied"],"tables":tables})
+}
+async fn capture_lock(root: &Path, authority: Option<&crate::presence::Authority>) -> Result<File> {
+    std::fs::create_dir_all(root)?;
+    let lock = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(root.join("capture.lock"))?;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Some(authority) = authority {
+                authority.check().await?;
+            }
+            match lock.try_lock() {
+                Ok(()) => return Ok::<_, anyhow::Error>(()),
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+    })
+    .await
+    .context("redo capture is still active")??;
+    Ok(lock)
+}
+/// Stop residual delivery only while the capture lock proves no active worker
+/// can reconnect. The SQL session lock also covers implicit DDL commits.
+pub async fn drain(
+    location: &Location,
+    owner: &str,
+    url: &str,
+    remove: bool,
+    authority: Option<&crate::presence::Authority>,
+) -> Result<()> {
+    if let Some(authority) = authority {
+        authority.check().await?;
+    }
+    if meta(location, owner).await?.is_none() {
+        return Ok(());
+    }
+    let root = &location.root;
+    // Assignment revocation reaches a remote maintainer asynchronously. Wait
+    // for its actual lock release, then observe its final published prefix.
+    let lock = capture_lock(root, authority).await?;
+    let Some(meta) = meta(location, owner).await? else {
+        return Ok(());
+    };
+    let lease = if location.s3 {
+        let cached = std::fs::read_to_string(root.join("writer.session")).ok();
+        Some(location.client().await?.claim(cached.as_deref()).await?)
+    } else {
+        None
+    };
+    let result = reclaim(&meta, url, remove, authority).await;
+    if let Some(lease) = lease {
+        lease.close().await?;
+    }
+    drop(lock);
+    result
+}
+/// Fence both SQL roles using the stable manifest feed/generation identity.
+pub(crate) async fn fence_sessions(
+    down: &mut MySqlConnection,
+    authority: &crate::presence::Authority,
+    feed: &str,
+    source: u64,
+) -> Result<()> {
+    // Drain old handlers before claiming their data lock. A handler may hold
+    // both roles on its one connection while cleaning metadata.
+    crate::sql_session::claim(
+        down,
+        Some(authority),
+        &crate::sql_session::Role::Control.key(feed),
+        Some(source),
+    )
+    .await?;
+    crate::sql_session::claim(down, Some(authority), feed, Some(source)).await?;
+    fence_ranges(down, authority, feed, source).await
+}
+pub(super) async fn fence_ranges(
+    down: &mut MySqlConnection,
+    authority: &crate::presence::Authority,
+    feed: &str,
+    source: u64,
+) -> Result<()> {
+    let prefix = super::ranges::role_prefix(feed);
+    let roles: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT CAST(feed AS CHAR) FROM tidb_cdc.worker_connections WHERE LEFT(feed,?)=?",
+    )
+    .bind(prefix.len() as u64)
+    .bind(prefix)
+    .fetch_all(&mut *down)
+    .await?;
+    for role in roles {
+        let mut admission = authority.admit(&role).await?;
+        let result = async {
+            let fence = admission
+                .authority
+                .assign(&role, b"{\"guard\":true}".to_vec(), &authority.capture_id)
+                .await?;
+            crate::sql_session::claim(down, Some(&fence), &role, Some(source)).await?;
+            crate::sql_session::release(down, &role).await
+        }
+        .await;
+        admission.close().await;
+        result?;
+    }
+    Ok(())
+}
+
+pub(super) async fn reclaim(
+    meta: &Meta,
+    url: &str,
+    remove: bool,
+    authority: Option<&crate::presence::Authority>,
+) -> Result<()> {
+    if meta.capture["snapshot"] == true && meta.capture["snapshot_done"] != true {
+        return Ok(());
+    }
+    let mut down = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        crate::sql_sink::connect(url),
+    )
+    .await??;
+
+    crate::configure_session(&mut down).await?;
+    if let Some(authority) = authority {
+        fence_sessions(
+            &mut down,
+            authority,
+            apply::session_feed(meta)?,
+            apply::source_cluster(meta)?,
+        )
+        .await?;
+    }
+    let name = format!("ticdc-redo-{}", meta.id);
+    let mut held = false;
+    for _ in 0..100 {
+        let locked: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,0)")
+            .bind(&name)
+            .fetch_one(&mut down)
+            .await?;
+        if locked == Some(1) {
+            held = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    ensure!(held, "previous redo SQL session is still running");
+    worker::cancel_stale_ddl(&mut down, &apply::feed(&meta.id), authority).await?;
+    if remove {
+        worker::metadata(&mut down).await?;
+        let mut tx = down.begin().await?;
+        for table in [
+            "redo_pending",
+            "redo_checkpoints",
+            "redo_syncpoints",
+            "redo_syncpoint_resets",
+            "redo_range_roots",
+        ] {
+            let exists: i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='tidb_cdc' AND table_name=?").bind(table).fetch_one(&mut *tx).await?;
+            if exists != 0 {
+                sqlx::query(&format!("DELETE FROM tidb_cdc.{table} WHERE id=?"))
+                    .bind(&meta.id)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+        }
+        sqlx::query("DELETE FROM tidb_cdc.redo_range_progress WHERE feed=?")
+            .bind(super::ranges::feed(apply::session_feed(meta)?, &meta.id))
+            .execute(&mut *tx)
+            .await?;
+        crate::syncpoint::retire_pending(&mut tx, apply::session_feed(meta)?, u64::MAX).await?;
+        for table in ["table_owners", "table_members", "synced_status"] {
+            sqlx::query(&format!("DELETE FROM tidb_cdc.{table} WHERE feed=?"))
+                .bind(apply::feed(&meta.id))
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        let prefix = format!("redo_{}_", &meta.id.replace('-', "")[..16]);
+        let names: Vec<String>=sqlx::query_scalar("SELECT table_name FROM information_schema.tables WHERE table_schema='tidb_cdc' AND LEFT(table_name,?)=?").bind(prefix.len() as u64).bind(prefix).fetch_all(&mut down).await?;
+        for name in names {
+            down.execute(format!("DROP TABLE tidb_cdc.{}", crate::codec::quote(&name)).as_str())
+                .await?;
+        }
+    }
+    down.close().await?;
+    Ok(())
+}
+pub async fn release(location: &Location, owner: &str, pd: &mut Pd) -> Result<()> {
+    if let Some(meta) = meta(location, owner).await? {
+        let (feed, _) = gc(&meta, pd.cluster_id)?;
+        pd.release(&feed).await?;
+    }
+    Ok(())
+}
+
+pub use super::archive::unique_id;
+
+#[cfg(test)]
+#[path = "managed/tests.rs"]
+mod tests;

@@ -1,0 +1,722 @@
+[
+  {
+    "budget": 5,
+    "pending": 0,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0
+  },
+  {
+    "budget": 5,
+    "pending": 0,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0
+  },
+  {
+    "budget": 5,
+    "pending": 1,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.2
+  },
+  {
+    "budget": 5,
+    "pending": 1,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0.2
+  },
+  {
+    "budget": 5,
+    "pending": 2,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.4
+  },
+  {
+    "budget": 5,
+    "pending": 2,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0.4
+  },
+  {
+    "budget": 5,
+    "pending": 3,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.6
+  },
+  {
+    "budget": 5,
+    "pending": 3,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.6
+  },
+  {
+    "budget": 5,
+    "pending": 3,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.6
+  },
+  {
+    "budget": 5,
+    "pending": 3,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.6
+  },
+  {
+    "budget": 5,
+    "pending": 4,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 0.8
+  },
+  {
+    "budget": 5,
+    "pending": 4,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.8
+  },
+  {
+    "budget": 5,
+    "pending": 5,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 5,
+    "pending": 5,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 5,
+    "pending": 5,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 5,
+    "pending": 5,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 5,
+    "pending": 10,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 5,
+    "pending": 10,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 10,
+    "pending": 0,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0
+  },
+  {
+    "budget": 10,
+    "pending": 0,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0
+  },
+  {
+    "budget": 10,
+    "pending": 4,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.4
+  },
+  {
+    "budget": 10,
+    "pending": 4,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0.4
+  },
+  {
+    "budget": 10,
+    "pending": 5,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 10,
+    "pending": 5,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 10,
+    "pending": 6,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.6
+  },
+  {
+    "budget": 10,
+    "pending": 6,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.6
+  },
+  {
+    "budget": 10,
+    "pending": 7,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7
+  },
+  {
+    "budget": 10,
+    "pending": 7,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7
+  },
+  {
+    "budget": 10,
+    "pending": 8,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 0.8
+  },
+  {
+    "budget": 10,
+    "pending": 8,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.8
+  },
+  {
+    "budget": 10,
+    "pending": 9,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 0.9
+  },
+  {
+    "budget": 10,
+    "pending": 9,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.9
+  },
+  {
+    "budget": 10,
+    "pending": 10,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 10,
+    "pending": 10,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 10,
+    "pending": 20,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 10,
+    "pending": 20,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 1024,
+    "pending": 0,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0
+  },
+  {
+    "budget": 1024,
+    "pending": 0,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0
+  },
+  {
+    "budget": 1024,
+    "pending": 511,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.4990234375
+  },
+  {
+    "budget": 1024,
+    "pending": 511,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0.4990234375
+  },
+  {
+    "budget": 1024,
+    "pending": 512,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 1024,
+    "pending": 512,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 1024,
+    "pending": 513,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5009765625
+  },
+  {
+    "budget": 1024,
+    "pending": 513,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5009765625
+  },
+  {
+    "budget": 1024,
+    "pending": 818,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.798828125
+  },
+  {
+    "budget": 1024,
+    "pending": 818,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.798828125
+  },
+  {
+    "budget": 1024,
+    "pending": 819,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7998046875
+  },
+  {
+    "budget": 1024,
+    "pending": 819,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7998046875
+  },
+  {
+    "budget": 1024,
+    "pending": 820,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 0.80078125
+  },
+  {
+    "budget": 1024,
+    "pending": 820,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.80078125
+  },
+  {
+    "budget": 1024,
+    "pending": 1024,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 1024,
+    "pending": 1024,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 1024,
+    "pending": 2048,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 1024,
+    "pending": 2048,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 524288,
+    "pending": 0,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0
+  },
+  {
+    "budget": 524288,
+    "pending": 0,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0
+  },
+  {
+    "budget": 524288,
+    "pending": 262143,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.4999980926513672
+  },
+  {
+    "budget": 524288,
+    "pending": 262143,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0.4999980926513672
+  },
+  {
+    "budget": 524288,
+    "pending": 262144,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 524288,
+    "pending": 262144,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 524288,
+    "pending": 262145,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5000019073486328
+  },
+  {
+    "budget": 524288,
+    "pending": 262145,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5000019073486328
+  },
+  {
+    "budget": 524288,
+    "pending": 419429,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999973297119141
+  },
+  {
+    "budget": 524288,
+    "pending": 419429,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999973297119141
+  },
+  {
+    "budget": 524288,
+    "pending": 419430,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999992370605469
+  },
+  {
+    "budget": 524288,
+    "pending": 419430,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999992370605469
+  },
+  {
+    "budget": 524288,
+    "pending": 419431,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 0.8000011444091797
+  },
+  {
+    "budget": 524288,
+    "pending": 419431,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.8000011444091797
+  },
+  {
+    "budget": 524288,
+    "pending": 524288,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 524288,
+    "pending": 524288,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 524288,
+    "pending": 1048576,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 524288,
+    "pending": 1048576,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 33554432,
+    "pending": 0,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0
+  },
+  {
+    "budget": 33554432,
+    "pending": 0,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0
+  },
+  {
+    "budget": 33554432,
+    "pending": 16777215,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.4999999701976776
+  },
+  {
+    "budget": 33554432,
+    "pending": 16777215,
+    "paused": true,
+    "pause": false,
+    "resume": true,
+    "ratio": 0.4999999701976776
+  },
+  {
+    "budget": 33554432,
+    "pending": 16777216,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 33554432,
+    "pending": 16777216,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5
+  },
+  {
+    "budget": 33554432,
+    "pending": 16777217,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5000000298023224
+  },
+  {
+    "budget": 33554432,
+    "pending": 16777217,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.5000000298023224
+  },
+  {
+    "budget": 33554432,
+    "pending": 26843544,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999999523162842
+  },
+  {
+    "budget": 33554432,
+    "pending": 26843544,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999999523162842
+  },
+  {
+    "budget": 33554432,
+    "pending": 26843545,
+    "paused": false,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999999821186066
+  },
+  {
+    "budget": 33554432,
+    "pending": 26843545,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.7999999821186066
+  },
+  {
+    "budget": 33554432,
+    "pending": 26843546,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 0.800000011920929
+  },
+  {
+    "budget": 33554432,
+    "pending": 26843546,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 0.800000011920929
+  },
+  {
+    "budget": 33554432,
+    "pending": 33554432,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 33554432,
+    "pending": 33554432,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 1
+  },
+  {
+    "budget": 33554432,
+    "pending": 67108864,
+    "paused": false,
+    "pause": true,
+    "resume": false,
+    "ratio": 2
+  },
+  {
+    "budget": 33554432,
+    "pending": 67108864,
+    "paused": true,
+    "pause": false,
+    "resume": false,
+    "ratio": 2
+  }
+]

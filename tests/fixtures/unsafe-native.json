@@ -1,0 +1,803 @@
+{
+  "bindings": [
+    {
+      "input": "{\"id\":42}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 42,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"id\":42}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "error": "json: cannot unmarshal number -1 into Go struct field UpstreamConfig.id of type uint64",
+      "input": "{\"id\":-1}",
+      "kind": "upstream",
+      "ok": false
+    },
+    {
+      "input": "{\"id\":-1}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"ID\":3}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 3,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"ID\":3}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"id\":null}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"id\":null}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "null",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "null",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "error": "json: cannot unmarshal array into Go value of type v2.UpstreamConfig",
+      "input": "[]",
+      "kind": "upstream",
+      "ok": false
+    },
+    {
+      "error": "json: cannot unmarshal array into Go value of type v2.ResolveLockReq",
+      "input": "[]",
+      "kind": "resolve",
+      "ok": false
+    },
+    {
+      "error": "json: cannot unmarshal string into Go value of type v2.UpstreamConfig",
+      "input": "\"bad\"",
+      "kind": "upstream",
+      "ok": false
+    },
+    {
+      "error": "json: cannot unmarshal string into Go value of type v2.ResolveLockReq",
+      "input": "\"bad\"",
+      "kind": "resolve",
+      "ok": false
+    },
+    {
+      "input": "{\"region_id\":1,\"ts\":42}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":1,\"ts\":42}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "region_id": 1,
+        "ts": 42,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"REGION_ID\":3,\"TS\":7}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"REGION_ID\":3,\"TS\":7}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "region_id": 3,
+        "ts": 7,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":1,\"region_id\":null,\"ts\":null}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":1,\"region_id\":null,\"ts\":null}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "region_id": 1,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":18446744073709551615,\"ts\":18446744073709551615}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":18446744073709551615,\"ts\":18446744073709551615}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "region_id": 18446744073709551615,
+        "ts": 18446744073709551615,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":-1}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "error": "json: cannot unmarshal number -1 into Go struct field ResolveLockReq.region_id of type uint64",
+      "input": "{\"region_id\":-1}",
+      "kind": "resolve",
+      "ok": false
+    },
+    {
+      "input": "{\"region_id\":1.0}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "error": "json: cannot unmarshal number 1.0 into Go struct field ResolveLockReq.region_id of type uint64",
+      "input": "{\"region_id\":1.0}",
+      "kind": "resolve",
+      "ok": false
+    },
+    {
+      "input": "{\"ts\":18446744073709551616}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "error": "json: cannot unmarshal number 18446744073709551616 into Go struct field ResolveLockReq.ts of type uint64",
+      "input": "{\"ts\":18446744073709551616}",
+      "kind": "resolve",
+      "ok": false
+    },
+    {
+      "input": "{\"region_id\":\"1\"}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "error": "json: cannot unmarshal string into Go struct field ResolveLockReq.region_id of type uint64",
+      "input": "{\"region_id\":\"1\"}",
+      "kind": "resolve",
+      "ok": false
+    },
+    {
+      "input": "{\"pd_addrs\":[\"http://one\",\"http://two\"],\"ca_path\":\"ca\",\"cert_path\":\"cert\",\"key_path\":\"key\"}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "pd_addrs": [
+          "http://one",
+          "http://two"
+        ],
+        "ca_path": "ca",
+        "cert_path": "cert",
+        "key_path": "key"
+      }
+    },
+    {
+      "input": "{\"pd_addrs\":[\"http://one\",\"http://two\"],\"ca_path\":\"ca\",\"cert_path\":\"cert\",\"key_path\":\"key\"}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "pd_addrs": [
+          "http://one",
+          "http://two"
+        ],
+        "ca_path": "ca",
+        "cert_path": "cert",
+        "key_path": "key"
+      }
+    },
+    {
+      "error": "json: cannot unmarshal number into Go struct field UpstreamConfig.PDConfig.pd_addrs of type []string",
+      "input": "{\"pd_addrs\":4}",
+      "kind": "upstream",
+      "ok": false
+    },
+    {
+      "error": "json: cannot unmarshal number into Go struct field ResolveLockReq.PDConfig.pd_addrs of type []string",
+      "input": "{\"pd_addrs\":4}",
+      "kind": "resolve",
+      "ok": false
+    },
+    {
+      "input": "{\"unknown\":{\"x\":[1]}}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"unknown\":{\"x\":[1]}}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":8} {\"ts\":9}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":8} {\"ts\":9}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "region_id": 8,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"ts\":7}garbage",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"ts\":7}garbage",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ts": 7,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"pd_addrs\":[\"one\",\"two\"],\"pd_addrs\":[null]}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "pd_addrs": [
+          "one"
+        ],
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"pd_addrs\":[\"one\",\"two\"],\"pd_addrs\":[null]}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "pd_addrs": [
+          "one"
+        ],
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":2,\"region_id\":9}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"region_id\":2,\"region_id\":9}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "region_id": 9,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": ""
+      }
+    },
+    {
+      "input": "{\"cert_allowed_cn\":[\"server\",null]}",
+      "kind": "upstream",
+      "ok": true,
+      "value": {
+        "id": 0,
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": "",
+        "cert_allowed_cn": [
+          "server",
+          ""
+        ]
+      }
+    },
+    {
+      "input": "{\"cert_allowed_cn\":[\"server\",null]}",
+      "kind": "resolve",
+      "ok": true,
+      "value": {
+        "ca_path": "",
+        "cert_path": "",
+        "key_path": "",
+        "cert_allowed_cn": [
+          "server",
+          ""
+        ]
+      }
+    }
+  ],
+  "duplicates": [
+    {
+      "id": "custom-changefeed-name",
+      "value": {
+        "error_msg": "[CDC:ErrChangeFeedAlreadyExists]changefeed already exists, custom-changefeed-name",
+        "error_code": "CDC:ErrChangeFeedAlreadyExists"
+      }
+    },
+    {
+      "id": "plain",
+      "value": {
+        "error_msg": "[CDC:ErrChangeFeedAlreadyExists]changefeed already exists, plain",
+        "error_code": "CDC:ErrChangeFeedAlreadyExists"
+      }
+    },
+    {
+      "id": "a-b",
+      "value": {
+        "error_msg": "[CDC:ErrChangeFeedAlreadyExists]changefeed already exists, a-b",
+        "error_code": "CDC:ErrChangeFeedAlreadyExists"
+      }
+    }
+  ],
+  "metadata": [
+    {
+      "key_bytes": "aw==",
+      "value": {
+        "key": "k"
+      },
+      "value_bytes": ""
+    },
+    {
+      "key_bytes": "aw==",
+      "value": {
+        "key": "k",
+        "value": "v"
+      },
+      "value_bytes": "dg=="
+    },
+    {
+      "key_bytes": "",
+      "value": {},
+      "value_bytes": ""
+    },
+    {
+      "key_bytes": "",
+      "value": {
+        "value": "\ufffd\ufffd\ufffd"
+      },
+      "value_bytes": "//Cf"
+    },
+    {
+      "key_bytes": "4oI=",
+      "value": {
+        "key": "\ufffd\ufffd",
+        "value": "\ufffd"
+      },
+      "value_bytes": "/w=="
+    },
+    {
+      "key_bytes": "aw==",
+      "value": {
+        "key": "k",
+        "value": "汉字"
+      },
+      "value_bytes": "5rGJ5a2X"
+    }
+  ],
+  "scope": "Executed native Go JSON decoder on native unsafe API structs and protobuf marshaling of projected lock-management fields; no lock resolution runtime claim",
+  "wire": [
+    {
+      "bytes": "Cg8SBAgDEAcaBAgLEAxwiCcaAWEggAgqAXo=",
+      "kind": "scan_request"
+    },
+    {
+      "bytes": "GiYKB3ByaW1hcnkaCXNlY29uZGFyeSC4FygCQAFSCXNlY29uZGFyeQ==",
+      "kind": "scan_response"
+    },
+    {
+      "bytes": "Cg8SBAgDEAcaBAgLEAxwiCcSB3ByaW1hcnkwATgBQAFIAQ==",
+      "kind": "status_request"
+    },
+    {
+      "bytes": "KAEyJgoHcHJpbWFyeRoJc2Vjb25kYXJ5ILgXKAJAAVIJc2Vjb25kYXJ5",
+      "kind": "status_response"
+    },
+    {
+      "bytes": "Cg8SBAgDEAcaBAgLEAxwiCcSCXNlY29uZGFyeQ==",
+      "kind": "secondary_request"
+    },
+    {
+      "bytes": "GiYKB3ByaW1hcnkaCXNlY29uZGFyeSC4FygCQAFSCXNlY29uZGFyeQ==",
+      "kind": "secondary_response"
+    },
+    {
+      "bytes": "Cg8SBAgDEAcaBAgLEAxwiCcqAWEqAWI=",
+      "kind": "resolve_request"
+    },
+    {
+      "bytes": "EgtCCRIHcHJpbWFyeQ==",
+      "kind": "resolve_response"
+    },
+    {
+      "bytes": "Cg8SBAgDEAcaBAgLEAxwiCciAWE=",
+      "kind": "pessimistic_request"
+    },
+    {
+      "bytes": "EipaKAomCgdwcmltYXJ5GglzZWNvbmRhcnkguBcoAkABUglzZWNvbmRhcnk=",
+      "kind": "pessimistic_response"
+    },
+    {
+      "bytes": "CgA=",
+      "kind": "region_id_request"
+    },
+    {
+      "bytes": "MAdiJgoHcHJpbWFyeRoJc2Vjb25kYXJ5ILgXKAJAAVIJc2Vjb25kYXJ5YiYKB3ByaW1hcnkaCXNlY29uZGFyeSC4FygCQAFSCXNlY29uZGFyeQ==",
+      "kind": "shared"
+    },
+    {
+      "bytes": "ChEIARIECAMQBxoECAsQDHCIJxABGgFhIIAIKgF6",
+      "kind": "scan_request"
+    },
+    {
+      "bytes": "GiwKB3ByaW1hcnkQARoJc2Vjb25kYXJ5ILgXKAI4AUABSAFSCXNlY29uZGFyeQ==",
+      "kind": "scan_response"
+    },
+    {
+      "bytes": "ChEIARIECAMQBxoECAsQDHCIJxIHcHJpbWFyeRgBKAEwATgBQAFIAQ==",
+      "kind": "status_request"
+    },
+    {
+      "bytes": "GAEgASgBMiwKB3ByaW1hcnkQARoJc2Vjb25kYXJ5ILgXKAI4AUABSAFSCXNlY29uZGFyeQ==",
+      "kind": "status_response"
+    },
+    {
+      "bytes": "ChEIARIECAMQBxoECAsQDHCIJxIJc2Vjb25kYXJ5GAE=",
+      "kind": "secondary_request"
+    },
+    {
+      "bytes": "GiwKB3ByaW1hcnkQARoJc2Vjb25kYXJ5ILgXKAI4AUABSAFSCXNlY29uZGFyeSAB",
+      "kind": "secondary_response"
+    },
+    {
+      "bytes": "ChEIARIECAMQBxoECAsQDHCIJxABGAEqAWEqAWI=",
+      "kind": "resolve_request"
+    },
+    {
+      "bytes": "Eg1CCwgBEgdwcmltYXJ5",
+      "kind": "resolve_response"
+    },
+    {
+      "bytes": "ChEIARIECAMQBxoECAsQDHCIJxABGAEiAWE=",
+      "kind": "pessimistic_request"
+    },
+    {
+      "bytes": "EjBaLgosCgdwcmltYXJ5EAEaCXNlY29uZGFyeSC4FygCOAFAAUgBUglzZWNvbmRhcnk=",
+      "kind": "pessimistic_response"
+    },
+    {
+      "bytes": "CgIIARAB",
+      "kind": "region_id_request"
+    },
+    {
+      "bytes": "MAdiLAoHcHJpbWFyeRABGglzZWNvbmRhcnkguBcoAjgBQAFIAVIJc2Vjb25kYXJ5YiwKB3ByaW1hcnkQARoJc2Vjb25kYXJ5ILgXKAI4AUABSAFSCXNlY29uZGFyeQ==",
+      "kind": "shared"
+    },
+    {
+      "bytes": "ChIIuWASBAgDEAcaBAgLEAxwiCcQuWAaAWEggAgqAXo=",
+      "kind": "scan_request"
+    },
+    {
+      "bytes": "Gi8KB3ByaW1hcnkQuWAaCXNlY29uZGFyeSC4FygCOLlgQAFIuWBSCXNlY29uZGFyeQ==",
+      "kind": "scan_response"
+    },
+    {
+      "bytes": "ChIIuWASBAgDEAcaBAgLEAxwiCcSB3ByaW1hcnkYuWAouWAwATgBQAFIAQ==",
+      "kind": "status_request"
+    },
+    {
+      "bytes": "GLlgILlgKAEyLwoHcHJpbWFyeRC5YBoJc2Vjb25kYXJ5ILgXKAI4uWBAAUi5YFIJc2Vjb25kYXJ5",
+      "kind": "status_response"
+    },
+    {
+      "bytes": "ChIIuWASBAgDEAcaBAgLEAxwiCcSCXNlY29uZGFyeRi5YA==",
+      "kind": "secondary_request"
+    },
+    {
+      "bytes": "Gi8KB3ByaW1hcnkQuWAaCXNlY29uZGFyeSC4FygCOLlgQAFIuWBSCXNlY29uZGFyeSC5YA==",
+      "kind": "secondary_response"
+    },
+    {
+      "bytes": "ChIIuWASBAgDEAcaBAgLEAxwiCcQuWAYuWAqAWEqAWI=",
+      "kind": "resolve_request"
+    },
+    {
+      "bytes": "Eg5CDAi5YBIHcHJpbWFyeQ==",
+      "kind": "resolve_response"
+    },
+    {
+      "bytes": "ChIIuWASBAgDEAcaBAgLEAxwiCcQuWAYuWAiAWE=",
+      "kind": "pessimistic_request"
+    },
+    {
+      "bytes": "EjNaMQovCgdwcmltYXJ5ELlgGglzZWNvbmRhcnkguBcoAji5YEABSLlgUglzZWNvbmRhcnk=",
+      "kind": "pessimistic_response"
+    },
+    {
+      "bytes": "CgMIuWAQuWA=",
+      "kind": "region_id_request"
+    },
+    {
+      "bytes": "MAdiLwoHcHJpbWFyeRC5YBoJc2Vjb25kYXJ5ILgXKAI4uWBAAUi5YFIJc2Vjb25kYXJ5Yi8KB3ByaW1hcnkQuWAaCXNlY29uZGFyeSC4FygCOLlgQAFIuWBSCXNlY29uZGFyeQ==",
+      "kind": "shared"
+    },
+    {
+      "bytes": "ChoIgICAgICAgICAARIECAMQBxoECAsQDHCIJxCAgICAgICAgIABGgFhIIAIKgF6",
+      "kind": "scan_request"
+    },
+    {
+      "bytes": "GkcKB3ByaW1hcnkQgICAgICAgICAARoJc2Vjb25kYXJ5ILgXKAI4gICAgICAgICAAUABSICAgICAgICAgAFSCXNlY29uZGFyeQ==",
+      "kind": "scan_response"
+    },
+    {
+      "bytes": "ChoIgICAgICAgICAARIECAMQBxoECAsQDHCIJxIHcHJpbWFyeRiAgICAgICAgIABKICAgICAgICAgAEwATgBQAFIAQ==",
+      "kind": "status_request"
+    },
+    {
+      "bytes": "GICAgICAgICAgAEggICAgICAgICAASgBMkcKB3ByaW1hcnkQgICAgICAgICAARoJc2Vjb25kYXJ5ILgXKAI4gICAgICAgICAAUABSICAgICAgICAgAFSCXNlY29uZGFyeQ==",
+      "kind": "status_response"
+    },
+    {
+      "bytes": "ChoIgICAgICAgICAARIECAMQBxoECAsQDHCIJxIJc2Vjb25kYXJ5GICAgICAgICAgAE=",
+      "kind": "secondary_request"
+    },
+    {
+      "bytes": "GkcKB3ByaW1hcnkQgICAgICAgICAARoJc2Vjb25kYXJ5ILgXKAI4gICAgICAgICAAUABSICAgICAgICAgAFSCXNlY29uZGFyeSCAgICAgICAgIAB",
+      "kind": "secondary_response"
+    },
+    {
+      "bytes": "ChoIgICAgICAgICAARIECAMQBxoECAsQDHCIJxCAgICAgICAgIABGICAgICAgICAgAEqAWEqAWI=",
+      "kind": "resolve_request"
+    },
+    {
+      "bytes": "EhZCFAiAgICAgICAgIABEgdwcmltYXJ5",
+      "kind": "resolve_response"
+    },
+    {
+      "bytes": "ChoIgICAgICAgICAARIECAMQBxoECAsQDHCIJxCAgICAgICAgIABGICAgICAgICAgAEiAWE=",
+      "kind": "pessimistic_request"
+    },
+    {
+      "bytes": "EktaSQpHCgdwcmltYXJ5EICAgICAgICAgAEaCXNlY29uZGFyeSC4FygCOICAgICAgICAgAFAAUiAgICAgICAgIABUglzZWNvbmRhcnk=",
+      "kind": "pessimistic_response"
+    },
+    {
+      "bytes": "CgsIgICAgICAgICAARCAgICAgICAgIAB",
+      "kind": "region_id_request"
+    },
+    {
+      "bytes": "MAdiRwoHcHJpbWFyeRCAgICAgICAgIABGglzZWNvbmRhcnkguBcoAjiAgICAgICAgIABQAFIgICAgICAgICAAVIJc2Vjb25kYXJ5YkcKB3ByaW1hcnkQgICAgICAgICAARoJc2Vjb25kYXJ5ILgXKAI4gICAgICAgICAAUABSICAgICAgICAgAFSCXNlY29uZGFyeQ==",
+      "kind": "shared"
+    },
+    {
+      "bytes": "ChoI////////////ARIECAMQBxoECAsQDHCIJxD///////////8BGgFhIIAIKgF6",
+      "kind": "scan_request"
+    },
+    {
+      "bytes": "GkcKB3ByaW1hcnkQ////////////ARoJc2Vjb25kYXJ5ILgXKAI4////////////AUABSP///////////wFSCXNlY29uZGFyeQ==",
+      "kind": "scan_response"
+    },
+    {
+      "bytes": "ChoI////////////ARIECAMQBxoECAsQDHCIJxIHcHJpbWFyeRj///////////8BKP///////////wEwATgBQAFIAQ==",
+      "kind": "status_request"
+    },
+    {
+      "bytes": "GP///////////wEg////////////ASgBMkcKB3ByaW1hcnkQ////////////ARoJc2Vjb25kYXJ5ILgXKAI4////////////AUABSP///////////wFSCXNlY29uZGFyeQ==",
+      "kind": "status_response"
+    },
+    {
+      "bytes": "ChoI////////////ARIECAMQBxoECAsQDHCIJxIJc2Vjb25kYXJ5GP///////////wE=",
+      "kind": "secondary_request"
+    },
+    {
+      "bytes": "GkcKB3ByaW1hcnkQ////////////ARoJc2Vjb25kYXJ5ILgXKAI4////////////AUABSP///////////wFSCXNlY29uZGFyeSD///////////8B",
+      "kind": "secondary_response"
+    },
+    {
+      "bytes": "ChoI////////////ARIECAMQBxoECAsQDHCIJxD///////////8BGP///////////wEqAWEqAWI=",
+      "kind": "resolve_request"
+    },
+    {
+      "bytes": "EhZCFAj///////////8BEgdwcmltYXJ5",
+      "kind": "resolve_response"
+    },
+    {
+      "bytes": "ChoI////////////ARIECAMQBxoECAsQDHCIJxD///////////8BGP///////////wEiAWE=",
+      "kind": "pessimistic_request"
+    },
+    {
+      "bytes": "EktaSQpHCgdwcmltYXJ5EP///////////wEaCXNlY29uZGFyeSC4FygCOP///////////wFAAUj///////////8BUglzZWNvbmRhcnk=",
+      "kind": "pessimistic_response"
+    },
+    {
+      "bytes": "CgsI////////////ARD///////////8B",
+      "kind": "region_id_request"
+    },
+    {
+      "bytes": "MAdiRwoHcHJpbWFyeRD///////////8BGglzZWNvbmRhcnkguBcoAjj///////////8BQAFI////////////AVIJc2Vjb25kYXJ5YkcKB3ByaW1hcnkQ////////////ARoJc2Vjb25kYXJ5ILgXKAI4////////////AUABSP///////////wFSCXNlY29uZGFyeQ==",
+      "kind": "shared"
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "source": "TiDB/TiKV v8.5.8; schema, /mvcc/key/test/json_fixture/{id} and raw SQL CAST JSON AS CHAR; old rows omit added",
+  "table_info": {
+    "id": 112,
+    "charset": "utf8mb4",
+    "collate": "utf8mb4_bin",
+    "cols": [
+      {
+        "id": 1,
+        "name": {
+          "O": "id",
+          "L": "id"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 8,
+          "Flag": 4099,
+          "Flen": 20,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 2,
+        "name": {
+          "O": "j",
+          "L": "j"
+        },
+        "origin_default": null,
+        "default": null,
+        "default_is_expr": false,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 245,
+          "Flag": 128,
+          "Flen": 4294967295,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      },
+      {
+        "id": 3,
+        "name": {
+          "O": "added",
+          "L": "added"
+        },
+        "origin_default": null,
+        "default": "json_object(_utf8mb4'v', _utf8mb4'new', _utf8mb4'a', json_array(null, true))",
+        "default_is_expr": true,
+        "generated_expr_string": "",
+        "type": {
+          "Tp": 245,
+          "Flag": 128,
+          "Flen": 4294967295,
+          "Decimal": 0,
+          "Charset": "binary",
+          "Collate": "binary",
+          "Elems": null,
+          "ElemsIsBinaryLit": null,
+          "Array": false
+        },
+        "state": 5,
+        "hidden": false,
+        "version": 2
+      }
+    ],
+    "index_info": null,
+    "pk_is_handle": true,
+    "comment": "",
+    "partition": null
+  },
+  "rows": [
+    {
+      "handle": "1",
+      "row": "gAAAAAAA",
+      "json": [
+        "NULL",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "2",
+      "row": "gAABAAAAAgIABAA=",
+      "json": [
+        "null",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "3",
+      "row": "gAABAAAAAgIABAE=",
+      "json": [
+        "true",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "4",
+      "row": "gAABAAAAAgIABAI=",
+      "json": [
+        "false",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "5",
+      "row": "gAABAAAAAgkACQAAAAAAAACA",
+      "json": [
+        "-9223372036854775808",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "6",
+      "row": "gAABAAAAAgkACv//////////",
+      "json": [
+        "18446744073709551615",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "7",
+      "row": "gAABAAAAAgkAC////////+9/",
+      "json": [
+        "1.7976931348623157e+308",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "8",
+      "row": "gAABAAAAAgkACwEAAAAAAAAA",
+      "json": [
+        "5e-324",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "9",
+      "row": "gAABAAAAAgwADArkuK3mlociXAAK",
+      "json": [
+        "\"中文\\\"\\\\\\u0000\\n\"",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "10",
+      "row": "gAABAAAAAmUAAwkAAABkAAAABAAAAAAEAQAAAAQCAAAACTUAAAAKPQAAAAtFAAAAAU0AAAADVQAAAAxdAAAAAAAAAAAAAID//////////5e1opo2nm4WAAAAAAgAAAAAAAAACAAAAAZuZXN0ZWQ=",
+      "json": [
+        "[null, true, false, -9223372036854775808, 18446744073709551615, 1.25e-200, {}, [], \"nested\"]",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "11",
+      "row": "gAABAAAAAoQAAQQAAACDAAAANAAAAAAANAAAAAMANwAAAAYAPQAAAAMADEAAAAAMSgAAAANSAAAADHkAAABhLmJuZXN0ZWRxIlwJZW1wdHkga2V5B2RvdCBrZXkBAAAAJwAAAAENAAAAAQAAABoAAAATAAAAAQAMFAAAAHYFdmFsdWUJcXVvdGUga2V5",
+      "json": [
+        "{\"\": \"empty key\", \"a.b\": \"dot key\", \"nested\": [{\"v\": \"value\"}], \"q\\\"\\\\\": \"quote key\"}",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "12",
+      "row": "gAABAAAAAgkAAQAAAAAIAAAA",
+      "json": [
+        "{}",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "13",
+      "row": "gAABAAAAAgkAAwAAAAAIAAAA",
+      "json": [
+        "[]",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "14",
+      "row": "gAABAAAAAgkACwAAAAAAAACA",
+      "json": [
+        "-0",
+        "NULL"
+      ]
+    },
+    {
+      "handle": "15",
+      "row": "gAABAAAAAzcAAQIAAAA2AAAAHgAAAAEAHwAAAAEAAyAAAAAMMgAAAGF2AgAAABIAAAAEAAAAAAQBAAAAA25ldw==",
+      "json": [
+        "NULL",
+        "{\"a\": [null, true], \"v\": \"new\"}"
+      ]
+    }
+  ]
+}
