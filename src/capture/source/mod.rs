@@ -830,22 +830,24 @@ async fn receive<T: Into<cdcpb::ChangeDataRequest> + Send + Unpin + 'static>(
     tls: crate::tls::Transport,
 ) -> Result<()> {
     receive_with_reconnect(address, requests, sender, flow, tls, async {
-        crate::failpoints::active(
-            "ticdc-rs/capture/InjectForceReconnect",
-        )
-        .await
-        .then_some(Duration::from_secs(10))
+        crate::failpoints::active("ticdc-rs/capture/InjectForceReconnect")
+            .await
+            .then(|| tokio::time::sleep(Duration::from_secs(10)))
     })
     .await
 }
-async fn receive_with_reconnect<T: Into<cdcpb::ChangeDataRequest> + Send + Unpin + 'static>(
+async fn receive_with_reconnect<T, F>(
     address: String,
     requests: mpsc::Receiver<T>,
     sender: mpsc::Sender<Result<Received>>,
     flow: Flow,
     tls: crate::tls::Transport,
-    reconnect: impl std::future::Future<Output = Option<Duration>>,
-) -> Result<()> {
+    prepare_reconnect: impl std::future::Future<Output = Option<F>>,
+) -> Result<()>
+where
+    T: Into<cdcpb::ChangeDataRequest> + Send + Unpin + 'static,
+    F: std::future::Future<Output = ()>,
+{
     let endpoint = tls
         .grpc_endpoint(&tls.uri(&address, ""))?
         .connect_timeout(Duration::from_secs(5))
@@ -870,14 +872,11 @@ async fn receive_with_reconnect<T: Into<cdcpb::ChangeDataRequest> + Send + Unpin
         .insert("features", "stream-multiplexing".parse()?);
     let mut stream = client.event_feed_v2(request).await?.into_inner();
     log::debug!("TiKV CDC stream connected to {address}");
-    let deadline = reconnect
-        .await
-        .map(|delay| tokio::time::Instant::now() + delay);
-    let timer = async {
-        if let Some(deadline) = deadline {
-            tokio::time::sleep_until(deadline).await;
-        } else {
-            std::future::pending::<()>().await;
+    let trigger = prepare_reconnect.await;
+    let reconnect = async {
+        match trigger {
+            Some(trigger) => trigger.await,
+            None => std::future::pending::<()>().await,
         }
     };
     let receive = async {
@@ -922,7 +921,7 @@ async fn receive_with_reconnect<T: Into<cdcpb::ChangeDataRequest> + Send + Unpin
     };
     let result = tokio::select! {
         result = receive => result,
-        _ = timer => {
+        _ = reconnect => {
             log::info!("inject force reconnect: store={address}");
             bail!("inject force reconnect");
         },

@@ -426,6 +426,8 @@
         };
         tasks.spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
+                // serve_with_incoming leaves TCP_NODELAY to the caller.
+                stream.set_nodelay(true).unwrap();
                 if accepted
                     .send(Ok::<_, std::io::Error>(stream))
                     .await
@@ -1836,15 +1838,17 @@
             .unwrap();
         let stats = Arc::new(crate::sorter::Stats::default());
         let limit = Arc::new(Semaphore::new(1 << 20));
+        let raw_pause = Arc::new(tokio::sync::Mutex::new(None));
         let flow = Flow {
             scheduling: Default::default(),
             collector: None,
-            raw_pause: Arc::default(),
+            raw_pause: raw_pause.clone(),
             limit: limit.clone(),
             bytes: 1 << 20,
             stats: stats.clone(),
         };
         let (sender, mut receiver) = mpsc::channel(1);
+        let (reconnect, reconnect_requested) = tokio::sync::oneshot::channel();
         let address = wire.address.clone();
         let receive = tokio::spawn(async move {
             receive_with_reconnect(
@@ -1853,7 +1857,7 @@
                 sender,
                 flow,
                 Default::default(),
-                async { Some(Duration::from_secs(1)) },
+                async { Some(async move { reconnect_requested.await.unwrap() }) },
             )
             .await
         });
@@ -1869,12 +1873,21 @@
         wire.responses.send(Ok(frame.clone())).await.unwrap();
         let held = tokio::time::timeout(Duration::from_secs(5), receiver.recv())
             .await
-            .unwrap()
-            .unwrap()
+            .expect("timed out waiting for the first oversized frame")
+            .expect("CDC receiver closed before admitting the first oversized frame")
             .unwrap();
         assert_eq!(limit.available_permits(), 0);
         let charged = stats.queued_bytes.load(Ordering::Relaxed);
         wire.responses.send(Ok(frame)).await.unwrap();
+        // Admission holds this lock while the second frame waits for permits.
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while raw_pause.try_lock().is_ok() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("the second oversized frame did not reach queue admission");
+        reconnect.send(()).unwrap();
         let error = tokio::time::timeout(Duration::from_secs(5), receive)
             .await
             .unwrap()
@@ -1919,12 +1932,13 @@
             stats: stats.clone(),
         };
         let (responses, mut responses_rx) = mpsc::channel(1);
-        let address = wire.address.clone();
-        wire._tasks.spawn(async move {
-            receive(address, requests_rx, responses, flow, Default::default())
-                .await
-                .unwrap();
-        });
+        let receive = tokio::spawn(receive(
+            wire.address.clone(),
+            requests_rx,
+            responses,
+            flow,
+            Default::default(),
+        ));
         assert_eq!(wire.request().await.region_id, 1);
         let size = 65 << 20;
         let row = Row {
@@ -1938,11 +1952,16 @@
             }))
             .await
             .unwrap();
-        let received = tokio::time::timeout(Duration::from_secs(10), responses_rx.recv())
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
+        // Let the transport report its own 30-second read timeout first.
+        let received =
+            match tokio::time::timeout(Duration::from_secs(35), responses_rx.recv()).await {
+                Ok(Some(received)) => received.unwrap(),
+                Ok(None) => panic!(
+                    "CDC receiver exited before delivering the 65 MiB frame: {:?}",
+                    receive.await
+                ),
+                Err(_) => panic!("timed out waiting for the 65 MiB frame"),
+            };
         let Some(Event::Entries(rows)) = &received.message.events[0].event else {
             panic!("missing rows")
         };
