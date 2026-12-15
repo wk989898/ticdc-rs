@@ -1,5 +1,3 @@
-newarch = true
-
 [encryption]
 enable-encryption = true
 allow-degrade-on-error = false

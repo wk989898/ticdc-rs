@@ -13,8 +13,6 @@ import urllib.error
 import urllib.request
 import uuid
 
-ROOT = Path(__file__).resolve().parents[3]
-
 
 def inside():
     work = Path("/work")
@@ -72,7 +70,7 @@ def inside():
     log_file = work / "nested/cdc.log"
     primary = ["--addr=0.0.0.0:8320", "--advertise-addr=cdc.example:9320",
         "--cluster-id=lab-blue", f"--data-dir={state}", f"--log-file={log_file}",
-        "--log-level=DeBuG", "--newarch"]
+        "--log-level=DeBuG"]
     def start_pd():
         pd = spawn(["/opt/pd-server", "--name=options-pd",
             "--client-urls=http://127.0.0.1:2379",
@@ -125,7 +123,7 @@ def inside():
         start = log_file.stat().st_size
         restart = ["/opt/ticdc-rs", "server", "--pd", "http://127.0.0.1:2379",
             "--listen", "127.0.0.1:8320", "--cluster-id", "lab-blue",
-            "--data-dir", str(state), "--log-file", str(log_file), "--log-level", "error", "-x"]
+            "--data-dir", str(state), "--log-file", str(log_file), "--log-level", "error"]
         server = spawn(restart, env)
         ready(server)
         again = request("/api/v2/captures")["items"][0]
@@ -171,13 +169,19 @@ def inside():
             ["--cluster-id=owner"], ["--cluster-id=a_b"], ["--cluster-id=a--b"],
             ["--log-level=trace"], ["--pd=https://127.0.0.1:2379"],
             ["--pd=http://127.0.0.1:2379,http://127.0.0.1:2389"],
-            ["--newarch=false"], ["--newarch=invalid"], ["--addr="],
+            ["--addr="],
             ["--addr=0.0.0.0:8320"], ["--config=unsupported.toml"], ["--addr"],
         ]
         for options in negative:
             response = subprocess.run(base + options, env=env, capture_output=True, text=True, timeout=10)
             check("unsupported or invalid startup is rejected: " + " ".join(options),
                 response.returncode != 0 and not response.stdout)
+        for flag in ("--newarch", "--newarch=true", "--newarch=false", "-x"):
+            response = subprocess.run(base + [flag, "--help"], env=env,
+                capture_output=True, text=True, timeout=10)
+            key = flag.split("=")[0]
+            check("removed architecture option is rejected: " + flag,
+                response.returncode != 0 and f"unsupported option {key} for server" in response.stderr)
         result["completed"] = True
     except BaseException as error:
         result["error"] = str(error)
@@ -195,12 +199,15 @@ def inside():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/ticdc-rs")
+    parser.add_argument("--binary", type=Path)
     parser.add_argument("--pd-binary", type=Path, help="PD executable (also available via UPSTREAM_BIN_DIR)")
     parser.add_argument("--image", default="ticdc-rs-upstream-tests:v8.5.8")
     args = parser.parse_args()
     if args.inside:
         return inside()
+    root = Path(__file__).resolve().parents[3]
+    if args.binary is None:
+        args.binary = root / "target/debug/ticdc-rs"
     if args.pd_binary is None:
         bundle = os.environ.get("UPSTREAM_BIN_DIR")
         if not bundle:
@@ -209,7 +216,7 @@ def main():
     pd_binary = args.pd_binary.resolve()
     if not pd_binary.is_file() or not os.access(pd_binary, os.X_OK):
         parser.error(f"missing executable: {pd_binary}")
-    out = Path(tempfile.mkdtemp(prefix="server-options-", dir=ROOT / ".demo"))
+    out = Path(tempfile.mkdtemp(prefix="server-options-", dir=root / ".demo"))
     name = "ticdc-rs-server-options-" + uuid.uuid4().hex[:12]
     image = subprocess.check_output(["docker", "image", "inspect", args.image,
         "--format", "{{.Id}}"], text=True).strip()

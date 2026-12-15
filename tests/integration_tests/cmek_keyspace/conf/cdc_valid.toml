@@ -1,5 +1,3 @@
-newarch = true
-
 [debug.event-service]
 large-txn-threshold-in-bytes = 1048576
 

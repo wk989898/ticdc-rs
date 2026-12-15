@@ -4596,7 +4596,7 @@ async fn move_table_command(
     Ok(())
 }
 
-const SERVER_USAGE: &str = "Usage:\n  ticdc-rs server [--addr HOST:PORT | --listen HOST:PORT] [--advertise-addr HOST:PORT] [--pd http://HOST:PORT] [--cluster-id ID] [--data-dir PATH] [--tz ZONE] [--gc-ttl SECONDS] [--log-file PATH] [--log-level debug|info|warn|error] [--config FILE] [--newarch] [--changefeed-read-compatibility=legacy (Classic)]";
+const SERVER_USAGE: &str = "Usage:\n  ticdc-rs server [--addr HOST:PORT | --listen HOST:PORT] [--advertise-addr HOST:PORT] [--pd http://HOST:PORT] [--cluster-id ID] [--data-dir PATH] [--tz ZONE] [--gc-ttl SECONDS] [--log-file PATH] [--log-level debug|info|warn|error] [--config FILE] [--changefeed-read-compatibility=legacy (Classic)]";
 
 fn parse_management_options(
     action: &str,
@@ -4712,10 +4712,14 @@ pub async fn command(args: &[String]) -> Result<()> {
             return Ok(());
         }
         ensure!(!positional, "version accepts no arguments");
-        print!(
-            "Release Version: {}\nGit Commit Hash: None\nGit Branch: None\nUTC Build Time: None\nGo Version: None\nFailpoint Build: {}\nKernel Type: {}\nImplementation: Rust\n",
+        println!(
+            "Release Version: {}\nGit Commit Hash: {}\nGit Branch: {}\nUTC Build Time: {}\nFailpoint Build: {}\nKernel Type: {}\nImplementation: Rust",
             crate::native_create::VERSION,
-            cfg!(feature = "failpoints"),crate::kernel::Kind::compiled().name()
+            env!("TICDC_RS_GIT_COMMIT_HASH"),
+            env!("TICDC_RS_GIT_BRANCH"),
+            env!("TICDC_RS_UTC_BUILD_TIME"),
+            cfg!(feature = "failpoints"),
+            crate::kernel::Kind::compiled().name()
         );
         if let Some(source) = option_env!("TICDC_RS_INTEGRATION_SOURCE") {
             println!("Integration Source SHA-256: {source}");

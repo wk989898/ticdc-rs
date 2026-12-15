@@ -98,14 +98,11 @@ impl Options {
                         | "--cert-allowed-cn"
                         | "--changefeed-read-compatibility"
                         | "--config"
-                        | "--newarch"
-                        | "-x"
                 ),
                 "unsupported option {key} for server"
             );
             let value = match inline {
                 Some(v) => v,
-                None if matches!(key, "--newarch" | "-x") => "true",
                 None => args
                     .next()
                     .with_context(|| format!("missing {key} value"))?,
@@ -127,19 +124,9 @@ impl Options {
                     );
                     result.security.legacy_metadata_reads = true;
                 }
-                "--newarch" | "-x" => match value {
-                    "1" | "t" | "T" | "TRUE" | "true" | "True" => {}
-                    "0" | "f" | "F" | "FALSE" | "false" | "False" => {
-                        bail!("only the managed capture architecture is supported")
-                    }
-                    _ => bail!("invalid boolean value for {key}: {value}"),
-                },
                 _ => {}
             }
-            if !matches!(
-                key,
-                "--config" | "--newarch" | "-x" | "--changefeed-read-compatibility"
-            ) {
+            if !matches!(key, "--config" | "--changefeed-read-compatibility") {
                 let key = if key == "--listen" { "--addr" } else { key };
                 flags.insert(key.to_owned(), value.to_owned());
             }
