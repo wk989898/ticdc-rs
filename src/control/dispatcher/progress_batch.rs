@@ -247,6 +247,7 @@ impl Service {
             for member in &members {
                 if let Some(actor) = &member.span_actor {
                     let mut status = actor.lock().unwrap();
+                    status["resolved_ts"] = json!(member.header.ts.max(status["resolved_ts"].as_u64().unwrap_or(0)));
                     status["checkpoint"] = json!(member
                         .header
                         .ts

@@ -179,6 +179,8 @@ pub struct ProducerOptions {
     /// [`Producer::send_non_blocking`]. (default: false)
     pub block_queue_if_full: bool,
     pub routing_policy: Option<RoutingPolicy>,
+    /// Observe each attempted resend of a previously submitted message.
+    pub on_resend: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 impl ProducerOptions {
@@ -1151,6 +1153,9 @@ impl<Exe: Executor> ProducerConnection<Exe> {
                 }
                 (message.message.clone(), message.deadline)
             };
+            if let Some(on_resend) = &self.options.on_resend {
+                on_resend();
+            }
             let connection = state.connection.clone();
             let receipt = connection
                 .sender()

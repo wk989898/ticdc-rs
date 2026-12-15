@@ -467,6 +467,8 @@ async fn dml(
     control: &mut Control,
     jobs: &Table,
 ) -> Result<()> {
+    let started = std::time::Instant::now();
+    let mut written = 0;
     let mut has_deferred = false;
     for deferred in [false, true] {
         if deferred && !has_deferred {
@@ -523,6 +525,7 @@ async fn dml(
                         // such frame in memory, inside the same unpublished txn.
                         if !records.is_empty() {
                             for (destination, records) in std::mem::take(&mut records) {
+                                written += records.len() as u64;
                                 writer
                                     .append_capture_rows(ts, records, destination)
                                     .await
@@ -533,12 +536,14 @@ async fn dml(
                             .append_on(vec![record], destination)
                             .await
                             .map_err(io)?;
+                        written += 1;
                     } else {
                         records.entry(destination).or_default().push(record);
                     }
                 }
             }
             for (destination, records) in records {
+                written += records.len() as u64;
                 writer
                     .append_capture_rows(ts, records, destination)
                     .await
@@ -546,6 +551,7 @@ async fn dml(
             }
         }
     }
+    control.stats.telemetry.record("redo_append", started.elapsed(), true, written, 0);
     Ok(())
 }
 async fn ddl(
@@ -942,6 +948,12 @@ impl Capture {
         writer.compression = compression;
         writer.flush_concurrency = flush_concurrency;
         let mut state: State = serde_json::from_value(writer.meta.capture.clone())?;
+        if let Some(owner) = &state.owner {
+            pd.attribute_gc_metrics(
+                format!("{}:redo:{}", state.cluster_id, writer.meta.id),
+                owner.clone(),
+            );
+        }
         ensure!(
             state.syncpoint == config.syncpoint,
             "redo syncpoint configuration cannot change while continuing an archive"

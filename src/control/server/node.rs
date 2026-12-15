@@ -15,6 +15,7 @@ use tower::ServiceExt;
 struct ElectedRoutes {
     router: Router,
     epoch: u64,
+    manager: Option<Shared>,
 }
 struct ResignRequest {
     epoch: u64,
@@ -547,6 +548,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     let task_fatal = fatal.clone();
     let mut task_failed = failed.clone();
     let election_drain = capture_drain.clone();
+    let metrics = (node.routes.clone(), metrics::Scraper::new(&node.cluster, dispatchers.clone())?);
     let elected = tokio::spawn(async move {
         let mut lifecycle = PendingManifest(Some(task_fatal.clone()));
         let result:Result<()>=async {
@@ -594,9 +596,14 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
                 },
             };
             let epoch = presence.authority()?.coordinator_epoch;
-            publish.send_replace(Some(ElectedRoutes { router:controller.router.clone(), epoch }));
+            publish.send_replace(Some(ElectedRoutes {
+                router: controller.router.clone(),
+                epoch,
+                manager: Some(controller.state.clone()),
+            }));
             let mut ownership = tokio::time::interval(Duration::from_millis(250));
             ownership.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            let mut owner_tick = std::time::Instant::now();
             let resign = loop {
                 tokio::select! {biased;
                     _=crate::presence::fenced(&mut stopping)=>break None,
@@ -616,6 +623,11 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
                             log::warn!("coordinator candidate lost; retaining capture registration");
                             coordinator_fatal.send_replace(true);
                             break None;
+                        }
+                        let seconds = owner_tick.elapsed().as_secs();
+                        if seconds > 0 {
+                            crate::ticdc_metrics::CAPTURE.ownership.inc_by(seconds);
+                            owner_tick += Duration::from_secs(seconds);
                         }
                     }
                     request=resigning.recv()=>{
@@ -652,6 +664,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     let router = Router::new()
         .fallback(any(dispatch))
         .with_state(node)
+        .route("/metrics", get(scrape_metrics).with_state(metrics))
         .merge(capture_routes(observation))
         .merge(event_service)
         .merge(redo_writers)
@@ -701,6 +714,13 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     pools?;
     result?;
     Ok(())
+}
+
+async fn scrape_metrics(
+    State((routes, scraper)): State<(watch::Receiver<Option<ElectedRoutes>>, metrics::Scraper)>,
+) -> Result<Response, ApiError> {
+    let manager = routes.borrow().as_ref().and_then(|routes| routes.manager.clone());
+    scraper.scrape(manager).await.map_err(ApiError::from)
 }
 
 #[cfg(test)]

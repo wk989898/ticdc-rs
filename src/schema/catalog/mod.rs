@@ -1458,6 +1458,7 @@ impl Multi {
         pipeline: Option<&mut crate::pipeline::Pipeline>,
         control: &mut Control,
     ) -> Result<Catalog> {
+        let ddl_started = std::time::Instant::now();
         crate::ddl_block::wait(
             control,
             &mut self.pd,
@@ -2029,6 +2030,7 @@ impl Multi {
         };
         tx.commit().await?;
         if completed {
+            crate::ticdc_metrics::sink::record_ddl(control, &self.feed, ddl_started.elapsed());
             control.synced_ts = control.synced_ts.max(ts);
             control
                 .stats
@@ -2091,6 +2093,7 @@ impl Multi {
         pipeline: Option<&mut crate::pipeline::Pipeline>,
         control: &mut Control,
     ) -> Result<Catalog> {
+        let ddl_started = std::time::Instant::now();
         const BEFORE_WRITE: &str = "BlockOrWaitBeforeWrite";
         const AFTER_WRITE: &str = "BlockOrWaitReportAfterWrite";
         let mq = self.mq.as_ref().unwrap();
@@ -2426,6 +2429,7 @@ impl Multi {
         mq_ddl::finish(&mut tx, &self.feed, ts).await?;
         tx.commit().await?;
         if writing {
+            crate::ticdc_metrics::sink::record_ddl(control, &self.feed, ddl_started.elapsed());
             control.synced_ts = control.synced_ts.max(ts);
             control
                 .stats
@@ -2905,6 +2909,7 @@ pub(crate) async fn physical_catalog(
     feed: &str,
     mut requested: u64,
 ) -> Result<Catalog> {
+    let _timer = crate::ticdc_metrics::operations::schema_query("retained_catalog");
     let floor: Option<u64> =
         sqlx::query_scalar("SELECT MIN(ts) FROM tidb_cdc.schema_history WHERE feed=?")
             .bind(feed)

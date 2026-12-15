@@ -409,6 +409,8 @@ pub(crate) async fn transact(
             if control.stopped() { return Err(Stopped.into()); }
             control.maintain(pd, session.feed, session.checkpoint).await?;
             if let Some(authority) = &control.authority { authority.check().await?; }
+            let started = Instant::now();
+            control.sink_batch_bytes = 0;
             let result = if needs_connection {
                 match reconnect(down, control, pd, session.feed).await {
                     Ok(()) => { needs_connection = false; attempt(down, batch, &session, control, pd, true).await }
@@ -417,6 +419,12 @@ pub(crate) async fn transact(
             } else {
                 attempt(down, batch, &session, control, pd, false).await
             };
+            if !result.as_ref().is_err_and(|error| error.is::<Stopped>()) {
+                crate::ticdc_metrics::sink::record_sql(control, session.feed, started.elapsed(), &result, session.end.is_some());
+                control.stats.telemetry.record(
+                    "sql_write", started.elapsed(), result.is_ok(), result.as_ref().copied().unwrap_or(0), 0,
+                );
+            }
             match result {
                 Ok(rows) => {
                     batch.post_flush();

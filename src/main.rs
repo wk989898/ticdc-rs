@@ -215,6 +215,8 @@ pub mod encryption;
 mod failpoints;
 #[path = "runtime/logging/mod.rs"]
 mod logging;
+#[path = "runtime/ticdc_metrics.rs"]
+mod ticdc_metrics;
 #[path = "runtime/redaction.rs"]
 mod redaction;
 #[path = "runtime/retry.rs"]

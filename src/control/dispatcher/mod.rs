@@ -1466,11 +1466,24 @@ async fn dispatch(
     control: &mut Control,
     client: Option<&reqwest::Client>,
 ) -> Result<Value> {
+    let stage = match &operation {
+        Operation::Ddl { .. } => "dispatcher_ddl",
+        _ => "dispatcher_write",
+    };
+    let started = std::time::Instant::now();
     let result = dispatch_bound(
         config, feed, catalog, jobs, ts, pipeline, primary, operation, after, control, client,
     )
     .await;
-    reconfigured(config, result).await
+    let result = reconfigured(config, result).await;
+    if !result.as_ref().is_err_and(|error| {
+        error.is::<crate::worker::Stopped>() || error.is::<crate::source::remote::Reconfigure>()
+    }) {
+        let rows = result.as_ref().ok().and_then(|value| value["rows"].as_u64()).unwrap_or(0);
+        let bytes = result.as_ref().ok().and_then(|value| value["bytes"].as_u64()).unwrap_or(0);
+        control.stats.telemetry.record(stage, started.elapsed(), result.is_ok(), rows, bytes);
+    }
+    result
 }
 
 async fn reconfigured<T>(config: &Config, result: Result<T>) -> Result<T> {
@@ -1792,7 +1805,123 @@ impl Drop for Session {
         self.sessions.lock().unwrap().remove(&self.id);
     }
 }
+pub(crate) struct DispatcherProgress {
+    pub count: usize,
+    pub checkpoint: u64,
+    pub resolved: Option<u64>,
+    pub slowest_checkpoint: Option<(u64, i64)>,
+    pub slowest_resolved: Option<(u64, i64)>,
+}
+
+#[derive(Default)]
+pub(crate) struct DispatcherMetrics {
+    pub feeds: BTreeMap<(String, u32, String), DispatcherProgress>,
+    pub pending: BTreeMap<(u32, String, &'static str), usize>,
+}
+
 impl Service {
+    pub(crate) fn local_dispatcher_metrics(&self) -> DispatcherMetrics {
+        let registry = self.span_actors.lock().unwrap();
+        let mut metrics = DispatcherMetrics::default();
+        for request in registry.journal.iter() {
+            let Some((_, runtime)) = request.feed.split_once(":managed:") else {
+                continue;
+            };
+            let Some((_, identity)) = runtime.split_once(':') else {
+                continue;
+            };
+            let (keyspace_id, name) = if let Some(scoped) = identity.strip_prefix("keyspace:") {
+                let Some((id, name)) = scoped.split_once(':') else {
+                    continue;
+                };
+                let Ok(id) = id.parse() else { continue };
+                (id, name)
+            } else {
+                (0, identity)
+            };
+            let action = match request.action {
+                operators::Action::Create => "create",
+                operators::Action::Remove => "remove",
+                operators::Action::Merge => "merge",
+            };
+            *metrics
+                .pending
+                .entry((keyspace_id, name.to_owned(), action))
+                .or_default() += 1;
+        }
+        for actor in registry
+            .actors
+            .values()
+            .filter(|actor| !actor.task.is_finished())
+        {
+            let keyspace = actor.update.borrow().keyspace.clone();
+            let status = actor.status.lock().unwrap();
+            if matches!(
+                status["state"].as_str(),
+                Some("preparing" | "closing" | "stopped" | "fenced")
+            ) {
+                continue;
+            }
+            let Some((name, scoped)) = status["feed"]
+                .as_str()
+                .and_then(crate::ticdc_metrics::managed_name)
+            else {
+                continue;
+            };
+            if scoped && keyspace.is_none() {
+                continue;
+            }
+            let (space, id) =
+                keyspace.map_or_else(|| ("default".into(), 0), |space| (space.name, space.id));
+            let Some(ts) = status["checkpoint"].as_u64() else {
+                continue;
+            };
+            let resolved = status["resolved_ts"]
+                .as_u64()
+                .map(|resolved| resolved.max(ts));
+            let progress =
+                metrics
+                    .feeds
+                    .entry((space, id, name.to_owned()))
+                    .or_insert(DispatcherProgress {
+                        count: 0,
+                        checkpoint: ts,
+                        resolved,
+                        slowest_checkpoint: None,
+                        slowest_resolved: None,
+                    });
+            progress.count += 1;
+            progress.checkpoint = progress.checkpoint.min(ts);
+            progress.resolved = progress.resolved.zip(resolved).map(|(a, b)| a.min(b));
+            if let Some(table) = status["table"].as_i64().filter(|table| *table > 0) {
+                if ts != 0
+                    && progress
+                        .slowest_checkpoint
+                        .is_none_or(|current| (ts, table) < current)
+                {
+                    progress.slowest_checkpoint = Some((ts, table));
+                }
+                if let Some(ts) = status["resolved_ts"].as_u64().filter(|ts| *ts != 0) {
+                    if progress
+                        .slowest_resolved
+                        .is_none_or(|current| (ts, table) < current)
+                    {
+                        progress.slowest_resolved = Some((ts, table));
+                    }
+                }
+            }
+        }
+        for (_, id, name) in metrics.feeds.keys() {
+            for action in ["create", "remove", "merge"] {
+                metrics
+                    .pending
+                    .entry((*id, name.clone(), action))
+                    .or_default();
+            }
+        }
+        metrics
+    }
+
     pub(crate) fn accept_maintainer(
         &self,
         feed: &str,
@@ -2407,6 +2536,12 @@ impl Service {
             };
             slow::rows(&mut pipeline.store, header.ts, &role, revision, terminal).await?;
             authority.check().await?;
+            if let Some(actor) = &span_actor {
+                let mut status = actor.lock().unwrap();
+                if status["revision"].as_u64() == Some(revision) {
+                    status["resolved_ts"] = json!(header.ts.max(status["resolved_ts"].as_u64().unwrap_or(0)));
+                }
+            }
             let shared_pools = if config.mq.is_none() {
                 let setup = self.lane(&header.feed);
                 let _setup = setup.lock().await;

@@ -91,6 +91,13 @@ mysql --protocol=tcp -h127.0.0.1 -P4001 -uroot -e 'SELECT * FROM test.items;'
 The snapshot runs asynchronously. The Rust API reports `snapshot_done` and `checkpoint_tso`. Retry the target query
 until the baseline appears. New writes to `test.items` then replicate automatically.
 
+## Monitoring
+
+Prometheus can scrape `/metrics` on every capture. Import the [TiCDC Rust dashboard](monitoring/grafana/ticdc-rs.json)
+into Grafana for changefeed health, replication progress, puller and Event Store activity, dispatcher and sink
+metrics, and capture resources.
+[Scrape and dashboard setup](design/operations.md#monitoring)
+
 ## Sink plugins
 
 MySQL/TiDB, Kafka, Pulsar, object storage, and Blackhole are enabled by default. The developer guide covers

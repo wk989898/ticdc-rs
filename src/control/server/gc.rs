@@ -170,7 +170,7 @@ impl Publisher {
                                 .await?
                         {
                             let (feed, ts) = crate::redo::managed::gc(&meta, pd.cluster_id)?;
-                            pd.protect(&feed, ts).await?;
+                            pd.protect_for_changefeed(&feed, ts, &key).await?;
                             point = Some(ts);
                         }
                     } else {

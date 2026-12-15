@@ -585,9 +585,20 @@ fn copy_stats(stats: &crate::sorter::Stats, value: &Value) {
         peak_disk_bytes,
         max_batch_bytes,
         max_batch_rows,
+        collector_batches,
+        collector_max_batch_frames,
+        collector_max_batch_bytes,
+        source_subscriptions,
+        source_tables,
+        retries,
         source_resolved_ts,
         last_synced_ts
     );
+    if let Some(telemetry) = value.get("telemetry") {
+        if let Ok(snapshot) = serde_json::from_value(telemetry.clone()) {
+            stats.telemetry.replace(snapshot);
+        }
+    }
     if let Some(checkpoint) = value["sink_checkpoint_ts"].as_u64() {
         stats
             .sink_checkpoint_ts

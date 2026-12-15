@@ -825,6 +825,7 @@ impl Ddl {
         pd: &mut crate::source::Pd,
         mut rows: Option<(&mut crate::pipeline::Pipeline, &Table)>,
     ) -> Result<Table> {
+        let ddl_started = std::time::Instant::now();
         let ignored = control
             .event_filter
             .ddl(&before.db, &before.name, &self.job)?;
@@ -1006,6 +1007,7 @@ impl Ddl {
         };
         tx.commit().await?;
         if completed {
+            crate::ticdc_metrics::sink::record_ddl(control, feed, ddl_started.elapsed());
             control.synced_ts = control.synced_ts.max(self.ts);
             control
                 .stats

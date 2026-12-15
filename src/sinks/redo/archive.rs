@@ -716,6 +716,10 @@ impl Writer {
 
     async fn flush_capture_rows(&mut self) -> Result<()> {
         self.buffered_rows.bytes = 0;
+        if self.buffered_rows.segments.is_empty() {
+            return Ok(());
+        }
+        let _timer = crate::ticdc_metrics::operations::redo_io("buffer_flush");
         for (destination, segment) in std::mem::take(&mut self.buffered_rows.segments) {
             self.seal(destination, 1, segment).await?;
         }
@@ -799,7 +803,7 @@ impl Writer {
                 let temporary = root.join(format!("{file_name}.tmp"));
                 let mut file = secure_file(&temporary)?;
                 file.write_all(&bytes)?;
-                file.sync_all()?;
+                crate::ticdc_metrics::operations::redo_sync(&file, "segment_fsync")?;
                 let hash = format!("{:x}", Sha256::digest(&bytes));
                 fs::rename(&temporary, root.join(&file_name)).with_context(|| {
                     format!("publish redo segment from {}", temporary.display())
@@ -974,6 +978,7 @@ impl Writer {
                 && checkpoint <= resolved,
             "invalid redo watermarks"
         );
+        let _timer = crate::ticdc_metrics::operations::redo_io("publish");
         self.flush_capture_rows().await?;
         let mut next = self.meta.clone();
         next.capture = capture;
@@ -1038,6 +1043,10 @@ impl Writer {
         }
         sqlx::query("COMMIT").execute(&mut self.db).await?;
         self.active = false;
+        crate::ticdc_metrics::operations::redo_committed_bytes(
+            if self.cloud.is_some() { "s3" } else { "local" },
+            self.added_bytes,
+        );
         self.committed_bytes += std::mem::take(&mut self.added_bytes);
         self.block = None;
         self.meta = next;

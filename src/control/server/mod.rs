@@ -40,6 +40,7 @@ mod capture_drain;
 mod gc;
 mod inventory;
 mod lifecycle;
+mod metrics;
 mod maintainer;
 pub(crate) use maintainer::Work as MaintainerWork;
 mod mq_inventory;

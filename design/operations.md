@@ -73,6 +73,94 @@ enabled with `client-user-required` and `client-allowed-user`, clients can suppl
 Configure TLS and authentication for each sink using that sink's options.
 [Server configuration parser](../src/control/server_options/mod.rs) · [CLI authentication](../src/control/api_auth.rs)
 
+## Monitoring
+
+Add each capture's HTTP API address to Prometheus. The endpoint uses the capture's listener and TLS settings.
+For HTTPS, use `scheme: https` and configure `tls_config` for the capture's CA and any required client certificate.
+
+```yaml
+scrape_configs:
+  - job_name: ticdc
+    metrics_path: /metrics
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['127.0.0.1:8300']
+        labels:
+          k8s_cluster: local
+          tidb_cluster: source
+```
+
+Check `curl --fail --silent --show-error "$server/metrics"` and the Prometheus **Targets** page. Every capture exposes
+`ticdc_server_is_owner` and Linux `process_*` metrics. The elected coordinator reports changefeed state, checkpoint,
+source resolved time, and available sorter metrics. Lag is in seconds relative to the coordinator's clock. The
+checkpoint and resolved metrics contain the physical part of the TSO in Unix milliseconds. Paused and failed feeds
+retain a state sample. Progress and sorter panels display data for active feeds with a known measurement.
+
+| Area | Metrics |
+| --- | --- |
+| Changefeed health | `ticdc_owner_status`, `ticdc_changefeed_worker_up`, `ticdc_coordinator_managed_changefeeds`, `ticdc_changefeed_error` |
+| Source and progress | `ticdc_puller_active_subscriptions`, `ticdc_owner_resolved_ts_lag`, `ticdc_owner_checkpoint_ts_lag`, `ticdc_maintainer_checkpoint_ts_lag`, `ticdc_sink_last_synced_ts` |
+| Sorter and collector | `ticdc_sorter_pending_rows`, `ticdc_sorter_pending_bytes`, `ticdc_sorter_queued_bytes`, `ticdc_sorter_disk_bytes`, configured quotas, peak usage and batch sizes, `ticdc_collector_batches_total` |
+| Pipeline throughput and latency | `ticdc_pipeline_rows_total`, `ticdc_pipeline_bytes_total`, `ticdc_pipeline_batch_duration_seconds` |
+| Errors and retry | `ticdc_pipeline_errors_total`, `ticdc_changefeed_retries_total` |
+
+Pipeline metrics have a `stage` label. Compare the puller input rate, sorter retirement rate, and downstream rate
+to locate a growing backlog. Rows and bytes are counted at each stage, so use the stage label when calculating a rate.
+
+| Stage | What is measured |
+| --- | --- |
+| `puller` | Received CDC row entries and charged frame bytes, with processing time from receipt through ingestion |
+| `sorter_read`, `sorter_write`, `sorter_retire` | Logical payload bytes read, backend key and value bytes committed, and rows cleaned up through an acknowledged boundary. A read can revisit rows during delivery planning. |
+| `sql_write` | SQL writer attempts and rows reported by successful transactions |
+| `message_sink` | Rows accepted by the message or object-storage sink through the local streaming path |
+| `dispatcher_write`, `dispatcher_ddl` | Distributed dispatch calls including routing, transfer, and reply. Rows and bytes come from the acknowledged reply where present. |
+| `blackhole` | Rows discarded after decoding and a successfully committed checkpoint |
+| `snapshot`, `redo_append` | Completed snapshot pages and records accepted by the redo writer |
+
+Pipeline counters and histogram series exist for stages the worker has exercised. Counters can reset when a worker
+or coordinator changes. The error series uses the current error code and state as labels. The dashboard calculates
+batch P95 from the Prometheus histogram buckets and shows sorter usage against the configured disk quota.
+
+In Grafana, import [ticdc-rs.json](../monitoring/grafana/ticdc-rs.json), then choose the **Prometheus** data source and
+**CDC cluster**. The cluster selector uses the server's `--cluster-id`. Match the Prometheus data source's scrape
+interval to the job's interval so the CPU and pipeline panels can calculate rates.
+
+The dashboard UID is `ticdc-rs`. TiUP and other file-provisioned Grafana deployments can provision the JSON as
+its own dashboard file. The Prometheus and **CDC cluster** variables discover Rust captures by build information,
+so local TiUP's `job="cdc"` works without adding Kubernetes or TiDB cluster labels.
+
+**Summary** and **Lag Summary** show capture and changefeed status, checkpoint and resolved lag, sink row rate,
+Event Store input, and selected tables. Expand **Log Puller & KV Client**, **Event Store**, **Event Service &
+Collector**, **Scheduler & Dispatcher**, **Sink**, **Redo**, or **TiKV CDC** for component metrics. **Dataflow** and
+**Sorter** show Rust pipeline stages and local storage limits. **Server & Runtime** includes Prometheus scrape
+status and capture build information. **Upstream TiDB & PD** shows transaction write throughput and the cluster GC
+safepoint by instance.
+
+**Capture** filters series emitted locally by the capture, such as Event Store, dispatcher, and sink metrics.
+Changefeed status and checkpoint lag come from the coordinator and are filtered by **CDC cluster**, **Keyspace**,
+and **Changefeed**. **TiKV instance** filters the TiKV metrics independently.
+
+| Dashboard area | Rust observations |
+| --- | --- |
+| Capture and coordinator | Build information, ownership history, etcd check latency, changefeed scheduling counts, log bytes, and Linux process resources |
+| Changefeed and maintainer | Downstream type, error code and time, checkpoint and resolved TSO and lag, and physical data table count |
+| Dispatcher | Active table dispatchers, their oldest checkpoint and received resolved TSO on each capture, and collector receive counts and lag |
+| Puller and Event Store | Received KV and resolved events, region subscriptions and errors, puller memory quota, resolved lag, write/read/scan latency, scanned and written bytes, compressed rows, and local disk usage |
+| Event Service and collector | Received and sent resolved TSO and lag, send and scan counts and latency, collector batches, and collector queue usage |
+| Sink and redo | SQL and supported broker DML row/byte distributions, SQL flush latency, sink errors, applied DDL latency, and redo row counts |
+
+Blackhole row throughput comes from acknowledged rows. Downstream batch bytes, SQL flush duration, dispatcher
+progress, redo, and other operation-specific panels require those paths to produce samples. Histogram percentiles
+require observations in the query window. Sink bytes are logical event bytes. The changefeed API provides the
+error text associated with current error codes.
+
+| Area | Additional series |
+| --- | --- |
+| Changefeed GC | `ticdc_changefeed_gc_barrier_ts` reports the oldest verified lease on each capture until it expires or is released. `ticdc_changefeed_gc_renewal_failures_total` distinguishes returned errors from interrupted renewals. |
+| Kafka and Pulsar | `ticdc_sink_broker_pending_messages` tracks outstanding submissions and `ticdc_sink_broker_ack_duration_seconds` measures successful acknowledgements. `ticdc_sink_broker_retries_total` counts wire producer retries, librdkafka request retries, and Pulsar SDK resends. `ticdc_sink_broker_retransmitted_messages_total` separately reports a lower bound from librdkafka's partition statistics. Kafka configured with `acks=0` emits no acknowledgement sample. |
+| Scheduler and schema | `ticdc_scheduler_pending_table_operations` counts retained table-span operations by action. `ticdc_scheduler_slowest_table_ts` reports one oldest active table per frontier on each capture. `ticdc_schema_store_query_duration_seconds` records lookups by metadata source. Its histogram count gives query volume. |
+| Redo | `ticdc_redo_committed_bytes_total` counts encoded segment bytes after archive publication commits. `ticdc_redo_io_duration_seconds` times buffer flush, publication, and segment fsync separately. |
+
 ## Managed changefeeds
 
 The Rust extension supports an initial snapshot with `--table DB.TABLE --snapshot 1` or repeated `--filter RULE`

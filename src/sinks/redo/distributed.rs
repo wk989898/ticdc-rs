@@ -803,7 +803,7 @@ async fn persist(
             }
             Err(error) => return Err(error),
         };
-        file.sync_all()?;
+        crate::ticdc_metrics::operations::redo_sync(&file, "segment_fsync")?;
         fs::File::open(directory)?.sync_all()?;
         Ok((bytes.len() as u64, format!("{:x}", Sha256::digest(&bytes))))
     })

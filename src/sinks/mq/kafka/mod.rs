@@ -34,7 +34,7 @@ use anyhow::{ensure, Context, Result};
 use futures_util::{stream::FuturesUnordered, TryStreamExt};
 use rdkafka::{
     admin::{AdminClient, AdminOptions, NewTopic, TopicReplication},
-    client::DefaultClientContext,
+    client::{ClientContext, DefaultClientContext},
     config::ClientConfig,
     error::{KafkaError, RDKafkaErrorCode},
     producer::{FutureProducer, FutureRecord, Producer},
@@ -591,10 +591,78 @@ fn topic_name(topic: &str) -> Result<()> {
 }
 enum Clients {
     Auto {
-        producer: FutureProducer,
+        producer: FutureProducer<ProducerMetrics>,
         admin: AdminClient<DefaultClientContext>,
     },
     Wire(Box<crate::kafka_wire::Client>),
+}
+
+#[derive(Default)]
+struct ProducerMetrics(Mutex<ProducerStatistics>);
+
+#[derive(Default)]
+struct ProducerStatistics {
+    requests: std::collections::HashMap<String, u64>,
+    messages: std::collections::HashMap<(String, i32), MessageTransmissions>,
+}
+
+#[derive(Default)]
+struct MessageTransmissions {
+    enqueued: u64,
+    transmitted: u64,
+    reported_excess: u64,
+}
+
+impl MessageTransmissions {
+    fn observe(&mut self, enqueued: u64, transmitted: u64) -> u64 {
+        if enqueued < self.enqueued || transmitted < self.transmitted {
+            self.reported_excess = 0;
+        }
+        self.enqueued = enqueued;
+        self.transmitted = transmitted;
+        // Queued first sends can mask repeats. Report only increases in the
+        // observed lower bound, even when new enqueues temporarily reduce it.
+        let excess = transmitted.saturating_sub(enqueued);
+        let delta = excess.saturating_sub(self.reported_excess);
+        self.reported_excess = self.reported_excess.max(excess);
+        delta
+    }
+}
+
+impl ClientContext for ProducerMetrics {
+    fn stats(&self, statistics: rdkafka::Statistics) {
+        let mut previous = self.0.lock().unwrap();
+        let mut retries = 0_u64;
+        for (name, broker) in statistics.brokers {
+            let last = previous
+                .requests
+                .insert(name, broker.txretries)
+                .unwrap_or_default();
+            retries = retries.saturating_add(
+                broker
+                    .txretries
+                    .checked_sub(last)
+                    .unwrap_or(broker.txretries),
+            );
+        }
+        let mut retransmitted = 0_u64;
+        for (topic, stats) in statistics.topics {
+            for (partition, counters) in stats.partitions {
+                let tracker = previous
+                    .messages
+                    .entry((topic.clone(), partition))
+                    .or_default();
+                retransmitted =
+                    retransmitted.saturating_add(tracker.observe(counters.msgs, counters.txmsgs));
+            }
+        }
+        crate::ticdc_metrics::operations::broker_retries("kafka", "librdkafka_request", retries);
+        crate::ticdc_metrics::operations::broker_retransmitted(
+            "kafka",
+            "librdkafka",
+            retransmitted,
+        );
+    }
 }
 
 struct ReadyTopic {
@@ -648,6 +716,7 @@ impl Clients {
             .set("enable.idempotence", "true")
             .set("acks", "all")
             .set("allow.auto.create.topics", "false")
+            .set("statistics.interval.ms", "10000")
             .set("delivery.timeout.ms", spec.delivery_timeout_ms.to_string())
             .set(
                 "request.timeout.ms",
@@ -661,7 +730,7 @@ impl Clients {
                 crate::codec_config::transport_max_bytes(spec.max_message_bytes).to_string(),
             );
         Ok(Arc::new(Self::Auto {
-            producer: options.create()?,
+            producer: options.create_with_context(ProducerMetrics::default())?,
             admin: options.create()?,
         }))
     }
@@ -983,6 +1052,7 @@ impl Kafka {
             );
         }
         let clients = self.clients();
+        let pending = crate::ticdc_metrics::operations::BrokerMessage::new("kafka");
         let producer = match clients.as_ref() {
             Clients::Wire(client) => {
                 let metadata = ready
@@ -1002,6 +1072,9 @@ impl Kafka {
                 if let Err(error) = &result {
                     packet.log_delivery_error("Kafka", topic, error);
                     self.reconnect(&clients, error)?;
+                }
+                if result.is_ok() && self.spec.required_acks != Some(0) {
+                    pending.acknowledged();
                 }
                 return result;
             }
@@ -1029,6 +1102,7 @@ impl Kafka {
             self.reconnect(&clients, error)?;
         }
         result?;
+        pending.acknowledged();
         Ok(())
     }
     async fn messages(&self, table: &Table, packets: Vec<Message>) -> Result<()> {

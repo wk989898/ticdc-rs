@@ -390,6 +390,7 @@ impl Engine {
                 }
                 // A DDL and DML may share T. Decode every old-schema row first;
                 // acknowledgement covers the complete boundary, never half of T.
+                let started = std::time::Instant::now();
                 let rows = self
                     .consume(&before, ts, &mut puller.pipeline.store, control)
                     .await?;
@@ -468,6 +469,7 @@ impl Engine {
                 }
                 next.checkpoint = ts;
                 self.cursor.commit(next).await?;
+                control.stats.telemetry.record("blackhole", started.elapsed(), true, rows, 0);
                 // Observe the source DDL only after its fenced checkpoint is durable.
                 if let Some((query, tables)) = handled_ddl {
                     log::info!("handle a ddl job jobFinishTs={ts} tables={tables:?} DDL={query:?}");

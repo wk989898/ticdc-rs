@@ -803,6 +803,20 @@ impl Pulsar {
         .await?;
         for name in &names {
             if !state.producers.contains_key(name) {
+                let mut options = self.spec.native_options.as_ref().map_or_else(
+                    || ProducerOptions {
+                        // Logical topic ownership is held in SQL. Captures share the topic.
+                        access_mode: Some(
+                            ::pulsar::message::proto::ProducerAccessMode::Shared as i32,
+                        ),
+                        ..Default::default()
+                    },
+                    native_options::Options::producer_options,
+                );
+                crate::ticdc_metrics::operations::broker_retries("pulsar", "sdk", 0);
+                options.on_resend = Some(Arc::new(|| {
+                    crate::ticdc_metrics::operations::broker_retries("pulsar", "sdk", 1);
+                }));
                 let producer = self
                     .spec
                     .operation(
@@ -813,18 +827,7 @@ impl Pulsar {
                             // A new sequence-number domain needs a fresh name even
                             // when broker-side deduplication outlives a restart.
                             .with_name(format!("ticdc-rs-{}", uuid::Uuid::new_v4()))
-                            .with_options(self.spec.native_options.as_ref().map_or_else(
-                                || ProducerOptions {
-                                    // TiCDC v8.5.8 leaves ProducerAccessMode at Shared:
-                                    // captures publish different tables to one topic.
-                                    // Logical topic ownership is held in SQL above.
-                                    access_mode: Some(
-                                        ::pulsar::message::proto::ProducerAccessMode::Shared as i32,
-                                    ),
-                                    ..Default::default()
-                                },
-                                native_options::Options::producer_options,
-                            ))
+                            .with_options(options)
                             .build(),
                     )
                     .await?;
@@ -871,10 +874,13 @@ impl Pulsar {
         key: &str,
         message: &Message,
     ) -> Result<()> {
+        let pending = crate::ticdc_metrics::operations::BrokerMessage::new("pulsar");
         let receipt = self.enqueue(state, topic, key, message).await?;
         let result = self.spec.confirm(receipt).await;
         if let Err(error) = &result {
             message.log_delivery_error("Pulsar", topic, error);
+        } else {
+            pending.acknowledged();
         }
         result
     }
@@ -888,8 +894,18 @@ impl Pulsar {
     ) -> Result<()> {
         dml_send(&self.feed, async {
             queue.reserve(message.value.len()).await?;
+            let pending = crate::ticdc_metrics::operations::BrokerMessage::new("pulsar");
             let receipt = self.enqueue(state, topic, key, &message).await?;
-            queue.push(message, topic, self.spec.confirm(receipt));
+            let confirmation = self.spec.confirm(receipt);
+            queue.push(
+                message,
+                topic,
+                Box::pin(async move {
+                    confirmation.await?;
+                    pending.acknowledged();
+                    Ok(())
+                }),
+            );
             Ok(())
         })
         .await

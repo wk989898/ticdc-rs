@@ -77,6 +77,7 @@ pub struct Pd {
     pub(crate) connections: endpoints::Connections,
     url: String,
     gc_scope: Option<crate::gc_scope::Scope>,
+    gc_metric_owner: Option<(String, String)>,
     runtime_gc: bool,
     gc_ttl: i64,
     gc_cleaned: BTreeMap<String, (crate::gc_scope::Fence, tokio::time::Instant)>,
@@ -173,6 +174,7 @@ impl Pd {
             tls,
             url: url.to_owned(),
             gc_scope: None,
+            gc_metric_owner: None,
             runtime_gc: false,
             gc_ttl: gc_compat::TTL,
             gc_cleaned: BTreeMap::new(),
@@ -391,24 +393,64 @@ impl Pd {
     }
 
     pub async fn protect(&mut self, feed: &str, checkpoint: u64) -> Result<()> {
+        let owner = self
+            .gc_metric_owner
+            .as_ref()
+            .filter(|(service, _)| service == feed)
+            .map(|(_, owner)| owner.clone());
+        self.protect_for_changefeed(feed, checkpoint, owner.as_deref().unwrap_or(feed))
+            .await
+    }
+
+    pub(crate) fn attribute_gc_metrics(&mut self, service: String, owner: String) {
+        self.gc_metric_owner = Some((service, owner));
+    }
+
+    pub(crate) async fn protect_for_changefeed(
+        &mut self,
+        feed: &str,
+        checkpoint: u64,
+        owner: &str,
+    ) -> Result<()> {
+        let service = self.gc_service(feed);
+        let ttl = self.gc_ttl.min(3600);
+        let renewal = crate::ticdc_metrics::gc::Renewal::new(
+            owner,
+            self.keyspace_identity().as_ref(),
+            &service,
+            ttl,
+        );
+        let result = self.protect_service(feed, checkpoint, &service, ttl).await;
+        if let Some(renewal) = renewal {
+            renewal.finish(result.is_ok().then(|| checkpoint.saturating_sub(1)));
+        }
+        result
+    }
+
+    fn gc_service(&self, feed: &str) -> String {
+        let scoped_feed = self.gc_feed(feed);
+        self.gc_scope.as_ref().map_or_else(
+            || format!("ticdc-rs:{scoped_feed}"),
+            |scope| scope.fence.service(&scoped_feed),
+        )
+    }
+
+    async fn protect_service(
+        &mut self,
+        feed: &str,
+        checkpoint: u64,
+        service: &str,
+        ttl: i64,
+    ) -> Result<()> {
         if let Some(scope) = &self.gc_scope {
             scope.authority.check().await?;
         }
-        let scoped_feed = self.gc_feed(feed);
-        let service = self.gc_scope.as_ref().map_or_else(
-            || format!("ticdc-rs:{scoped_feed}"),
-            |scope| scope.fence.service(&scoped_feed),
-        );
         // Register first, then validate the actual transaction read floor.
         // A modern SetGCBarrier rejects an already lost point. Re-read its
         // floor to preserve admission/runtime error types without disguising
         // transport errors as data loss.
         let mut min_safe_point = match self
-            .service_point(
-                &service,
-                self.gc_ttl.min(3600),
-                checkpoint.saturating_sub(1),
-            )
+            .service_point(service, ttl, checkpoint.saturating_sub(1))
             .await
         {
             Ok(point) => point,
@@ -428,10 +470,8 @@ impl Pd {
         // The native GC-manager injection replaces the observed service result,
         // after the real RPC. Creation/resume admission uses a separate lease.
         if self.runtime_gc {
-            if let Some(value) = crate::failpoints::value(
-                "ticdc-rs/gc/InjectActualGCSafePoint",
-            )
-            .await
+            if let Some(value) =
+                crate::failpoints::value("ticdc-rs/gc/InjectActualGCSafePoint").await
             {
                 min_safe_point = value
                     .as_u64()
@@ -484,8 +524,7 @@ impl Pd {
         if self.gc_scope.is_some() {
             return self.retire(feed, true, true).await;
         }
-        self.delete_service(&format!("ticdc-rs:{}", self.gc_feed(feed)))
-            .await
+        self.delete_service(&self.gc_service(feed)).await
     }
 
     pub(crate) async fn release_prefix(&mut self, prefix: &str) -> Result<()> {
@@ -544,6 +583,7 @@ impl Pd {
 
     pub(crate) async fn delete_service(&mut self, service: &str) -> Result<()> {
         self.service_point(service, 0, 0).await?;
+        crate::ticdc_metrics::gc::release(service);
         Ok(())
     }
 
@@ -884,6 +924,7 @@ where
             let message = tokio::time::timeout(Duration::from_secs(30), stream.message())
                 .await??
                 .context("TiKV CDC stream closed")?;
+            crate::ticdc_metrics::pull_frame(&message);
             let bytes = message.encoded_len() as u64
                 + message
                     .events
@@ -1245,6 +1286,7 @@ pub struct Puller {
     last_request_id: u64,
     last_store_generation: u64,
     members: Option<remote::Membership>,
+    metrics_subscription: Option<crate::ticdc_metrics::Subscription>,
 }
 impl Puller {
     pub(crate) async fn sink_delivery(
@@ -1497,6 +1539,7 @@ impl Puller {
         for table in tables {
             self.add_table(table, checkpoint, control);
         }
+        control.stats.source_tables.store(self.data_prefixes.len() as u64, Ordering::Relaxed);
     }
     fn add_table(&mut self, table: &Table, checkpoint: u64, control: &crate::worker::Control) {
         let ddl = table.db == "mysql" && table.name == "tidb_ddl_job";
@@ -1657,6 +1700,8 @@ impl Puller {
             );
         }
         puller.pump_requests();
+        puller.metrics_subscription = Some(crate::ticdc_metrics::Subscription::new(puller.subscriptions.len(), puller.flow.bytes));
+        puller.pipeline.store.track_event_store();
         Ok(puller)
     }
     #[allow(clippy::too_many_arguments)]
@@ -1755,6 +1800,7 @@ impl Puller {
             last_request_id: 0,
             last_store_generation: 0,
             members: None,
+            metrics_subscription: None,
         };
         puller.cached_through = cached_through;
         puller.retired_span_through = retired.max(puller.pipeline.checkpoint);
@@ -2184,6 +2230,8 @@ impl Puller {
         // Synthetic source ranges have already passed the remote collector.
         // A direct single-capture subscription can still have membership state.
         let collect = self.source_ranges.is_empty() && control.source_collector;
+        let observe = self.metrics_subscription.is_some();
+        let mut resolved_events = 0;
         self.pipeline.store.begin().await?;
         for event in message.events {
             if !self.current_request(event.region_id, event.request_id) {
@@ -2224,7 +2272,10 @@ impl Puller {
                         }
                     }
                 }
-                Some(Event::ResolvedTs(ts)) => self.pipeline.resolve(&[event.region_id], ts),
+                Some(Event::ResolvedTs(ts)) => {
+                    resolved_events += 1;
+                    self.pipeline.resolve(&[event.region_id], ts);
+                }
                 Some(Event::Error(error)) => {
                     if (error.congested.is_some()
                         || error.server_is_busy.is_some()
@@ -2244,6 +2295,7 @@ impl Puller {
             }
         }
         if let Some(resolved) = message.resolved_ts {
+            resolved_events += 1;
             let regions = resolved
                 .regions
                 .into_iter()
@@ -2252,6 +2304,10 @@ impl Puller {
             self.pipeline.resolve(&regions, resolved.ts);
         }
         self.pipeline.store.finish().await?;
+        if observe {
+            let input_event = &crate::ticdc_metrics::CAPTURE.store_input;
+            input_event.with_label_values(&["resolved"]).inc_by(resolved_events);
+        }
         Ok(())
     }
 
@@ -2280,6 +2336,17 @@ impl Puller {
                     self.refresh_due().await?;
                     if let Some(members) = &mut self.members { members.check().await?; }
                     self.retry_due().await?;
+                    if let Some(subscription) = &mut self.metrics_subscription {
+                        subscription.update(self.subscriptions.len());
+                        subscription.queued(self.flow.stats.queued_bytes.load(Ordering::Relaxed));
+                        if self.pipeline.initialized() {
+                            subscription.resolved(self.pipeline.frontier());
+                        }
+                    }
+                    control.stats.source_subscriptions.store(
+                        (self.subscriptions.len() + self.source_ranges.iter().count()) as u64,
+                        Ordering::Relaxed,
+                    );
                     // Remote readers own the physical subscriptions and their
                     // lock cleanup. Synthetic range IDs are not TiKV regions.
                     if self.source_ranges.is_empty() {
@@ -2316,9 +2383,25 @@ impl Puller {
                             },
                         },
                     };
-                    self.collect_message(received.message,control,|| async {
+                    let rows = received.message.events.iter().map(|event| match &event.event {
+                        Some(Event::Entries(entries)) => entries.entries.len() as u64,
+                        _ => 0,
+                    }).sum();
+                    let bytes = received._charge.bytes + received._batch_charges.iter()
+                        .map(|charge| charge.bytes).sum::<u64>();
+                    let events = received.message.events.len();
+                    if self.collector.is_some() {
+                        crate::ticdc_metrics::pipeline::received_events(&received.message, control.collector_sql);
+                    }
+                    let started = std::time::Instant::now();
+                    let result = self.collect_message(received.message,control,|| async {
                         !crate::failpoints::active("ticdc-rs/collector/InjectDropEvent").await
-                    }).await?;
+                    }).await;
+                    control.stats.telemetry.record("puller", started.elapsed(), result.is_ok(), rows, bytes);
+                    if result.is_ok() && self.collector.is_some() {
+                        crate::ticdc_metrics::pipeline::collector_batch(&self.pipeline.feed, events, bytes, started.elapsed());
+                    }
+                    result?;
                     if let Some(delivery) = received.delivery {
                         let resolved = self.pipeline.region_resolved(delivery.path())?;
                         delivery.complete(resolved);

@@ -278,6 +278,7 @@ pub(crate) async fn tables(pd: Pd, request: Request, filter: filter::Filter) -> 
 }
 
 pub(crate) async fn at(pd: Pd, ts: u64, filter: filter::Filter) -> Result<Catalog> {
+    let _timer = crate::ticdc_metrics::operations::schema_query("historical_catalog");
     let mut snapshot = Snapshot::open(pd, ts).await?;
     let mut result = Tables::default();
     let mut selected = Vec::new();

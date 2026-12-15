@@ -48,6 +48,33 @@ pub(crate) async fn stream(
     control: &mut Control,
     pd: &mut Pd,
 ) -> Result<u64> {
+    let started = std::time::Instant::now();
+    control.sink_batch_bytes = 0;
+    let result = deliver(tables, jobs, pipeline, after, end, control, pd).await;
+    if !result.as_ref().is_err_and(|error| error.is::<Stopped>()) {
+        if control.broker_sink {
+            crate::ticdc_metrics::sink::record_broker(control, &pipeline.feed, &result);
+        }
+        control.stats.telemetry.record(
+            "message_sink",
+            started.elapsed(),
+            result.is_ok(),
+            result.as_ref().copied().unwrap_or(0),
+            0,
+        );
+    }
+    result
+}
+
+async fn deliver(
+    tables: &[&Table],
+    jobs: &Table,
+    pipeline: &mut Pipeline,
+    after: u64,
+    end: u64,
+    control: &mut Control,
+    pd: &mut Pd,
+) -> Result<u64> {
     let mq = control.mq.clone().context("missing MQ sink")?;
     if mq.supports_rows_window() {
         let limit = control.sorter.batch_bytes();
@@ -179,6 +206,7 @@ where
                     }
                     if let Some(part) = plan.emitted(row, phase) {
                         let size = part.encoded_len();
+                        control.sink_batch_bytes = control.sink_batch_bytes.saturating_add(size as u64);
                         if !pending.is_empty()
                             && (table != index
                                 || pending.len() == 256

@@ -23,6 +23,7 @@ impl Pd {
             runtime_gc: false,
             gc_ttl: gc_compat::TTL,
             gc_cleaned: BTreeMap::new(),
+            gc_metric_owner: None,
         }
     }
 }

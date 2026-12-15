@@ -388,6 +388,7 @@ pub(crate) async fn stream_selected(
         for ((id, (_, row)), plan) in ids.into_iter().zip(routed).zip(plans) {
             if !plan.is_empty() {
                 control.synced_ts = control.synced_ts.max(row.commit_ts);
+                control.sink_batch_bytes = control.sink_batch_bytes.saturating_add(crate::sql_writer::raw_kv_size(row));
             }
             *counts.entry(id).or_default() += plan.count();
         }

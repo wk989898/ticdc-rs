@@ -9,6 +9,7 @@ fn fixture() -> (
     let (publish, routes) = watch::channel(Some(ElectedRoutes {
         router: Router::new(),
         epoch: 7,
+        manager: None,
     }));
     let (resign, pending) = mpsc::channel(1);
     let (alive, failed) = watch::channel(false);
@@ -69,6 +70,7 @@ async fn queued_resignation_rejects_route_withdrawal_and_new_epoch() {
         publish.send_replace(replacement.map(|epoch| ElectedRoutes {
             router: Router::new(),
             epoch,
+            manager: None,
         }));
         assert_eq!(result(task).await.status(), StatusCode::SERVICE_UNAVAILABLE);
     }

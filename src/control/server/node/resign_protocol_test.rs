@@ -9,6 +9,7 @@ fn fixture() -> (
     let (publish, routes) = watch::channel(Some(ElectedRoutes {
         router: Router::new(),
         epoch: 7,
+        manager: None,
     }));
     let (resign, pending) = mpsc::channel(1);
     let (alive, failed) = watch::channel(false);
@@ -133,6 +134,7 @@ async fn unchanged_route_notifications_do_not_retire_current_requests() {
     publish.send_replace(Some(ElectedRoutes {
         router: Router::new(),
         epoch: 7,
+        manager: None,
     }));
     assert!(tokio::time::timeout(Duration::from_millis(20), &mut task)
         .await

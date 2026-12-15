@@ -99,6 +99,8 @@ impl Log for Logger {
         if let Err(error) = result {
             // A failed log destination must not recursively call this logger.
             let _ = writeln!(io::stderr(), "log write failed: {error}; {line}");
+        } else {
+            crate::ticdc_metrics::pipeline::log_written(line.len());
         }
     }
 
@@ -117,6 +119,9 @@ pub(crate) fn init(path: Option<&Path>, level: LevelFilter) -> Result<()> {
     let control = logger.level.clone();
     log::set_boxed_logger(Box::new(logger)).context("initialize process logger")?;
     *current = Some(control);
+    if let Some(path) = path {
+        crate::ticdc_metrics::pipeline::log_file(path);
+    }
     log::set_max_level(level);
     Ok(())
 }

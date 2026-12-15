@@ -144,6 +144,9 @@ impl Journal {
     pub(super) fn all(&self) -> Vec<Request> {
         self.0.values().cloned().collect()
     }
+    pub(super) fn iter(&self) -> impl Iterator<Item = &Request> {
+        self.0.values()
+    }
     pub(super) fn snapshot(&self, feed: &str) -> Vec<Request> {
         self.0
             .values()
@@ -161,6 +164,7 @@ pub(super) struct Factory {
     pub(super) authority: Authority,
     pub(super) routing_revision: u64,
     pub(super) pending: Option<crate::ddl_ts::merge::Block>,
+    pub(super) keyspace: Option<crate::source::KeyspaceIdentity>,
 }
 
 pub(super) struct Creation {
@@ -498,6 +502,7 @@ impl Service {
                         .context("span has no routing revision")?
                         .2,
                     pending: member.work.recovery.range_blocks.get(&route.id()).copied(),
+                    keyspace: member.config.keyspace.clone(),
                 },
             ));
         }

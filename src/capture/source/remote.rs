@@ -1591,6 +1591,7 @@ struct Publisher {
     local: String,
     receiver: String,
     sequence: Option<u64>,
+    metrics: crate::ticdc_metrics::pipeline::PublishedFrontier,
 }
 impl Publisher {
     fn new(
@@ -1603,6 +1604,7 @@ impl Publisher {
             local,
             sequence: receiver.as_ref().map(|_| 1),
             receiver: receiver.unwrap_or_default(),
+            metrics: Default::default(),
         }
     }
     async fn send(&self, envelope: Envelope, topic: &str) -> Result<()> {
@@ -1631,7 +1633,9 @@ impl Publisher {
         Ok(())
     }
     async fn frame(&mut self, event: Event) -> Result<()> {
-        let resolved = matches!(&event, Event::ResolvedTs(_));
+        let started = std::time::Instant::now();
+        let resolved_ts = match &event { Event::ResolvedTs(tso) => Some(*tso), _ => None };
+        let resolved = resolved_ts.is_some();
         if !resolved {
             if let Some(sequence) = &mut self.sequence {
                 *sequence = sequence
@@ -1660,7 +1664,12 @@ impl Publisher {
                 "source/data"
             },
         )
-        .await
+        .await?;
+        if let Some(tso) = resolved_ts {
+            self.metrics.sent(tso);
+        }
+        crate::ticdc_metrics::pipeline::sent_source_frame(resolved, started.elapsed());
+        Ok(())
     }
 }
 #[cfg(test)]
@@ -1678,6 +1687,26 @@ fn encode(envelope: Envelope) -> Result<Bytes> {
     Ok(Bytes::from(bytes))
 }
 async fn publish_interval(
+    pipeline: &mut Pipeline,
+    resolved: u64,
+    sender: &mut Publisher,
+    budget: usize,
+    mut on_rows: impl FnMut(usize),
+) -> Result<()> {
+    let started = std::time::Instant::now();
+    sender.metrics.received(resolved);
+    let mut scanned = 0;
+    let result = send_interval(pipeline, resolved, sender, budget, |rows| {
+        scanned += rows;
+        on_rows(rows);
+    }).await;
+    if result.is_ok() {
+        crate::ticdc_metrics::pipeline::event_scan(scanned, started.elapsed());
+    }
+    result
+}
+
+async fn send_interval(
     pipeline: &mut Pipeline,
     resolved: u64,
     sender: &mut Publisher,

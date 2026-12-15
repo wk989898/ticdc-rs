@@ -434,6 +434,7 @@ pub async fn run(
             return Ok(());
         }
         pd.protect(feed, ts).await?;
+        let started = std::time::Instant::now();
         let key_cursor = if partitioned {
             cursor
                 .as_ref()
@@ -638,6 +639,7 @@ pub async fn run(
         sqlx::query("UPDATE tidb_cdc.snapshots SET last_key=?,done=?,rows_copied=rows_copied+? WHERE feed=?")
             .bind(&next).bind(done).bind(rows.len() as u64).bind(feed).execute(&mut *tx).await?;
         tx.commit().await?;
+        control.stats.telemetry.record("snapshot", started.elapsed(), true, rows.len() as u64, bytes as u64);
         cursor = next;
         if partitioned && partition_done && !done {
             part += 1;

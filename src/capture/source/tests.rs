@@ -2567,6 +2567,7 @@
             runtime_gc: false,
             gc_ttl: gc_compat::TTL,
             gc_cleaned: BTreeMap::new(),
+            gc_metric_owner: None,
         };
         let puller = Puller {
             collector: None,
@@ -2624,6 +2625,7 @@
             },
             last_store_generation: 0,
             members: None,
+            metrics_subscription: None,
         };
         (puller, sender, root)
     }

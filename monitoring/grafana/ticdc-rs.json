@@ -1,0 +1,3202 @@
+{
+  "uid": "ticdc-rs",
+  "title": "TiCDC Rust",
+  "tags": [
+    "ticdc",
+    "rust"
+  ],
+  "schemaVersion": 27,
+  "version": 6,
+  "timezone": "browser",
+  "editable": true,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "prometheus",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "refresh": 1
+      },
+      {
+        "name": "cluster",
+        "label": "CDC cluster",
+        "type": "query",
+        "datasource": "${prometheus}",
+        "definition": "label_values(ticdc_server_build_info{ticdc_arch=\"rust\"}, cdc_cluster)",
+        "query": "label_values(ticdc_server_build_info{ticdc_arch=\"rust\"}, cdc_cluster)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      },
+      {
+        "name": "keyspace",
+        "label": "Keyspace",
+        "type": "query",
+        "datasource": "${prometheus}",
+        "definition": "label_values(ticdc_owner_status{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\"}, keyspace)",
+        "query": "label_values(ticdc_owner_status{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\"}, keyspace)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      },
+      {
+        "name": "changefeed",
+        "label": "Changefeed",
+        "type": "query",
+        "datasource": "${prometheus}",
+        "definition": "label_values(ticdc_owner_status{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\"}, changefeed)",
+        "query": "label_values(ticdc_owner_status{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\"}, changefeed)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      },
+      {
+        "name": "capture",
+        "label": "Capture",
+        "type": "query",
+        "datasource": "${prometheus}",
+        "definition": "label_values(ticdc_server_is_owner{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\"}, instance)",
+        "query": "label_values(ticdc_server_is_owner{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\"}, instance)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      },
+      {
+        "name": "stage",
+        "label": "Pipeline stage",
+        "type": "query",
+        "datasource": "${prometheus}",
+        "definition": "label_values(ticdc_pipeline_batch_duration_seconds_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}, stage)",
+        "query": "label_values(ticdc_pipeline_batch_duration_seconds_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}, stage)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      },
+      {
+        "name": "tikv_instance",
+        "label": "TiKV instance",
+        "type": "query",
+        "datasource": "${prometheus}",
+        "definition": "label_values(tikv_cdc_captured_region_total, instance)",
+        "query": "label_values(tikv_cdc_captured_region_total, instance)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 29,
+      "title": "Summary",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1},
+      "panels": []
+    },
+    {
+      "id": 1,
+      "title": "Reporting captures",
+      "type": "stat",
+      "description": "Captures currently returning metrics to Prometheus.",
+      "datasource": "${prometheus}",
+      "gridPos": {"x": 0, "y": 1, "w": 8, "h": 5},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "count(ticdc_server_is_owner{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}) or vector(0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Coordinators",
+      "type": "stat",
+      "description": "Current coordinators among the selected captures.",
+      "datasource": "${prometheus}",
+      "gridPos": {"x": 8, "y": 1, "w": 8, "h": 5},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "sum(ticdc_server_is_owner{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}) or vector(0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Changefeed state",
+      "type": "stat",
+      "description": "Latest state reported by the coordinator.",
+      "datasource": "${prometheus}",
+      "gridPos": {"x": 16, "y": 1, "w": 8, "h": 5},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "id": 1,
+              "type": 1,
+              "value": "0",
+              "text": "Normal"
+            },
+            {
+              "id": 2,
+              "type": 1,
+              "value": "1",
+              "text": "Pending"
+            },
+            {
+              "id": 3,
+              "type": 1,
+              "value": "2",
+              "text": "Failed"
+            },
+            {
+              "id": 4,
+              "type": 1,
+              "value": "3",
+              "text": "Stopped"
+            },
+            {
+              "id": 5,
+              "type": 1,
+              "value": "4",
+              "text": "Finished"
+            },
+            {
+              "id": 6,
+              "type": 1,
+              "value": "5",
+              "text": "Removing"
+            },
+            {
+              "id": 7,
+              "type": 1,
+              "value": "6",
+              "text": "Warning"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              },
+              {
+                "color": "blue",
+                "value": 3
+              },
+              {
+                "color": "green",
+                "value": 4
+              },
+              {
+                "color": "orange",
+                "value": 5
+              },
+              {
+                "color": "orange",
+                "value": 6
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_owner_status{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Replication lag",
+      "type": "timeseries",
+      "description": "Checkpoint lag measures replication progress. Resolved lag measures source progress.",
+      "datasource": "${prometheus}",
+      "gridPos": {"x": 0, "y": 6, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_owner_checkpoint_ts_lag{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} checkpoint"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "B",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_owner_resolved_ts_lag{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} resolved"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "C",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_maintainer_checkpoint_ts_lag{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} worker checkpoint"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "title": "Sink event rows / s",
+      "type": "timeseries",
+      "datasource": "${prometheus}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "sum by (cdc_cluster, keyspace, changefeed) (rate(ticdc_sink_batch_row_count_sum{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval]))",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} downstream"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "B",
+          "expr": "sum by (cdc_cluster, keyspace, changefeed) (rate(ticdc_pipeline_rows_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=\"blackhole\"}[$__rate_interval]))",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} Blackhole"
+        }
+      ],
+      "description": "Counts rows in successful downstream batches or rows acknowledged by the Blackhole sink.",
+      "gridPos": {"x": 12, "y": 6, "w": 12, "h": 8}
+    },
+    {
+      "id": 41,
+      "title": "Event Store input bytes / s",
+      "type": "timeseries",
+      "datasource": "${prometheus}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "rate(ticdc_event_store_write_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+          "legendFormat": "{{cdc_cluster}} / {{instance}}"
+        }
+      ],
+      "description": "Bytes committed to the local Event Store, including keys and indexes.",
+      "gridPos": {"x": 0, "y": 14, "w": 12, "h": 8}
+    },
+    {
+      "id": 42,
+      "title": "Selected physical tables",
+      "type": "timeseries",
+      "datasource": "${prometheus}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "ticdc_scheduler_table_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+        }
+      ],
+      "description": "Physical tables selected for replication by the maintainer.",
+      "gridPos": {"x": 12, "y": 14, "w": 12, "h": 8}
+    },
+    {
+      "id": 30,
+      "title": "Lag Summary",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {"x": 0, "y": 22, "w": 24, "h": 1},
+      "panels": []
+    },
+    {
+      "id": 5,
+      "title": "Checkpoint and resolved time",
+      "type": "timeseries",
+      "description": "Coordinator checkpoint, source resolved time, worker checkpoint, and last acknowledged data. The configured target appears for bounded changefeeds.",
+      "datasource": "${prometheus}",
+      "gridPos": {"x": 0, "y": 23, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_owner_checkpoint_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} checkpoint"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "B",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_owner_resolved_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} resolved"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "C",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sink_last_synced_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} last acknowledged data"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "D",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_maintainer_checkpoint_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} worker checkpoint"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "E",
+          "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_owner_target_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} configured target"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "title": "Puller and Event Service resolved lag",
+      "type": "timeseries",
+      "datasource": "${prometheus}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "ticdc_event_store_resolved_ts_lag{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+          "legendFormat": "{{cdc_cluster}} / {{instance}} Event Store"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "B",
+          "expr": "ticdc_event_service_resolved_ts_lag{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+          "legendFormat": "{{cdc_cluster}} / {{instance}} Event Service {{type}}"
+        }
+      ],
+      "description": "Age of the oldest resolved frontier observed by each component on the capture.",
+      "gridPos": {"x": 12, "y": 23, "w": 12, "h": 8}
+    },
+    {
+      "id": 44,
+      "title": "Collector receive lag P95",
+      "type": "timeseries",
+      "datasource": "${prometheus}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, type, le) (rate(ticdc_dispatcher_received_event_lag_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+          "legendFormat": "{{cdc_cluster}} / {{instance}}"
+        }
+      ],
+      "description": "Age of the oldest row or resolved frontier in each received event.",
+      "gridPos": {"x": 0, "y": 31, "w": 12, "h": 8}
+    },
+    {
+      "id": 45,
+      "title": "Dispatcher checkpoint and resolved lag",
+      "type": "timeseries",
+      "datasource": "${prometheus}",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": "${prometheus}",
+          "refId": "A",
+          "expr": "ticdc_dispatchermanager_checkpoint_ts_lag{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{instance}} checkpoint"
+        },
+        {
+          "datasource": "${prometheus}",
+          "refId": "B",
+          "expr": "ticdc_dispatchermanager_resolved_ts_lag{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}",
+          "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{instance}} resolved"
+        }
+      ],
+      "description": "Reported by captures that host active table dispatchers.",
+      "gridPos": {"x": 12, "y": 31, "w": 12, "h": 8}
+    },
+    {
+      "id": 28,
+      "title": "Changefeed & Maintainer",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 39, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 22,
+          "title": "Changefeeds by state",
+          "type": "timeseries",
+          "description": "Changefeeds by state across the selected CDC clusters.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 40, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, state) (ticdc_coordinator_managed_changefeeds{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{state}}"
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "title": "Changefeed worker availability",
+          "type": "timeseries",
+          "description": "One when a running worker has been acknowledged by the coordinator.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 40, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_changefeed_worker_up{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "title": "Worker retries and pipeline errors / s",
+          "type": "timeseries",
+          "description": "Retries and errors are emitted when the worker records them.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 48, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed) (rate(ticdc_changefeed_retries_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} worker retries"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed, stage) (rate(ticdc_pipeline_errors_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=~\"${stage}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{stage}} errors"
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "title": "Current changefeed error codes",
+          "type": "timeseries",
+          "description": "Currently active warning and failure codes. Series disappear when the changefeed recovers.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 48, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed, state, code) (ticdc_changefeed_error{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{state}} {{code}}"
+            }
+          ]
+        },
+        {
+          "id": 46,
+          "title": "Collector memory usage and quota",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_dynamic_stream_memory_usage{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",module=\"event-collector\"}",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 56, "w": 12, "h": 8}
+        },
+        {
+          "id": 47,
+          "title": "Changefeeds by downstream type",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, downstream_type) (ticdc_owner_changefeed_downstream_info{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{downstream_type}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 56, "w": 12, "h": 8}
+        },
+        {
+          "id": 104,
+          "title": "Changefeed GC protection point",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Oldest verified and unexpired changefeed lease observed across captures. PD cluster GC is shown separately.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "dateTimeAsIso"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "min by (cdc_cluster, keyspace, changefeed) (ticdc_changefeed_gc_barrier_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 64, "w": 12, "h": 8}
+        },
+        {
+          "id": 105,
+          "title": "Changefeed GC renewal failures / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Errors and renewals cancelled before they could be verified are reported separately.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed, outcome) (rate(ticdc_changefeed_gc_renewal_failures_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{outcome}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 64, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "Dataflow",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 40, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 10,
+          "title": "Rows processed per second",
+          "type": "timeseries",
+          "description": "Rates are per stage. A source entry may be counted by multiple stages.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 41, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "rows/sec"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed, stage) (rate(ticdc_pipeline_rows_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=~\"${stage}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{stage}}"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "title": "Bytes processed per second",
+          "type": "timeseries",
+          "description": "Puller charges, sorter reads and commits, snapshot pages and dispatcher-reported transfer bytes.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 41, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed, stage) (rate(ticdc_pipeline_bytes_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=~\"${stage}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{stage}}"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "title": "Pipeline operation duration P95",
+          "type": "timeseries",
+          "description": "95th percentile duration for observed batch operations.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 49, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, keyspace, changefeed, stage, le) (rate(ticdc_pipeline_batch_duration_seconds_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=~\"${stage}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{stage}}"
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "title": "Pipeline operations per second",
+          "type": "timeseries",
+          "description": "Batch counts and transaction attempts per stage.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 49, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed, stage) (rate(ticdc_pipeline_batch_duration_seconds_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=~\"${stage}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} {{stage}}"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed) (rate(ticdc_collector_batches_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} collector batches"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "Server & Runtime",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 41, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 6,
+          "title": "Capture CPU",
+          "type": "timeseries",
+          "description": "CPU time per second in CPU cores.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 42, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "cores"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(process_cpu_seconds_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Capture memory",
+          "type": "timeseries",
+          "description": "Resident memory by capture.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 42, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "process_resident_memory_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "title": "Open file descriptors",
+          "type": "timeseries",
+          "description": "Percentage of the process file descriptor soft limit.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 50, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "100 * process_open_fds{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"} / process_max_fds{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ]
+        },
+        {
+          "id": 21,
+          "title": "Capture threads",
+          "type": "timeseries",
+          "description": "Linux operating system threads per capture.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 50, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "process_threads{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ]
+        },
+        {
+          "id": 48,
+          "title": "Capture uptime",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "time() - process_start_time_seconds{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 58, "w": 12, "h": 8}
+        },
+        {
+          "id": 49,
+          "title": "Coordinator ownership history",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_server_is_owner{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 58, "w": 12, "h": 8}
+        },
+        {
+          "id": 50,
+          "title": "etcd health check duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_server_etcd_health_check_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 66, "w": 12, "h": 8}
+        },
+        {
+          "id": 51,
+          "title": "Log write bytes / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_logger_write_bytes_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 66, "w": 12, "h": 8}
+        },
+        {
+          "id": 52,
+          "title": "Active log file size",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_logger_total_size_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 74, "w": 12, "h": 8}
+        },
+        {
+          "id": 91,
+          "title": "Capture scrape status",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Prometheus scrape result for Rust captures observed in the past 24 hours. 1 means the scrape succeeded and 0 means it failed.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "up and on (job, instance) max_over_time(ticdc_server_build_info{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",ticdc_arch=\"rust\"}[24h])",
+              "legendFormat": "{{job}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 74, "w": 12, "h": 8}
+        },
+        {
+          "id": 92,
+          "title": "Capture build",
+          "type": "stat",
+          "datasource": "${prometheus}",
+          "description": "Version, kernel, and Git commit reported directly by the capture.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "options": {
+            "textMode": "name",
+            "graphMode": "none",
+            "colorMode": "none"
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_server_build_info{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",ticdc_arch=\"rust\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{release_version}} / {{kernel_type}} / {{git_hash}}",
+              "instant": true
+            }
+          ],
+          "gridPos": {"x": 0, "y": 82, "w": 12, "h": 8}
+        },
+        {
+          "id": 93,
+          "title": "Capture virtual memory",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Total virtual address space used by the capture.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "process_virtual_memory_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 82, "w": 12, "h": 8}
+        },
+        {
+          "id": 94,
+          "title": "Time serving as coordinator per 5 min",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Seconds spent holding the coordinator role during the preceding five minutes.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "increase(ticdc_owner_ownership_counter{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[5m])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 90, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "title": "Log Puller & KV Client",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 42, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 15,
+          "title": "Active source subscriptions",
+          "type": "timeseries",
+          "description": "TiKV regions or upstream-side ranges attached to the root puller.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 43, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_puller_active_subscriptions{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ]
+        },
+        {
+          "id": 53,
+          "title": "Subscribed TiKV regions",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_subscription_client_subscribed_region_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 43, "w": 12, "h": 8}
+        },
+        {
+          "id": 54,
+          "title": "Puller output events / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_kvclient_pull_event_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 51, "w": 12, "h": 8}
+        },
+        {
+          "id": 55,
+          "title": "Event feed errors / m",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "increase(ticdc_kvclient_event_feed_error_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[1m])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "description": "An error type appears after the KV client records it.",
+          "gridPos": {"x": 12, "y": 51, "w": 12, "h": 8}
+        },
+        {
+          "id": 56,
+          "title": "Puller memory usage and quota",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_log_puller_memory_quota{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 59, "w": 12, "h": 8}
+        },
+        {
+          "id": 57,
+          "title": "Resolved regions per message P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_kvclient_batch_resolved_event_size_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 59, "w": 12, "h": 8}
+        },
+        {
+          "id": 58,
+          "title": "Lock resolver runs / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_subscription_client_resolve_lock_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{status}}"
+            }
+          ],
+          "description": "Run counts by outcome appear when the puller invokes lock resolution.",
+          "gridPos": {"x": 0, "y": 67, "w": 12, "h": 8}
+        },
+        {
+          "id": 59,
+          "title": "Lock scan and resolution duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, type, le) (rate(ticdc_subscription_client_resolve_lock_operation_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 67, "w": 12, "h": 8}
+        },
+        {
+          "id": 95,
+          "title": "Locks scanned or resolved / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Counts scanned locks and confirmed resolutions by the lock resolver.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_subscription_client_resolve_lock_processed_lock_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{status}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 75, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "title": "Event Store",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 43, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 60,
+          "title": "Event Store input events / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_event_store_input_event_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 44, "w": 12, "h": 8}
+        },
+        {
+          "id": 61,
+          "title": "Event Store subscriptions",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_event_store_subscription_num{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 44, "w": 12, "h": 8}
+        },
+        {
+          "id": 62,
+          "title": "Write and scan operations / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_event_store_write_requests_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} writes"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "rate(ticdc_event_store_scan_requests_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} scans"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 52, "w": 12, "h": 8}
+        },
+        {
+          "id": 63,
+          "title": "Write and batch read duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_event_store_write_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} write"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_event_store_read_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} read"
+            }
+          ],
+          "description": "Write samples measure local storage commits. Read samples measure batch iterator reads.",
+          "gridPos": {"x": 12, "y": 52, "w": 12, "h": 8}
+        },
+        {
+          "id": 64,
+          "title": "Write batch bytes P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_event_store_write_batch_size_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 60, "w": 12, "h": 8}
+        },
+        {
+          "id": 65,
+          "title": "Event Store scan bytes / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_event_store_scan_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 60, "w": 12, "h": 8}
+        },
+        {
+          "id": 66,
+          "title": "Event Store on-disk size",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_event_store_on_disk_data_size{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 68, "w": 12, "h": 8}
+        },
+        {
+          "id": 67,
+          "title": "Compressed rows / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_event_store_compressed_rows_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 68, "w": 12, "h": 8}
+        },
+        {
+          "id": 96,
+          "title": "Committed KV entries / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Committed KV entries received by the Event Store, split by operation.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_event_store_kv_entry_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 76, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Sorter",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 44, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 8,
+          "title": "Sorter queue and disk usage",
+          "type": "timeseries",
+          "description": "Queued bytes and disk usage reported by the changefeed sorter.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 45, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_queued_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} queued"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_disk_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} disk"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "C",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_pending_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} pending row data"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Sorter pending rows",
+          "type": "timeseries",
+          "description": "Rows waiting in the changefeed sorter.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 45, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_pending_rows{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "title": "Sorter disk quota used",
+          "type": "timeseries",
+          "description": "Physically allocated sorter bytes divided by configured disk quota.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 53, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "100 * max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_disk_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}) / max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_disk_quota_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "title": "Sorter peak queue and disk",
+          "type": "timeseries",
+          "description": "High-water marks observed by the current worker.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 53, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_peak_queued_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} queued"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_peak_disk_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} disk"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "title": "Largest sorter and collector batches",
+          "type": "timeseries",
+          "description": "Largest batch sizes observed by the current worker.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 61, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_max_batch_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} sorter"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_collector_max_batch_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} collector"
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "title": "Largest batch rows and frames",
+          "type": "timeseries",
+          "description": "Largest batch by row count or received frame count.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 12, "y": 61, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_max_batch_rows{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} sorter rows"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_collector_max_batch_frames{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} collector frames"
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "title": "Configured sorter quotas",
+          "type": "timeseries",
+          "description": "The configured per-changefeed quotas.",
+          "datasource": "${prometheus}",
+          "gridPos": {"x": 0, "y": 69, "w": 12, "h": 8},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_memory_quota_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} memory"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "max by (cdc_cluster, keyspace, changefeed) (ticdc_sorter_disk_quota_bytes{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} disk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "title": "Event Service & Collector",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 45, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 68,
+          "title": "Event Service output events / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_event_service_send_event_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}} / {{mode}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 46, "w": 12, "h": 8}
+        },
+        {
+          "id": 69,
+          "title": "Collector received events / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_dispatcher_received_event_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}} / {{event_type}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 46, "w": 12, "h": 8}
+        },
+        {
+          "id": 70,
+          "title": "Event Service scan tasks / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_event_service_scan_task_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 54, "w": 12, "h": 8}
+        },
+        {
+          "id": 71,
+          "title": "Event Service scan and send duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_event_service_scan_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} scan"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, type, le) (rate(ticdc_event_service_send_event_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} send {{type}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 54, "w": 12, "h": 8}
+        },
+        {
+          "id": 72,
+          "title": "Collector batch events P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_dynamic_stream_batch_count_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 62, "w": 12, "h": 8}
+        },
+        {
+          "id": 73,
+          "title": "Collector batch bytes P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_dynamic_stream_batch_bytes_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 62, "w": 12, "h": 8}
+        },
+        {
+          "id": 74,
+          "title": "Collector batch duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_dynamic_stream_batch_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 70, "w": 12, "h": 8}
+        },
+        {
+          "id": 97,
+          "title": "Event Service scanned entries per interval P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Number of KV entries scanned per Event Service interval.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, le) (rate(ticdc_event_service_scanned_count_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 70, "w": 12, "h": 8}
+        },
+        {
+          "id": 98,
+          "title": "Event Service resolved time",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Physical timestamps of the oldest received and sent resolved frontiers.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "dateTimeAsIso"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_event_service_resolved_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 78, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "title": "Scheduler & Dispatcher",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 46, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 75,
+          "title": "Coordinator scheduling state",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_coordinator_changefeed_state{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{state}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 47, "w": 12, "h": 8}
+        },
+        {
+          "id": 76,
+          "title": "Active table dispatchers by capture",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_dispatchermanager_table_dispatcher_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{instance}}"
+            }
+          ],
+          "description": "Working table dispatchers on each capture. A physical table can have more than one dispatcher.",
+          "gridPos": {"x": 12, "y": 47, "w": 12, "h": 8}
+        },
+        {
+          "id": 77,
+          "title": "Active dispatcher managers by capture",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_dispatchermanagermanager_event_dispatcher_manager_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 55, "w": 12, "h": 8}
+        },
+        {
+          "id": 106,
+          "title": "Pending table scheduling operations",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Create, remove, and merge requests retained in each capture journal while scheduling table spans.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_scheduler_pending_table_operations{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",changefeed=~\"${changefeed}\"} * on (cdc_cluster, keyspace_id, changefeed) group_left (keyspace) max by (cdc_cluster, keyspace_id, keyspace, changefeed) (ticdc_owner_changefeed_downstream_info{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{instance}} / {{action}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 55, "w": 12, "h": 8}
+        },
+        {
+          "id": 107,
+          "title": "Slowest table checkpoint and resolved lag",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Oldest checkpoint and resolved frontier across active table dispatchers. The two frontiers can identify different tables.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "clamp_min(time() - (bottomk by (cdc_cluster, keyspace, changefeed, frontier) (1, ticdc_scheduler_slowest_table_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})) / 1000, 0)",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{frontier}} table {{table_id}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 63, "w": 12, "h": 8}
+        },
+        {
+          "id": 108,
+          "title": "Slowest table checkpoint and resolved time",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Physical timestamps of the slowest active tables, evaluated separately for checkpoint and resolved progress.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "dateTimeAsIso"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "bottomk by (cdc_cluster, keyspace, changefeed, frontier) (1, ticdc_scheduler_slowest_table_ts{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"})",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{frontier}} table {{table_id}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 63, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "title": "Sink",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 47, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 78,
+          "title": "Downstream logical bytes / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "sum by (cdc_cluster, keyspace, changefeed) (rate(ticdc_sink_batch_write_bytes_sum{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval]))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "description": "Logical event bytes in successful downstream DML batches.",
+          "gridPos": {"x": 0, "y": 48, "w": 12, "h": 8}
+        },
+        {
+          "id": 79,
+          "title": "Downstream batch rows P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, keyspace, changefeed, le) (rate(ticdc_sink_batch_row_count_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 48, "w": 12, "h": 8}
+        },
+        {
+          "id": 80,
+          "title": "SQL flush duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, keyspace, changefeed, le) (rate(ticdc_sink_txn_worker_flush_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 56, "w": 12, "h": 8}
+        },
+        {
+          "id": 81,
+          "title": "Downstream DDL duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, keyspace, changefeed, le) (rate(ticdc_ddl_exec_duration_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 56, "w": 12, "h": 8}
+        },
+        {
+          "id": 82,
+          "title": "Downstream execution errors / m",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "increase(ticdc_sink_execution_error{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\"}[1m])",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}} / {{instance}} {{event_type}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 64, "w": 12, "h": 8}
+        },
+        {
+          "id": 99,
+          "title": "Message sink operation duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Duration of delivery operations in the message sink pipeline, including the window scan and send.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, keyspace, changefeed, le) (rate(ticdc_pipeline_batch_duration_seconds_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=\"message_sink\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 64, "w": 12, "h": 8}
+        },
+        {
+          "id": 109,
+          "title": "Broker acknowledgement duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Submission to successful Kafka or Pulsar acknowledgement. Kafka sends with acks=0 have no acknowledgement sample.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, broker, le) (rate(ticdc_sink_broker_ack_duration_seconds_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{broker}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 72, "w": 12, "h": 8}
+        },
+        {
+          "id": 110,
+          "title": "Broker pending messages",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Kafka and Pulsar messages whose submission has not completed on the capture.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "ticdc_sink_broker_pending_messages{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{broker}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 72, "w": 12, "h": 8}
+        },
+        {
+          "id": 111,
+          "title": "Broker retries / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Kafka wire producer retries, librdkafka request retries, and Pulsar SDK resends.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_sink_broker_retries_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{broker}} / {{transport}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 80, "w": 12, "h": 8}
+        },
+        {
+          "id": 117,
+          "title": "librdkafka retransmitted messages / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Lower bound from the difference between transmitted and enqueued messages in librdkafka partition statistics.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_sink_broker_retransmitted_messages_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{broker}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 80, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "title": "Redo",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 48, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 83,
+          "title": "Redo rows / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_pipeline_rows_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=\"redo_append\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 49, "w": 12, "h": 8}
+        },
+        {
+          "id": 84,
+          "title": "Redo append duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, keyspace, changefeed, le) (rate(ticdc_pipeline_batch_duration_seconds_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",keyspace=~\"${keyspace}\",changefeed=~\"${changefeed}\",stage=\"redo_append\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{keyspace}} / {{changefeed}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 49, "w": 12, "h": 8}
+        },
+        {
+          "id": 112,
+          "title": "Committed redo bytes / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Physical encoded segment bytes after successful archive publication, by storage backend.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_redo_committed_bytes_total{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{storage}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 57, "w": 12, "h": 8}
+        },
+        {
+          "id": 113,
+          "title": "Redo flush, publish and fsync duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Buffer flush, archive publication, and segment file synchronization are observed separately.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, operation, le) (rate(ticdc_redo_io_duration_seconds_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{operation}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 57, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 116,
+      "title": "Schema Store",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 49, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 114,
+          "title": "Schema queries / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Table schema lookups and catalog reads against upstream status, historical metadata, and retained schema history.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(ticdc_schema_store_query_duration_seconds_count{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{source}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 50, "w": 12, "h": 8}
+        },
+        {
+          "id": 115,
+          "title": "Schema query duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Lookup duration by source, including failed lookups.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (cdc_cluster, instance, source, le) (rate(ticdc_schema_store_query_duration_seconds_bucket{cdc_cluster!=\"\",cdc_cluster=~\"${cluster}\",instance=~\"${capture}\"}[$__rate_interval])))",
+              "legendFormat": "{{cdc_cluster}} / {{instance}} / {{source}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 50, "w": 12, "h": 8}
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "title": "Upstream TiDB & PD",
+      "type": "row",
+      "collapsed": true,
+      "panels": [
+        {
+          "id": 100,
+          "title": "TiDB transaction write bytes / s",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Application transaction write bytes reported by each TiDB instance in the selected Prometheus data source.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(tidb_tikvclient_txn_write_size_bytes_sum{scope=\"general\"}[$__rate_interval])",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 51, "w": 12, "h": 8}
+        },
+        {
+          "id": 101,
+          "title": "PD current time and GC safepoint",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Current global TSO and the cluster GC safepoint from PD, by instance. The safepoint is shown as a physical timestamp.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "dateTimeAsIso"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "pd_cluster_tso{type=\"tso\",dc=\"global\"}",
+              "legendFormat": "{{instance}} / group {{group}} current"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "floor(pd_gc_gc_safepoint{type=\"gc_safepoint\"} / 262144)",
+              "legendFormat": "{{instance}} GC safepoint"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 51, "w": 12, "h": 8}
+        }
+      ],
+      "gridPos": {"x": 0, "y": 50, "w": 24, "h": 1}
+    },
+    {
+      "id": 38,
+      "title": "TiKV CDC",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {"x": 0, "y": 51, "w": 24, "h": 1},
+      "panels": [
+        {
+          "id": 85,
+          "title": "TiKV captured regions",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "tikv_cdc_captured_region_total{instance=~\"${tikv_instance}\"}",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "description": "These panels use the selected TiKV scrape instances in the Prometheus data source.",
+          "gridPos": {"x": 0, "y": 52, "w": 12, "h": 8}
+        },
+        {
+          "id": 86,
+          "title": "TiKV CDC network traffic",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(tikv_cdc_grpc_message_sent_bytes{instance=~\"${tikv_instance}\"}[$__rate_interval])",
+              "legendFormat": "{{instance}} {{type}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 52, "w": 12, "h": 8}
+        },
+        {
+          "id": 87,
+          "title": "TiKV CDC resolved lag P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (instance, le) (rate(tikv_cdc_resolved_ts_gap_seconds_bucket{instance=~\"${tikv_instance}\"}[$__rate_interval])))",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 60, "w": 12, "h": 8}
+        },
+        {
+          "id": 88,
+          "title": "TiKV CDC scan speed",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "rate(tikv_cdc_scan_bytes_total{instance=~\"${tikv_instance}\"}[$__rate_interval])",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 60, "w": 12, "h": 8}
+        },
+        {
+          "id": 89,
+          "title": "TiKV CDC scan duration P95",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (instance, le) (rate(tikv_cdc_scan_duration_seconds_bucket{instance=~\"${tikv_instance}\"}[$__rate_interval])))",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 68, "w": 12, "h": 8}
+        },
+        {
+          "id": 90,
+          "title": "TiKV CDC memory",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "tikv_cdc_sink_memory_bytes{instance=~\"${tikv_instance}\"}",
+              "legendFormat": "{{instance}} sink"
+            },
+            {
+              "datasource": "${prometheus}",
+              "refId": "B",
+              "expr": "tikv_cdc_old_value_cache_bytes{instance=~\"${tikv_instance}\"}",
+              "legendFormat": "{{instance}} old value cache"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 68, "w": 12, "h": 8}
+        },
+        {
+          "id": 102,
+          "title": "TiKV CDC pending tasks",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Tasks waiting in the TiKV CDC endpoint queue.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "tikv_cdc_endpoint_pending_tasks{instance=~\"${tikv_instance}\"}",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "gridPos": {"x": 0, "y": 76, "w": 12, "h": 8}
+        },
+        {
+          "id": 103,
+          "title": "TiKV CDC pending bytes",
+          "type": "timeseries",
+          "datasource": "${prometheus}",
+          "description": "Bytes pending in TiKV CDC, by TiKV instance.",
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true
+            }
+          },
+          "targets": [
+            {
+              "datasource": "${prometheus}",
+              "refId": "A",
+              "expr": "tikv_cdc_pending_bytes{instance=~\"${tikv_instance}\"}",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "gridPos": {"x": 12, "y": 76, "w": 12, "h": 8}
+        }
+      ]
+    }
+  ],
+  "description": "Changefeed health, replication progress, puller, Event Store, dispatcher, sink and TiKV CDC metrics for ticdc-rs."
+}

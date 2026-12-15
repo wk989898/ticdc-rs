@@ -253,6 +253,7 @@ pub(crate) async fn stream(
     let mut cursor = start;
     let mut total = 0;
     let mut size = 0u64;
+    let prior_bytes = control.sink_batch_bytes;
     while let Some(ts) = pipeline.store.next_stamp(cursor, end).await? {
         let mut after = Vec::new();
         loop {
@@ -291,9 +292,7 @@ pub(crate) async fn stream(
                 if plan.is_empty() {
                     continue;
                 }
-                if size_in_stream {
-                    size = size.saturating_add(crate::sql_writer::raw_kv_size(row));
-                }
+                size = size.saturating_add(crate::sql_writer::raw_kv_size(row));
                 control.synced_ts = control.synced_ts.max(row.commit_ts);
                 let summary = summaries.entry(key).or_default();
                 summary.count += plan.count();
@@ -525,6 +524,7 @@ pub(crate) async fn stream(
             cursor = ts;
         }
     }
+    control.sink_batch_bytes = prior_bytes.saturating_add(size);
     Ok(total)
 }
 

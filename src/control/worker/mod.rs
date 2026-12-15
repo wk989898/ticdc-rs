@@ -292,6 +292,8 @@ pub struct Control {
     pub(crate) source_binding: crate::source_endpoints::Binding,
     pub replicating_ts: u64,
     pub(crate) synced_ts: u64,
+    pub(crate) sink_batch_bytes: u64,
+    pub(crate) broker_sink: bool,
     pub safe_mode: bool,
     pub sql_writer: crate::sql_writer::Writer,
     pub(crate) sql_batch: crate::sql_batch::Spec,
@@ -340,6 +342,8 @@ impl Control {
                 source_binding: Default::default(),
                 replicating_ts: 0,
                 synced_ts: 0,
+                sink_batch_bytes: 0,
+                broker_sink: false,
                 safe_mode: false,
                 sql_writer: Default::default(),
                 sql_batch: Default::default(),
@@ -374,6 +378,7 @@ impl Control {
         Ok(())
     }
     pub fn configure(&mut self, config: &Config) {
+        self.broker_sink = matches!(config.mq.as_ref(), Some(crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_)));
         if self.source_binding.scope != config.keyspace || self.upstream != config.upstream {
             self.source_binding =
                 crate::source_endpoints::Binding::configured(config.keyspace.clone());
@@ -522,6 +527,7 @@ impl Control {
             });
         }
         self.stats.retry_warning(&error);
+        self.stats.retries.fetch_add(1, Ordering::Relaxed);
         let checkpoint = self
             .stats
             .sink_checkpoint_ts
@@ -782,6 +788,7 @@ pub(crate) async fn source_schema_value(
     db: &str,
     name: &str,
 ) -> Result<Option<serde_json::Value>> {
+    let _timer = crate::ticdc_metrics::operations::schema_query("upstream_status");
     let id: Option<i64> = sqlx::query_scalar(
         "SELECT TIDB_TABLE_ID FROM information_schema.tables WHERE table_schema=? AND table_name=?",
     )

@@ -1140,6 +1140,9 @@ impl Client {
             metadata = None;
         }
         for attempt in 0..=self.producer_max_retry {
+            if attempt > 0 {
+                crate::ticdc_metrics::operations::broker_retries("kafka", "wire", 1);
+            }
             let result = self
                 .send_once(
                     topic,

@@ -23,6 +23,7 @@ mod storage;
 pub(crate) mod payloads;
 pub(crate) mod receive;
 mod row_storage;
+pub(crate) mod telemetry;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
@@ -70,6 +71,10 @@ pub struct Stats {
     pub(crate) collector_batches: AtomicU64,
     pub(crate) collector_max_batch_frames: AtomicU64,
     pub(crate) collector_max_batch_bytes: AtomicU64,
+    pub(crate) source_subscriptions: AtomicU64,
+    pub(crate) source_tables: AtomicU64,
+    pub(crate) retries: AtomicU64,
+    pub(crate) telemetry: telemetry::Telemetry,
     pub source_resolved_ts: AtomicU64,
     pub last_synced_ts: AtomicU64,
     pub sink_checkpoint_ts: AtomicU64,
@@ -82,7 +87,27 @@ pub struct Stats {
 }
 impl Stats {
     pub fn snapshot(&self) -> Value {
-        json!({"source_resolved_ts":self.source_resolved_ts.load(Ordering::Relaxed),"last_synced_ts":self.last_synced_ts.load(Ordering::Relaxed),"sink_checkpoint_ts":self.sink_checkpoint_ts.load(Ordering::Relaxed),"queued_bytes":self.queued_bytes.load(Ordering::Relaxed),"peak_queued_bytes":self.peak_queued_bytes.load(Ordering::Relaxed),"pending_rows":self.pending_rows.load(Ordering::Relaxed),"pending_bytes":self.pending_bytes.load(Ordering::Relaxed),"disk_bytes":self.disk_bytes.load(Ordering::Relaxed),"peak_disk_bytes":self.peak_disk_bytes.load(Ordering::Relaxed),"max_batch_bytes":self.max_batch_bytes.load(Ordering::Relaxed),"max_batch_rows":self.max_batch_rows.load(Ordering::Relaxed),"collector_batches":self.collector_batches.load(Ordering::Relaxed),"collector_max_batch_frames":self.collector_max_batch_frames.load(Ordering::Relaxed),"collector_max_batch_bytes":self.collector_max_batch_bytes.load(Ordering::Relaxed),"warning":self.warning.lock().unwrap().clone()})
+        json!({
+            "source_resolved_ts": self.source_resolved_ts.load(Ordering::Relaxed),
+            "last_synced_ts": self.last_synced_ts.load(Ordering::Relaxed),
+            "sink_checkpoint_ts": self.sink_checkpoint_ts.load(Ordering::Relaxed),
+            "queued_bytes": self.queued_bytes.load(Ordering::Relaxed),
+            "peak_queued_bytes": self.peak_queued_bytes.load(Ordering::Relaxed),
+            "pending_rows": self.pending_rows.load(Ordering::Relaxed),
+            "pending_bytes": self.pending_bytes.load(Ordering::Relaxed),
+            "disk_bytes": self.disk_bytes.load(Ordering::Relaxed),
+            "peak_disk_bytes": self.peak_disk_bytes.load(Ordering::Relaxed),
+            "max_batch_bytes": self.max_batch_bytes.load(Ordering::Relaxed),
+            "max_batch_rows": self.max_batch_rows.load(Ordering::Relaxed),
+            "collector_batches": self.collector_batches.load(Ordering::Relaxed),
+            "collector_max_batch_frames": self.collector_max_batch_frames.load(Ordering::Relaxed),
+            "collector_max_batch_bytes": self.collector_max_batch_bytes.load(Ordering::Relaxed),
+            "source_subscriptions": self.source_subscriptions.load(Ordering::Relaxed),
+            "source_tables": self.source_tables.load(Ordering::Relaxed),
+            "retries": self.retries.load(Ordering::Relaxed),
+            "telemetry": self.telemetry.snapshot(),
+            "warning": self.warning.lock().unwrap().clone(),
+        })
     }
     pub(crate) fn retry_warning(&self, error: &anyhow::Error) {
         if !crate::retry::terminal(error)
@@ -125,6 +150,7 @@ struct Files {
     stats: Arc<Stats>,
     cache: Option<Arc<payloads::Cache>>,
     pins: std::sync::Mutex<payloads::Pins>,
+    event_store_usage: std::sync::OnceLock<crate::ticdc_metrics::StoreUsage>,
     #[cfg(test)]
     read_pause: ReadPause,
 }
@@ -208,6 +234,10 @@ pub(crate) fn order_key(row: &EventRow) -> Vec<u8> {
     key
 }
 impl Store {
+    pub(crate) fn track_event_store(&self) {
+        self._files.event_store_usage.get_or_init(Default::default);
+    }
+
     pub(crate) async fn use_payload_cache(&mut self, cache: Arc<payloads::Cache>) -> Result<()> {
         ensure!(
             self._files.cache.is_none() && Arc::strong_count(&self._files) == 1,
@@ -228,6 +258,9 @@ impl Store {
                 &self.stats.event_store_plain_encodes
             };
             counter.fetch_add(1, Ordering::Relaxed);
+            if compressed && self._files.event_store_usage.get().is_some() {
+                crate::ticdc_metrics::CAPTURE.store_compressed_rows.inc();
+            }
         }
         Ok(encoded)
     }
@@ -493,6 +526,7 @@ impl Store {
             stats: stats.clone(),
             cache,
             pins: Default::default(),
+            event_store_usage: Default::default(),
             #[cfg(test)]
             read_pause: Default::default(),
         });
@@ -763,7 +797,11 @@ impl Store {
     }
 
     pub async fn committed(&mut self, row: &EventRow) -> Result<()> {
-        self.write_pending(row, true).await
+        self.write_pending(row, true).await?;
+        if self._files.event_store_usage.get().is_some() {
+            crate::ticdc_metrics::pipeline::store_row(row);
+        }
+        Ok(())
     }
 
     pub(crate) async fn received(&mut self, row: &EventRow) -> Result<()> {
@@ -1222,6 +1260,33 @@ impl Store {
         prefix: Option<&[u8]>,
         span: Option<&crate::source::Span>,
     ) -> Result<Vec<EventRow>> {
+        let started = Instant::now();
+        let result = self.read_batch(ts, after, prefix, span).await;
+        if let Ok((_, bytes)) = &result {
+            if self._files.event_store_usage.get().is_some() {
+                let metrics = &*crate::ticdc_metrics::CAPTURE;
+                metrics.store_reads.inc();
+                metrics.store_read_bytes.with_label_values(&["scanned"]).inc_by(*bytes as u64);
+                metrics.store_read_time.with_label_values(&["batch"]).observe(started.elapsed().as_secs_f64());
+            }
+        }
+        self.stats.telemetry.record(
+            "sorter_read",
+            started.elapsed(),
+            result.is_ok(),
+            result.as_ref().map_or(0, |(rows, _)| rows.len() as u64),
+            result.as_ref().map_or(0, |(_, bytes)| *bytes as u64),
+        );
+        result.map(|(rows, _)| rows)
+    }
+
+    async fn read_batch(
+        &mut self,
+        ts: u64,
+        after: &[u8],
+        prefix: Option<&[u8]>,
+        span: Option<&crate::source::Span>,
+    ) -> Result<(Vec<EventRow>, usize)> {
         self.delivery_page = None;
         let reuse = self.can_reuse_delivery_page();
         let files = self._files.clone();
@@ -1339,7 +1404,7 @@ impl Store {
             self.cursor = Some((ts, row.key.clone(), order_key(row)));
             self.delivery_page = page;
         }
-        Ok(rows)
+        Ok((rows, bytes))
     }
 
     async fn remove_rows(&mut self, rows: Vec<(u64, Vec<u8>)>, contiguous: bool) -> Result<()> {
@@ -1427,8 +1492,10 @@ impl Store {
     }
 
     pub async fn acknowledge(&mut self, ts: u64) -> Result<()> {
+        let started = Instant::now();
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         self.delivery_page = None;
+        let mut retired = 0;
         let mut bounds = Self::timestamp_bounds(Index::Metadata, self.cleaned_before, ts);
         while !bounds.is_empty() {
             let entries = self.entries(bounds.clone(), CLEANUP_BATCH_ROWS)?;
@@ -1442,8 +1509,10 @@ impl Store {
             let rows = entries
                 .into_iter()
                 .map(|(key, _)| Ok((storage::time(&key)?, key[9..].to_vec())))
-                .collect::<Result<_>>()?;
+                .collect::<Result<Vec<_>>>()?;
+            let count = rows.len() as u64;
             self.remove_rows(rows, true).await?;
+            retired += count;
             if done {
                 break;
             }
@@ -1451,6 +1520,7 @@ impl Store {
         // A caller-owned write transaction can still discard its deletions.
         if self.tx.is_none() {
             self.cleaned_before = self.cleaned_before.max(ts.saturating_add(1));
+            self.stats.telemetry.record("sorter_retire", started.elapsed(), true, retired, 0);
         }
         self.refresh().await
     }
@@ -1461,8 +1531,10 @@ impl Store {
         through: u64,
         mut before_remove: impl FnMut(u64),
     ) -> Result<()> {
+        let started = Instant::now();
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         self.delivery_page = None;
+        let mut retired_rows = 0;
         let mut bounds = Self::span_bounds(&span.start, &span.end);
         loop {
             let rows = storage::blocking(|| -> Result<_> {
@@ -1488,12 +1560,17 @@ impl Store {
             // A short batch exhausted the range, so there is no next page.
             let done = rows.len() < CLEANUP_BATCH_ROWS;
             if let Some(retired) = rows.iter().map(|(ts, _)| *ts).max() {
+                let count = rows.len() as u64;
                 before_remove(retired);
                 self.remove_rows(rows, false).await?;
+                retired_rows += count;
             }
             if done {
                 break;
             }
+        }
+        if self.tx.is_none() {
+            self.stats.telemetry.record("sorter_retire", started.elapsed(), true, retired_rows, 0);
         }
         self.refresh().await
     }
@@ -1580,7 +1657,18 @@ impl Store {
 
     pub async fn finish(&mut self) -> Result<()> {
         let tx = self.tx.take().context("no active source sorter batch")?;
-        self.usage = self.db.commit(tx).await?;
+        let started = Instant::now();
+        let committed = self.db.commit(tx).await;
+        let bytes = committed.as_ref().map_or(0, |usage| usage.written.saturating_sub(self.usage.written));
+        if committed.is_ok() && self._files.event_store_usage.get().is_some() {
+            let metrics = &*crate::ticdc_metrics::CAPTURE;
+            metrics.store_writes.inc();
+            metrics.store_write_bytes.inc_by(bytes);
+            metrics.store_write_time.observe(started.elapsed().as_secs_f64());
+            metrics.store_write_size.observe(bytes as f64);
+        }
+        self.stats.telemetry.record("sorter_write", started.elapsed(), committed.is_ok(), 0, bytes);
+        self.usage = committed?;
         #[cfg(test)]
         {
             self.transactions += 1;
@@ -1621,6 +1709,9 @@ impl Store {
             .pending_bytes
             .store(self.usage.bytes, Ordering::Relaxed);
         self.stats.disk_bytes.store(disk, Ordering::Relaxed);
+        if let Some(usage) = self._files.event_store_usage.get() {
+            usage.update(disk);
+        }
         self.stats
             .peak_disk_bytes
             .fetch_max(disk, Ordering::Relaxed);

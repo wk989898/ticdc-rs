@@ -1910,7 +1910,9 @@ async fn keep_alive(
                     ensure!(Instant::now() < expires, "etcd lease confirmation deadline elapsed");
                     let next = sent_at + Duration::from_secs((confirmed_ttl.min(ttl) / 3).max(1) as u64);
                     let ownership = checks.lock().await;
+                    let started = Instant::now();
                     read_ownership(&mut client, &ownership, etcd_cluster, expires.min(Instant::now() + RPC)).await?;
+                    crate::ticdc_metrics::CAPTURE.etcd_health.observe(started.elapsed().as_secs_f64());
                     drop(ownership);
                     if let Some(ready) = ready.take() {
                         let _ = ready.send(());

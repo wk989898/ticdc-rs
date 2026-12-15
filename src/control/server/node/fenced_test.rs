@@ -280,6 +280,7 @@ async fn native_v1_and_v2_resignation_uses_epoch_queue_and_native_status() {
         let (_publish, routes) = watch::channel(Some(ElectedRoutes {
             router: Router::new(),
             epoch: 73,
+            manager: None,
         }));
         let (resign, mut requests) = mpsc::channel(1);
         let (_alive, failed) = watch::channel(false);

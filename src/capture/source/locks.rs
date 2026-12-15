@@ -424,6 +424,7 @@ impl Resolver {
                 "scan lock cursor passed region end"
             );
             let (wire_start, wire_end) = scope.encode_range(&start, &end);
+            let scan_started = std::time::Instant::now();
             let mut response = self
                 .client(&address)
                 .await?
@@ -459,13 +460,16 @@ impl Resolver {
                     && (end.is_empty() || lock.key < end)),
                 "TiKV returned a lock outside the scan"
             );
+            crate::ticdc_metrics::pipeline::lock_scan(locks.len(), scan_started.elapsed());
             // Bound caches to one page; region epochs keep large-transaction
             // cleanup valid across split or leader changes.
             self.final_status.clear();
             self.cleaned.clear();
             let mut live = false;
             for lock in &locks {
+                let resolve_started = std::time::Instant::now();
                 let pending = self.resolve(lock).await?;
+                crate::ticdc_metrics::pipeline::lock_resolve(!pending, resolve_started.elapsed());
                 counts.scanned += 1;
                 counts.resolved += u64::from(!pending);
                 live |= pending;
@@ -487,7 +491,7 @@ pub(crate) async fn resolve(pd: Pd, region: u64, cutoff: u64) -> Result<()> {
     resolve_counted(pd, region, cutoff).await.map(|_| ())
 }
 async fn resolve_counted(pd: Pd, region: u64, cutoff: u64) -> Result<Resolution> {
-    tokio::time::timeout(
+    let result = tokio::time::timeout(
         Duration::from_secs(60),
         Resolver {
             pd,
@@ -500,7 +504,10 @@ async fn resolve_counted(pd: Pd, region: u64, cutoff: u64) -> Result<Resolution>
         .scan(region, cutoff),
     )
     .await
-    .context("TiKV lock resolution timed out")?
+    .context("TiKV lock resolution timed out")
+    .and_then(|result| result);
+    crate::ticdc_metrics::pipeline::lock_run(result.is_ok());
+    result
 }
 
 #[cfg(test)]

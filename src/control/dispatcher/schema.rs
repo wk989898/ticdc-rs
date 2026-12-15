@@ -546,6 +546,7 @@ impl Service {
             authority,
             routing_revision: 0,
             pending: None,
+            keyspace: None,
         })
     }
 }

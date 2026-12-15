@@ -1,5 +1,16 @@
     use super::*;
     #[test]
+    fn librdkafka_retransmission_lower_bound_handles_enqueue_bursts_and_resets() {
+        let mut tracker = MessageTransmissions::default();
+        assert_eq!(tracker.observe(7, 5), 0);
+        assert_eq!(tracker.observe(7, 9), 2);
+        assert_eq!(tracker.observe(11, 9), 0);
+        assert_eq!(tracker.observe(11, 13), 0);
+        assert_eq!(tracker.observe(11, 14), 1);
+        assert_eq!(tracker.observe(1, 2), 1);
+    }
+
+    #[test]
     fn cached_kafka_transport_is_exact_to_effective_capture_binding() {
         let spec =
             Spec::parse("kafka://127.0.0.1:9092/events?kafka-version=2.6.0", vec![]).unwrap();
