@@ -27,7 +27,22 @@ Each new sorter session rebuilds its local cache from the existing changefeed ch
 
 ## Run through TiUP
 
-Publish the executable as the `ticdc-rs` component in a private TiUP mirror, then install and run that component.
+### Run a local build
+
+From the repository root, build the release binary and pass its absolute path to TiUP. Put `--binpath` before the
+component name.
+
+```sh
+make release
+tiup --binpath "$PWD/target/release/ticdc-rs" ticdc-rs version
+```
+
+TiUP runs the local executable directly, so you can use the official mirror without first installing the component.
+
+### Install from a private mirror
+
+To distribute a version through `tiup install`, [publish the executable to a private TiUP mirror](design/operations.md#tiup).
+Select that mirror in the TiUP profile you use for installation, then run the component.
 
 ```sh
 tiup install ticdc-rs:v0.1.0

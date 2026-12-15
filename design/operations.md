@@ -10,6 +10,8 @@ server=http://127.0.0.1:8300
 
 ## TiUP
 
+For local development with the official mirror, [run a local build with `tiup --binpath`](../README.md#run-a-local-build).
+
 This Linux x86-64 example packages the existing build and exercises TiUP signing and installation in an isolated
 profile. A private mirror can distribute `ticdc-rs` as its own component. Use your mirror's approved signing key
 for shared distribution. [TiUP private mirrors](https://docs.pingcap.com/tidb/stable/tiup-mirror/)
