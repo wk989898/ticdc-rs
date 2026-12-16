@@ -1,4 +1,46 @@
     use super::*;
+    #[test]
+    fn scans_only_phases_needed_by_accepted_rows() {
+        use crate::{cdcpb::event::Row as Raw, delivery::Plan};
+        let insert = Raw {
+            op_type: 1,
+            ..Default::default()
+        };
+        let update = Raw {
+            old_value: vec![1],
+            ..insert.clone()
+        };
+        let delete = Raw {
+            op_type: 2,
+            ..update.clone()
+        };
+        let first = [true, false, false];
+        let middle = [false, true, false];
+        let last = [false, false, true];
+        let both = [true, false, true];
+        let none = [false; 3];
+        for (row, plan, grouped, single, sweep) in [
+            (&insert, Plan::ORIGINAL, last, first, last),
+            (&update, Plan::ORIGINAL, middle, first, both),
+            (&delete, Plan::ORIGINAL, first, first, first),
+            (&update, Plan::split(true, false), first, first, first),
+            (&update, Plan::split(false, true), last, last, last),
+            (&update, Plan::split(true, true), both, both, both),
+            (&update, Plan::SKIP, none, none, none),
+        ] {
+            let mut phases = PhasePlan::default();
+            phases.observe(row, plan);
+            assert_eq!(phases.required(true, false), grouped);
+            assert_eq!(phases.required(false, false), single);
+            assert_eq!(phases.required(false, true), sweep);
+        }
+        let mut mixed = PhasePlan::default();
+        mixed.observe(&update, Plan::ORIGINAL);
+        mixed.observe(&update, Plan::split(true, true));
+        assert_eq!(mixed.required(true, false), [true; 3]);
+        assert_eq!(mixed.count, 3);
+    }
+
     fn fixture() -> Value {
         serde_json::from_str(include_str!("../../../../tests/fixtures/sql-batch-native.json")).unwrap()
     }

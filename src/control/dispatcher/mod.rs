@@ -2543,6 +2543,7 @@ impl Service {
             let mut stamps = BTreeSet::new();
             let mut start_ts = 0;
             let mut touched = BTreeSet::new();
+            let physical = Table::record_table_index(tables.iter().map(Arc::as_ref));
             let mut pending = crate::sorter::receive::Batch::new(&pipeline.store);
             loop {
                 let bytes = match next.take() {
@@ -2560,8 +2561,7 @@ impl Service {
                             && row.start_ts > 0
                             && row.start_ts < row.commit_ts
                             && row.commit_ts > header.after.unwrap_or(header.checkpoint)
-                            && row.commit_ts <= header.ts
-                            && tables.iter().any(|t| t.matches_key(&row.key)),
+                            && row.commit_ts <= header.ts,
                         "invalid dispatcher row or order"
                     );
                     if let Operation::Span { route, .. } = &header.operation {
@@ -2588,13 +2588,10 @@ impl Service {
                         start_ts = row.start_ts;
                     }
                     receive_order(&row, &mut after)?;
-                    touched.insert(
-                        tables
-                            .iter()
-                            .find(|table| table.matches_key(&row.key))
-                            .unwrap()
-                            .id,
-                    );
+                    let index = Table::record_table_id(&row.key)
+                        .and_then(|id| physical.get(&id))
+                        .context("invalid dispatcher row or order")?;
+                    touched.insert(tables[*index].id);
                     traffic_bytes = traffic_bytes.saturating_add(row.encoded_len() as u64);
                     stamps.insert(row.commit_ts);
                     pending.push(&mut pipeline.store, row).await?;

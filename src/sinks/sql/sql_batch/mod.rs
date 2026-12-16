@@ -318,6 +318,61 @@ pub(crate) async fn stream(
     stream_selected(down, tables, jobs, pipeline, ts, control, pd, None).await
 }
 
+#[derive(Default)]
+struct PhasePlan {
+    count: u64,
+    delete: bool,
+    update: bool,
+    insert: bool,
+    deferred: bool,
+}
+
+impl PhasePlan {
+    fn observe(&mut self, row: &crate::cdcpb::event::Row, plan: crate::delivery::Plan) {
+        self.count += plan.count();
+        if plan.original() {
+            match original_phase(row) {
+                0 => self.delete = true,
+                1 => self.update = true,
+                _ => self.insert = true,
+            }
+        } else {
+            self.delete |= plan.has_split_delete();
+            self.deferred |= plan.has_deferred();
+        }
+    }
+
+    fn required(&self, grouped: bool, sweep: bool) -> [bool; 3] {
+        if grouped {
+            [self.delete, self.update, self.insert || self.deferred]
+        } else if sweep {
+            // Historical keys must be removed before any replacement.
+            [
+                self.delete || self.update,
+                false,
+                self.update || self.insert || self.deferred,
+            ]
+        } else {
+            // Ordinary single-row DML runs both halves in the first pass.
+            [
+                self.delete || self.update || self.insert,
+                false,
+                self.deferred,
+            ]
+        }
+    }
+}
+
+fn original_phase(row: &crate::cdcpb::event::Row) -> usize {
+    if row.op_type == 2 {
+        0
+    } else if row.old_value.is_empty() {
+        2
+    } else {
+        1
+    }
+}
+
 /// A selected physical table keeps the eligibility of its complete range.
 /// Missing tables are handled by the caller's other SQL groups in the same
 /// target transaction. None selects all tables with event-local eligibility.
@@ -333,21 +388,17 @@ pub(crate) async fn stream_selected(
     selected: Option<&std::collections::HashMap<i64, bool>>,
 ) -> Result<u64> {
     use std::collections::{HashMap, HashSet};
-    let physical = tables
-        .iter()
-        .enumerate()
-        .flat_map(|(i, t)| t.physical.iter().map(move |id| (*id, i)))
-        .collect::<HashMap<_, _>>();
+    let physical = Table::record_table_index(tables.iter().copied());
     let table_index = |row: &crate::cdcpb::event::Row| -> Result<(usize, i64)> {
-        ensure!(row.key.len() >= 11, "invalid record key");
-        let id = (u64::from_be_bytes(row.key[1..9].try_into()?) ^ (1 << 63)) as i64;
-        physical
-            .get(&id)
-            .copied()
-            .map(|i| (i, id))
-            .context("row is outside subscribed table spans")
+        let id = Table::record_table_id(&row.key).context("invalid record key")?;
+        Ok((
+            *physical
+                .get(&id)
+                .context("row is outside subscribed table spans")?,
+            id,
+        ))
     };
-    let mut counts = HashMap::<i64, u64>::new();
+    let mut plans_by_table = HashMap::<i64, PhasePlan>::new();
     let mut after = Vec::new();
     // Eligibility uses the accepted event length, including both split parts.
     // The decisions are cached before any SQL and are reused by every retry.
@@ -389,26 +440,36 @@ pub(crate) async fn stream_selected(
         for ((id, (_, row)), plan) in ids.into_iter().zip(routed).zip(plans) {
             if !plan.is_empty() {
                 control.synced_ts = control.synced_ts.max(row.commit_ts);
-                control.sink_batch_bytes = control.sink_batch_bytes.saturating_add(crate::sql_writer::raw_kv_size(row));
+                control.sink_batch_bytes = control
+                    .sink_batch_bytes
+                    .saturating_add(crate::sql_writer::raw_kv_size(row));
+                plans_by_table.entry(id).or_default().observe(row, plan);
             }
-            *counts.entry(id).or_default() += plan.count();
         }
     }
-    if counts.values().all(|count| *count == 0) {
+    if plans_by_table.is_empty() {
         return Ok(0);
     }
     let spec = control.sql_batch.clone();
-    let grouped = physical
-        .iter()
-        .map(|(&id, &i)| {
-            let eligible = selected.map_or_else(
-                || spec.eligible(tables[i], counts.get(&id).copied().unwrap_or(0)),
-                |groups| groups.get(&id).copied().unwrap_or(false),
-            );
-            (id, eligible && !tables[i].global_unique)
-        })
-        .collect::<HashMap<_, _>>();
-    let tidb = if grouped.values().any(|v| *v) {
+    let mut phases = [false; 3];
+    let mut modes = HashMap::with_capacity(plans_by_table.len());
+    for (&id, plan) in &plans_by_table {
+        let table = tables[physical[&id]];
+        let batch = !table.global_unique
+            && selected.map_or_else(|| spec.eligible(table, plan.count), |groups| groups[&id]);
+        let stamp = control
+            .table_replicating_ts
+            .get(&table.id)
+            .copied()
+            .unwrap_or(control.replicating_ts);
+        let safe = control.sql_writer.safe(control.safe_mode, ts, stamp);
+        let sweep = table.global_unique || safe && (table.virtual_key() || table.keyless());
+        modes.insert(id, (batch, sweep, safe));
+        for (needed, active) in phases.iter_mut().zip(plan.required(batch, sweep)) {
+            *needed |= active;
+        }
+    }
+    let tidb = if modes.values().any(|(batch, _, _)| *batch) {
         tidb(down, control).await
     } else {
         false
@@ -421,7 +482,10 @@ pub(crate) async fn stream_selected(
     let mut delayed = false;
     // Grouped events use native DELETE / UPDATE / INSERT order. The normal
     // path preserves raw-row order, followed by source-deferred INSERTs.
-    for phase in 0..3 {
+    for (phase, needed) in phases.into_iter().enumerate() {
+        if !needed {
+            continue;
+        }
         let mut after = Vec::new();
         loop {
             if control.stopped() {
@@ -481,7 +545,8 @@ pub(crate) async fn stream_selected(
                     .await
                     .map_err(|error| crate::ddl::validation_error("DML target schema", error))?;
                 }
-                if !grouped[&id] {
+                let (batch, sweep, safe) = modes[&id];
+                if !batch {
                     if let Some(mut previous) = buffer.take() {
                         previous
                             .flush(down, tables[previous.table], &spec, tidb, control)
@@ -490,15 +555,7 @@ pub(crate) async fn stream_selected(
                     if phase == 1 {
                         continue;
                     }
-                    let stamp = control
-                        .table_replicating_ts
-                        .get(&table.id)
-                        .copied()
-                        .unwrap_or(control.replicating_ts);
-                    let safe = control
-                        .sql_writer
-                        .safe(control.safe_mode, row.commit_ts, stamp);
-                    if table.global_unique || safe && (table.virtual_key() || table.keyless()) {
+                    if sweep {
                         // These rows need historical preimages. Replacing one
                         // before deleting another can erase the second row
                         // during a unique-key swap or cross-partition move.
@@ -520,14 +577,7 @@ pub(crate) async fn stream_selected(
                     continue;
                 }
                 let part = if plan.original() {
-                    let event_phase = if row.op_type == 2 {
-                        0
-                    } else if row.old_value.is_empty() {
-                        2
-                    } else {
-                        1
-                    };
-                    (phase == event_phase).then_some(std::borrow::Cow::Borrowed(row))
+                    (phase == original_phase(row)).then_some(std::borrow::Cow::Borrowed(row))
                 } else if phase == 1 {
                     None
                 } else {
@@ -539,14 +589,6 @@ pub(crate) async fn stream_selected(
                     1 => Kind::Update,
                     _ => Kind::Insert,
                 };
-                let stamp = control
-                    .table_replicating_ts
-                    .get(&table.id)
-                    .copied()
-                    .unwrap_or(control.replicating_ts);
-                let safe = control
-                    .sql_writer
-                    .safe(control.safe_mode, part.commit_ts, stamp);
                 let keys = if kind == Kind::Insert {
                     Vec::new()
                 } else {
@@ -599,7 +641,7 @@ pub(crate) async fn stream_selected(
                 .await?;
         }
     }
-    Ok(counts.into_values().sum())
+    Ok(plans_by_table.values().map(|plan| plan.count).sum())
 }
 
 #[cfg(test)]

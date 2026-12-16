@@ -9,7 +9,7 @@ use crate::{
     sql_batch::{self, Buffer, Kind, Row, Spec},
     worker::{Control, Stopped},
 };
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result};
 use sqlx::MySqlConnection;
 use std::collections::{BTreeMap, HashMap};
 
@@ -32,12 +32,10 @@ struct Window {
 }
 type Group = (usize, i64);
 
-fn group(tables: &[&Table], row: &Raw) -> Result<Group> {
-    ensure!(row.key.len() >= 11, "invalid compaction record key");
-    let physical = (u64::from_be_bytes(row.key[1..9].try_into()?) ^ (1 << 63)) as i64;
-    let i = tables
-        .iter()
-        .position(|table| table.physical.contains(&physical))
+fn group(index: &HashMap<i64, usize>, row: &Raw) -> Result<Group> {
+    let physical = Table::record_table_id(&row.key).context("invalid compaction record key")?;
+    let i = *index
+        .get(&physical)
         .context("row is outside subscribed table spans")?;
     Ok((i, physical))
 }
@@ -253,6 +251,7 @@ pub(crate) async fn stream(
         }
         return Ok(count);
     }
+    let index = Table::record_table_index(tables.iter().copied());
     let mut summaries = BTreeMap::<Group, Summary>::new();
     let mut cursor = start;
     let mut total = 0;
@@ -278,7 +277,7 @@ pub(crate) async fn stream(
                 if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(row) {
                     continue;
                 }
-                let key = group(tables, row)?;
+                let key = group(&index, row)?;
                 groups.push(key);
                 routed.push((tables[key.0], row));
             }
@@ -385,7 +384,7 @@ pub(crate) async fn stream(
                     if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(&row) {
                         continue;
                     }
-                    let key = group(tables, &row)?;
+                    let key = group(&index, &row)?;
                     if !strong.contains_key(&key.1) {
                         continue;
                     }
@@ -423,7 +422,7 @@ pub(crate) async fn stream(
             }
             if bounded {
                 for row in delayed {
-                    let key = group(tables, &row)?;
+                    let key = group(&index, &row)?;
                     let part = Plan::part(&row, true);
                     let change = change(&part, tables[key.0], &mut source, control).await?;
                     needed = needed.saturating_add(bytes(&change, tables[key.0]));

@@ -31,6 +31,9 @@ impl Plan {
     pub fn original(self) -> bool {
         self == Self::ORIGINAL
     }
+    pub(crate) fn has_split_delete(self) -> bool {
+        self.0 & 2 != 0
+    }
     pub(crate) fn has_deferred(self) -> bool {
         self.0 & 4 != 0
     }

@@ -163,82 +163,46 @@ fn safe(rows: Vec<Change>) -> Result<Compacted> {
     ))
 }
 fn ordinary(rows: Vec<Change>) -> Result<Compacted> {
-    let mut rows = rows.into_iter().map(Some).collect::<Vec<_>>();
-    loop {
-        let mut changed = false;
-        for i in 0..rows.len() {
-            let Some(first) = rows[i].as_ref() else {
-                continue;
-            };
-            if first.kind == Kind::Delete {
-                continue;
+    // Only a live INSERT or UPDATE can absorb another change. Keep survivor
+    // positions in source order, including the native DELETE preimage and
+    // the later UPDATE's values. A DELETE ends this key's current chain.
+    let mut pending = HashMap::<Vec<u8>, usize>::with_capacity(rows.len());
+    let mut output = Vec::<Option<Change>>::with_capacity(rows.len());
+    for mut next in rows {
+        if next.kind == Kind::Update {
+            ensure!(
+                next.before == next.after,
+                "SQL compaction UPDATE changes its handle"
+            );
+        }
+        if next.kind == Kind::Insert {
+            ensure!(
+                pending.insert(next.after.clone(), output.len()).is_none(),
+                "invalid same-key SQL compaction INSERT"
+            );
+        } else if next.kind == Kind::Update {
+            if let Some(index) = pending.insert(next.after.clone(), output.len()) {
+                let previous = output[index].take().unwrap();
+                if previous.kind == Kind::Insert {
+                    next.kind = Kind::Insert;
+                    next.before.clear();
+                    next.row.keys.clear();
+                }
             }
-            if first.kind == Kind::Update {
-                ensure!(
-                    first.before == first.after,
-                    "SQL compaction UPDATE changes its handle"
-                );
-            }
-            for j in i + 1..rows.len() {
-                let Some(next) = rows[j].as_ref() else {
-                    continue;
-                };
-                let first = rows[i].as_ref().unwrap();
-                if next.kind == Kind::Update && first.kind == Kind::Insert {
-                    ensure!(
-                        next.before == next.after,
-                        "SQL compaction UPDATE changes its handle"
-                    );
-                }
-                let next_key = if next.kind == Kind::Insert {
-                    &next.after
-                } else {
-                    &next.before
-                };
-                if first.after != *next_key {
-                    continue;
-                }
-                let kinds = (first.kind, next.kind);
-                ensure!(
-                    next.kind != Kind::Insert,
-                    "invalid same-key SQL compaction INSERT"
-                );
-                match kinds {
-                    (Kind::Insert, Kind::Delete) => rows[i] = None,
-                    (Kind::Insert, Kind::Update) => {
-                        rows[i] = None;
-                        let next = rows[j].as_mut().unwrap();
-                        next.kind = Kind::Insert;
-                        next.before.clear();
-                        next.row.keys.clear();
-                    }
-                    (Kind::Update, Kind::Delete) => {
-                        rows[j] = None;
-                        let first = rows[i].as_mut().unwrap();
-                        first.kind = Kind::Delete;
-                        first.after.clear();
-                        first.row.values.clear();
-                        first.row.audit = None;
-                    }
-                    (Kind::Update, Kind::Update) => {
-                        ensure!(
-                            next.before == next.after,
-                            "SQL compaction UPDATE changes its handle"
-                        );
-                        // Pinned native code keeps the later UPDATE preimage.
-                        rows[i] = None;
-                    }
-                    _ => unreachable!(),
-                }
-                changed = true;
-                break;
+        } else if let Some(index) = pending.remove(&next.before) {
+            let mut previous = output[index].take().unwrap();
+            if previous.kind == Kind::Update {
+                previous.kind = Kind::Delete;
+                previous.after.clear();
+                previous.row.values.clear();
+                previous.row.audit = None;
+                output[index] = Some(previous);
+                continue;
             }
         }
-        if !changed {
-            return Ok(Compacted::Rows(rows.into_iter().flatten().collect()));
-        }
-        rows.retain(Option::is_some);
+        output.push(Some(next));
     }
+    Ok(Compacted::Rows(output.into_iter().flatten().collect()))
 }
 
 fn prepare_event(

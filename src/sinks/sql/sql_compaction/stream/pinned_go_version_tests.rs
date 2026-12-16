@@ -144,7 +144,8 @@ async fn partition(events: &[Value]) -> BTreeMap<i64, Vec<(u64, Vec<usize>)>> {
                 }
                 after = records.last().unwrap().key.clone();
                 for row in records {
-                    let (index, physical) = group(&tables, &row).unwrap();
+                    let index = Table::record_table_index(tables.iter().copied());
+                    let (index, physical) = group(&index, &row).unwrap();
                     let table = tables[index];
                     assert_eq!(physical, table.id);
                     let original: usize = (row.start_ts - 1).try_into().unwrap();
