@@ -691,24 +691,7 @@ impl Authority {
         self.fail();
         Ok(())
     }
-    pub(crate) async fn assign(
-        &self,
-        feed: &str,
-        value: Vec<u8>,
-        capture: &str,
-    ) -> Result<Authority> {
-        self.assign_with_admission(feed, value, capture, &[]).await
-    }
-    // Admission compares belong to this transaction only. Keeping them in the
-    // returned writer would fence unrelated live tasks whenever drain changes.
-    async fn assign_with_admission(
-        &self,
-        feed: &str,
-        value: Vec<u8>,
-        capture: &str,
-        admission: &[Compare],
-    ) -> Result<Authority> {
-        self.check().await?;
+    async fn checks_with_capture(&self, capture: &str) -> Result<Vec<Compare>> {
         let target = format!(
             "/tidb/cdc/{}/__cdc_meta__/capture/{capture}",
             self.cdc_cluster
@@ -743,6 +726,36 @@ impl Authority {
             compare(&target.key, 4, TargetUnion::Lease(target.lease)),
             compare(&target.key, 3, TargetUnion::Value(target.value)),
         ]);
+        Ok(checks)
+    }
+
+    // A reused assignment still needs to fence the remote executor. The
+    // assignment key itself survives the executor's registration lease.
+    pub(crate) async fn bind_capture(&self, capture: &str) -> Result<Self> {
+        let mut bound = self.child();
+        bound.checks = self.checks_with_capture(capture).await?;
+        Ok(bound)
+    }
+
+    pub(crate) async fn assign(
+        &self,
+        feed: &str,
+        value: Vec<u8>,
+        capture: &str,
+    ) -> Result<Authority> {
+        self.assign_with_admission(feed, value, capture, &[]).await
+    }
+    // Admission compares belong to this transaction only. Keeping them in the
+    // returned writer would fence unrelated live tasks whenever drain changes.
+    async fn assign_with_admission(
+        &self,
+        feed: &str,
+        value: Vec<u8>,
+        capture: &str,
+        admission: &[Compare],
+    ) -> Result<Authority> {
+        self.check().await?;
+        let mut checks = self.checks_with_capture(capture).await?;
         let key = self.assignment_key(feed);
         let old = self.assignment(feed).await?.map_or(0, |(_, r)| r as i64);
         let mut commit_checks = checks.clone();

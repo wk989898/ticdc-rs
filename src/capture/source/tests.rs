@@ -2761,6 +2761,64 @@
     }
 
     #[tokio::test]
+    async fn ordered_delivery_wakes_only_for_complete_commits_but_publishes_idle_ranges() {
+        for producer in [true, false] {
+            let (mut puller, sender, root) = with_regions(&[1, 2]).await;
+            puller.tick.reset_after(Duration::from_secs(60));
+            let (_stop, mut control) = crate::worker::Control::new(String::new());
+            control.ordered_transactions = true;
+            control.source_collector = !producer;
+            // At 15 there is no ready row. The remote producer must still
+            // unblock its peers. The maintainer should wait for both ranges.
+            for events in [
+                vec![
+                    entries(1, 0, vec![initialized(), committed(b"ra", 20, b"a")]),
+                    entries(2, 0, vec![initialized()]),
+                    resolved(1, 0, 30),
+                    resolved(2, 0, 15),
+                ],
+                vec![
+                    entries(2, 0, vec![committed(b"rb", 20, b"b")]),
+                    resolved(2, 0, 25),
+                ],
+            ] {
+                sender
+                    .send(Ok(Received {
+                        delivery: None,
+                        _batch_charges: Vec::new(),
+                        message: cdcpb::ChangeDataEvent {
+                            events,
+                            resolved_ts: None,
+                        },
+                        _charge: puller
+                            .flow
+                            .raw_charge(1, std::future::ready(false))
+                            .await
+                            .unwrap(),
+                    }))
+                    .await
+                    .unwrap();
+            }
+            let next = tokio::time::timeout(Duration::from_secs(3), puller.next(&mut control))
+                .await
+                .expect("ordered progress cannot depend on a maintenance tick")
+                .unwrap();
+            if producer {
+                assert_eq!(next, Some(15));
+                puller.pipeline.acknowledge(15).await.unwrap();
+                frontier(&mut puller, &mut control, 25).await;
+            } else {
+                assert_eq!(next, Some(25));
+            }
+            let rows = puller.pipeline.store.batch(20, &[], None).await.unwrap();
+            assert_eq!(rows.len(), 2);
+            assert_eq!(puller.flow.stats.queued_bytes.load(Ordering::Relaxed), 0);
+            drop(puller);
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[tokio::test]
     async fn idle_frontier_returns_without_cancelling_a_sorter_operation() {
         let (mut puller, _sender, root) = isolated().await;
         let (_stop, mut control) = crate::worker::Control::new("mysql://root@127.0.0.1:1".into());

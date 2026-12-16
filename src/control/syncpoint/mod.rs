@@ -112,6 +112,9 @@ impl State {
     pub fn frontier(&self, resolved: u64) -> u64 {
         self.next.map_or(resolved, |ts| ts.min(resolved))
     }
+    pub(crate) fn due(&self, ts: u64) -> bool {
+        self.next == Some(ts)
+    }
 
     pub(crate) async fn record_after_dml(
         &self,
@@ -119,7 +122,7 @@ impl State {
         feed: &str,
         end: u64,
     ) -> Result<()> {
-        if self.next == Some(end) {
+        if self.due(end) {
             // The ordered writer commits DML and its root checkpoint together.
             // Save the pending mapping in that same transaction for recovery.
             sqlx::query("INSERT INTO tidb_cdc.pending_syncpoints(feed,ts,finished,sink_started) VALUES(?,?,0,0)")

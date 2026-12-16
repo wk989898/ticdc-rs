@@ -23,6 +23,7 @@
     fn headers() -> Vec<Header> {
         (0..3)
             .map(|n| Header {
+                ordered_digest: None,
                 feed: "7:managed:c:f".into(),
                 revision: 10 + n,
                 checkpoint: 99,

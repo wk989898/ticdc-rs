@@ -40,6 +40,7 @@
         assert_eq!(cases.len(), 14);
         for case in cases {
             let feed = Feed {
+                ordered_transactions: false,
                 sink_uri: case["uri"].as_str().unwrap().into(),
                 downstream: None,
                 replica: json!({}),

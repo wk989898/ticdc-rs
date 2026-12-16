@@ -37,6 +37,9 @@ struct Entry {
     parent: u64,
     uri: String,
     pools: Arc<Pools>,
+    // One empty receiver sorter per ordered feed. Retire it with the parent
+    // assignment, including when the feed stops without sending another RPC.
+    ordered: Option<Box<crate::pipeline::Pipeline>>,
 }
 #[derive(Default)]
 struct State {
@@ -105,6 +108,28 @@ impl Registry {
         });
         registry
     }
+    pub(crate) fn take_ordered(
+        &self,
+        feed: &str,
+        parent: u64,
+    ) -> Option<Box<crate::pipeline::Pipeline>> {
+        let mut state = self.state.lock().unwrap();
+        let entry = state.entries.get_mut(feed)?;
+        let pipeline = entry.ordered.take()?;
+        (entry.parent == parent).then_some(pipeline)
+    }
+
+    pub(crate) fn put_ordered(&self, parent: u64, pipeline: Box<crate::pipeline::Pipeline>) {
+        let mut state = self.state.lock().unwrap();
+        if let Some(entry) = state
+            .entries
+            .get_mut(&pipeline.feed)
+            .filter(|e| e.parent == parent)
+        {
+            entry.ordered = Some(pipeline);
+        }
+    }
+
     pub async fn wait_closed(&self) -> Result<()> {
         let mut finished = self.finished.clone();
         while !*finished.borrow_and_update() {
@@ -201,6 +226,7 @@ impl Registry {
                         parent,
                         uri: uri.into(),
                         pools: pool.clone(),
+                        ordered: None,
                     },
                 );
                 true

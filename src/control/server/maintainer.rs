@@ -80,13 +80,13 @@ impl std::fmt::Display for Failed {
 }
 impl std::error::Error for Failed {}
 
-fn needs_assigned_maintainer(span_sinks: bool, mq: Option<&crate::mq::Spec>) -> bool {
+fn needs_assigned_maintainer(sql_dispatch: bool, mq: Option<&crate::mq::Spec>) -> bool {
     // Catalog DDLs for broker and storage sinks can create nested range PASS
     // dispatchers even on one capture and with table splitting disabled.
     // Those dispatchers require an actual feed assignment, not the manifest
     // revision used for coordinator-local GC fencing. Blackhole does not send
     // these sink participants; the existing local path remains valid there.
-    span_sinks || mq.is_some_and(|sink| !matches!(sink, crate::mq::Spec::Blackhole(_)))
+    sql_dispatch || mq.is_some_and(|sink| !matches!(sink, crate::mq::Spec::Blackhole(_)))
 }
 
 impl Manager {
@@ -281,7 +281,10 @@ impl Manager {
         if (single || local_redo)
             && target.0 == authority.capture_id
             && !self.placements.contains_key(id)
-            && !needs_assigned_maintainer(config.span_sinks, config.mq.as_ref())
+            && !needs_assigned_maintainer(
+                config.span_sinks || config.ordered_transactions,
+                config.mq.as_ref(),
+            )
             && self.redo(id)?.is_none()
         {
             return Ok(false);
@@ -759,6 +762,9 @@ impl Service {
             .context("assignment absent")?;
         ensure!(revision == request.revision, "assignment changed");
         let work: Work = serde_json::from_slice(&bytes)?;
+        if let Some(native) = &work.entry.native {
+            native.validate_ordering(work.entry.redo.is_some())?;
+        }
         ensure!(
             work.binding == self.binding
                 && work.target == self.registration.capture_id
@@ -1136,7 +1142,11 @@ pub(super) fn project(mut config: Config, entry: &Entry) -> Config {
         // Native SQL dispatchers deliver independent table prefixes even when
         // automatic splitting across captures is disabled. The latter still
         // controls region_split and the public split/merge operations.
-        config.span_sinks = entry.redo.is_none() && crate::sql_sink::is_sql(&native.sink_uri);
+        config.ordered_transactions =
+            crate::replica_validation::ordered_transactions(&native.replica);
+        config.span_sinks = entry.redo.is_none()
+            && crate::sql_sink::is_sql(&native.sink_uri)
+            && !config.ordered_transactions;
         // Native SQL waits for actual DML before requiring a target table.
         // Redo and span scheduling retain their existing baseline contract.
         config.allow_missing_targets =

@@ -206,6 +206,8 @@ pub(crate) async fn targets(
 enum Operation {
     #[default]
     Rows,
+    // Distinct wire type: a legacy Rows receiver would merge the commits.
+    Ordered,
     PulsarWindow {
         tables: Vec<i64>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -470,9 +472,23 @@ struct Header {
     ts: u64,
     catalog: SharedCatalog,
     jobs: Value,
+    // Per-request proof, separate from the reusable assignment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ordered_digest: Option<[u8; 32]>,
     #[serde(default)]
     operation: Operation,
 }
+
+impl Header {
+    fn verify_ordered_rows(&self, store: &mut crate::sorter::Store, jobs: &[u8]) -> Result<()> {
+        ensure!(
+            self.ordered_digest == Some(store.ordered_digest(self.checkpoint, self.ts, jobs)?),
+            "ordered dispatcher row set differs from source"
+        );
+        Ok(())
+    }
+}
+
 fn receive_order(row: &crate::cdcpb::event::Row, after: &mut (u64, Vec<u8>)) -> Result<()> {
     // Match the sender's sorter index, including start TSO and D/U/I order.
     // Mixed updates/inserts at one commit TSO need not have increasing keys.
@@ -737,6 +753,9 @@ pub(crate) async fn batch_end(
     upper: u64,
     store: &mut crate::sorter::Store,
 ) -> Result<u64> {
+    if config.ordered_transactions {
+        return store.ordered_end(first, upper, jobs.map(|table| table.prefix.as_slice()));
+    }
     let tables = catalog.tables()?;
     if mq_window_tables(config, &tables).is_some() {
         return pulsar_window_end(&tables.iter().collect::<Vec<_>>(), jobs, first, upper, store).await;
@@ -827,6 +846,14 @@ pub(crate) async fn flush(
         }
     };
     let mut operation = Operation::Rows;
+    let mut client = None;
+    if config.ordered_transactions {
+        operation = Operation::Ordered;
+        if control.ordered_client.is_none() {
+            control.ordered_client = Some(http_client(&config.tls)?);
+        }
+        client = control.ordered_client.clone();
+    }
     if let Some(ids) = mq_window_tables(config, &tables) {
         if ids.len() > INLINE_MQ_WINDOW_TABLES {
             log::debug!("wide ordered MQ catalog window feed={feed} tables={} checkpoint={} end={ts}", ids.len(), pipeline.checkpoint);
@@ -853,7 +880,7 @@ pub(crate) async fn flush(
         operation,
         None,
         control,
-        None,
+        client.as_ref(),
     )
     .await?;
     Ok(true)
@@ -1134,6 +1161,7 @@ async fn assign(
         matches!(
             operation,
             Operation::Parallel { .. }
+                | Operation::Ordered
                 | Operation::Span { .. }
                 | Operation::PulsarWindow { .. }
                 | Operation::KafkaWindow { .. }
@@ -1146,10 +1174,12 @@ async fn assign(
     )?;
     let role = lane_key(feed, operation);
     let bytes = serde_json::to_vec(&work)?;
-    if matches!(operation, Operation::Span { .. }) {
+    if matches!(operation, Operation::Span { .. } | Operation::Ordered) {
         if let Some((saved, revision)) = parent.assignment(&role).await? {
             if saved == bytes {
                 let assigned = bound
+                    .bind_capture(&target.capture)
+                    .await?
                     .assigned(
                         &role,
                         revision,
@@ -1530,7 +1560,20 @@ async fn dispatch_bound(
         control.recovery.clone(),
     )
     .await?;
+    let ordered_digest = if matches!(operation, Operation::Ordered) {
+        let source = pipeline
+            .as_deref_mut()
+            .context("ordered dispatcher has no pipeline")?;
+        Some(
+            source
+                .store
+                .ordered_digest(source.checkpoint, ts, &jobs.prefix)?,
+        )
+    } else {
+        None
+    };
     let header = Header {
+        ordered_digest,
         feed: feed.into(),
         revision: assigned.epoch,
         checkpoint: if matches!(
@@ -2079,7 +2122,8 @@ impl Service {
                 && header.feed.len() <= 400
                 && work.target.capture == self.registration.capture_id
                 && work.parent > work.coordinator_epoch
-                && work.operation == header.operation,
+                && work.operation == header.operation
+                && header.ordered_digest.is_some() == matches!(header.operation, Operation::Ordered),
             "invalid dispatcher assignment"
         );
         self.maintainer_epochs
@@ -2124,6 +2168,23 @@ impl Service {
                 primary,
                 hint_revision,
             )?);
+        }
+        if matches!(header.operation, Operation::Ordered) {
+            let (primary, hint_revision, barrier_revision) = work
+                .routing
+                .context("ordered dispatcher has no routing fence")?;
+            ensure!(
+                work.mq.is_none()
+                    && !work.span_sinks
+                    && work.parent_dispatcher.is_none()
+                    && crate::sql_sink::is_sql(&work.downstream)
+                    && tables.iter().any(|t| t.id == primary && t.present()),
+                "invalid ordered SQL assignment"
+            );
+            bindings.extend([
+                (barrier(&header.feed), barrier_revision),
+                (hint(&header.feed, primary), hint_revision),
+            ]);
         }
         if matches!(header.operation, Operation::Parallel { .. }) {
             if let Operation::Parallel {
@@ -2441,15 +2502,36 @@ impl Service {
                 }
                 return Ok(json!({"revision":revision,"checkpoint":header.ts,"rows":0}));
             }
-            let mut pipeline = crate::pipeline::Pipeline::new(
-                [],
-                header.checkpoint,
-                &namespace,
-                &control.sorter_dir,
-                config.sorter.clone(),
-                control.stats.clone(),
-            )
-            .await?;
+            let ordered = matches!(header.operation, Operation::Ordered);
+            let cached = if ordered {
+                self.sql_pools
+                    .take_ordered(&header.feed, work.parent)
+                    .filter(|p| p.store.spec == config.sorter && p.checkpoint <= header.checkpoint)
+            } else {
+                None
+            };
+            let mut pipeline = if let Some(mut cached) = cached {
+                cached.checkpoint = header.checkpoint;
+                control.stats = cached.store.stats.clone();
+                *cached
+            } else {
+                // DDL shares the same fenced role but needs its own scratch
+                // directory while an empty ordered sorter remains cached.
+                let scratch = if ordered {
+                    format!("{namespace}/ordered")
+                } else {
+                    namespace.clone()
+                };
+                crate::pipeline::Pipeline::new(
+                    [],
+                    header.checkpoint,
+                    &scratch,
+                    &control.sorter_dir,
+                    config.sorter.clone(),
+                    control.stats.clone(),
+                )
+                .await?
+            };
             pipeline.feed = header.feed.clone();
             if let Some(memory) = memory {
                 pipeline.store.memory_budget(memory).await?;
@@ -2459,6 +2541,7 @@ impl Service {
             let mut count = 0;
             let mut traffic_bytes = 0_u64;
             let mut stamps = BTreeSet::new();
+            let mut start_ts = 0;
             let mut touched = BTreeSet::new();
             let mut pending = crate::sorter::receive::Batch::new(&pipeline.store);
             loop {
@@ -2493,6 +2576,17 @@ impl Service {
                             "parallel dispatcher contains a different source commit"
                         );
                     }
+                    if ordered {
+                        ensure!(
+                            if row.commit_ts == after.0 {
+                                row.start_ts == start_ts
+                            } else {
+                                stamps.len() < crate::sorter::ORDERED_COMMITS
+                            },
+                            "invalid ordered transaction group"
+                        );
+                        start_ts = row.start_ts;
+                    }
                     receive_order(&row, &mut after)?;
                     touched.insert(
                         tables
@@ -2509,8 +2603,17 @@ impl Service {
             }
             frames.finish().await?;
             pending.flush(&mut pipeline.store).await?;
+            if ordered {
+                ensure!(
+                    stamps.last() == Some(&header.ts),
+                    "incomplete ordered window"
+                );
+                // The terminal frame and final TSO alone cannot detect a
+                // missing middle transaction or one missing table in a commit.
+                header.verify_ordered_rows(&mut pipeline.store, &jobs.prefix)?;
+            }
             if config.mq.is_none()
-                && matches!(header.operation, Operation::Span { block: None, .. })
+                && (ordered || matches!(header.operation, Operation::Span { block: None, .. }))
             {
                 pipeline.store.reuse_delivery_pages();
             }
@@ -2555,8 +2658,8 @@ impl Service {
             };
             control.sql_control = shared_pools.as_ref().map(|pools| pools.control.clone());
             let shared_pool = shared_pools.as_ref().map(|pools| pools.dml.clone());
-            let retain_role =
-                matches!(header.operation, Operation::Span { .. }) && shared_pool.is_some();
+            let retain_role = (ordered || matches!(header.operation, Operation::Span { .. }))
+                && shared_pool.is_some();
             let (mut down, data_slot, held_role) = if let Some(pool) = &shared_pool {
                 let (connection, permit, held) = pool
                     .take_role(retain_role.then_some(role.as_str()))
@@ -2797,26 +2900,40 @@ impl Service {
                     snapshot: config.snapshot,
                     verify_catalog: true,
                 };
-                crate::sql_writer::transact(
-                    &mut down,
-                    &mut batch,
-                    crate::sql_writer::Session {
-                        child_hash: children.is_some().then_some(hash),
-                        feed: &header.feed,
-                        checkpoint: header.checkpoint,
-                        end: Some(header.ts),
-                    },
-                    &mut control,
-                    &mut pd,
-                )
-                .await?;
+                if ordered {
+                    batch
+                        .transact_ordered(&mut down, &mut control, &mut pd)
+                        .await?;
+                } else {
+                    crate::sql_writer::transact(
+                        &mut down,
+                        &mut batch,
+                        crate::sql_writer::Session {
+                            child_hash: children.is_some().then_some(hash),
+                            feed: &header.feed,
+                            checkpoint: header.checkpoint,
+                            end: Some(header.ts),
+                        },
+                        &mut control,
+                        &mut pd,
+                    )
+                    .await?;
+                }
                 // Keep source frames until the SQL COMMIT is known durable.
                 pipeline.store.acknowledge(header.ts).await?;
                 authority.check().await?;
                 control.sql_transport.close(&mut down).await?;
-                // An idle pooled data connection must hold no prior role's
-                // witness. The next assignment claims it with its own epoch.
-                if let Some(pool) = shared_pool {
+                if ordered {
+                    let held = crate::sql_session::retain(&mut down, &authority, &role).await?;
+                    shared_pool
+                        .context("ordered dispatcher has no SQL pool")?
+                        .put_role(down, data_slot.unwrap(), Some(held))
+                        .await?;
+                    // Only a fully committed, retired window is reusable.
+                    // Cancellation or any error above drops its private sorter.
+                    pipeline.checkpoint = header.ts;
+                    self.sql_pools.put_ordered(work.parent, Box::new(pipeline));
+                } else if let Some(pool) = shared_pool {
                     crate::sql_session::release(&mut down, &role).await?;
                     pool.put(down, data_slot.unwrap()).await?;
                 } else {

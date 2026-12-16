@@ -25,6 +25,7 @@
             "batch_size":8, "state":"stopped"
         })).unwrap();
         entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
             sink_uri: manager.base.downstream.clone(),
             downstream: None,
             replica: crate::config_binding::replica_defaults(),
@@ -71,6 +72,7 @@
             "batch_size":8, "state":"stopped"
         })).unwrap();
         entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
             sink_uri: downstream.clone(),
             downstream: Some(downstream),
             replica: crate::config_binding::replica_defaults(),
@@ -241,6 +243,7 @@
         let mut native = legacy.clone();
         native.id = "native".into();
         native.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
             sink_uri: manager.base.downstream.clone(),
             downstream: Some(manager.base.downstream.clone()),
             replica: crate::config_binding::replica_defaults(),
@@ -366,6 +369,7 @@
             event_filter: Default::default(),
             table_route: Default::default(),
             syncpoint: None,
+            ordered_transactions: false,
             span_sinks: false,
             balance_move_batch_size: 1024,
             coordinator_check_balance_interval: Duration::from_secs(15),
@@ -706,6 +710,65 @@
         }
         fs::remove_dir_all(manager.directory).unwrap();
     }
+    #[tokio::test]
+    async fn ordered_transactions_select_serial_sql_for_file_and_uri_options() {
+        let (manager, _) = manager();
+        for (uri, sink) in [
+            (
+                "mysql://root@sink:4001/",
+                json!({"transaction_atomicity":"ordered"}),
+            ),
+            (
+                "tidb://root@sink:4001/?transaction-atomicity=ordered&worker-count=8",
+                json!({}),
+            ),
+        ] {
+            let prepared = crate::replica_validation::prepare(
+                &json!({"sink_uri":uri, "replica_config":{"sink":sink}}),
+                |_| async { Ok(()) },
+            )
+            .await
+            .unwrap();
+            crate::native_create::runtime_guard(&prepared.replica, uri)
+                .await
+                .unwrap();
+            let entry: Entry = serde_json::from_value(json!({
+                "id":"ordered", "table":"", "snapshot":false, "batch_size":8,
+                "state":"stopped", "error":null,
+                "native":{"sink_uri":uri, "downstream":null, "ordered_transactions":true,
+                    "replica":prepared.replica, "created_at":"test",
+                    "gid":{"high":1,"low":1}}
+            }))
+            .unwrap();
+            let config = maintainer::project(manager.base.clone(), &entry);
+            assert!(config.ordered_transactions);
+            assert!(!config.span_sinks);
+            assert!(!crate::sql_parallel::enabled(&config));
+            let mut incompatible = prepared.replica;
+            incompatible["scheduler"]["enable_table_across_nodes"] = json!(true);
+            assert!(crate::native_create::runtime_guard(&incompatible, uri)
+                .await
+                .is_err());
+            incompatible["scheduler"]["enable_table_across_nodes"] = json!(false);
+            incompatible["consistent"]["level"] = json!("eventual");
+            incompatible["consistent"]["storage"] = json!("file:///tmp/ordered-redo");
+            assert!(crate::native_create::runtime_guard(&incompatible, uri)
+                .await
+                .is_err());
+        }
+        for uri in ["kafka://broker/topic", "file:///tmp/events", "blackhole://"] {
+            let request = json!({"sink_uri":uri, "replica_config":{
+                "sink":{"transaction_atomicity":"ordered"}
+            }});
+            assert!(
+                crate::replica_validation::prepare(&request, |_| async { Ok(()) })
+                    .await
+                    .is_err()
+            );
+        }
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+
     #[tokio::test]
     async fn validated_native_scheduler_reaches_storage_pulsar_and_existing_sink_execution() {
         let (manager, _) = manager();

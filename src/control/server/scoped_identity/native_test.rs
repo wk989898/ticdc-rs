@@ -83,6 +83,7 @@ fn native(mut entry: Entry, start: u64) -> Result<Entry> {
     entry.filter = Some(crate::native_create::filter(&replica)?);
     let downstream = crate::sql_batch::project("mysql://root@127.0.0.1:3306", &replica)?;
     entry.native = Some(crate::native_create::Feed {
+        ordered_transactions: false,
         sink_uri: "mysql://root@127.0.0.1:3306".into(),
         downstream: Some(downstream),
         replica,

@@ -1,6 +1,46 @@
     use super::*;
 
     #[test]
+    fn ordered_feed_requires_an_explicit_marker_in_manifests_and_assignments() {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct LegacyFeed {
+            sink_uri: String,
+            downstream: Option<String>,
+            replica: Value,
+            created_at: String,
+            gid: Gid,
+        }
+        let mut feed: Feed = serde_json::from_value(json!({
+            "sink_uri":"mysql://sink", "downstream":null, "replica":{},
+            "created_at":"test", "gid":{"high":1,"low":1}
+        }))
+        .unwrap();
+        feed.validate_ordering(false).unwrap();
+        let legacy: LegacyFeed =
+            serde_json::from_value(serde_json::to_value(&feed).unwrap()).unwrap();
+        assert_eq!(legacy.sink_uri, feed.sink_uri);
+        assert_eq!(legacy.downstream, feed.downstream);
+        assert_eq!(legacy.replica, feed.replica);
+        assert_eq!(legacy.created_at, feed.created_at);
+        assert_eq!(legacy.gid.low, feed.gid.low);
+
+        feed.replica["sink"] = json!({"transaction_atomicity":"ordered"});
+        assert!(feed.validate_ordering(false).is_err());
+        feed.ordered_transactions = true;
+        feed.validate_ordering(false).unwrap();
+        let saved = serde_json::to_value(&feed).unwrap();
+        assert!(serde_json::from_value::<LegacyFeed>(saved.clone()).is_err());
+        let mut restored: Feed = serde_json::from_value(saved).unwrap();
+        restored.validate_ordering(false).unwrap();
+        assert!(restored.validate_ordering(true).is_err());
+        restored.replica["scheduler"] = json!({"enable_table_across_nodes":true});
+        assert!(restored.validate_ordering(false).is_err());
+        restored.replica = json!({});
+        assert!(restored.validate_ordering(false).is_err());
+    }
+
+    #[test]
     fn classic_metadata_reads_keep_status_without_returning_sink_configuration_or_messages() {
         let full = json!({
             "id":"data-feed","keyspace":"default","checkpoint_ts":456,"state":"warning",
@@ -32,6 +72,7 @@
     #[test]
     fn native_list_carries_warning_in_running_error_and_preserves_terminal_error_priority() {
         let feed = Feed {
+            ordered_transactions: false,
             sink_uri: "blackhole://".into(),
             downstream: None,
             replica: json!({}),

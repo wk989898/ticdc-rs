@@ -12,6 +12,10 @@ pub(crate) fn is_project_version(version: &str) -> bool {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Feed {
+    // Manifests and maintainer assignments both carry Feed. Older readers
+    // deny unknown fields here, but accept arbitrary JSON inside replica.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ordered_transactions: bool,
     pub sink_uri: String,
     pub downstream: Option<String>,
     pub replica: Value,
@@ -107,6 +111,32 @@ fn raw_config_only(value: &Value, baseline: &Value) -> bool {
         })
     })
 }
+
+impl Feed {
+    pub(crate) fn validate_ordering(&self, redo: bool) -> Result<()> {
+        ensure!(
+            self.ordered_transactions
+                == crate::replica_validation::ordered_transactions(&self.replica),
+            "ordered transaction marker differs from replica configuration"
+        );
+        validate_ordered(&self.replica, &self.sink_uri, redo)
+    }
+}
+
+fn validate_ordered(replica: &Value, uri: &str, redo: bool) -> Result<()> {
+    if crate::replica_validation::ordered_transactions(replica) {
+        ensure!(
+            crate::sql_sink::is_sql(uri) && !redo,
+            "ordered transactions require a MySQL or TiDB sink without redo"
+        );
+        ensure!(
+            replica["scheduler"]["enable_table_across_nodes"] != true,
+            "ordered transactions require scheduler.enable-table-across-nodes=false"
+        );
+    }
+    Ok(())
+}
+
 // Preserve validated settings in their native representation. Do not accept a
 // semantic option whose execution the current worker cannot yet provide.
 pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
@@ -126,6 +156,11 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
         defaults["sink"]["protocol"] = replica["sink"]["protocol"].clone();
     }
     let redo = redo(replica, uri)?;
+    validate_ordered(replica, uri, redo.is_some())?;
+    if crate::replica_validation::ordered_transactions(replica) {
+        defaults["sink"]["transaction_atomicity"] =
+            replica["sink"]["transaction_atomicity"].clone();
+    }
     if let Some(redo) = &redo {
         defaults["consistent"]["level"] = json!("eventual");
         defaults["consistent"]["storage"] = json!(redo.storage);

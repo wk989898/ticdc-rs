@@ -32,6 +32,7 @@ pub struct Config {
     pub event_filter: crate::event_filter::Spec,
     pub(crate) table_route: crate::table_route::Spec,
     pub(crate) syncpoint: Option<crate::syncpoint::Spec>,
+    pub(crate) ordered_transactions: bool,
     pub(crate) span_sinks: bool,
     pub(crate) balance_move_batch_size: usize,
     pub(crate) coordinator_check_balance_interval: Duration,
@@ -184,6 +185,7 @@ impl Config {
             bdr_mode: false,
             collector_batch: None,
             syncpoint: None,
+            ordered_transactions: false,
             span_sinks: false,
             balance_move_batch_size: 1024,
             coordinator_check_balance_interval: Duration::from_secs(15),
@@ -285,6 +287,7 @@ pub struct Control {
     pub(crate) recovery: crate::ddl_ts::Startup,
     pub(crate) syncpoint: crate::syncpoint::State,
     pub(crate) sql_control: Option<Arc<crate::sql_pool::Pool>>,
+    pub(crate) ordered_client: Option<reqwest::Client>,
     pub(crate) authority: Option<crate::presence::Authority>,
     pub(crate) downstream: String,
     pub upstream: String,
@@ -315,6 +318,7 @@ pub struct Control {
     pub(crate) payload_cache: Option<Arc<crate::sorter::payloads::Cache>>,
     pub stats: Arc<crate::sorter::Stats>,
     pub(crate) retry_remote: Option<crate::retry::Remote>,
+    pub(crate) ordered_transactions: bool,
     pub(crate) source_collector: bool,
     pub(crate) collector_sql: bool,
     last_gc: std::time::Instant,
@@ -335,6 +339,7 @@ impl Control {
                 recovery: Default::default(),
                 syncpoint: Default::default(),
                 sql_control: None,
+                ordered_client: None,
                 authority: None,
                 downstream: String::new(),
                 upstream,
@@ -366,6 +371,7 @@ impl Control {
                 payload_cache: None,
                 stats: Arc::default(),
                 retry_remote: None,
+                ordered_transactions: false,
                 source_collector: true,
                 collector_sql: true,
                 last_gc: std::time::Instant::now(),
@@ -378,6 +384,7 @@ impl Control {
         Ok(())
     }
     pub fn configure(&mut self, config: &Config) {
+        self.ordered_client = None;
         self.broker_sink = matches!(config.mq.as_ref(), Some(crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_)));
         if self.source_binding.scope != config.keyspace || self.upstream != config.upstream {
             self.source_binding =
@@ -428,6 +435,7 @@ impl Control {
         self.output_raw_change_event = config.output_raw_change_event;
         self.bdr_mode = config.bdr_mode;
         self.collector_batch = config.collector_batch;
+        self.ordered_transactions = config.ordered_transactions;
         self.collector_sql = config.mq.is_none();
         self.source_status = config.status.clone();
         self.integrity = config.integrity.clone();

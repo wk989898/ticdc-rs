@@ -213,15 +213,18 @@ pub struct Store {
     #[cfg(test)]
     range_presence_steps: usize,
 }
+const RECORD_PREFIX_LEN: usize = 11;
+pub(crate) const ORDERED_COMMITS: usize = 256;
+
 pub(crate) fn order_key(row: &EventRow) -> Vec<u8> {
     // logservice/eventstore.EncodeKey: physical table, start TSO, D/U/I, key.
     // Commit TSO is the leading index component in the sorter. Private payload
     // compression does not change this source-record ordering.
-    let mut key = if row.key.len() >= 11 {
-        row.key[..11].to_vec()
-    } else {
-        Vec::new()
-    };
+    let mut key = row
+        .key
+        .get(..RECORD_PREFIX_LEN)
+        .unwrap_or_default()
+        .to_vec();
     key.extend_from_slice(&row.start_ts.to_be_bytes());
     key.push(if row.op_type == 2 {
         0
@@ -1183,6 +1186,106 @@ impl Store {
             Some(prefix),
             128,
         )
+    }
+
+    /// Fingerprint the rows in (checkpoint, end] independently of the paged
+    /// Order scan that sends them. Both stores index Metadata by commit TSO
+    /// and raw record key. Exclude local storage sizes and DDL control rows.
+    pub(crate) fn ordered_digest(
+        &mut self,
+        checkpoint: u64,
+        end: u64,
+        jobs: &[u8],
+    ) -> Result<[u8; 32]> {
+        ensure!(
+            checkpoint < end && !jobs.is_empty(),
+            "invalid ordered range"
+        );
+        storage::blocking(|| {
+            let mut view = self.db.view(self.tx.as_mut())?;
+            let bounds = Self::timestamp_bounds(Index::Metadata, checkpoint + 1, end);
+            let mut digest = Sha256::new();
+            for item in self.db.range(&mut view, bounds)? {
+                let (key, meta) = item?;
+                let raw_key = key.get(9..).context("short ordered metadata key")?;
+                if raw_key.starts_with(jobs) {
+                    continue;
+                }
+                // order_key includes the physical table, start TSO, operation
+                // and full row key. Length framing keeps variable keys distinct.
+                let order = meta.get(8..).context("short ordered metadata value")?;
+                digest.update(storage::time(&key)?.to_be_bytes());
+                digest.update((order.len() as u64).to_be_bytes());
+                digest.update(order);
+            }
+            Ok(digest.finalize().into())
+        })
+    }
+
+    /// Bound one ordered RPC without decoding payloads. A DDL timestamp must
+    /// go through catalog processing, even if it also has ordinary rows.
+    /// A single oversized transaction still travels whole in paged frames.
+    pub(crate) fn ordered_end(
+        &mut self,
+        first: u64,
+        upper: u64,
+        jobs: Option<&[u8]>,
+    ) -> Result<u64> {
+        let budget = (self.spec.batch_bytes() as u64).min(self.spec.disk_quota_bytes / 8);
+        storage::blocking(|| {
+            let mut view = self.db.view(self.tx.as_mut())?;
+            let mut end = first;
+            let mut previous = first;
+            let mut start = None;
+            let mut bytes = 0u64;
+            let mut commits = 1;
+            for entry in self.db.range(
+                &mut view,
+                Self::timestamp_bounds(Index::Metadata, first, upper),
+            )? {
+                let (key, meta) = entry?;
+                let ts = storage::time(&key)?;
+                if ts != end {
+                    if commits == ORDERED_COMMITS || bytes >= budget {
+                        break;
+                    }
+                    commits += 1;
+                    previous = end;
+                    end = ts;
+                    start = None;
+                }
+                // The metadata key is index + commit TSO + raw record key.
+                // Its value is the logical size followed by order_key.
+                if end != first && jobs.is_some_and(|prefix| key[9..].starts_with(prefix)) {
+                    return Ok(previous);
+                }
+                const START: usize = size_of::<u64>() + RECORD_PREFIX_LEN;
+                let row_start = timestamp(
+                    meta.get(START..START + size_of::<u64>())
+                        .context("missing transaction start TSO in sorter metadata")?,
+                )?;
+                if *start.get_or_insert(row_start) != row_start {
+                    if end != first {
+                        return Ok(previous);
+                    }
+                    return Err(Fatal(format!(
+                        "ordered delivery found multiple start TSOs at commit TSO {ts}"
+                    ))
+                    .into());
+                }
+                if jobs.is_some_and(|prefix| key[9..].starts_with(prefix)) {
+                    // Still validate all rows sharing the first timestamp.
+                    bytes = budget;
+                }
+                bytes = bytes
+                    .saturating_add(timestamp(&meta[..8])?)
+                    .saturating_add(16);
+                if end != first && bytes > budget {
+                    return Ok(previous);
+                }
+            }
+            Ok(end)
+        })
     }
 
     pub(crate) async fn transaction_size(&mut self, ts: u64) -> Result<(usize, usize)> {

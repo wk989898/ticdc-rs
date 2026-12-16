@@ -11,6 +11,7 @@ pub(super) struct Extent {
     pub keyspace: Option<super::super::keyspace::Identity>,
     pub old_values: bool,
     pub filter_loop: bool,
+    pub ordered_transactions: bool,
     pub sorter: crate::sorter::Spec,
     pub ranges: Vec<Span>,
 }
@@ -42,6 +43,7 @@ impl Extent {
             source: request.source,
             keyspace: request.keyspace.clone(),
             old_values: request.old_values,
+            ordered_transactions: request.ordered_transactions,
             filter_loop: crate::bdr::filter_loop(request.bdr_mode, &refs)?,
             sorter: request.sorter.clone(),
             ranges,
@@ -53,6 +55,7 @@ impl Extent {
             && self.keyspace == other.keyspace
             && self.old_values == other.old_values
             && self.filter_loop == other.filter_loop
+            && self.ordered_transactions == other.ordered_transactions
             && self.sorter == other.sorter
             && other.ranges.iter().all(|wanted| {
                 self.ranges.iter().any(|actual| {
@@ -468,6 +471,7 @@ pub(super) fn start_producer(
         let _permit = permit;
         let (_stop, mut control) = crate::worker::Control::new(service.base.upstream.clone());
         control.source_collector = false;
+        control.ordered_transactions = request.ordered_transactions;
         control.bdr_mode = request.bdr_mode;
         control.recovery = request.recovery.clone();
         control.payload_cache = service.base.payload_cache.clone();

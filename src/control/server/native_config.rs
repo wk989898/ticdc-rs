@@ -281,6 +281,7 @@ impl<'a> Update<'a> {
             None
         };
         let replica = replacement.as_ref().unwrap_or(&native.replica);
+        validate_transaction_order_update(&native.replica, replica, sink).map_err(bad)?;
         if let Some(uri) = sink.filter(|uri| crate::sql_sink::is_sql(uri)) {
             let dsn = crate::sql_batch::project(uri, replica).map_err(bad)?;
             let mut down = crate::sql_sink::connect(&dsn)
@@ -405,6 +406,29 @@ impl TargetBoundary {
         }
         Ok(())
     }
+}
+
+/// A paused span writer may already have committed part of a transaction
+/// beyond the root checkpoint. URI-only updates skip replica normalization.
+fn validate_transaction_order_update(
+    old: &Value,
+    replacement: &Value,
+    sink: Option<&str>,
+) -> anyhow::Result<()> {
+    use crate::replica_validation::{ordered_transactions, ORDERED};
+    let ordered = ordered_transactions(old);
+    let uri = sink
+        .filter(|uri| crate::sql_sink::is_sql(uri))
+        .map(crate::go_uri::Uri::parse)
+        .transpose()?;
+    let level = uri.as_ref().map(|uri| uri.get("transaction-atomicity"));
+    anyhow::ensure!(
+        ordered == ordered_transactions(replacement)
+            && level
+                .is_none_or(|value| value.is_empty() || (value == ORDERED.as_bytes()) == ordered),
+        "changing ordered transaction delivery requires a new changefeed"
+    );
+    Ok(())
 }
 
 /// Changing a reader limit must keep the persisted archive binding and all

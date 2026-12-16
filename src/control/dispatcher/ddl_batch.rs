@@ -505,6 +505,7 @@ async fn assign_headers(
         )?;
         operations.push((lane_key(feed, &operation), serde_json::to_vec(&work)?));
         headers.push(Header {
+            ordered_digest: None,
             feed: feed.into(),
             revision: 1,
             checkpoint,

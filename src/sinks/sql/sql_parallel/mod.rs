@@ -45,6 +45,7 @@ pub(crate) async fn receive(
 
 pub(crate) fn enabled(config: &Config) -> bool {
     !config.span_sinks
+        && !config.ordered_transactions
         && config.mq.is_none()
         && config.authority.is_some()
         && crate::sql_transport::Spec::parse(&config.downstream)

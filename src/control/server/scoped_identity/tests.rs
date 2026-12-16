@@ -10,6 +10,7 @@ fn entry(name: &str, keyspace: Option<crate::source::KeyspaceIdentity>) -> Entry
 }
 fn native(mut entry: Entry) -> Entry {
     entry.native = Some(crate::native_create::Feed {
+        ordered_transactions: false,
         sink_uri: "mysql://root@target:3306".into(),
         downstream: Some("mysql://root@target:3306".into()),
         replica: crate::config_binding::replica_defaults(),

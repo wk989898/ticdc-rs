@@ -6,6 +6,7 @@
             keyspace: None,
             old_values: true,
             filter_loop: false,
+            ordered_transactions: false,
             sorter: Default::default(),
             ranges: vec![Span {
                 table_id: 42,
@@ -13,6 +14,15 @@
                 end: vec![end],
             }],
         }
+    }
+
+    #[test]
+    fn ordered_subscribers_require_a_prompt_producer() {
+        let default = extent(1, 9);
+        let mut ordered = extent(1, 9);
+        ordered.ordered_transactions = true;
+        assert!(!default.covers(&ordered));
+        assert!(ordered.covers(&ordered));
     }
 
     #[test]

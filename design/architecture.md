@@ -111,6 +111,62 @@ differ while a snapshot, DDL, retry, or downstream operation is in progress. A r
 validated recovery state, and can rescan TiKV while the required MVCC history remains protected.
 [Pipeline](../src/capture/pipeline.rs) · [Source resume](../src/capture/source/resume.rs)
 
+### Ordered SQL transactions
+
+Set `[sink] transaction-atomicity = "ordered"` in a new native changefeed's TOML, set
+`replica_config.sink.transaction_atomicity` to `"ordered"` in the v2 API, or use
+`transaction-atomicity=ordered` in the sink URI. URI settings take precedence. Use MySQL or TiDB
+with transactional tables, redo disabled and `scheduler.enable-table-across-nodes = false`.
+Changing this mode requires a new feed because independent writers may have committed partial
+transactions beyond an existing checkpoint.
+
+The maintainer waits for the minimum resolved TSO across all subscribed ranges. It scans the
+sorter metadata in commit order and verifies that each commit TSO has one start TSO. One RPC
+carries up to 256 complete transactions already available at that frontier. The byte budget
+is the smaller of the sorter page budget and one eighth of the disk quota. A single oversized
+transaction travels alone in paged frames. A DDL job ends the preceding window.
+
+An ordered source publishes a newly resolved range as soon as it finishes the received
+frame, including progress on idle tables. The maintainer wakes immediately when that
+progress makes a complete transaction available. Periodic polling still runs maintenance
+and publishes idle checkpoints. TiKV's CDC timestamp interval and the slowest subscribed
+range can both affect end-to-end latency.
+
+The first table selects the executor for the whole window. The dispatcher reuses its assignment
+when the target, routing revisions and work configuration still match. It verifies the complete
+request before writing and uses one SQL session to commit each source transaction separately,
+including its feed checkpoint. The maintainer retires source rows only after the window is
+acknowledged. If delivery stops mid-window, recovery resumes from the last durable SQL checkpoint.
+A global unique key or an exact syncpoint boundary can require the maintainer to perform the
+same serial writes locally.
+
+Before the first SQL write, the executor compares a SHA-256 digest of the received row
+identities with the maintainer's independent scan of sorter metadata. This detects missing
+rows and missing transactions even when the last commit TSO matches. The digest covers
+commit and start TSOs, table IDs, operations and row keys. It excludes column values.
+
+For multi-transaction windows on MySQL 8, the writer can reuse a successful target schema
+check within the same window. Each transaction takes a metadata lock on the target and
+compares a fresh `SHOW CREATE TABLE` digest before reuse. A changed definition triggers
+full validation. Retries, pending DDL, BDR, checkpoint overrides and TiDB targets use
+the full validation path. No schema cache survives the window.
+
+The executor retains its empty sorter and pooled SQL session between windows. Reuse checks
+the current authority, executor registration lease and SQL ownership. Lease expiry invalidates
+the assignment monitor even if the TCP connection stays open. A failed or cancelled delivery
+discards its sorter.
+
+Upgrade all captures before enabling this mode. Ordered feeds carry an explicit marker in
+the shared manifest and the maintainer assignment. A binary that predates this marker will
+reject the whole manifest, including paused feeds. Remove ordered feeds before a downgrade.
+Ordinary feeds keep their existing wire format.
+
+The guarantee covers incremental DML selected by one changefeed. The source provides row changes
+and commit order, so the order of individual SQL statements inside a transaction can differ.
+Statement batching and sorter pages preserve the transaction boundary. A slow transaction blocks
+later commits even with multiple SQL workers. If distinct start TSOs share a commit TSO, delivery
+stops before that group because the durable checkpoint has only commit-TSO precision.
+
 ## Sink progress contracts
 
 | Path | What permits progress to advance |

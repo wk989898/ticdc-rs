@@ -41,6 +41,7 @@ async fn pause_retains_drain_intent_until_the_placement_fence_succeeds() {
     .unwrap();
     let mut entry = entry;
     entry.native = Some(crate::native_create::Feed {
+        ordered_transactions: false,
         sink_uri: "blackhole://".into(),
         downstream: None,
         replica: crate::config_binding::replica_defaults(),

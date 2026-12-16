@@ -780,8 +780,9 @@ impl Multi {
             control.default_balance.clone(),
         ));
         let mut validate_target = true;
-        let mut recover_dispatcher =
-            crate::sql_parallel::enabled(&self.config) || crate::span_sink::enabled(&self.config);
+        let mut recover_dispatcher = self.config.ordered_transactions
+            || crate::sql_parallel::enabled(&self.config)
+            || crate::span_sink::enabled(&self.config);
         let mut reconnect = false;
         loop {
             if control.stopped() {
@@ -1035,6 +1036,7 @@ impl Multi {
             &refs,
             cp,
             self.mq.is_some()
+                || self.config.ordered_transactions
                 || crate::sql_parallel::enabled(&self.config)
                 || crate::span_sink::enabled(&self.config)
                 || tables.iter().any(Table::needs_old_value)
@@ -1138,6 +1140,9 @@ impl Multi {
                         self.flush(&catalog, end, &mut puller.pipeline, control)
                             .await?;
                         puller.pipeline.acknowledge(end).await?;
+                        if self.config.ordered_transactions {
+                            control.recovery.prune(end);
+                        }
                         continue;
                     }
                     let mut after = Vec::new();
@@ -1307,7 +1312,11 @@ impl Multi {
             "catalog checkpoint cannot move backwards"
         );
         let tables = catalog.tables()?;
-        let ordered_sql = self.mq.is_none() && tables.iter().any(|table| table.global_unique);
+        // Only the maintainer owns the syncpoint state. At an exact boundary
+        // it must persist the pending mapping with the same SQL commit.
+        let ordered_sql = self.mq.is_none()
+            && (tables.iter().any(|table| table.global_unique)
+                || self.config.ordered_transactions && control.syncpoint.due(ts));
         if !ordered_sql
             && crate::span_sink::flush(
                 &self.config,
@@ -1375,19 +1384,25 @@ impl Multi {
                 snapshot: self.config.snapshot,
                 verify_catalog: false,
             };
-            crate::sql_writer::transact(
-                &mut self.down,
-                &mut batch,
-                crate::sql_writer::Session {
-                    child_hash: None,
-                    feed: &self.feed,
-                    checkpoint,
-                    end: Some(ts),
-                },
-                control,
-                &mut self.pd,
-            )
-            .await?;
+            if self.config.ordered_transactions {
+                batch
+                    .transact_ordered(&mut self.down, control, &mut self.pd)
+                    .await?;
+            } else {
+                crate::sql_writer::transact(
+                    &mut self.down,
+                    &mut batch,
+                    crate::sql_writer::Session {
+                        child_hash: None,
+                        feed: &self.feed,
+                        checkpoint,
+                        end: Some(ts),
+                    },
+                    control,
+                    &mut self.pd,
+                )
+                .await?;
+            }
             if ordered_sql {
                 crate::syncpoint::before_checkpoint(control, &mut self.pd, &self.feed, ts, ts)
                     .await?;

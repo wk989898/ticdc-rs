@@ -141,6 +141,7 @@ async fn retained_native_flags_keep_recovered_classic_and_scoped_gc_protected() 
                 let point = 200 + expected.len() as u64;
                 let mut feed = entry(&id, keyspace.clone(), point);
                 feed.native = Some(crate::native_create::Feed {
+                    ordered_transactions: false,
                     sink_uri: uri.into(),
                     downstream: None,
                     replica: prepared.replica,

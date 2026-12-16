@@ -390,6 +390,7 @@ fn native_glue_config_projection_and_public_model_preserve_credential_boundaries
     config.registry = "http://registry:8081".into();
     assert!(config.validate().is_err());
     let feed = crate::native_create::Feed {
+        ordered_transactions: false,
         sink_uri: "kafka://localhost/events?protocol=avro".into(),
         downstream: None,
         replica: replica.clone(),

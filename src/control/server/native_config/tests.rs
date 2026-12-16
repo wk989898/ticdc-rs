@@ -1,5 +1,30 @@
     use super::*;
 
+    #[test]
+    fn ordered_transactions_cannot_be_toggled_by_config_or_uri_updates() {
+        let ordered = json!({"sink":{"transaction_atomicity":"ordered"}});
+        let ordinary = json!({"sink":{}});
+        for (before, after, uri) in [
+            (
+                &ordinary,
+                &ordered,
+                "mysql://sink?transaction-atomicity=ordered",
+            ),
+            (
+                &ordered,
+                &ordinary,
+                "tidb://sink?transaction-atomicity=none",
+            ),
+        ] {
+            assert!(validate_transaction_order_update(before, after, None).is_err());
+            assert!(validate_transaction_order_update(before, before, Some(uri)).is_err());
+            assert!(validate_transaction_order_update(after, after, Some(uri)).is_ok());
+            assert!(
+                validate_transaction_order_update(before, before, Some("mysql://sink")).is_ok()
+            );
+        }
+    }
+
     fn replica() -> Value {
         json!({"filter":{"rules":["redo_batch.*"]},"force_replicate":false,
             "event_collector_batch_count":7,"event_collector_batch_bytes":11,

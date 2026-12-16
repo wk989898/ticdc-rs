@@ -29,6 +29,7 @@ async fn headers_for(
         )
         .await?;
         headers.push(Header {
+            ordered_digest: None,
             feed: feed.into(),
             revision: assigned.epoch,
             checkpoint: ts - 1,

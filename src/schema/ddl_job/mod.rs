@@ -408,6 +408,10 @@ async fn reset_missing_convergent(
     Ok(())
 }
 
+pub(crate) async fn has_pending(down: &mut MySqlConnection, feed: &str) -> Result<bool> {
+    Ok(!load(down, feed).await?.is_empty())
+}
+
 async fn load(down: &mut MySqlConnection, feed: &str) -> Result<Vec<Job>> {
     sqlx::query("SELECT ts,query_hash,query_text,db_name,table_name,job_floor,job_id,session_id,target_table_id,index_names,submitted,done,NULL AS proof_json FROM tidb_cdc.ddl_jobs WHERE feed=? AND done=FALSE UNION ALL SELECT ts,query_hash,query_text,db_name,table_name,job_id-1 AS job_floor,job_id,CAST(0 AS UNSIGNED) AS session_id,NULL AS target_table_id,index_names,TRUE AS submitted,done,proof_json FROM tidb_cdc.ddl_adoptions WHERE feed=? AND done=FALSE ORDER BY ts")
         .bind(feed)

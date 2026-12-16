@@ -248,12 +248,21 @@ fn large_message(config: &mut Value, protocol: &str, uri: &Uri) -> Result<()> {
 
 struct AtomicityLevel<'a>(&'a str);
 
+pub(crate) const ORDERED: &str = "ordered";
+
+pub(crate) fn ordered_transactions(replica: &Value) -> bool {
+    replica["sink"]["transaction_atomicity"] == ORDERED
+}
+
 impl AtomicityLevel<'_> {
     fn should_split_txn(&self) -> bool {
         matches!(self.0, "" | "none")
     }
 
     fn validate(&self, scheme: &str) -> Result<()> {
+        if self.0 == ORDERED && sql(scheme) {
+            return Ok(());
+        }
         if !self.should_split_txn() && (self.0 != "table" || mq(scheme)) {
             return Err(Error::rule(
                 "CDC:ErrSinkURIInvalid",

@@ -671,6 +671,7 @@ impl Manager {
                     config.snapshot = feed.snapshot;
                     config.force_replicate = feed.force_replicate;
                     if let Some(native) = &feed.native {
+                        native.validate_ordering(feed.redo.is_some())?;
                         config.bdr_mode = native.replica["bdr_mode"].as_bool().unwrap_or(false);
                         config.collector_batch =
                             crate::source::collector_batch::Spec::from_replica(&native.replica)?;
@@ -2264,6 +2265,9 @@ async fn create_native(
             .validate()
             .map_err(|error| PreflightError::new("CDC:ErrRustUnsupportedFeature", error))?;
         let native = crate::native_create::Feed {
+            ordered_transactions: crate::replica_validation::ordered_transactions(
+                &prepared.replica,
+            ),
             sink_uri: uri.clone(),
             downstream,
             replica: prepared.replica.clone(),

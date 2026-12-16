@@ -7,6 +7,7 @@ use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 
 mod model;
+pub(crate) mod ordered_validation;
 
 const OPTIONS: [(&str, &str); 4] = [
     ("max-txn-row", "max_txn_row"),
@@ -416,6 +417,7 @@ pub(crate) async fn stream_selected(
     let mut buffer_physical = 0;
     let mut source = None;
     let mut validated = HashSet::new();
+    let mut check_jobs = true;
     let mut delayed = false;
     // Grouped events use native DELETE / UPDATE / INSERT order. The normal
     // path preserves raw-row order, followed by source-deferred INSERTs.
@@ -468,11 +470,16 @@ pub(crate) async fn stream_selected(
                     && !control.event_filter.can_ignore_ddl(table)
                     && validated.insert(i)
                 {
-                    crate::bdr::validate_target(down, &pipeline.feed, table, control)
-                        .await
-                        .map_err(|error| {
-                            crate::ddl::validation_error("DML target schema", error)
-                        })?;
+                    ordered_validation::validate(
+                        down,
+                        &pipeline.feed,
+                        i,
+                        table,
+                        control,
+                        &mut check_jobs,
+                    )
+                    .await
+                    .map_err(|error| crate::ddl::validation_error("DML target schema", error))?;
                 }
                 if !grouped[&id] {
                     if let Some(mut previous) = buffer.take() {

@@ -30,6 +30,7 @@ async fn legacy_headers(
         )
         .await?;
         headers.push(Header {
+            ordered_digest: None,
             feed: feed.into(),
             revision: assigned.epoch,
             checkpoint: ts - 1,

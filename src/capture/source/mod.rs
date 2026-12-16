@@ -2394,6 +2394,7 @@ impl Puller {
                         crate::ticdc_metrics::pipeline::received_events(&received.message, control.collector_sql);
                     }
                     let started = std::time::Instant::now();
+                    let previous = self.pipeline.frontier();
                     let result = self.collect_message(received.message,control,|| async {
                         !crate::failpoints::active("ticdc-rs/collector/InjectDropEvent").await
                     }).await;
@@ -2407,6 +2408,23 @@ impl Puller {
                         delivery.complete(resolved);
                     }
                     self.observed = true;
+                    // Publish only after the whole frame and collector receipt.
+                    // Even an idle table must promptly advance its remote range:
+                    // it may be the last one holding back a cross-table commit.
+                    // The maintainer keeps idle checkpoint writes on the tick.
+                    if control.ordered_transactions {
+                        let frontier = control.delivery_frontier(self.pipeline.frontier());
+                        if frontier > previous && frontier > self.pipeline.checkpoint
+                            && (!control.source_collector
+                                || self.pipeline.store.first(frontier).await?.is_some())
+                        {
+                            control.stats.source_resolved_ts.store(
+                                if self.user_tables { self.pipeline.frontier() } else { 0 },
+                                Ordering::Relaxed,
+                            );
+                            return Ok(Some(frontier));
+                        }
+                    }
                 },
             }
         }

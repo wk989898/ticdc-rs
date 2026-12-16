@@ -139,6 +139,8 @@ struct Subscribe {
     receiver: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     only_reuse: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    ordered_transactions: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     assignment: Option<layout::Assignment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -540,6 +542,7 @@ pub(super) async fn connect(
         let request = Subscribe {
             receiver: Some(members.authority.local_capture_id.clone()),
             only_reuse: false,
+            ordered_transactions: control.ordered_transactions,
             redo_source_parent: (feed.contains(":redo:") && group.assignment.is_some())
                 .then_some(members.authority.epoch),
             assignment: group.assignment,
@@ -876,6 +879,7 @@ pub(super) async fn extend(
             let request = Subscribe {
                 receiver: Some(members.authority.local_capture_id.clone()),
                 only_reuse: false,
+                ordered_transactions: control.ordered_transactions,
                 redo_source_parent: redo_create.then_some(members.authority.epoch),
                 assignment,
                 span,
@@ -1919,6 +1923,7 @@ async fn open_stream(service: Service, request: Subscribe) -> Result<axum::respo
         // The producer is the log service; its receiving collector owns drop
         // decisions after assembly, on either the local or remote path.
         control.source_collector = false;
+        control.ordered_transactions = request.ordered_transactions;
         control.bdr_mode = request.bdr_mode;
         control.recovery = request.recovery.clone();
         control.payload_cache = service.base.payload_cache.clone();

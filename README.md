@@ -91,6 +91,27 @@ mysql --protocol=tcp -h127.0.0.1 -P4001 -uroot -e 'SELECT * FROM test.items;'
 The snapshot runs asynchronously. The Rust API reports `snapshot_done` and `checkpoint_tso`. Retry the target query
 until the baseline appears. New writes to `test.items` then replicate automatically.
 
+### Preserve commit order across tables
+
+Upgrade all CDC nodes before enabling ordered delivery. Older binaries cannot load a cluster
+manifest that contains an ordered feed, even when the feed is paused.
+For a new incremental MySQL or TiDB changefeed, prepare the target schema and data at the chosen start TSO.
+Pass a TOML file with `--config` to `cli changefeed create` together with `--sink-uri` and `--start-ts`.
+
+```toml
+[filter]
+rules = ["shop.orders", "shop.order_items"]
+
+[sink]
+transaction-atomicity = "ordered"
+```
+
+The dispatcher can transfer several source transactions in one request. Each source transaction
+commits its selected rows across both tables in one downstream transaction. The next transaction waits
+for that commit, even if it touches independent rows. This trades parallel throughput for commit order
+within the changefeed. The default SQL mode retains independent span writers.
+See [ordering and recovery](design/architecture.md#ordered-sql-transactions) for limitations.
+
 ## Monitoring
 
 Prometheus can scrape `/metrics` on every capture. Import the [TiCDC Rust dashboard](monitoring/grafana/ticdc-rs.json)

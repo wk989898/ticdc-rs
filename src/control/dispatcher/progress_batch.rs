@@ -103,6 +103,7 @@ impl Packet {
         self.members
             .iter()
             .map(|member| Header {
+                ordered_digest: None,
                 feed: self.feed.clone(),
                 revision: member.revision,
                 checkpoint: self.checkpoint,

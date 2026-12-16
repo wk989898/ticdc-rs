@@ -255,6 +255,196 @@
         std::fs::remove_dir_all(root).unwrap();
     }
     #[tokio::test]
+    async fn ordered_window_groups_complete_cross_table_commits_in_commit_order() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("ticdc-dispatcher-{}", uuid::Uuid::new_v4()));
+        let mut store = crate::sorter::Store::open(
+            &root,
+            "ordered",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await?;
+        let catalog: Catalog = serde_json::from_value(json!({
+            "catalog_version":1,"filter":{"rules":["*.*"],"case_sensitive":false},
+            "next_key":1,"tables":[]
+        }))?;
+        let mut config = Config::from_env()?;
+        config.ordered_transactions = true;
+        // Reverse arrival and start order. Only commit order controls dispatch.
+        for (table, start_ts, commit_ts) in [(1u64, 5, 30), (2, 9, 20), (1, 9, 20)] {
+            let mut key = b"t".to_vec();
+            key.extend_from_slice(&(table ^ (1 << 63)).to_be_bytes());
+            key.extend_from_slice(b"_r1");
+            store
+                .committed(&crate::cdcpb::event::Row {
+                    key,
+                    start_ts,
+                    commit_ts,
+                    ..Default::default()
+                })
+                .await?;
+        }
+        assert_eq!(store.first(19).await?, None);
+        assert_eq!(store.first(40).await?, Some(20));
+        assert_eq!(
+            batch_end(&config, "feed", &catalog, None, 20, 40, &mut store).await?,
+            30
+        );
+        assert_eq!(store.ordered_end(20, 29, None)?, 20);
+        assert_eq!(store.next_stamp(20, 40).await?, Some(30));
+        let mut rows = store.batch(20, &[], None).await?;
+        assert_eq!(rows.len(), 2);
+        assert_ne!(rows[0].key, rows[1].key);
+        store.acknowledge(20).await?;
+        assert_eq!(store.first(40).await?, Some(30));
+        assert_eq!(
+            batch_end(&config, "feed", &catalog, None, 30, 40, &mut store).await?,
+            30
+        );
+        let mut conflicting = rows.pop().unwrap();
+        conflicting.commit_ts = 30;
+        store.committed(&conflicting).await?;
+        let error = batch_end(&config, "feed", &catalog, None, 30, 40, &mut store)
+            .await
+            .unwrap_err();
+        assert!(error.is::<crate::ddl::Fatal>());
+        assert_eq!(store.first(40).await?, Some(30));
+        drop(store);
+        std::fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn ordered_digest_requires_every_table_and_commit_even_with_a_valid_final_tso() -> Result<()>
+    {
+        let dir = std::env::temp_dir().join(format!("ticdc-ordered-{}", uuid::Uuid::new_v4()));
+        let mut source = crate::sorter::Store::open(
+            &dir,
+            "source",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await?;
+        let mut receiver = crate::sorter::Store::open(
+            &dir,
+            "receiver",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await?;
+        let row = |table: u64, commit_ts: u64| {
+            let mut key = b"t".to_vec();
+            key.extend_from_slice(&(table ^ (1 << 63)).to_be_bytes());
+            key.extend_from_slice(b"_r1");
+            crate::cdcpb::event::Row {
+                key,
+                commit_ts,
+                start_ts: commit_ts - 1,
+                ..Default::default()
+            }
+        };
+        let job = row(99, 20);
+        let jobs = &job.key[..11];
+        let rows = [row(1, 20), row(2, 20), row(1, 30), row(3, 40)];
+        for event in rows.iter().rev() {
+            source.committed(event).await?;
+        }
+        // Control rows and data outside the request are not transmitted.
+        for extra in [job.clone(), row(1, 10), row(1, 41)] {
+            source.committed(&extra).await?;
+        }
+        let catalog: Catalog = serde_json::from_value(json!({
+            "catalog_version":1,"filter":{"rules":["*.*"],"case_sensitive":false},
+            "next_key":1,"tables":[]
+        }))?;
+        let header = Header {
+            feed: "feed".into(),
+            revision: 1,
+            checkpoint: 10,
+            after: None,
+            ts: 40,
+            catalog: catalog.into(),
+            jobs: Value::Null,
+            ordered_digest: Some(source.ordered_digest(10, 40, jobs)?),
+            operation: Operation::Ordered,
+        };
+        let mut header: Header = serde_json::from_slice(&serde_json::to_vec(&header)?)?;
+        for i in [0, 3, 1, 2] {
+            receiver.received(&rows[i]).await?;
+            if i == 3 || i == 1 {
+                assert!(header.verify_ordered_rows(&mut receiver, jobs).is_err());
+            }
+        }
+        header.verify_ordered_rows(&mut receiver, jobs)?;
+        let mut changed = rows[2].clone();
+        changed.start_ts -= 1;
+        receiver.committed(&changed).await?;
+        assert!(header.verify_ordered_rows(&mut receiver, jobs).is_err());
+        header.ordered_digest = None;
+        assert!(header.verify_ordered_rows(&mut receiver, jobs).is_err());
+        drop((source, receiver));
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn ordered_windows_stop_at_ddl_count_and_byte_limits() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("ticdc-ordered-{}", uuid::Uuid::new_v4()));
+        let mut store = crate::sorter::Store::open(
+            &dir,
+            "ordered",
+            crate::sorter::Spec {
+                memory_quota_bytes: 1 << 20,
+                ..Default::default()
+            },
+            Arc::default(),
+        )
+        .await?;
+        let row = |id: u64, ts: u64| {
+            let mut key = b"t".to_vec();
+            key.extend_from_slice(&(id ^ (1 << 63)).to_be_bytes());
+            key.extend_from_slice(b"_r1");
+            crate::cdcpb::event::Row {
+                key,
+                commit_ts: ts,
+                start_ts: ts - 1,
+                ..Default::default()
+            }
+        };
+        let limit = crate::sorter::ORDERED_COMMITS as u64;
+        store.begin().await?;
+        for ts in 10..=10 + limit {
+            store.committed(&row(1, ts)).await?;
+        }
+        store.finish().await?;
+        assert_eq!(store.ordered_end(10, 10 + limit, None)?, 9 + limit);
+
+        let job = row(99, 12);
+        store.committed(&job).await?;
+        let jobs = Some(&job.key[..11]);
+        assert_eq!(store.ordered_end(10, 20, jobs)?, 11);
+        assert_eq!(store.ordered_end(12, 20, jobs)?, 12);
+
+        // The second table pushes this transaction over budget. Neither
+        // table can be included until the whole transaction leads a window.
+        let mut large = row(2, 15);
+        large.value = vec![42; store.spec.batch_bytes() + 1];
+        store.committed(&large).await?;
+        assert_eq!(store.ordered_end(13, 20, jobs)?, 14);
+        assert_eq!(store.ordered_end(15, 20, jobs)?, 15);
+        let mut conflict = row(2, 18);
+        conflict.start_ts -= 1;
+        store.committed(&conflict).await?;
+        assert_eq!(store.ordered_end(16, 20, jobs)?, 17);
+        assert!(store
+            .ordered_end(18, 20, jobs)
+            .unwrap_err()
+            .is::<crate::ddl::Fatal>());
+        drop(store);
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+    #[tokio::test]
     async fn coalescing_stops_before_a_foreign_table_or_ddl_and_keeps_shared_timestamps_whole() {
         let root = std::env::temp_dir().join(format!("ticdc-dispatcher-{}", uuid::Uuid::new_v4()));
         let mut store = crate::sorter::Store::open(

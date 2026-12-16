@@ -52,6 +52,7 @@ pub(crate) struct Writer {
     pub scope: Option<String>,
     pub role: Option<String>,
     pub child: bool,
+    pub(crate) ordered_schemas: Option<sql_batch::ordered_validation::Window>,
     error_safe: bool,
     error_safe_duration: Duration,
 }
@@ -63,6 +64,7 @@ impl Default for Writer {
             scope: None,
             role: None,
             child: false,
+            ordered_schemas: None,
             error_safe: false,
             error_safe_duration: ERROR_SAFE_DURATION,
         }
@@ -419,6 +421,11 @@ pub(crate) async fn transact(
             } else {
                 attempt(down, batch, &session, control, pd, false).await
             };
+            if result.is_err() {
+                // Reconnects, ambiguous commits and safe-mode retries all
+                // require fresh target validation.
+                control.sql_writer.ordered_schemas = None;
+            }
             if !result.as_ref().is_err_and(|error| error.is::<Stopped>()) {
                 crate::ticdc_metrics::sink::record_sql(control, session.feed, started.elapsed(), &result, session.end.is_some());
                 control.stats.telemetry.record(
@@ -463,6 +470,60 @@ pub(crate) struct Rows<'a> {
     pub children: Option<&'a [u64]>,
 }
 impl Rows<'_> {
+    /// Share the connection and prepared statements, never a SQL transaction,
+    /// across an ordered delivery window. A retry reconciles just its current
+    /// commit. The source can recover a partial window from the root checkpoint.
+    pub(crate) async fn transact_ordered(
+        mut self,
+        down: &mut MySqlConnection,
+        control: &mut Control,
+        pd: &mut Pd,
+    ) -> Result<()> {
+        ensure!(
+            self.children.is_none(),
+            "ordered rows cannot be parallel children"
+        );
+        let upper = self.end;
+        let mut synced = 0;
+        let mut window = None;
+        let mut first = true;
+        while self.checkpoint < upper {
+            // An empty resolved interval still needs its durable checkpoint.
+            self.end = self
+                .pipeline
+                .store
+                .next_stamp(self.checkpoint, upper)
+                .await?
+                .unwrap_or(upper);
+            let session = Session {
+                feed: self.feed,
+                checkpoint: self.checkpoint,
+                end: Some(self.end),
+                child_hash: None,
+            };
+            if first {
+                first = false;
+                if self.end < upper
+                    && control.allow_missing_targets
+                    && !control.checkpoint_override
+                    && !control.bdr_mode
+                    && down.server_version_text().starts_with("8.")
+                    && !sql_batch::tidb(down, control).await
+                {
+                    window = Some(sql_batch::ordered_validation::Window::default());
+                }
+            }
+            control.sql_writer.ordered_schemas = window.take();
+            let result = transact(down, &mut self, session, control, pd).await;
+            window = control.sql_writer.ordered_schemas.take();
+            result?;
+            synced = synced.max(control.synced_ts);
+            self.checkpoint = self.end;
+        }
+        control.synced_ts = synced;
+        Ok(())
+    }
+
     pub(crate) fn confirm_catalog(&self, stored: &str) -> Result<()> {
         if self.verify_catalog {
             ensure!(
@@ -608,7 +669,7 @@ impl Rows<'_> {
         }
         if let Some(catalog) = self.catalog {
             crate::catalog::progress(tx, self.feed, catalog, self.end).await?;
-            if control.mq.is_none() && self.tables.iter().any(|table| table.global_unique) {
+            if control.mq.is_none() {
                 control
                     .syncpoint
                     .record_after_dml(tx, self.feed, self.end)

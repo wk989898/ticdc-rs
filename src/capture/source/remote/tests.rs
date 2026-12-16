@@ -624,6 +624,7 @@
         Subscribe {
             receiver: None,
             only_reuse: false,
+            ordered_transactions: false,
             assignment: None,
             redo_source_parent: None,
             span: None,
