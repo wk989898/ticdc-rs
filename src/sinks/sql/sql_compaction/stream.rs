@@ -169,6 +169,10 @@ pub(crate) async fn execute(
     Ok(())
 }
 
+pub(super) fn preserve_events(table: &Table, filter: &crate::event_filter::Engine) -> bool {
+    !table.exact_compaction_handle() || filter.divergent(table)
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn flush(
     down: &mut MySqlConnection,
@@ -180,9 +184,9 @@ async fn flush(
     tidb: bool,
 ) -> Result<()> {
     let error_safe = control.sql_writer.safe(false, 0, 0);
-    if control.event_filter.filters_delete(table) {
-        // Filtered deletes can leave successive inserts for the same handle.
-        // Preserve each source event boundary while batching its own rows.
+    if preserve_events(table, &control.event_filter) {
+        // Filtering can leave adjacent deletes or inserts. A collated handle
+        // can also alias a distinct row. Batch only within each source event.
         for event in window.events {
             let prepared = super::prepare_event(event, table, spec, control.safe_mode, error_safe);
             execute(down, table, prepared, spec, tidb, control).await?;

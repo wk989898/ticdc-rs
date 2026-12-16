@@ -257,15 +257,6 @@ impl Engine {
                         .any(|e| !e.is_empty())
             })
     }
-    pub(crate) fn filters_delete(&self, table: &Table) -> bool {
-        !self.spec.ignore_txn_start_ts.is_empty()
-            || self.type_ignored(table, "delete")
-            || self.rules.iter().any(|rule| {
-                !rule.rule.ignore_delete_value_expr.is_empty()
-                    && rule.expressions.matches(&table.db, &table.name)
-            })
-    }
-
     fn type_ignored(&self, table: &Table, event: &str) -> bool {
         self.rules.iter().any(|r| {
             r.names.matches(&table.db, &table.name)

@@ -2,6 +2,40 @@
     use serde_json::{json, Value};
 
     #[test]
+    fn compaction_requires_exact_handles_and_unfiltered_changes() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/sql-compaction-keys-native.json"
+        ))
+        .unwrap();
+        let table = |collation: &str| {
+            let case = cases
+                .iter()
+                .find(|v| {
+                    let field = &v["table"]["cols"][0]["type"];
+                    field["Tp"] == 15 && field["Collate"] == collation
+                })
+                .unwrap();
+            Table::from_value(&case["table"], "test", "items").unwrap()
+        };
+        let text = table("utf8mb4_general_ci");
+        let binary = table("binary");
+        let plain = crate::event_filter::Spec::default().compile().unwrap();
+        assert!(stream::preserve_events(&text, &plain));
+        assert!(!stream::preserve_events(&binary, &plain));
+        for mut rule in [
+            json!({"ignore_event": ["insert"]}),
+            json!({"ignore_event": ["delete"]}),
+            json!({"ignore_insert_value_expr": "k = 1"}),
+            json!({"ignore_delete_value_expr": "k = 1"}),
+        ] {
+            rule["matcher"] = json!([format!("{}.{}", binary.db, binary.name)]);
+            let spec: crate::event_filter::Spec =
+                serde_json::from_value(json!({"event_filters": [rule]})).unwrap();
+            assert!(stream::preserve_events(&binary, &spec.compile().unwrap()));
+        }
+    }
+
+    #[test]
     fn composite_binary_handles_preserve_field_boundaries_in_both_modes() {
         let fixture: Value =
             serde_json::from_str(include_str!("../../../../tests/fixtures/sql-compaction-native.json")).unwrap();

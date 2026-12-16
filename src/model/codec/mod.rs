@@ -630,6 +630,19 @@ impl Table {
             .collect()
     }
 
+    /// A lossy conflict key can serialize extra work, but using it for
+    /// compaction could discard a distinct row. Text collations may fold
+    /// characters or ignore trailing spaces differently from key_bytes.
+    pub(crate) fn exact_compaction_handle(&self) -> bool {
+        self.keys.iter().all(|&(i, prefix)| {
+            let column = &self.columns[i];
+            prefix.is_none()
+                && (!matches!(column.tp, 15 | 249..=254)
+                    || column.meta["type"]["Charset"] == "binary"
+                    || column.meta["type"]["Collate"] == "utf8mb4_0900_bin")
+        })
+    }
+
     /// Keep the single-column encoding used by the native writer. Frame
     /// composite keys so a zero byte in one value cannot move a field boundary.
     pub(crate) fn compaction_key(&self, keys: &[String]) -> Result<Vec<u8>> {

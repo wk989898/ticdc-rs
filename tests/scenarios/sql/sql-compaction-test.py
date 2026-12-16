@@ -50,12 +50,41 @@ def compact_case(feed,limit,lost=False):
  proofs.append(dict(kind='lost_commit_ack' if lost else 'complete_event_compaction',feed=feed,source_commits=points,sql=queries,checkpoint=request('GET','changefeeds/'+feed)['checkpoint_ts']))
  request('DELETE','changefeeds/'+feed)
 
+def check_compaction_boundaries():
+    scope = db + '_boundaries'
+    setup = f"""CREATE DATABASE {scope}; USE {scope};
+        CREATE TABLE letters(id VARCHAR(20) COLLATE utf8mb4_general_ci PRIMARY KEY, v INT)
+          DEFAULT CHARSET=utf8mb4;
+        INSERT INTO letters VALUES ('K',1);
+        CREATE TABLE filtered(id INT PRIMARY KEY, v INT);
+        INSERT INTO filtered VALUES (1,1)"""
+    for downstream in (False, True):
+        sql(setup, downstream)
+        assert sql("SELECT _utf8mb4'K' COLLATE utf8mb4_general_ci = _utf8mb4'k'", downstream) == '0'
+    start = int(sql('BEGIN; SELECT @@tidb_current_ts; ROLLBACK'))
+    # Queue independent commits before starting the feed to exercise compaction.
+    sql(f"""USE {scope}; INSERT INTO letters VALUES ('k',2); DELETE FROM letters WHERE id='K';
+        DELETE FROM filtered; INSERT INTO filtered VALUES (1,3); DELETE FROM filtered""")
+    request('POST', 'changefeeds', {
+        'changefeed_id': 'boundaries', 'sink_uri': base['DOWNSTREAM'], 'start_ts': start,
+        'replica_config': {'filter': {'rules': [scope + '.*'], 'event_filters': [
+            {'matcher': [scope + '.filtered'], 'ignore_event': ['insert']},
+        ]}},
+    })
+    caught('boundaries')
+    for name, expected in [('letters', 'k\t2'), ('filtered', '')]:
+        query = f'SELECT * FROM {scope}.{name} ORDER BY id'
+        assert sql(query) == sql(query, True) == expected, (name, run)
+    request('DELETE', 'changefeeds/boundaries')
+    check('distinct collated keys and consecutive filtered deletes survive backlog replay')
+
 try:
  print('SQL compaction artifacts:',run,flush=True)
  log=open(run/'proxy.log','w');proxy=subprocess.Popen(['python3',str(root/'tests/scenarios/support/sql_commit_proxy.py'),str(17100+offset),str(down_port),str(arm),str(trace)],env=dict(base,SQL_PROXY_TRACE='1'),stdout=log,stderr=log);resources.append((proxy,log));wait(trace.exists,'SQL trace relay')
  server=launch(binary=binary)
  compact_case('whole',256);check('five source commits preserve their final value and follow the recorded whole-window SQL shape')
  if not old:
+  check_compaction_boundaries()
   compact_case('limit',2);check('whole source events respect max-txn-row=2 and compact into REPLACE, DELETE, REPLACE windows')
   compact_case('ack',256,True);check('a dropped successful COMMIT reply reconciles the compacted checkpoint without executing its SQL again, including after restart')
   scope=db+'_atomic';ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.a(id INT PRIMARY KEY,v INT);CREATE TABLE {scope}.b LIKE {scope}.a;INSERT INTO {scope}.a VALUES(1,0);INSERT INTO {scope}.b VALUES(1,10)';sql(ddl);sql(ddl,True);create('atomic',scope);pause('atomic')
