@@ -2753,7 +2753,7 @@ impl Service {
                     pipeline: &mut pipeline,
                     catalog: Some(&header.catalog),
                     snapshot: config.snapshot,
-                    verify_catalog: true,
+                    catalog_check: crate::sql_writer::CatalogCheck::Full,
                 };
                 let mut batch = crate::span_sink::Rows {
                     rows,
@@ -2895,7 +2895,7 @@ impl Service {
                     pipeline: &mut pipeline,
                     catalog: Some(&header.catalog),
                     snapshot: config.snapshot,
-                    verify_catalog: true,
+                    catalog_check: crate::sql_writer::CatalogCheck::Full,
                 };
                 if ordered {
                     batch

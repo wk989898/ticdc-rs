@@ -103,7 +103,7 @@ async fn local(
             pipeline,
             catalog: Some(catalog),
             snapshot: config.snapshot,
-            verify_catalog: true,
+            catalog_check: crate::sql_writer::CatalogCheck::Full,
             children: Some(commits),
         };
         let result = crate::sql_writer::transact(

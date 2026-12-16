@@ -91,7 +91,7 @@ pub(crate) async fn flush(
             pipeline,
             catalog: None,
             snapshot: false,
-            verify_catalog: false,
+            catalog_check: crate::sql_writer::CatalogCheck::Local,
         };
         crate::sql_writer::transact(
             down,

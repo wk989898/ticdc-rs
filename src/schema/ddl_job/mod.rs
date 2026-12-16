@@ -409,7 +409,15 @@ async fn reset_missing_convergent(
 }
 
 pub(crate) async fn has_pending(down: &mut MySqlConnection, feed: &str) -> Result<bool> {
-    Ok(!load(down, feed).await?.is_empty())
+    let pending: i64 = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM tidb_cdc.ddl_jobs WHERE feed=? AND done=FALSE) \
+         OR EXISTS(SELECT 1 FROM tidb_cdc.ddl_adoptions WHERE feed=? AND done=FALSE)",
+    )
+    .bind(feed)
+    .bind(feed)
+    .fetch_one(down)
+    .await?;
+    Ok(pending != 0)
 }
 
 async fn load(down: &mut MySqlConnection, feed: &str) -> Result<Vec<Job>> {

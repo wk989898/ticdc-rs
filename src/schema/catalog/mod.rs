@@ -1382,7 +1382,7 @@ impl Multi {
                 pipeline,
                 catalog: Some(catalog),
                 snapshot: self.config.snapshot,
-                verify_catalog: false,
+                catalog_check: crate::sql_writer::CatalogCheck::Local,
             };
             if self.config.ordered_transactions {
                 batch
@@ -2998,18 +2998,19 @@ pub(crate) async fn progress(
 ) -> Result<()> {
     progress_retaining(down, feed, catalog, ts, None).await
 }
-pub(crate) async fn progress_retaining(
+pub(crate) fn checkpoint_keys(feed: &str, catalog: &Catalog) -> Vec<String> {
+    std::iter::once(feed.to_owned())
+        .chain(catalog.tables.iter().map(|member| child(feed, member.key)))
+        .collect()
+}
+
+pub(crate) async fn update_checkpoints(
     down: &mut MySqlConnection,
-    feed: &str,
-    catalog: &Catalog,
+    keys: &[String],
     ts: u64,
-    active: Option<&std::collections::BTreeSet<String>>,
 ) -> Result<()> {
     const BASE_BATCH: usize = 128;
     const CHECKPOINT_BATCH: usize = 1024;
-    let keys = std::iter::once(feed.to_owned())
-        .chain(catalog.tables.iter().map(|member| child(feed, member.key)))
-        .collect::<Vec<_>>();
     let batch_size = if keys.len() > BASE_BATCH {
         // Account for SQL text interpolation as well as binary binds, since
         // the same connection can execute metadata with either transport.
@@ -3039,6 +3040,17 @@ pub(crate) async fn progress_retaining(
             .execute(&mut *down)
             .await?;
     }
+    Ok(())
+}
+
+pub(crate) async fn progress_retaining(
+    down: &mut MySqlConnection,
+    feed: &str,
+    catalog: &Catalog,
+    ts: u64,
+    active: Option<&std::collections::BTreeSet<String>>,
+) -> Result<()> {
+    update_checkpoints(down, &checkpoint_keys(feed, catalog), ts).await?;
     crate::syncpoint::retire_pending(down, feed, ts).await?;
     if let Some(active) = active {
         // Current range cursors can already be locked by later DML. Read

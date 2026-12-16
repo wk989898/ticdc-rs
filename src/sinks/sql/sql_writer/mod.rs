@@ -164,6 +164,14 @@ pub(crate) trait Batch: Send {
     /// already committed range. Failed attempts never publish completion.
     fn post_flush(&mut self) {}
 
+    async fn lock_root(
+        &mut self,
+        down: &mut MySqlConnection,
+        session: &Session<'_>,
+    ) -> Result<u64> {
+        lock_checkpoint(down, session.feed).await
+    }
+
     fn independent(&self) -> bool {
         false
     }
@@ -239,6 +247,15 @@ async fn reconnect(
     .await
 }
 
+async fn lock_checkpoint(down: &mut MySqlConnection, feed: &str) -> Result<u64> {
+    Ok(
+        sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE")
+            .bind(feed)
+            .fetch_one(down)
+            .await?,
+    )
+}
+
 async fn attempt(
     down: &mut MySqlConnection,
     batch: &mut dyn Batch,
@@ -306,13 +323,12 @@ async fn attempt(
     };
     let mut children = Vec::new();
     let result = async {
-        let query = if session.child_hash.is_some() || independent {
-            "SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?"
+        let actual: u64 = if session.child_hash.is_some() || independent {
+            sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                .bind(session.feed).fetch_one(&mut *tx).await?
         } else {
-            "SELECT ts FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE"
+            batch.lock_root(&mut tx, session).await?
         };
-        let actual: u64 = sqlx::query_scalar(query)
-            .bind(session.feed).fetch_one(&mut *tx).await?;
         if session.end.is_some_and(|end| actual >= end) { return Ok(0); }
         if let Some(hash) = session.child_hash {
             ensure!(actual >= session.checkpoint, "parallel root checkpoint regressed");
@@ -457,6 +473,18 @@ pub(crate) async fn transact(
     result
 }
 
+pub(crate) enum CatalogCheck {
+    Local,
+    Full,
+    // The digest belongs to this immutable request only. Every transaction
+    // rechecks it while locking the same row as the durable checkpoint.
+    Ordered {
+        digest: Option<String>,
+        keys: Vec<String>,
+        cleanup: bool,
+    },
+}
+
 pub(crate) struct Rows<'a> {
     pub feed: &'a str,
     pub checkpoint: u64,
@@ -466,7 +494,7 @@ pub(crate) struct Rows<'a> {
     pub pipeline: &'a mut crate::pipeline::Pipeline,
     pub catalog: Option<&'a crate::catalog::Catalog>,
     pub snapshot: bool,
-    pub verify_catalog: bool,
+    pub catalog_check: CatalogCheck,
     pub children: Option<&'a [u64]>,
 }
 impl Rows<'_> {
@@ -483,6 +511,14 @@ impl Rows<'_> {
             self.children.is_none(),
             "ordered rows cannot be parallel children"
         );
+        if matches!(self.catalog_check, CatalogCheck::Full) {
+            let catalog = self.catalog.context("missing ordered dispatcher catalog")?;
+            self.catalog_check = CatalogCheck::Ordered {
+                digest: None,
+                keys: crate::catalog::checkpoint_keys(self.feed, catalog),
+                cleanup: true,
+            };
+        }
         let upper = self.end;
         let mut synced = 0;
         let mut window = None;
@@ -525,7 +561,7 @@ impl Rows<'_> {
     }
 
     pub(crate) fn confirm_catalog(&self, stored: &str) -> Result<()> {
-        if self.verify_catalog {
+        if !matches!(self.catalog_check, CatalogCheck::Local) {
             ensure!(
                 serde_json::from_str::<serde_json::Value>(stored)?
                     == serde_json::to_value(self.catalog.unwrap())?,
@@ -571,6 +607,58 @@ impl Rows<'_> {
 }
 #[async_trait::async_trait]
 impl Batch for Rows<'_> {
+    async fn lock_root(
+        &mut self,
+        down: &mut MySqlConnection,
+        session: &Session<'_>,
+    ) -> Result<u64> {
+        let CatalogCheck::Ordered {
+            digest: previous, ..
+        } = &self.catalog_check
+        else {
+            return lock_checkpoint(down, session.feed).await;
+        };
+        // Compare the database's own bytes, independent of JSON key ordering
+        // or whitespace. On a miss, retain semantic JSON comparison under
+        // the lock. A NULL SHA2 result always forces full validation.
+        // An ordered dispatcher has no concurrent span writers. The maintainer
+        // owns exact syncpoint boundaries. Probe for recovery state on every
+        // commit so an existing receipt still retires with its checkpoint.
+        let (actual, digest, pending): (u64, Option<String>, i64) = sqlx::query_as(
+            "SELECT ts,SHA2(schema_json,256), \
+             EXISTS(SELECT 1 FROM tidb_cdc.pending_syncpoints WHERE feed=?) OR \
+             EXISTS(SELECT 1 FROM tidb_cdc.span_checkpoints WHERE feed=?) \
+             FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE",
+        )
+        .bind(session.feed)
+        .bind(session.feed)
+        .bind(session.feed)
+        .fetch_one(&mut *down)
+        .await?;
+        if actual != session.checkpoint {
+            return Ok(actual);
+        }
+        if digest.is_none() || *previous != digest {
+            let stored: String = sqlx::query_scalar(
+                "SELECT schema_json FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE",
+            )
+            .bind(session.feed)
+            .fetch_one(down)
+            .await?;
+            self.confirm_catalog(&stored)?;
+        }
+        if let CatalogCheck::Ordered {
+            digest: saved,
+            cleanup,
+            ..
+        } = &mut self.catalog_check
+        {
+            *saved = digest;
+            *cleanup = pending != 0;
+        }
+        Ok(actual)
+    }
+
     fn children(&self) -> &[u64] {
         self.children.unwrap_or(&[])
     }
@@ -633,7 +721,7 @@ impl Batch for Rows<'_> {
         control: &mut Control,
         pd: &mut Pd,
     ) -> Result<u64> {
-        if self.verify_catalog {
+        if matches!(self.catalog_check, CatalogCheck::Full) {
             let schema: String =
                 sqlx::query_scalar("SELECT schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
                     .bind(self.feed)
@@ -668,7 +756,16 @@ impl Rows<'_> {
             return Ok(count);
         }
         if let Some(catalog) = self.catalog {
-            crate::catalog::progress(tx, self.feed, catalog, self.end).await?;
+            if let CatalogCheck::Ordered {
+                keys,
+                cleanup: false,
+                ..
+            } = &self.catalog_check
+            {
+                crate::catalog::update_checkpoints(tx, keys, self.end).await?;
+            } else {
+                crate::catalog::progress(tx, self.feed, catalog, self.end).await?;
+            }
             if control.mq.is_none() {
                 control
                     .syncpoint

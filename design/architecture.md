@@ -111,6 +111,15 @@ differ while a snapshot, DDL, retry, or downstream operation is in progress. A r
 validated recovery state, and can rescan TiKV while the required MVCC history remains protected.
 [Pipeline](../src/capture/pipeline.rs) · [Source resume](../src/capture/source/resume.rs)
 
+### SQL batching
+
+The default SQL sink can compact successive changes to a handle across source transactions.
+For prefix keys, text handles without exact byte equality, or tables with DML filters, the
+writer keeps event boundaries. Collation folding can alias distinct rows, and filtering an
+intermediate change can leave consecutive inserts or deletes. Rows within an event can still
+share statements. The writer plans the required DELETE, UPDATE and INSERT scans after filtering,
+including any deferred replacements for key changes.
+
 ### Ordered SQL transactions
 
 Set `[sink] transaction-atomicity = "ordered"` in a new native changefeed's TOML, set
@@ -144,6 +153,12 @@ Before the first SQL write, the executor compares a SHA-256 digest of the receiv
 identities with the maintainer's independent scan of sorter metadata. This detects missing
 rows and missing transactions even when the last commit TSO matches. The digest covers
 commit and start TSOs, table IDs, operations and row keys. It excludes column values.
+
+An ordered executor locks the root checkpoint and reads the SHA-256 digest of its stored
+catalog for each commit. The first commit, a changed digest, or a missing digest requires
+a full JSON comparison under the same lock. The executor reuses the list of child checkpoint
+keys within the window and updates all of them in the DML transaction. It also checks for
+pending syncpoints and span progress before skipping empty cleanup operations.
 
 For multi-transaction windows on MySQL 8, the writer can reuse a successful target schema
 check within the same window. Each transaction takes a metadata lock on the target and
