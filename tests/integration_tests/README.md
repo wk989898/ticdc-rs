@@ -39,6 +39,22 @@ The test runner builds the current checkout with `cargo build --locked --feature
 source digest alongside the executable digest.
 Pass `--binary PATH` after `--` to test an explicitly supplied executable.
 
+## Ordered SQL transactions
+
+Run `make integration SINK=mysql CASES=ordered_transactions` to exercise three captures with a TiDB downstream.
+The case places two tables on different captures, queues four transactions for one dispatcher, and uses row
+locks to check each visible commit against the downstream checkpoint. It kills the Owner after the first
+commit and verifies that the next dispatcher receives only the three remaining transactions.
+
+The case also logs the time from upstream commit return to downstream visibility for ten more cross-table
+transactions while two tables are idle. It checks atomic visibility on every poll. The timings are diagnostic
+and depend on the TiKV resolved timestamp interval. To run with a shorter interval in the private cluster, use
+
+```sh
+python3 -B tests/integration_tests/run.py mysql ordered_transactions -- \
+  --tikv-config-overrides '{"cdc":{"min-ts-interval":"100ms"}}'
+```
+
 ## Add a case
 
 Add a case directory with a Python `run.py` and the SQL or TOML it needs. Reuse the helpers in `_utils/` to manage

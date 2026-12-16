@@ -1,0 +1,185 @@
+"""Exercise ordered SQL delivery across three captures and an Owner crash."""
+
+import json
+import os
+import signal
+import time
+from urllib.request import urlopen
+
+from cdc_api import Client
+from harness import Case
+from sql import connect, endpoint
+
+
+FEED = "/changefeeds/ordered"
+DB = "ordered_transactions"
+
+
+def query(connection, sql, args=None):
+    with connection.cursor() as cursor:
+        cursor.execute(sql, args)
+        return cursor.fetchall()
+
+
+def commit(up, *updates):
+    up.begin()
+    for table, value in updates:
+        query(up, f"UPDATE {DB}.{table} SET n=%s WHERE id=1", (value,))
+    up.commit()
+    start = time.monotonic()
+    ts = int(json.loads(query(up, "SELECT @@tidb_last_txn_info")[0][0])["commit_ts"])
+    return ts, start
+
+
+def lock(gate, table):
+    query(gate, "BEGIN PESSIMISTIC")
+    query(gate, f"SELECT id FROM {DB}.{table} WHERE id=1 FOR UPDATE")
+
+
+def wait_for(description, probe, timeout=90, interval=0.1):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = probe()
+        if result:
+            return result
+        time.sleep(interval)
+    raise AssertionError(f"timed out waiting for {description}")
+
+
+def caught_up(client, ts):
+    def ready():
+        info = client.request("GET", FEED)
+        assert info["state"] != "failed", info
+        return info["checkpoint_ts"] >= ts
+
+    wait_for(f"checkpoint >= {ts}", ready)
+
+
+def blocked(down, captures, table, end_ts, commits):
+    def applying():
+        for capture in captures:
+            with urlopen(f"http://{capture['address']}/api/rust/dispatchers", timeout=5) as response:
+                items = json.load(response)["items"]
+            for item in items:
+                if item["state"] != "applying" or item["ts"] != end_ts or item["commits"] != commits:
+                    continue
+                rows = query(down, "SELECT INFO FROM information_schema.processlist WHERE ID=%s",
+                             (item["session_id"],))
+                if rows and f"`{DB}`.`{table}`" in (rows[0][0] or ""):
+                    return item
+
+    item = wait_for(f"{commits}-commit window blocked on {table}", applying)
+    print(f"Blocked on {table} with dispatcher {item}", flush=True)
+    return item
+
+
+def exercise(case, up, down, first, second):
+    for connection in (up, down):
+        query(connection, f"CREATE DATABASE {DB}")
+        for table in "abcd":
+            query(connection, f"CREATE TABLE {DB}.{table}(id INT PRIMARY KEY, n INT)")
+            query(connection, f"INSERT INTO {DB}.{table} VALUES (1,0)")
+    for port in (8300, 8301, 8302):
+        case.server("--logsuffix", str(port), "--addr", f"127.0.0.1:{port}")
+    client = Client()
+    case.wait_for(60, lambda: len(client.request("GET", "/captures")["items"]) == 3, interval=0.5)
+    captures = client.request("GET", "/captures")["items"]
+    owner = next(node for node in captures if node["is_owner"])
+    workers = [node for node in captures if not node["is_owner"]]
+    client = Client(owner["address"])
+    client.request("POST", "/changefeeds", {
+        "changefeed_id": "ordered",
+        "start_ts": int(case.timestamp()),
+        "sink_uri": ("mysql://normal:123456@127.0.0.1:3306/?worker-count=8&max-txn-row=1"
+                     "&multi-stmt-enable=false&tidb-txn-mode=pessimistic"),
+        "replica_config": {"filter": {"rules": [DB + ".*"]}, "sink": {"transaction_atomicity": "ordered"}},
+    })
+    caught_up(client, int(case.timestamp()))
+    ids = dict(query(up, "SELECT table_name,tidb_table_id FROM information_schema.tables "
+                     "WHERE table_schema=%s", (DB,)))
+    for table, worker in zip("ab", workers):
+        client.request("POST", FEED + "/move_table", {}, tableID=ids[table], targetNodeID=worker["id"], wait="true")
+    caught_up(client, int(case.timestamp()))
+
+    # Accumulate a single batch. T1 spans both workers, T2 blocks on C,
+    # and T3 could overtake T2 if independent tables were still parallel.
+    client.request("POST", FEED + "/pause", {})
+    wait_for("paused feed", lambda: client.request("GET", FEED)["state"] == "stopped")
+    lock(first, "b")
+    lock(second, "c")
+    t1, _ = commit(up, ("a", 1), ("b", 1))
+    t2, _ = commit(up, ("c", 2))
+    t3, _ = commit(up, ("d", 3))
+    t4, _ = commit(up, ("c", 4), ("d", 4))
+    assert t1 < t2 < t3 < t4
+    client.request("POST", FEED + "/resume", {})
+    batch = blocked(down, captures, "b", t4, 4)
+    assert batch["capture"] == workers[0]["id"] and set(batch["tables"]) == set(ids.values()), batch
+
+    def snapshot():
+        # Read all four tables and the SQL checkpoint at the same snapshot.
+        columns = ",".join(f"(SELECT n FROM {DB}.{table} WHERE id=1)" for table in "abcd")
+        return query(down, f"SELECT {columns},ts FROM tidb_cdc.checkpoints WHERE feed=%s", (batch["feed"],))[0]
+
+    initial = snapshot()
+    assert initial[:4] == (0, 0, 0, 0) and initial[4] < t1, initial
+    first.rollback()
+    assert blocked(down, captures, "c", t4, 4)["session_id"] == batch["session_id"]
+    assert snapshot() == (1, 1, 0, 0, t1)
+
+    # The executor stays alive while the Owner loses the in-flight batch.
+    status = client.request("GET", "/status")
+    assert status["is_owner"], status
+    os.kill(status["pid"], signal.SIGKILL)
+
+    def elected():
+        for worker in workers:
+            candidate = Client(worker["address"])
+            if candidate.request("GET", "/status")["is_owner"]:
+                return candidate
+
+    client = wait_for("new Owner", elected)
+    wait_for("expired Owner lease", lambda: len(client.request("GET", "/captures")["items"]) == 2)
+    suffix = blocked(down, workers, "c", t4, 3)
+    assert suffix["checkpoint"] == t1 and set(suffix["tables"]) == {ids["c"], ids["d"]}, suffix
+    assert snapshot() == (1, 1, 0, 0, t1)
+
+    # Reuse the two locks to observe each intermediate commit before T4
+    # overwrites both values. A final table comparison alone would miss this.
+    lock(first, "d")
+    second.rollback()
+    assert blocked(down, workers, "d", t4, 3)["session_id"] == suffix["session_id"]
+    assert snapshot() == (1, 1, 2, 0, t2)
+    lock(second, "c")
+    first.rollback()
+    assert blocked(down, workers, "c", t4, 3)["session_id"] == suffix["session_id"]
+    assert snapshot() == (1, 1, 2, 3, t3)
+    second.rollback()
+    caught_up(client, t4)
+    final = snapshot()
+    assert final[:4] == (1, 1, 4, 4) and final[4] >= t4, final
+
+    # A and B continue to advance while C and D are idle. Record visibility
+    # latency without tying correctness to a particular TiKV min-ts interval.
+    previous = 1
+    for n in range(5, 15):
+        ts, start = commit(up, ("a", n), ("b", n))
+
+        def visible():
+            row = snapshot()
+            expected = n if row[4] >= ts else previous
+            assert row[:4] == (expected, expected, 4, 4), row
+            return row[4] >= ts
+
+        wait_for(f"atomic visibility of {ts}", visible, interval=0.01)
+        print(f"Ordered commit {ts} visible after {(time.monotonic() - start) * 1000:.1f} ms", flush=True)
+        previous = n
+    caught_up(client, ts)
+
+
+with Case(__file__) as case:
+    case.call("start_tidb_cluster", "--workdir", case.work)
+    with (connect(*endpoint("UP")) as up, connect(*endpoint("DOWN")) as down,
+          connect(*endpoint("DOWN")) as first, connect(*endpoint("DOWN")) as second):
+        exercise(case, up, down, first, second)
+    case.finish()
