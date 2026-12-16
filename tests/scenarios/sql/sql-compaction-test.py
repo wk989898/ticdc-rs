@@ -23,8 +23,12 @@ def caught(feed):
   value=request('GET','changefeeds/'+feed);assert value['state']!='failed',(value,run)
   return value.get('checkpoint_tso',value.get('checkpoint_ts',0))>=point
  wait(ready,'compacted source range checkpoint',attempts=1800)
-def create(feed,scope,limit=256,memory=64<<20):
+def create(feed,scope,limit=256,memory=64<<20,ordered=False):
  uri=re.sub(r':\d+$',':'+str(17100+offset),base['DOWNSTREAM'])+f'?worker-count=1&safe-mode=true&max-txn-row={limit}&multi-stmt-enable=false'
+ # Default span dispatchers commit independently even with one SQL worker.
+ if ordered:
+  uri+='&transaction-atomicity=ordered'
+  if not is_mysql:uri+='&tidb-txn-mode=pessimistic'
  request('POST','changefeeds',dict(changefeed_id=feed,sink_uri=uri,start_ts=int(sql('BEGIN;SELECT @@tidb_current_ts;ROLLBACK')),replica_config=dict(memory_quota=memory,filter=dict(rules=[scope+'.*']))));caught(feed)
 def pause(feed):
  request('POST','changefeeds/'+feed+'/pause');wait(lambda:request('GET','changefeeds/'+feed)['state']=='stopped','paused compaction input')
@@ -87,14 +91,15 @@ try:
   check_compaction_boundaries()
   compact_case('limit',2);check('whole source events respect max-txn-row=2 and compact into REPLACE, DELETE, REPLACE windows')
   compact_case('ack',256,True);check('a dropped successful COMMIT reply reconciles the compacted checkpoint without executing its SQL again, including after restart')
-  scope=db+'_atomic';ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.a(id INT PRIMARY KEY,v INT);CREATE TABLE {scope}.b LIKE {scope}.a;INSERT INTO {scope}.a VALUES(1,0);INSERT INTO {scope}.b VALUES(1,10)';sql(ddl);sql(ddl,True);create('atomic',scope);pause('atomic')
+  scope=db+'_atomic';ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.a(id INT PRIMARY KEY,v INT);CREATE TABLE {scope}.b LIKE {scope}.a;INSERT INTO {scope}.a VALUES(1,0);INSERT INTO {scope}.b VALUES(1,10)';sql(ddl);sql(ddl,True);create('atomic',scope,ordered=True);pause('atomic')
   log=open(run/'blocker.log','w+');held=subprocess.Popen(['mysql','--unbuffered','--protocol=tcp','-h127.0.0.1',f'-P{down_port}','-uroot','-NB','-e',f'SELECT CONNECTION_ID();BEGIN;SELECT v FROM {scope}.b WHERE id=1 FOR UPDATE;SELECT SLEEP(180)'],env=dict(os.environ,MYSQL_PWD='ticdc-rs-demo' if is_mysql else ''),stdout=log,stderr=log);locks.append((held,log))
   def locked():log.seek(0);return len(log.read().splitlines())>=2
   wait(locked,'hold second table row');log.seek(0);connection=int(log.readline());lock_connections.append(connection)
   points=[commit(f'UPDATE {scope}.a SET v={i} WHERE id=1;UPDATE {scope}.b SET v={10+i} WHERE id=1') for i in range(1,6)]
   begin=len(entries());request('POST','changefeeds/atomic/resume',{})
-  def blocked():return sql(f"SELECT COUNT(*) FROM information_schema.{'processlist' if is_mysql else 'cluster_processlist'} WHERE INSTR(INFO,'REPLACE INTO `{scope}`.`b`')>0 AND ID!=CONNECTION_ID()",True)!='0'
-  wait(blocked,'compacted second table blocked before COMMIT')
+  # The ordered safe-mode UPDATE first deletes its old row and blocks there.
+  def blocked():return sql(f"SELECT COUNT(*) FROM information_schema.{'processlist' if is_mysql else 'cluster_processlist'} WHERE INSTR(INFO,'DELETE FROM `{scope}`.`b`')>0 AND ID!=CONNECTION_ID()",True)!='0'
+  wait(blocked,'ordered second table blocked before COMMIT')
   queries=dml(scope,begin);assert any(q.startswith('REPLACE INTO `'+scope+'`.`a`') for q in queries),queries
   assert sql(f'SELECT v FROM {scope}.a',True)=='0' and sql(f'SELECT v FROM {scope}.b',True)=='10'
   assert request('GET','changefeeds/atomic')['checkpoint_ts']<points[0]
@@ -104,7 +109,7 @@ try:
   sql(f'KILL {"CONNECTION" if is_mysql else "TIDB"} {connection}',True);lock_connections.remove(connection);held.wait(timeout=15)
   server=launch(binary=binary);caught('atomic');same(scope);assert sql(f'SELECT * FROM {scope}.b')==sql(f'SELECT * FROM {scope}.b',True)
   proofs.append(dict(kind='cross_table_kill_ddl_barrier',source_commits=points,blocked_sql=queries,checkpoint=request('GET','changefeeds/atomic')['checkpoint_ts']))
-  request('DELETE','changefeeds/atomic');check('cross-table compacted writes stay invisible and retain their checkpoint across kill -9; recovery applies rows before the later DDL')
+  request('DELETE','changefeeds/atomic');check('ordered cross-table writes stay invisible and retain their checkpoint across kill -9; recovery applies rows before the later DDL')
   scope=db+'_bounded';ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.a(id INT PRIMARY KEY,v LONGBLOB)';sql(ddl);sql(ddl,True);create('bounded',scope,memory=1<<20);pause('bounded')
   points=[commit(f'INSERT INTO {scope}.a VALUES'+','.join(f"({i},REPEAT('x',8192))" for i in range(1,301))),commit(f"UPDATE {scope}.a SET v=REPEAT('y',8192)"),commit(f"DELETE FROM {scope}.a WHERE id=1;UPDATE {scope}.a SET v='z' WHERE id=2")]
   request('POST','changefeeds/bounded/resume',{});caught('bounded');same(scope,'id,LENGTH(v),SHA2(v,256)')
@@ -119,7 +124,13 @@ try:
   observed=[commit(f"UPDATE {scope}.a SET v=REPEAT('x',8192)"),commit(f"UPDATE {scope}.a SET v=REPEAT('y',8192)")]
   request('POST','changefeeds/observed/resume',{});caught('observed');same(scope,'id,LENGTH(v),SHA2(v,256)')
   stats=info('observed')['sorter_stats'];(run/'bounded-stats.json').write_text(json.dumps(stats,indent=2)+'\n')
-  assert 0<stats['max_batch_rows']<=256 and 0<stats['max_batch_bytes']<=(1<<20)//4 and stats['peak_disk_bytes']>2<<20,stats
+  assert 0<stats['max_batch_rows']<=256 and 0<stats['max_batch_bytes']<=(1<<20)//4,stats
+  # RocksDB compresses repeated bytes and samples physical allocation periodically.
+  # Check the volume of both oversized updates independently of physical file size.
+  rows=int(sql(f'SELECT COUNT(*) FROM {scope}.a'))
+  assert rows*8192>2<<20 and stats['peak_disk_bytes']>0,stats
+  assert stats['telemetry']['sorter_write']['bytes']>=len(observed)*rows*8192,stats
+  assert stats['telemetry']['sql_write']['rows']==len(observed)*rows,stats
   proofs.append(dict(kind='oversized_event_fallback',source_commits=points,observed_source_commits=observed,native_memory_quota_bytes=native_config['memory_quota'],memory_quota_bytes=1<<20,stats=stats));request('DELETE','changefeeds/observed')
   check('oversized complete events use the bounded single-event path within a 1 MiB feed memory quota and preserve the later small transaction')
  stop(server);receipt['completed']=True
