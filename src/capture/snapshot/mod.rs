@@ -9,7 +9,11 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use sqlx::{mysql::MySqlRow, Connection, Executor, MySqlConnection, Row};
 use tokio_stream::StreamExt;
+mod json_types;
 mod record_keys;
+use json_types::typed_page;
+#[cfg(test)]
+mod json_tests;
 
 fn expression(col: &Column) -> String {
     let name = quote(&col.name);
@@ -129,91 +133,6 @@ pub(crate) fn row_source(
         table.predicate(&table.key_literals(literals)?)?
     };
     Ok(format!("{}{partition} WHERE {predicate}", table.qualified))
-}
-
-pub(crate) async fn typed_values(
-    up: &mut MySqlConnection,
-    table: &Table,
-    row: &MySqlRow,
-    wire: bool,
-    partition_clause: &str,
-    row_clause: Option<&str>,
-) -> Result<(Vec<String>, Vec<serde_json::Value>)> {
-    let mut literals = values(row, table, wire)?;
-    let mut wire_json = std::collections::HashMap::new();
-    for (i, col) in table
-        .columns
-        .iter()
-        .enumerate()
-        .filter(|(i, col)| col.tp == 245 && table.read_value(*i, wire))
-    {
-        let Some(text) = row.try_get::<Option<String>, _>(i)? else {
-            continue;
-        };
-        let predicate = if table.keyless() {
-            format!(
-                "_tidb_rowid={}",
-                row.try_get::<String, _>(table.columns.len())?
-                    .parse::<i64>()?
-            )
-        } else {
-            table.predicate(&table.key_literals(&literals)?)?
-        };
-        let mut types = Vec::new();
-        for paths in json::scalar_paths(&text)?.chunks(256) {
-            let expressions = paths
-                .iter()
-                .map(|path| {
-                    format!(
-                        "CAST(JSON_TYPE(JSON_EXTRACT({},{})) AS CHAR CHARACTER SET utf8mb4)",
-                        quote(&col.name),
-                        json::utf8(path)
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join(",");
-            let from = row_clause.map(str::to_owned).unwrap_or_else(|| {
-                format!("{}{} WHERE {predicate}", table.qualified, partition_clause)
-            });
-            let kinds = sqlx::query(&format!("SELECT {expressions} FROM {from}"))
-                .fetch_one(&mut *up)
-                .await?;
-            for i in 0..paths.len() {
-                types.push(
-                    kinds
-                        .try_get::<Option<String>, _>(i)?
-                        .context("missing snapshot JSON path")?,
-                );
-            }
-        }
-        if wire {
-            wire_json.insert(i, json::snapshot_text(&text, &types)?);
-        }
-        literals[i] = json::snapshot_sql(&text, &types)?;
-    }
-
-    let wire_values = if wire {
-        table
-            .columns
-            .iter()
-            .enumerate()
-            .map(|(i, col)| {
-                if col.virtual_generated() {
-                    return Ok(serde_json::Value::Null);
-                }
-                if col.tp == 245 {
-                    return Ok(wire_json
-                        .remove(&i)
-                        .map(serde_json::Value::String)
-                        .unwrap_or(serde_json::Value::Null));
-                }
-                col.wire_literal(&literals[i])
-            })
-            .collect::<Result<Vec<_>>>()?
-    } else {
-        Vec::new()
-    };
-    Ok((literals, wire_values))
 }
 
 /// A virtual identity is not stored in rowcodec. Read the exact old key by its
@@ -463,6 +382,7 @@ pub async fn run(
         );
         let mut scan = sqlx::query(&statement).fetch(&mut up);
         let mut rows = Vec::new();
+        let mut raw = Vec::new();
         let mut bytes = 0;
         let mut exhausted = false;
         loop {
@@ -471,10 +391,8 @@ pub async fn run(
                 break;
             };
             let row = row?;
-            let cost = values(&row, table, wire)?
-                .iter()
-                .map(String::len)
-                .sum::<usize>()
+            let literals = values(&row, table, wire)?;
+            let cost = literals.iter().map(String::len).sum::<usize>()
                 + if wire {
                     0
                 } else {
@@ -488,6 +406,7 @@ pub async fn run(
                 break;
             }
             bytes += cost;
+            raw.push(literals);
             rows.push(row);
             if bytes >= control.sorter.batch_bytes() || rows.len() >= fetch_limit {
                 break;
@@ -504,9 +423,8 @@ pub async fn run(
         let mut converted = Vec::with_capacity(rows.len());
         let mut audits = Vec::new();
         let mut accepted = Vec::new();
-        for row in &rows {
-            let (literals, wire_values) =
-                typed_values(&mut up, table, row, wire, &partition_clause, None).await?;
+        let page = typed_page(&mut up, table, &rows, raw, wire, &partition_clause, None).await?;
+        for (row, (literals, wire_values)) in rows.iter().zip(page) {
             let from = row_source(table, row, &literals, &partition_clause, None)?;
             accepted.push(!control.event_filter.snapshot(&mut up, table, &from).await?);
             if !wire {
@@ -718,6 +636,7 @@ pub(crate) async fn capture_batch(
     );
     let mut scan = sqlx::query(&sql).fetch(&mut *up);
     let mut source = Vec::new();
+    let mut raw = Vec::new();
     let mut total = 0;
     let mut exhausted = false;
     loop {
@@ -726,10 +645,8 @@ pub(crate) async fn capture_batch(
             break;
         };
         let row = row?;
-        let cost = values(&row, table, true)?
-            .iter()
-            .map(String::len)
-            .sum::<usize>()
+        let literals = values(&row, table, true)?;
+        let cost = literals.iter().map(String::len).sum::<usize>()
             + crate::audit::row_bytes(
                 table,
                 &row,
@@ -739,16 +656,17 @@ pub(crate) async fn capture_batch(
             break;
         }
         total += cost;
+        raw.push(literals);
         source.push(row);
         if total >= bytes || source.len() >= limit {
             break;
         }
     }
     drop(scan);
-    let mut rows = Vec::new();
+    let rows = typed_page(up, table, &source, raw, true, &partition_clause, offset).await?;
     let mut audits = Vec::new();
     let mut sources = Vec::new();
-    for (i, row) in source.iter().enumerate() {
+    for (i, (row, values)) in source.iter().zip(&rows).enumerate() {
         let row_clause = offset.map(|n| {
             format!(
                 "{}{partition_clause} ORDER BY {names} LIMIT 1 OFFSET {}",
@@ -756,15 +674,6 @@ pub(crate) async fn capture_batch(
                 n + i as u64
             )
         });
-        let values = typed_values(
-            up,
-            table,
-            row,
-            true,
-            &partition_clause,
-            row_clause.as_deref(),
-        )
-        .await?;
         if let Some(audit) = crate::audit::from_snapshot(
             up,
             table,
@@ -784,7 +693,6 @@ pub(crate) async fn capture_batch(
             &partition_clause,
             row_clause.as_deref(),
         )?);
-        rows.push(values);
     }
     let next = source
         .last()
