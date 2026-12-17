@@ -33,6 +33,7 @@
             assert_eq!(phases.required(true, false), grouped);
             assert_eq!(phases.required(false, false), single);
             assert_eq!(phases.required(false, true), sweep);
+            assert_eq!(phases.required(true, true), sweep);
         }
         let mut mixed = PhasePlan::default();
         mixed.observe(&update, Plan::ORIGINAL);

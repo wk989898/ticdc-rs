@@ -60,6 +60,7 @@ pub struct Table {
     pub physical: Vec<i64>,
     pub partition: Option<crate::partition::Partition>,
     pub(crate) global_unique: bool,
+    pub(crate) virtual_unique: bool,
     pub(crate) audit: Vec<crate::audit::Field>,
 }
 
@@ -259,6 +260,7 @@ impl Table {
             physical: Vec::new(),
             partition: None,
             global_unique: false,
+            virtual_unique: false,
             audit: Vec::new(),
             unique_schema: Default::default(),
             sql_info: Default::default(),
@@ -393,8 +395,30 @@ impl Table {
         }
         let partition = crate::partition::Partition::parse(&v["partition"])?;
         let mut columns = Vec::new();
+        let mut virtual_unique = false;
         for col in v["cols"].as_array().context("missing columns")? {
             ensure!(col["state"] == 5, "requires public columns");
+            // A virtual unique value can change without appearing in either
+            // KV image. Include hidden expression columns before projection.
+            if !virtual_unique
+                && col["generated_stored"] != true
+                && col["generated_expr_string"]
+                    .as_str()
+                    .is_some_and(|expr| !expr.is_empty())
+            {
+                let name = col["name"]["O"].as_str().context("missing column name")?;
+                virtual_unique = v["index_info"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|index| index["is_unique"] == true || index["is_primary"] == true)
+                    .flat_map(|index| index["idx_cols"].as_array().into_iter().flatten())
+                    .any(|key| {
+                        key["name"]["O"]
+                            .as_str()
+                            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+                    });
+            }
             if col["hidden"] == true {
                 let name = col["name"]["O"]
                     .as_str()
@@ -569,6 +593,7 @@ impl Table {
             physical,
             partition,
             global_unique,
+            virtual_unique,
             prefix,
             audit: crate::audit::fields(v)?,
         };
@@ -637,13 +662,9 @@ impl Table {
     /// compaction could discard a distinct row. Text collations may fold
     /// characters or ignore trailing spaces differently from key_bytes.
     pub(crate) fn exact_compaction_handle(&self) -> bool {
-        self.keys.iter().all(|&(i, prefix)| {
-            let column = &self.columns[i];
-            prefix.is_none()
-                && (!matches!(column.tp, 15 | 249..=254)
-                    || column.meta["type"]["Charset"] == "binary"
-                    || column.meta["type"]["Collate"] == "utf8mb4_0900_bin")
-        })
+        self.keys
+            .iter()
+            .all(|&(i, prefix)| prefix.is_none() && self.columns[i].exact_key_bytes())
     }
 
     /// Keep the single-column encoding used by the native writer. Frame
@@ -1726,6 +1747,12 @@ impl Column {
         } else {
             Some((charset, field["Collate"].as_str()?))
         }
+    }
+
+    pub(crate) fn exact_key_bytes(&self) -> bool {
+        !matches!(self.tp, 15 | 249..=254)
+            || self.binary_charset()
+            || self.meta["type"]["Collate"] == "utf8mb4_0900_bin"
     }
 
     pub(crate) fn key_bytes(&self, literal: &str) -> Result<Vec<u8>> {

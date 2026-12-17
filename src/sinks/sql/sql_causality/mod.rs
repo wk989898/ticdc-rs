@@ -10,6 +10,7 @@ pub(crate) struct Keys {
     // Retain an unusable index's ordinal: it is part of the native key suffix.
     indexes: Vec<Option<Vec<usize>>>,
     dispatcher: u64,
+    serialize_table: bool,
 }
 
 fn hash(bytes: &[u8]) -> u64 {
@@ -21,6 +22,9 @@ fn hash(bytes: &[u8]) -> u64 {
 impl Keys {
     pub(crate) fn new(table: &Table, dispatcher: u64) -> Result<Self> {
         let schema: serde_json::Value = serde_json::from_str(&table.fingerprint)?;
+        // A nullable key can disappear from just one image of an UPDATE.
+        // Every event without a stable handle must share the same dependency.
+        let mut serialize_table = table.keyless() || !table.exact_compaction_handle();
         let mut indexes = Vec::new();
         if table.integer {
             indexes.extend(
@@ -46,9 +50,14 @@ impl Keys {
                 let raw = crate::codec::index_column(&schema, key)?;
                 let offset = table.columns.iter().position(|c| raw["id"] == c.id);
                 let Some(offset) = offset.filter(|i| !table.columns[*i].generated()) else {
+                    serialize_table = true;
                     offsets.clear();
                     break;
                 };
+                // A prefix or SQL collation can equate distinct byte strings.
+                // This applies to secondary unique indexes as well as handles.
+                serialize_table |= key["length"].as_u64().is_some_and(|n| n > 0)
+                    || !table.columns[offset].exact_key_bytes();
                 offsets.push(offset);
             }
             indexes.push((!offsets.is_empty()).then_some(offsets));
@@ -56,6 +65,7 @@ impl Keys {
         Ok(Self {
             indexes,
             dispatcher,
+            serialize_table,
         })
     }
 
@@ -79,6 +89,9 @@ impl Keys {
     }
 
     pub(crate) fn row(&self, table: &Table, row: &Row) -> Result<BTreeSet<u64>> {
+        if self.serialize_table {
+            return Ok(BTreeSet::from([hash(&self.dispatcher.to_be_bytes())]));
+        }
         let mut images = Vec::new();
         for raw in [&row.value, &row.old_value] {
             if raw.is_empty() {

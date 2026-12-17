@@ -316,7 +316,15 @@ pub(crate) async fn stream(
     control: &mut crate::worker::Control,
     pd: &mut crate::source::Pd,
 ) -> Result<u64> {
-    stream_selected(down, tables, jobs, pipeline, ts, control, pd, None).await
+    stream_selected(down, tables, jobs, pipeline, ts, control, pd, None, false).await
+}
+
+#[derive(Clone, Copy)]
+struct Mode {
+    batch: bool,
+    sweep: bool,
+    safe: bool,
+    split_virtual: bool,
 }
 
 #[derive(Default)]
@@ -344,7 +352,7 @@ impl PhasePlan {
     }
 
     fn required(&self, grouped: bool, sweep: bool) -> [bool; 3] {
-        if grouped {
+        if grouped && !sweep {
             [self.delete, self.update, self.insert || self.deferred]
         } else if sweep {
             // Historical keys must be removed before any replacement.
@@ -387,6 +395,7 @@ pub(crate) async fn stream_selected(
     control: &mut crate::worker::Control,
     pd: &mut crate::source::Pd,
     selected: Option<&std::collections::HashMap<i64, bool>>,
+    size_range: bool,
 ) -> Result<u64> {
     use std::collections::{HashMap, HashSet};
     let physical = Table::record_table_index(tables.iter().copied());
@@ -399,6 +408,7 @@ pub(crate) async fn stream_selected(
             id,
         ))
     };
+    let mut size = 0u64;
     let mut plans_by_table = HashMap::<i64, PhasePlan>::new();
     let mut after = Vec::new();
     // Eligibility uses the accepted event length, including both split parts.
@@ -441,12 +451,17 @@ pub(crate) async fn stream_selected(
         for ((id, (_, row)), plan) in ids.into_iter().zip(routed).zip(plans) {
             if !plan.is_empty() {
                 control.synced_ts = control.synced_ts.max(row.commit_ts);
-                control.sink_batch_bytes = control
-                    .sink_batch_bytes
-                    .saturating_add(crate::sql_writer::raw_kv_size(row));
+                let bytes = crate::sql_writer::raw_kv_size(row);
+                control.sink_batch_bytes = control.sink_batch_bytes.saturating_add(bytes);
+                size = size.saturating_add(bytes);
                 plans_by_table.entry(id).or_default().observe(row, plan);
             }
         }
+    }
+    if size_range {
+        control
+            .sql_transport
+            .begin_range(size, control.sorter.memory_quota_bytes);
     }
     if plans_by_table.is_empty() {
         return Ok(0);
@@ -464,13 +479,33 @@ pub(crate) async fn stream_selected(
             .copied()
             .unwrap_or(control.replicating_ts);
         let safe = control.sql_writer.safe(control.safe_mode, ts, stamp);
-        let sweep = table.global_unique || safe && (table.virtual_key() || table.keyless());
-        modes.insert(id, (batch, sweep, safe));
+        // Virtual values are missing from both KV images. Release all old
+        // keys before writing new ones. In ordinary mode a filtered target
+        // may intentionally lack the row, so preserve UPDATE semantics there.
+        let split_virtual = table.virtual_unique
+            && !safe
+            && plan.count > 1
+            && !control.event_filter.divergent(table);
+        // Explicit safe mode must also restore missing rows for grouped UPDATEs.
+        // Keep the native grouped UPDATE policy for implicit retry mode.
+        let sweep = table.global_unique
+            || split_virtual
+            || batch && control.safe_mode
+            || safe && (table.virtual_unique || table.virtual_key() || table.keyless());
+        modes.insert(
+            id,
+            Mode {
+                batch,
+                sweep,
+                safe,
+                split_virtual,
+            },
+        );
         for (needed, active) in phases.iter_mut().zip(plan.required(batch, sweep)) {
             *needed |= active;
         }
     }
-    let tidb = if modes.values().any(|(batch, _, _)| *batch) {
+    let tidb = if modes.values().any(|mode| mode.batch) {
         tidb(down, control).await
     } else {
         false
@@ -546,7 +581,12 @@ pub(crate) async fn stream_selected(
                     .await
                     .map_err(|error| crate::ddl::validation_error("DML target schema", error))?;
                 }
-                let (batch, sweep, safe) = modes[&id];
+                let Mode {
+                    batch,
+                    sweep,
+                    safe,
+                    split_virtual,
+                } = modes[&id];
                 if !batch {
                     if let Some(mut previous) = buffer.take() {
                         previous
@@ -560,6 +600,11 @@ pub(crate) async fn stream_selected(
                         // These rows need historical preimages. Replacing one
                         // before deleting another can erase the second row
                         // during a unique-key swap or cross-partition move.
+                        let plan = if split_virtual && plan.original() && original_phase(row) == 1 {
+                            crate::delivery::Plan::split(true, true)
+                        } else {
+                            plan
+                        };
                         let part = if plan.original() {
                             Some(std::borrow::Cow::Borrowed(row))
                         } else {
@@ -578,7 +623,13 @@ pub(crate) async fn stream_selected(
                     continue;
                 }
                 let part = if plan.original() {
-                    (phase == original_phase(row)).then_some(std::borrow::Cow::Borrowed(row))
+                    let original = original_phase(row);
+                    let emit = if sweep && original == 1 {
+                        phase != 1
+                    } else {
+                        phase == original
+                    };
+                    emit.then_some(std::borrow::Cow::Borrowed(row))
                 } else if phase == 1 {
                     None
                 } else {

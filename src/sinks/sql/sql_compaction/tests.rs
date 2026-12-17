@@ -432,3 +432,118 @@
         assert_eq!(fixture["cases"].as_array().unwrap().len(), 6576);
         assert!(errors > 0);
     }
+
+    #[tokio::test]
+    #[ignore = "requires SQL_PREDICATE_TEST_SOCKET pointing to an isolated MySQL or TiDB"]
+    async fn grouped_updates_release_virtual_keys_and_restore_missing_rows() -> Result<()> {
+        use crate::{cdcpb::event::Row, pipeline::Pipeline, source::Pd, worker::Control};
+        use sqlx::{Connection, Executor};
+        let opts = sqlx::mysql::MySqlConnectOptions::new()
+            .username("root")
+            .socket(std::env::var("SQL_PREDICATE_TEST_SOCKET")?);
+        let mut down = sqlx::MySqlConnection::connect_with(&opts).await?;
+        let db = format!("update_rows_{}", uuid::Uuid::new_v4().simple());
+        let root = std::env::temp_dir().join(&db);
+        let mut jobs = Table::absent("mysql", "tidb_ddl_job");
+        jobs.prefix = b"ddl".to_vec();
+        down.execute(format!("CREATE DATABASE {db}").as_str())
+            .await?;
+        let result = async {
+            for (virtual_index, safe, batch) in [
+                (false, false, true),
+                (false, true, true),
+                (true, false, true),
+                (true, true, true),
+                (true, false, false),
+                (true, true, false),
+            ] {
+                let mut schema = json!({"id":120,"pk_is_handle":true,"cols":[
+                    {"id":1,"state":5,"name":{"O":"id","L":"id"},"type":{"Tp":3,"Flag":3}},
+                    {"id":2,"state":5,"name":{"O":"v","L":"v"},"type":{"Tp":3,"Flag":1}}
+                ]});
+                let extra = if virtual_index {
+                    schema["cols"].as_array_mut().unwrap().push(json!({
+                        "id":3,"state":5,"name":{"O":"g","L":"g"},"type":{"Tp":3,"Flag":4},
+                        "generated_expr_string":"`v` + 1","generated_stored":false
+                    }));
+                    schema["index_info"] = json!([{"id":1,"is_unique":true,"state":5,
+                        "idx_cols":[{"name":{"O":"g","L":"g"},"length":-1,"offset":2}]}]);
+                    ",g INT AS (v+1) VIRTUAL, UNIQUE(g)"
+                } else {
+                    ""
+                };
+                let name = format!("items_{virtual_index}_{safe}_{batch}");
+                let table = Table::from_value(&schema, &db, &name)?;
+                let target = &table.qualified;
+                down.execute(
+                    format!("CREATE TABLE {target}(id INT PRIMARY KEY,v INT NOT NULL{extra})").as_str(),
+                )
+                .await?;
+                let seed = if virtual_index || !safe {
+                    "(1,3),(2,9)"
+                } else {
+                    "(2,9)"
+                };
+                down.execute(format!("INSERT INTO {target}(id,v) VALUES {seed}").as_str())
+                    .await?;
+                let (_stop, mut control) = Control::new(String::new());
+                control.safe_mode = safe;
+                control.sql_batch.enabled = batch;
+                control.sql_writer.child = true;
+                control.sql_transport.initialize(&mut down).await?;
+                let stats = std::sync::Arc::new(crate::sorter::Stats::default());
+                let mut pipe =
+                    Pipeline::new([1], 10, &name, &root, Default::default(), stats.clone()).await?;
+                let value = |v| vec![128, 0, 1, 0, 0, 0, 2, 1, 0, v];
+                for (id, old, new) in [(1, 3, 9), (2, 9, 3)] {
+                    let mut key = table.prefix.clone();
+                    key.extend_from_slice(&((1u64 << 63) + id).to_be_bytes());
+                    pipe.store
+                        .committed(&Row {
+                            key,
+                            start_ts: 19,
+                            commit_ts: 20,
+                            op_type: 1,
+                            old_value: value(old),
+                            value: value(new),
+                            ..Default::default()
+                        })
+                        .await?;
+                }
+                let mut pd = Pd::offline_for_test();
+                let mut tx = down.begin().await?;
+                control.sql_transport.start_batch();
+                stream(
+                    &mut tx,
+                    &[&table],
+                    &jobs,
+                    &mut pipe,
+                    10,
+                    20,
+                    &mut control,
+                    &mut pd,
+                )
+                .await?;
+                control.sql_transport.flush(&mut tx).await?;
+                tx.commit().await?;
+                let actual: Vec<(i32, i32)> =
+                    sqlx::query_as(&format!("SELECT id,v FROM {target} ORDER BY id"))
+                        .fetch_all(&mut down)
+                        .await?;
+                ensure!(actual == [(1, 9), (2, 3)], "{target} returned {actual:?}");
+                // One planning scan plus one UPDATE or two DELETE/INSERT scans.
+                let reads = stats.telemetry.snapshot()["sorter_read"].rows;
+                ensure!(
+                    reads == if safe || virtual_index { 6 } else { 4 },
+                    "{target} read {reads} rows"
+                );
+            }
+            Ok::<_, anyhow::Error>(())
+        }
+        .await;
+        down.execute(format!("DROP DATABASE {db}").as_str()).await?;
+        if root.exists() {
+            std::fs::remove_dir_all(root)?;
+        }
+        result
+    }

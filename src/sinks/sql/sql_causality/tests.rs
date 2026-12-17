@@ -57,3 +57,89 @@
             }
         }
     }
+
+    #[test]
+    fn non_exact_unique_keys_serialize_even_with_an_integer_primary_key() -> Result<()> {
+        use serde_json::json;
+        let mut schema = json!({"id":120,"pk_is_handle":true,"cols":[
+            {"id":1,"state":5,"name":{"O":"id"},"type":{"Tp":3,"Flag":3}},
+            {"id":2,"state":5,"name":{"O":"k"},"type":{"Tp":15,"Flag":5,
+                "Charset":"utf8mb4","Collate":"utf8mb4_bin","Flen":16}}
+        ],"index_info":[{"id":1,"is_unique":true,"state":5,
+            "idx_cols":[{"name":{"O":"k"},"length":-1,"offset":1}]}]});
+        let serialized = |schema: &serde_json::Value| -> Result<bool> {
+            let table = Table::from_value(schema, "db", "t")?;
+            Ok(Keys::new(&table, 120)?.serialize_table)
+        };
+        assert!(serialized(&schema)?);
+        schema["cols"][1]["type"]["Collate"] = json!("utf8mb4_0900_bin");
+        assert!(!serialized(&schema)?);
+        schema["index_info"][0]["idx_cols"][0]["length"] = json!(3);
+        assert!(serialized(&schema)?);
+        schema["index_info"] = json!([]);
+        assert!(!serialized(&schema)?);
+        Ok(())
+    }
+
+    #[test]
+    fn nullable_unique_transitions_keep_the_same_dependency_in_both_directions() -> Result<()> {
+        use serde_json::json;
+        let schema = json!({"id":120,"force_replicate":true,"cols":[
+            {"id":1,"state":5,"name":{"O":"k"},"type":{"Tp":3,"Flag":4}},
+            {"id":2,"state":5,"name":{"O":"v"},"type":{"Tp":3,"Flag":4}}
+        ],"index_info":[
+            {"id":1,"is_unique":true,"state":5,"idx_cols":[{"name":{"O":"k"},"length":-1,"offset":0}]},
+            {"id":2,"is_unique":true,"state":5,"idx_cols":[{"name":{"O":"v"},"length":-1,"offset":1}]}
+        ]});
+        let table = Table::from_value(&schema, "db", "t")?;
+        let keys = Keys::new(&table, 120)?;
+        let null = vec![128, 0, 0, 0, 2, 0, 1, 2];
+        let value = vec![128, 0, 1, 0, 1, 0, 1, 2, 1, 0, 3];
+        let mut key = table.prefix.clone();
+        key.extend_from_slice(&((1u64 << 63) + 1).to_be_bytes());
+        let dependencies = |old_value, value| {
+            keys.row(
+                &table,
+                &Row {
+                    key: key.clone(),
+                    op_type: 1,
+                    old_value,
+                    value,
+                    ..Default::default()
+                },
+            )
+        };
+        let insert = dependencies(vec![], null.clone())?;
+        assert_eq!(insert, dependencies(null.clone(), value.clone())?);
+        assert_eq!(insert, dependencies(value, null)?);
+        Ok(())
+    }
+
+    #[test]
+    fn delete_and_reinsert_with_pad_space_share_a_dependency() -> Result<()> {
+        use serde_json::json;
+        let schema = json!({"id":120,"cols":[
+            {"id":1,"state":5,"name":{"O":"k"},"type":{"Tp":15,"Flag":3,"Flen":16,
+                "Charset":"utf8mb4","Collate":"utf8mb4_bin"}}
+        ],"index_info":[{"id":1,"is_unique":true,"is_primary":true,"state":5,
+            "idx_cols":[{"name":{"O":"k"},"length":-1,"offset":0}]}]});
+        let table = Table::from_value(&schema, "db", "t")?;
+        let keys = Keys::new(&table, 120)?;
+        let row = |id: u64, op_type, old_value, value| {
+            let mut key = table.prefix.clone();
+            key.extend_from_slice(&((1u64 << 63) + id).to_be_bytes());
+            Row {
+                key,
+                op_type,
+                old_value,
+                value,
+                ..Default::default()
+            }
+        };
+        let delete = row(1, 2, vec![128, 0, 1, 0, 0, 0, 1, 1, 0, b'a'], vec![]);
+        let insert = row(2, 1, vec![], vec![128, 0, 1, 0, 0, 0, 1, 2, 0, b'a', b' ']);
+        assert!(!keys
+            .row(&table, &delete)?
+            .is_disjoint(&keys.row(&table, &insert)?));
+        Ok(())
+    }

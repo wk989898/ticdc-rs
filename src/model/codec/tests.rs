@@ -178,6 +178,7 @@
             physical: vec![1],
             partition: None,
             global_unique: false,
+            virtual_unique: false,
             audit: Vec::new(),
         };
         assert_eq!(

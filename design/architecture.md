@@ -120,6 +120,15 @@ intermediate change can leave consecutive inserts or deletes. Rows within an eve
 share statements. The writer plans the required DELETE, UPDATE and INSERT scans after filtering,
 including any deferred replacements for key changes.
 
+Explicit `safe-mode=true` applies grouped updates as DELETE followed by REPLACE, even
+for a single transaction. This restores missing target rows. Automatic retry and startup
+protection retain the existing grouped UPDATE policy.
+
+Parallel writers share a table dependency when there is no stable handle or a unique
+index cannot be compared exactly from the row images. Virtual unique values are absent
+from those images. The writer preserves transaction boundaries for such tables and
+releases old keys before writing replacements, after evaluating the event filters.
+
 ### Ordered SQL transactions
 
 Set `[sink] transaction-atomicity = "ordered"` in a new native changefeed's TOML, set

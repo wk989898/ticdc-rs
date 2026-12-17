@@ -58,13 +58,15 @@ try:
   request('POST','changefeeds',dict(changefeed_id=feed,sink_uri=uri,start_ts=int(sql('BEGIN;SELECT @@tidb_current_ts;ROLLBACK')),replica_config=replica));caught(feed)
   if nested:
    config=request('GET','changefeeds/'+feed)['config']['sink']['mysql_config'];assert config['max_txn_row']==3 and config['max_multi_update_row_count']==2 and config['enable_batch_dml']==enabled,config
+  if safe:sql(f'DELETE FROM {scope}.t WHERE id=1',True)
   start=len(entries())
   sql(f"BEGIN;UPDATE {scope}.t SET v=REPEAT('n',2500) WHERE id<=5;DELETE FROM {scope}.t WHERE id BETWEEN 6 AND 9;INSERT INTO {scope}.t(id,v,u) VALUES"+','.join(f"({i},'new',{100+i})" for i in range(10,17))+';COMMIT')
   caught(feed);q=f'SELECT id,SHA2(v,256),u,g FROM {scope}.t ORDER BY id';assert sql(q)==sql(q,True),(scope,run)
   queries=dml(scope,start);ops=operations(queries)
   if enabled:
    updates=3 if not is_mysql and size>0 else 5
-   assert ops==['DELETE']*2+['UPDATE']*updates+(['REPLACE'] if safe else ['INSERT'])*3,(feed,ops,queries,run)
+   expected=['DELETE']*3+['REPLACE']*4 if safe else ['DELETE']*2+['UPDATE']*updates+['INSERT']*3
+   assert ops==expected,(feed,ops,queries,run)
    for query in queries:
     if query.startswith(('INSERT','REPLACE')):assert 1+len(re.findall(r'\)\s*,\s*\(',query.split('VALUES',1)[1]))<=3,query
     elif query.startswith('UPDATE'):
@@ -75,7 +77,7 @@ try:
    expected=['DELETE']*4+(['DELETE','REPLACE']*5 if safe else ['UPDATE']*5)+(['REPLACE'] if safe else ['INSERT'])*7
    assert ops==expected,(feed,ops,expected,run)
   receipt['proofs'].append(dict(feed=feed,enabled=enabled,safe=safe,where=where,size=size,nested=nested,sql=queries,operation_order=ops))
-  check(feed+' matches native SQL branch, row limits, operation order, generated-column omission and target data')
+  check(feed+' matches SQL branch, row limits, operation order, generated-column omission and target data')
   request('DELETE','changefeeds/'+feed)
  # Preserve the SQL checkpoint while changing only writer parameters.
  scope=db+'_switch';ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.t(id INT PRIMARY KEY,v INT);';sql(ddl);sql(ddl,True)

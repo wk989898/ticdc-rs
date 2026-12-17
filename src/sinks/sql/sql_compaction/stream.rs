@@ -142,6 +142,13 @@ pub(crate) async fn execute(
     }
     let mut phases: [Vec<Row>; 3] = Default::default();
     for change in prepared.rows {
+        // Single-event windows and hash-collision fallbacks retain UPDATEs.
+        if control.safe_mode && change.kind == Kind::Update {
+            let (delete, insert) = change.split_update();
+            phases[0].push(delete.row);
+            phases[2].push(insert.row);
+            continue;
+        }
         phases[match change.kind {
             Kind::Delete => 0,
             Kind::Update => 1,
@@ -233,7 +240,18 @@ pub(crate) async fn stream(
     };
     // A single source commit retains bounded event-local execution. In a
     // resolved range, each physical table chooses its own execution path.
-    if pipeline.store.next_stamp(first, end).await?.is_none() || !control.sql_batch.enabled {
+    if pipeline.store.next_stamp(first, end).await?.is_none() {
+        if size_in_stream {
+            // The event planning pass sees the full range once, before any DML.
+            return sql_batch::stream_selected(
+                down, tables, jobs, pipeline, first, control, pd, None, true,
+            )
+            .await;
+        }
+        return crate::delivery::stream_rows(down, tables, jobs, pipeline, first, control, pd)
+            .await;
+    }
+    if !control.sql_batch.enabled {
         if size_in_stream {
             let size = crate::sql_writer::scan_rows(
                 pipeline, tables, jobs, start, end, control, pd, false,
@@ -339,7 +357,7 @@ pub(crate) async fn stream(
     let mut weak = HashMap::new();
     for (&(i, physical), summary) in &summaries {
         let table = tables[i];
-        if table.keyless() || table.virtual_key() || table.global_unique {
+        if table.keyless() || table.virtual_key() || table.global_unique || table.virtual_unique {
             weak.insert(physical, false);
         } else {
             strong.insert(physical, summary.eligible(table, &spec, control.safe_mode));
@@ -468,6 +486,7 @@ pub(crate) async fn stream(
                 control,
                 pd,
                 Some(&strong),
+                false,
             )
             .await?;
             cursor = ts;
@@ -522,8 +541,18 @@ pub(crate) async fn stream(
     if !weak.is_empty() {
         cursor = start;
         while let Some(ts) = pipeline.store.next_stamp(cursor, end).await? {
-            sql_batch::stream_selected(down, tables, jobs, pipeline, ts, control, pd, Some(&weak))
-                .await?;
+            sql_batch::stream_selected(
+                down,
+                tables,
+                jobs,
+                pipeline,
+                ts,
+                control,
+                pd,
+                Some(&weak),
+                false,
+            )
+            .await?;
             cursor = ts;
         }
     }
