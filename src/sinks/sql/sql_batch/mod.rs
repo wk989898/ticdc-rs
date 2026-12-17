@@ -7,6 +7,7 @@ use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 
 mod model;
+pub(crate) use model::CachedTable;
 pub(crate) mod ordered_validation;
 
 const OPTIONS: [(&str, &str); 4] = [

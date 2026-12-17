@@ -25,6 +25,60 @@ impl Argument for Cell<'_> {
     }
 }
 
+pub(crate) struct CachedTable {
+    fingerprint: String,
+    info: Arc<TableInfo>,
+}
+
+fn table_info(table: &Table) -> Result<Arc<TableInfo>> {
+    // Clones share the cache. A changed schema or projection on a clone must
+    // never reuse another table's columns, even with the same physical ID.
+    if let Some(cached) = table.sql_info.get() {
+        let info = &cached.info;
+        if cached.fingerprint == table.fingerprint
+            && info.schema == table.db
+            && info.table == table.name
+            && info.columns.len() == table.columns.len()
+            && info
+                .columns
+                .iter()
+                .zip(&table.columns)
+                .all(|(raw, col)| raw["id"] == col.id && raw["name"]["O"] == col.name)
+        {
+            return Ok(info.clone());
+        }
+    }
+    let mut raw: Value = serde_json::from_str(&table.fingerprint)?;
+    // Move the visible projection into mounter order, omitting hidden columns.
+    let mut by_id = std::collections::HashMap::with_capacity(table.columns.len());
+    for col in raw["cols"].as_array_mut().context("SQL table columns")? {
+        let id = col["id"].as_u64().context("SQL column id")?;
+        ensure!(
+            by_id.insert(id, col.take()).is_none(),
+            "duplicate SQL column id"
+        );
+    }
+    let visible = table
+        .columns
+        .iter()
+        .map(|col| {
+            by_id
+                .remove(&col.id)
+                .filter(|v| v["name"]["O"] == col.name)
+                .context("SQL model source column missing")
+        })
+        .collect::<Result<Vec<_>>>()?;
+    raw["cols"] = Value::Array(visible);
+    let info = Arc::new(TableInfo::new(&table.db, &table.name, raw)?);
+    if table.sql_info.get().is_none() {
+        let _ = table.sql_info.set(CachedTable {
+            fingerprint: table.fingerprint.clone(),
+            info: info.clone(),
+        });
+    }
+    Ok(info)
+}
+
 pub(super) fn statement(
     table: &Table,
     rows: &[Row],
@@ -34,26 +88,7 @@ pub(super) fn statement(
     render: &mut impl FnMut(&Column, &str) -> Result<String>,
 ) -> Result<String> {
     ensure!(!rows.is_empty(), "empty SQL batch");
-    let mut raw: Value = serde_json::from_str(&table.fingerprint)?;
-    // Mounter values omit hidden expression-index columns. Keep the same visible
-    // projection here, without changing metadata accepted by the native model API.
-    let columns = raw["cols"].as_array().context("SQL table columns")?;
-    let visible = table
-        .columns
-        .iter()
-        .map(|column| {
-            columns
-                .iter()
-                .find(|v| {
-                    v["id"].as_u64() == Some(column.id)
-                        && v["name"]["O"].as_str() == Some(column.name.as_str())
-                })
-                .cloned()
-                .context("SQL model source column missing")
-        })
-        .collect::<Result<Vec<_>>>()?;
-    raw["cols"] = Value::Array(visible);
-    let info = Arc::new(TableInfo::new(&table.db, &table.name, raw)?);
+    let info = table_info(table)?;
     let source = Arc::new(TableName::new(&table.db, &table.name));
     let target = if table.target_db() == table.db && table.target_name() == table.name {
         source.clone()
@@ -168,4 +203,33 @@ pub(super) fn statement(
             }
         }
     })
+}
+
+#[test]
+fn cached_projection_tracks_schema_and_column_order() -> Result<()> {
+    use serde_json::json;
+    let mut schema = json!({"id":120,"pk_is_handle":true,"cols":[
+        {"id":1,"state":5,"name":{"O":"id"},"type":{"Tp":3,"Flag":3}},
+        {"id":2,"state":5,"name":{"O":"v"},"type":{"Tp":3,"Flag":1}}
+    ]});
+    let mut table = Table::from_value(&schema, "db", "items")?;
+    schema["cols"]
+        .as_array_mut()
+        .unwrap()
+        .insert(1, json!({"id":3,"hidden":true,"name":{"O":"expr"}}));
+    table.fingerprint = schema.to_string();
+    let first = table_info(&table)?;
+    assert_eq!(first.columns.len(), 2);
+    assert!(Arc::ptr_eq(&first, &table_info(&table.clone())?));
+
+    let mut changed = table.clone();
+    changed.columns.swap(0, 1);
+    assert_eq!(table_info(&changed)?.columns[0]["id"], 2);
+    changed.columns[0].name = "renamed".into();
+    assert!(table_info(&changed).is_err());
+    schema["cols"][2]["name"]["O"] = json!("renamed");
+    changed.fingerprint = schema.to_string();
+    assert_eq!(table_info(&changed)?.columns[0]["name"]["O"], "renamed");
+    assert_eq!(table_info(&table)?.columns[1]["name"]["O"], "v");
+    Ok(())
 }

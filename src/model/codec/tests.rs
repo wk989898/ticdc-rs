@@ -169,6 +169,7 @@
             integer: true,
             common: false,
             unique_schema: Default::default(),
+            sql_info: Default::default(),
             fingerprint: String::new(),
             force_replicate: false,
             deferred_validation: false,

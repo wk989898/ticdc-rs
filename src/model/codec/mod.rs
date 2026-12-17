@@ -55,6 +55,7 @@ pub struct Table {
     pub filtered_data: bool,
     pub fingerprint: String,
     unique_schema: std::sync::Arc<std::sync::OnceLock<unique_schema::Parsed>>,
+    pub(crate) sql_info: std::sync::Arc<std::sync::OnceLock<crate::sql_batch::CachedTable>>,
     pub prefix: Vec<u8>,
     pub physical: Vec<i64>,
     pub partition: Option<crate::partition::Partition>,
@@ -260,6 +261,7 @@ impl Table {
             global_unique: false,
             audit: Vec::new(),
             unique_schema: Default::default(),
+            sql_info: Default::default(),
             fingerprint: serde_json::json!({"absent":true,"db_name":db,"table_name":name})
                 .to_string(),
         }
@@ -562,6 +564,7 @@ impl Table {
             deferred_validation: v["ticdc_rs_deferred_validation"] == true,
             filtered_data: v["ticdc_rs_filtered_data"] == true,
             unique_schema: Default::default(),
+            sql_info: Default::default(),
             fingerprint: fingerprint(v, db, name),
             physical,
             partition,
