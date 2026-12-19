@@ -12,7 +12,11 @@ use crate::{
 };
 use anyhow::Result;
 use prost::Message;
-use std::{collections::BTreeMap, sync::Arc, time::Instant};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+    time::Instant,
+};
 
 struct Range {
     table: i64,
@@ -67,7 +71,7 @@ impl Scheduler {
                 if rows.is_empty() {
                     break;
                 }
-                cursor = rows.last().unwrap().key.clone();
+                cursor.clone_from(&rows.last().unwrap().key);
                 for row in rows {
                     self.measure_row(&mut result, &row);
                 }
@@ -91,8 +95,12 @@ impl Scheduler {
             .get(index)
             .filter(|range| range.replica.span.start <= key && key < range.replica.span.end)
         {
-            let bytes = measured.bytes.entry(range.replica.id.clone()).or_default();
-            *bytes = bytes.saturating_add(row.encoded_len() as u64);
+            let size = row.encoded_len() as u64;
+            if let Some(bytes) = measured.bytes.get_mut(&range.replica.id) {
+                *bytes = bytes.saturating_add(size);
+            } else {
+                measured.bytes.insert(range.replica.id.clone(), size);
+            }
         }
     }
 
@@ -110,10 +118,8 @@ impl Scheduler {
     fn install(&mut self, plan: &Plan, revision: u64, tables: &[Arc<Table>]) -> Result<()> {
         let mut ranges = BTreeMap::<i64, Vec<Range>>::new();
         let mut bytes = BTreeMap::new();
-        for (id, layout) in &plan.tables {
-            let Some(table) = tables.iter().find(|table| {
-                table.id == *id && table.present() && table.physical == layout.physical
-            }) else {
+        for table in tables.iter().filter(|table| table.present()) {
+            let Some(layout) = plan.layout(table) else {
                 continue;
             };
             layout.validate(table)?;
@@ -126,7 +132,7 @@ impl Scheduler {
                     .entry(replica.span.table_id)
                     .or_default()
                     .push(Range {
-                        table: *id,
+                        table: table.id,
                         replica: replica.clone(),
                     });
             }
@@ -183,10 +189,20 @@ impl Scheduler {
         if self.ranges.is_empty() || captures.is_empty() {
             return Ok(false);
         }
+        // Eligibility parses the schema. Check each logical table once and
+        // keep the physical range order used by adaptive planning.
+        let mut eligible = BTreeSet::new();
+        for table in &tables {
+            if table.present()
+                && plan.layout(table).is_some()
+                && crate::source::regions::splittable(table, Some(spec))?
+            {
+                eligible.insert(table.id);
+            }
+        }
         let mut statuses = Vec::new();
         for range in self.ranges.values().flatten() {
-            let table = tables.iter().find(|table| table.id == range.table).unwrap();
-            if crate::source::regions::splittable(table, Some(spec))? {
+            if eligible.contains(&range.table) {
                 statuses.push(Status {
                     table: range.table,
                     replica: range.replica.id.clone(),

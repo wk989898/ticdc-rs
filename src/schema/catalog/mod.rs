@@ -776,9 +776,8 @@ impl Multi {
             .as_ref()
             .map(|task| task.gate.clone())
             .or_else(|| _mq_balance.as_ref().map(|task| task.gate.clone()));
-        self.mq_scheduler = Box::new(mq_scheduler::Scheduler::with_default_balance(
-            control.default_balance.clone(),
-        ));
+        *self.mq_scheduler =
+            mq_scheduler::Scheduler::with_default_balance(control.default_balance.clone());
         let mut validate_target = true;
         let mut recover_dispatcher = self.config.ordered_transactions
             || crate::sql_parallel::enabled(&self.config)

@@ -142,6 +142,34 @@
         assert_eq!(scheduler.bytes["left"], left.encoded_len() as u64);
     }
     #[test]
+    fn mq_scheduler_ignores_stale_layouts_and_accumulates_each_replica_without_overflow() {
+        let table = table();
+        let mut scheduler = Scheduler::default();
+        let mut plan = plan(&table);
+        let mut stale = table.as_ref().clone();
+        stale.physical[0] += 1;
+        scheduler.install(&plan, 1, &[Arc::new(stale)]).unwrap();
+        assert!(scheduler.ranges.is_empty());
+        assert!(scheduler.bytes.is_empty());
+
+        plan.tables
+            .insert(table.id + 1, plan.tables[&table.id].clone());
+        scheduler.install(&plan, 2, &[table.clone()]).unwrap();
+        assert_eq!(scheduler.ranges[&table.physical[0]].len(), 2);
+        let mut measured = Measurement {
+            revision: 2,
+            bytes: BTreeMap::from([("right".into(), u64::MAX - 1)]),
+        };
+        let left = row(&table, 9);
+        scheduler.measure_row(&mut measured, &left);
+        scheduler.measure_row(&mut measured, &left);
+        scheduler.measure_row(&mut measured, &row(&table, 10));
+        scheduler.accept(Some(measured));
+        assert_eq!(scheduler.bytes["left"], 2 * left.encoded_len() as u64);
+        assert_eq!(scheduler.bytes["right"], u64::MAX);
+    }
+
+    #[test]
     fn mq_scheduler_rejects_layout_gaps_without_replacing_the_accepted_projection() {
         let table = table();
         let mut scheduler = Scheduler::default();
