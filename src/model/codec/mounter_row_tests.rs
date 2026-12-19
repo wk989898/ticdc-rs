@@ -121,3 +121,18 @@ fn pinned_go_mounter_null_column_preserves_every_original_null_assertion() {
 fn pinned_go_mounter_binary_preserves_original_bytes_without_a_primary_key() {
     original_row("TestBinary", 2);
 }
+
+#[test]
+fn wire_bytes_reject_malformed_hex_without_slicing_utf8() {
+    let column = Column {
+        id: 1,
+        name: "payload".into(),
+        tp: 253,
+        flag: 128,
+        meta: Value::Null,
+    };
+    assert_eq!(column.wire_literal("X'00Ff'").unwrap(), r"\x00\xff");
+    for literal in ["X'0界'", "X'+1'", "X'0'", "X'gg'"] {
+        assert!(column.wire_literal(literal).is_err(), "{literal}");
+    }
+}

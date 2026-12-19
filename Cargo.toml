@@ -36,6 +36,7 @@ anyhow = "1"
 async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 crc = "3"
+hex = "0.4"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 libc = "=0.2.191"
 log = { version = "0.4", features = ["std"] }

@@ -152,14 +152,7 @@ fn bytes(value: &str) -> Result<Vec<u8>> {
         .strip_prefix("X'")
         .and_then(|v| v.strip_suffix('\''))
         .context("invalid SQL HEX argument")?;
-    ensure!(
-        text.len() % 2 == 0 && text.bytes().all(|b| b.is_ascii_hexdigit()),
-        "invalid SQL HEX argument"
-    );
-    (0..text.len())
-        .step_by(2)
-        .map(|i| Ok(u8::from_str_radix(&text[i..i + 2], 16)?))
-        .collect()
+    hex::decode(text).context("invalid SQL HEX argument")
 }
 // Go strings carry bytes but use a string parameter type, including invalid UTF-8.
 struct DriverText(Vec<u8>);

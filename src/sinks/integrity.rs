@@ -190,10 +190,7 @@ pub fn column_checksum(table: &Table, key: &[u8], raw: &[u8]) -> Result<u32> {
                     .and_then(|s| s.strip_suffix('\''))
                     .context("invalid checksum byte literal")?;
                 ensure!(hex.len() % 2 == 0, "invalid checksum HEX length");
-                let bytes = (0..hex.len())
-                    .step_by(2)
-                    .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
+                let bytes = hex::decode(hex)?;
                 length_value(&bytes)?
             }
         };

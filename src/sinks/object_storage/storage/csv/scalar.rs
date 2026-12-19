@@ -34,7 +34,7 @@ impl Config {
             };
             return Ok(Scalar::Text(if col.flag & 128 != 0 {
                 if self.binary_encoding_method == "hex" {
-                    bytes.iter().map(|b| format!("{b:02x}")).collect()
+                    hex::encode(bytes)
                 } else {
                     STANDARD.encode(bytes)
                 }

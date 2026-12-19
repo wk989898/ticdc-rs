@@ -4845,6 +4845,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "google-cloud-auth",
+ "hex",
  "hyper-util",
  "iana-time-zone",
  "libc",

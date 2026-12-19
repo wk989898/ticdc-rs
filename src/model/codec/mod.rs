@@ -6,7 +6,6 @@ use std::{borrow::Cow, collections::HashMap};
 
 mod column_value;
 mod dml;
-pub(crate) use column_value::ColumnValue;
 pub(crate) mod global_index;
 mod identity;
 mod unique_schema;
@@ -1084,6 +1083,7 @@ impl Table {
         }
         let old = user_row(&row.old_value)?;
         let new = user_row(&row.value)?;
+        ensure!(self.matches_key(&row.key), "invalid record key prefix");
         let mut handles = HashMap::new();
         let mut handle_kinds = HashMap::new();
         if self.common {
@@ -1104,7 +1104,8 @@ impl Table {
                 Some(Cow::Owned(legacy_integer(bits, col.flag & 32 == 0))),
             );
         }
-        let schema = self.unique_index_schema()?;
+        let indexed = self.unique_index_columns()?;
+        let mut changed = false;
         for column in &self.columns {
             // Native decodeRow validates SET values before checking any index.
             if column.tp == 248 {
@@ -1118,24 +1119,8 @@ impl Table {
                     }
                 }
             }
-            let indexed = column.flag & 4 != 0
-                || schema["index_info"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .any(|index| {
-                        (index["is_unique"] == true || index["is_primary"] == true)
-                            && index["idx_cols"]
-                                .as_array()
-                                .into_iter()
-                                .flatten()
-                                .any(|key| {
-                                    key["name"]["O"]
-                                        .as_str()
-                                        .is_some_and(|name| column.name.eq_ignore_ascii_case(name))
-                                })
-                    });
-            if !indexed {
+            // Even after finding a changed index, validate later SET columns.
+            if changed || !column.in_unique_index(&indexed) {
                 continue;
             }
             // decodeRow does not fill an absent ordinary column with its DDL
@@ -1194,13 +1179,10 @@ impl Table {
                     })),
                 }
             };
-            if value(&old, row.old_value.first() == Some(&128))?
-                != value(&new, row.value.first() == Some(&128))?
-            {
-                return Ok(true);
-            }
+            changed = value(&old, row.old_value.first() == Some(&128))?
+                != value(&new, row.value.first() == Some(&128))?;
         }
-        Ok(false)
+        Ok(changed)
     }
     pub(crate) fn checksum_values(&self, key: &[u8], raw: &[u8]) -> Result<Vec<String>> {
         self.decode_projected(raw, self.handle(key)?, true, true)
@@ -1234,53 +1216,64 @@ impl Table {
                     }
                     .into());
                 }
-                // ADD COLUMN can leave existing records without the new column.
-                // Its original default, not the current default, reconstructs it.
-                let Some(data) = row.get(&col.id) else {
-                    if let Some(position) = self
-                        .keys
-                        .iter()
-                        .position(|(key, _)| (self.integer || self.common) && *key == i)
-                    {
-                        return handle
-                            .get(position)
-                            .cloned()
-                            .flatten()
-                            .with_context(|| format!("missing restored primary key {}", col.name));
-                    }
-                    return col.original_default();
-                };
-                let Some(data) = data else {
-                    return col.value_optional(None);
-                };
-                if checksum && matches!(col.tp, 4 | 5) {
-                    ensure!(
-                        column_value::packed_float(data)?.is_finite(),
-                        "non-finite float"
-                    );
-                }
-                col.value(data)
+                self.projected_literal(i, col, &row, &handle, checksum)
             })
             .collect()
     }
 
+    fn projected_literal(
+        &self,
+        i: usize,
+        col: &Column,
+        row: &RowValues<'_>,
+        handle: &[Option<String>],
+        checksum: bool,
+    ) -> Result<String> {
+        // ADD COLUMN can leave existing records without the new column.
+        // Its original default, not the current default, reconstructs it.
+        let Some(data) = row.get(&col.id) else {
+            if let Some(position) = self
+                .keys
+                .iter()
+                .position(|(key, _)| (self.integer || self.common) && *key == i)
+            {
+                return handle
+                    .get(position)
+                    .cloned()
+                    .flatten()
+                    .with_context(|| format!("missing restored primary key {}", col.name));
+            }
+            return col.original_default();
+        };
+        let Some(data) = data else {
+            return col.value_optional(None);
+        };
+        if checksum && matches!(col.tp, 4 | 5) {
+            ensure!(
+                column_value::packed_float(data)?.is_finite(),
+                "non-finite float"
+            );
+        }
+        col.value(data)
+    }
+
     pub fn wire_values(&self, key: &[u8], raw: &[u8]) -> Result<Vec<Value>> {
-        let literals = self.decode_projected(raw, self.handle(key)?, true, false)?;
+        let handle = self.handle(key)?;
         let row = user_row(raw)?;
         self.columns
             .iter()
-            .zip(literals)
-            .map(|(col, literal)| {
+            .enumerate()
+            .map(|(i, col)| {
                 if col.virtual_generated() {
                     return Ok(Value::Null);
                 }
                 if col.tp == 245 {
                     return Ok(match row.get(&col.id) {
                         Some(Some(data)) => {
-                            let ColumnValue::Text(text) = col.extract_col_value(Some(data))? else {
-                                bail!("invalid extracted JSON value")
-                            };
-                            Value::String(String::from_utf8(text)?)
+                            // Keep the delivery decoder's type checks, then apply
+                            // native JSON formatting without building SQL.
+                            let text = crate::json::binary_text(data)?;
+                            Value::String(crate::json::checksum_from_text(&text)?)
                         }
                         Some(None) => Value::Null,
                         None if col.meta["origin_default"].is_null() => {
@@ -1300,6 +1293,14 @@ impl Table {
                         }
                     });
                 }
+                if matches!(col.tp, 15 | 249..=254) {
+                    if let Some(Some(bytes)) = row.get(&col.id) {
+                        return col
+                            .wire_bytes(bytes)
+                            .with_context(|| format!("decode wire column {}", col.name));
+                    }
+                }
+                let literal = self.projected_literal(i, col, &row, &handle, false)?;
                 col.wire_literal(&literal)
                     .with_context(|| format!("decode wire column {}", col.name))
             })
@@ -1696,10 +1697,11 @@ pub(crate) fn sql_string(text: &str, mode: u64) -> String {
     };
     format!("'{}'", text.replace('\'', "''"))
 }
+const HEX: &[u8; 16] = b"0123456789abcdef";
+
 pub(crate) fn hex_literal(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len() * 2 + 3);
     out.push_str("X'");
-    const HEX: &[u8; 16] = b"0123456789abcdef";
     for &byte in data {
         out.push(HEX[(byte >> 4) as usize] as char);
         out.push(HEX[(byte & 15) as usize] as char);
@@ -1771,10 +1773,7 @@ impl Column {
                     .and_then(|s| s.strip_suffix('\''))
                     .context("invalid compaction byte literal")?;
                 ensure!(text.len() % 2 == 0, "invalid compaction HEX length");
-                let bytes = (0..text.len())
-                    .step_by(2)
-                    .map(|i| u8::from_str_radix(&text[i..i + 2], 16))
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
+                let bytes = hex::decode(text)?;
                 if self
                     .collation()
                     .is_some_and(|(_, collation)| collation.ends_with("_ci"))
@@ -1928,19 +1927,26 @@ impl Column {
                     .and_then(|s| s.strip_suffix('\''))
                     .context("invalid wire byte literal")?;
                 ensure!(hex.len() % 2 == 0, "invalid wire HEX length");
-                let bytes = (0..hex.len())
-                    .step_by(2)
-                    .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
-                if matches!(self.tp, 249..=252) {
-                    Value::String(STANDARD.encode(bytes))
-                } else if self.flag & 128 != 0 {
-                    Value::String(bytes.iter().map(|b| format!("\\x{b:02x}")).collect())
-                } else {
-                    Value::String(String::from_utf8(bytes)?)
-                }
+                return self.wire_bytes(&hex::decode(hex)?);
             }
         })
+    }
+
+    fn wire_bytes(&self, bytes: &[u8]) -> Result<Value> {
+        let text = if matches!(self.tp, 249..=252) {
+            STANDARD.encode(bytes)
+        } else if self.flag & 128 != 0 {
+            let mut text = String::with_capacity(bytes.len() * 4);
+            for &byte in bytes {
+                text.push_str(r"\x");
+                text.push(HEX[(byte >> 4) as usize] as char);
+                text.push(HEX[(byte & 15) as usize] as char);
+            }
+            text
+        } else {
+            std::str::from_utf8(bytes)?.to_owned()
+        };
+        Ok(Value::String(text))
     }
 
     /// Re-encode decoded datums for TiDB's raw checksum calculation. Unknown
@@ -2045,10 +2051,7 @@ impl Column {
                     .and_then(|s| s.strip_suffix('\''))
                     .context("invalid checksum byte literal")?;
                 ensure!(hex.len() % 2 == 0, "invalid checksum HEX length");
-                (0..hex.len())
-                    .step_by(2)
-                    .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
-                    .collect::<std::result::Result<Vec<_>, _>>()?
+                hex::decode(hex)?
             }
         })
     }
@@ -2692,7 +2695,7 @@ pub fn decode_row_parts(input: &[u8]) -> Result<DecodedRow<'_>> {
     let (id_size, offset_size) = if header[1] & 1 != 0 { (4, 4) } else { (1, 2) };
     let ids = take(&mut raw, (count + nulls) * id_size)?;
     let offsets = take(&mut raw, count * offset_size)?;
-    let mut values = std::collections::HashMap::new();
+    let mut values = HashMap::with_capacity(count + nulls);
     let mut start = 0;
     for i in 0..count + nulls {
         let id = uint(&ids[i * id_size..(i + 1) * id_size])?;

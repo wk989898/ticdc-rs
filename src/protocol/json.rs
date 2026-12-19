@@ -273,11 +273,8 @@ pub fn binary_sql(raw: &[u8]) -> Result<String> {
 
 pub fn utf8(text: &str) -> String {
     format!(
-        "CONVERT(X'{}' USING utf8mb4)",
-        text.as_bytes()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>()
+        "CONVERT({} USING utf8mb4)",
+        crate::codec::hex_literal(text.as_bytes())
     )
 }
 

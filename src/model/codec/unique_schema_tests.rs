@@ -87,6 +87,8 @@ fn changed_fingerprints_and_live_columns_keep_fresh_unique_decisions() {
     assert!(table.unique_changed(&row).unwrap());
     changed.fingerprint = table.fingerprint.clone();
     assert!(changed.unique_changed(&row).unwrap());
+    changed.columns[1].name.make_ascii_uppercase();
+    assert!(changed.unique_changed(&row).unwrap());
     changed.columns[1].name = "ordinary".into();
     assert!(!changed.unique_changed(&row).unwrap());
     changed.columns[1].flag |= 4;
@@ -169,4 +171,47 @@ fn pinned_go_unique_key_change_exact_original_cases() {
         );
     }
     assert_eq!(tables.len(), 8);
+}
+
+#[test]
+fn update_rejects_truncated_integer_and_common_record_keys() {
+    for name in [
+        "int_change_vtrue_vtrue",
+        "physical_handle_true_vfalse_vfalse",
+    ] {
+        let case = cases().into_iter().find(|c| c["name"] == name).unwrap();
+        let table = Table::from_value(&case["table_info"], "test", "items").unwrap();
+        let mut update = row(&case);
+        assert!(table.unique_changed(&update).is_ok());
+        for len in (0..update.key.len()).rev() {
+            update.key.truncate(len);
+            assert!(
+                table.unique_changed(&update).is_err(),
+                "{name} length {len}"
+            );
+        }
+    }
+}
+
+#[test]
+fn earlier_unique_change_does_not_hide_invalid_set_in_an_ordinary_column() {
+    let (mut table, mut update) = changed_integer();
+    let case = cases()
+        .into_iter()
+        .find(|c| c["name"] == "ordinary_set_invalid_vtrue_vtrue")
+        .unwrap();
+    let mut set = Table::from_value(&case["table_info"], "test", "items")
+        .unwrap()
+        .columns
+        .remove(1);
+    set.id = 3;
+    set.name = "options".into();
+    table.columns.push(set);
+
+    // The first column in the row changes the unique key, the next is a SET.
+    update.old_value = vec![128, 0, 2, 0, 0, 0, 2, 3, 1, 0, 2, 0, 1, 32];
+    update.value = vec![128, 0, 2, 0, 0, 0, 2, 3, 1, 0, 2, 0, 2, 1];
+    assert!(table.unique_changed(&update).is_err());
+    *update.old_value.last_mut().unwrap() = 1;
+    assert!(table.unique_changed(&update).unwrap());
 }
