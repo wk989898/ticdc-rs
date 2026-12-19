@@ -21,6 +21,7 @@
         let cursor = Cursor {
             partition: 0,
             key: Some(u64::MAX.to_string()),
+            table_wide: false,
             record_next: Some(encode_hex(&next)),
         };
         let encoded = serde_json::to_string(&cursor).unwrap();
@@ -36,6 +37,26 @@
     }
 
     #[test]
+    fn only_table_wide_sql_boundaries_survive_partition_changes_and_restarts() {
+        for last in ["42", r#"["X'4D'","12"]"#] {
+            let mut cursor = Cursor::decode(Some(last)).unwrap();
+            for (partition, id) in [(1, 112), (2, 113)] {
+                let saved = serde_json::to_string(&cursor).unwrap();
+                cursor = Cursor::decode(Some(&saved)).unwrap();
+                cursor.advance_partition(id);
+                assert_eq!(cursor.partition, partition);
+                assert_eq!(cursor.key.as_deref(), Some(last));
+                let (prefix, end) = range(id);
+                assert_eq!(cursor.start(&prefix, &end).unwrap(), prefix);
+            }
+        }
+        let mut local = Cursor::decode(Some(r#"{"partition":1,"key":"42"}"#)).unwrap();
+        local.advance_partition(113);
+        assert_eq!(local.partition, 2);
+        assert_eq!(local.key, None);
+    }
+
+    #[test]
     fn resume_rejects_foreign_physical_ranges_and_broken_opaque_keys() {
         let (prefix, end) = range(112);
         for next in [
@@ -43,6 +64,7 @@
             encode_hex(&range(113).0),
             "0".into(),
             "zz".into(),
+            format!("{}+0", encode_hex(&prefix)),
             "é".into(),
         ] {
             let cursor = Cursor {

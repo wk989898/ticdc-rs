@@ -425,8 +425,13 @@ pub async fn run(
         let mut accepted = Vec::new();
         let page = typed_page(&mut up, table, &rows, raw, wire, &partition_clause, None).await?;
         for (row, (literals, wire_values)) in rows.iter().zip(page) {
-            let from = row_source(table, row, &literals, &partition_clause, None)?;
-            accepted.push(!control.event_filter.snapshot(&mut up, table, &from).await?);
+            let keep = if control.event_filter.spec.event_filters.is_empty() {
+                true
+            } else {
+                let from = row_source(table, row, &literals, &partition_clause, None)?;
+                !control.event_filter.snapshot(&mut up, table, &from).await?
+            };
+            accepted.push(keep);
             if !wire {
                 if let Some(values) = crate::audit::from_snapshot(
                     &mut up,

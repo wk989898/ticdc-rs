@@ -1,6 +1,7 @@
 //! Physical MVCC records keep their source keys throughout a full MQ snapshot.
 use super::*;
 use crate::mq::SnapshotRecord;
+use hex::encode as encode_hex;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -9,6 +10,10 @@ pub(super) struct Cursor {
     partition: usize,
     #[serde(default)]
     key: Option<String>,
+    // A scalar/tuple SQL cursor orders the entire table. An object cursor
+    // from a partition scan only constrains its current partition.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    table_wide: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     record_next: Option<String>,
 }
@@ -25,9 +30,18 @@ impl Cursor {
             // sink update. Keep that SQL boundary while scanning raw records.
             Ok(Self {
                 key: Some(text.into()),
+                table_wide: true,
                 ..Default::default()
             })
         }
+    }
+
+    fn advance_partition(&mut self, next_id: i64) {
+        self.partition += 1;
+        if !self.table_wide {
+            self.key = None;
+        }
+        self.record_next = Some(encode_hex(range(next_id).0));
     }
 
     pub(super) fn is_record_cursor(text: Option<&str>) -> Result<bool> {
@@ -38,8 +52,9 @@ impl Cursor {
         let start = self
             .record_next
             .as_deref()
-            .map(decode_hex)
-            .transpose()?
+            .map(hex::decode)
+            .transpose()
+            .context("invalid snapshot record cursor")?
             .unwrap_or_else(|| prefix.to_vec());
         ensure!(
             start.as_slice() >= prefix && start.as_slice() <= end,
@@ -47,23 +62,6 @@ impl Cursor {
         );
         Ok(start)
     }
-}
-
-fn decode_hex(text: &str) -> Result<Vec<u8>> {
-    ensure!(text.len() % 2 == 0, "invalid snapshot record cursor");
-    text.as_bytes()
-        .chunks_exact(2)
-        .map(|pair| Ok(u8::from_str_radix(std::str::from_utf8(pair)?, 16)?))
-        .collect()
-}
-
-fn encode_hex(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut result = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        write!(result, "{byte:02x}").unwrap();
-    }
-    result
 }
 
 fn range(id: i64) -> (Vec<u8>, Vec<u8>) {
@@ -106,9 +104,12 @@ pub(super) async fn run(
         .clone();
     let mut cursor = Cursor::decode(previous.as_deref())?;
     ensure!(batch_size > 0, "snapshot batch size must be positive");
-    if let Some(last) = &cursor.key {
-        table.cursor(last)?;
-    }
+    let boundary = cursor
+        .key
+        .as_deref()
+        .map(|last| table.key_tuple(&table.cursor(last)?))
+        .transpose()?;
+    let filter_rows = !control.event_filter.spec.event_filters.is_empty();
     let schema: serde_json::Value = serde_json::from_str(&table.fingerprint)?;
     let partitions = schema["partition"]["definitions"]
         .as_array()
@@ -187,9 +188,13 @@ pub(super) async fn run(
                 }
                 bytes = bytes.saturating_add(cost);
                 scanned += 1;
-                let from = source(table, &pair.key, &pair.value, &partition)?;
-                let beyond_legacy = if let Some(last) = &cursor.key {
-                    let tuple = table.key_tuple(&table.cursor(last)?)?;
+                let from = if filter_rows || cursor.key.is_some() {
+                    source(table, &pair.key, &pair.value, &partition)?
+                } else {
+                    String::new()
+                };
+                let beyond_legacy = if let Some(tuple) = cursor.key.as_ref().and(boundary.as_ref())
+                {
                     sqlx::query_scalar::<_, u64>(&format!(
                         "SELECT CAST(EXISTS(SELECT 1 FROM {from} AND ({})>({tuple})) AS UNSIGNED)",
                         table.key_names()
@@ -200,7 +205,10 @@ pub(super) async fn run(
                 } else {
                     true
                 };
-                if beyond_legacy && !control.event_filter.snapshot(&mut up, table, &from).await? {
+                if beyond_legacy
+                    && (!filter_rows
+                        || !control.event_filter.snapshot(&mut up, table, &from).await?)
+                {
                     records.push(SnapshotRecord {
                         values: table.wire_values(&pair.key, &pair.value)?,
                         row_key: pair.key.clone(),
@@ -220,10 +228,7 @@ pub(super) async fn run(
         let partition_done = next >= end;
         let done = partition_done && cursor.partition + 1 >= partitions.len().max(1);
         if partition_done && !done {
-            cursor.partition += 1;
-            cursor.key = None;
-            let physical = partitions[cursor.partition].1;
-            cursor.record_next = Some(encode_hex(&range(physical).0));
+            cursor.advance_partition(partitions[cursor.partition + 1].1);
         } else {
             cursor.record_next = Some(encode_hex(&next));
         }
