@@ -1431,16 +1431,27 @@ impl Puller {
                 future.push((table.clone(), *birth));
             }
         }
-        let mut spans = tables.iter().flat_map(|t| t.spans()).collect::<Vec<_>>();
-        spans.extend(future.iter().flat_map(|(t, _)| t.spans()));
-        if self.spans.iter().any(|span| !spans.contains(span)) {
-            return Ok(false);
-        }
-        let added = spans
+        let current = tables.iter().flat_map(|t| t.spans()).collect::<Vec<_>>();
+        let upcoming_spans = future
             .iter()
-            .filter(|span| !self.spans.contains(span))
-            .cloned()
+            .flat_map(|(t, birth)| t.spans().into_iter().map(|span| (span, *birth)))
             .collect::<Vec<_>>();
+        let desired = current
+            .iter()
+            .chain(upcoming_spans.iter().map(|(span, _)| span));
+        // Index membership without changing the discovery order. A shrink
+        // still needs a full rebind, even if other spans were added.
+        let added = {
+            let existing = self.spans.iter().collect::<HashSet<_>>();
+            let requested = desired.clone().collect::<HashSet<_>>();
+            if !existing.is_subset(&requested) {
+                return Ok(false);
+            }
+            desired
+                .filter(|span| !existing.contains(span))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
         let regions = if added.is_empty() {
             vec![]
         } else {
@@ -1478,19 +1489,20 @@ impl Puller {
                 .map(|r| {
                     // A fresh physical table has no row at or before its CREATE
                     // commit. Its uninitialized range may hold progress there.
-                    let birth = self
-                        .future
+                    let current_region = current
                         .iter()
-                        .flat_map(|(t, birth)| t.spans().into_iter().map(|span| (span, *birth)))
-                        .filter(|((start, end), _)| overlaps(start, end, &r.start, &r.end))
-                        .map(|(_, birth)| birth)
-                        .min()
-                        .unwrap_or(checkpoint);
-                    let current = tables
-                        .iter()
-                        .flat_map(|t| t.spans())
-                        .any(|(start, end)| overlaps(&start, &end, &r.start, &r.end));
-                    (r.region.id, if current { checkpoint } else { birth })
+                        .any(|(start, end)| overlaps(start, end, &r.start, &r.end));
+                    let start_ts = if current_region {
+                        checkpoint
+                    } else {
+                        upcoming_spans
+                            .iter()
+                            .filter(|((start, end), _)| overlaps(start, end, &r.start, &r.end))
+                            .map(|(_, birth)| *birth)
+                            .min()
+                            .unwrap_or(checkpoint)
+                    };
+                    (r.region.id, start_ts)
                 })
                 .collect::<Vec<_>>();
             self.pipeline.store.begin().await?;

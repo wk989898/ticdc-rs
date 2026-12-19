@@ -5,7 +5,7 @@ use crate::{
 };
 use anyhow::{bail, ensure, Result};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap, HashSet},
     path::Path,
     sync::Arc,
 };
@@ -171,10 +171,13 @@ impl Pipeline {
     }
     /// The caller holds one sorter transaction across the topology change.
     pub async fn replace_regions(&mut self, removed: &[u64], added: &[(u64, u64)]) -> Result<()> {
+        let retiring = removed.iter().copied().collect::<HashSet<_>>();
+        let mut replacements = HashSet::with_capacity(added.len());
         for &(id, resolved) in added {
+            ensure!(replacements.insert(id), "duplicate replacement region {id}");
             ensure!(resolved >= self.checkpoint, "region checkpoint regressed");
             ensure!(
-                !self.regions.contains_key(&id) || removed.contains(&id),
+                !self.regions.contains_key(&id) || retiring.contains(&id),
                 "replacement overlaps an active region"
             );
         }

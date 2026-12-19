@@ -204,6 +204,22 @@
     }
 
     #[tokio::test]
+    async fn duplicate_replacements_leave_the_original_region_and_frontier_intact() {
+        let mut p = new([1], 10).await;
+        init(&mut p, 1).await;
+        p.resolve(&[1], 20);
+        p.store.begin().await.unwrap();
+        assert!(p.replace_regions(&[1], &[(2, 20), (2, 80)]).await.is_err());
+        assert!(p.region_initialized(1));
+        assert!(p.region_resolved(2).is_err());
+        assert_eq!(p.frontier(), 20);
+        p.replace_regions(&[1], &[(1, 20)]).await.unwrap();
+        p.store.finish().await.unwrap();
+        assert!(!p.region_initialized(1));
+        assert_eq!(p.frontier(), 20);
+    }
+
+    #[tokio::test]
     async fn frontier_tracks_replaced_and_replayed_regions() {
         let mut p = new([1, 2], 10).await;
         init(&mut p, 1).await;
