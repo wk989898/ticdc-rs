@@ -325,12 +325,18 @@ impl Record {
         if before.is_some() && before == after {
             return Ok(None);
         }
-        let before_json = if before.is_some() {
+        // Only JSON consumes the wire projection. In particular, avoid a
+        // second row decode and base64 copy of large binary payloads.
+        let needs_json = table
+            .columns
+            .iter()
+            .any(|c| c.tp == 245 && !c.virtual_generated());
+        let before_json = if needs_json && before.is_some() {
             Some(table.wire_values(&row.key, &row.old_value)?)
         } else {
             None
         };
-        let after_json = if after.is_some() {
+        let after_json = if needs_json && after.is_some() {
             Some(table.wire_values(&row.key, &row.value)?)
         } else {
             None
@@ -433,6 +439,10 @@ impl Record {
                 literals.len() == table.columns.len(),
                 "redo value count mismatch"
             );
+            ensure!(
+                wire.is_none_or(|values| values.len() == table.columns.len()),
+                "redo wire value count mismatch"
+            );
             Ok(M::Array(
                 visible
                     .iter()
@@ -485,6 +495,12 @@ impl Record {
                 }
             }
         }
+        let (current_columns, previous_columns) = match (after, before) {
+            (Some(_), Some(_)) => (columns.clone(), columns),
+            (Some(_), None) => (columns, M::Array(Vec::new())),
+            (None, Some(_)) => (M::Array(Vec::new()), columns),
+            (None, None) => (M::Array(Vec::new()), M::Array(Vec::new())),
+        };
         let native = M::map([
             (
                 "row",
@@ -500,22 +516,8 @@ impl Record {
                             table.partition.is_some(),
                         ),
                     ),
-                    (
-                        "columns",
-                        if after.is_some() {
-                            columns.clone()
-                        } else {
-                            M::Array(Vec::new())
-                        },
-                    ),
-                    (
-                        "pre-columns",
-                        if before.is_some() {
-                            columns
-                        } else {
-                            M::Array(Vec::new())
-                        },
-                    ),
+                    ("columns", current_columns),
+                    ("pre-columns", previous_columns),
                     ("index-columns", M::Array(indices)),
                 ]),
             ),
@@ -777,12 +779,7 @@ fn column_value(col: &Column, literal: &str, wire: Option<&Value>) -> Result<M> 
                 .and_then(|s| s.strip_suffix('\''))
                 .context("invalid redo binary literal")?;
             ensure!(hex.len() % 2 == 0, "invalid redo HEX length");
-            M::Binary(
-                (0..hex.len())
-                    .step_by(2)
-                    .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
-                    .collect::<std::result::Result<_, _>>()?,
-            )
+            M::Binary(hex::decode(hex)?)
         }
     })
 }

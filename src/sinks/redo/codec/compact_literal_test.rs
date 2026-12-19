@@ -233,3 +233,21 @@ fn compact_literal_references_validate_all_bindings_before_replay() {
         ext["values"][1].as_str().unwrap()
     );
 }
+
+#[test]
+fn redo_requires_complete_wire_projections_when_supplied() {
+    let table = Table::from_value(&schema(1, true), "", "").unwrap();
+    let (_, values) = row(&table, 1, b"payload");
+    let result = Record::from_values(
+        &table,
+        10,
+        20,
+        table.id,
+        Some(&values),
+        None,
+        Some(&[]),
+        None,
+        None,
+    );
+    assert!(result.is_err());
+}
