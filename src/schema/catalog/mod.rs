@@ -2710,6 +2710,7 @@ fn plan_inner(
             .tables
             .iter()
             .any(|m| m.schema["id"] == job["binlog"]["TableInfo"]["id"]);
+    let mut acquired = None;
     if !matches!(kind, 3 | 14 | 25 | 47 | 60) && !targets_known_id {
         for info in infos(job) {
             if info["view"].is_null()
@@ -2722,6 +2723,24 @@ fn plan_inner(
                     .is_some_and(|(db, name)| filter.matches(db, name))
                 && !eligibility::untracked(catalog, info)
             {
+                // A previously ignored table can acquire its first usable
+                // key. Replicate the ALTER against the existing downstream
+                // table without taking a snapshot of rows written before it.
+                if !catalog.force_replicate
+                    && matches!(kind, 7 | 12 | 32 | 61)
+                    && job["table_id"] == info["id"]
+                    && info == &job["binlog"]["TableInfo"]
+                    && crate::preflight::eligible(info)
+                {
+                    let db = job["schema_name"]
+                        .as_str()
+                        .context("missing ALTER database")?;
+                    let name = info["name"]["O"].as_str().context("missing ALTER table")?;
+                    let next = Table::from_value(info, db, name)?;
+                    let key = catalog.add(&Table::absent(db, name))?;
+                    acquired = Some((key, next));
+                    continue;
+                }
                 return Err(Fatal(format!(
                     "unsupported table-discovery DDL {kind}: {}; job={} old_table={} new_table={} known={:?}",
                     job["query"], job["id"], job["table_id"], info["id"],
@@ -2802,7 +2821,19 @@ fn plan_inner(
         } else {
             Ddl::from_source_job
         };
-        let ddl = if kind == 2
+        let lost_key = matches!(kind, 6 | 8 | 12 | 33 | 61)
+            && table.present()
+            && job["table_id"].as_i64() == Some(table.id)
+            && eligibility::ineligible(catalog.force_replicate, &job["binlog"]["TableInfo"]);
+        let ddl = if let Some((_, next)) = acquired.as_ref().filter(|(key, _)| *key == member.key) {
+            // Without the old schema the source ALTER is authoritative.
+            Ddl::from_source_job(job.clone(), ts, next)?
+        } else if lost_key {
+            // Decode the final keyless definition only for this DDL. Retire
+            // the subscription immediately after the schema change commits.
+            let prior = Table::from_value_mode(&member.schema, &table.db, &table.name, true)?;
+            prepare(job.clone(), ts, &prior)?
+        } else if kind == 2
             && table.present()
             && job["schema_name"]
                 .as_str()
@@ -2816,7 +2847,8 @@ fn plan_inner(
         } else {
             continue;
         };
-        let remove = matches!(kind, 14 | 47) && !filter.matches(&ddl.table.db, &ddl.table.name);
+        let remove = lost_key
+            || (matches!(kind, 14 | 47) && !filter.matches(&ddl.table.db, &ddl.table.name));
         changes.push(Change {
             key: member.key,
             ddl,

@@ -303,7 +303,10 @@ def run_matrix(mode):
         ("DROP SEQUENCE outside whitelist", "DROP SEQUENCE seq"),
     ]:
         test.step(label, sql, False)
-    test.step("DROP DATABASE", f"DROP DATABASE {db}", True, True)
+    # In ignored mode the downstream tables were created by this fixture,
+    # not by the feed. A scoped schema drop must preserve these sentinels.
+    # Compare the complete downstream snapshot, including their rows.
+    test.step("DROP DATABASE", f"DROP DATABASE {db}", test.replicate, True)
     print(f"[{mode}] passed {test.steps} DDL/DML checks", flush=True)
 
 
@@ -375,7 +378,9 @@ def run_replication_key_transitions(mode):
          "DROP INDEX uk, ADD COLUMN extra INT", "ADD UNIQUE INDEX uk(id), DROP COLUMN extra", False),
         ("multi_drop_column", "id BIGINT NOT NULL UNIQUE, v BIGINT NOT NULL",
          "DROP COLUMN id, ADD COLUMN extra INT", "ADD UNIQUE INDEX uk_v(v), DROP COLUMN extra", False),
-        ("retain_other_key", "id BIGINT NOT NULL UNIQUE, v BIGINT PRIMARY KEY NONCLUSTERED",
+        # Declare the primary index first to match the order in the regenerated
+        # SHOW CREATE TABLE while still testing loss of the other unique key.
+        ("retain_other_key", "id BIGINT NOT NULL, v BIGINT NOT NULL, PRIMARY KEY(v) NONCLUSTERED, UNIQUE KEY id(id)",
          "DROP COLUMN id", "ADD UNIQUE INDEX uk_v(v)", True),
     ]:
         test.create_table(name, f"({definition})", f"INSERT INTO {name}(id, v) VALUES (1, 1), (2, 2)")

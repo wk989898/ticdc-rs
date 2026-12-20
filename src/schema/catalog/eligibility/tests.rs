@@ -155,3 +155,39 @@
             .to_string()
             .contains("unsupported table-discovery DDL 5"));
     }
+
+    #[test]
+    fn key_changes_remove_and_readmit_a_table_without_backfill() {
+        let fixture = fixture();
+        let primary = &fixture["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == "primary")
+            .unwrap()["table_info"];
+        let mut lost = primary.clone();
+        lost["pk_is_handle"] = json!(false);
+        lost["is_common_handle"] = json!(false);
+        lost["index_info"] = json!([]);
+        for column in lost["cols"].as_array_mut().unwrap() {
+            column["type"]["Flag"] = json!(column["type"]["Flag"].as_u64().unwrap() & !2);
+        }
+        let name = primary["name"]["O"].as_str().unwrap();
+        let mut catalog = empty(false);
+        let filter = catalog.filter.compile().unwrap();
+        catalog
+            .add(&Table::from_value(primary, "test", name).unwrap())
+            .unwrap();
+        let mut drop_key = job(33, &lost);
+        drop_key["query"] = json!(format!("ALTER TABLE {} DROP PRIMARY KEY", quote(name)));
+        let changes = plan_source(&mut catalog, &filter, &drop_key, 100).unwrap();
+        assert!(changes[0].execute && changes[0].remove);
+        let mut after = catalog.after_changes(&changes).unwrap();
+        assert!(after.tables.is_empty());
+        let mut add_key = job(32, primary);
+        add_key["query"] = json!(format!("ALTER TABLE {} ADD PRIMARY KEY(id)", quote(name)));
+        let changes = plan(&mut after, &filter, &add_key, 101).unwrap();
+        assert!(!changes[0].remove && changes[0].execute);
+        assert_eq!(changes[0].ddl.query, add_key["query"]);
+        assert_eq!(after.after_changes(&changes).unwrap().tables.len(), 1);
+    }

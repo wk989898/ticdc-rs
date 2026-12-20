@@ -1,9 +1,9 @@
 //! Native eligibility filtering precedes decoder and DDL construction for
-//! objects that have never had a replicated baseline. Tracked tables retain
-//! strict schema validation, including the loss of a usable replication key.
+//! objects without a replicated baseline. Only key-changing DDL may
+//! transition a table into or out of the replicated set.
 use super::{Catalog, Result, Table, Value};
 
-fn ineligible(force_replicate: bool, info: &Value) -> bool {
+pub(super) fn ineligible(force_replicate: bool, info: &Value) -> bool {
     !force_replicate
         && info["id"].as_i64().is_some_and(|id| id > 0)
         && info["cols"].is_array()
