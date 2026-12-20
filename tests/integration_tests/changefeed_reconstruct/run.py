@@ -29,18 +29,11 @@ def main():
                 print(f"table count {count} does equal to expected count {expected}", flush=True)
                 raise SystemExit(1)
 
-        def check_no_capture(*args):
-            nonlocal count, pd
-            pd = args[0]
-            count = case.pipeline(
-                [
-                    (("cdc", "cli", "capture", "list", f"--pd={pd}"), {"stderr": -2}),
-                    (("jq", ".|length"), {}),
-                ],
-                capture=True,
-            )
-            if not (int(count) == 0):
-                return 1
+        def capture_keys(pd_addr):
+            # The capture list API is unavailable after the last server exits.
+            # Check the lease-backed registration directly, including its removal.
+            return case.call("etcdctl", f"--endpoints={pd_addr}", "get", "--prefix", "--keys-only",
+                             "/tidb/cdc/default/__cdc_meta__/capture/", capture=True).split()
 
         def run():
             case.reset_workdir()
@@ -100,29 +93,18 @@ def main():
             )
             case.downstream_table("changefeed_reconstruct.usertable")
             case.compare("conf/diff_config.toml")
-            # kill capture
+            registrations = capture_keys(pd_addr)
+            if len(registrations) != 1:
+                raise AssertionError(f"expected one capture before shutdown, got {registrations}")
             case.call("kill_cdc_pid", owner_pid)
-            case.wait_for(int(max_retries), lambda: check_no_capture(pd_addr) in (None, 0))
-            # run another cdc server
+            case.wait_for(int(max_retries), lambda: not capture_keys(pd_addr))
             case.server("--addr", "127.0.0.1:8300", "--logsuffix", "server2")
-            case.wait_for(
-                int(max_retries),
-                lambda: case.pipeline(
-                    [
-                        ((case.binary, "cli", "capture", "list", f"--pd={pd_addr}"), {"stderr": -2}),
-                        (("grep", "id"), {}),
-                    ],
-                    check=False,
-                )
-                == 0,
-            )
-            capture_id = case.pipeline(
-                [
-                    ((case.binary, "cli", f"--pd={pd_addr}", "capture", "list"), {"stderr": -2}),
-                    (("awk", "-F", '"', '/\\"id/{print $4}'), {}),
-                ],
-                capture=True,
-            )
+
+            def captures():
+                return case.cdc_json(case.binary, "cli", "capture", "list", f"--pd={pd_addr}")
+
+            case.wait_for(int(max_retries), lambda: len(captures()) == 1)
+            capture_id = captures()[0]["id"]
             print("capture_id:", capture_id, flush=True)
             # check table has been dispatched to new capture
             # ensure $MAX_RETRIES check_processor_table_count $pd_addr $changefeed_id $capture_id 1

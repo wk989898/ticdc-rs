@@ -37,8 +37,10 @@ python3 -B tests/integration_tests/run.py kafka 'simple kafka_compression' -- --
 make integration SINK=mysql CASES=simple INTEGRATION_ARGS='--timeout 120 --out-dir test-runs/smoke'
 ```
 
-Pulsar cases require an extracted distribution supplied with `--pulsar-home`. For S3-backed cases, provide MinIO
-in the local service bundle. The Canal Adapter case takes an extracted distribution from `--canal-adapter-home`.
+For the full suite, add `etcdctl` (v3 API) and `pd-ctl` to the local service bundle for capture and region checks.
+S3-backed cases need a `minio` executable with conditional write support (tested with RELEASE.2025-09-07T16-13-09Z).
+Pulsar cases require an extracted distribution supplied with `--pulsar-home`. The Canal Adapter case takes an
+extracted distribution from `--canal-adapter-home`.
 Run `python3 -B scripts/integration-test.py --help` for service, resource, and timeout options.
 
 Each case runs inside a private container with a two-CPU quota. The launcher writes logs and a verification receipt
