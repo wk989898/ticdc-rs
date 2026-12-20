@@ -49,7 +49,7 @@ def drop_database(case):
     if case.sink == "mysql":
         wait_sql(case, 'show databases;', excludes=('fail_over_ddl_test',), attempts=30)
 
-    time.sleep(10, '#', 'ensure', 'dispatcher', 'gets', 'pass', 'action')
+    time.sleep(10)  # Wait for the dispatcher to receive the pass action.
 
     case.call('kill_cdc_pid', cdc_pid_1)
 
@@ -105,7 +105,7 @@ def drop_table(case):
     if case.sink == "mysql":
         wait_sql(case, 'use fail_over_ddl_test;show tables;', excludes=('test1',), attempts=30)
 
-    time.sleep(10, '#', 'ensure', 'dispatcher', 'gets', 'pass', 'action')
+    time.sleep(10)  # Wait for the dispatcher to receive the pass action.
 
     case.call('kill_cdc_pid', cdc_pid_1)
 
@@ -160,7 +160,7 @@ def rename_table(case):
     if case.sink == "mysql":
         wait_sql(case, 'use fail_over_ddl_test;show tables;', contains=('test4',), excludes=('test1',), attempts=30)
 
-    time.sleep(10, '#', 'ensure', 'dispatcher', 'gets', 'pass', 'action')
+    time.sleep(10)  # Wait for the dispatcher to receive the pass action.
 
     case.call('kill_cdc_pid', cdc_pid_1)
 
@@ -219,7 +219,7 @@ def truncate_table(case):
     if case.sink == "mysql":
         wait_sql(case, 'select id from fail_over_ddl_test.test1;', excludes=('2',), attempts=30)
 
-    time.sleep(10, '#', 'ensure', 'dispatcher', 'gets', 'pass', 'action')
+    time.sleep(10)  # Wait for the dispatcher to receive the pass action.
 
     case.call('kill_cdc_pid', cdc_pid_1)
 

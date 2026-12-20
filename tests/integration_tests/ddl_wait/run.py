@@ -60,7 +60,9 @@ if case.sink == "mysql":
         case.sql("INSERT INTO test.t_anon_idx VALUES (4,13,23,33)")
         with (connect(case.env["UP_TIDB_HOST"], case.env["UP_TIDB_PORT"]) as up,
               connect(case.env["DOWN_TIDB_HOST"], case.env["DOWN_TIDB_PORT"]) as down):
-            for table in ("t_anon_idx", "t_anon_idx_like"):
+            # CREATE TABLE LIKE follows every ALTER. Wait for it before reading
+            # the original table, which may exist while indexes are still queued.
+            for table in ("t_anon_idx_like", "t_anon_idx"):
                 case.downstream_table(f"test.{table}", 300)
                 query = """SELECT INDEX_NAME, NON_UNIQUE, INDEX_TYPE, SEQ_IN_INDEX, COLUMN_NAME,
                                   COLLATION, SUB_PART, NULLABLE FROM information_schema.statistics
