@@ -646,6 +646,23 @@
         }
     }
     #[tokio::test]
+    async fn sql_delivery_accepts_inactive_broker_settings() {
+        let uri = "mysql://localhost/";
+        let replica = crate::native_toml::replica(
+            "[sink.kafka-config]\nsasl-password='example'\n[sink.pulsar-config]\nbasic-password='example'",
+        )
+        .unwrap();
+        let prepared = crate::replica_validation::prepare(
+            &json!({"sink_uri":uri,"replica_config":replica}),
+            |_| async { Ok(()) },
+        )
+        .await
+        .unwrap();
+        runtime_guard(&prepared.replica, uri).await.unwrap();
+        assert!(!raw_change_event(&prepared.replica, uri));
+    }
+
+    #[tokio::test]
     async fn csv_settings_are_retained_for_nonstorage_sinks_without_enabling_storage_options() {
         let replica = crate::native_toml::replica(
             "[sink.csv]\ninclude-commit-ts=true\nquote='two characters'\n",
