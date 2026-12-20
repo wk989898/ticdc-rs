@@ -162,7 +162,8 @@ def main():
             time.sleep(500)
             case.call("kill", "-9", normal_table_ddl_pid, *pids, merge_and_split_table_pid)
             time.sleep(10)
-            case.compare("conf/diff_config.toml", "100")
+            # Allow the consumer to drain the 500-second workload before the final diff.
+            case.compare("conf/diff_config.toml", "300")
             case.call("cleanup_process", case.binary)
 
         def main_with_consistent():

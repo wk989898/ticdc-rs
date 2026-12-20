@@ -114,6 +114,7 @@ def test(path, output):
     lines, queued = [], []
     errors = []
     replacements = {}
+    sorted_result = False
     workers = 0
     count = 0
     try:
@@ -125,6 +126,8 @@ def test(path, output):
                     lines.append(directive)
                 elif name == "error":
                     errors = directive.split(",")
+                elif name == "sorted_result":
+                    sorted_result = True
                 elif name == "replace_column":
                     fields = directive.split()
                     replacements = {int(index): value for index, value in zip(fields[::2], fields[1::2], strict=True)}
@@ -162,8 +165,11 @@ def test(path, output):
                 else:
                     # The fixture directive permits an error. The result file
                     # decides whether this specific statement must emit one.
+                    if sorted_result:
+                        # Keep the column header ahead of the sorted data rows.
+                        result[1:] = sorted(result[1:])
                     lines.extend(result)
-                errors, replacements = [], {}
+                errors, replacements, sorted_result = [], {}, False
     finally:
         for session in sessions.values():
             session.close()
