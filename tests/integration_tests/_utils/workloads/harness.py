@@ -1,6 +1,6 @@
 """Python fixture orchestration over the suite's shared service utilities."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from glob import glob
 import json
 from multiprocessing import get_context
@@ -148,11 +148,42 @@ class Case:
         self.children.append(process)
         return process
 
+    @contextmanager
+    def minio(self):
+        """Run MinIO after cluster startup and reap it before stop_test calls killall -w."""
+        endpoint = "127.0.0.1:24927"
+        self.env.update(MINIO_BROWSER="off", S3_ENDPOINT=endpoint,
+                        AWS_ACCESS_KEY_ID=self.env["MINIO_ACCESS_KEY"],
+                        AWS_SECRET_ACCESS_KEY=self.env["MINIO_SECRET_KEY"])
+        server = self.spawn(("bin/minio", "server", "--address", endpoint, self.work / "s3"))
+        try:
+            self.call("check_minio", endpoint)
+            self.call("s3cmd", f"--access_key={self.env['MINIO_ACCESS_KEY']}",
+                      f"--secret_key={self.env['MINIO_SECRET_KEY']}", f"--host={endpoint}",
+                      f"--host-bucket={endpoint}", "--no-ssl", "mb", "s3://logbucket")
+            yield
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+
     def background(self, workload, *arguments):
         worker = get_context("fork").Process(target=workload, args=arguments)
         worker.start()
         self.workers.append(worker)
         return worker
+
+    def write_security_config(self, *, tls_dir=None, require_user=False):
+        lines = ["[security]"]
+        if tls_dir:
+            lines.extend([f'ca-path = "{tls_dir}/ca.pem"', f'cert-path = "{tls_dir}/server.pem"',
+                          f'key-path = "{tls_dir}/server-key.pem"', 'cert-allowed-cn = ["fake_cn"]'])
+        if require_user:
+            lines.extend(["client-user-required = true", 'client-allowed-user = ["ticdc"]'])
+        (self.work / "server.toml").write_text("\n".join(lines) + "\n")
 
     def server(self, *options):
         self.call("run_cdc_server", "--workdir", self.work, "--binary", self.binary, *options)

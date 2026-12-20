@@ -15,6 +15,8 @@ def main():
         case.env["TICDC_RS_CERT_PATH"] = str(f"{tls_dir}/client.pem")
         case.env["TICDC_RS_KEY_PATH"] = str(f"{tls_dir}/client-key.pem")
 
+        auth = f"{case.env['TICDC_RS_USER']}:{case.env['TICDC_RS_PASSWORD']}"
+
         def check_changefeed_count(*args):
             nonlocal pd_addr
             pd_addr = args[0]
@@ -74,17 +76,7 @@ def main():
                 f"--ssl-cert={tls_dir}/server.pem",
                 f"--ssl-key={tls_dir}/server-key.pem",
             )
-            case.pipeline(
-                [
-                    (
-                        (
-                            "echo",
-                            f'   [security]   ca-path = "{tls_dir}/ca.pem"   cert-path = "{tls_dir}/server.pem"   key-path = "{tls_dir}/server-key.pem"   cert-allowed-cn = ["fake_cn"]   client-user-required = true   client-allowed-user = ["ticdc"]',
-                        ),
-                        {"output": (f"{case.work}/server.toml", "wb")},
-                    )
-                ]
-            )
+            case.write_security_config(tls_dir=tls_dir, require_user=True)
             case.server(
                 "--logsuffix",
                 f"_{case.name}_tls1",
@@ -239,6 +231,8 @@ def main():
                     (
                         (
                             "curl",
+                            "--user",
+                            auth,
                             "-s",
                             "-X",
                             "GET",
@@ -371,6 +365,8 @@ def main():
                             (
                                 (
                                     "curl",
+                                    "--user",
+                                    auth,
                                     "-s",
                                     "-X",
                                     "GET",

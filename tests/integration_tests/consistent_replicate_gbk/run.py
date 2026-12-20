@@ -5,54 +5,10 @@ from harness import Case
 
 def main():
     with Case(__file__) as case:
-        # start the s3 server
-        case.env["MINIO_ACCESS_KEY"] = "cdcs3accesskey"
-        case.env["MINIO_SECRET_KEY"] = "cdcs3secretkey"
-        case.env["MINIO_BROWSER"] = "off"
-        case.env["AWS_ACCESS_KEY_ID"] = str(case.env["MINIO_ACCESS_KEY"])
-        case.env["AWS_SECRET_ACCESS_KEY"] = str(case.env["MINIO_SECRET_KEY"])
-        case.env["S3_ENDPOINT"] = "127.0.0.1:24927"
-        case.reset_workdir()
-        case.work.mkdir(parents=True, exist_ok=True)
-        minio_pid = "0"
-
-        def stop_minio():
-            if int(minio_pid) != 0:
-                case.call("kill", "-2", minio_pid, check=False)
-
-        def stop():
-            stop_minio()
-            case.call("stop_test", case.work)
-
-        def run():
-            nonlocal minio_pid
-            # we only support eventually consistent replication with MySQL sink
-            if case.sink != "mysql":
-                case.skip("unsupported configuration")
-            case.call("start_tidb_cluster", "--workdir", case.work)
-            last_process = case.spawn(
-                ("bin/minio", "server", "--address", case.env["S3_ENDPOINT"], f"{case.work}/s3"), {}
-            )
-            minio_pid = last_process.pid
-            i = "0"
-            while not (
-                case.call("curl", "-o", "/dev/null", "-v", "-s", f"http://{case.env['S3_ENDPOINT']}/", check=False) == 0
-            ):
-                i = int(i) + 1
-                if int(i) > 30:
-                    print("Failed to start minio", flush=True)
-                    raise SystemExit(1)
-                time.sleep(2)
-            case.call(
-                "s3cmd",
-                f"--access_key={case.env['MINIO_ACCESS_KEY']}",
-                f"--secret_key={case.env['MINIO_SECRET_KEY']}",
-                f"--host={case.env['S3_ENDPOINT']}",
-                f"--host-bucket={case.env['S3_ENDPOINT']}",
-                "--no-ssl",
-                "mb",
-                "s3://logbucket",
-            )
+        if case.sink != "mysql":
+            case.skip("unsupported configuration")
+        case.call("start_tidb_cluster", "--workdir", case.work)
+        with case.minio():
             case.server()
             sink_uri = "mysql://normal:123456@127.0.0.1:3306/"
             changefeed_id = case.pipeline(
@@ -100,8 +56,6 @@ def main():
             )
             case.call("cleanup_process", case.binary)
             case.env["TICDC_RS_FAILPOINTS"] = ""
-            case.env["AWS_ACCESS_KEY_ID"] = str(case.env["MINIO_ACCESS_KEY"])
-            case.env["AWS_SECRET_ACCESS_KEY"] = str(case.env["MINIO_SECRET_KEY"])
             case.pipeline(
                 [
                     (
@@ -121,8 +75,6 @@ def main():
             )
             case.compare("conf/diff_config.toml", "100")
 
-        case.cleanup = stop
-        run()
         case.call("check_logs", case.work)
         case.success()
 

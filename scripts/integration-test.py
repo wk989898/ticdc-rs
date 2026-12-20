@@ -103,13 +103,14 @@ def command(*args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
 
-def start_kafka(name, image, cpuset_cpus):
+def start_kafka(name, image, cpuset_cpus, *, tls=False):
     """Start a broker at localhost:9092 in the case's network namespace."""
+    controller_port = 9094 if tls else 9093
     environment = dict(KAFKA_CFG_MESSAGE_MAX_BYTES=str(KAFKA_MESSAGE_MAX_BYTES),
         KAFKA_CFG_REPLICA_FETCH_MAX_BYTES=str(KAFKA_MESSAGE_MAX_BYTES), KAFKA_ENABLE_KRAFT='yes', KAFKA_CFG_NODE_ID='1',
         KAFKA_CFG_PROCESS_ROLES='broker,controller',
-        KAFKA_CFG_CONTROLLER_QUORUM_VOTERS='1@127.0.0.1:9093',
-        KAFKA_CFG_LISTENERS='PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093',
+        KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=f'1@127.0.0.1:{controller_port}',
+        KAFKA_CFG_LISTENERS=f'PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:{controller_port}',
         KAFKA_CFG_ADVERTISED_LISTENERS='PLAINTEXT://127.0.0.1:9092',
         KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP='CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT',
         KAFKA_CFG_CONTROLLER_LISTENER_NAMES='CONTROLLER', ALLOW_PLAINTEXT_LISTENER='yes',
@@ -117,6 +118,17 @@ def start_kafka(name, image, cpuset_cpus):
         KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR='1',
         KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR='1', KAFKA_HEAP_OPTS='-Xms256m -Xmx512m')
     args = ['docker', 'run', '-d', '--name', name, '--cpus=2', '--memory=1g']
+    if tls:
+        certs = ROOT / "tests/integration_tests/_certificates"
+        for store in ("keystore", "truststore"):
+            path = f"/bitnami/kafka/config/certs/kafka.{store}.jks"
+            args += ["--volume", f"{certs}/kafka.server.{store}.jks:{path}:ro"]
+            environment[f"KAFKA_CFG_SSL_{store.upper()}_LOCATION"] = path
+            environment[f"KAFKA_CFG_SSL_{store.upper()}_PASSWORD"] = "test1234"
+        environment["KAFKA_CFG_LISTENERS"] += ",SSL://0.0.0.0:9093"
+        environment["KAFKA_CFG_ADVERTISED_LISTENERS"] += ",SSL://127.0.0.1:9093"
+        environment["KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP"] += ",SSL:SSL"
+        environment["KAFKA_CFG_SSL_KEY_PASSWORD"] = "test1234"
     if cpuset_cpus is not None:
         args += ['--cpuset-cpus=' + cpuset_cpus]
     for key, value in environment.items():
@@ -532,7 +544,15 @@ def compact_artifacts(out, case, receipt):
 def run_case(args, case, image_id):
     timeout = args.timeout
     if timeout is None and not args.interactive:
-        timeout = 11_100 if case == "complex_transaction" else 900
+        if case == "complex_transaction":
+            timeout = 11_100
+        elif case in {"ddl_for_split_tables_with_failover", "ddl_for_split_tables_with_random_merge_and_split",
+                      "ddl_for_split_tables_with_random_move_table", "ddl_with_random_move_table"}:
+            # Each phase runs a 500-second workload before waiting for replication
+            # and comparing tables. MySQL repeats it with redo on a fresh cluster.
+            timeout = 3600 if args.sink == "mysql" else 1800
+        else:
+            timeout = 900
     out = Path(tempfile.mkdtemp(prefix=f"{case}-", dir=args.out_dir))
     stage = out / "cdc"
     stage.mkdir()
@@ -596,6 +616,8 @@ case_dir="/work/tests/integration_tests/$1"
 PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/run.py" "$2"
 '''
     docker = ["docker", "run", "--name", name, "--init", "--cpus=2", "--memory="+args.memory,
+              # RocksDB sorters for many concurrent tables exceed Docker's 1024 soft limit.
+              "--ulimit", "nofile=65536:65536",
               "--mount", f"type=bind,src={ROOT / 'tests/integration_tests'},dst=/opt/integration-tests,readonly",
               "--mount", f"type=bind,src={args.bin_dir},dst=/opt/bin,readonly",
               "--mount", f"type=bind,src={stage},dst=/opt/cdc,readonly",
@@ -665,7 +687,8 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
     (out / 'runner.log').touch()
     try:
         if broker:
-            start_kafka(broker, args.kafka_image_id, args.cpuset_cpus)
+            start_kafka(broker, args.kafka_image_id, args.cpuset_cpus,
+                        tls=case in {"cli_with_auth", "cli_tls_with_auth"})
             if reference_services:
                 receipt['debezium_connect'] = debezium_services.create(broker, args.cpuset_cpus)
         with (out / "runner.log").open("w") as log:

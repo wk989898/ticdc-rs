@@ -15,17 +15,7 @@ def main():
         case.reset_workdir()
         case.call("start_tidb_cluster", "--workdir", case.work)
         case.call("start_tls_tidb_cluster", "--workdir", case.work, "--tlsdir", tls_dir)
-        case.pipeline(
-            [
-                (
-                    (
-                        "echo",
-                        f'   [security]   ca-path = "{tls_dir}/ca.pem"   cert-path = "{tls_dir}/server.pem"   key-path = "{tls_dir}/server-key.pem"   cert-allowed-cn = ["fake_cn"]',
-                    ),
-                    {"output": (f"{case.work}/server.toml", "wb")},
-                )
-            ]
-        )
+        case.write_security_config(tls_dir=tls_dir)
         case.server(
             "--logsuffix",
             f"_{case.name}_tls1",

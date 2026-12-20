@@ -12,6 +12,8 @@ def main():
         case.env["TICDC_RS_USER"] = "ticdc"
         case.env["TICDC_RS_PASSWORD"] = "ticdc_secret"
 
+        auth = f"{case.env['TICDC_RS_USER']}:{case.env['TICDC_RS_PASSWORD']}"
+
         def check_changefeed_count(*args):
             nonlocal pd_addr
             pd_addr = args[0]
@@ -41,14 +43,7 @@ def main():
             start_ts = case.timestamp()
             case.sql("CREATE table test.simple(id int primary key, val int);")
             case.sql("CREATE table test.`simple-dash`(id int primary key, val int);")
-            case.pipeline(
-                [
-                    (
-                        ("echo", '   [security]   client-user-required = true   client-allowed-user = ["ticdc"]'),
-                        {"output": (f"{case.work}/server.toml", "wb")},
-                    )
-                ]
-            )
+            case.write_security_config(require_user=True)
             case.server("--config", f"{case.work}/server.toml")
             cdc_pid = case.call("get_cdc_pid", case.env["CDC_HOST"], case.env["CDC_PORT"], capture=True)
             topic_name = f"ticdc-cli-test-{random.randrange(32768)}"
@@ -175,6 +170,8 @@ def main():
                     (
                         (
                             "curl",
+                            "--user",
+                            auth,
                             "-s",
                             "-X",
                             "GET",
@@ -293,7 +290,7 @@ def main():
                 if (
                     case.pipeline(
                         [
-                            (("curl", "-s", "-X", "GET", "http://127.0.0.1:8300/api/v2/captures"), {}),
+                            (("curl", "--user", auth, "-s", "-X", "GET", "http://127.0.0.1:8300/api/v2/captures"), {}),
                             (("grep", "-q", '"is_owner":true'), {}),
                         ],
                         check=False,
