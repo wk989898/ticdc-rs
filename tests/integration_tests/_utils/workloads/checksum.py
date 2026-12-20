@@ -31,7 +31,16 @@ def checksums(db, schemas, selectors):
                 qualified = f"{schema}.{name}"
                 rule = next((entry["columns"] for entry in selectors if selects(qualified, entry["matcher"])), ["*"])
                 cursor.execute(f"SHOW COLUMNS FROM {table}")
-                columns = [identifier(row[0]) for row in cursor.fetchall() if selects(row[0], rule)]
+                columns = []
+                for column, kind, *_ in cursor.fetchall():
+                    if not selects(column, rule):
+                        continue
+                    expression = identifier(column)
+                    # CONCAT_WS can implicitly cast VECTOR(n) to a string of
+                    # length n, truncating the value when evaluated by TiDB.
+                    if kind.lower().partition("(")[0] == "vector":
+                        expression = f"VEC_AS_TEXT({expression})"
+                    columns.append(expression)
                 if not columns:
                     raise AssertionError(f"no matching columns for {qualified}")
                 cursor.execute(f"SELECT COUNT(*),BIT_XOR(CRC32(CONCAT_WS(',',{','.join(columns)}))) FROM {table}")

@@ -88,10 +88,20 @@ def main():
                 "insert into consistent_replicate_storage_file_large_value.t2 values (100),(101),(102),(103),(104),(105);"
             )
             case.sql("insert into consistent_replicate_storage_file_large_value.t1 values (25),(29);")
-            case.sql(
+            # This is the only writer. Copy all 1.5 GB in one transaction without
+            # holding pessimistic locks through the long prewrite.
+            copied = case.call(
+                "mysql",
+                f"-h{case.env['UP_TIDB_HOST']}",
+                f"-P{case.env['UP_TIDB_PORT']}",
+                "-uroot", "-N", "-B", "-D", case.name, "-e",
                 "SET SESSION tidb_mem_quota_query = 8589934592; "
-                "insert into consistent_replicate_storage_file_large_value.usertable2 select * from consistent_replicate_storage_file_large_value.usertable"
+                "BEGIN OPTIMISTIC; INSERT INTO usertable2 SELECT * FROM usertable; COMMIT; "
+                "SELECT COUNT(*) FROM usertable2;",
+                capture=True,
             )
+            if copied != "100":
+                raise AssertionError(f"expected 100 large rows before redo replay, got {copied!r}")
             # to ensure row changed events have been replicated to ticdc-rs
             time.sleep(60)
             storage_path = f"file://{case.work}/redo"

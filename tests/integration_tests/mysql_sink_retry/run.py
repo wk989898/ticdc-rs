@@ -39,11 +39,12 @@ def main():
             case.server()
             sink_uri = "mysql://normal:123456@127.0.0.1:3306/?max-txn-row=1"
             case.call("cdc_cli_changefeed", "create", f"--start-ts={start_ts}", f"--sink-uri={sink_uri}")
-            time.sleep(5)
-            case.sql("CREATE TABLE sink_retry.finish_mark_1 (a int primary key);")
-            # write the same data in upstream and downstream to trigger duplicate entry error
+            # Wait for the table subscription to start. Historical inserts use
+            # REPLACE and cannot exercise the duplicate-key retry path.
+            case.sql("CREATE TABLE sink_retry.ready_mark (a int primary key);")
+            case.downstream_table("sink_retry.ready_mark", "60")
             case.sql_file("data/up_data.sql")
-            time.sleep(30)
+            case.sql("CREATE TABLE sink_retry.finish_mark_1 (a int primary key);")
             case.downstream_table("sink_retry.finish_mark_1", "60")
             case.compare("conf/diff_config.toml")
             case.call(
