@@ -473,7 +473,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     let draining = dispatchers.clone();
     let drain_routes = super::capture_drain::Service::new(pd.cluster_id,
         presence.registration(), capture_drain.clone(), maintainers.clone(), dispatchers.clone()).router();
-    let maintainers = maintainers.router();
+    let maintainer_routes = maintainers.clone().router();
     let bootstrap = super::bootstrap::Service::new(
         base.clone(),
         binding.clone(),
@@ -669,7 +669,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         .merge(event_service)
         .merge(redo_writers)
         .merge(redo_replay)
-        .merge(maintainers)
+        .merge(maintainer_routes)
         .merge(drain_routes)
         .merge(bootstrap)
         .merge(dispatchers.router())
@@ -704,13 +704,14 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     }).await;
     stop.send_replace(true);
     let lifecycle = elected.await.context("coordinator lifecycle task panicked");
-    let pools = draining.wait_closed().await;
+    let (actors, pools) = tokio::join!(maintainers.wait_closed(), draining.wait_closed());
     log::info!("server closed");
     lifecycle??;
     ensure!(
         !*final_failure.borrow(),
         "capture ownership lost or persistence was fenced"
     );
+    actors?;
     pools?;
     result?;
     Ok(())

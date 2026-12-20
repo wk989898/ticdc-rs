@@ -736,6 +736,16 @@ impl Service {
     pub(super) async fn drain_remaining(&self) -> usize {
         self.tasks.lock().await.values().filter(|task| task.active()).count()
     }
+    pub(super) async fn wait_closed(&self) -> Result<()> {
+        // The capture has already signalled every maintainer. Join them before
+        // Tokio tears down the timers used by outstanding retry requests.
+        let tasks = std::mem::take(&mut *self.tasks.lock().await);
+        let mut result = Ok(());
+        for mut task in tasks.into_values() {
+            result = result.and(task.stop().await);
+        }
+        result.context("join capture maintainers")
+    }
     pub(super) fn router(self) -> Router {
         let local = self.registration.local_capture_id.clone();
         Router::new()
@@ -787,6 +797,7 @@ impl Service {
     async fn start(&self, request: Request) -> Result<Value> {
         let (work, authority) = self.work(&request).await?;
         let mut tasks = self.tasks.lock().await;
+        ensure!(!*self.stopped.borrow(), "capture is stopping");
         if let Some(task) = tasks.get(&request.feed) {
             ensure!(
                 task.revision <= request.revision,
