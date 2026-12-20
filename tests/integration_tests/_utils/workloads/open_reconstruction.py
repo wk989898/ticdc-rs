@@ -7,9 +7,8 @@ import re
 import struct
 from urllib.parse import unquote, urlsplit
 
-from sql import connect
+from sql import connect, quoted
 from sql_replay import scalar
-from sync_diff import quoted
 
 
 def frames(blob, offset=0):

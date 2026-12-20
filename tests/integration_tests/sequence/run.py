@@ -1,8 +1,7 @@
 from pymysql import MySQLError
 
 from harness import Case
-from sql import connect
-from sync_diff import rows
+from sql import connect, rows
 
 
 case = Case(__file__)

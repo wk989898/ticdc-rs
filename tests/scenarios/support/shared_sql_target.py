@@ -77,7 +77,8 @@ def start_tikv(version):
     for component,args in commands:
         binary=c.subprocess.check_output(['tiup','--binary',component+':'+version],text=True).strip()
         output=open(c.run/f'private-{component}.stdout','w')
-        process=c.subprocess.Popen([binary]+args,env=dict(c.base,GOMAXPROCS='4'),stdout=output,stderr=output)
+        env=dict(c.base,GOMAXPROCS='4') if component=='pd' else c.base
+        process=c.subprocess.Popen([binary]+args,env=env,stdout=output,stderr=output)
         cluster.append((process,output));(c.run/f'private-{component}-pid').write_text(str(process.pid)+'\n')
     return ['--store=tikv',f'--path=127.0.0.1:{pd_port}']
 

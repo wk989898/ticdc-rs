@@ -15,7 +15,7 @@ import tempfile
 import time
 import uuid
 
-from services import debezium_services
+from services import debezium_services, upstream
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKLOADS = ROOT / "tests/integration_tests/_utils/workloads"
@@ -177,8 +177,21 @@ def complex_workload_evidence(case, runner_log):
     return dict(observed_parameters=starts, transaction_counts=counts, diff_after_statistics=compared, passed=passed)
 
 
+def equivalent_tables(diff):
+    summary = diff / "summary.txt"
+    if not summary.is_file():
+        return []
+    equivalent = "The table structure and data in following tables are equivalent"
+    return re.findall(r'^\|\s*`([^`]+)`\.`([^`]+)`\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|$',
+                      summary.read_text(errors="replace").partition(equivalent)[2], re.MULTILINE)
+
+
 def final_table_diff_evidence(case, artifacts, runner_log):
-    if case == "complex_transaction":
+    if case == "simple":
+        expected = {("test", "simple1"), ("test", "simple2")}
+    elif case == "wide_table":
+        expected = {("wide_table", "finish_mark"), ("wide_table", "wide_rows")}
+    elif case == "complex_transaction":
         expected = {("complex_txn", name) for name in (
             "accounts", "comments", "follows", "inventory", "likes", "order_items", "orders",
             "post_tags", "posts", "transaction_history", "txn_sequence", "users")}
@@ -194,16 +207,11 @@ def final_table_diff_evidence(case, artifacts, runner_log):
     def log(path):
         return path.read_text(errors="replace") if path.is_file() else ""
 
-    summary = log(diff / "summary.log") or log(diff / "summary.txt")
-    equivalent = "The table structure and data in following tables are equivalent"
-    matches = re.findall(r'^\|\s*`([^`]+)`\.`([^`]+)`\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|$',
-                         summary.partition(equivalent)[2], re.MULTILINE)
+    matches = equivalent_tables(diff)
     tables = {(schema, table) for schema, table, _, _ in matches}
     # The summary counters can be sampled while replication is catching up.
     # The final inspector and detailed diff provide the equality verdict.
-    diff_ok = ("check pass!!!" in log(diff / "sync_diff.log")
-               and f"A total of {len(expected)} table have been compared and all are equal."
-               in log(work / "table-comparison.log"))
+    diff_ok = "check pass!!!" in log(diff / "sync_diff.log")
     exits = []
     if case == "multi_changefeeds":
         with runner_log.open(errors="replace") as stream:
@@ -387,10 +395,12 @@ def generated_conflict_evidence(case, artifacts):
     sql_logs=sorted(artifacts.rglob('sql_res.*.remain.log*'))
     affected=[int(value) for path in sql_logs for value in
               re.findall(r'Query OK, ([1-9]\d*) rows? affected',path.read_text(errors='replace'))]
-    diffs=sorted(artifacts.rglob('sync_diff.log'))
-    counts=[int(value) for path in diffs for value in
-            re.findall(r'\["row count"=(\d+)\]',path.read_text(errors='replace'))]
-    passed_diffs=[str(path) for path in diffs if '["check pass!!!"]' in path.read_text(errors='replace')]
+    # Earlier attempts may have seen replication lag. Check only the final run.
+    diff = artifacts / case / "sync_diff/output"
+    counts = [int(up) for schema, table, up, down in equivalent_tables(diff)
+              if (schema, table) == (case, "t") and up == down]
+    log = diff / "sync_diff.log"
+    passed_diffs = [str(log)] if log.is_file() and "check pass!!!" in log.read_text(errors="replace") else []
     # The unchanged fixture inserts 5,000 rows with 4 KiB payloads, updates one
     # generated-column row, then deletes it. Require the original workload and
     # the full remaining table comparison, not just the outer shell's exit code.
@@ -526,8 +536,8 @@ def run_case(args, case, image_id):
     out = Path(tempfile.mkdtemp(prefix=f"{case}-", dir=args.out_dir))
     stage = out / "cdc"
     stage.mkdir()
-    shutil.copy2(args.binary, stage / "cdc.test")
-    os.link(stage / "cdc.test", stage / "cdc")
+    shutil.copy2(args.binary, stage / "ticdc-rs")
+    os.link(stage / "ticdc-rs", stage / "cdc")
     for component,overrides in [('tidb',args.tidb_config_overrides),('tikv',args.tikv_config_overrides)]:
         if overrides or (component=='tidb' and args.tidb_system_variables):
             shutil.copy2(ROOT/'scripts/services/config-wrapper.py',stage/(component+'-server'))
@@ -544,7 +554,7 @@ def run_case(args, case, image_id):
     receipt = {
         "case": case, "sink": args.sink,
         "case_sha256": digest(ROOT / "tests/integration_tests" / case / "run.py"),
-        "binary_sha256": digest(stage / "cdc.test"), "image_id": image_id,
+        "binary_sha256": digest(stage / "ticdc-rs"), "image_id": image_id,
         "source_sha256": args.source_sha256,
         "container": name, "started_at": time.time(), "timeout_seconds": timeout,
         "dependencies": {p.relative_to(args.bin_dir).as_posix(): digest(p)
@@ -576,7 +586,8 @@ if [[ ! -e /work/bin ]]; then ln -s /opt/bin /work/bin; fi
 export PATH=/opt/cdc:/work/tests/integration_tests/_utils:/opt/bin:$PATH
 export LD_LIBRARY_PATH=/opt/bin:${LD_LIBRARY_PATH:-}
 export OUT_DIR=/tmp/tidb_cdc_test TEST_NAME="$1" NEXT_GEN=0
-export CDC_BINARY=cdc.test TICDC_RS_FAILPOINTS= pwd=/work
+export CDC_BINARY=ticdc-rs TICDC_RS_FAILPOINTS= pwd=/work
+export TICDC_RS_QUIET_SQL_DEBUG=1 RUST_BACKTRACE=1 RUST_LIB_BACKTRACE=0
 export UPSTREAM=mysql://root@127.0.0.1:4000 DOWNSTREAM=mysql://root@127.0.0.1:3306
 export PD=http://127.0.0.1:2379 STATUS=http://127.0.0.1:10080
 cd /work
@@ -613,7 +624,8 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
         receipt['tiflash_proxy_max_wal_mib'] = args.tiflash_proxy_max_wal_mib
     if args.tidb_system_variables:
         docker += ['--env','TICDC_TEST_TIDB_SYSTEM_VARIABLES='+json.dumps(args.tidb_system_variables)]
-    receipt["sync_diff"] = {"backend": "python", "sha256": digest(WORKLOADS / "sync_diff.py")}
+    receipt["sync_diff"] = {"backend": "sync_diff_inspector",
+                            "sha256": receipt["dependencies"]["sync_diff_inspector"]}
     if args.sink != "mysql":
         receipt["consumer"] = {
             "backend": "python",
@@ -774,8 +786,8 @@ def main():
     mode.add_argument("--case", action="append", help="exact case name; repeat to run sequentially")
     parser.add_argument("--sink", choices=("mysql", "kafka", "storage", "pulsar"), default="mysql")
     parser.add_argument("--binary", type=Path, help="use an explicit executable instead of building this checkout")
-    parser.add_argument("--bin-dir", type=Path, default=os.environ.get("UPSTREAM_BIN_DIR") or None,
-                        help="local service bundle directory (also accepted via UPSTREAM_BIN_DIR)")
+    parser.add_argument("--bin-dir", type=Path,
+                        help="override UPSTREAM_BIN_DIR or the bundle from make integration-prepare")
     parser.add_argument("--image", default=IMAGE)
     parser.add_argument("--out-dir", type=Path, default=ROOT / "test-runs/integration")
     parser.add_argument("--timeout", type=int, help="override the time limit for each case")
@@ -822,8 +834,11 @@ def main():
                 shell_files += 1
         print(json.dumps({**verified, "shell_syntax_files": shell_files, "python_syntax_files": python_files}))
         return
-    if args.bin_dir is None:
-        parser.error("running a case requires --bin-dir or UPSTREAM_BIN_DIR")
+    try:
+        args.bin_dir = (args.bin_dir or upstream.bundle_dir()).resolve()
+        upstream.validate(args.bin_dir)
+    except ValueError as error:
+        parser.error(f"{error}. Run make integration-prepare or specify --bin-dir.")
     if args.interactive and (args.case != ["dummy"] or args.sink != "mysql"):
         parser.error("--interactive requires a single dummy case with the mysql sink")
     if args.timeout is not None and args.timeout <= 0:
@@ -837,7 +852,6 @@ def main():
             parser.error(f"{case} is not a local Classic case for the {args.sink} sink")
     if args.binary is not None:
         args.binary = args.binary.resolve(strict=True)
-    args.bin_dir = args.bin_dir.resolve()
     if args.sink == 'kafka':
         args.kafka_image_id = command('docker', 'image', 'inspect', args.kafka_image, '--format', '{{.Id}}', capture_output=True).stdout.strip()
     if args.sink == "kafka" and "canal_json_adapter_compatibility" in args.case:
@@ -854,9 +868,6 @@ def main():
             args.pulsar_jni_dir = args.pulsar_jni_dir.resolve()
             if not (args.pulsar_jni_dir / "librocksdbjni.so").is_file():
                 parser.error("--pulsar-jni-dir must contain librocksdbjni.so")
-    for name in ("pd-server", "tikv-server", "tidb-server", "tiflash"):
-        if not os.access(args.bin_dir / name, os.X_OK):
-            parser.error(f"missing executable: {args.bin_dir / name}")
     image_id = command("docker", "image", "inspect", args.image, "--format", "{{.Id}}",
                        capture_output=True).stdout.strip()
     args.out_dir = args.out_dir.resolve()

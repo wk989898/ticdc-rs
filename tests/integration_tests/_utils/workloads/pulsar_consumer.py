@@ -15,8 +15,7 @@ import uuid
 import pulsar
 
 from kafka_consumer import DecoderProcesses, replay
-from sql import connect
-from sync_diff import rows
+from sql import connect, rows
 
 
 def receive(args, source, options, sink, events, stop):

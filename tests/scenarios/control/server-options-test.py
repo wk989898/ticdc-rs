@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Live startup, logging and durable identity checks in a private PD container."""
 import argparse
+import base64
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -58,7 +60,10 @@ def inside():
         for _ in range(150):
             assert p.poll() is None, ("server exited", p.returncode)
             try:
-                return request("/api/v2/health")
+                # After PD restarts, the old capture's lease may still be
+                # visible. Retry HTTP errors until the new coordinator is ready.
+                with urllib.request.urlopen("http://127.0.0.1:8320/api/v2/health", timeout=2) as response:
+                    return json.load(response)
             except (OSError, urllib.error.URLError):
                 time.sleep(0.1)
         raise AssertionError("server readiness timeout")
@@ -93,6 +98,16 @@ def inside():
             time.sleep(0.1)
         else:
             raise AssertionError("PD readiness timeout")
+        # Overriding PD triggers TiDB endpoint discovery. This isolated test
+        # never executes SQL, so provide the topology records in its private PD.
+        for suffix, value in (("info", '{"status_port":10080}'), ("ttl", str(time.time_ns()))):
+            key = f"/topology/tidb/127.0.0.1:4000/{suffix}"
+            payload = {"key": base64.b64encode(key.encode()).decode(),
+                       "value": base64.b64encode(value.encode()).decode()}
+            req = urllib.request.Request("http://127.0.0.1:2379/v3/kv/put",
+                data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                assert "header" in json.load(response)
         return pd
 
     try:
@@ -109,9 +124,10 @@ def inside():
             and capture["address"] == "cdc.example:9320"
             and capture["id"] != manifest["controller_id"])
         stop(pd)
-        check("PD loss fences the controller", server.wait(timeout=15)==1)
+        # Once fenced, the server keeps HTTP diagnostics available for up to 30s.
+        check("PD loss fences the controller", server.wait(timeout=45) == 1)
         check("debug/info/warn application records go to the configured log file",
-            all(level in log_file.read_text() for level in ("[DEBUG]", "[INFO]", "[WARN]")))
+            all(level in log_file.read_text() for level in (" DEBUG ", " INFO ", " WARN ")))
         pd = start_pd()
         server=spawn(base+primary,env);ready(server)
         check("recovery keeps the durable namespace while changing process identity",
@@ -136,8 +152,8 @@ def inside():
             env=env, capture_output=True, text=True, timeout=15)
         suffix = log_file.read_text()[start:]
         check("log files append across restarts and include fatal startup errors",
-            locked.returncode != 0 and "[ERROR]" in suffix and
-            "another server owns" in suffix and "[INFO]" not in suffix and "[DEBUG]" not in suffix)
+            locked.returncode != 0 and " ERROR " in suffix and
+            "another server owns" in suffix and " INFO " not in suffix and " DEBUG " not in suffix)
         check("restarted server terminates gracefully", stop(server) == 0)
 
         before = (state / "changefeeds.json").read_bytes()
@@ -201,7 +217,7 @@ def main():
     parser.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--pd-binary", type=Path, help="PD executable (also available via UPSTREAM_BIN_DIR)")
-    parser.add_argument("--image", default="ticdc-rs-upstream-tests:v8.5.8")
+    parser.add_argument("--image", default=os.environ.get("TICDC_TEST_IMAGE", "ticdc-rs-integration-tests:local"))
     args = parser.parse_args()
     if args.inside:
         return inside()
@@ -209,14 +225,13 @@ def main():
     if args.binary is None:
         args.binary = root / "target/debug/ticdc-rs"
     if args.pd_binary is None:
-        bundle = os.environ.get("UPSTREAM_BIN_DIR")
-        if not bundle:
-            parser.error("running this scenario requires --pd-binary or UPSTREAM_BIN_DIR")
-        args.pd_binary = Path(bundle) / "pd-server"
+        sys.path.insert(0, str(root / "scripts"))
+        from services import upstream
+        args.pd_binary = upstream.bundle_dir() / "pd-server"
     pd_binary = args.pd_binary.resolve()
     if not pd_binary.is_file() or not os.access(pd_binary, os.X_OK):
         parser.error(f"missing executable: {pd_binary}")
-    out = Path(tempfile.mkdtemp(prefix="server-options-", dir=root / ".demo"))
+    out = Path(tempfile.mkdtemp(prefix="server-options-", dir=root / "target"))
     name = "ticdc-rs-server-options-" + uuid.uuid4().hex[:12]
     image = subprocess.check_output(["docker", "image", "inspect", args.image,
         "--format", "{{.Id}}"], text=True).strip()

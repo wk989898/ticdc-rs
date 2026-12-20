@@ -4,7 +4,7 @@ import json
 import re
 import struct
 
-from sync_diff import quoted, rows
+from sql import quoted, rows
 
 
 def json_value(kind, data, depth=0):

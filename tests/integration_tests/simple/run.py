@@ -50,4 +50,5 @@ with Case(__file__) as case:
         else:
             raise AssertionError(f"unexpected replicated rows: {seen}")
     print("check data successfully", flush=True)
+    case.compare("conf/diff_config.toml")
     case.finish()

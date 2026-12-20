@@ -1,12 +1,62 @@
 #!/usr/bin/env python3
-import runpy
+"""Run the bundled sync-diff-inspector, retrying while replication catches up."""
+
+import argparse
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
+import time
+import tomllib
 
 
-workloads = Path(__file__).resolve().parent / "workloads"
-sys.path.insert(0, str(workloads))
-# The historical wrapper used only three arguments. A few fixtures pass extra
-# trailing values, so leave the established attempts argument in place.
-del sys.argv[4:]
-runpy.run_path(str(workloads / "sync_diff.py"), run_name="__main__")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("work", type=Path)
+    parser.add_argument("config", type=Path)
+    parser.add_argument("attempts", type=int, nargs="?", default=60)
+    parser.add_argument("interval", type=int, nargs="?", default=2)
+    args = parser.parse_args()
+    if args.attempts < 1 or args.interval < 0:
+        parser.error("expected positive attempts and a non-negative retry interval")
+
+    work = args.work.resolve()
+    config = args.config.resolve()
+    output = (work / tomllib.loads(config.read_text())["task"]["output-dir"]).resolve()
+    if work not in output.parents:
+        parser.error(f"inspector output must be inside {work}: {output}")
+
+    with (work / "table-comparison.log").open("ab") as diagnostic:
+        for attempt in range(1, args.attempts + 1):
+            # A previous round may have checked a different snapshot.
+            if output.is_dir():
+                previous = Path(tempfile.mkdtemp(prefix="previous-", dir=output.parent))
+                if attempt == 1:
+                    output.rename(previous / output.name)
+                else:
+                    # Keep each attempt's native reports but avoid accumulating
+                    # potentially huge repair SQL and stale checkpoints on retries.
+                    with tempfile.TemporaryDirectory(dir=previous) as stale:
+                        failed = output.rename(Path(stale) / output.name)
+                        for name in ("sync_diff.log", "summary.txt"):
+                            if (failed / name).is_file():
+                                (failed / name).rename(previous / name)
+            with subprocess.Popen(["sync_diff_inspector", "--config", str(config)], cwd=work,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as inspector:
+                for line in inspector.stdout:
+                    diagnostic.write(line)
+                    sys.stdout.buffer.write(line)
+                    sys.stdout.buffer.flush()
+                status = inspector.wait()
+            diagnostic.flush()
+            if status == 0:
+                print("check diff successfully", flush=True)
+                return
+            if attempt == args.attempts:
+                raise SystemExit(status)
+            print(f"sync_diff_inspector exited with {status}, retrying ({attempt}/{args.attempts})", flush=True)
+            time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    main()

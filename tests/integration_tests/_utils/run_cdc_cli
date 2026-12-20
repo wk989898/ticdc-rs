@@ -19,4 +19,4 @@ if [ -n "${CDC_API_SERVER:-}" ]; then
     set -- "$@" --server "$CDC_API_SERVER"
 fi
 
-exec "${CDC_BINARY:-cdc.test}" cli "$@"
+exec "${CDC_BINARY:-ticdc-rs}" cli "$@"

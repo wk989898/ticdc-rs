@@ -1,7 +1,6 @@
 #!/bin/bash
 
-# cdc server is ran by binary cdc.test, kill cdc server first to avoid too much
-# noise in cdc logs.
+# Stop captures before their upstream services to avoid shutdown noise.
 #
 # Also kill sink consumer binaries started by integration tests to avoid leaking
 # background processes across cases/groups.
@@ -20,7 +19,7 @@ if pkill -TERM -f "$fixture_consumer"; then
     done
 fi
 
-${PKILL} cdc.test || true
+${PKILL} ticdc-rs || true
 ${PKILL} cdc || true
 ${PKILL} cdc_kafka_consumer || true
 ${PKILL} cdc_pulsar_consumer || true

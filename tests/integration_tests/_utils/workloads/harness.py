@@ -25,7 +25,7 @@ class Case:
         self.sink = sys.argv[1]
         if self.sink not in {"mysql", "kafka", "pulsar", "storage"}:
             raise ValueError(f"unsupported sink {self.sink!r}")
-        self.binary = os.environ.get("CDC_BINARY", "cdc.test")
+        self.binary = os.environ.get("CDC_BINARY", "ticdc-rs")
         self.work = Path(os.environ["OUT_DIR"]) / self.name
         output = subprocess.check_output(
             ["bash", "-c", 'source "$1"; env -0', "fixture-defaults", str(UTILS / "test_prepare")])

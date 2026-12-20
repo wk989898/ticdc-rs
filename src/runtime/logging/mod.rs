@@ -13,6 +13,11 @@ use std::{
 
 static LEVEL: Mutex<Option<Arc<AtomicUsize>>> = Mutex::new(None);
 
+pub(crate) fn quiet_sql_debug() -> bool {
+    static QUIET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *QUIET.get_or_init(|| std::env::var("TICDC_RS_QUIET_SQL_DEBUG").as_deref() == Ok("1"))
+}
+
 pub(crate) fn scenario_diagnostics() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var_os("TICDC_RS_SCENARIO_DIAGNOSTICS").is_some())
@@ -33,6 +38,7 @@ pub(crate) fn level(value: &str) -> Result<LevelFilter> {
 
 struct Logger {
     level: Arc<AtomicUsize>,
+    quiet_sql_debug: bool,
     output: Mutex<Box<dyn Write + Send>>,
 }
 impl Logger {
@@ -53,6 +59,7 @@ impl Logger {
         };
         Ok(Self {
             level: Arc::new(AtomicUsize::new(level as usize)),
+            quiet_sql_debug: quiet_sql_debug(),
             output: Mutex::new(output),
         })
     }
@@ -60,6 +67,15 @@ impl Logger {
 impl Log for Logger {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
         if metadata.level() as usize > self.level.load(Ordering::Relaxed) {
+            return false;
+        }
+        // Integration cases rely on application debug logs for DML assertions.
+        // Suppress only driver queries and parser traces, keeping slow-query warnings.
+        if self.quiet_sql_debug
+            && metadata.level() == log::Level::Debug
+            && (metadata.target().starts_with("sqlx::query")
+                || metadata.target().starts_with("sqlparser::"))
+        {
             return false;
         }
         // SQLx sees literal statements, including user values. Application DML
@@ -84,7 +100,7 @@ impl Log for Logger {
             return;
         }
         let line = format!(
-            "[{}] [{}] [{}] {}\n",
+            "{} {:>5} {}: {}\n",
             chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now())
                 .to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
             record.level(),

@@ -19,9 +19,8 @@ import uuid
 
 from kafka_client import available, consumer
 from open_reconstruction import claims, connect_source, full_row
-from sql import connect
+from sql import connect, rows
 from sql_replay import Apply
-from sync_diff import rows
 
 
 def fallback_option(query, sink, name, default):

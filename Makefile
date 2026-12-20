@@ -5,7 +5,7 @@ CASES ?= simple
 TEST_ARGS ?=
 INTEGRATION_ARGS ?=
 
-.PHONY: build release test verify-integration integration-prepare integration-list integration
+.PHONY: build release test verify-integration integration-binaries integration-prepare integration-list integration
 
 build:
 	$(CARGO) build --locked
@@ -18,6 +18,9 @@ test:
 
 verify-integration:
 	$(PYTHON) -B scripts/integration-test.py --verify
+
+integration-binaries:
+	$(PYTHON) -B scripts/services/upstream.py
 
 integration-prepare:
 	bash scripts/prepare-integration.sh

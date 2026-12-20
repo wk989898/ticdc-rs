@@ -4,6 +4,9 @@
 process=$1
 retry_count=60
 
+if [[ "$process" == "${CDC_BINARY:-ticdc-rs}" && -n "$OUT_DIR" && -n "$TEST_NAME" ]]; then
+	capture_cdc_threads "$OUT_DIR/$TEST_NAME"
+fi
 killall $process || true
 
 counter=0

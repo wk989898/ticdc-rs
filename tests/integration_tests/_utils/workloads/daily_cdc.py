@@ -2,14 +2,15 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from itertools import count
+import os
 from pathlib import Path
 import random
+import subprocess
 from threading import Event
 import time
 import tomllib
 
-from sql import connect
-from sync_diff import compare, rows
+from sql import connect, rows
 
 
 def session(config):
@@ -17,16 +18,20 @@ def session(config):
 
 
 def consistent(source, target):
-    from pymysql import MySQLError
-
+    # The inspector requires tables to check. After DROP, wait until both
+    # databases are empty instead of treating an empty inspection as success.
+    tables = "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'"
+    with session(source) as db:
+        has_tables = bool(rows(db, tables))
+    if has_tables:
+        work = Path(os.environ["OUT_DIR"]) / os.environ["TEST_NAME"]
+        subprocess.run(["check_sync_diff", work, "diff_config.toml", "120"], check=True)
+        return
     deadline = time.monotonic() + 240
-    while True:
-        try:
-            compare(source, target, [f"{source['name']}.*"], permit_empty=True)
-            return
-        except (MySQLError, AssertionError):
+    with session(target) as down:
+        while rows(down, tables):
             if time.monotonic() >= deadline:
-                raise
+                raise TimeoutError("downstream tables remain after DROP")
             time.sleep(2)
 
 

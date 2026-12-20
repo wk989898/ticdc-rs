@@ -21,3 +21,13 @@ def connect(host, port, database=None, user="root", password=""):
 def endpoint(side):
     return (os.environ.get(f"{side}_TIDB_HOST", "127.0.0.1"),
             int(os.environ.get(f"{side}_TIDB_PORT", 4000 if side == "UP" else 3306)))
+
+
+def quoted(name):
+    return "`" + name.replace("`", "``") + "`"
+
+
+def rows(connection, query, args=None):
+    with connection.cursor() as cursor:
+        cursor.execute(query, args)
+        return cursor.fetchall()

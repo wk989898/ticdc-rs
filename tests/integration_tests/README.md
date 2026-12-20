@@ -2,26 +2,35 @@
 
 The suite exercises ticdc-rs against local Classic TiDB clusters. Python cases start the services, write a workload,
 and check replication. Kafka, Pulsar, and object storage cases use the repository's Python consumers with the
-ticdc-rs protocol decoders. Table comparison checks the source and downstream schemas and rows directly.
+ticdc-rs protocol decoders. Table comparisons use PingCAP's `sync_diff_inspector` executable.
 
 ## Run
 
-Use Linux with Docker, Python 3.11 or later, and the project's Rust build prerequisites. Set `UPSTREAM_BIN_DIR` to
-a local service bundle containing `pd-server`, `tikv-server`, `tidb-server`, `tiflash`, and TiFlash's shared
-libraries. Include the additional service tools needed by your selected cases.
+Use Linux with Docker, Python 3.11 or later, and the project's Rust build prerequisites.
+Install [TiUP](https://docs.pingcap.com/tidb/stable/tiup-overview/#install-tiup) and make sure `tiup` is on
+your `PATH`. Run these commands from the repository root.
 
 ```sh
-export UPSTREAM_BIN_DIR=/path/to/local/cluster-binaries
 make verify-integration
 make integration-prepare
 make integration-list SINK=mysql
 make integration SINK=mysql CASES=simple
 ```
 
+By default, `make integration-prepare` runs `tiup install pd tikv tidb tiflash sync-diff-inspector` and lets TiUP select the versions.
+It copies the executables and TiFlash shared libraries into `target/integration-bin/default/` for Docker.
+Subsequent runs reuse that directory. To prepare only the binaries, run `make integration-binaries`.
+To pin a release, export `UPSTREAM_VERSION` before both preparation and execution.
+Pinned releases use separate directories under `target/integration-bin/<version>/`.
+
+To skip TiUP, export `UPSTREAM_BIN_DIR` before both commands. This directory takes precedence over
+`UPSTREAM_VERSION` and must contain `pd-server`, `tikv-server`, `tidb-server`, `sync_diff_inspector`, `tiflash`, and TiFlash's shared
+libraries. Docker mounts only the bundle, so any symlinks must resolve inside it. To override the directory
+for one run, pass `--bin-dir PATH` after `--` to the Python runner.
+
 Use `SINK=mysql`, `kafka`, `pulsar`, or `storage`. Pass multiple case names in one quoted `CASES` value or use
 `CASES='*'` to run the selected sink profile serially. The [Classic profiles](classic-profiles.json) are maintained
 with the Python entry points. Use the runner's `--debug` option to open an interactive MySQL test cluster.
-Set `UPSTREAM_BIN_DIR` for preparation and execution, or supply `--bin-dir PATH` after `--` when running a case.
 
 ```sh
 python3 -B tests/integration_tests/run.py kafka 'simple kafka_compression' -- --kafka-image my-kafka:local
@@ -38,6 +47,34 @@ the digests of the case entry point, runtime image, Rust binary, local services,
 The test runner builds the current checkout with `cargo build --locked --features failpoints` and records the
 source digest alongside the executable digest.
 Pass `--binary PATH` after `--` to test an explicitly supplied executable.
+
+### Table comparison
+
+Run `make integration-binaries` to add the inspector to an older TiUP bundle. The `check_sync_diff` helper
+runs `sync_diff_inspector --config <case-config>` in the case work directory. It keeps the tool's console
+output in `table-comparison.log` and `runner.log`. Look under the configured `task.output-dir` (usually
+`artifacts/<case>/sync_diff/output/` in the run directory) for the original `summary.txt`, `sync_diff.log`,
+checkpoints and any repair SQL. The test does not execute repair SQL.
+
+Each retry starts with a fresh checkpoint. Earlier attempts' reports are under `previous-*/` next to the
+output directory. The last attempt retains the full output. The receipt records the inspector's SHA-256.
+
+### CDC diagnostics
+
+The runner sets `TICDC_RS_QUIET_SQL_DEBUG=1` to suppress per-query SQLx and SQL parser debug messages.
+CDC debug records, including DML and dispatcher activity, remain available in `cdc*.log`. Slow-query warnings
+still follow the configured log level and redaction policy. DML statements larger than 4 KiB are summarized
+by size and argument count. CDC log lines use a UTC timestamp, level, Rust module path and message.
+
+```text
+2026-12-20T10:12:44.942Z DEBUG ticdc_rs::source: TiKV request queue store=127.0.0.1:20162 capacity=32
+```
+
+The runner sets `RUST_BACKTRACE=1` and `RUST_LIB_BACKTRACE=0` to capture panic backtraces while keeping
+ordinary errors concise. Look in `stdout<suffix>.log` for panic backtraces and runtime errors.
+`check_logs` reports the file and line of a panic, stack overflow, allocation failure, or sanitizer report.
+Before stopping CDC, the cleanup helpers save a Linux thread snapshot in `cdc_threads.log` if a capture is
+running. It lists process and thread IDs, states, CPU usage, CPU time, and kernel wait channels.
 
 ## Ordered SQL transactions
 
@@ -60,3 +97,7 @@ python3 -B tests/integration_tests/run.py mysql ordered_transactions -- \
 Add a case directory with a Python `run.py` and the SQL or TOML it needs. Reuse the helpers in `_utils/` to manage
 services and compare tables. Register the case for each supported sink in `classic-profiles.json`, run
 `make verify-integration`, then run the case locally for the registered sinks.
+
+When porting a case, preserve its replication and API assertions. Use `case.binary` to launch the Rust
+executable and `get_cdc_pid` to identify a running capture. Use Rust, Tokio, or Linux diagnostics for
+runtime checks. Keep Go runtime options scoped to services that use them, such as PD and TiDB.

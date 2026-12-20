@@ -1,0 +1,8 @@
+#!/bin/bash
+# Keep the last live snapshot when stop_test runs again after cleanup_process.
+work_dir=$1
+# Select PIDs first. Filtering threads by command name would omit Tokio workers.
+pids=$(pgrep -d, -x 'ticdc-rs|cdc') || exit 0
+if snapshot=$(ps -L -p "$pids" -o pid,tid,comm,state,pcpu,time,wchan:32); then
+	printf '%s\n' "$snapshot" >"$work_dir/cdc_threads.log"
+fi

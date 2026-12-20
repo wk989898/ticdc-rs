@@ -5,8 +5,7 @@ import time
 from urllib.request import urlopen
 
 from harness import Case
-from sql import connect, endpoint
-from sync_diff import rows
+from sql import connect, endpoint, rows
 
 
 def workload(case):

@@ -38,7 +38,7 @@ def create_objects(db,other):
       CREATE VIEW `escaped` AS SELECT id,CONCAT(n,_utf8mb4'quote''s\\tail') AS n FROM a''')
 def command(exe,*args):
 
-    env=dict(base,UPSTREAM='mysql://root@127.0.0.1:1',PD='http://127.0.0.1:1',STATUS='http://127.0.0.1:1',GOMAXPROCS='4')
+    env=dict(base,UPSTREAM='mysql://root@127.0.0.1:1',PD='http://127.0.0.1:1',STATUS='http://127.0.0.1:1',TOKIO_WORKER_THREADS='4')
     p=subprocess.run([str(exe),*map(str,args)],env=env,text=True,capture_output=True,timeout=180)
     log=run/f'command-{len(commands)}.log';log.write_text(p.stdout+p.stderr)
     commands.append(dict(binary=str(exe),arguments=list(map(str,args)),exit_code=p.returncode,log=str(log)))

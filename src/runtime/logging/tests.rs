@@ -50,6 +50,22 @@
     }
 
     #[test]
+    fn quiet_sql_debug_keeps_application_logs_and_slow_queries() {
+        let mut logger = Logger::open(None, LevelFilter::Debug).unwrap();
+        logger.quiet_sql_debug = true;
+        let enabled = |target, level| {
+            logger.enabled(&Metadata::builder().target(target).level(level).build())
+        };
+        for target in ["sqlx::query", "sqlparser::parser", "sqlparser::dialect"] {
+            assert!(!enabled(target, log::Level::Debug));
+            assert!(enabled(target, log::Level::Warn));
+            assert!(enabled(target, log::Level::Error));
+        }
+        assert!(enabled("ticdc_rs::sql_transport", log::Level::Debug));
+        assert!(enabled("ticdc_rs::dispatcher", log::Level::Debug));
+    }
+
+    #[test]
     fn file_logs_filter_append_and_keep_concurrent_records_intact() {
         let dir = std::env::temp_dir().join(format!("ticdc-log-{}", uuid::Uuid::new_v4()));
         let path = dir.join("nested/cdc.log");
@@ -81,6 +97,7 @@
         logger.log(
             &Record::builder()
                 .level(log::Level::Error)
+                .target("ticdc_rs::server")
                 .args(format_args!("reopened"))
                 .build(),
         );
@@ -100,8 +117,9 @@
                 );
             }
         }
-        assert!(lines.last().unwrap().contains("[ERROR]"));
-        assert!(lines.last().unwrap().ends_with("reopened"));
+        let last = lines.last().unwrap();
+        let timestamp = last.strip_suffix(" ERROR ticdc_rs::server: reopened").unwrap();
+        assert!(chrono::DateTime::parse_from_rfc3339(timestamp).is_ok());
         assert!(Logger::open(Some(&dir), LevelFilter::Info).is_err());
         drop(logger);
         fs::remove_dir_all(dir).unwrap();

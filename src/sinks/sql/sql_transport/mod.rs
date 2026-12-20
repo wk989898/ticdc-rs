@@ -581,6 +581,15 @@ impl Command {
         if !log::log_enabled!(log::Level::Debug) {
             return;
         }
+        // Avoid expanding large binary values into lists of decimal bytes.
+        if crate::logging::quiet_sql_debug() && self.literal.len() > 4096 {
+            log::debug!(
+                "large SQL statement bytes={} arguments={}",
+                self.literal.len(),
+                self.args.len()
+            );
+            return;
+        }
         let args = self.log_args(crate::redaction::current());
         log::debug!(
             "Query: {}, Args: {}",

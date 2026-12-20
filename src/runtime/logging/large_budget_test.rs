@@ -97,7 +97,11 @@ fn exercise(case: &str, name: &str) {
     assert!(text.contains(&format!("statement_bytes={query_bytes}")));
     assert!(text.contains("statement_truncated=true"));
     assert!(text.contains("rows_affected=") && text.contains("elapsed_secs="));
-    assert!(text.contains(if slow { "[WARN]" } else { "[DEBUG]" }));
+    assert!(text.contains(if slow {
+        " WARN sqlx::query:"
+    } else {
+        " DEBUG sqlx::query:"
+    }));
     if slow {
         assert!(text.contains("slow_threshold=0ns"));
     }

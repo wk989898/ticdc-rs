@@ -2,8 +2,7 @@ import re
 import time
 
 from harness import Case
-from sql import connect
-from sync_diff import rows
+from sql import connect, rows
 
 
 with Case(__file__) as case:

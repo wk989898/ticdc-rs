@@ -126,10 +126,12 @@ configuration, registration, and a complete file sink example. [Developing a sin
 
 ## Test locally
 
+For integration tests, install [TiUP](https://docs.pingcap.com/tidb/stable/tiup-overview/#install-tiup)
+or set `UPSTREAM_BIN_DIR` to an existing [local service bundle](tests/integration_tests/README.md#run).
+
 ```sh
 make test
 make verify-integration
-export UPSTREAM_BIN_DIR=/path/to/local/cluster-binaries
 make integration-prepare
 make integration-list SINK=mysql
 make integration SINK=mysql CASES=simple
@@ -139,7 +141,7 @@ The integration target defaults to the MySQL `simple` case. Set `CASES` to a quo
 set `CASES='*'` to run the selected sink's full profile. Use `INTEGRATION_ARGS` to pass options to the runner.
 
 Classic integration tests run in local Docker and use the built Rust executable and the repository's Python
-workloads, consumers, and comparison helpers. Cases execute serially and clean up rebuildable service data
+workloads and consumers. Table comparisons use `sync_diff_inspector`. Cases execute serially and clean up rebuildable service data
 after a verified pass. [Local test setup](tests/integration_tests/README.md)
 
 ## Repository map

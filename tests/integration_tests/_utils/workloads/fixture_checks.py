@@ -51,8 +51,8 @@ def logs_contain(directory, pattern, suffix=""):
 def usage_tips(path, expected=""):
     log = Path(path)
     if not log.is_file():
-        print("stdout log file does not exist")
-        return 0
+        print(f"missing CDC output: {log}", file=sys.stderr)
+        return 1
     with log.open("rb") as content:
         matches = any(b"Usage:" in line for line in content)
     if expected in ("true", "false") and matches == (expected == "false"):
@@ -61,32 +61,22 @@ def usage_tips(path, expected=""):
     return 1
 
 
+# The server redirects both stdout and stderr to stdout<suffix>.log.
+# A worker panic can leave the process running and the workload looking healthy.
+RUNTIME_FAILURE = re.compile(
+    rb"^thread '.+' (?:\(\d+\) )?(?:panicked at\b|has overflowed its stack\b)"
+    rb"|^fatal runtime error:|^memory allocation of \d+ bytes failed\b"
+    rb"|^(?:==\d+==)?(?:WARNING|ERROR|SUMMARY): (?:Thread|Address|Memory|Leak)Sanitizer:"
+)
+
+
 def logs(directory):
-    paths = sorted(Path(directory).glob("stdout*.log"))
-    if not paths:
-        print("no stdout log found")
-        return 0
-    print("log files:", "\n".join(map(str, paths)))
-    found_race = False
-    for path in paths:
+    for path in sorted(Path(directory).glob("stdout*.log")):
         with path.open("rb") as content:
-            race = False
-            kv_client = False
-            for line in content:
-                lower = line.lower()
-                race |= b"data race" in lower
-                kv_client |= b"reportstorereplicaflows" in lower
-                if race and kv_client:
-                    break
-            if race:
-                found_race = True
-                if not kv_client:
-                    print(f"found DATA RACE in {path}, please check the logs")
+            for number, line in enumerate(content, 1):
+                if RUNTIME_FAILURE.match(line):
+                    print(f"CDC runtime failure in {path}:{number}", file=sys.stderr)
                     return 1
-    if found_race:
-        print("found DATA RACE, but it is not a TiCDC issue, please check the logs")
-    else:
-        print("no DATA RACE found")
     return 0
 
 

@@ -1,0 +1,17 @@
+[task]
+output-dir = "./sync_diff/output"
+source-instances = ["upstream"]
+target-instance = "downstream"
+target-check-tables = ["test.simple1", "test.simple2"]
+
+[data-sources.upstream]
+host = "127.0.0.1"
+port = 4000
+user = "root"
+password = ""
+
+[data-sources.downstream]
+host = "127.0.0.1"
+port = 3306
+user = "root"
+password = ""

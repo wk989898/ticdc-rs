@@ -3,7 +3,7 @@
 # --workdir: work directory
 # --tlsdir: work directory
 # --cert-allowed-cn: cert allowed cn
-# --binary: path to cdc binary (cdc.test is preferred for integration coverage)
+# --binary: path to the ticdc-rs executable
 # --logsuffix: log suffix
 # --addr: address
 # --pd: pd address
@@ -179,7 +179,11 @@ if [[ "$restart" == "true" ]]; then
 		sleep 1
 	done &
 else
-	TICDC_RS_FAILPOINTS=$failpoint "$binary" server \
+	launcher=("$binary")
+	if [[ "$supposed_to_fail" != "no" ]]; then
+		launcher=(timeout 20s "$binary")
+	fi
+	TICDC_RS_FAILPOINTS=$failpoint "${launcher[@]}" server \
 		--log-file $workdir/cdc$logsuffix.log \
 		--log-level $log_level \
 		--data-dir "$data_dir" \
@@ -189,6 +193,13 @@ else
 		$certcn \
 		$addr \
 		$pd_addr >>$workdir/stdout$logsuffix.log 2>&1 &
+	if [[ "$supposed_to_fail" != "no" ]]; then
+		# Check this server's exit status even if other CDC processes are alive.
+		result=0
+		wait "$!" || result=$?
+		[[ "$result" == 1 ]] || { echo "Unexpected server exit code: $result" >&2; exit 1; }
+		exit 0
+	fi
 fi
 
 # Make sure cdc is ready to serve
@@ -206,12 +217,6 @@ set +e
 # else
 # 	curl_status_cmd="curl --cacert $tls_dir/ca.pem --cert $tls_dir/$certcn_name.pem --key $tls_dir/$certcn_name-key.pem --user ticdc-rs:ticdc_secret -vsL --max-time 20 https://$addr_url/api/v2/changefeeds"
 # fi
-
-# If the command is supposed to fail (in check usage tips test), just exit without retry
-if [[ "$supposed_to_fail" != "no" ]]; then
-	set +x
-	exit 0
-fi
 
 for ((i = 0; i <= 50; i++)); do
 	# Check if curl returns HTTP 200 OK status code

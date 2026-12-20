@@ -16,9 +16,8 @@ import tomllib
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from urllib.request import urlopen
 
-from sql import connect
+from sql import connect, rows
 from sql_replay import Apply
-from sync_diff import rows
 
 
 SCHEMA = re.compile(r"schema_(\d+)_\d+\.json$")
