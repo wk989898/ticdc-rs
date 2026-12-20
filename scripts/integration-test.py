@@ -542,12 +542,40 @@ def compact_artifacts(out, case, receipt):
 
 
 def run_case(args, case, image_id):
+    if case == "consistent_replicate_storage_file_large_value":
+        # The fixture writes 1,000 fields of 15,000 bytes in each row.
+        # Keep these defaults local to this case and preserve explicit overrides.
+        args = argparse.Namespace(**vars(args))
+        tidb = args.tidb_config_overrides
+        tikv = args.tikv_config_overrides
+        args.tidb_config_overrides = {
+            **tidb, "performance": {
+                "txn-entry-size-limit": 32 << 20,
+                "txn-total-size-limit": 2 << 30,
+                **tidb.get("performance", {}),
+            }
+        }
+        args.tikv_config_overrides = {
+            **tikv, "raftstore": {"raft-entry-max-size": "32MB", **tikv.get("raftstore", {})}
+        }
     timeout = args.timeout
     if timeout is None and not args.interactive:
         if case == "complex_transaction":
             timeout = 11_100
+        elif case == "consistent_replicate_storage_file_large_value":
+            timeout = 2700
+        elif case == "ddl_whitelist":
+            # Each DDL waits for the feed checkpoint and checks a full snapshot.
+            timeout = 2400
+        elif case in {"debezium01", "debezium02", "debezium03"}:
+            # Compare each statement against a live MySQL/Debezium connector.
+            timeout = 2400
+        elif case == "ddl_for_split_tables_random_schedule" and args.sink == "mysql":
+            # Both phases include a 200s workload and two 60s waits before cleanup.
+            timeout = 1800
         elif case in {"ddl_for_split_tables_with_failover", "ddl_for_split_tables_with_random_merge_and_split",
-                      "ddl_for_split_tables_with_random_move_table", "ddl_with_random_move_table"}:
+                      "ddl_for_split_tables_with_random_move_table", "ddl_with_random_move_table",
+                      "fail_over_ddl_mix", "fail_over_ddl_mix_random_delay", "fail_over_ddl_mix_with_syncpoint"}:
             # Each phase runs a 500-second workload before waiting for replication
             # and comparing tables. MySQL repeats it with redo on a fresh cluster.
             timeout = 3600 if args.sink == "mysql" else 1800

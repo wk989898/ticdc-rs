@@ -69,7 +69,8 @@ def main():
             case.sql("CREATE table consistent_replicate_storage_file_large_value.check1(id int primary key);")
             case.sql_file("data/prepare.sql")
             case.downstream_table("consistent_replicate_storage_file_large_value.usertable")
-            case.downstream_table("consistent_replicate_storage_file_large_value.check1", "120")
+            # The marker follows 100 rows of 15 MB each, including redo writes.
+            case.downstream_table("consistent_replicate_storage_file_large_value.check1", "450")
             case.downstream_table("consistent_replicate_storage_file_large_value.t2", "120")
             case.compare("conf/diff_config.toml")
             # Inject the failpoint to prevent sink execution, but the global resolved can be moved forward.
@@ -88,6 +89,7 @@ def main():
             )
             case.sql("insert into consistent_replicate_storage_file_large_value.t1 values (25),(29);")
             case.sql(
+                "SET SESSION tidb_mem_quota_query = 8589934592; "
                 "insert into consistent_replicate_storage_file_large_value.usertable2 select * from consistent_replicate_storage_file_large_value.usertable"
             )
             # to ensure row changed events have been replicated to ticdc-rs
