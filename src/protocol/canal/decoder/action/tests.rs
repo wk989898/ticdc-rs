@@ -24,3 +24,16 @@
         assert_eq!((successes, rejected), (281, 52));
         println!("CANAL_NATIVE_DDL_CLASSIFIER 333 cases;281 actions;52 rejections;39 action types");
     }
+
+#[test]
+fn classify_tidb_handle_options_without_rewriting_replay_sql() {
+    for sql in [
+        "CREATE TABLE t (id BIGINT AUTO_RANDOM, data INT, PRIMARY KEY(id) CLUSTERED)",
+        "CREATE TABLE t (id BIGINT UNSIGNED AUTO_RANDOM(5, 54) PRIMARY KEY CLUSTERED)",
+        "CREATE TABLE t (`auto_random` BIGINT, PRIMARY KEY(`auto_random`) NONCLUSTERED)",
+    ] {
+        assert_eq!(parse_query(sql).unwrap(), (3, sql.to_owned()));
+    }
+    assert!(parse("CREATE TABLE t (id BIGINT AUTO_RANDOM(bad))").is_err());
+    assert!(parse("CREATE TABLE t (id BIGINT AUTO_RANDOM); DROP TABLE t").is_err());
+}

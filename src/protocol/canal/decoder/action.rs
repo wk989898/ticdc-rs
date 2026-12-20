@@ -649,6 +649,50 @@ fn alter(cursor: &mut Cursor<'_>, all: &[Token]) -> Result<u64> {
     Ok(actions[0])
 }
 
+// sqlparser's MySQL dialect lacks TiDB's handle options. Omit them only
+// from the tokens used for classification, keeping the replay SQL intact.
+fn create_table_tokens(tokens: &[Token]) -> Result<Vec<Token>> {
+    let mut cursor = Cursor::new(tokens);
+    let mut parsed = Vec::with_capacity(tokens.len());
+    let mut depth = 0;
+    let mut definition = 0;
+    while let Some(token) = cursor.peek() {
+        if depth == 1 {
+            let prefix = &parsed[definition..];
+            if word(prefix.get(1), "BIGINT") && cursor.take("AUTO_RANDOM") {
+                if cursor.token(Token::LParen) {
+                    cursor.number()?;
+                    if cursor.token(Token::Comma) {
+                        cursor.number()?;
+                    }
+                    ensure!(cursor.token(Token::RParen), "invalid AUTO_RANDOM arguments");
+                }
+                continue;
+            }
+            if (word(Some(token), "CLUSTERED") || word(Some(token), "NONCLUSTERED"))
+                && (word(prefix.last(), "KEY") || prefix.last() == Some(&Token::RParen))
+                && prefix
+                    .windows(2)
+                    .any(|pair| word(pair.first(), "PRIMARY") && word(pair.get(1), "KEY"))
+            {
+                cursor.at += 1;
+                continue;
+            }
+        }
+        parsed.push(token.clone());
+        cursor.at += 1;
+        match token {
+            Token::LParen => depth += 1,
+            Token::RParen => depth -= 1,
+            _ => {}
+        }
+        if depth == 1 && matches!(token, Token::LParen | Token::Comma) {
+            definition = parsed.len();
+        }
+    }
+    Ok(parsed)
+}
+
 pub(crate) fn parse_query(query: &str) -> Result<(u64, String)> {
     let expanded = expand(query, 0)?;
     let tokens = tokens(&expanded)?;
@@ -696,6 +740,17 @@ pub(crate) fn parse_query(query: &str) -> Result<(u64, String)> {
         cursor.end()?;
         11
     } else {
+        let tokens = if word(tokens.first(), "CREATE")
+            && word(tokens.get(1), "TABLE")
+            && tokens.iter().any(|token| {
+                ["AUTO_RANDOM", "CLUSTERED", "NONCLUSTERED"]
+                    .iter()
+                    .any(|option| word(Some(token), option))
+            }) {
+            create_table_tokens(&tokens)?
+        } else {
+            tokens
+        };
         let mut parsed = statements(&tokens).or_else(|error| {
             // The shared parser preserves CREATE definitions before MySQL
             // partition clauses, which sqlparser does not yet parse.
