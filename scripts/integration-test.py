@@ -570,8 +570,8 @@ def run_case(args, case, image_id):
         elif case in {"debezium01", "debezium02", "debezium03"}:
             # Compare each statement against a live MySQL/Debezium connector.
             timeout = 2400
-        elif case == "ddl_for_split_tables_random_schedule" and args.sink == "mysql":
-            # Both phases include a 200s workload and two 60s waits before cleanup.
+        elif args.sink == "mysql" and case in {"ddl_for_split_tables_random_schedule", "random_drop_message"}:
+            # Two cluster startups, 600s or more of scheduled work and two catch-up checks.
             timeout = 1800
         elif case in {"ddl_for_split_tables_with_failover", "ddl_for_split_tables_with_random_merge_and_split",
                       "ddl_for_split_tables_with_random_move_table", "ddl_with_random_move_table",
