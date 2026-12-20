@@ -548,6 +548,10 @@ def main():
                 sink_uri = f"{sink_uri}&enable-tidb-extension=true"
             if case.call("rm", "-rf", work_dir, check=False) == 0:
                 case.call("mkdir", "-p", work_dir)
+            # Each protocol runs in its own cluster and needs its own diff output.
+            changefeed_config = f"{work_dir}/changefeed.toml"
+            diff_config = f"{work_dir}/diff_config.toml"
+            render_table_route_configs(work_dir, "target_db", "target_extra_db", changefeed_config, diff_config)
             case.call("start_tidb_cluster", "--workdir", work_dir)
             case.call(
                 "run_cdc_server",
@@ -562,11 +566,11 @@ def main():
                 "cdc_cli_changefeed",
                 "create",
                 f"--sink-uri={sink_uri}",
-                f"--config={str(case.directory) + '/conf/changefeed.toml'}",
+                f"--config={changefeed_config}",
             )
             case.sql_file("data/test.sql")
-            case.call("run_storage_consumer", work_dir, sink_uri, f"{case.directory}/conf/changefeed.toml", protocol)
-            verify_table_route_result(work_dir)
+            case.call("run_storage_consumer", work_dir, sink_uri, changefeed_config, protocol)
+            verify_table_route_result(work_dir, "target_db", "target_extra_db", diff_config)
             check_storage_files_use_target_names(storage_dir)
             drop_table_route_source_databases()
             verify_table_route_drop_database()
