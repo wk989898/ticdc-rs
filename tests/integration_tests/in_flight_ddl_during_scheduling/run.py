@@ -148,7 +148,7 @@ def main():
                 capture=True,
                 check=False,
             )
-            if dispatcher_start_ts != expected_start_ts:
+            if int(dispatcher_start_ts) != expected_start_ts:
                 print(
                     f"unexpected dispatcher startTs, got: {dispatcher_start_ts}, want: {expected_start_ts}", flush=True
                 )
@@ -348,7 +348,7 @@ def main():
                 capture=True,
                 check=False,
             )
-            if merge_start_ts != expected_merge_start_ts:
+            if int(merge_start_ts) != expected_merge_start_ts:
                 print(
                     f"unexpected merged dispatcher startTs, got: {merge_start_ts}, want: {expected_merge_start_ts}",
                     flush=True,

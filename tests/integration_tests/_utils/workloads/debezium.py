@@ -140,8 +140,11 @@ def main():
                     list(executor.map(execute, (mysql, tidb), (statement, statement)))
                     return list(executor.map(Reader.fetch, readers))
 
-                for statement in (f"DROP DATABASE IF EXISTS {schema}", f"CREATE DATABASE {schema}", f"USE {schema}"):
+                for statement in (f"DROP DATABASE IF EXISTS {schema}", f"CREATE DATABASE {schema}"):
                     query(statement)
+                # USE changes session state and emits no CDC record.
+                for connection in (mysql, tidb):
+                    execute(connection, f"USE {schema}")
                 for statement in sqlparse.split(path.read_text()):
                     if not sql_tokens(statement):
                         continue

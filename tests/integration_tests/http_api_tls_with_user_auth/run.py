@@ -72,6 +72,9 @@ def main():
         )
         time.sleep(3)
         case.call("python3", f"{case.directory}/util/test_case.py", "create_changefeed", tls_dir, sink_uri)
+        # The CLI used by check_changefeed_state also requires user authentication.
+        case.env["TICDC_RS_USER"] = "ticdc"
+        case.env["TICDC_RS_PASSWORD"] = "ticdc_secret"
         # wait for all changefeed created
         case.retry(
             int(max_retries),
