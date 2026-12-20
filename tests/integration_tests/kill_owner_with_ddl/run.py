@@ -8,20 +8,6 @@ def main():
         pd_addr = ""
         max_retries = "10"
 
-        def check_capture_count(*args):
-            pd = args[0]
-            expected = args[1]
-            count = case.pipeline(
-                [
-                    (("cdc", "cli", "capture", "list", f"--pd={pd}"), {"stderr": -2}),
-                    (("jq", ".|length"), {}),
-                ],
-                capture=True,
-            )
-            if not (int(count) == int(expected)):
-                print(f"count: {count} expected: {expected}", flush=True)
-                return 1
-
         def kill_cdc_and_restart(*args):
             nonlocal max_retries, pd_addr
             pd_addr = args[0]
@@ -30,7 +16,7 @@ def main():
             max_retries = "10"
             cdc_pid = case.call("get_cdc_pid", case.env["CDC_HOST"], case.env["CDC_PORT"], capture=True)
             case.call("kill_cdc_pid", cdc_pid)
-            case.wait_for(int(max_retries), lambda: check_capture_count(pd_addr, "0") in (None, 0))
+            case.wait_for(int(max_retries), lambda: not case.capture_keys(pd_addr))
             case.call(
                 "run_cdc_server",
                 "--workdir",
@@ -42,7 +28,7 @@ def main():
                 "--pd",
                 pd_addr,
             )
-            case.wait_for(int(max_retries), lambda: check_capture_count(pd_addr, "1") in (None, 0))
+            case.wait_for(int(max_retries), lambda: len(case.capture_keys(pd_addr)) == 1)
 
         def run():
             nonlocal pd_addr

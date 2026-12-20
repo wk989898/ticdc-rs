@@ -29,12 +29,6 @@ def main():
                 print(f"table count {count} does equal to expected count {expected}", flush=True)
                 raise SystemExit(1)
 
-        def capture_keys(pd_addr):
-            # The capture list API is unavailable after the last server exits.
-            # Check the lease-backed registration directly, including its removal.
-            return case.call("etcdctl", f"--endpoints={pd_addr}", "get", "--prefix", "--keys-only",
-                             "/tidb/cdc/default/__cdc_meta__/capture/", capture=True).split()
-
         def run():
             case.reset_workdir()
             case.call("start_tidb_cluster", "--workdir", case.work)
@@ -93,11 +87,11 @@ def main():
             )
             case.downstream_table("changefeed_reconstruct.usertable")
             case.compare("conf/diff_config.toml")
-            registrations = capture_keys(pd_addr)
+            registrations = case.capture_keys(pd_addr)
             if len(registrations) != 1:
                 raise AssertionError(f"expected one capture before shutdown, got {registrations}")
             case.call("kill_cdc_pid", owner_pid)
-            case.wait_for(int(max_retries), lambda: not capture_keys(pd_addr))
+            case.wait_for(int(max_retries), lambda: not case.capture_keys(pd_addr))
             case.server("--addr", "127.0.0.1:8300", "--logsuffix", "server2")
 
             def captures():

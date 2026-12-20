@@ -17,6 +17,10 @@ echo "move table with retry"
 count=0
 
 for ((count = 0; count < retryCount; count++)); do
+	# A merged table can be visible before its dispatcher accepts delivery.
+	if ((count > 0)); then
+		sleep 1
+	fi
 	ans=$(run_cdc_cli capture list)
 	node2ID=$(echo $ans | sed 's/ PASS.*//' | jq -r ".[] | select(.address == \"$ipAddr\") | .id")
 	if [ -z "$node2ID" ]; then

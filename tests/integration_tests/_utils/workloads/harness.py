@@ -203,6 +203,14 @@ class Case:
         elif self.sink == "pulsar":
             self.call("run_pulsar_consumer", "--upstream-uri", uri, *(("--config", config) if config else ()))
 
+    def capture_keys(self, pd_addr):
+        # The capture list API is unavailable after the last server exits.
+        # Check the lease-backed registrations directly, including their removal.
+        return self.call(
+            "etcdctl", f"--endpoints={pd_addr}", "get", "--prefix", "--keys-only",
+            "/tidb/cdc/default/__cdc_meta__/capture/", capture=True,
+        ).split()
+
     def timestamp(self):
         return self.call("run_cdc_cli_tso_query", self.env["UP_PD_HOST_1"], self.env["UP_PD_PORT_1"], capture=True)
 
