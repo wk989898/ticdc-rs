@@ -2490,7 +2490,9 @@ pub(crate) fn delivery(
         let ignored = if matches!(job["type"].as_u64(), Some(1 | 2 | 26)) {
             ignored_object
         } else {
-            engine.ddl(&old.db, &old.name, job)?
+            // Do not classify an unrelated DDL against DML-only rules.
+            // The native event classifier rejects some foreign-key actions.
+            engine.can_ignore_ddl(&old) && engine.ddl(&old.db, &old.name, job)?
         };
         change.execute &= !ignored && !skipped_bdr;
         member.deferred_validation = ignored;

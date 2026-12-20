@@ -714,6 +714,26 @@
     }
 
     #[test]
+    fn delete_filter_does_not_reject_foreign_key_ddl() {
+        let (mut catalog, job) = cycle();
+        let engine = crate::event_filter::Spec {
+            event_filters: vec![crate::event_filter::Rule {
+                matcher: vec!["catcycleprobe.a".into()],
+                ignore_event: vec!["delete".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+        .compile()
+        .unwrap();
+        let filter = catalog.filter.compile().unwrap();
+        let mut changes = plan(&mut catalog, &filter, &job, 100).unwrap();
+        let ddl = json!({"type":10,"query":"ALTER TABLE a DROP FOREIGN KEY fk"});
+        delivery(&mut catalog, &mut changes, &ddl, &engine, false).unwrap();
+        assert!(!changes.is_empty() && changes.iter().all(|c| c.execute));
+    }
+
+    #[test]
     fn ignored_rename_uses_old_name_and_persists_source_schema_and_divergence() {
         let (mut catalog, job) = cycle();
         let engine = crate::event_filter::Spec {
