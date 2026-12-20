@@ -203,6 +203,21 @@ class Case:
         elif self.sink == "pulsar":
             self.call("run_pulsar_consumer", "--upstream-uri", uri, *(("--config", config) if config else ()))
 
+    def kill_process_by_ports(self, process_pattern, *ports):
+        port_pattern = "|".join(port for port in ports if port)
+        if not port_pattern:
+            return
+        self.pipeline(
+            [
+                (("ps", "aux"), {}),
+                (("grep", process_pattern), {}),
+                (("grep", "-E", port_pattern), {}),
+                (("awk", "{print $2}"), {}),
+                (("xargs", "-I{}", "kill", "-9", "{}"), {}),
+            ],
+            check=False,
+        )
+
     def capture_keys(self, pd_addr):
         # The capture list API is unavailable after the last server exits.
         # Check the lease-backed registrations directly, including their removal.

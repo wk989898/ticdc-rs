@@ -60,6 +60,7 @@ def check_snapshots(case):
     snapshots = case.work / "syncpoint-diff.toml"
     compared = 0
     for primary, secondary in syncpoints:
+        primary, secondary = int(primary), int(secondary)
         if primary < first_ddl:
             print(f"skip invalid syncpoint primary_ts: {primary}, first_ddl_ts: {first_ddl}", flush=True)
             continue

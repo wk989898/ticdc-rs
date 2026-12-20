@@ -35,42 +35,18 @@ def main():
         synced_status = ""
         target_message = ""
 
-        def kill_process_by_ports(*args):
-            process_pattern = args[0]
-            case.call("shift")
-            port_pattern = ""
-            for port in (args,):
-                if not port:
-                    continue
-                if not port_pattern:
-                    port_pattern = port
-                else:
-                    port_pattern = f"{port_pattern}|{port}"
-            if not port_pattern:
-                return
-            case.pipeline(
-                [
-                    (("ps", "aux"), {}),
-                    (("grep", process_pattern), {}),
-                    (("grep", "-E", port_pattern), {}),
-                    (("awk", "{print $2}"), {}),
-                    (("xargs", "-I{}", "kill", "-9", "{}"), {}),
-                ],
-                check=False,
-            )
-
         def kill_pd():
-            kill_process_by_ports(
+            case.kill_process_by_ports(
                 "[p]d-server", case.env["UP_PD_PORT_1"], case.env["UP_PD_PORT_2"], case.env["UP_PD_PORT_3"]
             )
 
         def kill_tikv():
-            kill_process_by_ports(
+            case.kill_process_by_ports(
                 "[t]ikv-server", case.env["UP_TIKV_PORT_1"], case.env["UP_TIKV_PORT_2"], case.env["UP_TIKV_PORT_3"]
             )
 
         def kill_tidb():
-            kill_process_by_ports("[t]idb-server", case.env["UP_TIDB_PORT"])
+            case.kill_process_by_ports("[t]idb-server", case.env["UP_TIDB_PORT"])
 
         def run_normal_case_and_unavailable_pd(*args):
             nonlocal sink_uri, config_path, info, start_ts, status, synced_status
