@@ -252,8 +252,17 @@ impl Decoder {
             (0, None, None)
         } else {
             let (action, query) = crate::canal::decoder::action::parse_query(&query)?;
-            let (blocked, renamed) =
-                tables.ddl(&metadata.schema, &metadata.table, action, &query)?;
+            // Simple carries the physical table schema for comment changes.
+            // The shared Open decoder rejects this action on its own wire.
+            let (blocked, renamed) = if action == 17 {
+                let blocked = Blocked {
+                    influence: crate::open::decoder::Influence::Normal,
+                    table_ids: tables.blocked(&metadata.schema, &metadata.table),
+                };
+                (blocked, None)
+            } else {
+                tables.ddl(&metadata.schema, &metadata.table, action, &query)?
+            };
             (action, Some(blocked), renamed)
         };
         drop(tables);

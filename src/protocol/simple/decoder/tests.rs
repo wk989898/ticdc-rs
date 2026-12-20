@@ -674,3 +674,13 @@ fn original_new_table_schema_preserves_all_three_native_expectations() {
     }
     assert_eq!(count, 3);
 }
+
+#[test]
+fn modify_table_comment_blocks_the_simple_physical_table() {
+    let mut decoder = Decoder::new(Config::default(), 1024).unwrap();
+    decoder.add_key_value(&[], br#"{"type":"ALTER","sql":"ALTER TABLE t COMMENT='test'","tableSchema":{"schema":"test","table":"t","tableID":42,"version":100,"columns":[{"name":"id","dataType":{"mysqlType":"bigint","length":20}}]}}"#).unwrap();
+    assert_eq!(decoder.has_next().unwrap(), Some(MessageType::Ddl));
+    let event = decoder.next_ddl_event().unwrap();
+    assert_eq!(event.action, 17);
+    assert_eq!(event.blocked.unwrap().table_ids, [42]);
+}
