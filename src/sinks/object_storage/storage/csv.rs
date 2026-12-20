@@ -38,6 +38,14 @@ impl Default for Config {
 }
 impl Config {
     pub fn header(&self, table: &Table, terminator: &str) -> Result<Vec<u8>> {
+        self.header_selected(table, terminator, None)
+    }
+    pub(super) fn header_selected(
+        &self,
+        table: &Table,
+        terminator: &str,
+        selector: Option<&crate::filter::ColumnFilter>,
+    ) -> Result<Vec<u8>> {
         if !self.output_field_header {
             return Ok(Vec::new());
         }
@@ -60,7 +68,9 @@ impl Config {
             self.output_old_value,
             &self.delimiter,
             terminator,
-            names,
+            names
+                .into_iter()
+                .filter(|name| selector.is_none_or(|s| s.matches(name))),
         ))
     }
     pub fn validate(&self) -> Result<()> {
@@ -158,6 +168,18 @@ impl Config {
         before: Option<&[Value]>,
         terminator: &str,
     ) -> Result<Vec<u8>> {
+        self.row_selected(table, ts, after, before, terminator, None)
+    }
+
+    pub(super) fn row_selected(
+        &self,
+        table: &Table,
+        ts: u64,
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
+        terminator: &str,
+        selector: Option<&crate::filter::ColumnFilter>,
+    ) -> Result<Vec<u8>> {
         let update = after.is_some() && before.is_some();
         let mut out = String::new();
         let records = match (after, before) {
@@ -183,12 +205,9 @@ impl Config {
             if self.output_old_value {
                 fields.push(self.number(update.to_string()));
             }
-            for (i, col) in table
-                .columns
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| !c.virtual_generated())
-            {
+            for (i, col) in table.columns.iter().enumerate().filter(|(_, c)| {
+                !c.virtual_generated() && selector.is_none_or(|s| s.matches(&c.name))
+            }) {
                 fields.push(self.field(col, &values[i], col.metadata())?);
             }
             out.push_str(&fields.join(&self.delimiter));

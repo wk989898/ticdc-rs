@@ -548,7 +548,7 @@ pub(crate) async fn file_sink(
     let pool = sqlx::mysql::MySqlPoolOptions::new()
         .connect_lazy("mysql://root@127.0.0.1:1/unused")
         .unwrap();
-    let sink = Storage::new(spec, "CSV-original", pool, store, String::new());
+    let sink = Storage::new(spec, "CSV-original", pool, store, String::new()).unwrap();
     sink.session
         .lock()
         .await

@@ -77,6 +77,16 @@ impl Encoder {
     }
 
     pub fn append_row(&mut self, table: &Table, ts: u64, row: Row<'_>) -> Result<()> {
+        self.append_selected_row(table, ts, row, None)
+    }
+
+    pub(crate) fn append_selected_row(
+        &mut self,
+        table: &Table,
+        ts: u64,
+        row: Row<'_>,
+        selector: Option<&crate::filter::ColumnFilter>,
+    ) -> Result<()> {
         let message = super::row_selected_with_key(
             table,
             ts,
@@ -84,7 +94,7 @@ impl Encoder {
             row.before,
             &self.config,
             self.max_message_bytes,
-            None,
+            selector,
             row.row_key,
         )?;
         // The native limit applies to each JSON row plus record overhead;

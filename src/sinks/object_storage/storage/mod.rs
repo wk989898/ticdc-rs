@@ -61,6 +61,8 @@ pub struct Spec {
     pub delivery_timeout_ms: u64,
     pub canal: canal::Config,
     pub csv: csv::Config,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_selectors: Option<crate::column_selector::Spec>,
     #[serde(
         default = "flush_interval",
         skip_serializing_if = "default_flush_interval"
@@ -94,6 +96,7 @@ impl Spec {
                 ..Default::default()
             },
             csv: csv::Config::default(),
+            column_selectors: None,
             flush_interval_ms: flush_interval(),
             cleanup: None,
         };
@@ -224,6 +227,7 @@ impl Spec {
             }
         }
         let mut spec = Self::parse(url.as_str())?;
+        spec.column_selectors = crate::column_selector::Spec::from_replica(replica)?;
         spec.canal.bind_output_row_key(uri)?;
         if protocol == "csv" {
             spec.csv.output_field_header = sink["csv"]["output_field_header"]
@@ -301,6 +305,9 @@ impl Spec {
             "invalid storage flush-interval"
         );
         self.csv.validate()?;
+        if let Some(spec) = &self.column_selectors {
+            spec.compile(None)?;
+        }
         if let Some(policy) = &self.cleanup {
             policy.validate()?;
         }
@@ -440,6 +447,7 @@ impl Session {
     }
 }
 pub struct Storage {
+    selectors: Option<crate::column_selector::Selectors>,
     spec: Spec,
     feed: String,
     prefix: String,
@@ -554,8 +562,20 @@ impl Storage {
         Self::connect_scoped(spec, feed, registry, enable_cleanup, None).await
     }
 
-    fn new(spec: Spec, feed: &str, registry: MySqlPool, store: Backend, prefix: String) -> Self {
-        Self {
+    fn new(
+        spec: Spec,
+        feed: &str,
+        registry: MySqlPool,
+        store: Backend,
+        prefix: String,
+    ) -> Result<Self> {
+        let selectors = spec
+            .column_selectors
+            .as_ref()
+            .map(|s| s.compile(None))
+            .transpose()?;
+        Ok(Self {
+            selectors,
             spec,
             feed: feed.into(),
             prefix,
@@ -565,7 +585,11 @@ impl Storage {
             published: Arc::new(AtomicU64::new(0)),
             group: None,
             _cleanup: None,
-        }
+        })
+    }
+
+    fn selector(&self, table: &Table) -> Option<&crate::filter::ColumnFilter> {
+        self.selectors.as_ref()?.get(table)
     }
 
     pub(crate) async fn connect_scoped(
@@ -600,7 +624,7 @@ impl Storage {
         .bind(feed)
         .fetch_one(&registry)
         .await?;
-        let mut sink = Self::new(spec, feed, registry, store, prefix);
+        let mut sink = Self::new(spec, feed, registry, store, prefix)?;
         let published = sink.public_watermark().await?;
         sink.admit(dataset, scope.as_ref(), published.clone())
             .await
@@ -1153,7 +1177,9 @@ impl Storage {
         }
         self.register(table).await?;
         let header = if self.spec.protocol == Protocol::Csv {
-            self.spec.csv.header(table, &self.spec.terminator)?
+            self.spec
+                .csv
+                .header_selected(table, &self.spec.terminator, self.selector(table))?
         } else {
             Vec::new()
         };
@@ -1229,10 +1255,14 @@ impl Storage {
         row_key: Option<&[u8]>,
     ) -> Result<Vec<u8>> {
         match self.spec.protocol {
-            Protocol::Csv => self
-                .spec
-                .csv
-                .row(table, ts, after, before, &self.spec.terminator),
+            Protocol::Csv => self.spec.csv.row_selected(
+                table,
+                ts,
+                after,
+                before,
+                &self.spec.terminator,
+                self.selector(table),
+            ),
             Protocol::CanalJson => {
                 let mut bytes = canal::row_selected_with_key(
                     table,
@@ -1241,7 +1271,7 @@ impl Storage {
                     before,
                     &self.spec.canal,
                     self.spec.max_message_bytes,
-                    None,
+                    self.selector(table),
                     row_key,
                 )?
                 .value;
@@ -1301,12 +1331,12 @@ impl Storage {
                     }
                     transaction = Some(identity);
                 }
-                let rows = [canal::txn::Row {
+                let event = canal::txn::Row {
                     after: after.as_deref(),
                     before: before.as_deref(),
                     row_key: Some(&row.key),
-                }];
-                encoder.append(&mut canal::txn::Event::new(table, row.commit_ts, &rows))?;
+                };
+                encoder.append_selected_row(table, row.commit_ts, event, self.selector(table))?;
             } else {
                 messages.push((
                     row.commit_ts,
@@ -1374,7 +1404,7 @@ impl Storage {
                 self.spec.max_message_bytes,
             );
             for row in rows {
-                encoder.append_row(
+                encoder.append_selected_row(
                     table,
                     ts,
                     canal::txn::Row {
@@ -1382,6 +1412,7 @@ impl Storage {
                         before: None,
                         row_key: row.row_key,
                     },
+                    self.selector(table),
                 )?;
             }
             return self

@@ -352,6 +352,10 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
             crate::mq::Spec::native(uri, replica)?;
             continue;
         }
+        if key == "column_selectors" && crate::storage::is_storage(uri) {
+            crate::storage::Spec::native(uri, replica)?;
+            continue;
+        }
         if key == "column_selectors"
             && (crate::kafka::is_kafka(uri) || crate::pulsar::is_pulsar(uri))
         {

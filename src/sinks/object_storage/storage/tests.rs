@@ -5,6 +5,7 @@
     mod header_tests;
     fn memory() -> Storage {
         Storage {
+            selectors: None,
             spec: Spec::parse("s3://test/data?protocol=canal-json").unwrap(),
             feed: "test".into(),
             prefix: "data".into(),
@@ -16,6 +17,47 @@
             published: Arc::new(AtomicU64::new(0)),
             group: None,
             _cleanup: None,
+        }
+    }
+    #[tokio::test]
+    async fn storage_selectors_project_canal_data_and_csv_headers_and_values() {
+        use base64::Engine;
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/canal-encoder-options-native.json"
+        ))
+        .unwrap();
+        let original = &fixture["original_wire_input"];
+        let table = Table::from_value(&original["table_info"], "test", "t").unwrap();
+        let decode = |v: &Value| {
+            base64::engine::general_purpose::STANDARD
+                .decode(v.as_str().unwrap())
+                .unwrap()
+        };
+        let values = table
+            .wire_values(&decode(&original["row_key"]), &decode(&original["after"]["row_v2"]))
+            .unwrap();
+        let mut sink = memory();
+        let config = serde_json::json!({"sink":{"column_selectors":[
+            {"matcher":["*.*"],"columns":["id"]},
+            {"matcher":["*.*"],"columns":["*"]}
+        ]}});
+        sink.spec = Spec::native("file:///tmp/test?protocol=canal-json", &config).unwrap();
+        sink.selectors = Some(sink.spec.column_selectors.as_ref().unwrap().compile(None).unwrap());
+        let encoded = sink.encode(&table, 123, Some(&values), None).unwrap();
+        let event: Value = serde_json::from_slice(&encoded).unwrap();
+        assert_eq!(event["data"][0].as_object().unwrap().len(), 1);
+        assert!(event["data"][0].get("id").is_some());
+
+        sink.spec.protocol = Protocol::Csv;
+        sink.spec.csv.output_field_header = true;
+        sink.spec.csv.output_old_value = true;
+        let header = sink.spec.csv.header_selected(&table, "\n", sink.selector(&table)).unwrap();
+        assert!(header.ends_with(b"ticdc-meta$is-update,id\n"));
+        let bytes = sink.encode(&table, 123, Some(&values), Some(&values)).unwrap();
+        let csv = String::from_utf8(bytes).unwrap();
+        assert_eq!(csv.lines().count(), 2);
+        for row in csv.lines() {
+            assert_eq!(row.split(',').count(), 5, "{row}");
         }
     }
     #[tokio::test]
