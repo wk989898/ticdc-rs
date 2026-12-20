@@ -14,8 +14,7 @@ def main():
                 "create",
                 f"--start-ts={start_ts}",
                 f"--sink-uri={sink_uri}",
-                f"--config={case.directory}/conf/",
-                "changefeed_id.toml",
+                f"--config={case.directory}/conf/{changefeed_id}.toml",
                 "-c",
                 changefeed_id,
             )
@@ -23,8 +22,7 @@ def main():
                 "run_storage_consumer",
                 case.work,
                 sink_uri,
-                f"{case.directory}/conf/",
-                "changefeed_id.toml",
+                f"{case.directory}/conf/{changefeed_id}.toml",
                 changefeed_id,
             )
             time.sleep(8)

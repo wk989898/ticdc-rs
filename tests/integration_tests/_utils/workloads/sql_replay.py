@@ -98,6 +98,8 @@ class Apply:
         rows(self.db, "SET SESSION foreign_key_checks=0")
         if rows(self.db, "SHOW SESSION VARIABLES LIKE 'allow_auto_random_explicit_insert'"):
             rows(self.db, "SET SESSION allow_auto_random_explicit_insert=1")
+        if rows(self.db, "SHOW SESSION VARIABLES LIKE 'tidb_placement_mode'"):
+            rows(self.db, "SET SESSION tidb_placement_mode='ignore'")
         # Match ticdc-rs's downstream conversion rules, including projected rows and zero dates.
         disabled = {"NO_ZERO_IN_DATE", "NO_ZERO_DATE", "ERROR_FOR_DIVISION_BY_ZERO",
                     "NO_AUTO_CREATE_USER", "STRICT_TRANS_TABLES", "STRICT_ALL_TABLES"}
@@ -106,7 +108,7 @@ class Apply:
         compatible = (set(filter(None, mode.split(","))) - disabled) | enabled
         rows(self.db, "SET SESSION sql_mode=%s", (",".join(sorted(compatible)),))
 
-    def write(self, event):
+    def write(self, event, *, raw_csv=False):
         schema, table = event.get("schema", ""), event.get("table", "")
         if event["type"] == "ddl":
             self.ddl(schema, event["query"])
@@ -153,6 +155,11 @@ class Apply:
                         return
             fields = ",".join(quoted(column["name"]) for column in columns)
             placeholders = ",".join(["%s"] * len(columns))
+            if raw_csv and any(column["handle_key"] for column in columns):
+                # The CSV decoder emits new values as inserts. REPLACE lets two
+                # rows exchange unique keys even when no old values were emitted.
+                cursor.execute(f"REPLACE INTO {name} ({fields}) VALUES ({placeholders})", values(columns))
+                return
             assignments = []
             bit_columns = []
             for column in columns:
@@ -169,15 +176,22 @@ class Apply:
             cursor.execute(query, (*values(columns), *values(bit_columns)))
 
     def ddl(self, schema, query):
+        from pymysql.err import ProgrammingError
+
         if not query:
             return
         lead = re.sub(r"^\s*(?:/\*.*?\*/\s*)*", "", query, flags=re.DOTALL)
-        database = re.match(r"(?:CREATE|DROP|ALTER)\s+(?:DATABASE|SCHEMA)\b", lead, flags=re.I)
+        database = re.match(r"(CREATE|DROP|ALTER)\s+(?:DATABASE|SCHEMA)\b", lead, flags=re.I)
         with self.db.cursor() as cursor:
             if schema and not database:
                 cursor.execute(f"CREATE DATABASE IF NOT EXISTS {quoted(schema)}")
                 self.db.select_db(schema)
-            cursor.execute(query)
+            try:
+                cursor.execute(query)
+            except ProgrammingError as error:
+                # Feeds with disjoint table filters can replay the same CREATE DATABASE.
+                if not (database and database[1].upper() == "CREATE" and error.args[0] == 1007):
+                    raise
         self.columns.clear()
 
 

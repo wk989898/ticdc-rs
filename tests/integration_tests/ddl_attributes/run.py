@@ -72,7 +72,7 @@ def main():
                 )
                 == 0
             )
-            and (case.call("check_contains", "CREATE TABLE \\`placement_t1\\`", check=False) == 0),
+            and (case.call("check_contains", "CREATE TABLE `placement_t1`", check=False) == 0),
         )
         case.wait_for(
             30,
@@ -86,13 +86,13 @@ def main():
                 )
                 == 0
             )
-            and (case.call("check_contains", "CREATE TABLE \\`placement_t2\\`", check=False) == 0),
+            and (case.call("check_contains", "CREATE TABLE `placement_t2`", check=False) == 0),
         )
         create_ttl_sql_contains1 = (
-            "/*T![ttl] TTL=\\`t\\` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE=OFF */ /*T![ttl] TTL_JOB_INTERVAL=1h */"
+            "/*T![ttl] TTL=`t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE='OFF' */ /*T![ttl] TTL_JOB_INTERVAL='1h' */"
         )
         create_ttl_sql_contains2 = (
-            "/*T![ttl] TTL=\\`t\\` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE=OFF */ /*T![ttl] TTL_JOB_INTERVAL=7h */"
+            "/*T![ttl] TTL=`t` + INTERVAL 1 DAY */ /*T![ttl] TTL_ENABLE='OFF' */ /*T![ttl] TTL_JOB_INTERVAL='7h' */"
         )
         case.wait_for(
             30,

@@ -3,6 +3,7 @@
 import argparse
 import base64
 from contextlib import closing
+import csv
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ import tomllib
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from urllib.request import urlopen
 
+from checksum import selects
 from sql import connect, rows
 from sql_replay import Apply
 
@@ -70,7 +72,7 @@ def read(storage, key):
     return data
 
 
-def entries(storage, keys, checkpoint, completed, progress):
+def entries(storage, keys, checkpoint, completed, progress, settings):
     scheduled = []
     for key in sorted(keys - completed):
         path = PurePosixPath(key)
@@ -97,15 +99,48 @@ def entries(storage, keys, checkpoint, completed, progress):
                 if data not in keys:
                     break
                 scheduled.append((version, 1, data, (key, index)))
-    return sorted(scheduled)
+
+    def replay_order(entry):
+        version, phase, key, _ = entry
+        timestamp = 0
+        is_csv = key.endswith(".csv")
+        if phase and (not is_csv or settings.get("include_commit_ts")):
+            # On a dispatcher move, each new writer starts its own file index.
+            # UUIDs identify writers but do not order their batches.
+            with storage.open(key) as stream:
+                lines = stream.iter_lines() if hasattr(stream, "iter_lines") else stream
+                if is_csv:
+                    delimiter = settings.get("delimiter", ",")
+                    quote = settings.get("quote", '"') or None
+                    if len(delimiter) == 1 and (not quote or len(quote) == 1):
+                        records = csv.reader((line.decode(errors="replace") for line in lines),
+                                             delimiter=delimiter, quotechar=quote)
+                        if settings.get("output_field_header"):
+                            next(records, None)
+                        timestamp = int(next(records)[3])
+                else:
+                    for line in lines:
+                        if line.strip():
+                            row = json.loads(line)
+                            timestamp = (row.get("_tidb") or {}).get("commitTs") or row.get("es", 0)
+                            break
+        return version, phase, timestamp, key
+
+    return sorted(scheduled, key=replay_order)
 
 
-def csv_command(directory, storage_file, settings):
+def csv_command(directory, storage_file, settings, selectors):
     schema, table, *_ = PurePosixPath(storage_file).parts
     host = os.environ.get("DOWN_TIDB_HOST", "127.0.0.1")
     port = os.environ.get("DOWN_TIDB_STATUS", "20080")
     with urlopen(f"http://{host}:{port}/schema/{quote(schema, safe='')}/{quote(table, safe='')}", timeout=10) as response:
         info = json.load(response)
+    # The downstream DDL describes the complete table. CSV contains only
+    # the selected columns, in their original order.
+    for rule in selectors:
+        if selects(f"{schema}.{table}", rule["matcher"]):
+            info["cols"] = [col for col in info["cols"] if selects(col["name"]["O"], rule["columns"])]
+            break
     metadata, options = directory / "table.json", directory / "csv.json"
     metadata.write_text(json.dumps(info))
     options.write_text(json.dumps(settings))
@@ -167,6 +202,7 @@ def replay(storage, db, options, sink, workspace, stop, interval):
     completed, ddl = set(), set()
     progress, key_cache = {}, {}
     settings = {}
+    raw = sink.get("cloud-storage-config", {}).get("output-raw-change-event", False)
     csv = sink.get("csv", {})
     settings["terminator"] = options.get("terminator", sink.get("terminator")) or "\r\n"
     for field in ("include_commit_ts", "output_old_value", "output_field_header"):
@@ -185,7 +221,7 @@ def replay(storage, db, options, sink, workspace, stop, interval):
             stop.wait(interval)
             continue
         checkpoint = int(json.loads(read(storage, "metadata"))["checkpoint-ts"])
-        for version, phase, path, index in entries(storage, keys, checkpoint, completed, progress):
+        for version, phase, path, index in entries(storage, keys, checkpoint, completed, progress, settings):
             if phase == 0:
                 value = json.loads(read(storage, path))
                 key = (version, value["Query"])
@@ -196,13 +232,13 @@ def replay(storage, db, options, sink, workspace, stop, interval):
                 completed.add(path)
             else:
                 csv = path.endswith(".csv")
-                command = csv_command(workspace, path, settings) if csv else canal
+                command = csv_command(workspace, path, settings, sink.get("column-selectors", [])) if csv else canal
                 with storage.open(path) as stream:
                     for event in decode(stream, command, csv):
                         if csv:
                             add_csv_keys(db, event, key_cache)
                         if event["type"] == "row":
-                            apply.write(event)
+                            apply.write(event, raw_csv=csv and raw and not settings.get("output_old_value"))
                 progress[index[0]] = index[1]
                 logging.info("applied indexed object %s", path)
         stop.wait(interval)
