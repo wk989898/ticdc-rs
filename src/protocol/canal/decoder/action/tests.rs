@@ -50,3 +50,20 @@ fn classify_tidb_placement_and_ttl_options_in_create_table() {
     assert!(parse("CREATE TABLE t (id BIGINT) PLACEMENT POLICY=").is_err());
     assert!(parse("CREATE TABLE t (id INT) TTL=").is_err());
 }
+
+#[test]
+fn classify_partial_indexes_without_losing_predicates() {
+    for (action, sql) in [
+        (
+            3,
+            "CREATE TABLE t (a INT, KEY ix(a) WHERE a IN (1, 2), b INT)",
+        ),
+        (7, "CREATE INDEX ix ON t (a) WHERE b > 100"),
+        (7, "ALTER TABLE t ADD INDEX ix(a) WHERE b > 100"),
+        (61, "ALTER TABLE t ADD KEY ix(a) WHERE b > 100, ADD c INT"),
+    ] {
+        assert_eq!(parse_query(sql).unwrap(), (action, sql.to_owned()));
+    }
+    assert!(parse("CREATE TABLE t (a INT, KEY ix(a) WHERE)").is_err());
+    assert!(parse("ALTER TABLE t ADD INDEX ix(a) WHERE b >").is_err());
+}

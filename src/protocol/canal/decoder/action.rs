@@ -331,6 +331,31 @@ fn expression(tokens: &[Token]) -> Result<()> {
     Ok(())
 }
 
+// TiDB allows a predicate after the indexed columns. Validate it separately
+// because the MySQL parser stops at the closing parenthesis of the index.
+fn index_predicate(prefix: &[Token], cursor: &mut Cursor<'_>) -> Result<bool> {
+    let mut index = Cursor::new(prefix);
+    index.take("UNIQUE");
+    if !(index.take("KEY") || index.take("INDEX"))
+        || prefix.last() != Some(&Token::RParen)
+        || !cursor.take("WHERE")
+    {
+        return Ok(false);
+    }
+    let start = cursor.at;
+    while let Some(token) = cursor.peek() {
+        match token {
+            Token::Comma | Token::RParen => break,
+            Token::LParen => {
+                cursor.group()?;
+            }
+            _ => cursor.at += 1,
+        }
+    }
+    expression(&cursor.tokens[start..cursor.at])?;
+    Ok(true)
+}
+
 fn options(cursor: &mut Cursor<'_>) -> Result<Vec<u64>> {
     let mut actions = Vec::new();
     while option_start(cursor.peek()) {
@@ -611,6 +636,12 @@ fn special_operation(cursor: &mut Cursor<'_>) -> Result<u64> {
         if depth == 0 && token == &Token::Comma {
             break;
         }
+        if depth == 0 && word(Some(token), "WHERE") && word(cursor.tokens.get(start), "ADD") {
+            let operation = &cursor.tokens[start..cursor.at];
+            if index_predicate(&operation[1..], cursor)? {
+                return standard_operation(operation);
+            }
+        }
         match token {
             Token::LParen => depth += 1,
             Token::RParen => depth -= 1,
@@ -674,6 +705,9 @@ fn create_table_tokens(tokens: &[Token]) -> Result<Vec<Token>> {
         }
         if depth == 1 {
             let prefix = &parsed[definition..];
+            if word(Some(token), "WHERE") && index_predicate(prefix, &mut cursor)? {
+                continue;
+            }
             if word(prefix.get(1), "BIGINT") && cursor.take("AUTO_RANDOM") {
                 if cursor.token(Token::LParen) {
                     cursor.number()?;
@@ -766,6 +800,7 @@ pub(crate) fn parse_query(query: &str) -> Result<(u64, String)> {
                     "TTL",
                     "TTL_ENABLE",
                     "TTL_JOB_INTERVAL",
+                    "WHERE",
                 ]
                 .iter()
                 .any(|option| word(Some(token), option))

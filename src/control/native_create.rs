@@ -235,7 +235,8 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
         }
         // A shared configuration can contain options for several sinks.
         // SQL delivery never constructs either message broker client.
-        if crate::sql_sink::is_sql(uri) && matches!(key.as_str(), "kafka_config" | "pulsar_config") {
+        if crate::sql_sink::is_sql(uri) && matches!(key.as_str(), "kafka_config" | "pulsar_config")
+        {
             continue;
         }
         if crate::storage::is_storage(uri) {
