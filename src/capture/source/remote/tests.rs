@@ -3,6 +3,31 @@
     use super::*;
     use tokio_stream::wrappers::ReceiverStream;
 
+    #[tokio::test]
+    async fn shutdown_waits_for_cancelled_stream_to_release_its_producer() {
+        use futures_util::FutureExt;
+
+        let producers = TaskTracker::new();
+        let (_sender, receiver) = mpsc::channel(1);
+        let (started, ready) = oneshot::channel();
+        let (held, released) = oneshot::channel::<()>();
+        let stream = Stream::spawn(&producers, receiver, async move {
+            let _held = held;
+            started.send(()).unwrap();
+            std::future::pending::<()>().await;
+        });
+        ready.await.unwrap();
+        drop(stream);
+        producers.close();
+
+        // On this single-threaded runtime the abort cannot finish until we yield.
+        assert!(producers.wait().now_or_never().is_none());
+        tokio::time::timeout(Duration::from_secs(1), producers.wait())
+            .await
+            .unwrap();
+        assert!(released.now_or_never().unwrap().is_err());
+    }
+
     #[test]
     fn mq_manual_move_keeps_unrelated_default_source_homes() {
         let select = |hints: &[Option<usize>], stable: bool| {

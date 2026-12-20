@@ -467,7 +467,7 @@ pub(super) fn start_producer(
             return Err(error);
         }
     };
-    tokio::spawn(async move {
+    service.producers.clone().spawn(async move {
         let _permit = permit;
         let (_stop, mut control) = crate::worker::Control::new(service.base.upstream.clone());
         control.source_collector = false;

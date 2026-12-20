@@ -16,6 +16,7 @@ use std::{
     task::{Context as TaskContext, Poll},
 };
 use tokio::sync::{oneshot, watch};
+use tokio_util::task::TaskTracker;
 
 mod sharing;
 
@@ -1415,6 +1416,7 @@ pub(crate) struct Service {
     sessions: Arc<Mutex<BTreeMap<String, Value>>>,
     groups: Groups,
     sharing: sharing::Registry,
+    producers: TaskTracker,
     drain: crate::presence::drain::Local,
 }
 impl Service {
@@ -1446,11 +1448,18 @@ impl Service {
             sessions: Arc::default(),
             groups: Arc::default(),
             sharing: Default::default(),
+            producers: TaskTracker::new(),
         })
     }
     pub(crate) fn with_drain(mut self, drain: crate::presence::drain::Local) -> Self {
         self.drain = drain;
         self
+    }
+    pub(crate) async fn wait_closed(&self) {
+        // Dropping the HTTP body requests cancellation, but a producer may still
+        // be polling a TiKV timer. Keep the runtime alive until it has exited.
+        self.producers.close();
+        self.producers.wait().await;
     }
     pub(crate) fn router(self) -> Router {
         Router::new()
@@ -1578,6 +1587,18 @@ impl Drop for Active {
 struct Stream {
     receiver: mpsc::Receiver<std::result::Result<Bytes, std::io::Error>>,
     task: tokio::task::JoinHandle<()>,
+}
+impl Stream {
+    fn spawn(
+        producers: &TaskTracker,
+        receiver: mpsc::Receiver<std::result::Result<Bytes, std::io::Error>>,
+        produce: impl std::future::Future<Output = ()> + Send + 'static,
+    ) -> Self {
+        Self {
+            receiver,
+            task: producers.spawn(produce),
+        }
+    }
 }
 impl Drop for Stream {
     fn drop(&mut self) {
@@ -1827,6 +1848,8 @@ async fn publish_batched_interval(
     pipeline.acknowledge(resolved).await
 }
 async fn open_stream(service: Service, request: Subscribe) -> Result<axum::response::Response> {
+    // Cover the gap between checking the stop signal and spawning either producer.
+    let _opening = service.producers.token();
     service.verify(&request).await?;
     let view = service.registration.drain_target(request.source).await?;
     service.drain.observe(&view)?;
@@ -1917,7 +1940,8 @@ async fn open_stream(service: Service, request: Subscribe) -> Result<axum::respo
         .keyspace
         .as_ref()
         .map(|identity| identity.id.to_string());
-    let task = tokio::spawn(async move {
+    let producers = service.producers.clone();
+    let stream = Stream::spawn(&producers, receiver, async move {
         let _active = active;
         let (_stop, mut control) = crate::worker::Control::new(service.base.upstream.clone());
         // The producer is the log service; its receiving collector owns drop
@@ -2055,7 +2079,7 @@ async fn open_stream(service: Service, request: Subscribe) -> Result<axum::respo
             ("x-ticdc-rs-capture-id", capture.as_str()),
             ("x-ticdc-rs-event-protocol", "1"),
         ],
-        Body::from_stream(Stream { receiver, task }),
+        Body::from_stream(stream),
     )
         .into_response();
     if sequenced {

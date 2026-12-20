@@ -445,8 +445,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         stop.subscribe(),
         failed.clone(),
     )?
-    .with_drain(capture_drain.clone())
-    .router();
+    .with_drain(capture_drain.clone());
     let maintainers = super::maintainer::Service::new(
         base.clone(),
         binding.clone(),
@@ -666,7 +665,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         .with_state(node)
         .route("/metrics", get(scrape_metrics).with_state(metrics))
         .merge(capture_routes(observation))
-        .merge(event_service)
+        .merge(event_service.clone().router())
         .merge(redo_writers)
         .merge(redo_replay)
         .merge(maintainer_routes)
@@ -704,7 +703,11 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     }).await;
     stop.send_replace(true);
     let lifecycle = elected.await.context("coordinator lifecycle task panicked");
-    let (actors, pools) = tokio::join!(maintainers.wait_closed(), draining.wait_closed());
+    let (actors, pools, ()) = tokio::join!(
+        maintainers.wait_closed(),
+        draining.wait_closed(),
+        event_service.wait_closed(),
+    );
     log::info!("server closed");
     lifecycle??;
     ensure!(
