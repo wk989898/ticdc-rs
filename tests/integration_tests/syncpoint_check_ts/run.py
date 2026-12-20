@@ -38,17 +38,14 @@ def main():
             case.sql("SELECT primary_ts, secondary_ts FROM tidb_cdc.syncpoint_v1 order by primary_ts limit 1;", "DOWN")
             print("____________________________________", flush=True)
             case.call("cat", log_file)
-            primary_ts = [
-                case.pipeline(
-                    [(("grep", "primary_ts", log_file), {}), (("awk", "-F", ": ", "{print $2}"), {})], capture=True
-                )
-            ]
+            primary_ts = int(case.pipeline(
+                [(("grep", "primary_ts", log_file), {}), (("awk", "-F", ": ", "{print $2}"), {})], capture=True
+            ))
             print("primary_ts is ", primary_ts, "start_ts is ", start_ts, flush=True)
-            shifted_primary_ts = int(primary_ts) >> 18
-            if int((int(shifted_primary_ts) % 30000)) == 0:
-                pre_primary_ts = int(primary_ts) >> (18 - 30000)
-                pre_primary_ts = int(pre_primary_ts) << 18
-                if int(pre_primary_ts) < int(start_ts):
+            physical_ms = primary_ts >> 18
+            if physical_ms % 30000 == 0:
+                pre_primary_ts = (physical_ms - 30000) << 18
+                if pre_primary_ts < int(start_ts) <= primary_ts:
                     print("check successfully", flush=True)
                 else:
                     print(
