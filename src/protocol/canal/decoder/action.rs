@@ -649,7 +649,7 @@ fn alter(cursor: &mut Cursor<'_>, all: &[Token]) -> Result<u64> {
     Ok(actions[0])
 }
 
-// sqlparser's MySQL dialect lacks TiDB's handle options. Omit them only
+// sqlparser's MySQL dialect lacks some TiDB table and handle options. Omit them only
 // from the tokens used for classification, keeping the replay SQL intact.
 fn create_table_tokens(tokens: &[Token]) -> Result<Vec<Token>> {
     let mut cursor = Cursor::new(tokens);
@@ -657,6 +657,21 @@ fn create_table_tokens(tokens: &[Token]) -> Result<Vec<Token>> {
     let mut depth = 0;
     let mut definition = 0;
     while let Some(token) = cursor.peek() {
+        if depth == 0 && definition != 0 {
+            if cursor.take("PLACEMENT") {
+                cursor.expect("POLICY")?;
+                cursor.token(Token::Eq);
+                cursor.ident()?;
+                continue;
+            }
+            if ["TTL", "TTL_ENABLE", "TTL_JOB_INTERVAL"]
+                .iter()
+                .any(|name| word(Some(token), name))
+            {
+                options(&mut cursor)?;
+                continue;
+            }
+        }
         if depth == 1 {
             let prefix = &parsed[definition..];
             if word(prefix.get(1), "BIGINT") && cursor.take("AUTO_RANDOM") {
@@ -743,9 +758,17 @@ pub(crate) fn parse_query(query: &str) -> Result<(u64, String)> {
         let tokens = if word(tokens.first(), "CREATE")
             && word(tokens.get(1), "TABLE")
             && tokens.iter().any(|token| {
-                ["AUTO_RANDOM", "CLUSTERED", "NONCLUSTERED"]
-                    .iter()
-                    .any(|option| word(Some(token), option))
+                [
+                    "AUTO_RANDOM",
+                    "CLUSTERED",
+                    "NONCLUSTERED",
+                    "PLACEMENT",
+                    "TTL",
+                    "TTL_ENABLE",
+                    "TTL_JOB_INTERVAL",
+                ]
+                .iter()
+                .any(|option| word(Some(token), option))
             }) {
             create_table_tokens(&tokens)?
         } else {

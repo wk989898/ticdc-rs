@@ -170,7 +170,9 @@ def replay(db, queue, stop, ordered, reconstruct=None):
                 continue
             ddl.add(key)
         if ordered and timestamp:
-            heappush(pending, (timestamp, int(event["type"] == "row"), next(order), event))
+            # A row at the DDL timestamp still uses the pre-DDL schema.
+            # Match the Canal decoder's strict boundary for schema versions.
+            heappush(pending, (timestamp, int(event["type"] == "ddl"), next(order), event))
             if len(pending) > 20_000:
                 raise RuntimeError("received more than 20,000 events before a complete partition watermark")
         else:
