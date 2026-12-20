@@ -5,7 +5,8 @@ use crate::{codec::quote, filter::go_lowercase};
 use sqlparser::{
     ast::{
         AlterTableOperation, ColumnOption, CreateTableLikeKind, Expr, ObjectName, ObjectType,
-        RenameTableNameKind, SchemaName, Spanned, Statement, TableConstraint, Visit, Visitor,
+        Query, RenameTableNameKind, SchemaName, Select, SelectItem,
+        SelectItemQualifiedWildcardKind, Spanned, Statement, TableConstraint, Visit, Visitor,
     },
     dialect::MySqlDialect,
     parser::Parser,
@@ -29,6 +30,7 @@ struct Reference {
 struct References {
     tables: Vec<Reference>,
     columns: Vec<Reference>,
+    ctes: Vec<Vec<(String, sqlparser::tokenizer::Location)>>,
 }
 impl References {
     fn table(&mut self, name: &ObjectName) -> Result<()> {
@@ -125,7 +127,56 @@ impl References {
 }
 impl Visitor for References {
     type Break = Error;
+    fn pre_visit_query(&mut self, query: &Query) -> ControlFlow<Error> {
+        let mut scope = Vec::new();
+        if let Some(with) = &query.with {
+            for cte in &with.cte_tables {
+                // Non-recursive CTEs become visible after their definition.
+                let start = if with.recursive {
+                    cte.alias.name.span.start
+                } else {
+                    cte.query.span().end
+                };
+                scope.push((go_lowercase(&cte.alias.name.value).into_owned(), start));
+            }
+        }
+        self.ctes.push(scope);
+        ControlFlow::Continue(())
+    }
+    fn post_visit_query(&mut self, _: &Query) -> ControlFlow<Error> {
+        self.ctes.pop();
+        ControlFlow::Continue(())
+    }
+    fn pre_visit_select(&mut self, select: &Select) -> ControlFlow<Error> {
+        for item in &select.projection {
+            if let SelectItem::QualifiedWildcard(
+                SelectItemQualifiedWildcardKind::ObjectName(name),
+                _,
+            ) = item
+            {
+                if let [schema, table] = name.0.as_slice() {
+                    if let (Some(schema), Some(table)) = (schema.as_ident(), table.as_ident()) {
+                        self.columns.push(Reference {
+                            source: Name::new(&schema.value, &table.value),
+                            span: name.span(),
+                        });
+                    }
+                }
+            }
+        }
+        ControlFlow::Continue(())
+    }
     fn pre_visit_relation(&mut self, relation: &ObjectName) -> ControlFlow<Error> {
+        if let [name] = relation.0.as_slice() {
+            if let Some(ident) = name.as_ident() {
+                let normalized = go_lowercase(&ident.value);
+                if self.ctes.iter().flatten().any(|(alias, start)| {
+                    alias == normalized.as_ref() && ident.span.start >= *start
+                }) {
+                    return ControlFlow::Continue(());
+                }
+            }
+        }
         self.table(relation)
             .map_or_else(ControlFlow::Break, |_| ControlFlow::Continue(()))
     }
@@ -441,7 +492,15 @@ fn rewrite_input(
             if reference.source.schema.is_empty() && !reference.source.table.is_empty() {
                 reference.source.schema = default_schema.into();
             }
-            let target = router.route(&reference.source.schema, &reference.source.table)?;
+            let mut target = router.route(&reference.source.schema, &reference.source.table)?;
+            if view_select && target == reference.source {
+                // Stored view SQL can use a different case from the source identifiers.
+                let (schema, table) = normalized(&reference.source);
+                let resolved = router.route(&schema, &table)?;
+                if resolved.schema != schema || resolved.table != table {
+                    target = resolved;
+                }
+            }
             routed |= reference.source != target;
             if !reference.source.table.is_empty() && !reference.source.schema.is_empty() {
                 columns.insert(normalized(&reference.source), target.clone());

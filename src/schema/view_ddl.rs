@@ -7,7 +7,8 @@ use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 use sqlparser::{
     ast::{
-        Expr, Ident, Query, Select, Statement, TableFactor, TableWithJoins, VisitMut, VisitorMut,
+        Expr, Ident, Query, Select, Spanned, Statement, TableFactor, TableWithJoins, VisitMut,
+        VisitorMut,
     },
     dialect::MySqlDialect,
     keywords::Keyword,
@@ -300,6 +301,7 @@ impl Scope {
 #[derive(Default)]
 struct Qualify {
     scopes: Vec<Scope>,
+    derived_parents: Vec<Scope>,
     columns: Columns,
     insertions: Vec<(sqlparser::tokenizer::Location, String)>,
 }
@@ -315,6 +317,45 @@ impl VisitorMut for Qualify {
     }
     fn post_visit_select(&mut self, _: &mut Select) -> ControlFlow<()> {
         self.scopes.pop();
+        ControlFlow::Continue(())
+    }
+    fn pre_visit_table_factor(&mut self, table: &mut TableFactor) -> ControlFlow<()> {
+        if let TableFactor::Derived {
+            lateral, subquery, ..
+        } = table
+        {
+            // Derived queries can correlate to outer SELECTs. Only LATERAL
+            // can also see inputs to its left in the immediately enclosing FROM.
+            if let Some(parent) = self.scopes.pop() {
+                let mut visible = Scope::default();
+                if *lateral {
+                    let start = subquery.span().start;
+                    for relation in &parent.relations {
+                        if let Some(name) = relation.path.last().filter(|id| id.span.start < start)
+                        {
+                            visible
+                                .bindings
+                                .insert(name.value.to_lowercase(), Some(relation.path.clone()));
+                            visible.relations.push(Relation {
+                                path: relation.path.clone(),
+                                columns: relation.columns.clone(),
+                            });
+                        }
+                    }
+                }
+                self.derived_parents.push(parent);
+                self.scopes.push(visible);
+            }
+        }
+        ControlFlow::Continue(())
+    }
+    fn post_visit_table_factor(&mut self, table: &mut TableFactor) -> ControlFlow<()> {
+        if matches!(table, TableFactor::Derived { .. }) {
+            if let Some(parent) = self.derived_parents.pop() {
+                self.scopes.pop();
+                self.scopes.push(parent);
+            }
+        }
         ControlFlow::Continue(())
     }
     fn post_visit_expr(&mut self, expr: &mut Expr) -> ControlFlow<()> {

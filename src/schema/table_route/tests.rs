@@ -489,3 +489,34 @@ async fn real_target_names_cover_prepared_batches_weak_duplicates_switches_and_r
     // server before removal, including evidence if any assertion failed.
     println!("TABLE_ROUTE_SQL_RECEIPT {{\"source\":\"{source_db}\",\"target\":\"{target_db}\",\"modes\":4}}");
 }
+
+#[test]
+fn stored_view_routes_physical_tables_without_renaming_ctes() {
+    let router = Router::compile(
+        &[RuleSpec {
+            matcher: vec!["src.*".into()],
+            target_schema: "dst".into(),
+            target_table: "{table}_r".into(),
+        }],
+        true,
+    )
+    .unwrap();
+    let sql = "WITH t AS (SELECT id FROM t) SELECT id FROM T UNION ALL SELECT SRC.T.* FROM SRC.T";
+    assert_eq!(
+        router.rewrite_view_select(sql, "src").unwrap(),
+        "WITH t AS (SELECT id FROM `dst`.`t_r`) SELECT id FROM T UNION ALL SELECT `dst`.`t_r`.* FROM `dst`.`t_r`"
+    );
+}
+
+#[test]
+fn derived_view_qualifiers_respect_lateral_visibility() {
+    for (join, visible) in [("JOIN", "outer_db"), ("JOIN LATERAL", "inner_db")] {
+        let sql = format!(
+            "SELECT 1 FROM outer_db.users WHERE EXISTS (SELECT 1 FROM inner_db.users {join} (SELECT users.id) AS c ON TRUE)"
+        );
+        assert_eq!(
+            crate::view_ddl::qualify_select(&sql).unwrap(),
+            sql.replace("users.id", &format!("`{visible}`.users.id"))
+        );
+    }
+}
