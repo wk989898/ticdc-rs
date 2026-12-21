@@ -88,8 +88,9 @@ def main():
                 "insert into consistent_replicate_storage_file_large_value.t2 values (100),(101),(102),(103),(104),(105);"
             )
             case.sql("insert into consistent_replicate_storage_file_large_value.t1 values (25),(29);")
-            # This is the only writer. Copy all 1.5 GB in one transaction without
-            # holding pessimistic locks through the long prewrite.
+            # Keep the 1.5 GB copy in one transaction. Limit concurrent 15 MB
+            # prewrites so the primary lock heartbeat can run on the two-CPU cluster.
+            case.sql("SET GLOBAL tidb_committer_concurrency = 4")
             copied = case.call(
                 "mysql",
                 f"-h{case.env['UP_TIDB_HOST']}",

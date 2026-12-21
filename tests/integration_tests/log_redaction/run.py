@@ -327,6 +327,13 @@ def main():
                 case.sql("DROP DATABASE IF EXISTS log_redaction_test;", "DOWN")
                 case.sql("CREATE DATABASE log_redaction_test;")
                 case.sql("CREATE DATABASE log_redaction_test;", "DOWN")
+
+                def run_mysql_workload():
+                    # Capture logs only after the sink has applied all test rows.
+                    case.sql_file("data/test.sql")
+                    case.downstream_table("log_redaction_test.users")
+                    case.compare("conf/diff_config.toml")
+
                 # Test OFF mode with MySQL sink
                 print("  [4a] OFF mode with MySQL sink:", flush=True)
                 case.server("--redact-info-log", "off", "--logsuffix", "_off_mysql")
@@ -337,9 +344,7 @@ def main():
                     f"--sink-uri={sink_uri}",
                     f"--config={case.directory}/conf/changefeed.toml",
                 )
-                case.sql_file("data/test.sql")
-                case.downstream_table("log_redaction_test.users")
-                case.compare("conf/diff_config.toml")
+                run_mysql_workload()
                 # Capture MySQL logs once for all validations
                 captured_logs = case.pipeline(
                     [(("grep", "-E", "(Query:|Args:)", f"{case.work}/cdc_off_mysql.log"), {"stderr": "/dev/null"})],
@@ -370,8 +375,7 @@ def main():
                     f"--sink-uri={sink_uri}",
                     f"--config={case.directory}/conf/changefeed.toml",
                 )
-                case.sql_file("data/test.sql")
-                time.sleep(3)
+                run_mysql_workload()
                 # Capture MySQL logs once for all validations
                 captured_logs = case.pipeline(
                     [(("grep", "-E", "(Query:|Args:)", f"{case.work}/cdc_marker_mysql.log"), {"stderr": "/dev/null"})],
@@ -404,8 +408,7 @@ def main():
                     f"--sink-uri={sink_uri}",
                     f"--config={case.directory}/conf/changefeed.toml",
                 )
-                case.sql_file("data/test.sql")
-                time.sleep(3)
+                run_mysql_workload()
                 # Capture MySQL logs once for all validations
                 captured_logs = case.pipeline(
                     [(("grep", "-E", "(Query:|Args:)", f"{case.work}/cdc_on_mysql.log"), {"stderr": "/dev/null"})],

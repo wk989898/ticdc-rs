@@ -112,11 +112,6 @@ def main():
                 "--no-confirm",
             )
             case.call("cdc_cli_changefeed", "resume", f"--changefeed-id={changefeed_id}")
-            # Start node2 for moving the table.
-            case.env["TICDC_RS_FAILPOINTS"] = (
-                "ticdc-rs/scheduler/StopBalanceScheduler=return(true)"
-            )
-            case.server("--logsuffix", "1", "--addr", "127.0.0.1:8301")
             # Keep generating DML until a syncpoint is triggered.
             i = "10"
 
@@ -173,6 +168,10 @@ def main():
                 )
                 == 0,
             )
+            # Let the resumed feed place the original dispatchers on node1.
+            # Otherwise the move to node2 can be a no-op that reads a pre-syncpoint startTs.
+            case.env["TICDC_RS_FAILPOINTS"] = "ticdc-rs/scheduler/StopBalanceScheduler=return(true)"
+            case.server("--logsuffix", "1", "--addr", "127.0.0.1:8301")
             # Merge the split table while the syncpoint is pending.
             case.call("merge_table_with_retry", merge_table_id, changefeed_id, "10")
             # The merge task runs in the dispatcher manager that owns the source split spans.

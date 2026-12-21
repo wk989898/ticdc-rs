@@ -191,6 +191,12 @@ def main():
                         case.server("--logsuffix", f"1-{count}", "--addr", "127.0.0.1:8301")
                 time.sleep(15)
 
+        def checkpoint():
+            # Either capture may be gone after failover. Discover the current owner for each query.
+            pd = f"http://{case.env['UP_PD_HOST_1']}:{case.env['UP_PD_PORT_1']}"
+            feed = case.cdc_json("cdc_cli_changefeed", "query", "-c", "test", f"--pd={pd}")
+            return int(feed["checkpoint_tso"])
+
         def run_case():
             nonlocal dml_pid_1, dml_pid_2, dml_pid_3, dml_pid_4, dml_pid_5, normal_table_ddl_pid
             prepare("changefeed")
@@ -225,27 +231,14 @@ def main():
             case.call("kill", "-9", normal_table_ddl_pid, dml_pid_1, dml_pid_2, dml_pid_3, dml_pid_4, dml_pid_5)
             time.sleep(30)
             case.compare("conf/diff_config.toml", "500")
-            checkpoint1 = case.pipeline(
-                [
-                    (("cdc_cli_changefeed", "query", "-c", "test"), {"stderr": -2}),
-                    (("jq", ".checkpoint_tso"), {}),
-                ],
-                capture=True,
-            )
-            for _ in range(1, 6 + 1):
+            initial = checkpoint()
+            for _ in range(6):
                 time.sleep(10)
-                checkpoint2 = case.pipeline(
-                    [
-                        (("cdc_cli_changefeed", "query", "-c", "test"), {"stderr": -2}),
-                        (("jq", ".checkpoint_tso"), {}),
-                    ],
-                    capture=True,
-                )
-                if int(checkpoint1) != int(checkpoint2):
+                current = checkpoint()
+                if current > initial:
                     break
-            if int(checkpoint1) == int(checkpoint2):
-                print("checkpoint is not changed", flush=True)
-                raise SystemExit(1)
+            else:
+                raise AssertionError(f"checkpoint did not advance from {initial}, last observed {current}")
             case.call("cleanup_process", case.binary)
 
         def main_with_consistent():
