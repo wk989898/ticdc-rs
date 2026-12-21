@@ -118,8 +118,13 @@ impl Registry {
                 })
         };
         if let Some((authority, state)) = existing {
-            authority.check().await?;
-            return Ok(state);
+            // A failed ownership check permanently fences this handle. Pruning
+            // can retain the writer, so revalidate even an unchanged revision
+            // before binding a fresh handle to its queue or pending Create.
+            if !authority.is_fenced() {
+                authority.check().await?;
+                return Ok(state);
+            }
         }
         let assigned = self.validate(request).await?;
         self.refresh_drain().await?;
@@ -157,9 +162,11 @@ impl Registry {
             ensure!(old.revision <= request.revision, "stale redo activation");
             if old.revision == request.revision {
                 ensure!(old.work == assigned.work, "conflicting redo activation");
-                return Ok("ready");
+                if !old.authority.is_fenced() {
+                    return Ok("ready");
+                }
             }
-            if old.work.same_writer(&assigned.work) {
+            if old.revision == request.revision || old.work.same_writer(&assigned.work) {
                 let physical = old.physical.clone();
                 actors
                     .items
@@ -173,9 +180,11 @@ impl Registry {
             if previous.work.same_writer(&assigned.work) {
                 if previous.revision == request.revision {
                     ensure!(previous.work == assigned.work, "conflicting redo Create");
-                } else {
-                    old.assignment.send_replace(assigned);
+                    if !previous.authority.is_fenced() {
+                        return Ok("creating");
+                    }
                 }
+                old.assignment.send_replace(assigned);
                 return Ok("creating");
             } else {
                 ensure!(
@@ -264,6 +273,7 @@ impl Registry {
                 let current = actors.creating.get(&role).is_some_and(|creation| {
                     creation.instance == instance
                         && creation.assignment.borrow().revision == assigned.revision
+                        && !assigned.authority.is_fenced()
                 });
                 if current {
                     let actor = assigned.actor(Arc::new(Physical::new(instance, drain.clone())));

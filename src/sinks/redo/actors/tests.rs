@@ -105,6 +105,38 @@
                 guard.authority.clone(),
             ));
         }
+        // A transient ownership check failure fences only this delivery handle.
+        // A fresh activation must revalidate the unchanged assignment in PD.
+        let (work, revision, _, fenced) = &prior[0];
+        let role = work.role().unwrap();
+        let physical = registry
+            .wait(&role, *revision)
+            .await
+            .unwrap()
+            .physical
+            .clone();
+        fenced.fail();
+        assert!(registry
+            .acquire(&role, *revision, Kind::Writer)
+            .await
+            .is_err());
+        registry.prune().await;
+        registry
+            .install(&Request {
+                role: role.clone(),
+                revision: *revision,
+            })
+            .await
+            .unwrap();
+        {
+            let guard = registry
+                .acquire(&role, *revision, Kind::Writer)
+                .await
+                .unwrap();
+            assert!(Arc::ptr_eq(&physical, &guard.actor.physical));
+            assert!(fenced.is_fenced());
+            guard.authority.check().await.unwrap();
+        }
         plan.tables.insert(103, layout_for(103));
         let next = plan.commit(&parent, &namespace, rev).await.unwrap();
         let second = bind_writer_layout(&parent, &meta, &plan, next, &http, false)
