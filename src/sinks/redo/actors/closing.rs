@@ -42,6 +42,30 @@ impl Preparing {
 }
 
 impl Registry {
+    async fn closing_archive(&self, role: &str) -> Result<Option<Meta>> {
+        let retirement = {
+            let actors = self.actors.lock().unwrap();
+            let Some(closing) = actors.closing.get(role) else {
+                return Ok(None);
+            };
+            if closing.done.load(Ordering::Acquire) {
+                return Ok(None);
+            }
+            let permit = closing.permit.borrow();
+            permit.command.retirement.as_ref().map(|proof| {
+                (
+                    proof.admission.uri.clone(),
+                    permit.command.work.owner.clone(),
+                )
+            })
+        };
+        let Some((uri, owner)) = retirement else {
+            return Ok(None);
+        };
+        let location = crate::redo::Location::parse(&uri)?;
+        crate::redo::managed::meta(&location, &owner).await
+    }
+
     pub(super) async fn topology(&self, envelope: Envelope) -> Result<Value> {
         ensure!(
             !*self.stopped.borrow() && !*self.failed.borrow(),
@@ -81,6 +105,11 @@ impl Registry {
             None
         };
         let role = command.work.role()?;
+        let published = if command.action == Action::Close && command.retirement.is_none() {
+            self.closing_archive(&role).await?
+        } else {
+            None
+        };
         let permit = Permit {
             command,
             revision,
@@ -146,6 +175,7 @@ impl Registry {
                         &previous.permit.borrow().command,
                         previous.done.load(Ordering::Acquire),
                         previous.instance,
+                        published.as_ref(),
                     );
                     ensure!(
                         previous.work().same_writer(&permit.command.work)

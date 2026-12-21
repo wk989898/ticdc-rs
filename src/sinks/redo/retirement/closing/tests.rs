@@ -119,6 +119,34 @@
         assert!(!first.same_birth(&next));
     }
     #[test]
+    fn published_drop_can_transfer_an_unfinished_close_only_for_the_same_live_queue() {
+        let proof = fixture();
+        let prior = proof.command().unwrap();
+        let mut canonical = prior.clone();
+        canonical.retirement = None;
+        canonical.operation = "canonical-drop".into();
+        canonical.pending_revision = 100;
+        let mut meta = prior.work.meta(10, proof.receipt.scope.before);
+        let accepts = |command: &Command, meta: &crate::redo::Meta| {
+            command.follows_retirement(&prior, false, prior.instance, Some(meta))
+        };
+        assert!(accepts(&canonical, &meta));
+        assert!(!canonical.follows_retirement(&prior, false, prior.instance, None));
+        for instance in [0, prior.instance + 1] {
+            let mut wrong = canonical.clone();
+            wrong.instance = instance;
+            assert!(!accepts(&wrong, &meta));
+        }
+        let mut stale = canonical.clone();
+        stale.actor_revision -= 1;
+        assert!(!accepts(&stale, &meta));
+        meta.resolved -= 1;
+        assert!(!accepts(&canonical, &meta));
+        meta.resolved += 1;
+        meta.id.push_str("-other");
+        assert!(!accepts(&canonical, &meta));
+    }
+    #[test]
     fn canonical_drop_can_bridge_only_a_completed_known_independent_instance() {
         let proof = fixture();
         let prior = proof.command().unwrap();
@@ -127,12 +155,12 @@
         canonical.operation = "canonical-drop".into();
         canonical.pending_revision = 100;
         canonical.instance = 0;
-        assert!(canonical.follows_retirement(&prior, true, prior.instance));
-        assert!(!canonical.follows_retirement(&prior, false, prior.instance));
-        assert!(!canonical.follows_retirement(&prior, true, prior.instance + 1));
+        assert!(canonical.follows_retirement(&prior, true, prior.instance, None));
+        assert!(!canonical.follows_retirement(&prior, false, prior.instance, None));
+        assert!(!canonical.follows_retirement(&prior, true, prior.instance + 1, None));
         let mut wrong = canonical.clone();
         wrong.work.capture = uuid::Uuid::new_v4().to_string();
-        assert!(!wrong.follows_retirement(&prior, true, prior.instance));
+        assert!(!wrong.follows_retirement(&prior, true, prior.instance, None));
         let value = serde_json::to_value(&canonical).unwrap();
         assert!(value.get("retirement").is_none());
         let legacy: Command = serde_json::from_value(value).unwrap();

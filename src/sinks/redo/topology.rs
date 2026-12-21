@@ -345,16 +345,29 @@ impl Command {
         previous: &Self,
         done: bool,
         instance: u64,
+        published: Option<&Meta>,
     ) -> bool {
-        done && self.action == Action::Close
+        let Some(proof) = &previous.retirement else {
+            return false;
+        };
+        // Publication can reclaim coverage before the independent drain records
+        // its receipt. Only the canonical Close for this exact live queue may
+        // take over. The drain still holds the queue and must report completion.
+        let takeover = self.instance == instance
+            && self.actor_revision >= previous.actor_revision
+            && published.is_some_and(|meta| {
+                meta.id == self.work.archive
+                    && meta.capture["owner"] == self.work.owner
+                    && meta.capture["cluster_id"] == self.work.source
+                    && meta.resolved >= proof.receipt.scope.before
+            });
+        (done || takeover)
+            && self.action == Action::Close
             && self.retirement.is_none()
             && self.work.same_writer(&previous.work)
             && instance > 0
             && previous.instance == instance
-            && previous
-                .retirement
-                .as_ref()
-                .is_some_and(|proof| proof.matches(previous).is_ok())
+            && proof.matches(previous).is_ok()
             && (self.instance == 0 || self.instance == instance)
     }
     pub(in crate::redo) fn key(&self) -> Result<String> {
