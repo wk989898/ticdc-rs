@@ -468,6 +468,19 @@ fn matching_job(
     Ok(matches.into_iter().next())
 }
 
+fn job_synced(id: u64, status: &str, query: &str, allow_cancelled: bool) -> Result<bool> {
+    match status {
+        "synced" => Ok(true),
+        // TiDB publishes "done" before all servers have loaded the new schema.
+        // Keep the dependency pending until a fresh metadata read can verify it.
+        "running" | "queueing" | "done" => Ok(false),
+        "cancelled" | "rollback done" | "rollingback" | "cancelling" if allow_cancelled => {
+            Ok(false)
+        }
+        _ => Err(Fatal(format!("downstream DDL job {id} is {status}: {query}")).into()),
+    }
+}
+
 async fn state(
     down: &mut MySqlConnection,
     feed: &str,
@@ -512,18 +525,7 @@ async fn state(
         .into());
     };
     job.id = Some(id);
-    match status.as_str() {
-        "done" | "synced" => job.done = true,
-        "running" | "queueing" => (),
-        "cancelled" | "rollback done" | "rollingback" | "cancelling" if allow_cancelled => (),
-        _ => {
-            return Err(Fatal(format!(
-                "downstream DDL job {id} is {status}: {}",
-                job.query
-            ))
-            .into())
-        }
-    }
+    job.done = job_synced(id, &status, &job.query, allow_cancelled)?;
     if job.done {
         let adopted = job
             .adoption

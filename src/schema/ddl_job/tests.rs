@@ -35,6 +35,20 @@
     }
 
     #[test]
+    fn downstream_index_waits_for_schema_sync_before_validation() {
+        let query = "ALTER TABLE t ADD INDEX idx (v)";
+        for allow_cancelled in [false, true] {
+            for status in ["queueing", "running", "done"] {
+                assert!(!super::job_synced(1, status, query, allow_cancelled).unwrap());
+            }
+            assert!(super::job_synced(1, "synced", query, allow_cancelled).unwrap());
+            assert!(super::job_synced(1, "unknown", query, allow_cancelled).is_err());
+        }
+        assert!(super::job_synced(1, "rollback done", query, false).is_err());
+        assert!(!super::job_synced(1, "rollback done", query, true).unwrap());
+    }
+
+    #[test]
     fn early_index_observation_requires_the_submitting_feed() {
         let query = "ALTER TABLE `t` ADD INDEX `idx` (`x`)";
         let tag = "/*ticdc-rs:owner*/ ";
