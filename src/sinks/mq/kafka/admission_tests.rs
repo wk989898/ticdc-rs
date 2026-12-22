@@ -2,6 +2,38 @@
     use tokio::io::AsyncReadExt;
 
     #[tokio::test]
+    #[ignore = "requires KAFKA_ADMISSION_TEST_BROKERS with broker auto-creation disabled"]
+    async fn created_topic_waits_for_delayed_metadata_and_rejects_cluster_changes() -> Result<()> {
+        let brokers = std::env::var("KAFKA_ADMISSION_TEST_BROKERS")?;
+        let topic = format!("delayed_{}", uuid::Uuid::new_v4().simple());
+        let spec = Spec::parse(
+            &format!(
+                "kafka://{brokers}/{topic}?protocol=debezium&partition-num=1&kafka-version=2.4.1"
+            ),
+            vec![],
+        )?;
+        let clients = Clients::open(&spec)?;
+        let cluster = clients.cluster().await?;
+        assert_eq!(clients.topic_count(&topic, &cluster).await?, None);
+
+        // Keep metadata absent beyond the old two-second polling window.
+        let publish = async {
+            tokio::time::sleep(Duration::from_millis(2500)).await;
+            probe_native_options(&spec).await
+        };
+        let (metadata, ()) =
+            tokio::try_join!(clients.wait_for_created_topic(&topic, &cluster), publish)?;
+        assert_eq!(metadata.partitions, 1);
+        let error = clients
+            .wait_for_created_topic(&topic, "other-cluster")
+            .await
+            .err()
+            .unwrap();
+        assert!(error.is::<Fatal>());
+        Ok(())
+    }
+
+    #[tokio::test]
     #[ignore = "requires KAFKA_ADMISSION_TEST_BROKERS pointing to an owned Kafka with broker auto-creation disabled"]
     async fn native_default_topic_is_visible_before_admission_returns() {
         let brokers = std::env::var("KAFKA_ADMISSION_TEST_BROKERS").unwrap();

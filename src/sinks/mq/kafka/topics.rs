@@ -129,18 +129,30 @@ impl Clients {
                         }
                     }
                 }
-                let mut result = None;
-                for _ in 0..20 {
-                    result = self.topic_metadata(topic, cluster).await?;
-                    if result.is_some() {
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
-                result.context("created Kafka topic did not become visible")?
+                self.wait_for_created_topic(topic, cluster).await?
             }
         };
         topic_dimensions::selected(spec.partitions, actual.partitions)?;
         Ok(actual)
+    }
+
+    pub(super) async fn wait_for_created_topic(
+        self: &Arc<Self>,
+        topic: &str,
+        cluster: &str,
+    ) -> Result<TopicMetadata> {
+        // The controller can acknowledge CreateTopics before brokers publish
+        // the partition metadata. Allow the same five seconds as creation.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            if let Some(metadata) = self.topic_metadata(topic, cluster).await? {
+                return Ok(metadata);
+            }
+            ensure!(
+                tokio::time::Instant::now() < deadline,
+                "created Kafka topic {topic} did not become visible"
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
     }
 }
