@@ -111,8 +111,17 @@ async fn connect(
         .await?;
     }
     worker::metadata(&mut down).await?;
-    let locked: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,0)")
+    let owner = meta.capture["owner"].as_str();
+    // Offline replay can start while TiDB is still finishing DDL for a
+    // stopped capture. Wait for its session to release the archive lock.
+    let wait_seconds = if authority.is_none() && owner.is_some() {
+        10
+    } else {
+        0
+    };
+    let locked: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,?)")
         .bind(format!("ticdc-redo-{}", meta.id))
+        .bind(wait_seconds)
         .fetch_one(&mut down)
         .await?;
     ensure!(
@@ -121,11 +130,9 @@ async fn connect(
     );
     // Inspect range ownership after acquiring the root lock: the previous
     // root may have enabled ranges immediately before its SQL session died.
-    if meta.capture["owner"].as_str().is_some() {
+    if let Some(owner) = owner {
         super::ranges::admission::start(&mut down, &meta.id).await?;
-    }
-    if authority.is_none() {
-        if let Some(owner) = meta.capture["owner"].as_str() {
+        if authority.is_none() {
             let ranges: i64 = sqlx::query_scalar(
                 "SELECT COUNT(*) FROM tidb_cdc.redo_range_progress WHERE feed=?",
             )

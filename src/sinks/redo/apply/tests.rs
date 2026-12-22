@@ -1,4 +1,27 @@
     use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires isolated ADMISSION_TEST_TARGET real MySQL or TiDB"]
+    async fn offline_apply_waits_for_managed_session_and_excludes_other_appliers() -> Result<()> {
+        let url = std::env::var("ADMISSION_TEST_TARGET")?;
+        let meta = Meta::new(100, serde_json::json!({"owner": "1:managed:test"}))?;
+        let (previous, _) = connect(&url, &meta, None, None).await?;
+
+        // A disconnected capture's SQL session can outlive it during DDL.
+        let mut takeover = std::pin::pin!(connect(&url, &meta, None, None));
+        assert!(tokio::time::timeout(Duration::from_secs(2), &mut takeover)
+            .await
+            .is_err());
+        previous.close().await?;
+        let (current, checkpoint) = takeover.await?;
+        assert_eq!(checkpoint, meta.base);
+
+        let error = connect(&url, &meta, None, None).await.unwrap_err();
+        assert!(error.to_string().contains("another redo applier"));
+        current.close().await?;
+        Ok(())
+    }
+
     #[test]
     fn decoded_schema_cache_tracks_complete_metadata_and_bounds_retained_memory() {
         let fixture: Value =
