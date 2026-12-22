@@ -161,6 +161,20 @@ error text associated with current error codes.
 | Scheduler and schema | `ticdc_scheduler_pending_table_operations` counts retained table-span operations by action. `ticdc_scheduler_slowest_table_ts` reports one oldest active table per frontier on each capture. `ticdc_schema_store_query_duration_seconds` records lookups by metadata source. Its histogram count gives query volume. |
 | Redo | `ticdc_redo_committed_bytes_total` counts encoded segment bytes after archive publication commits. `ticdc_redo_io_duration_seconds` times buffer flush, publication, and segment fsync separately. |
 
+### CPU profiling
+
+Build with `--features pprof` and sample the capture you want to inspect. Restrict access to trusted clients.
+
+```sh
+url=http://127.0.0.1:8300/debug/pprof/profile
+curl -fS "$url" -o cpu.svg
+go tool pprof -top "$url?format=protobuf"
+```
+
+Each request samples for 10 seconds at 99 Hz by default. Set `seconds` (1–300) and `frequency` (1–1000)
+to adjust sampling. The TiKV header `Content-Type: application/protobuf` also selects protobuf output.
+For `redo apply`, pass `--enable-profiling=true` and use `127.0.0.1:6060` instead.
+
 ## Managed changefeeds
 
 The Rust extension supports an initial snapshot with `--table DB.TABLE --snapshot 1` or repeated `--filter RULE`
@@ -288,6 +302,9 @@ intended recovery point. [Redo CLI](../src/sinks/redo/mod.rs) ·
 | `SORTER_DISK_QUOTA_BYTES` | Standalone per-feed sorter disk budget, default 10 GiB. |
 | `--sorter-memory-quota-bytes` and `--sorter-disk-quota-bytes` | Managed per-feed sorter settings on the Rust CLI. |
 | `--disk-quota-bytes` | Redo capture archive log budget. Local cache, temporary decode files, and metadata can add disk usage. |
+
+To build with only the redb sorter, run `cargo build --locked --release --no-default-features --features sorter-btree`.
+Each new sorter session rebuilds its local cache from the changefeed checkpoint, including after a backend switch.
 
 The sorter uses an isolated directory per active feed. The default `sorter-lsm` feature uses RocksDB, which
 commits cache writes in atomic batches with WAL disabled. Builds with `sorter-btree` select redb. The disk budget

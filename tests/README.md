@@ -8,11 +8,17 @@
   source TiDB on 4000 and 10080, and downstream TiDB on 4001 by default. Scenarios that support
   `PORT_OFFSET` can shift those ports together.
 
-Run unit tests with `make test`. Build with `--features failpoints` for tests that use the failpoint API or the
-`TICDC_RS_FAILPOINTS` environment variable.
+Run unit tests with `make test`.
 
 ```sh
+cargo test --locked --features failpoints,pprof -- --test-threads=1 failpoint pprof
 make verify-integration
 python3 -B tests/scenarios/run.py --list
 python3 -B tests/scenarios/run.py integration-resource-test.py
 ```
+
+## Failpoints
+
+Build with `cargo build --locked --features failpoints` to inject faults through
+`TICDC_RS_FAILPOINTS` or `/debug/failpoints`. To include [CPU profiling](../design/operations.md#cpu-profiling),
+use `--features failpoints,pprof`.

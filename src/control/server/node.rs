@@ -673,8 +673,10 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         .merge(bootstrap)
         .merge(dispatchers.router())
         .merge(redo_actors.router())
-        .merge(failpoint_router())
-        .layer(axum::middleware::from_fn_with_state(http_fence, fence_http));
+        .merge(failpoint_router());
+    #[cfg(feature = "pprof")]
+    let router = router.merge(crate::profiling::router());
+    let router = router.layer(axum::middleware::from_fn_with_state(http_fence, fence_http));
     let final_failure = failed.clone();
     let mut failure = failed;
     log::info!("capture API listening on {}", listener.local_addr()?);

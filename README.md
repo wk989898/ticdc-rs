@@ -16,14 +16,7 @@ target/debug/ticdc-rs --help
 The Makefile delegates builds to Cargo. Use `make release` for an optimized binary at `target/release/ticdc-rs`,
 or call Cargo directly with `cargo build --locked` or `cargo build --locked --release`.
 
-The default `sorter-lsm` feature uses RocksDB for the local event sorter and requires libclang and a C++20 toolchain.
-The `sorter-btree` feature selects redb. Use the following command for a build that links only the redb sorter.
-
-```sh
-cargo build --locked --release --no-default-features --features sorter-btree
-```
-
-Each new sorter session rebuilds its local cache from the existing changefeed checkpoint, including after a backend switch.
+The default RocksDB sorter requires libclang and a C++20 toolchain.
 
 ## Run through TiUP
 
@@ -91,77 +84,10 @@ mysql --protocol=tcp -h127.0.0.1 -P4001 -uroot -e 'SELECT * FROM test.items;'
 The snapshot runs asynchronously. The Rust API reports `snapshot_done` and `checkpoint_tso`. Retry the target query
 until the baseline appears. New writes to `test.items` then replicate automatically.
 
-### Preserve commit order across tables
+## Feature guides
 
-Upgrade all CDC nodes before enabling ordered delivery. Older binaries cannot load a cluster
-manifest that contains an ordered feed, even when the feed is paused.
-For a new incremental MySQL or TiDB changefeed, prepare the target schema and data at the chosen start TSO.
-Pass a TOML file with `--config` to `cli changefeed create` together with `--sink-uri` and `--start-ts`.
-
-```toml
-[filter]
-rules = ["shop.orders", "shop.order_items"]
-
-[sink]
-transaction-atomicity = "ordered"
-```
-
-The dispatcher can transfer several source transactions in one request. Each source transaction
-commits its selected rows across both tables in one downstream transaction. The next transaction waits
-for that commit, even if it touches independent rows. This trades parallel throughput for commit order
-within the changefeed. The default SQL mode retains independent span writers.
-See [ordering and recovery](design/architecture.md#ordered-sql-transactions) for limitations.
-
-## Monitoring
-
-Prometheus can scrape `/metrics` on every capture. Import the [TiCDC Rust dashboard](monitoring/grafana/ticdc-rs.json)
-into Grafana for changefeed health, replication progress, puller and Event Store activity, dispatcher and sink
-metrics, and capture resources.
-[Scrape and dashboard setup](design/operations.md#monitoring)
-
-## Sink plugins
-
-MySQL/TiDB, Kafka, Pulsar, object storage, and Blackhole are enabled by default. The developer guide covers
-configuration, registration, and a complete file sink example. [Developing a sink plugin](design/sink-plugins.md)
-
-## Test locally
-
-For integration tests, install [TiUP](https://docs.pingcap.com/tidb/stable/tiup-overview/#install-tiup)
-or set `UPSTREAM_BIN_DIR` to an existing [local service bundle](tests/integration_tests/README.md#run).
-
-```sh
-make test
-make verify-integration
-make integration-prepare
-make integration-list SINK=mysql
-make integration SINK=mysql CASES=simple
-```
-
-The integration target defaults to the MySQL `simple` case. Set `CASES` to a quoted list of case names, or
-set `CASES='*'` to run the selected sink's full profile. Use `INTEGRATION_ARGS` to pass options to the runner.
-
-Classic integration tests run in local Docker and use the built Rust executable and the repository's Python
-workloads and consumers. Table comparisons use `sync_diff_inspector`. Cases execute serially and clean up rebuildable service data
-after a verified pass. [Local test setup](tests/integration_tests/README.md)
-
-## Repository map
-
-| Path | Contents |
-| --- | --- |
-| `src/capture/` | TiKV subscriptions, snapshots, transaction assembly, and the disk sorter |
-| `src/control/` and `src/config/` | Server, CLI, scheduling, and configuration validation |
-| `src/schema/` and `src/model/` | Table metadata, DDL, filters, and row values |
-| `src/protocol/` | Message formats and encoders |
-| `src/sinks/` | SQL, messaging, object storage, and redo delivery |
-| `src/runtime/` and `src/compat/` | Transport security, logging, retries, and compatibility helpers |
-| `proto/` | Protobuf definitions used for PD, TiKV, and etcd gRPC |
-| `src/` | Rust unit tests alongside their source modules |
-| `vendor/` | Patched Cargo dependencies referenced by `Cargo.toml` |
-| `design/` | [Architecture](design/architecture.md) and [operations guide](design/operations.md) |
-
-List and run the focused scenarios from the repository root.
-
-```sh
-python3 -B tests/scenarios/run.py --list
-python3 -B tests/scenarios/run.py integration-resource-test.py
-```
+- [redb sorter](design/operations.md#runtime-state-and-resource-settings)
+- [Ordered SQL transactions](design/architecture.md#ordered-sql-transactions)
+- [Sink plugins](design/sink-plugins.md)
+- [Failpoints](tests/README.md#failpoints)
+- [CPU profiling](design/operations.md#cpu-profiling)

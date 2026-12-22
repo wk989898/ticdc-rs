@@ -14,7 +14,8 @@ default = ["sorter-lsm"]
 sorter-lsm = ["dep:rocksdb"]
 sorter-btree = ["dep:redb"]
 # Test instrumentation for replication scenarios.
-failpoints = []
+failpoints = ["fail/failpoints"]
+pprof = ["dep:pprof"]
 nextgen = []
 
 [patch.crates-io]
@@ -36,6 +37,7 @@ anyhow = "1"
 async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 crc = "3"
+fail = "0.5"
 hex = "0.4"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 libc = "=0.2.191"
@@ -44,6 +46,7 @@ axum = { version = "0.7", default-features = false, features = ["json", "tokio",
 base64 = "0.22"
 object_store = { version = "=0.12.4", default-features = false, features = ["aws", "gcp", "azure", "tls-webpki-roots"] }
 prost = "0.13"
+pprof = { version = "0.15", default-features = false, features = ["flamegraph", "prost-codec"], optional = true }
 prometheus = { version = "0.13.4", default-features = false, features = ["process"] }
 pulsar = { version = "=6.9.1", default-features = false, features = ["tokio-rustls-runtime-ring", "lz4", "flate2", "zstd"] }
 percent-encoding = "2"

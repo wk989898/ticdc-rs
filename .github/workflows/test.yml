@@ -45,3 +45,7 @@ jobs:
 
       - name: Verify Rust build
         run: cargo +1.94.0 ${{ matrix.cargo_args }}
+
+      - name: Test failpoint injection and CPU profiling
+        if: matrix.name == 'Classic RocksDB'
+        run: cargo +1.94.0 test --locked --features failpoints,pprof -- --test-threads=1 failpoint pprof

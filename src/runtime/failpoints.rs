@@ -1,16 +1,12 @@
-//! Opt-in test instrumentation for the CDC runtime.
-//! Supported actions are `return`, `off`, `pause` and `sleep`, with counts, probabilities and
-//! chains. Other actions fail explicitly. The debug API is available in both
-//! builds; default builds ignore the environment and never execute injections.
+//! CDC test instrumentation backed by fail-rs. The debug API is available in
+//! both builds. Default builds ignore the environment and never inject faults.
 
 pub(crate) use enabled::{active, configured, disable, enable, init, list, value, Info};
 
 pub(crate) async fn admitted() {
     use std::sync::atomic::{AtomicBool, Ordering};
     static LOGGED: AtomicBool = AtomicBool::new(false);
-    if let Some(value) =
-        value("ticdc-rs/collector/FailpointAPITestValue").await
-    {
+    if let Some(value) = value("ticdc-rs/collector/FailpointAPITestValue").await {
         if LOGGED
             .compare_exchange(false, true, Ordering::Relaxed, Ordering::Relaxed)
             .is_ok()
@@ -67,25 +63,23 @@ async fn mysql_delay_with(
 }
 
 mod enabled {
-    use anyhow::{bail, ensure, Context, Result};
+    use anyhow::{ensure, Context, Result};
     use serde_json::{json, Value};
     use std::{
         collections::BTreeMap,
         sync::{Arc, OnceLock},
     };
-
-    use tokio::sync::{watch, Mutex};
+    use tokio::sync::Mutex;
+    use tokio_util::sync::CancellationToken;
 
     static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
 
     pub(crate) fn init() -> Result<()> {
-        let environment = if cfg!(feature = "failpoints") {
-            std::env::var("TICDC_RS_FAILPOINTS").unwrap_or_default()
-        } else {
-            String::new()
-        };
-        let registry = Registry::parse(&environment)?;
-        let _ = REGISTRY.set(Mutex::new(registry));
+        if cfg!(feature = "failpoints") && REGISTRY.get().is_none() {
+            let environment = std::env::var("TICDC_RS_FAILPOINTS").unwrap_or_default();
+            let registry = Registry::parse(&environment)?;
+            let _ = REGISTRY.set(Mutex::new(registry));
+        }
         Ok(())
     }
 
@@ -95,13 +89,7 @@ mod enabled {
 
     /// Inspect registration without consuming a count or probability action.
     pub(crate) async fn configured(name: &str) -> bool {
-        if !cfg!(feature = "failpoints") {
-            return false;
-        }
-        match REGISTRY.get() {
-            Some(registry) => registry.lock().await.point(name).is_some(),
-            None => false,
-        }
+        cfg!(feature = "failpoints") && fail::list().iter().any(|(key, _)| key == name)
     }
 
     pub(crate) async fn value(name: &str) -> Option<Value> {
@@ -109,8 +97,12 @@ mod enabled {
             return None;
         }
         let point = {
-            let registry = REGISTRY.get()?.lock().await;
-            registry.point(name)?
+            let registry = registry().lock().await;
+            // Also honor native fail::cfg and FailGuard registrations in tests.
+            let Some(point) = registry.point(name) else {
+                return selected(name).map(decode);
+            };
+            point
         };
         point.eval(name).await
     }
@@ -118,145 +110,141 @@ mod enabled {
     fn registry() -> &'static Mutex<Registry> {
         REGISTRY.get_or_init(|| Mutex::new(Registry::default()))
     }
+
     pub(crate) async fn enable(name: &str, expr: &str) -> Result<()> {
-        registry().lock().await.enable(name, expr).await
+        registry().lock().await.enable(name, expr)
     }
+
     pub(crate) async fn disable(name: &str) -> Result<()> {
-        registry().lock().await.disable(name).await
+        registry().lock().await.disable(name)
     }
+
     pub(crate) async fn list() -> Vec<Info> {
         registry().lock().await.list()
     }
+
     #[derive(serde::Serialize)]
     pub(crate) struct Info {
         pub name: String,
         pub expr: String,
     }
 
+    // fail-rs owns the actions and their counters. Keep the original HTTP
+    // expressions for GET, which excludes environment-only registrations.
     #[derive(Default)]
     struct Registry {
-        points: BTreeMap<String, Arc<Point>>,
+        // A disabled name remains known for idempotent HTTP DELETE.
+        points: BTreeMap<String, Option<Arc<Point>>>,
         api: BTreeMap<String, String>,
     }
-    struct Term {
-        modifiers: Vec<Modifier>,
-        value: Value,
-        pause: bool,
-        sleep: bool,
-    }
-    enum Modifier {
-        Count(u64),
-        Probability(f64),
+
+    #[derive(Default)]
+    struct Point {
+        serial: Mutex<()>,
+        // Keep fail-rs selection atomic with replacement, without holding
+        // the registry lock or this synchronous lock across async waits.
+        released: std::sync::Mutex<CancellationToken>,
     }
 
-    struct Point {
-        terms: Mutex<Option<Vec<Term>>>,
-        released: watch::Sender<bool>,
+    fn selected(_name: &str) -> Option<String> {
+        fail::fail_point!(_name, |arg| Some(arg.unwrap_or_default()));
+        None
     }
+
+    fn decode(arg: String) -> Value {
+        if arg.is_empty() {
+            return json!({});
+        }
+        serde_json::from_str(&arg).unwrap_or(Value::String(arg))
+    }
+
     impl Point {
-        fn new(terms: Vec<Term>) -> Self {
-            Self {
-                terms: Mutex::new(Some(terms)),
-                released: watch::channel(false).0,
-            }
-        }
         async fn eval(&self, name: &str) -> Option<Value> {
-            let mut terms = self.terms.lock().await;
-            for term in terms.as_mut()? {
-                let allowed = term.modifiers.iter_mut().all(|modifier| match modifier {
-                    Modifier::Count(count) if *count > 0 => {
-                        *count -= 1;
-                        true
-                    }
-                    Modifier::Count(_) => false,
-                    Modifier::Probability(probability) => rand::random::<f64>() <= *probability,
-                });
-                if allowed {
-                    if term.sleep {
-                        let nanos = match &term.value {
-                            // time.Duration's integer multiplication wraps in Go.
-                            Value::Number(n) => n.as_i64()?.wrapping_mul(1_000_000),
-                            Value::String(s) => crate::config_binding::parse_duration(s).ok()?,
-                            _ => return None,
-                        };
-                        let label = name.rsplit('/').next().unwrap_or(name);
-                        log::warn!(
-                            "inject {label} sleep_ns={nanos} pid={} failpoint={name}",
-                            std::process::id()
-                        );
-                        if nanos > 0 {
-                            tokio::time::sleep(std::time::Duration::from_nanos(nanos as u64)).await;
-                        }
-                        log::debug!("completed {label} sleep_ns={nanos} failpoint={name}");
-                        return Some(Value::Null);
-                    }
-                    if term.pause {
-                        let label = name.rsplit('/').next().unwrap_or(name);
-                        log::warn!(
-                            "inject {label} pause pid={} failpoint={name}",
-                            std::process::id()
-                        );
-                        // Keep this point's evaluation lock, as native terms.eval
-                        // does. Other points and the debug API remain runnable.
-                        let mut released = self.released.subscribe();
-                        while !*released.borrow_and_update() {
-                            if released.changed().await.is_err() {
-                                return None;
-                            }
-                        }
-                    }
-                    return Some(term.value.clone());
+            // Serialize callers of this point across async waits. A cancelled
+            // caller drops the guard but has already spent its fail-rs action.
+            let _guard = self.serial.lock().await;
+            let (arg, released) = {
+                let released = self.released.lock().unwrap();
+                if released.is_cancelled() {
+                    return None;
                 }
+                (selected(name)?, released.clone())
+            };
+            let label = name.rsplit('/').next().unwrap_or(name);
+            if arg == "pause" {
+                log::warn!(
+                    "inject {label} pause pid={} failpoint={name}",
+                    std::process::id()
+                );
+                released.cancelled().await;
+            } else if let Some(nanos) = arg.strip_prefix("sleep:") {
+                let nanos = nanos.parse::<i64>().ok()?;
+                log::warn!(
+                    "inject {label} sleep_ns={nanos} pid={} failpoint={name}",
+                    std::process::id()
+                );
+                if nanos > 0 {
+                    tokio::time::sleep(std::time::Duration::from_nanos(nanos as u64)).await;
+                }
+                log::debug!("completed {label} sleep_ns={nanos} failpoint={name}");
+            } else {
+                return Some(decode(arg));
             }
-            None
+            Some(Value::Null)
         }
     }
+
     impl Registry {
         fn point(&self, name: &str) -> Option<Arc<Point>> {
-            self.points.get(name).cloned()
+            self.points.get(name)?.clone()
         }
 
         fn parse(environment: &str) -> Result<Self> {
-            let mut registry = Registry::default();
+            let mut registry = Self::default();
             if !environment.is_empty() {
                 for binding in environment.split(';') {
-                    let (name, terms) = binding
+                    let (name, expr) = binding
                         .split_once('=')
                         .context("bad TICDC_RS_FAILPOINTS binding")?;
-                    ensure!(!terms.contains('='), "bad TICDC_RS_FAILPOINTS binding");
-                    registry.points.insert(
-                        name.to_string(),
-                        Arc::new(Point::new(
-                            parse_terms(terms).with_context(|| format!("failpoint {name}"))?,
-                        )),
-                    );
+                    ensure!(!expr.contains('='), "bad TICDC_RS_FAILPOINTS binding");
+                    registry.configure(name, expr)?;
                 }
             }
             Ok(registry)
         }
-        async fn enable(&mut self, name: &str, expr: &str) -> Result<()> {
-            let terms = parse_terms(expr)?;
-            if let Some(point) = self.points.get(name) {
-                let mut current = point.terms.lock().await;
-                point.released.send_replace(false);
-                *current = Some(terms);
-            } else {
-                self.points
-                    .insert(name.to_owned(), Arc::new(Point::new(terms)));
+
+        fn configure(&mut self, name: &str, expr: &str) -> Result<()> {
+            let actions = actions(expr).with_context(|| format!("failpoint {name}"))?;
+            let old = self.point(name);
+            let released = old.as_ref().map(|point| point.released.lock().unwrap());
+            fail::cfg(name, &actions)
+                .map_err(|error| anyhow::anyhow!("failpoint {name}: {error}"))?;
+            if let Some(released) = released {
+                released.cancel();
             }
+            self.points.insert(name.to_owned(), Some(Arc::default()));
+            Ok(())
+        }
+
+        fn enable(&mut self, name: &str, expr: &str) -> Result<()> {
+            self.configure(name, expr)?;
             self.api.insert(name.to_owned(), expr.to_owned());
             Ok(())
         }
-        async fn disable(&mut self, name: &str) -> Result<()> {
-            let point = self
+
+        fn disable(&mut self, name: &str) -> Result<()> {
+            let slot = self
                 .points
-                .get(name)
+                .get_mut(name)
                 .with_context(|| format!("error on {name}: failpoint: failpoint does not exist"))?;
-            point.released.send_replace(true);
-            *point.terms.lock().await = None;
+            if let Some(point) = slot.take() {
+                point.released.lock().unwrap().cancel();
+                fail::remove(name);
+            }
             self.api.remove(name);
             Ok(())
         }
+
         fn list(&self) -> Vec<Info> {
             self.api
                 .iter()
@@ -267,59 +255,34 @@ mod enabled {
                 .collect()
         }
     }
-    #[cfg(test)]
-    include!("failpoints/failpoints_inline_tests.rs");
 
-
-    fn parse_terms(mut input: &str) -> Result<Vec<Term>> {
-        let mut terms = Vec::new();
-        while !input.is_empty() {
-            let mut modifiers = Vec::new();
-            while input.starts_with(|c: char| c.is_ascii_digit()) {
-                let end = input
-                    .find(|c: char| !c.is_ascii_digit() && c != '.')
-                    .context("failpoint modifier has no action")?;
-                let number = &input[..end];
-                let suffix = input.as_bytes()[end];
-                ensure!(
-                    matches!(suffix, b'*' | b'%'),
-                    "unsupported failpoint modifier"
-                );
-                let rest = &input[end + 1..];
-                modifiers.push(match suffix {
-                    b'*' => {
-                        ensure!(
-                            number.bytes().all(|b| b.is_ascii_digit()),
-                            "invalid failpoint count"
-                        );
-                        let count: u64 = number.parse()?;
-                        ensure!(
-                            count <= i64::MAX as u64,
-                            "failpoint count exceeds native int"
-                        );
-                        Modifier::Count(count)
-                    }
-                    b'%' => {
-                        let probability: f64 = number.parse()?;
-                        ensure!(probability.is_finite(), "invalid failpoint probability");
-                        Modifier::Probability(probability / 100.0)
-                    }
-                    _ => bail!("unsupported failpoint modifier"),
-                });
-                input = rest;
+    impl Drop for Registry {
+        fn drop(&mut self) {
+            for (name, point) in &self.points {
+                if let Some(point) = point {
+                    point.released.lock().unwrap().cancel();
+                    fail::remove(name);
+                }
             }
-            let pause = input.starts_with("pause");
-            let sleep = input.starts_with("sleep");
-            let off = input.starts_with("off");
-            input = if off {
-                &input[3..]
-            } else if pause || sleep {
-                &input[5..]
-            } else {
-                input
-                    .strip_prefix("return")
-                    .context("unsupported failpoint action; expected return, off, pause or sleep")?
-            };
+        }
+    }
+
+    // Forward probability/count prefixes and chains to fail-rs. Its native
+    // sleep/pause block an OS thread, and off skips the callback. Translate
+    // those actions to returns so Tokio can wait and CDC can observe null.
+    fn actions(mut input: &str) -> Result<String> {
+        let mut actions = String::new();
+        loop {
+            let start = input
+                .find(|c: char| !matches!(c, '0'..='9' | '.' | '%' | '*'))
+                .context("missing failpoint action")?;
+            actions.push_str(&input[..start]);
+            input = &input[start..];
+            let action = ["return", "off", "pause", "sleep"]
+                .into_iter()
+                .find(|action| input.starts_with(action))
+                .context("unsupported failpoint action")?;
+            input = &input[action.len()..];
             let mut value = json!({});
             if let Some(rest) = input.strip_prefix('(') {
                 if let Some(rest) = rest.strip_prefix(')') {
@@ -338,25 +301,40 @@ mod enabled {
                         "false" => json!(false),
                         _ => json!(literal
                             .parse::<i64>()
-                            .context("unsupported failpoint return value")?),
+                            .context("unsupported failpoint value")?),
                     };
                     input = rest;
                 }
             }
-            terms.push(Term {
-                modifiers,
-                value: if off || pause { Value::Null } else { value },
-                pause,
-                sleep,
-            });
+            match action {
+                "off" => actions.push_str("return(null)"),
+                "pause" => actions.push_str("return(pause)"),
+                "sleep" => {
+                    let nanos = match value {
+                        // Go time.Duration's integer multiplication wraps.
+                        Value::Number(n) => n.as_i64().map(|n| n.wrapping_mul(1_000_000)),
+                        Value::String(s) => crate::config_binding::parse_duration(&s).ok(),
+                        _ => None,
+                    };
+                    match nanos {
+                        Some(n) => actions.push_str(&format!("return(sleep:{n})")),
+                        None => actions.push_str("off"),
+                    }
+                }
+                _ => {
+                    // fail-rs splits on every arrow, including inside strings.
+                    let arg = value.to_string().replace("->", r"-\u003e");
+                    actions.push_str(&format!("return({arg})"));
+                }
+            }
             if input.is_empty() {
-                break;
+                return Ok(actions);
             }
             input = input
                 .strip_prefix("->")
                 .context("expected failpoint chain separator")?;
+            actions.push_str("->");
         }
-        Ok(terms)
     }
 
     #[cfg(test)]

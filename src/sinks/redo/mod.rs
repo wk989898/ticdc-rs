@@ -31,7 +31,7 @@ use std::{collections::BTreeMap, env};
 pub async fn command(args: &[String]) -> Result<()> {
     let action = args.first().map(String::as_str).unwrap_or("help");
     if matches!(action, "help" | "--help" | "-h") {
-        println!("ticdc-rs redo capture --storage STORAGE_URI [--filter RULE ...] [--downstream-uri MYSQL_URI] [--disk-quota-bytes N] [--retention-seconds N] [--force-replicate true|false] [--compression none|lz4] [--flush-concurrency N] [--no-apply]\nticdc-rs redo apply --storage STORAGE_URI --sink-uri MYSQL_URI [--tmp-dir DIR] [--log-level LEVEL] [--enable-profiling=false] [--format=native|json]\nticdc-rs redo apply --storage STORAGE_URI [--downstream-uri MYSQL_URI] [--start-ts PRELOADED_TSO] [--until-ts TSO | --follow]\nticdc-rs redo gc --storage STORAGE_URI [--until-ts TSO]\nticdc-rs redo meta --storage STORAGE_URI [--tmp-dir DIR] [--format=native|json]\nmeta defaults to native checkpoint-ts/resolved-ts text; --format=json selects Rust diagnostics. Storage roots shared by multiple archives require the exact archive URI.\nStorage accepts file://, local:// and nfs:// paths or s3://bucket/prefix. NFS paths must already be mounted; REDO_CACHE_DIR selects disposable S3 cache. Capture uses UPSTREAM/PD/STATUS/SNAPSHOT/SNAPSHOT_BATCH_SIZE/FORCE_REPLICATE and SORTER_*; defaults to TABLE when --filter is omitted. Retention defaults to keeping all logs; GC cannot pass the durable delivery checkpoint.");
+        println!("ticdc-rs redo capture --storage STORAGE_URI [--filter RULE ...] [--downstream-uri MYSQL_URI] [--disk-quota-bytes N] [--retention-seconds N] [--force-replicate true|false] [--compression none|lz4] [--flush-concurrency N] [--no-apply]\nticdc-rs redo apply --storage STORAGE_URI --sink-uri MYSQL_URI [--tmp-dir DIR] [--log-level LEVEL] [--enable-profiling=true|false] [--format=native|json]\nticdc-rs redo apply --storage STORAGE_URI [--downstream-uri MYSQL_URI] [--start-ts PRELOADED_TSO] [--until-ts TSO | --follow]\nticdc-rs redo gc --storage STORAGE_URI [--until-ts TSO]\nticdc-rs redo meta --storage STORAGE_URI [--tmp-dir DIR] [--format=native|json]\nmeta defaults to native checkpoint-ts/resolved-ts text; --format=json selects Rust diagnostics. Storage roots shared by multiple archives require the exact archive URI.\nStorage accepts file://, local:// and nfs:// paths or s3://bucket/prefix. NFS paths must already be mounted; REDO_CACHE_DIR selects disposable S3 cache. Capture uses UPSTREAM/PD/STATUS/SNAPSHOT/SNAPSHOT_BATCH_SIZE/FORCE_REPLICATE and SORTER_*; defaults to TABLE when --filter is omitted. Retention defaults to keeping all logs; GC cannot pass the durable delivery checkpoint.");
         return Ok(());
     }
     ensure!(
@@ -113,12 +113,16 @@ pub async fn command(args: &[String]) -> Result<()> {
         .remove("--log-level")
         .unwrap_or_else(|| "info".into());
     crate::logging::init(None, crate::logging::level(&level)?)?;
-    if let Some(profiling) = values.remove("--enable-profiling") {
-        ensure!(
-            !profiling.parse::<bool>()?,
-            "redo HTTP profiling is not yet implemented"
-        );
-    }
+    let profiling = values
+        .remove("--enable-profiling")
+        .map(|value| value.parse::<bool>())
+        .transpose()?
+        .unwrap_or(false);
+    #[cfg(not(feature = "pprof"))]
+    ensure!(
+        !profiling,
+        "--enable-profiling requires a build with --features pprof"
+    );
     let temporary = values.remove("--tmp-dir").filter(|path| !path.is_empty());
     if let Some(path) = &temporary {
         std::fs::create_dir_all(path)?;
@@ -193,6 +197,12 @@ pub async fn command(args: &[String]) -> Result<()> {
                 .map(crate::sql_sink::connection_uri)
                 .unwrap_or_else(|| Ok(crate::setting("DOWNSTREAM", "mysql://root@127.0.0.1:4001")))
         })?;
+    #[cfg(feature = "pprof")]
+    let _profiler = if profiling {
+        Some(crate::profiling::serve_redo().await?)
+    } else {
+        None
+    };
     let (stop, control) =
         crate::worker::Control::new(crate::setting("UPSTREAM", "mysql://root@127.0.0.1:4000"));
     let receiver = control.stop_receiver();

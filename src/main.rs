@@ -213,6 +213,9 @@ mod storage;
 pub mod encryption;
 #[path = "runtime/failpoints.rs"]
 mod failpoints;
+#[cfg(feature = "pprof")]
+#[path = "runtime/profiling.rs"]
+mod profiling;
 #[path = "runtime/logging/mod.rs"]
 mod logging;
 #[path = "runtime/ticdc_metrics.rs"]

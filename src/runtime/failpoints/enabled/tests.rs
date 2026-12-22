@@ -1,289 +1,359 @@
-        use super::*;
+use super::*;
 
-        #[tokio::test]
-        async fn inspecting_slow_event_configuration_preserves_counted_actions() {
-            let name = format!("slow-configuration-{}", uuid::Uuid::new_v4());
-            enable(&name, "2*return(true)").await.unwrap();
-            assert_eq!(configured(&name).await, cfg!(feature = "failpoints"));
-            assert_eq!(configured(&name).await, cfg!(feature = "failpoints"));
-            if cfg!(feature = "failpoints") {
-                assert!(active(&name).await);
-                assert!(active(&name).await);
-            }
-            assert!(!active(&name).await);
-            disable(&name).await.unwrap();
-        }
+#[cfg(feature = "failpoints")]
+use tokio::sync::watch;
 
-        #[cfg(feature = "failpoints")]
-        #[tokio::test]
-        async fn mysql_hang_is_cancellable_and_counted() {
-            use super::super::mysql_delay_with;
-            use std::time::Duration;
-            use tokio::time::timeout;
+#[cfg(feature = "failpoints")]
+impl Registry {
+    async fn eval(&self, name: &str) -> Option<Value> {
+        self.point(name)?.eval(name).await
+    }
+}
 
-            let canonical = "ticdc-rs/sql/MySQLSinkHangLongTime";
-            let mut registry =
-                Registry::parse(&format!("{canonical}=0*return(true)"))
-                    .unwrap();
-            let (_sender, stop) = watch::channel(false);
-            timeout(
-                Duration::from_millis(100),
-                mysql_delay_with(canonical, &stop, registry.eval(canonical)),
-            )
+#[tokio::test]
+async fn inspecting_slow_event_configuration_preserves_counted_actions() {
+    let name = format!("slow-configuration-{}", uuid::Uuid::new_v4());
+    enable(&name, "2*return(true)").await.unwrap();
+    assert_eq!(configured(&name).await, cfg!(feature = "failpoints"));
+    assert_eq!(configured(&name).await, cfg!(feature = "failpoints"));
+    if cfg!(feature = "failpoints") {
+        assert!(active(&name).await);
+        assert!(active(&name).await);
+    }
+    assert!(!active(&name).await);
+    disable(&name).await.unwrap();
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn mysql_hang_is_cancellable_and_counted() {
+    use super::super::mysql_delay_with;
+    use std::time::Duration;
+    use tokio::time::timeout;
+
+    let canonical = "ticdc-rs/sql/MySQLSinkHangLongTime";
+    let mut registry = Registry::parse(&format!("{canonical}=0*return(true)")).unwrap();
+    let (_sender, stop) = watch::channel(false);
+    timeout(
+        Duration::from_millis(100),
+        mysql_delay_with(canonical, &stop, registry.eval(canonical)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    registry.disable(canonical).unwrap();
+    timeout(
+        Duration::from_millis(100),
+        mysql_delay_with(canonical, &stop, registry.eval(canonical)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    registry.enable(canonical, "off").unwrap();
+    assert_eq!(registry.eval(canonical).await, Some(Value::Null));
+    // Native off is active/null; the DML callback ignores its value.
+    {
+        let (sender, stop) = watch::channel(false);
+        let pending = mysql_delay_with(canonical, &stop, registry.eval(canonical));
+        tokio::pin!(pending);
+        assert!(timeout(Duration::from_millis(25), &mut pending)
+            .await
+            .is_err());
+        sender.send(true).unwrap();
+        assert!(timeout(Duration::from_millis(100), &mut pending)
             .await
             .unwrap()
-            .unwrap();
-            registry.disable(canonical).await.unwrap();
-            timeout(
-                Duration::from_millis(100),
-                mysql_delay_with(canonical, &stop, registry.eval(canonical)),
-            )
+            .unwrap_err()
+            .is::<crate::worker::Stopped>());
+    }
+
+    drop(registry);
+    let registry = Registry::parse(&format!("{canonical}=1*return(true)")).unwrap();
+    let (_cancelled, stopped) = watch::channel(true);
+    assert!(
+        mysql_delay_with(canonical, &stopped, registry.eval(canonical))
+            .await
+            .unwrap_err()
+            .is::<crate::worker::Stopped>()
+    );
+    {
+        let (sender, stop) = watch::channel(false);
+        let pending = mysql_delay_with(canonical, &stop, registry.eval(canonical));
+        tokio::pin!(pending);
+        assert!(timeout(Duration::from_millis(25), &mut pending)
+            .await
+            .is_err());
+        sender.send(true).unwrap();
+        assert!(timeout(Duration::from_millis(100), &mut pending)
             .await
             .unwrap()
-            .unwrap();
-            registry.enable(canonical, "off").await.unwrap();
-            assert_eq!(registry.eval(canonical).await, Some(Value::Null));
-            // Native off is active/null; the DML callback ignores its value.
-            {
-                let (sender, stop) = watch::channel(false);
-                let pending = mysql_delay_with(canonical, &stop, registry.eval(canonical));
-                tokio::pin!(pending);
-                assert!(timeout(Duration::from_millis(25), &mut pending)
-                    .await
-                    .is_err());
-                sender.send(true).unwrap();
-                assert!(timeout(Duration::from_millis(100), &mut pending)
-                    .await
-                    .unwrap()
-                    .unwrap_err()
-                    .is::<crate::worker::Stopped>());
-            }
+            .unwrap_err()
+            .is::<crate::worker::Stopped>());
+    }
+    timeout(
+        Duration::from_millis(100),
+        mysql_delay_with(canonical, &stop, registry.eval(canonical)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    drop(registry);
+    let registry = Registry::parse(&format!("{canonical}Unknown=return(true)")).unwrap();
+    timeout(
+        Duration::from_millis(100),
+        mysql_delay_with(canonical, &stop, registry.eval(canonical)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+}
 
-            let registry = Registry::parse(&format!("{canonical}=1*return(true)")).unwrap();
-            let (_cancelled, stopped) = watch::channel(true);
-            assert!(
-                mysql_delay_with(canonical, &stopped, registry.eval(canonical))
-                    .await
-                    .unwrap_err()
-                    .is::<crate::worker::Stopped>()
-            );
-            {
-                let (sender, stop) = watch::channel(false);
-                let pending = mysql_delay_with(canonical, &stop, registry.eval(canonical));
-                tokio::pin!(pending);
-                assert!(timeout(Duration::from_millis(25), &mut pending)
-                    .await
-                    .is_err());
-                sender.send(true).unwrap();
-                assert!(timeout(Duration::from_millis(100), &mut pending)
-                    .await
-                    .unwrap()
-                    .unwrap_err()
-                    .is::<crate::worker::Stopped>());
-            }
-            timeout(
-                Duration::from_millis(100),
-                mysql_delay_with(canonical, &stop, registry.eval(canonical)),
-            )
-            .await
-            .unwrap()
-            .unwrap();
-            let registry = Registry::parse(&format!("{canonical}Unknown=return(true)")).unwrap();
-            timeout(
-                Duration::from_millis(100),
-                mysql_delay_with(canonical, &stop, registry.eval(canonical)),
-            )
-            .await
-            .unwrap()
-            .unwrap();
-        }
-
-        #[tokio::test]
-        async fn sleep_evaluation_matches_the_pinned_native_library() {
-            let cases: Vec<Value> = serde_json::from_str(include_str!(
-                "../../../../tests/fixtures/failpoint-sleep-native.json"
-            ))
-            .unwrap();
-            assert_eq!(cases.len(), 28);
-            for case in cases {
-                let term = case["term"].as_str().unwrap();
-                let parsed = Registry::parse(&format!("point={term}"));
-                assert_eq!(parsed.is_ok(), case["enabled"], "{term}");
-                let Ok(registry) = parsed else { continue };
-                for expected in case["calls"].as_array().unwrap() {
-                    let actual = registry.eval("point").await;
-                    assert_eq!(actual.is_some(), expected["active"], "{term}");
-                    if let Some(actual) = actual {
-                        assert_eq!(actual, expected["value"], "{term}");
-                    }
-                }
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn sleep_evaluation_matches_the_pinned_native_library() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../../tests/fixtures/failpoint-sleep-native.json"
+    ))
+    .unwrap();
+    assert_eq!(cases.len(), 28);
+    for case in cases {
+        let term = case["term"].as_str().unwrap();
+        let parsed = Registry::parse(&format!("sleep-fixture={term}"));
+        assert_eq!(parsed.is_ok(), case["enabled"], "{term}");
+        let Ok(registry) = parsed else { continue };
+        for expected in case["calls"].as_array().unwrap() {
+            let actual = registry.eval("sleep-fixture").await;
+            assert_eq!(actual.is_some(), expected["active"], "{term}");
+            if let Some(actual) = actual {
+                assert_eq!(actual, expected["value"], "{term}");
             }
         }
+    }
+}
 
-        #[tokio::test]
-        async fn sleep_yields_and_cancellation_keeps_the_remaining_count() {
-            let mut registry =
-                Registry::parse("point=2*sleep(40)->return(9);other=return(7)").unwrap();
-            let point = registry.points["point"].clone();
-            let first = tokio::spawn(async move { point.eval("point").await });
-            tokio::task::yield_now().await;
-            assert!(!first.is_finished());
-            assert_eq!(registry.eval("other").await, Some(json!(7)));
-            first.abort();
-            assert!(first.await.unwrap_err().is_cancelled());
-            let begin = std::time::Instant::now();
-            assert_eq!(registry.eval("point").await, Some(Value::Null));
-            assert!(begin.elapsed() >= std::time::Duration::from_millis(40));
-            assert_eq!(registry.eval("point").await, Some(json!(9)));
-            registry.disable("point").await.unwrap();
-            assert_eq!(registry.eval("point").await, None);
-        }
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn sleep_yields_and_cancellation_keeps_the_remaining_count() {
+    let mut registry =
+        Registry::parse("sleep-cancel=2*sleep(40)->return(9);sleep-cancel-other=return(7)")
+            .unwrap();
+    let point = registry.point("sleep-cancel").unwrap();
+    let first = tokio::spawn(async move { point.eval("sleep-cancel").await });
+    tokio::task::yield_now().await;
+    assert!(!first.is_finished());
+    assert_eq!(registry.eval("sleep-cancel-other").await, Some(json!(7)));
+    first.abort();
+    assert!(first.await.unwrap_err().is_cancelled());
+    let begin = std::time::Instant::now();
+    assert_eq!(registry.eval("sleep-cancel").await, Some(Value::Null));
+    assert!(begin.elapsed() >= std::time::Duration::from_millis(40));
+    assert_eq!(registry.eval("sleep-cancel").await, Some(json!(9)));
+    registry.disable("sleep-cancel").unwrap();
+    assert_eq!(registry.eval("sleep-cancel").await, None);
+}
 
-        #[tokio::test]
-        async fn api_replacement_and_disable_share_runtime_counts_without_listing_environment_points(
-        ) {
-            let mut registry = Registry::parse("env=2*return(13)").unwrap();
-            assert!(registry.list().is_empty());
-            assert_eq!(registry.eval("env").await, Some(json!(13)));
-            registry.enable("z", "2*return(7)").await.unwrap();
-            registry.enable("a", "return(false)").await.unwrap();
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn api_replacement_and_disable_share_runtime_counts_without_listing_environment_points() {
+    let mut registry = Registry::parse("env=2*return(13)").unwrap();
+    assert!(registry.list().is_empty());
+    assert_eq!(registry.eval("env").await, Some(json!(13)));
+    registry.enable("z", "2*return(7)").unwrap();
+    registry.enable("a", "return(false)").unwrap();
+    assert_eq!(
+        serde_json::to_value(registry.list()).unwrap(),
+        json!([
+            {"name":"a","expr":"return(false)"},{"name":"z","expr":"2*return(7)"}
+        ])
+    );
+    assert_eq!(registry.eval("z").await, Some(json!(7)));
+    assert!(registry.enable("z", "return(nil)").is_err());
+    assert_eq!(registry.eval("z").await, Some(json!(7)));
+    assert_eq!(registry.eval("z").await, None);
+    registry.enable("z", "1*return(9)").unwrap();
+    assert_eq!(registry.eval("z").await, Some(json!(9)));
+    assert_eq!(registry.eval("z").await, None);
+    registry.disable("z").unwrap();
+    registry.disable("z").unwrap();
+    assert!(registry.disable("missing").is_err());
+    registry.enable("env", "return(42)").unwrap();
+    assert_eq!(registry.eval("env").await, Some(json!(42)));
+    registry.disable("env").unwrap();
+    assert_eq!(registry.eval("env").await, None);
+    assert_eq!(registry.list().len(), 1);
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn counted_callback_terms_match_pinned_go_evaluations() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../../tests/fixtures/failpoint-terms-native.json"
+    ))
+    .unwrap();
+    assert_eq!(cases.len(), 21);
+    for case in cases {
+        let term = case["term"].as_str().unwrap();
+        let registry = Registry::parse(&format!("callback-fixture={term}"));
+        assert_eq!(
+            registry.is_ok(),
+            case["enabled"].as_bool().unwrap(),
+            "{term}"
+        );
+        let Ok(registry) = registry else { continue };
+        for expected in case["calls"].as_array().unwrap() {
+            let actual = registry.eval("callback-fixture").await;
             assert_eq!(
-                serde_json::to_value(registry.list()).unwrap(),
-                json!([
-                    {"name":"a","expr":"return(false)"},{"name":"z","expr":"2*return(7)"}
-                ])
+                actual.is_some(),
+                expected["active"].as_bool().unwrap(),
+                "{term}"
             );
-            assert_eq!(registry.eval("z").await, Some(json!(7)));
-            assert!(registry.enable("z", "return(nil)").await.is_err());
-            assert_eq!(registry.eval("z").await, Some(json!(7)));
-            assert_eq!(registry.eval("z").await, None);
-            registry.enable("z", "1*return(9)").await.unwrap();
-            assert_eq!(registry.eval("z").await, Some(json!(9)));
-            assert_eq!(registry.eval("z").await, None);
-            registry.disable("z").await.unwrap();
-            registry.disable("z").await.unwrap();
-            assert!(registry.disable("missing").await.is_err());
-            registry.enable("env", "return(42)").await.unwrap();
-            assert_eq!(registry.eval("env").await, Some(json!(42)));
-            registry.disable("env").await.unwrap();
-            assert_eq!(registry.eval("env").await, None);
-            assert_eq!(registry.list().len(), 1);
+            if let Some(value) = actual {
+                assert_eq!(value, expected["value"], "{term}");
+            }
         }
+    }
+}
 
-        #[tokio::test]
-        async fn counted_callback_terms_match_pinned_go_evaluations() {
-            let cases: Vec<Value> = serde_json::from_str(include_str!(
-                "../../../../tests/fixtures/failpoint-terms-native.json"
-            ))
-            .unwrap();
-            assert_eq!(cases.len(), 21);
-            for case in cases {
-                let term = case["term"].as_str().unwrap();
-                let registry = Registry::parse(&format!("point={term}"));
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn names_and_replacements_keep_independent_counts() {
+    let registry = Registry::parse(
+        "replacement-a=1*return(true);replacement-b=2*return(false);replacement-a=3*return(7)",
+    )
+    .unwrap();
+    assert_eq!(registry.eval("missing").await, None);
+    for _ in 0..3 {
+        assert_eq!(registry.eval("replacement-a").await, Some(json!(7)));
+    }
+    assert_eq!(registry.eval("replacement-a").await, None);
+    assert_eq!(registry.eval("replacement-b").await, Some(json!(false)));
+    assert_eq!(registry.eval("replacement-b").await, Some(json!(false)));
+    assert_eq!(registry.eval("replacement-b").await, None);
+    assert!(Registry::parse("replacement=return(nil)").is_err());
+    assert!(Registry::parse("replacement=1πreturn(true)").is_err());
+    assert!(Registry::parse("replacement=panic(1)").is_err());
+    assert!(Registry::parse("replacement=1*return(true);").is_err());
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn concurrent_calls_consume_one_shared_count() {
+    let registry = Arc::new(Registry::parse("concurrent=7*return(true)").unwrap());
+    let tasks = (0..64)
+        .map(|_| {
+            let registry = registry.clone();
+            tokio::spawn(async move { registry.eval("concurrent").await.is_some() })
+        })
+        .collect::<Vec<_>>();
+    let mut active = 0;
+    for task in tasks {
+        active += usize::from(task.await.unwrap());
+    }
+    assert_eq!(active, 7);
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn pause_results_match_the_pinned_native_library() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../../tests/fixtures/failpoint-pause-native.json"
+    ))
+    .unwrap();
+    assert_eq!(cases.len(), 16);
+    let result = |value: Option<Value>| serde_json::json!({"active":value.is_some(),"value":value});
+    for case in cases {
+        let parsed = Registry::parse(&format!("pause-fixture={}", case["term"].as_str().unwrap()));
+        assert_eq!(parsed.is_ok(), case["enabled"], "{case}");
+        let Ok(mut registry) = parsed else { continue };
+        if let Some(prefix) = case["prefix"].as_array() {
+            for expected in prefix {
                 assert_eq!(
-                    registry.is_ok(),
-                    case["enabled"].as_bool().unwrap(),
-                    "{term}"
-                );
-                let Ok(registry) = registry else { continue };
-                for expected in case["calls"].as_array().unwrap() {
-                    let actual = registry.eval("point").await;
-                    assert_eq!(
-                        actual.is_some(),
-                        expected["active"].as_bool().unwrap(),
-                        "{term}"
-                    );
-                    if let Some(value) = actual {
-                        assert_eq!(value, expected["value"], "{term}");
-                    }
-                }
-            }
-        }
-
-        #[tokio::test]
-        async fn names_and_replacements_keep_independent_counts() {
-            let registry =
-                Registry::parse("a=1*return(true);b=2*return(false);a=3*return(7)").unwrap();
-            assert_eq!(registry.eval("missing").await, None);
-            for _ in 0..3 {
-                assert_eq!(registry.eval("a").await, Some(json!(7)));
-            }
-            assert_eq!(registry.eval("a").await, None);
-            assert_eq!(registry.eval("b").await, Some(json!(false)));
-            assert_eq!(registry.eval("b").await, Some(json!(false)));
-            assert_eq!(registry.eval("b").await, None);
-            assert!(Registry::parse("point=return(nil)").is_err());
-            assert!(Registry::parse("point=1πreturn(true)").is_err());
-            assert!(Registry::parse("point=panic(1)").is_err());
-            assert!(Registry::parse("point=1*return(true);").is_err());
-        }
-
-        #[tokio::test]
-        async fn concurrent_calls_consume_one_shared_count() {
-            let registry = Arc::new(Registry::parse("point=7*return(true)").unwrap());
-            let tasks = (0..64)
-                .map(|_| {
-                    let registry = registry.clone();
-                    tokio::spawn(async move { registry.eval("point").await.is_some() })
-                })
-                .collect::<Vec<_>>();
-            let mut active = 0;
-            for task in tasks {
-                active += usize::from(task.await.unwrap());
-            }
-            assert_eq!(active, 7);
-        }
-
-        #[tokio::test]
-        async fn pause_results_match_the_pinned_native_library() {
-            let cases: Vec<Value> = serde_json::from_str(include_str!(
-                "../../../../tests/fixtures/failpoint-pause-native.json"
-            ))
-            .unwrap();
-            assert_eq!(cases.len(), 16);
-            let result =
-                |value: Option<Value>| serde_json::json!({"active":value.is_some(),"value":value});
-            for case in cases {
-                let parsed = Registry::parse(&format!("point={}", case["term"].as_str().unwrap()));
-                assert_eq!(parsed.is_ok(), case["enabled"], "{case}");
-                let Ok(mut registry) = parsed else { continue };
-                if let Some(prefix) = case["prefix"].as_array() {
-                    for expected in prefix {
-                        assert_eq!(result(registry.eval("point").await), *expected, "{case}");
-                    }
-                }
-                let point = registry.points["point"].clone();
-                let task = tokio::spawn(async move { point.eval("point").await });
-                // This test uses one runtime thread: an immediate action runs
-                // to completion, while pause yields with the point lock held.
-                tokio::task::yield_now().await;
-                assert_eq!(!task.is_finished(), case["blocked"], "{case}");
-                registry.disable("point").await.unwrap();
-                assert_eq!(result(task.await.unwrap()), case["released"], "{case}");
-                assert_eq!(
-                    result(registry.eval("point").await),
-                    case["disabled"],
+                    result(registry.eval("pause-fixture").await),
+                    *expected,
                     "{case}"
                 );
             }
         }
+        let point = registry.point("pause-fixture").unwrap();
+        let task = tokio::spawn(async move { point.eval("pause-fixture").await });
+        // This test uses one runtime thread: an immediate action runs
+        // to completion, while pause yields with the point lock held.
+        tokio::task::yield_now().await;
+        assert_eq!(!task.is_finished(), case["blocked"], "{case}");
+        registry.disable("pause-fixture").unwrap();
+        assert_eq!(result(task.await.unwrap()), case["released"], "{case}");
+        assert_eq!(
+            result(registry.eval("pause-fixture").await),
+            case["disabled"],
+            "{case}"
+        );
+    }
+}
 
-        #[tokio::test]
-        async fn cancelling_one_pause_preserves_the_point_and_other_waiters() {
-            let mut registry = Registry::parse("point=2*pause->return(9);other=return(7)").unwrap();
-            let point = registry.points["point"].clone();
-            let first = tokio::spawn(async move { point.eval("point").await });
-            tokio::task::yield_now().await;
-            assert!(!first.is_finished());
-            assert_eq!(registry.eval("other").await, Some(json!(7)));
-            first.abort();
-            assert!(first.await.unwrap_err().is_cancelled());
-            let point = registry.points["point"].clone();
-            let second = tokio::spawn(async move { point.eval("point").await });
-            tokio::task::yield_now().await;
-            assert!(!second.is_finished());
-            registry.disable("point").await.unwrap();
-            assert_eq!(second.await.unwrap(), Some(Value::Null));
-            assert_eq!(registry.eval("point").await, None);
-        }
-    
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn cancelling_one_pause_preserves_the_point_and_other_waiters() {
+    let mut registry =
+        Registry::parse("pause-cancel=2*pause->return(9);pause-cancel-other=return(7)").unwrap();
+    let point = registry.point("pause-cancel").unwrap();
+    let first = tokio::spawn(async move { point.eval("pause-cancel").await });
+    tokio::task::yield_now().await;
+    assert!(!first.is_finished());
+    assert_eq!(registry.eval("pause-cancel-other").await, Some(json!(7)));
+    first.abort();
+    assert!(first.await.unwrap_err().is_cancelled());
+    let point = registry.point("pause-cancel").unwrap();
+    let second = tokio::spawn(async move { point.eval("pause-cancel").await });
+    tokio::task::yield_now().await;
+    assert!(!second.is_finished());
+    registry.disable("pause-cancel").unwrap();
+    assert_eq!(second.await.unwrap(), Some(Value::Null));
+    assert_eq!(registry.eval("pause-cancel").await, None);
+}
+
+#[tokio::test]
+async fn runtime_uses_the_fail_rs_registry_and_build_feature() {
+    assert_eq!(fail::has_failpoints(), cfg!(feature = "failpoints"));
+    let name = "ticdc-rs/test/shared-counter";
+    let _guard = fail::FailGuard::new(name, "2*return(17)").unwrap();
+    assert_eq!(configured(name).await, fail::has_failpoints());
+    if fail::has_failpoints() {
+        assert_eq!(value(name).await, Some(json!(17)));
+        assert_eq!(selected(name).as_deref(), Some("17"));
+    }
+    assert_eq!(value(name).await, None);
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn api_and_fail_rs_share_counts_and_handle_quoted_action_separators() {
+    let name = "ticdc-rs/test/shared-actions";
+    let expr = r#"100%2*return("a->b")->return(false)"#;
+    let mut registry = Registry::default();
+    registry.enable(name, expr).unwrap();
+    assert_eq!(registry.list()[0].expr, expr);
+    assert_eq!(registry.eval(name).await, Some(json!("a->b")));
+    assert_eq!(selected(name).map(decode), Some(json!("a->b")));
+    assert_eq!(registry.eval(name).await, Some(json!(false)));
+    registry.disable(name).unwrap();
+    assert!(!configured(name).await);
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn replacing_pause_releases_old_waiters_without_spending_the_new_action() {
+    let name = "ticdc-rs/test/replace-pause";
+    let mut registry = Registry::default();
+    registry.enable(name, "pause").unwrap();
+    let old = registry.point(name).unwrap();
+    let waiting = old.eval(name);
+    tokio::pin!(waiting);
+    assert!(futures_util::poll!(&mut waiting).is_pending());
+    assert!(registry.enable(name, "1.5*return(42)").is_err());
+    assert!(futures_util::poll!(&mut waiting).is_pending());
+    registry.enable(name, "1*return(42)").unwrap();
+    assert_eq!(waiting.await, Some(Value::Null));
+    assert_eq!(old.eval(name).await, None);
+    assert_eq!(registry.eval(name).await, Some(json!(42)));
+    assert_eq!(registry.eval(name).await, None);
+}
