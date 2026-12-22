@@ -186,11 +186,14 @@ def main():
             case.wait(data_pid)
             case.wait(crash_pid)
             print("All workloads completed", flush=True)
-            # The final restart can leave hundreds of CREATEs queued. Wait for
-            # the last one before spending the full comparison retry budget.
+            # A final restart can leave hundreds of CREATEs queued. Give the
+            # second half its own retry budget only after the first catches up.
             tables = (case.work / "created_tables.txt").read_text().splitlines()
             if not tables:
                 raise AssertionError("DDL workload created no tables")
+            if len(tables) > 1:
+                midpoint = tables[(len(tables) - 1) // 2]
+                case.downstream_table(f"checkpoint_race_test.{midpoint}", "180")
             case.downstream_table(f"checkpoint_race_test.{tables[-1]}", "180")
             case.compare("conf/diff_config.toml", "100")
             print("=== Checkpoint race condition test completed successfully ===", flush=True)
