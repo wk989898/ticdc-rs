@@ -8,51 +8,33 @@ from harness import Case
 
 def main():
     with Case(__file__) as case:
-        checkpoint1 = ""
+        def timestamps():
+            status = case.cdc_json("cdc_cli_changefeed", "query", "--changefeed-id=test4")
+            return status["resolved_ts"], status["checkpoint_tso"]
 
-        def check_ts_forward(*args):
-            nonlocal checkpoint1
-            changefeedid = args[0]
-            rts1 = case.pipeline(
-                [
-                    (("cdc_cli_changefeed", "query", f"--changefeed-id={changefeedid}"), {}),
-                    (("jq", ".resolved_ts"), {}),
-                ],
-                capture=True,
-            )
-            checkpoint1 = case.pipeline(
-                [
-                    (("cdc_cli_changefeed", "query", f"--changefeed-id={changefeedid}"), {}),
-                    (("jq", ".checkpoint_tso"), {}),
-                ],
-                capture=True,
-            )
-            time.sleep(5)
-            rts2 = case.pipeline(
-                [
-                    (("cdc_cli_changefeed", "query", f"--changefeed-id={changefeedid}"), {}),
-                    (("jq", ".resolved_ts"), {}),
-                ],
-                capture=True,
-            )
-            checkpoint2 = case.pipeline(
-                [
-                    (("cdc_cli_changefeed", "query", f"--changefeed-id={changefeedid}"), {}),
-                    (("jq", ".checkpoint_tso"), {}),
-                ],
-                capture=True,
-            )
-            if (rts1 != "null") and (rts1 != "0"):
-                if (int(rts1) != int(rts2)) or (int(checkpoint1) != int(checkpoint2)):
-                    print(
-                        f"changefeed is working normally rts: {rts1}->{rts2} checkpoint: {checkpoint1}->{checkpoint2}",
-                        flush=True,
-                    )
-                    return
-            raise SystemExit(1)
+        def check_ts_forward(min_checkpoint=0):
+            before = None
+
+            def advanced():
+                nonlocal before
+                resolved, checkpoint = timestamps()
+                if not resolved or not checkpoint or checkpoint < min_checkpoint:
+                    return False
+                if before is None:
+                    before = resolved, checkpoint
+                    return False
+                if resolved <= before[0] or checkpoint <= before[1]:
+                    return False
+                print(
+                    f"changefeed is working normally rts: {before[0]}->{resolved} checkpoint: {before[1]}->{checkpoint}",
+                    flush=True,
+                )
+                return True
+
+            # Allow for subscription startup and a full 30-second sync point interval.
+            case.wait_for(31, advanced, interval=2)
 
         def run():
-            nonlocal checkpoint1
             # No need to test kafka and storage sink.
             if case.sink != "mysql":
                 case.skip("unsupported configuration")
@@ -67,27 +49,20 @@ def main():
                 f"--config={case.directory}/conf/changefeed.toml",
                 "--changefeed-id=test4",
             )
-            check_ts_forward("test4")
+            check_ts_forward()
             case.call("cdc_cli_changefeed", "pause", "--changefeed-id=test4")
             time.sleep(15)
-            checkpoint1 = case.pipeline(
-                [
-                    (("cdc_cli_changefeed", "query", "--changefeed-id=test4"), {}),
-                    (("jq", ".checkpoint_tso"), {}),
-                ],
-                capture=True,
-            )
-            # add a large number to avoid the problem of losing precision when jq processing large integers
-            checkpoint1 = int(checkpoint1) + 1000000
+            _, paused_checkpoint = timestamps()
+            forward_checkpoint = paused_checkpoint + 1_000_000
             # resume a forward checkpointTs
             case.call(
                 "cdc_cli_changefeed",
                 "resume",
                 "--changefeed-id=test4",
                 "--no-confirm",
-                f"--overwrite-checkpoint-ts={checkpoint1}",
+                f"--overwrite-checkpoint-ts={forward_checkpoint}",
             )
-            check_ts_forward("test4")
+            check_ts_forward(forward_checkpoint)
             case.call("cleanup_process", case.binary)
 
         run()
