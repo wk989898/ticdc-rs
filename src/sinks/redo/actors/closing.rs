@@ -171,20 +171,28 @@ impl Registry {
                     actors.closing.remove(&role);
                 }
                 if let Some(previous) = actors.closing.get(&role) {
-                    let bridged = permit.command.follows_retirement(
-                        &previous.permit.borrow().command,
-                        previous.done.load(Ordering::Acquire),
-                        previous.instance,
-                        published.as_ref(),
-                    );
-                    ensure!(
-                        previous.work().same_writer(&permit.command.work)
-                            && (previous.permit.borrow().command.operation
-                                == permit.command.operation
-                                || bridged)
-                            && previous.permit.borrow().revision <= revision,
-                        "conflicting redo close"
-                    );
+                    {
+                        let old = previous.permit.borrow();
+                        let done = previous.done.load(Ordering::Acquire);
+                        let command = &permit.command;
+                        ensure!(
+                            old.revision <= revision
+                                && old.command.work.same_writer(&command.work)
+                                && (old.command.operation == command.operation
+                                    || command.reuses_closed_writer(
+                                        &old.command,
+                                        done,
+                                        previous.instance,
+                                    )
+                                    || command.follows_retirement(
+                                        &old.command,
+                                        done,
+                                        previous.instance,
+                                        published.as_ref(),
+                                    )),
+                            "conflicting redo close"
+                        );
+                    }
                     previous.permit.send_replace(permit.clone());
                 } else {
                     let physical = actors

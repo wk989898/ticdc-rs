@@ -64,6 +64,42 @@
         )
     }
     #[test]
+    fn replacement_intent_reuses_only_the_completed_close_of_the_same_assignment() {
+        let (mut pending, mut closed) = admitted_merge();
+        let parent = closed.parents.remove(0);
+        closed.parents.clear();
+        closed.action = Action::Close;
+        closed.work.capture = parent.replica.capture;
+        closed.work.shape.replica = parent.replica.id;
+        closed.work.shape.span = Some(parent.replica.span);
+        closed.actor_revision = 25;
+        closed.instance = parent.instance;
+        closed.matches(&pending).unwrap();
+
+        let mut next = closed.clone();
+        next.operation = "replacement".into();
+        pending.operations.get_mut(&42).unwrap().id = next.operation.clone();
+        next.instance = 0;
+        next.pending_revision += 1;
+        next.matches(&pending).unwrap();
+        assert!(closed.matches(&pending).is_err());
+        assert!(next.reuses_closed_writer(&closed, true, parent.instance));
+        assert!(!next.reuses_closed_writer(&closed, false, parent.instance));
+        assert!(!next.reuses_closed_writer(&closed, true, parent.instance + 1));
+        next.instance = parent.instance + 1;
+        assert!(!next.reuses_closed_writer(&closed, true, parent.instance));
+        next.instance = parent.instance;
+        assert!(next.reuses_closed_writer(&closed, true, parent.instance));
+        next.actor_revision += 1;
+        assert!(!next.reuses_closed_writer(&closed, true, parent.instance));
+        next.actor_revision -= 1;
+        next.work.layout_revision += 1;
+        assert!(!next.reuses_closed_writer(&closed, true, parent.instance));
+        next.work.layout_revision -= 1;
+        next.pending_revision = closed.pending_revision;
+        assert!(!next.reuses_closed_writer(&closed, true, parent.instance));
+    }
+    #[test]
     fn admitted_merge_commands_require_the_exact_physical_parent_snapshot() {
         let (mut pending, mut command) = admitted_merge();
         command.matches(&pending).unwrap();

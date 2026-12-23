@@ -340,6 +340,26 @@ impl Command {
     pub(in crate::redo) fn parents_empty(&self) -> bool {
         self.parents.is_empty()
     }
+    // Failover can replace a pending operation after its writer drained but
+    // before the layout changed. Inventory then has no live instance to name.
+    // Only a newer canonical intent for the exact assignment can reuse that drain.
+    pub(in crate::redo) fn reuses_closed_writer(
+        &self,
+        previous: &Self,
+        done: bool,
+        instance: u64,
+    ) -> bool {
+        done
+            && self.action == Action::Close
+            && previous.action == Action::Close
+            && self.retirement.is_none()
+            && previous.retirement.is_none()
+            && self.pending_revision > previous.pending_revision
+            && self.actor_revision == previous.actor_revision
+            && self.work == previous.work
+            && (previous.instance == 0 || previous.instance == instance)
+            && (self.instance == 0 || self.instance == instance)
+    }
     pub(in crate::redo) fn follows_retirement(
         &self,
         previous: &Self,
