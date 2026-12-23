@@ -62,6 +62,35 @@ fn updated_old_columns_preserve_null_transitions_and_complete_after_image() {
 }
 
 #[test]
+fn updated_columns_match_by_name_and_keep_preimage_order() {
+    let config = Config {
+        only_output_updated_columns: true,
+        ..Default::default()
+    };
+    let after = [json!(1), json!(2), json!(3)];
+    let before = [json!(9), json!(2), json!(1)];
+    for sparse in [false, true] {
+        let mut frame = row(Some(&after), Some(&before));
+        let mut value: RowValue = serde_json::from_slice(&frame.value).unwrap();
+        let old = &mut value.p.as_mut().unwrap().0;
+        old.reverse();
+        if sparse {
+            old.retain(|(name, _)| name != "a");
+        }
+        frame.value = serde_json::to_vec(&value).unwrap();
+
+        let projected = frame.configured(&config).unwrap();
+        let value: RowValue = serde_json::from_slice(&projected.value).unwrap();
+        let old = value.p.unwrap().0;
+        assert_eq!(old.len(), 2);
+        assert_eq!(old[0].0, "b");
+        assert_eq!(old[0].1.v, 1);
+        assert_eq!(old[1].0, "id");
+        assert_eq!(old[1].1.v, 9);
+    }
+}
+
+#[test]
 fn old_value_and_delete_projection_apply_to_their_own_row_kinds() {
     let before = [json!(1), json!(2), json!(3)];
     let after = [json!(1), json!(4), json!(3)];

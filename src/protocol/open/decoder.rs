@@ -6,7 +6,7 @@ use anyhow::{bail, ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeSet, io::Read};
+use std::{borrow::Cow, io::Read};
 
 pub(crate) mod binary_json;
 mod command;
@@ -295,27 +295,27 @@ fn frame(bytes: &[u8], offset: usize) -> Result<(&[u8], usize)> {
         end,
     ))
 }
-fn decompress(method: Compression, bytes: &[u8], limit: usize) -> Result<Vec<u8>> {
+fn decompress(method: Compression, bytes: &[u8], limit: usize) -> Result<Cow<'_, [u8]>> {
     // Check the declared Snappy length before allocating, and cap streaming LZ4.
     // Empty resolved values are not compressed by the producer.
     if bytes.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Cow::Borrowed(bytes));
     }
     let result = match method {
-        Compression::None => bytes.to_vec(),
+        Compression::None => Cow::Borrowed(bytes),
         Compression::Snappy => {
             ensure!(
                 snap::raw::decompress_len(bytes)? <= limit,
                 "Open decompression limit exceeded"
             );
-            snap::raw::Decoder::new().decompress_vec(bytes)?
+            Cow::Owned(snap::raw::Decoder::new().decompress_vec(bytes)?)
         }
         Compression::Lz4 => {
             let mut out = Vec::new();
             lz4_flex::frame::FrameDecoder::new(bytes)
-                .take(limit as u64 + 1)
+                .take((limit as u64).saturating_add(1))
                 .read_to_end(&mut out)?;
-            out
+            Cow::Owned(out)
         }
     };
     ensure!(result.len() <= limit, "Open decompression limit exceeded");
@@ -340,23 +340,25 @@ fn row(key: &Key, value: RowValue) -> Result<RowChange> {
     };
     let current_columns = columns(current)?;
     let before = if kind == RowKind::Update {
-        let previous = columns(previous.unwrap())?;
-        ensure!(
-            previous
-                .iter()
-                .all(|p| current_columns.iter().any(|c| c.name == p.name)),
-            "Open preimage has an unknown column"
-        );
-        let mut full = current_columns.clone();
-        for column in &mut full {
-            if let Some(old) = previous.iter().find(|c| c.name == column.name) {
+        // Both images have sorted, unique names. Only unchanged columns need
+        // a second copy when the producer omitted them from the preimage.
+        let mut previous = columns(previous.unwrap())?.into_iter().peekable();
+        let mut full = Vec::with_capacity(current_columns.len());
+        for column in &current_columns {
+            if let Some(old) = previous.next_if(|old| old.name == column.name) {
                 ensure!(
                     old.mysql_type == column.mysql_type && old.flags == column.flags,
                     "Open preimage metadata differs"
                 );
-                *column = old.clone();
+                full.push(old);
+            } else {
+                full.push(column.clone());
             }
         }
+        ensure!(
+            previous.next().is_none(),
+            "Open preimage has an unknown column"
+        );
         Some(full)
     } else {
         None
@@ -375,10 +377,8 @@ fn row(key: &Key, value: RowValue) -> Result<RowChange> {
     })
 }
 fn columns(raw: Columns) -> Result<Vec<Column>> {
-    let mut names = BTreeSet::new();
     let mut out = Vec::with_capacity(raw.0.len());
     for (name, column) in raw.0 {
-        ensure!(names.insert(name.clone()), "duplicate Open column {name}");
         out.push(Column {
             name,
             mysql_type: column.t,
@@ -387,7 +387,14 @@ fn columns(raw: Columns) -> Result<Vec<Column>> {
             value: scalar(column.t, column.f, &column.v)?,
         });
     }
-    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    for pair in out.windows(2) {
+        ensure!(
+            pair[0].name != pair[1].name,
+            "duplicate Open column {}",
+            pair[0].name
+        );
+    }
     Ok(out)
 }
 pub(crate) fn scalar(tp: u64, flags: u64, value: &Value) -> Result<Scalar> {

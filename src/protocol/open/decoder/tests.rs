@@ -324,6 +324,58 @@ fn batched_update_delete_compression_and_control_events() {
     }
 }
 #[test]
+fn sparse_preimages_merge_in_column_order_and_reject_invalid_columns() {
+    let decode = |previous: &str| -> Result<RowChange> {
+        let current =
+            r#"{"d":{"t":8,"f":0,"v":4},"a":{"t":8,"f":0,"v":1},"b":{"t":8,"f":0,"v":2}}"#;
+        let p = packet(&format!(r#"{{"u":{current},"p":{{{previous}}}}}"#));
+        let mut decoder = Decoder::new(Compression::None, 1024)?;
+        decoder.add_key_value(&p.key, &p.value)?;
+        assert_eq!(decoder.has_next()?, Some(MessageType::Row));
+        let Event::Row(row) = decoder.next_event()? else {
+            panic!("expected row")
+        };
+        Ok(row)
+    };
+    let row = decode(r#""d":{"t":8,"f":0,"v":40},"a":{"t":8,"f":0,"v":null}"#).unwrap();
+    let before = row.before.unwrap();
+    assert_eq!(before.len(), 3);
+    assert_eq!(before[0].value, Scalar::Null);
+    assert_eq!(before[1], row.columns[1]);
+    assert_eq!(before[2].value, Scalar::Signed(40));
+    assert_eq!(row.columns[2].value, Scalar::Signed(4));
+
+    for (previous, error) in [
+        (r#""c":{"t":8,"f":0,"v":3}"#, "unknown column"),
+        (r#""z":{"t":8,"f":0,"v":3}"#, "unknown column"),
+        (r#""b":{"t":8,"f":128,"v":3}"#, "metadata differs"),
+        (r#""b":{"t":3,"f":0,"v":3}"#, "metadata differs"),
+        (
+            r#""d":{"t":8,"f":0,"v":1},"a":{"t":8,"f":0,"v":2},"d":{"t":8,"f":0,"v":3}"#,
+            "duplicate Open column d",
+        ),
+    ] {
+        assert!(decode(previous).unwrap_err().to_string().contains(error));
+    }
+}
+
+#[test]
+fn uncompressed_values_are_borrowed_and_decompression_respects_exact_limits() {
+    let raw = b"Open payload";
+    assert!(matches!(
+        decompress(Compression::None, raw, raw.len()).unwrap(),
+        Cow::Borrowed(_)
+    ));
+    for method in [Compression::None, Compression::Lz4, Compression::Snappy] {
+        let encoded = method.encode(raw.to_vec()).unwrap();
+        assert!(decompress(method, &encoded, raw.len() - 1).is_err());
+        for limit in [raw.len(), usize::MAX] {
+            assert_eq!(decompress(method, &encoded, limit).unwrap().as_ref(), raw);
+        }
+    }
+}
+
+#[test]
 fn malformed_frames_types_and_decompression_are_bounded() {
     for (key, value) in [(vec![], vec![]), (2u64.to_be_bytes().to_vec(), vec![])] {
         assert!(Decoder::new(Compression::None, 100)
