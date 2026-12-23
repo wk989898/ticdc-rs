@@ -27,6 +27,7 @@ mod pinned_go_writer_tests;
 #[derive(Clone, Default)]
 pub(crate) struct Windows(Arc<Mutex<BTreeMap<String, Instant>>>);
 impl Windows {
+    #[cfg(test)]
     fn active(&self, key: &str, now: Instant) -> bool {
         self.active_for(key, now, ERROR_SAFE_DURATION)
     }
@@ -35,6 +36,7 @@ impl Windows {
         windows.retain(|_, at| now.saturating_duration_since(*at) <= duration);
         windows.contains_key(key)
     }
+    #[cfg(test)]
     fn enter(&self, key: &str, now: Instant) {
         self.enter_for(key, now, ERROR_SAFE_DURATION);
     }

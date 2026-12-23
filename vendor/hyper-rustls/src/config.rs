@@ -74,7 +74,6 @@ impl ConfigBuilderExt for ConfigBuilder<ClientConfig, WantsVerifier> {
     #[cfg_attr(not(feature = "logging"), allow(unused_variables))]
     fn with_native_roots(self) -> Result<ConfigBuilder<ClientConfig, WantsClientCert>, io::Error> {
         let mut roots = rustls::RootCertStore::empty();
-        let mut valid_count = 0;
         let mut invalid_count = 0;
 
         let CertificateResult { certs, errors, .. } = rustls_native_certs::load_native_certs();
@@ -90,17 +89,15 @@ impl ConfigBuilderExt for ConfigBuilder<ClientConfig, WantsVerifier> {
         }
 
         for cert in certs {
-            match roots.add(cert) {
-                Ok(_) => valid_count += 1,
-                Err(err) => {
-                    crate::log::debug!("certificate parsing failed: {err:?}");
-                    invalid_count += 1
-                }
+            if let Err(err) = roots.add(cert) {
+                crate::log::debug!("certificate parsing failed: {err:?}");
+                invalid_count += 1;
             }
         }
 
         crate::log::debug!(
-            "with_native_roots processed {valid_count} valid and {invalid_count} invalid certs"
+            "with_native_roots processed {} valid and {invalid_count} invalid certs",
+            roots.len()
         );
         if roots.is_empty() {
             crate::log::debug!("no valid native root CA certificates found");

@@ -6,6 +6,7 @@ pub(crate) enum Strategy {
     V2,
 }
 impl Strategy {
+    #[cfg(test)]
     pub fn from_native(value: &str) -> Self {
         if value == "v2" {
             Self::V2

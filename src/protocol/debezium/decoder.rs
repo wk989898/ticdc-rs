@@ -21,6 +21,10 @@ pub struct Decoder {
     tables: SharedTables,
     limit: usize,
 }
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "lazy metadata is checked by decoder tests")
+)]
 pub struct DmlMessage {
     pub table_id: i64,
     pub schema: String,
@@ -61,12 +65,15 @@ impl DmlEvent {
     pub fn table_info(&self) -> &Value {
         &self.metadata.native
     }
+    #[cfg(test)]
     pub fn pre_insert_sql(&self) -> &str {
         &self.metadata.sqls()[0]
     }
+    #[cfg(test)]
     pub fn pre_replace_sql(&self) -> &str {
         &self.metadata.sqls()[1]
     }
+    #[cfg(test)]
     pub fn pre_update_sql(&self) -> &str {
         &self.metadata.sqls()[2]
     }
@@ -83,6 +90,7 @@ pub struct DdlEvent {
     pub extra_table: Option<String>,
 }
 impl Decoder {
+    #[cfg(test)]
     pub fn new(config: Config, zone: chrono_tz::Tz, limit: usize) -> Result<Self> {
         Self::with_tables(config, zone, limit, 0, SharedTables::default())
     }

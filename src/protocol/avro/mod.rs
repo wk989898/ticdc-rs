@@ -169,6 +169,7 @@ impl Encoder {
         Ok(Self { cfg, registry })
     }
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     pub async fn row_values_with_callback(
         &self,
         topic: &str,

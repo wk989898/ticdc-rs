@@ -9,7 +9,8 @@ use std::{
 };
 
 // Native coordinator default; live admission reads the configured capacity.
-pub(super) const DEFAULT_MAX_TASKS: usize = 10;
+#[cfg(test)]
+const DEFAULT_MAX_TASKS: usize = 10;
 
 pub(super) struct Schedule {
     interval: Duration,

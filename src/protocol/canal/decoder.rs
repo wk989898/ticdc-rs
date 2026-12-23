@@ -38,6 +38,10 @@ pub struct Decoder {
     state: Arc<State>,
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "lazy metadata is checked by decoder tests")
+)]
 pub struct DmlMessage {
     pub table_id: i64,
     pub commit_ts: u64,
@@ -65,24 +69,29 @@ impl DmlEvent {
         &self.metadata.native
     }
 
+    #[cfg(test)]
     pub fn pre_insert_sql(&self) -> &str {
         &self.metadata.pre_sqls()[0]
     }
 
+    #[cfg(test)]
     pub fn pre_replace_sql(&self) -> &str {
         &self.metadata.pre_sqls()[1]
     }
 
+    #[cfg(test)]
     pub fn pre_update_sql(&self) -> &str {
         &self.metadata.pre_sqls()[2]
     }
 }
 
 impl Decoder {
+    #[cfg(test)]
     pub fn new(extension: bool, compression: Compression, limit: usize) -> Result<Self> {
         Self::with_tables(extension, compression, limit, SharedTables::default())
     }
 
+    #[cfg(test)]
     pub fn with_tables(
         extension: bool,
         compression: Compression,
@@ -92,6 +101,7 @@ impl Decoder {
         Self::with_claim_check(extension, compression, limit, tables, None)
     }
 
+    #[cfg(test)]
     pub fn with_claim_check(
         extension: bool,
         compression: Compression,
@@ -201,6 +211,7 @@ impl Decoder {
 }
 
 impl DmlMessage {
+    #[cfg(test)]
     pub fn materialize(&self) -> Result<DmlEvent> {
         let message = &self.message;
         ensure!(

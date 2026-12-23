@@ -1,6 +1,7 @@
 use super::wire::{self, Document};
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
+#[cfg(test)]
 use std::sync::OnceLock;
 
 pub(super) struct Field {
@@ -13,8 +14,11 @@ pub(super) struct Field {
 pub(super) struct Schema {
     pub native: Value,
     pub fields: Vec<Field>,
+    #[cfg(test)]
     pub schema: String,
+    #[cfg(test)]
     pub table: String,
+    #[cfg(test)]
     sql: OnceLock<[String; 3]>,
 }
 fn identifier(name: &str) -> Value {
@@ -64,6 +68,7 @@ impl Schema {
         let fields = wire::array(tape, wire::required(tape, value.schema, "fields")?)?;
         let after = *fields.get(1).context("missing Debezium after schema")?;
         let columns = wire::array(tape, wire::required(tape, after, "fields")?)?;
+        #[cfg(test)]
         let schema = value.name("db")?.to_owned();
         let table = value.name("table")?.to_owned();
         let defaults: Value =
@@ -144,11 +149,15 @@ impl Schema {
         Ok(Self {
             native,
             fields: result,
+            #[cfg(test)]
             schema,
+            #[cfg(test)]
             table,
+            #[cfg(test)]
             sql: OnceLock::new(),
         })
     }
+    #[cfg(test)]
     pub fn sqls(&self) -> &[String; 3] {
         self.sql.get_or_init(|| {
             let target = format!(

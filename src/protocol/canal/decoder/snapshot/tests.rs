@@ -1,5 +1,4 @@
 use super::*;
-use serde_json::json;
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -179,7 +178,7 @@ pub(crate) fn packet(case: &Value) -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn actual_SQLx_snapshot_source_matches_native_driver_and_build_data() {
+async fn actual_sqlx_snapshot_source_matches_native_driver_and_build_data() {
     let fixture = fixture();
     let (mut accepted, mut rejected, mut fields) = (0, 0, 0);
     for case in fixture["cases"].as_array().unwrap() {

@@ -41,6 +41,7 @@ impl Value {
             Err(error) => Self::RawString(error.into_bytes()),
         }
     }
+    #[cfg(test)]
     pub fn string_bytes(&self) -> Result<&[u8]> {
         match self {
             Self::String(text) => Ok(text.as_bytes()),

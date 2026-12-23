@@ -110,9 +110,11 @@ pub(crate) struct Event {
     pub table: String,
     pub kind: RowKind,
     pub columns: Vec<Column>,
+    #[cfg(test)]
     #[serde(skip)]
     metadata: Arc<Schema>,
 }
+#[cfg(test)]
 impl Event {
     pub(crate) fn table_info(&self) -> &Value {
         &self.metadata.value
@@ -150,7 +152,7 @@ impl Message {
             });
         }
         Ok(Event {
-            table_id: self.schema.id,
+            table_id: self.table_id,
             physical_table_id: 0,
             start_ts: self.record.commit_ts,
             commit_ts: self.record.commit_ts,
@@ -162,6 +164,7 @@ impl Message {
                 RowKind::Insert
             },
             columns: values,
+            #[cfg(test)]
             metadata: self.schema.clone(),
         })
     }

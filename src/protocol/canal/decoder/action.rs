@@ -858,6 +858,7 @@ pub(crate) fn parse_query(query: &str) -> Result<(u64, String)> {
     Ok((action, expanded))
 }
 
+#[cfg(test)]
 pub(super) fn parse(query: &str) -> Result<u64> {
     Ok(parse_query(query)?.0)
 }

@@ -223,6 +223,7 @@ impl Registry {
         );
         Ok(codec)
     }
+    #[cfg(test)]
     pub async fn clear(&self, subject: &str) -> Result<()> {
         // The pinned manager deletes the remote subject without invalidating
         // the local version/codec cache. Glue ClearRegistry is a no-op.
@@ -308,6 +309,7 @@ impl Confluent {
             .map(str::to_owned)
             .ok_or_else(|| error("schema lookup returned no schema"))
     }
+    #[cfg(test)]
     async fn clear(&self, subject: &str) -> Result<()> {
         let request = self
             .client

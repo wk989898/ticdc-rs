@@ -15,6 +15,7 @@ pub struct Row<'a> {
     pub row_key: Option<&'a [u8]>,
 }
 
+#[cfg(test)]
 pub struct Event<'a> {
     pub table: &'a Table,
     pub commit_ts: u64,
@@ -23,6 +24,7 @@ pub struct Event<'a> {
     offset: usize,
 }
 
+#[cfg(test)]
 impl<'a> Event<'a> {
     pub fn new(table: &'a Table, commit_ts: u64, rows: &'a [Row<'a>]) -> Self {
         Self {
@@ -35,12 +37,17 @@ impl<'a> Event<'a> {
     }
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "batch tests check row counts and callbacks")
+)]
 pub struct Message {
     pub value: Vec<u8>,
     pub rows: usize,
     callback: Option<Callback>,
 }
 
+#[cfg(test)]
 impl Message {
     /// Encoding, building, or dropping a message never acknowledges its data.
     /// A consumer calls this only after its durable write succeeds.
@@ -76,6 +83,7 @@ impl Encoder {
         }
     }
 
+    #[cfg(test)]
     pub fn append_row(&mut self, table: &Table, ts: u64, row: Row<'_>) -> Result<()> {
         self.append_selected_row(table, ts, row, None)
     }
@@ -105,6 +113,7 @@ impl Encoder {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn append(&mut self, event: &mut Event<'_>) -> Result<()> {
         while let Some(row) = event.rows.get(event.offset).copied() {
             event.offset += 1;

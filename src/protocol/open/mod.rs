@@ -10,7 +10,8 @@ use serde::{ser::SerializeMap, Deserialize, Serialize};
 use serde_json::{json, Value};
 mod config;
 pub use config::Config;
-pub(crate) use config::InvalidData;
+#[cfg(test)]
+use config::InvalidData;
 #[cfg(test)]
 mod config_tests;
 #[cfg(test)]

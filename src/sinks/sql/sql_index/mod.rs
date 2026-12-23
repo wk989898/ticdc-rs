@@ -111,6 +111,7 @@ fn rewrite(query: &str, metadata: Option<&Value>, ids: &[i64]) -> Result<(String
     ))
 }
 
+#[cfg(test)]
 pub(crate) fn restore(
     query: &str,
     metadata: Option<&Value>,

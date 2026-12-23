@@ -3,7 +3,6 @@
 //! and decoded chunk bytes remain unchanged and are not claimed as TiKV input.
 use super::*;
 use crate::ddl::Ddl;
-use sqlx::Row as _;
 use std::{path::Path, time::Duration};
 
 fn trace(path: &Path) -> Result<Vec<Value>> {

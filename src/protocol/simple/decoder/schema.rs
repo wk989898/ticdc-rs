@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
+#[cfg(test)]
 use std::sync::OnceLock;
 
 #[derive(Clone, Debug)]
@@ -9,6 +10,7 @@ pub struct Schema {
     pub table: String,
     pub version: u64,
     pub native: Value,
+    #[cfg(test)]
     sql: OnceLock<[String; 3]>,
 }
 fn identifier(name: &str) -> Value {
@@ -194,9 +196,11 @@ impl Schema {
             table,
             version,
             native,
+            #[cfg(test)]
             sql: OnceLock::new(),
         })
     }
+    #[cfg(test)]
     pub fn pre_sqls(&self) -> &[String; 3] {
         self.sql.get_or_init(|| {
             let target = format!(

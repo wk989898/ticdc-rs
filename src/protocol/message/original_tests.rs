@@ -1,3 +1,4 @@
+use super::log_info::LogValue;
 use super::*;
 use crate::codec::Table;
 use base64::{engine::general_purpose::STANDARD, Engine};

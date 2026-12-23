@@ -35,7 +35,7 @@ pub(super) fn scalar(value: &Scalar, width: i64) -> Value {
 }
 
 #[test]
-fn complete_native_DML_and_watermark_traces_use_actual_decoder_and_lazy_messages() {
+fn complete_native_dml_and_watermark_traces_use_actual_decoder_and_lazy_messages() {
     let fixtures: Vec<Value> = serde_json::from_str(include_str!(
         "../../../../tests/fixtures/canal-DML-stream-native.json"
     ))

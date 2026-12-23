@@ -105,6 +105,7 @@ fn format_uri(uri: &Uri, redact: bool) -> String {
 }
 
 impl Uri {
+    #[cfg(test)]
     pub(crate) fn string(&self) -> String {
         format_uri(self, false)
     }

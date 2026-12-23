@@ -1,7 +1,7 @@
 //! Registry-backed Avro consumption keeps decoded rows independent of input buffers.
 use super::{Codec, Config, Datum, Registry, SchemaId};
+use crate::open::decoder::SharedTables;
 pub use crate::open::decoder::{Blocked, Column, MessageType, RowKind, Scalar};
-use crate::open::decoder::{SharedTables, Tables};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -52,6 +52,7 @@ impl DmlEvent {
     pub fn table_info(&self) -> &Value {
         &self.metadata.native
     }
+    #[cfg(test)]
     pub fn pre_sqls(&self) -> &[String; 3] {
         &self.metadata.sql
     }
@@ -237,6 +238,7 @@ impl DmlMessage {
     pub fn materialize(&self) -> Result<Option<DmlEvent>> {
         let metadata = metadata::Metadata::build(
             self.table_id,
+            #[cfg(test)]
             &self.schema,
             &self.table,
             self.codec.schema(),

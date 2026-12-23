@@ -575,7 +575,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             let mut coordinator_failed = coordinator_fatal.subscribe();
             let recovery_failed = coordinator_failed.clone();
             let startup = async {
-                let mut manager=Manager::open(base.clone(),options.directory.clone(),coordinator_fatal.clone(),address.clone(),options.cluster_id.clone(),&presence,lock.try_clone()?).await?;
+                let manager=Manager::open(base.clone(),options.directory.clone(),coordinator_fatal.clone(),address.clone(),options.cluster_id.clone(),&presence,lock.try_clone()?).await?;
                 start_controller(manager,recovery_failed,presence.client.clone(),options.security.clone()).await
             };
             let controller=tokio::select! {biased;

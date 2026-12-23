@@ -2,7 +2,6 @@ use super::MessageType;
 use crate::{large_message::Compression, open::decoder::RowKind};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
-use serde_json::Value;
 use std::{collections::BTreeMap, io::Read};
 
 mod bind;

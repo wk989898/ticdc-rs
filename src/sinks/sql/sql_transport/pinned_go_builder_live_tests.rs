@@ -3,7 +3,7 @@ use super::pinned_go_builder_tests::command;
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
-use sqlx::{Connection, Executor, Row as _};
+use sqlx::{Connection, Executor};
 
 async fn snapshot(down: &mut MySqlConnection, sql: &str) -> Result<Vec<Vec<String>>> {
     let rows = sqlx::query(sql).fetch_all(down).await?;

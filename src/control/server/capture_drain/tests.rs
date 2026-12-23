@@ -3,7 +3,7 @@
 
     #[tokio::test]
     #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
-    async fn native_capture_drain_RPC_waits_for_admitted_work_and_fences_stale_commands() {
+    async fn native_capture_drain_rpc_waits_for_admitted_work_and_fences_stale_commands() {
         let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
         let cluster = format!("capture-drain-rpc-{}", uuid::Uuid::new_v4());
         let (fatal_a, _failed_a) = watch::channel(false);

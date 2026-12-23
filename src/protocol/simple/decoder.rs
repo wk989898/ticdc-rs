@@ -35,6 +35,10 @@ pub struct Decoder {
     released: Vec<DmlMessage>,
     resources: Arc<Resources>,
 }
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "lazy metadata is checked by decoder tests")
+)]
 pub struct DmlMessage {
     pub table_id: i64,
     pub schema: String,
@@ -74,9 +78,6 @@ impl DmlEvent {
     pub fn table_info(&self) -> &Value {
         &self.metadata.native
     }
-    pub fn pre_sqls(&self) -> &[String; 3] {
-        self.metadata.pre_sqls()
-    }
 }
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
@@ -103,9 +104,11 @@ fn row_kind(message: &Value) -> Result<RowKind> {
     })
 }
 impl Decoder {
+    #[cfg(test)]
     pub fn new(config: Config, limit: usize) -> Result<Self> {
         Self::with_resources(config, limit, SharedTables::default(), None)
     }
+    #[cfg(test)]
     pub fn with_resources(
         config: Config,
         limit: usize,
@@ -305,9 +308,11 @@ impl Decoder {
     pub fn get_cached_messages(&mut self) -> Vec<DmlMessage> {
         std::mem::take(&mut self.released)
     }
+    #[cfg(test)]
     pub fn cached_count(&self) -> usize {
         self.cached.len()
     }
+    #[cfg(test)]
     pub fn pending_message(&self) -> Option<&Value> {
         self.message.as_deref()
     }

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 pub(super) struct Metadata {
     pub native: Value,
+    #[cfg(test)]
     pub sql: [String; 3],
 }
 pub(super) fn names(schema: &Value) -> Result<(String, String)> {
@@ -61,7 +62,7 @@ pub(super) fn mysql_type(name: &str) -> Result<u64> {
 impl Metadata {
     pub fn build(
         id: i64,
-        database: &str,
+        #[cfg(test)] database: &str,
         table: &str,
         schema: &Value,
         key: &BTreeMap<String, Datum>,
@@ -73,6 +74,7 @@ impl Metadata {
         native["name"] = identifier(table);
         let mut columns = Vec::new();
         let mut indexes = Vec::new();
+        #[cfg(test)]
         let mut names = Vec::new();
         for (offset, field) in schema["fields"]
             .as_array()
@@ -94,6 +96,7 @@ impl Metadata {
             col["state"] = json!(5);
             col["type"] = json!({"Tp":mysql_type(tidb)?,"Flag":if tidb.contains("UNSIGNED"){32}else{0},"Flen":0,"Decimal":0,"Charset":"","Collate":"","Elems":null,"ElemsIsBinaryLit":null,"Array":false});
             columns.push(col);
+            #[cfg(test)]
             names.push(crate::codec::quote(name));
             if key.contains_key(name) {
                 indexes.push(json!({"name":identifier(name),"offset":0,"length":0}));
@@ -116,11 +119,13 @@ impl Metadata {
             json!(indexes)
         };
         native["index_info"] = json!([index]);
+        #[cfg(test)]
         let target = format!(
             "{}.{}",
             crate::codec::quote(database),
             crate::codec::quote(table)
         );
+        #[cfg(test)]
         let sql = if names.is_empty() {
             let extra = format!("%!(EXTRA string={target})");
             [extra.clone(), extra.clone(), extra]
@@ -138,6 +143,10 @@ impl Metadata {
                 format!("UPDATE {target} SET {assignments}"),
             ]
         };
-        Ok(Self { native, sql })
+        Ok(Self {
+            native,
+            #[cfg(test)]
+            sql,
+        })
     }
 }

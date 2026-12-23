@@ -1237,6 +1237,7 @@ impl Storage {
         }
         result
     }
+    #[cfg(test)]
     fn encode(
         &self,
         table: &Table,

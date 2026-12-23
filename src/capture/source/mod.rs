@@ -101,9 +101,6 @@ fn check(header: Option<pdpb::ResponseHeader>) -> Result<u64> {
 }
 
 impl Pd {
-    pub(crate) fn url(&self) -> &str {
-        &self.url
-    }
     pub(crate) fn etcd_channel(&self) -> Channel {
         self.metadata_store.channel()
     }

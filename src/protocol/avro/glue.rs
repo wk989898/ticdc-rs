@@ -66,6 +66,7 @@ pub struct Registry {
     pub(super) cache: tokio::sync::Mutex<HashMap<String, super::registry::Entry>>,
 }
 
+#[cfg(test)]
 pub(super) fn id_from_header(header: &[u8]) -> Result<Uuid> {
     ensure!(
         header.len() >= 18,
@@ -132,6 +133,7 @@ impl Registry {
             .build()
     }
 
+    #[cfg(test)]
     pub(super) async fn register(&self, subject: &str, definition: &Value) -> Result<Uuid> {
         self.register_definition(subject, &serde_json::to_string(definition)?)
             .await
@@ -196,6 +198,7 @@ impl Registry {
         })
     }
 
+    #[cfg(test)]
     pub(super) async fn cached_or_register(
         &self,
         subject: &str,

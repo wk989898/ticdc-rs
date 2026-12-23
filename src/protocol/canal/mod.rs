@@ -214,6 +214,7 @@ fn column(column: &crate::codec::Column, value: &Value) -> Result<(Value, i32)> 
     Ok((Value::String(text), java))
 }
 
+#[cfg(test)]
 pub fn row(
     table: &Table,
     ts: u64,
@@ -225,6 +226,7 @@ pub fn row(
     row_selected(table, ts, after, before, config, max_bytes, None)
 }
 
+#[cfg(test)]
 pub(crate) fn row_selected(
     table: &Table,
     ts: u64,
@@ -361,6 +363,7 @@ pub(crate) fn check_reference(message: &Message, max_bytes: usize) -> Result<()>
     Ok(())
 }
 
+#[cfg(test)]
 pub fn event(
     table: &Table,
     row: &crate::cdcpb::event::Row,

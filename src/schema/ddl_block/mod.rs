@@ -77,10 +77,6 @@ fn point_name(action: &str) -> String {
     format!("ticdc-rs/dispatcher/{action}")
 }
 
-pub(crate) async fn configured(action: &str) -> bool {
-    cfg!(feature = "failpoints") && crate::failpoints::configured(&point_name(action)).await
-}
-
 /// Keep GC protection and fencing live while an injected action is paused.
 /// A routing change cancels the old action; replay recreates range participants
 /// from the retained intent and never acknowledges the unfinished DDL.

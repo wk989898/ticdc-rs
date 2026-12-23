@@ -4,8 +4,7 @@ mod log_info;
 mod original_tests;
 pub use log_info::{
     attach_message_log_info, build_message_log_info, set_checkpoint_message_log_info,
-    set_ddl_message_log_info, CheckpointLogInfo, ColumnLogInfo, DdlLogInfo, LogValue,
-    MessageLogInfo, RowLogInfo,
+    set_ddl_message_log_info, CheckpointLogInfo, DdlLogInfo, MessageLogInfo, RowLogInfo,
 };
 
 #[derive(Default)]
@@ -25,6 +24,7 @@ pub struct Message {
 pub struct Callback(std::sync::Mutex<Option<Box<dyn FnOnce() + Send>>>);
 
 impl Message {
+    #[cfg(test)]
     pub fn with_callback(mut self, callback: impl FnOnce() + Send + 'static) -> Self {
         self.callback = Some(Box::new(Callback(std::sync::Mutex::new(Some(Box::new(
             callback,

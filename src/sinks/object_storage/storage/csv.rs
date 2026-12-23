@@ -37,6 +37,7 @@ impl Default for Config {
     }
 }
 impl Config {
+    #[cfg(test)]
     pub fn header(&self, table: &Table, terminator: &str) -> Result<Vec<u8>> {
         self.header_selected(table, terminator, None)
     }
@@ -160,6 +161,7 @@ impl Config {
             Scalar::Text(value) => self.string(&value),
         })
     }
+    #[cfg(test)]
     pub fn row(
         &self,
         table: &Table,

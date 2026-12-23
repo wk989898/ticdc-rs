@@ -3,7 +3,6 @@ use anyhow::Result;
 use sqlparser::{
     ast::{Expr, Ident, ObjectName, Statement, Visit, VisitMut, Visitor, VisitorMut},
     dialect::MySqlDialect,
-    parser::Parser,
     tokenizer::{Token, Tokenizer},
 };
 use std::{collections::BTreeSet, ops::ControlFlow};
@@ -98,8 +97,9 @@ pub(crate) fn restore_statement(statement: &Statement) -> Result<String> {
     Ok(result)
 }
 
+#[cfg(test)]
 pub(crate) fn split_queries(sql: &str) -> Result<Vec<String>> {
-    Parser::parse_sql(&MySqlDialect {}, sql)?
+    sqlparser::parser::Parser::parse_sql(&MySqlDialect {}, sql)?
         .iter()
         .map(|statement| {
             restore_statement(statement).map(|mut text| {
@@ -125,6 +125,7 @@ pub(crate) fn relations<T: Visit>(node: &T) -> Vec<ObjectName> {
     visitor.0
 }
 
+#[cfg(test)]
 pub(crate) fn table_schemas(statement: Option<&Statement>) -> Vec<String> {
     statement
         .map(|statement| {

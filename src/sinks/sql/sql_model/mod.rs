@@ -222,6 +222,7 @@ impl WhereHandle {
         }
         Ok(result)
     }
+    #[cfg(test)]
     pub fn from_native(value: &Value) -> Result<Self> {
         Ok(Self {
             unique_not_null: value
@@ -238,6 +239,7 @@ impl WhereHandle {
             },
         })
     }
+    #[cfg(test)]
     pub fn native(&self) -> Value {
         json!({"UniqueNotNullIdx":self.unique_not_null,"UniqueIdxs":if self.unique.is_empty(){Value::Null}else{json!(self.unique)}})
     }
@@ -284,7 +286,6 @@ impl WhereHandle {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum ChangeType {
-    Null = 0,
     Insert = 1,
     Update = 2,
     Delete = 3,
@@ -292,7 +293,6 @@ pub(crate) enum ChangeType {
 impl fmt::Display for ChangeType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Null => "",
             Self::Insert => "ChangeInsert",
             Self::Update => "ChangeUpdate",
             Self::Delete => "ChangeDelete",
@@ -399,9 +399,14 @@ pub(crate) struct RowChange<V: Argument> {
     pub target_info: Arc<TableInfo>,
     pub pre: Option<Vec<V>>,
     pub post: Option<Vec<V>>,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "retained for SQL session identity tests")
+    )]
     pub session: Arc<Session>,
     pub kind: ChangeType,
     pub where_handle: Option<Arc<Mutex<WhereHandle>>>,
+    #[cfg(test)]
     approximate_size: i64,
 }
 impl<V: Argument> RowChange<V> {
@@ -437,18 +442,22 @@ impl<V: Argument> RowChange<V> {
             session: session.unwrap_or_else(Session::default_context),
             kind,
             where_handle: None,
+            #[cfg(test)]
             approximate_size: 0,
         })
     }
     pub fn set_where_handle(&mut self, handle: Arc<Mutex<WhereHandle>>) {
         self.where_handle = Some(handle)
     }
+    #[cfg(test)]
     pub fn approximate_data_size(&self) -> i64 {
         self.approximate_size
     }
+    #[cfg(test)]
     pub fn set_approximate_data_size(&mut self, size: i64) {
         self.approximate_size = size
     }
+    #[cfg(test)]
     pub fn row_values(&self) -> Option<&[V]> {
         if matches!(self.kind, ChangeType::Insert | ChangeType::Update) {
             self.post.as_deref()
@@ -507,6 +516,7 @@ impl<V: Argument> RowChange<V> {
             .join(" AND ");
         Ok(Statement { sql, args })
     }
+    #[cfg(test)]
     pub fn gen_sql(&mut self, tp: DmlType) -> Result<Statement<V>> {
         match tp {
             DmlType::Insert | DmlType::Replace | DmlType::InsertOnDuplicateUpdate => {

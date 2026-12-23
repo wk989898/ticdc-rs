@@ -548,6 +548,7 @@ impl Authority {
     /// A feed-wide window may use default placement only while every table
     /// hint is absent. Bind absence atomically, without fencing the capture
     /// when a concurrent explicit move wins.
+    #[cfg(test)]
     pub(crate) async fn bind_absent_assignments(&self, feeds: &[String]) -> Result<Self> {
         ensure!(
             feeds.len() <= 64 && self.checks.len().saturating_add(feeds.len()) <= 120,
@@ -1511,6 +1512,7 @@ impl Presence {
             revision: 0,
         }
     }
+    #[cfg(test)]
     pub(crate) async fn register_with_ttl(
         pd: &str,
         cdc_cluster: &str,

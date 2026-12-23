@@ -1,20 +1,17 @@
 //! Reconstruct the consumer's synthetic TiDB columns from Canal mysqlType.
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::OnceLock,
-};
+use std::collections::{BTreeMap, BTreeSet};
+#[cfg(test)]
+use std::sync::OnceLock;
 
 #[derive(Clone, Debug)]
 pub(super) struct Field {
-    pub id: i64,
     pub name: String,
     pub tp: u8,
     pub flags: u64,
     pub length: i64,
     pub fraction: i64,
-    pub elements: Option<Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -24,10 +21,12 @@ pub(super) struct Schema {
     pub table: String,
     pub fields: Vec<Field>,
     pub native: Value,
+    #[cfg(test)]
     sql: OnceLock<[String; 3]>,
 }
 
 impl Schema {
+    #[cfg(test)]
     pub(super) fn pre_sqls(&self) -> &[String; 3] {
         self.sql.get_or_init(|| {
             let target = format!(
@@ -227,13 +226,11 @@ pub(super) fn build(
             index_columns.push(json!({"name":identifier(name),"offset":offset,"length":0}));
         }
         fields.push(Field {
-            id: column_id,
             name: name.clone(),
             tp,
             flags,
             length,
             fraction,
-            elements,
         });
     }
     let primary = !index_columns.is_empty();
@@ -252,6 +249,7 @@ pub(super) fn build(
         table: table.to_owned(),
         fields,
         native: metadata,
+        #[cfg(test)]
         sql: OnceLock::new(),
     })
 }

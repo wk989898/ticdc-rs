@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 pub(crate) fn fixture() -> Value {
@@ -30,7 +30,7 @@ pub(crate) fn row_type(kind: RowKind) -> u64 {
 }
 
 #[test]
-fn Go_JSON_binding_and_buffer_stages_match_native_consumer() {
+fn go_json_binding_and_buffer_stages_match_native_consumer() {
     let fixture = fixture();
     let (mut stages, mut conditions) = (0, 0);
     for case in fixture["cases"].as_array().unwrap() {

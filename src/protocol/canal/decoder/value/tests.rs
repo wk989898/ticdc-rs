@@ -14,13 +14,11 @@ fn original_canal_scalar_text_matches_materialized_native_fields() {
     for case in &cases {
         let ft = &case["field"];
         let field = Field {
-            id: 0,
             name: case["name"].as_str().unwrap().into(),
             tp: ft["Tp"].as_u64().unwrap() as u8,
             flags: ft["Flag"].as_u64().unwrap(),
             length: ft["Flen"].as_i64().unwrap(),
             fraction: ft["Decimal"].as_i64().unwrap(),
-            elements: None,
         };
         let value = parse(&field, &case["input"]).unwrap_or_else(|err| {
             panic!(

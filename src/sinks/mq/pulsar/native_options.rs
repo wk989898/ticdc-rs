@@ -24,6 +24,7 @@ pub(super) enum Compression {
 }
 
 impl Compression {
+    #[cfg(test)]
     pub(super) fn code(self) -> i32 {
         match self {
             Self::None => 0,
@@ -172,6 +173,7 @@ impl Options {
 /// Configuration returned by the native constructor, before a broker is contacted.
 pub(super) struct Config {
     pub broker_url: String,
+    #[cfg(test)]
     pub sink_uri: String,
     pub default_topic: Vec<u8>,
     pub options: Options,
@@ -216,6 +218,7 @@ impl Config {
         };
         Ok(Self {
             broker_url: format!("{scheme}://{}", std::str::from_utf8(&uri.host)?),
+            #[cfg(test)]
             sink_uri: uri.string(),
             default_topic: uri.path[1..].to_vec(),
             options: Options::from_config(config)?,

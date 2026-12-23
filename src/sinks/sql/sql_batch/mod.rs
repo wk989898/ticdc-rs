@@ -1,7 +1,7 @@
 //! Native single-event SQL grouping. Source delivery plans precede this layer.
 use crate::{
     audit,
-    codec::{quote, Column, Table},
+    codec::{Column, Table},
 };
 use anyhow::{ensure, Context, Result};
 use serde_json::Value;

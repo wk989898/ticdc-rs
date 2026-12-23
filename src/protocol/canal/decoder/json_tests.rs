@@ -10,7 +10,7 @@ pub(super) fn event(event: &DmlEvent) -> Value {
 }
 
 #[tokio::test]
-async fn actual_consumer_matches_all_native_JSON_stages_and_captured_events() {
+async fn actual_consumer_matches_all_native_json_stages_and_captured_events() {
     let fixture = wire::tests::fixture();
     let (mut stages, mut failures, mut materialized, mut fields) = (0, 0, 0, 0);
     for case in fixture["cases"].as_array().unwrap() {

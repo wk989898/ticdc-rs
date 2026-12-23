@@ -17,12 +17,17 @@ pub struct Event<'a> {
     pub callback: Option<Callback>,
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "batch tests check row counts and callbacks")
+)]
 pub struct Message {
     pub packet: crate::message::Message,
     pub rows: usize,
     callback: Option<Callback>,
 }
 
+#[cfg(test)]
 impl Message {
     /// The consumer invokes this after durable delivery. Encoding, building,
     /// failing, or dropping a batch never acknowledges any of its rows.

@@ -370,6 +370,7 @@ impl Table {
     /// Decode native metadata without deciding source replication eligibility.
     /// Partition generators also accept keyless schemas. Preserve policy fields
     /// as supplied rather than marking that metadata as force-replicated.
+    #[cfg(test)]
     pub(crate) fn from_metadata(v: &Value, db: &str, name: &str) -> Result<Self> {
         Self::parse_schema(v, db, name, false)
     }
@@ -849,10 +850,12 @@ impl Table {
         )
     }
 
+    #[cfg(test)]
     pub fn update_sql(&self, values: &[String], keys: &[String]) -> Result<String> {
         self.update_sql_using(values, keys, &mut |_, value| Ok(value.into()))
     }
 
+    #[cfg(test)]
     pub(crate) fn update_sql_using(
         &self,
         values: &[String],
@@ -920,24 +923,6 @@ impl Table {
             .map(|(column, value)| column.sql_literal(value))
             .collect::<Vec<_>>()
             .join(",")
-    }
-
-    pub(crate) fn values_sql_using(
-        &self,
-        values: &[String],
-        render: &mut impl FnMut(&Column, &str) -> Result<String>,
-    ) -> Result<String> {
-        ensure!(
-            values.len() == self.columns.len(),
-            "row value count mismatch"
-        );
-        self.columns
-            .iter()
-            .zip(values)
-            .filter(|(c, _)| !c.generated())
-            .map(|(c, v)| Ok(c.sql_parameter(v, &render(c, v)?)))
-            .collect::<Result<Vec<_>>>()
-            .map(|v| v.join(","))
     }
 
     pub fn handle(&self, key: &[u8]) -> Result<Vec<Option<String>>> {
