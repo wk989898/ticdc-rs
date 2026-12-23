@@ -590,3 +590,39 @@ async fn native_api_codec_integrity_projection_matches_complete_go_chain() {
         );
     }
 }
+
+#[tokio::test]
+async fn shared_topic_distinguishes_tables_with_the_same_schema_version() {
+    use crate::mq::routing_tests::{fixture, values, TS};
+
+    let peer = original_registry_tests::Peer::new().await;
+    let encoder = Encoder::open(Config {
+        registry: peer.url.clone(),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let mut info = fixture()["table_info"].take();
+    info["update_timestamp"] = Value::Null;
+    let first = Table::from_value(&info, "db", "items").unwrap();
+    info["id"] = json!(43);
+    info["cols"].as_array_mut().unwrap().pop();
+    let second = Table::from_value(&info, "db", "orders").unwrap();
+    let row = values("INSERT").0.unwrap();
+    let encode = |table, values| {
+        encoder.row_values("shared", table, TS, Some(values), None, None, 4096, None)
+    };
+    let a = encode(&first, &row).await.unwrap();
+    let b = encode(&second, &row[..2]).await.unwrap();
+    let (id, offset) = SchemaId::from_header(&b.value, false).unwrap();
+    assert_ne!(SchemaId::from_header(&a.value, false).unwrap().0, id);
+    assert_ne!(
+        SchemaId::from_header(&a.key, false).unwrap().0,
+        SchemaId::from_header(&b.key, false).unwrap().0
+    );
+    let reader = Registry::open(&peer.url).await.unwrap();
+    let codec = reader.lookup("shared-value", &id).await.unwrap();
+    assert_eq!(codec.schema()["name"], "orders");
+    let (_, consumed) = codec.decode(&b.value[offset..]).unwrap();
+    assert_eq!(consumed, b.value.len() - offset);
+}

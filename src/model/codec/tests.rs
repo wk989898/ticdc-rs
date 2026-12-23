@@ -158,6 +158,7 @@
             .collect();
         let table = Table {
             id: 1,
+            update_timestamp: 0,
             db: String::new(),
             name: String::new(),
             qualified: String::new(),

@@ -43,7 +43,7 @@ fn native_mq_target_names_match_go_without_changing_source_topics_or_physical_id
     let source = table.source_table().unwrap();
     assert_eq!(source.id, table.id);
     assert_eq!(source.prefix, table.prefix);
-    assert_eq!(crate::simple::version(&table).unwrap(), 470232271400000001);
+    assert_eq!(table.update_timestamp, 470232271400000001);
     let spec = crate::mq_route::Spec::from_replica(&replica(&fixture))
         .unwrap()
         .unwrap();

@@ -39,6 +39,7 @@ pub struct Column {
 #[derive(Clone)]
 pub struct Table {
     pub id: i64,
+    pub(crate) update_timestamp: u64,
     pub db: String,
     pub name: String,
     pub qualified: String,
@@ -233,6 +234,7 @@ impl Table {
         ensure!(id > 0, "invalid view table ID");
         let mut table = Self::absent(db, name);
         table.id = id;
+        table.update_timestamp = v["update_timestamp"].as_u64().unwrap_or(0);
         let mut schema: Value = serde_json::from_str(&fingerprint(v, db, name))?;
         schema["view"] = v["view"].clone();
         table.fingerprint = schema.to_string();
@@ -242,6 +244,7 @@ impl Table {
     pub fn absent(db: &str, name: &str) -> Self {
         Self {
             id: 0,
+            update_timestamp: 0,
             db: db.into(),
             name: name.into(),
             qualified: format!("{}.{}", quote(db), quote(name)),
@@ -574,6 +577,7 @@ impl Table {
                 });
         let mut table = Self {
             id,
+            update_timestamp: v["update_timestamp"].as_u64().unwrap_or(0),
             db: db.into(),
             name: name.into(),
             qualified: format!("{}.{}", quote(db), quote(name)),

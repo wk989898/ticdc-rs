@@ -159,6 +159,15 @@ impl Registry {
                 .map(SchemaId::Glue),
         }
     }
+    async fn cached(&self, subject: &str, version: u64) -> Option<Entry> {
+        self.cache()
+            .lock()
+            .await
+            .get(subject)
+            .filter(|e| e.version == version)
+            .cloned()
+    }
+    #[cfg(test)]
     pub async fn cached_or_register<F>(
         &self,
         subject: &str,
@@ -168,17 +177,19 @@ impl Registry {
     where
         F: FnOnce() -> Result<String>,
     {
-        if let Some(entry) = self
-            .cache()
-            .lock()
-            .await
-            .get(subject)
-            .filter(|e| e.version == version)
-            .cloned()
-        {
+        if let Some(entry) = self.cached(subject, version).await {
             return Ok((entry.codec, entry.id));
         }
-        let codec = Arc::new(Codec::parse(&generate()?).map_err(error)?);
+        self.register_and_cache(subject, version, &generate()?)
+            .await
+    }
+    async fn register_and_cache(
+        &self,
+        subject: &str,
+        version: u64,
+        definition: &str,
+    ) -> Result<(Arc<Codec>, SchemaId)> {
+        let codec = Arc::new(Codec::parse(definition).map_err(error)?);
         let id = self.register_schema(subject, codec.text()).await?;
         self.cache().lock().await.insert(
             subject.into(),
@@ -191,8 +202,15 @@ impl Registry {
         Ok((codec, id))
     }
     pub async fn register(&self, subject: &str, version: u64, schema: &Value) -> Result<SchemaId> {
+        // Tables sharing a topic can have the same update timestamp (including
+        // zero). The envelope ID must describe the actual projected fields.
+        if let Some(entry) = self.cached(subject, version).await {
+            if entry.codec.schema() == schema {
+                return Ok(entry.id);
+            }
+        }
         Ok(self
-            .cached_or_register(subject, version, || Ok(serde_json::to_string(schema)?))
+            .register_and_cache(subject, version, &serde_json::to_string(schema)?)
             .await?
             .1)
     }

@@ -258,7 +258,7 @@ impl Encoder {
         );
         let id = self
             .registry
-            .register(&subject, crate::simple::version(table)?, &plan.schema)
+            .register(&subject, table.update_timestamp, &plan.schema)
             .await?;
         Ok(id.envelope(&plan.encode(values, ts, update, checksum)?))
     }

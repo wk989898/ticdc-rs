@@ -1,5 +1,4 @@
 use super::*;
-use anyhow::Context;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::json;
 
@@ -51,7 +50,6 @@ impl Plan {
         key: bool,
         selector: Option<&crate::filter::ColumnFilter>,
     ) -> Result<Self> {
-        let raw: Value = serde_json::from_str(&table.fingerprint)?;
         let mut columns = table.columns.iter().enumerate().collect::<Vec<_>>();
         if cfg.checksum && !key {
             columns.sort_by_key(|(_, c)| c.id);
@@ -62,12 +60,7 @@ impl Plan {
             if key && col.flag & 2 == 0 || selector.is_some_and(|s| !s.matches(&col.name)) {
                 continue;
             }
-            let meta = raw["cols"]
-                .as_array()
-                .context("Avro schema columns")?
-                .iter()
-                .find(|m| m["id"].as_u64() == Some(col.id))
-                .context("Avro column metadata")?;
+            let meta = col.metadata();
             let ft = &meta["type"];
             let unsigned = col.flag & 32 != 0;
             let binary = col.flag & 128 != 0;
