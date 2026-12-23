@@ -383,6 +383,9 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     base.coordinator_check_balance_interval = options.coordinator_check_balance_interval;
     base.coordinator_max_task_concurrency = options.coordinator_max_task_concurrency;
     base.gc_ttl = options.gc_ttl;
+    if let Some(config) = options.encryption.filter(|config| config.enable_encryption) {
+        base.encryption = Some(Arc::new(crate::encryption::sorter::Manager::new(config)?));
+    }
     let listener = tokio::net::TcpListener::bind(&options.listen).await?;
     let address = options.advertise.unwrap_or(options.listen);
     base.kafka_capture_addr = address.clone();

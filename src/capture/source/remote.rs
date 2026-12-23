@@ -1960,6 +1960,7 @@ async fn open_stream(service: Service, request: Subscribe) -> Result<axum::respo
         control.ordered_transactions = request.ordered_transactions;
         control.bdr_mode = request.bdr_mode;
         control.recovery = request.recovery.clone();
+        control.encryption = service.base.encryption.clone();
         control.payload_cache = service.base.payload_cache.clone();
         control.sorter = crate::sorter::Spec {
             memory_quota_bytes: request

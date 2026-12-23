@@ -2516,7 +2516,7 @@ impl Service {
                 } else {
                     namespace.clone()
                 };
-                crate::pipeline::Pipeline::new(
+                let mut pipeline = crate::pipeline::Pipeline::new(
                     [],
                     header.checkpoint,
                     &scratch,
@@ -2524,7 +2524,11 @@ impl Service {
                     config.sorter.clone(),
                     control.stats.clone(),
                 )
-                .await?
+                .await?;
+                if let Some(manager) = &config.encryption {
+                    pipeline.store.enable_encryption(manager, &config.source_pd().await?).await?;
+                }
+                pipeline
             };
             pipeline.feed = header.feed.clone();
             if let Some(memory) = memory {

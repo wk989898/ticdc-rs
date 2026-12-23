@@ -388,6 +388,7 @@
             sorter: crate::sorter::Spec::default(),
             batch_size: 8,
             sorter_dir: None,
+            encryption: None,
             payload_cache: None,
         };
         let binding = Binding {

@@ -662,9 +662,11 @@ trap 'if [[ -f /sys/fs/cgroup/memory.events ]]; then cat /sys/fs/cgroup/memory.e
 case_dir="/work/tests/integration_tests/$1"
 PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/run.py" "$2"
 '''
+    # Classic needs room for concurrent RocksDB sorters. Cloud Storage Engine
+    # also checks for at least 82,920 file descriptors at startup.
+    nofile = 131072 if args.nextgen else 65536
     docker = ["docker", "run", "--name", name, "--init", "--cpus=2", "--memory="+args.memory,
-              # RocksDB sorters for many concurrent tables exceed Docker's 1024 soft limit.
-              "--ulimit", "nofile=65536:65536",
+              "--ulimit", f"nofile={nofile}:{nofile}",
               "--mount", f"type=bind,src={ROOT / 'tests/integration_tests'},dst=/opt/integration-tests,readonly",
               "--mount", f"type=bind,src={args.bin_dir},dst=/opt/bin,readonly",
               "--mount", f"type=bind,src={stage},dst=/opt/cdc,readonly",

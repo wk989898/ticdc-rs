@@ -48,6 +48,7 @@ pub struct Config {
     pub mq: Option<crate::mq::Spec>,
     pub sorter: crate::sorter::Spec,
     pub sorter_dir: Option<std::path::PathBuf>,
+    pub(crate) encryption: Option<Arc<crate::encryption::sorter::Manager>>,
     pub(crate) payload_cache: Option<Arc<crate::sorter::payloads::Cache>>,
 }
 
@@ -211,6 +212,7 @@ impl Config {
                     .parse()?,
             },
             sorter_dir: std::env::var_os("SORTER_DIR").map(Into::into),
+            encryption: None,
             payload_cache: None,
             mq: None,
         };
@@ -317,6 +319,7 @@ pub struct Control {
     pub mq: Option<Arc<crate::mq::Sink>>,
     pub sorter: crate::sorter::Spec,
     pub sorter_dir: std::path::PathBuf,
+    pub(crate) encryption: Option<Arc<crate::encryption::sorter::Manager>>,
     pub(crate) payload_cache: Option<Arc<crate::sorter::payloads::Cache>>,
     pub stats: Arc<crate::sorter::Stats>,
     pub(crate) retry_remote: Option<crate::retry::Remote>,
@@ -370,6 +373,7 @@ impl Control {
                 mq: None,
                 sorter: crate::sorter::Spec::default(),
                 sorter_dir: ".ticdc-rs-sorter".into(),
+                encryption: None,
                 payload_cache: None,
                 stats: Arc::default(),
                 retry_remote: None,
@@ -442,6 +446,7 @@ impl Control {
         self.source_status = config.status.clone();
         self.integrity = config.integrity.clone();
         self.sorter = config.sorter.clone();
+        self.encryption = config.encryption.clone();
         self.payload_cache = config.payload_cache.clone();
         self.sorter_dir = config
             .sorter_dir

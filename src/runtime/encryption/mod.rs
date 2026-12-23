@@ -1,5 +1,5 @@
 //! Configuration and byte formats from the pinned TiCDC encryption package.
-//! The pinned server does not connect these library helpers to CDC row decoding.
+pub(crate) mod sorter;
 pub mod cipher;
 pub mod client;
 mod config;

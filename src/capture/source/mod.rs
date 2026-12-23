@@ -1745,20 +1745,20 @@ impl Puller {
                 retired,
             )
         } else {
-            (
-                Pipeline::new_shared(
-                    ids,
-                    checkpoint,
-                    feed,
-                    &control.sorter_dir,
-                    control.sorter.clone(),
-                    control.stats.clone(),
-                    control.payload_cache.clone(),
-                )
-                .await?,
-                resume::Coverage::default(),
+            let mut pipeline = Pipeline::new_shared(
+                ids,
                 checkpoint,
+                feed,
+                &control.sorter_dir,
+                control.sorter.clone(),
+                control.stats.clone(),
+                control.payload_cache.clone(),
             )
+            .await?;
+            if let Some(manager) = &control.encryption {
+                pipeline.store.enable_encryption(manager, pd).await?;
+            }
+            (pipeline, resume::Coverage::default(), checkpoint)
         };
         let (sender, receiver) = mpsc::channel(8);
         let flow = Flow {

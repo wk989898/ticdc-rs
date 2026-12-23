@@ -25,6 +25,11 @@ pub(in crate::sorter) enum View<'a> {
 }
 
 impl Database {
+    #[cfg(feature = "failpoints")]
+    pub(in crate::sorter) fn flush_for_inspection(&self) -> Result<()> {
+        blocking(|| self.0.flush()).map_err(failure)
+    }
+
     pub(in crate::sorter) fn open(path: &Path, memory: u64, _disk: u64) -> Result<Self> {
         blocking(|| {
             let buffer_bytes = (memory / 8).clamp(256 << 10, 8 << 20) as usize;

@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 import json
+import re
 import subprocess
 import time
 
@@ -57,14 +58,24 @@ def start_keyspace(case, stack, name, pd, key, port, worker):
 
 
 def encrypted_spill(case):
-    for path in (case.work / "cdc_data/eventservice").glob("eventservice-large-txn-insert-*.spill"):
-        with path.open("rb") as stream:
-            header = stream.read(12)
-        if len(header) == 12:
-            if not header[8] or not any(header[9:12]):
-                raise AssertionError("spill record missing encryption version or key ID")
-            return True
-    return False
+    # The Rust sorter stores pending rows in RocksDB or redb. Inspect the
+    # committed records while the writer is paused and before cleanup.
+    records = 0
+    for path in (case.work / "cdc_data").rglob("*"):
+        if path.suffix not in (".sst", ".redb"):
+            continue
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            continue  # A background compaction retired this file.
+        if b"cmek-spill-before-" in data or b"cmek-spill-after-" in data:
+            raise AssertionError(f"plaintext payload in {path}")
+        for match in re.finditer(rb"\xffSRC\x04(.)(...)", data, re.DOTALL):
+            version, key_id = match.groups()
+            if not version[0] or version[0] != key_id[-1]:
+                raise AssertionError(f"invalid encrypted sorter header in {path}")
+            records += 1
+    return records > 0
 
 
 def replicate(case, mode, port, space):
@@ -100,6 +111,8 @@ def replicate(case, mode, port, space):
                                   "WHERE table_schema='cmek_invalid' AND table_name='t'"):
                         raise AssertionError("unavailable KMS did not prevent replication")
                     time.sleep(2)
+            if "failed to decrypt master key" not in (case.work / "cdc-invalid.log").read_text():
+                raise AssertionError("no KMS failure observed for the invalid endpoint")
     case.call("timeout", "-k", "5", "30", "run_cdc_cli", "changefeed", "-k", space, "remove", "-c", feed,
               check=mode == "valid")
     case.call("cleanup_process", case.binary)

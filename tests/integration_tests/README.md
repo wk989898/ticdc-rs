@@ -59,6 +59,14 @@ engine's `tikv-server` and `tikv-worker`, `minio`, `mc` and `sync_diff_inspector
 case also needs `nc` and `local-kms` in this directory. For example, build the local KMS with
 `GOBIN="$UPSTREAM_BIN_DIR" go install github.com/nsmithuk/local-kms@v0.0.0-20230108155039-ce4561e0cb19`.
 
+Use a `sync_diff_inspector` build that recognizes the `CLOUD` version string returned by TiDB.
+TiFlow revision `9ed7680` works with this profile. The v8.5.8 inspector can panic while
+parsing the version before it compares any tables.
+
+The `cmek_keyspace` case pauses the Rust sorter after committing a large transaction,
+checks stored row values for an encryption header and plaintext markers, then verifies
+replication. A second run checks that an unreachable KMS prevents replication.
+
 ```sh
 make integration-list SINK=mysql INTEGRATION_ARGS=--nextgen
 make integration SINK=mysql CASES=cmek_keyspace INTEGRATION_ARGS='--nextgen --memory 32g'

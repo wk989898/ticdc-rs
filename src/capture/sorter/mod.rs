@@ -158,6 +158,7 @@ struct Files {
     _lock: File,
     stats: Arc<Stats>,
     cache: Option<Arc<payloads::Cache>>,
+    encryption: Option<Box<crate::encryption::sorter::Session>>,
     pins: std::sync::Mutex<payloads::Pins>,
     event_store_usage: std::sync::OnceLock<crate::ticdc_metrics::StoreUsage>,
     #[cfg(test)]
@@ -260,6 +261,16 @@ impl Store {
             .cache = Some(cache);
         Ok(())
     }
+    pub(crate) async fn enable_encryption(
+        &mut self,
+        manager: &Arc<crate::encryption::sorter::Manager>,
+        pd: &crate::source::Pd,
+    ) -> Result<()> {
+        let files = Arc::get_mut(&mut self._files).context("sorter already shared")?;
+        files.encryption = Box::pin(manager.bind(pd)).await?.map(Box::new);
+        Ok(())
+    }
+
     async fn encode_row(&mut self, row: &EventRow) -> Result<row_storage::Encoded> {
         let policy = self.event_store_compression.map(|spec| spec.compress(row));
         let encoded = self.encode_row_with_policy(row, policy).await?;
@@ -291,6 +302,14 @@ impl Store {
             Some(compress) => row_storage::encode_event_store(row, compress).map_err(failure),
             None => Ok(row_storage::encode(row)),
         };
+        if let Some(session) = &self._files.encryption {
+            // Never publish plaintext to the process-wide shared payload cache.
+            let encoded = encode(row)?;
+            return Ok(row_storage::Encoded {
+                bytes: session.seal(encoded.bytes).await?,
+                logical_size: Some(size as i64),
+            });
+        }
         let Some(cache) = self
             ._files
             .cache
@@ -361,7 +380,10 @@ impl Store {
         })
     }
     fn decode_row(&self, raw: &[u8]) -> Result<EventRow> {
-        payloads::decode(raw, &self._files.pins)
+        match &self._files.encryption {
+            Some(session) => row_storage::decode(&session.open(raw)?),
+            None => payloads::decode(raw, &self._files.pins),
+        }
     }
     fn get(&mut self, key: &[u8]) -> Result<Option<storage::Slice>> {
         let mut view = self.db.view(self.tx.as_mut())?;
@@ -537,6 +559,7 @@ impl Store {
             _lock: lock,
             stats: stats.clone(),
             cache,
+            encryption: None,
             pins: Default::default(),
             event_store_usage: Default::default(),
             #[cfg(test)]
@@ -1507,13 +1530,20 @@ impl Store {
                     resume.notified().await;
                 }
             }
-            let actual = payloads::logical_len(&raw)?;
+            let plaintext;
+            let raw = if let Some(session) = &files.encryption {
+                plaintext = session.open(&raw)?;
+                plaintext.as_slice()
+            } else {
+                raw.as_ref()
+            };
+            let actual = payloads::logical_len(raw)?;
             ensure!(
                 actual == size,
                 "source cache logical size differs from payload"
             );
             bytes += actual;
-            rows.push(payloads::decode(&raw, &files.pins)?);
+            rows.push(payloads::decode(raw, &files.pins)?);
         }
         if let Some(row) = rows.last() {
             self.stats.batch(rows.len(), bytes);
@@ -1785,6 +1815,18 @@ impl Store {
         }
         self.stats.telemetry.record("sorter_write", started.elapsed(), committed.is_ok(), 0, bytes);
         self.usage = committed?;
+        #[cfg(feature = "failpoints")]
+        if self._files.encryption.is_some()
+            && self.usage.bytes >= *LARGE_TXN_THRESHOLD.get().unwrap_or(&usize::MAX) as u64
+        {
+            const PAUSE: &str = "ticdc-rs/eventservice/PauseAfterLargeTxnSpillAppend";
+            if crate::failpoints::configured(PAUSE).await {
+                // WAL is disabled, so make the committed records observable on disk.
+                #[cfg(not(feature = "sorter-btree"))]
+                self.db.flush_for_inspection()?;
+                crate::failpoints::value(PAUSE).await;
+            }
+        }
         #[cfg(test)]
         {
             self.transactions += 1;

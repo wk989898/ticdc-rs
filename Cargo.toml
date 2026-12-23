@@ -85,6 +85,7 @@ redb = { version = "=5.0.1", optional = true }
 rocksdb = { version = "=0.25.0", default-features = false, features = ["bindgen-runtime", "snappy"], optional = true }
 tikv-client = { version = "=0.4.0", default-features = false }
 flate2 = "=1.1.10"
+zeroize = "1"
 zstd = { version = "=0.13.3", default-features = false }
 xj_atone = "=0.1.1"
 

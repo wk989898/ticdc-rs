@@ -5232,6 +5232,7 @@ dependencies = [
  "uuid",
  "x509-cert",
  "xj_atone",
+ "zeroize",
  "zstd",
 ]
 
