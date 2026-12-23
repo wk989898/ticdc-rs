@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify or run the local Classic integration suite."""
+"""Verify or run the local integration suite."""
 import argparse
 import ast
 import hashlib
@@ -46,11 +46,12 @@ def build_source_digest():
     return checksum.hexdigest()
 
 
-def build_integration_binary(destination):
+def build_integration_binary(destination, *, nextgen=False):
     source = build_source_digest()
     cargo = shlex.split(os.environ.get("TICDC_TEST_CARGO") or "cargo")
+    features = "failpoints,nextgen" if nextgen else "failpoints"
     build = subprocess.run(
-        [*cargo, "build", "--locked", "--features", "failpoints", "--bin", "ticdc-rs",
+        [*cargo, "build", "--locked", "--features", features, "--bin", "ticdc-rs",
          "--message-format=json-render-diagnostics"],
         cwd=ROOT, stdout=subprocess.PIPE, text=True,
         env={**os.environ, "TICDC_RS_INTEGRATION_SOURCE": source},
@@ -77,26 +78,37 @@ def build_integration_binary(destination):
 
 def verify():
     integration = ROOT / "tests/integration_tests"
+    fixtures = {directory.name for directory in integration.iterdir()
+                if directory.is_dir() and not directory.name.startswith((".", "_")) and directory.name != "util"}
     cases = {path.parent.name for path in integration.glob("*/run.py")}
+    if fixtures - cases:
+        raise ValueError(f"integration directories missing run.py: {sorted(fixtures - cases)}")
     profiles = classic_profiles()
-    if set(profiles) != {"mysql", "kafka", "pulsar", "storage"}:
-        raise ValueError("invalid Classic sink profiles")
-    for sink, names in profiles.items():
-        if names != sorted(set(names)):
-            raise ValueError(f"duplicate or unsorted cases in the {sink} profile")
+    nextgen = nextgen_profiles()
+    if set(profiles) != {"mysql", "kafka", "pulsar", "storage"} or set(nextgen) != {"mysql"}:
+        raise ValueError("invalid integration sink profiles")
+    for kernel, matrix in [("Classic", profiles), ("Next Generation", nextgen)]:
+        for sink, names in matrix.items():
+            if names != sorted(set(names)):
+                raise ValueError(f"duplicate or unsorted cases in the {kernel} {sink} profile")
     selected = {name for names in profiles.values() for name in names}
-    classic_cases = cases - {"cli_missing_keyspace_error"}
-    if selected != classic_cases:
-        raise ValueError(f"Classic profile inventory disagrees with local cases: {sorted(selected ^ classic_cases)}")
+    next_cases = set(nextgen["mysql"])
+    mismatch = (selected | next_cases) ^ cases
+    if mismatch:
+        raise ValueError(f"integration profiles disagree with local cases: {sorted(mismatch)}")
     shell_cases = sorted(path.parent.name for path in integration.glob("*/run.sh"))
     if shell_cases:
         raise ValueError(f"integration cases must use Python entrypoints: {shell_cases}")
     return {"verified": True, "python_entrypoints": len(cases), "classic_cases": len(selected),
-            "classic_profiles": sum(map(len, profiles.values()))}
+            "classic_profiles": sum(map(len, profiles.values())), "nextgen_cases": len(next_cases)}
 
 
 def classic_profiles():
     return json.loads((ROOT / "tests/integration_tests/classic-profiles.json").read_text())
+
+
+def nextgen_profiles():
+    return json.loads((ROOT / "tests/integration_tests/nextgen-profiles.json").read_text())
 
 
 def command(*args, **kwargs):
@@ -607,7 +619,7 @@ def run_case(args, case, image_id):
     reference_services = broker and case in {'debezium01', 'debezium02', 'debezium03'}
     adapter_case = broker and case == "canal_json_adapter_compatibility"
     receipt = {
-        "case": case, "sink": args.sink,
+        "case": case, "sink": args.sink, "kernel": "Next Generation" if args.nextgen else "Classic",
         "case_sha256": digest(ROOT / "tests/integration_tests" / case / "run.py"),
         "binary_sha256": digest(stage / "ticdc-rs"), "image_id": image_id,
         "source_sha256": args.source_sha256,
@@ -640,7 +652,7 @@ cp -a /opt/integration-tests /work/tests/integration_tests
 if [[ ! -e /work/bin ]]; then ln -s /opt/bin /work/bin; fi
 export PATH=/opt/cdc:/work/tests/integration_tests/_utils:/opt/bin:$PATH
 export LD_LIBRARY_PATH=/opt/bin:${LD_LIBRARY_PATH:-}
-export OUT_DIR=/tmp/tidb_cdc_test TEST_NAME="$1" NEXT_GEN=0
+export OUT_DIR=/tmp/tidb_cdc_test TEST_NAME="$1"
 export CDC_BINARY=ticdc-rs TICDC_RS_FAILPOINTS= pwd=/work
 export TICDC_RS_QUIET_SQL_DEBUG=1 RUST_BACKTRACE=1 RUST_LIB_BACKTRACE=0
 export UPSTREAM=mysql://root@127.0.0.1:4000 DOWNSTREAM=mysql://root@127.0.0.1:3306
@@ -659,7 +671,8 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
               "--mount", f"type=bind,src={artifacts},dst=/tmp/tidb_cdc_test"]
     if case == "dummy":
         docker.insert(2, "--interactive")
-    docker += ['--env', 'TMPDIR=/tmp/tidb_cdc_test/native-tmp',
+    docker += ['--env', f'NEXT_GEN={int(args.nextgen)}',
+               '--env', 'TMPDIR=/tmp/tidb_cdc_test/native-tmp',
                '--env', 'SQLITE_TMPDIR=/tmp/tidb_cdc_test/native-tmp',
                '--env', 'SOURCE_PAYLOAD_MEMORY_QUOTA_BYTES=' + str(args.source_payload_memory_bytes)]
     if args.ingest_tmpfs_mib:
@@ -843,6 +856,7 @@ def main():
     mode.add_argument("--verify", action="store_true")
     mode.add_argument("--case", action="append", help="exact case name; repeat to run sequentially")
     parser.add_argument("--sink", choices=("mysql", "kafka", "storage", "pulsar"), default="mysql")
+    parser.add_argument("--nextgen", action="store_true", help="use Next Generation services and CDC binary")
     parser.add_argument("--binary", type=Path, help="use an explicit executable instead of building this checkout")
     parser.add_argument("--bin-dir", type=Path,
                         help="override UPSTREAM_BIN_DIR or the bundle from make integration-prepare")
@@ -876,8 +890,9 @@ def main():
     if not 0 <= args.source_payload_memory_bytes <= 1 << 40:
         parser.error('--source-payload-memory-bytes must be 0..1 TiB')
     verified = verify()
+    profiles = nextgen_profiles() if args.nextgen else classic_profiles()
     if args.list:
-        print("\n".join(sorted({case for names in classic_profiles().values() for case in names})))
+        print("\n".join(sorted({case for names in profiles.values() for case in names})))
         return
     if args.verify:
         shell_files = python_files = 0
@@ -894,7 +909,16 @@ def main():
         return
     try:
         args.bin_dir = (args.bin_dir or upstream.bundle_dir()).resolve()
-        upstream.validate(args.bin_dir)
+        if args.nextgen:
+            required = ["pd-server", "tikv-server", "tikv-worker", "tidb-server", "minio", "mc",
+                        "sync_diff_inspector"]
+            if "cmek_keyspace" in args.case:
+                required += ["local-kms", "nc"]
+            missing = [name for name in required if not os.access(args.bin_dir / name, os.X_OK)]
+            if missing:
+                parser.error(f"Next Generation --bin-dir missing executables: {', '.join(missing)}")
+        else:
+            upstream.validate(args.bin_dir)
     except ValueError as error:
         parser.error(f"{error}. Run make integration-prepare or specify --bin-dir.")
     if args.interactive and (args.case != ["dummy"] or args.sink != "mysql"):
@@ -904,10 +928,11 @@ def main():
     if not isinstance(args.tidb_config_overrides,dict):parser.error('--tidb-config-overrides must be a JSON object')
     if not isinstance(args.tikv_config_overrides,dict):parser.error('--tikv-config-overrides must be a JSON object')
     if not isinstance(args.tidb_system_variables,dict):parser.error('--tidb-system-variables must be a JSON object')
-    available = set(classic_profiles()[args.sink])
+    available = set(profiles.get(args.sink, []))
+    kernel = "Next Generation" if args.nextgen else "Classic"
     for case in args.case:
         if case not in available:
-            parser.error(f"{case} is not a local Classic case for the {args.sink} sink")
+            parser.error(f"{case} is not a local {kernel} case for the {args.sink} sink")
     if args.binary is not None:
         args.binary = args.binary.resolve(strict=True)
     if args.sink == 'kafka':
@@ -934,11 +959,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ticdc-integration-binary-") as directory:
         binary = Path(directory) / "ticdc-rs"
         if args.binary is None:
-            args.source_sha256 = build_integration_binary(binary)
+            args.source_sha256 = build_integration_binary(binary, nextgen=args.nextgen)
         else:
             shutil.copy2(args.binary, binary)
             args.source_sha256 = None
         args.binary = binary
+        version = command(str(binary), "version", capture_output=True,
+                          env={**os.environ, "TICDC_RS_FAILPOINTS": ""}).stdout.splitlines()
+        if f"Kernel Type: {kernel}" not in version:
+            parser.error(f"expected a {kernel} binary for these cases")
         results = [run_case(args, case, image_id) for case in args.case]
     if not all(r["passed"] for r in results):
         raise SystemExit(1)

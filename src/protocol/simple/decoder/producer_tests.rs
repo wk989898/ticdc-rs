@@ -348,6 +348,7 @@ fn original_marshaller_failure_preserves_error_identity_and_pending_input() {
     same_failure(
         simple::row_values_with(
             &table,
+            0,
             input["physical_table_id"].as_i64().unwrap(),
             input["commit_ts"].as_u64().unwrap(),
             after.as_deref(),

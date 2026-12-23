@@ -1,0 +1,6 @@
+{
+  "mysql": [
+    "cli_missing_keyspace_error",
+    "cmek_keyspace"
+  ]
+}

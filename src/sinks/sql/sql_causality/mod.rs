@@ -88,6 +88,11 @@ impl Keys {
         Ok(result)
     }
 
+    pub(crate) fn order_table(mut self, ordered: bool) -> Self {
+        self.serialize_table |= ordered;
+        self
+    }
+
     pub(crate) fn row(&self, table: &Table, row: &Row) -> Result<BTreeSet<u64>> {
         if self.serialize_table {
             return Ok(BTreeSet::from([hash(&self.dispatcher.to_be_bytes())]));

@@ -536,6 +536,12 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             .build()?,
         security: options.security.clone(),
     };
+    write_lease::start(
+        presence.client.clone(),
+        presence.registration(),
+        node.client.clone(),
+        stop.subscribe(),
+    );
     let http_fence = HttpFence {
         tls: tls.clone(),
         failed: failed.clone(),

@@ -1727,7 +1727,10 @@ async fn send_interval(
     budget: usize,
     mut on_rows: impl FnMut(usize),
 ) -> Result<()> {
-    if !sender.receiver.is_empty() && sender.receiver != sender.local {
+    // A sequenced loopback subscription uses the same collector and reset
+    // checkpoint as a remote one. Sending every small commit separately
+    // can starve the first watermark under repeated collector drops.
+    if !sender.receiver.is_empty() {
         return publish_batched_interval(pipeline, resolved, sender, budget, on_rows).await;
     }
     let mut after_ts = pipeline.checkpoint;
@@ -1797,9 +1800,19 @@ async fn publish_batched_interval(
 ) -> Result<()> {
     // Conservatively account for protobuf entry lengths and outer envelopes.
     // As on the raw puller, a single oversized row is still allowed to progress.
-    let limit = budget.saturating_sub(64).max(1);
+    // Loopback frames remain bounded by a sorter page even when the
+    // checkpoint interval is much larger. A page boundary alone must not
+    // add an intermediate resolved timestamp to the local stream.
+    let local = sender.receiver == sender.local;
+    let frame_budget = if local {
+        budget.min(pipeline.store.spec.batch_bytes())
+    } else {
+        budget
+    };
+    let limit = frame_budget.saturating_sub(64).max(1);
     let mut buffered = Vec::new();
     let mut bytes = 0usize;
+    let mut interval_bytes = 0usize;
     let mut after_ts = pipeline.checkpoint;
     while let Some(ts) = pipeline.store.next_stamp(after_ts, resolved).await? {
         let mut after = Vec::new();
@@ -1812,7 +1825,9 @@ async fn publish_batched_interval(
             after = rows.last().unwrap().key.clone();
             for mut row in rows {
                 row.r#type = cdcpb::event::LogType::Committed as i32;
-                let size = row.encoded_len().saturating_add(16);
+                let encoded = row.encoded_len();
+                interval_bytes = interval_bytes.saturating_add(encoded);
+                let size = encoded.saturating_add(16);
                 if !buffered.is_empty() && bytes.saturating_add(size) > limit {
                     publish_rows(sender, &mut buffered, &mut on_rows).await?;
                     bytes = 0;
@@ -1823,13 +1838,19 @@ async fn publish_batched_interval(
             }
         }
         after_ts = ts;
-        if flushed && ts < resolved {
+        let retire = if local {
+            interval_bytes >= budget.max(1)
+        } else {
+            flushed
+        };
+        if retire && ts < resolved {
             // Flush the final fragment before acknowledging this commit. The
             // cache is disposable; its retirement remains batched, not per row.
             publish_rows(sender, &mut buffered, &mut on_rows).await?;
             sender.frame(Event::ResolvedTs(ts)).await?;
             pipeline.acknowledge(ts).await?;
             bytes = 0;
+            interval_bytes = 0;
         }
     }
     publish_rows(sender, &mut buffered, &mut on_rows).await?;

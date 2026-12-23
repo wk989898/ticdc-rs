@@ -402,7 +402,7 @@ fn native_glue_config_projection_and_public_model_preserve_credential_boundaries
     let public = crate::native_create::model(&feed, "fixture", 1, 1, &json!({"state":"stopped"}));
     let masked = &public["config"]["sink"]["kafka_config"]["glue_schema_registry_config"];
     for name in ["access_key", "secret_access_key", "token"] {
-        assert_eq!(masked[name], "******");
+        assert!(masked.get(name).is_none(), "credential exposed in public API: {name}");
     }
     assert_eq!(masked["registry_name"], "fixture");
     assert_eq!(feed.replica, replica);

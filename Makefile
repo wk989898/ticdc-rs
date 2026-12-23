@@ -26,7 +26,7 @@ integration-prepare:
 	bash scripts/prepare-integration.sh
 
 integration-list:
-	$(PYTHON) -B tests/integration_tests/run.py "$(SINK)" --list
+	$(PYTHON) -B tests/integration_tests/run.py "$(SINK)" --list -- $(INTEGRATION_ARGS)
 
 integration:
 	TICDC_TEST_CARGO="$(CARGO)" $(PYTHON) -B tests/integration_tests/run.py "$(SINK)" "$(CASES)" -- $(INTEGRATION_ARGS)

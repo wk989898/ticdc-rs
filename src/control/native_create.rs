@@ -123,7 +123,31 @@ impl Feed {
     }
 }
 
+pub(crate) fn txn_order_tables(replica: &Value) -> Result<Option<crate::filter::Filter>> {
+    let Some(rules) = replica["sink"]["mysql_config"]["txn_order_tables"]
+        .as_array()
+        .filter(|r| !r.is_empty())
+    else {
+        return Ok(None);
+    };
+    let spec = crate::filter::Spec {
+        rules: serde_json::from_value(Value::Array(rules.clone()))?,
+        case_sensitive: replica["case_sensitive"] == true,
+    };
+    Ok(Some(spec.compile_catalog()?))
+}
+
 fn validate_ordered(replica: &Value, uri: &str, redo: bool) -> Result<()> {
+    if txn_order_tables(replica)?.is_some() {
+        ensure!(
+            crate::sql_sink::is_sql(uri) && !redo,
+            "txn-order-tables requires a SQL sink without redo"
+        );
+        ensure!(
+            replica["scheduler"]["enable_table_across_nodes"] != true,
+            "txn-order-tables cannot be used with scheduler.enable-table-across-nodes=true"
+        );
+    }
     if crate::replica_validation::ordered_transactions(replica) {
         ensure!(
             crate::sql_sink::is_sql(uri) && !redo,
@@ -168,7 +192,8 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
         defaults["consistent"]["flush_concurrency"] = json!(redo.flush_concurrency);
         defaults["consistent"]["flush_interval"] = replica["consistent"]["flush_interval"].clone();
     }
-    if crate::sql_sink::is_sql(uri)
+    if blackhole
+        || crate::sql_sink::is_sql(uri)
         || crate::kafka::is_kafka(uri)
         || crate::pulsar::is_pulsar(uri)
         || crate::storage::is_storage(uri)
@@ -330,11 +355,18 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
             crate::table_route::Spec::from_replica(replica)?;
             continue;
         }
+        if crate::sql_sink::is_sql(uri)
+            && (key == "safe_mode" || key == "transaction_atomicity" && value == "none")
+        {
+            crate::sql_batch::project(uri, replica)?;
+            continue;
+        }
         if key == "mysql_config"
             && crate::sql_sink::is_sql(uri)
             && value.as_object().is_some_and(|fields| {
                 fields.iter().all(|(name, value)| {
-                    crate::sql_batch::native_key(name)
+                    name == "txn_order_tables"
+                        || crate::sql_batch::native_key(name)
                         || value.is_null()
                         || baseline["sink"][key][name] == *value
                 })
@@ -353,7 +385,10 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
         }
         if key == "schema_registry"
             && crate::kafka::is_kafka(uri)
-            && replica["sink"]["protocol"] == "avro"
+            && matches!(
+                replica["sink"]["protocol"].as_str(),
+                Some("avro" | "debezium-avro")
+            )
         {
             crate::mq::Spec::native(uri, replica)?;
             continue;
@@ -375,6 +410,7 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
             && matches!(
                 key.as_str(),
                 "send_bootstrap_interval_in_sec"
+                    | "simple"
                     | "send_bootstrap_in_msg_count"
                     | "send_bootstrap_to_all_partition"
                     | "send-all-bootstrap-at-start"
@@ -384,7 +420,10 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
             continue;
         }
         if crate::kafka::is_kafka(uri)
-            && replica["sink"]["protocol"] == "debezium"
+            && matches!(
+                replica["sink"]["protocol"].as_str(),
+                Some("debezium" | "debezium-avro")
+            )
             && matches!(key.as_str(), "debezium" | "debezium_disable_schema")
         {
             crate::debezium::Config::default().apply_replica(replica, uri)?;
@@ -426,6 +465,10 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     .and_then(Value::as_object_mut)
                 {
                     codec.remove("max_batch_size");
+                    if replica["sink"]["protocol"] == "debezium-avro" {
+                        codec.remove("avro_decimal_handling_mode");
+                        codec.remove("avro_bigint_unsigned_handling_mode");
+                    }
                     if codec.values().all(Value::is_null) {
                         fields.remove("codec_config");
                     }
@@ -450,7 +493,10 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     fields.remove(&key.replace('-', "_"));
                 }
                 if raw_config_only(&remaining, &baseline["sink"][key]) {
-                    if replica["sink"]["protocol"] == "debezium" {
+                    if matches!(
+                        replica["sink"]["protocol"].as_str(),
+                        Some("debezium" | "debezium-avro")
+                    ) {
                         crate::debezium::Config::default().apply_replica(replica, uri)?;
                     } else {
                         crate::large_message::Spec::from_replica(replica)?;
@@ -525,18 +571,81 @@ pub(crate) fn redo(replica: &Value, uri: &str) -> Result<Option<crate::redo::man
     Ok(Some(spec))
 }
 
+// API and metadata use different spellings for the same credential fields.
+const PRIVATE: &[(&str, &[&str])] = &[
+    ("/consistent", &["storage"]),
+    ("/sink", &["schema_registry"]),
+    ("/sink/mysql_config", &["ssl_key"]),
+    (
+        "/sink/kafka_config",
+        &[
+            "sasl_password",
+            "sasl_gssapi_password",
+            "sasl_oauth_client_secret",
+            "sasl_oauth_token_url",
+            "key",
+        ],
+    ),
+    (
+        "/sink/kafka_config/large_message_handle",
+        &["claim_check_storage_uri"],
+    ),
+    (
+        "/sink/kafka_config/glue_schema_registry_config",
+        &["access_key", "secret_access_key", "token"],
+    ),
+    (
+        "/sink/pulsar_config",
+        &["authentication-token", "basic-password"],
+    ),
+    (
+        "/sink/pulsar_config/oauth2",
+        &["oauth2-private-key", "oauth2-issuer-url"],
+    ),
+];
+
+pub(crate) fn redact_config(replica: &mut Value, metadata: bool) {
+    for &(path, keys) in PRIVATE {
+        let path = if metadata {
+            path.replace('_', "-")
+        } else {
+            path.into()
+        };
+        if let Some(fields) = replica.pointer_mut(&path).and_then(Value::as_object_mut) {
+            for &key in keys {
+                if metadata {
+                    if let Some(value) = fields.get_mut(&key.replace('_', "-")) {
+                        if value.is_string() && value != "" {
+                            *value = json!("******");
+                        }
+                    }
+                } else {
+                    fields.remove(key);
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn preserve_private(replica: &mut Value, previous: &Value) {
+    for &(path, keys) in PRIVATE {
+        if let Some(fields) = replica.pointer_mut(path).and_then(Value::as_object_mut) {
+            for &key in keys {
+                if let Some(value) = previous.pointer(path).and_then(|v| v.get(key)) {
+                    if !fields.contains_key(key) {
+                        fields.insert(key.into(), value.clone());
+                    }
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn model(feed: &Feed, id: &str, upstream: u64, start: u64, info: &Value) -> Value {
     let checkpoint =
         crate::synced_status::published(info, info["checkpoint_tso"].as_u64().unwrap_or(start));
     let mut replica = feed.replica.clone();
-    if let Some(glue) = replica
-        .pointer_mut("/sink/kafka_config/glue_schema_registry_config")
-        .and_then(Value::as_object_mut)
-    {
-        for field in ["access_key", "secret_access_key", "token"] {
-            glue.insert(field.into(), json!("******"));
-        }
-    }
+    redact_config(&mut replica, false);
     let mut result = json!({
         "upstream_id":upstream,"id":id,"keyspace":info["keyspace"].as_str().unwrap_or("default"),
         "sink_uri":mask(&feed.sink_uri),"create_time":feed.created_at,
@@ -681,7 +790,7 @@ pub(crate) fn metadata_query(mut response: Value) -> Value {
 }
 
 pub(crate) fn mask(raw: &str) -> String {
-    crate::go_uri::mask_sink(raw).unwrap_or_default()
+    crate::go_uri::mask_public_sink(raw).unwrap_or_default()
 }
 
 #[cfg(test)]

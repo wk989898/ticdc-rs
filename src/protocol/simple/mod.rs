@@ -17,6 +17,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub include_start_ts: Option<bool>,
     pub encoding_format: String,
     pub bootstrap_interval_secs: i64,
     pub bootstrap_message_count: i32,
@@ -29,6 +31,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            include_start_ts: None,
             encoding_format: "json".into(),
             bootstrap_interval_secs: 120,
             bootstrap_message_count: 10000,
@@ -42,6 +45,9 @@ impl Default for Config {
 impl Config {
     pub fn apply_replica(&mut self, replica: &Value) -> Result<()> {
         let sink = &replica["sink"];
+        self.include_start_ts = self
+            .include_start_ts
+            .or_else(|| sink["simple"]["include_start_ts"].as_bool());
         if let Some(v) = sink["send_bootstrap_interval_in_sec"].as_i64() {
             self.bootstrap_interval_secs = v;
         }
@@ -66,6 +72,10 @@ impl Config {
             matches!(self.encoding_format.as_str(), "json" | "avro"),
             "Simple encoding format {} is not implemented",
             self.encoding_format
+        );
+        ensure!(
+            self.include_start_ts != Some(true) || self.encoding_format == "json",
+            "simple-include-start-ts requires JSON encoding"
         );
         if let Some(large) = &self.large_message {
             large.validate(true)?;
@@ -142,6 +152,8 @@ struct Envelope {
     kind: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     sql: String,
+    #[serde(skip_serializing_if = "zero_u64")]
+    start_ts: u64,
     commit_ts: u64,
     build_ts: i64,
     #[serde(skip_serializing_if = "zero_u64")]
@@ -179,6 +191,7 @@ impl Envelope {
             table_id: 0,
             kind: kind.into(),
             sql: String::new(),
+            start_ts: 0,
             commit_ts: ts,
             build_ts,
             schema_version: 0,
@@ -427,6 +440,7 @@ pub fn row_values(
 ) -> Result<Message> {
     row_values_with(
         table,
+        0,
         physical,
         ts,
         after,
@@ -442,6 +456,7 @@ pub fn row_values(
 #[allow(clippy::too_many_arguments)]
 fn row_values_with(
     table: &Table,
+    start_ts: u64,
     physical: i64,
     ts: u64,
     after: Option<&[Value]>,
@@ -453,7 +468,7 @@ fn row_values_with(
     build_ts: i64,
     marshal: &impl Fn(&Envelope, &Config) -> Result<Vec<u8>>,
 ) -> Result<Message> {
-    let log_info = crate::message::RowLogInfo::from_values(table, 0, ts, after, before)?;
+    let log_info = crate::message::RowLogInfo::from_values(table, start_ts, ts, after, before)?;
     let mut env = Envelope::new(
         if after.is_none() {
             "DELETE"
@@ -465,6 +480,9 @@ fn row_values_with(
         ts,
         build_ts,
     );
+    if cfg.include_start_ts == Some(true) {
+        env.start_ts = start_ts;
+    }
     env.schema = table.target_db().into();
     env.table = table.target_name().into();
     env.table_id = physical;
@@ -585,21 +603,20 @@ pub fn row(
     } else {
         table.id
     };
-    Ok(Some(
-        row_values(
-            table,
-            physical,
-            row.commit_ts,
-            after.as_deref(),
-            before.as_deref(),
-            checksum,
-            cfg,
-            max,
-            selector,
-            now_ms(),
-        )?
-        .with_start_ts(row.start_ts),
-    ))
+    Ok(Some(row_values_with(
+        table,
+        row.start_ts,
+        physical,
+        row.commit_ts,
+        after.as_deref(),
+        before.as_deref(),
+        checksum,
+        cfg,
+        max,
+        selector,
+        now_ms(),
+        &native_marshal,
+    )?))
 }
 
 #[cfg(test)]

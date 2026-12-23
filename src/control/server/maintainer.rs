@@ -1155,7 +1155,12 @@ pub(super) fn project(mut config: Config, entry: &Entry) -> Config {
         // controls region_split and the public split/merge operations.
         config.ordered_transactions =
             crate::replica_validation::ordered_transactions(&native.replica);
-        config.span_sinks = entry.redo.is_none()
+        config.txn_order_tables = crate::native_create::txn_order_tables(&native.replica)
+            .expect("validated transaction ordering rules")
+            .map(std::sync::Arc::new);
+        // The SQL dependency graph retains independent workers for unmatched tables.
+        config.span_sinks = config.txn_order_tables.is_none()
+            && entry.redo.is_none()
             && crate::sql_sink::is_sql(&native.sink_uri)
             && !config.ordered_transactions;
         // Native SQL waits for actual DML before requiring a target table.

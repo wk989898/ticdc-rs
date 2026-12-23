@@ -391,7 +391,7 @@ impl DmlMessage {
             );
         Ok(Some(DmlEvent {
             table_id: message["tableID"].as_i64().unwrap_or(0),
-            start_ts: 0,
+            start_ts: counter(&message, "startTs"),
             commit_ts: counter(&message, "commitTs"),
             schema: self.metadata.schema.clone(),
             table: self.metadata.table.clone(),

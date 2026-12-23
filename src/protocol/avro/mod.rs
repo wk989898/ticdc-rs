@@ -1,4 +1,5 @@
 //! TiCDC Avro records and Confluent or AWS Glue Schema Registry envelopes.
+pub(crate) mod connect;
 mod datum;
 pub mod decoder;
 mod glue;

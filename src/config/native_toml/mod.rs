@@ -146,11 +146,15 @@ impl Node {
 }
 
 pub(crate) fn replica(text: &str) -> Result<Value> {
+    Ok(create_options(text)?.0)
+}
+
+pub(crate) fn create_options(text: &str) -> Result<(Value, bool)> {
     overlay(text, None)
 }
 
 pub(crate) fn update(text: &str, previous: &Value) -> Result<Value> {
-    overlay(text, Some(previous))
+    Ok(overlay(text, Some(previous))?.0)
 }
 
 /// Mirrors completeReplicaCfg: local validation skips storage I/O, then the
@@ -175,19 +179,82 @@ pub(crate) async fn complete_create(
     Ok(replica)
 }
 
-fn overlay(text: &str, previous: Option<&Value>) -> Result<Value> {
-    static CONTRACT: OnceLock<Contract> = OnceLock::new();
-    let contract = CONTRACT.get_or_init(|| {
-        serde_json::from_str(include_str!("native_toml_schema.json"))
-            .expect("embedded upstream TOML contract")
-    });
+fn overlay(text: &str, previous: Option<&Value>) -> Result<(Value, bool)> {
+    let contract = contract();
     let document: toml_edit::DocumentMut = text.parse().context("invalid changefeed TOML")?;
-    let value = table(document.as_table())?;
-    contract.schema.bind(
+    let mut value = table(document.as_table())?;
+    let pause = if previous.is_none() {
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("pause")
+            .map(|v| v.as_bool().context("pause must be a boolean"))
+            .transpose()?
+            .unwrap_or(false)
+    } else {
+        false
+    };
+    let replica = contract.schema.bind(
         &value,
         previous.unwrap_or(&contract.defaults),
         "replica_config",
-    )
+    )?;
+    Ok((replica, pause))
+}
+
+fn contract() -> &'static Contract {
+    static CONTRACT: OnceLock<Contract> = OnceLock::new();
+    CONTRACT.get_or_init(|| {
+        serde_json::from_str(include_str!("native_toml_schema.json"))
+            .expect("embedded upstream TOML contract")
+    })
+}
+
+/// Project API fields back through their TOML tags. Do not transform keys
+/// inside user-provided maps or synthesize absent configuration fields.
+fn project(value: &Value, node: Option<&Node>, duration: fn(i64) -> String) -> Value {
+    match value {
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .filter_map(|(key, value)| {
+                    if value.is_null() {
+                        return None;
+                    }
+                    let field = node.and_then(|n| n.fields.iter().find(|(_, f)| f.json == *key));
+                    let name = match field {
+                        Some((tag, _)) => tag.clone(),
+                        None if node.is_some_and(|n| n.kind == "map") => key.clone(),
+                        _ => key.replace('_', "-"),
+                    };
+                    Some((name, project(value, field.map(|(_, f)| f), duration)))
+                })
+                .collect(),
+        ),
+        Value::Array(values) => Value::Array(
+            values
+                .iter()
+                .filter(|v| !v.is_null())
+                .map(|v| project(v, node.and_then(|n| n.element.as_deref()), duration))
+                .collect(),
+        ),
+        Value::Number(n) if node.is_some_and(|n| n.kind == "duration") => n
+            .as_i64()
+            .map(|n| json!(duration(n)))
+            .unwrap_or_else(|| value.clone()),
+        _ => value.clone(),
+    }
+}
+
+pub(crate) fn detail(mut item: Value, duration: fn(i64) -> String) -> Result<String> {
+    let fields = item.as_object_mut().context("invalid changefeed detail")?;
+    fields.remove("gid");
+    let config = fields
+        .remove("config")
+        .context("missing replica configuration")?;
+    let mut result = project(&item, None, duration);
+    result["config"] = project(&config, Some(&contract().schema), duration);
+    Ok(toml_edit::ser::to_string(&result)?)
 }
 
 fn table(table: &toml_edit::Table) -> Result<Value> {

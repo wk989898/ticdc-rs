@@ -324,6 +324,7 @@ pub(super) fn values(
     values: &[Value],
     keys: bool,
     selector: Option<&crate::filter::ColumnFilter>,
+    cfg: &Config,
 ) -> Result<Value> {
     ensure!(
         values.len() == table.columns.len(),
@@ -336,7 +337,20 @@ pub(super) fn values(
         {
             continue;
         }
-        out.insert(col.name.clone(), cell(col, &values[i])?);
+        let value = match &cfg.avro {
+            Some(_) if values[i].is_null() => Value::Null,
+            Some(avro)
+                if col.tp == 246
+                    || (col.tp == 8 && col.flag & 32 != 0 && avro.unsigned == "string") =>
+            {
+                json!(values[i]
+                    .as_str()
+                    .map(String::from)
+                    .unwrap_or_else(|| values[i].to_string()))
+            }
+            _ => cell(col, &values[i])?,
+        };
+        out.insert(col.name.clone(), value);
     }
     Ok(Value::Object(out))
 }

@@ -366,6 +366,7 @@
             target_ts: 0,
             error_stuck_duration: crate::retry::DEFAULT_LIMIT,
             force_replicate: false,
+            txn_order_tables: None,
             event_filter: Default::default(),
             table_route: Default::default(),
             syncpoint: None,

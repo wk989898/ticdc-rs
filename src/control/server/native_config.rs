@@ -202,6 +202,13 @@ impl<'a> Update<'a> {
         let redo = self.entry.redo.is_some();
         let native = self.entry.native.as_ref().unwrap();
         if blackhole && sink.is_some_and(|uri| !uri.starts_with("blackhole://")) {
+            if let Some(uri) = sink.filter(|uri| crate::storage::is_storage(uri)) {
+                let parsed = crate::go_uri::Uri::parse(uri)
+                    .map_err(|_| bad("[CDC:ErrSinkURIInvalid]invalid storage URI"))?;
+                if matches!(parsed.scheme.as_str(), "s3" | "gs" | "gcs") && parsed.host.is_empty() {
+                    return Err(bad("[CDC:ErrSinkURIInvalid]missing storage bucket"));
+                }
+            }
             if bound["replica_config"].is_object() {
                 let mut request = bound.clone();
                 request["sink_uri"] = json!(sink.unwrap());
@@ -225,7 +232,20 @@ impl<'a> Update<'a> {
             let prepared =
                 crate::replica_validation::prepare(&request, crate::preflight_storage::check)
                     .await
-                    .map_err(|e| bad(format!("[CDC:ErrInvalidReplicaConfig]{e}")))?;
+                    .map_err(|e| {
+                        let msg = mask_description_uri(
+                            &e.to_string(),
+                            request["replica_config"]["consistent"]["storage"]
+                                .as_str()
+                                .unwrap_or(""),
+                        );
+                        let status = if e.stage == "storage" {
+                            StatusCode::INTERNAL_SERVER_ERROR
+                        } else {
+                            StatusCode::BAD_REQUEST
+                        };
+                        ApiError(status, format!("[CDC:ErrInvalidReplicaConfig]{msg}"))
+                    })?;
             crate::native_create::runtime_guard(
                 &prepared.replica,
                 sink.unwrap_or(&native.sink_uri),

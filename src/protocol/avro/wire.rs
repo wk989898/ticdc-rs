@@ -6,9 +6,9 @@ use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
 
-struct Writer(Vec<u8>);
+pub(super) struct Writer(pub(super) Vec<u8>);
 impl Writer {
-    fn long(&mut self, value: i64) {
+    pub(super) fn long(&mut self, value: i64) {
         let mut n = ((value as u64) << 1) ^ ((value >> 63) as u64);
         while n >= 128 {
             self.0.push(n as u8 | 128);
@@ -16,11 +16,11 @@ impl Writer {
         }
         self.0.push(n as u8);
     }
-    fn bytes(&mut self, bytes: &[u8]) {
+    pub(super) fn bytes(&mut self, bytes: &[u8]) {
         self.long(bytes.len() as i64);
         self.0.extend_from_slice(bytes);
     }
-    fn string(&mut self, text: &str) {
+    pub(super) fn string(&mut self, text: &str) {
         self.bytes(text.as_bytes());
     }
     fn field(&mut self, field: &Field, value: &Value) -> Result<()> {
@@ -135,7 +135,7 @@ impl Plan {
 }
 // TiDB DECIMAL has at most 65 digits. Base-256 arithmetic preserves every digit
 // without converting through floating point or a bounded machine integer.
-fn decimal(text: &str, scale: usize) -> Result<Vec<u8>> {
+pub(super) fn decimal(text: &str, scale: usize) -> Result<Vec<u8>> {
     let negative = text.starts_with('-');
     let text = text.trim_start_matches(['-', '+']);
     let (integer, fraction) = text.split_once('.').unwrap_or((text, ""));

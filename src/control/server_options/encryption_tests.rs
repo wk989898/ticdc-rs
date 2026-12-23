@@ -78,3 +78,15 @@ fn root_encryption_decodes_casefolded_provider_fields_and_keeps_secrets_out_of_d
         .apply_config("[encryption]\nenable-encryption = 1\n")
         .is_err());
 }
+
+#[test]
+fn cmek_server_config_accepts_event_service_threshold_with_kms_settings() {
+    let mut options = defaults();
+    options
+        .apply_config(include_str!(
+            "../../../tests/integration_tests/cmek_keyspace/conf/cdc_valid.toml"
+        ))
+        .unwrap();
+    assert_eq!(options.large_txn_threshold, 1 << 20);
+    assert!(options.encryption.unwrap().enable_encryption);
+}

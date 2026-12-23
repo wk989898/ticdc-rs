@@ -1,6 +1,6 @@
 # Local integration tests
 
-The suite exercises ticdc-rs against local Classic TiDB clusters. Python cases start the services, write a workload,
+The suite exercises ticdc-rs against local TiDB clusters. Python cases start the services, write a workload,
 and check replication. Kafka, Pulsar, and object storage cases use the repository's Python consumers with the
 ticdc-rs protocol decoders. Table comparisons use PingCAP's `sync_diff_inspector` executable.
 
@@ -42,6 +42,33 @@ S3-backed cases need a `minio` executable with conditional write support (tested
 Pulsar cases require an extracted distribution supplied with `--pulsar-home`. The Canal Adapter case takes an
 extracted distribution from `--canal-adapter-home`.
 Run `python3 -B scripts/integration-test.py --help` for service, resource, and timeout options.
+
+The `debezium_avro` case uses TiCDC's standalone reference consumer and Kafka dump tool to check the
+Debezium envelope and wire types independently. From a TiCDC checkout with Debezium Avro support,
+build both tools for Linux in the service bundle selected above. The test starts its own schema registry.
+
+```sh
+go build -o "$UPSTREAM_BIN_DIR/cdc_consumer" ./cmd/consumer
+go build -o "$UPSTREAM_BIN_DIR/kafka_dump" ./tests/utils/kafka_dump
+```
+
+### Next Generation
+
+Use a separate directory containing Next Generation `pd-server` and `tidb-server`, the cloud storage
+engine's `tikv-server` and `tikv-worker`, `minio`, `mc` and `sync_diff_inspector`. The `cmek_keyspace`
+case also needs `nc` and `local-kms` in this directory. For example, build the local KMS with
+`GOBIN="$UPSTREAM_BIN_DIR" go install github.com/nsmithuk/local-kms@v0.0.0-20230108155039-ce4561e0cb19`.
+
+```sh
+make integration-list SINK=mysql INTEGRATION_ARGS=--nextgen
+make integration SINK=mysql CASES=cmek_keyspace INTEGRATION_ARGS='--nextgen --memory 32g'
+```
+
+The runner selects [Next Generation profiles](nextgen-profiles.json), builds with
+`--features failpoints,nextgen`, and sets `NEXT_GEN=1` inside the test container.
+When supplying `--binary`, the kernel reported by `version` must match the selected profile.
+
+### Verification
 
 Each case runs inside a private container with a two-CPU quota. The launcher writes logs and a verification receipt
 to `test-runs/integration/` by default and removes rebuildable service data after a verified pass. Receipts record
@@ -97,8 +124,10 @@ python3 -B tests/integration_tests/run.py mysql ordered_transactions -- \
 ## Add a case
 
 Add a case directory with a Python `run.py` and the SQL or TOML it needs. Reuse the helpers in `_utils/` to manage
-services and compare tables. Register the case for each supported sink in `classic-profiles.json`, run
+services and compare tables. Register the case for each supported sink in the relevant kernel profiles, run
 `make verify-integration`, then run the case locally for the registered sinks.
+The verifier checks case directories for missing entry points and compares all entry points with the
+union of the profiles. A successful definition check does not run any cluster or assert feature support.
 
 When porting a case, preserve its replication and API assertions. Use `case.binary` to launch the Rust
 executable and `get_cdc_pid` to identify a running capture. Use Rust, Tokio, or Linux diagnostics for

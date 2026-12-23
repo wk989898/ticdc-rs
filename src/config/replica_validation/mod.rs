@@ -147,6 +147,7 @@ pub(crate) fn protocol(name: &str) -> Option<&'static str> {
         "craft" => "craft",
         "csv" => "csv",
         "debezium" => "debezium",
+        "debezium-avro" => "debezium-avro",
         "simple" => "simple",
         _ => return None,
     })

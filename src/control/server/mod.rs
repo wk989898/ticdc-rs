@@ -50,6 +50,7 @@ mod native_mq;
 mod native_storage;
 mod node;
 mod observation;
+pub(crate) mod write_lease;
 use observation::InfoTarget;
 mod progress;
 mod recovery;
@@ -2331,7 +2332,12 @@ async fn create_native(
                 start_ts: Some(start),
                 target_ts: target,
                 batch_size: 256,
-                state: "normal".into(),
+                state: if bound["pause"] == true {
+                    "stopped"
+                } else {
+                    "normal"
+                }
+                .into(),
                 error: None,
                 last_error: None,
             },
@@ -2340,7 +2346,9 @@ async fn create_native(
             held.retain_on_recovery();
         }
         manager.persist(next).await?;
-        manager.launch(&id, None).await?;
+        if bound["pause"] != true {
+            manager.launch(&id, None).await?;
+        }
         let entry = &manager.manifest.feeds[&id];
         Ok(Json(crate::native_create::model(
             entry.native.as_ref().unwrap(),
@@ -2652,6 +2660,7 @@ async fn get_feed(
     Path(id): Path<String>,
     Query(q): Query<ApiQuery>,
     metadata: Option<Extension<api_scope::ClassicMetadataRead>>,
+    headers: axum::http::HeaderMap,
 ) -> std::result::Result<Response, PreflightError> {
     query(&q).map_err(|error| PreflightError::new("CDC:ErrAPIInvalidParam", error.1))?;
     if !crate::native_create::valid_id(&id) {
@@ -2692,6 +2701,18 @@ async fn get_feed(
             entry.start_ts.unwrap_or(0),
             &info,
         );
+        if metadata.is_none()
+            && headers
+                .get(axum::http::header::ACCEPT)
+                .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"application/toml"))
+        {
+            let text = crate::native_toml::detail(item, changefeed_cli::duration_string)?;
+            return Ok((
+                [(axum::http::header::CONTENT_TYPE, "application/toml")],
+                text,
+            )
+                .into_response());
+        }
         Json(if metadata.is_some() {
             crate::native_create::metadata_query(item)
         } else {
@@ -3600,6 +3621,17 @@ async fn update(
             .get(&id)
             .is_some_and(|entry| entry.native.is_some())
         {
+            let mut bound = bound;
+            let current = manager.manifest.feeds[&id].native.as_ref().unwrap();
+            if bound["replica_config"].is_object() {
+                crate::native_create::preserve_private(
+                    &mut bound["replica_config"],
+                    &current.replica,
+                );
+            }
+            if bound["sink_uri"] == crate::native_create::mask(&current.sink_uri) {
+                bound["sink_uri"] = json!(current.sink_uri);
+            }
             let reservation = manager.reserve_lifecycle(&id)?;
             let mut fatal = manager.fatal.subscribe();
             drop(manager);
@@ -3728,6 +3760,23 @@ async fn remove(
     lifecycle::wait(result).await?;
     Ok(Json(json!({})))
 }
+async fn debug_info(State(state): State<Shared>) -> String {
+    let manager = state.lock().await;
+    let mut text = format!(
+        "capture={} cluster={}\n",
+        manager.address, manager.manifest.binding.cdc_cluster_id
+    );
+    for feed in manager.manifest.feeds.values() {
+        text.push_str(&format!(
+            "changefeed={}/{} state={}\n",
+            feed.keyspace_name(),
+            feed.id,
+            feed.state
+        ));
+    }
+    text
+}
+
 async fn status(State(state): State<Shared>) -> Json<Value> {
     let manager = state.lock().await;
     Json(
@@ -4202,6 +4251,7 @@ async fn start_controller(
     ));
     manager.enqueue_startup_recovery();
     manager.recover_startup().await;
+    let lease_authority = manager.base.authority.clone();
     let message_capture = manager
         .base
         .authority
@@ -4300,7 +4350,12 @@ async fn start_controller(
         .route("/api/v1/captures/drain", axum::routing::put(capture_drain::drain)
             .layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/api/v2/status", get(status))
+        .route(
+            write_lease::PATH,
+            post(write_lease::grant).with_state(lease_authority),
+        )
         .route("/status", get(status))
+        .route("/debug/info", get(debug_info).layer(list_auth.clone()))
         .route(
             "/api/v2/changefeeds",
             get(list_native)
@@ -4748,6 +4803,7 @@ pub async fn command(args: &[String]) -> Result<()> {
         crate::redaction::initialize(options.redact);
         crate::logging::init(options.log_file.as_deref(), options.log_level)?;
         options.puller.install()?;
+        crate::sorter::set_large_txn_threshold(options.large_txn_threshold)?;
         options.event_store.install()?;
         options.schema_store.clone().install()?;
         if options.security.required && options.security.legacy_metadata_reads {

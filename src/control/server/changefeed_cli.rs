@@ -380,7 +380,7 @@ fn read_y_or_n(io: &mut Io<'_>) -> Result<bool> {
 fn aborted(command: &str) -> anyhow::Error {
     anyhow!("[CDC:ErrCliAborted]command 'cli changefeed {command}' is aborted by user")
 }
-fn duration_string(nanos: i64) -> String {
+pub(super) fn duration_string(nanos: i64) -> String {
     if nanos == 0 {
         return "0s".into();
     }
@@ -547,7 +547,9 @@ pub(super) async fn prepare_create(options: &mut Options, io: &mut Io<'_>) -> Re
     } else {
         String::new()
     };
-    let mut replica = strict_config(&content, None)?;
+    let (mut replica, pause) = crate::native_toml::create_options(&content)?;
+    verify_filter(&replica)?;
+    options.values.insert("pause".into(), pause.to_string());
     for (flag, key) in [
         ("--force-replicate", "force_replicate"),
         ("--case-sensitive", "case_sensitive"),
@@ -667,6 +669,9 @@ async fn create(client: &Client, options: &mut Options, io: &mut Io<'_>) -> Resu
     replica["ignore_ineligible_table"] = json!(ignore);
     let mut request = json!({"keyspace":options.get("--keyspace"),"changefeed_id":options.get("--changefeed-id"),
         "start_ts":start,"target_ts":options.unsigned("--target-ts")?,"sink_uri":options.get("--sink-uri"),"replica_config":replica});
+    if options.get("pause") == "true" {
+        request["pause"] = json!(true);
+    }
     merge(&mut request, upstream);
     let info = client
         .request(

@@ -2412,6 +2412,13 @@ impl Puller {
                         crate::ticdc_metrics::pipeline::collector_batch(&self.pipeline.feed, events, bytes, started.elapsed());
                     }
                     result?;
+                    // A reset after admission must replay from the last acknowledged
+                    // checkpoint, without acknowledging this frame to the collector.
+                    if rows > 1 && self.user_tables && crate::failpoints::active(
+                        "ticdc-rs/eventcollector/InjectResetDispatcherAfterBatchDataEvents").await {
+                        log::info!("inject InjectResetDispatcherAfterBatchDataEvents feed={} rows={rows}", self.pipeline.feed);
+                        return Err(remote::Reconfigure("reset after batch data events").into());
+                    }
                     if let Some(delivery) = received.delivery {
                         let resolved = self.pipeline.region_resolved(delivery.path())?;
                         delivery.complete(resolved);

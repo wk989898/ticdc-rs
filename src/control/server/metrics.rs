@@ -169,9 +169,13 @@ impl Scraper {
             }
             families.extend(self.worker_metrics(&feeds));
         }
+        // Followers can have no active GC barriers or dispatcher samples.
+        // TextEncoder rejects an entire scrape if any family is empty.
+        families.retain(|family| !family.get_metric().is_empty());
         let encoder = TextEncoder::new();
         let mut body = Vec::new();
         encoder.encode(&families, &mut body)?;
+        super::write_lease::metrics(&mut body)?;
         Ok(([(header::CONTENT_TYPE, encoder.format_type())], body).into_response())
     }
 

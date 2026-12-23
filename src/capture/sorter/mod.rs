@@ -39,6 +39,15 @@ impl Default for Spec {
         }
     }
 }
+static LARGE_TXN_THRESHOLD: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+
+pub(crate) fn set_large_txn_threshold(bytes: usize) -> Result<()> {
+    ensure!(
+        *LARGE_TXN_THRESHOLD.get_or_init(|| bytes) == bytes,
+        "event-service threshold changed after initialization"
+    );
+    Ok(())
+}
 impl Spec {
     pub fn validate(&self) -> Result<()> {
         ensure!(
@@ -1430,7 +1439,11 @@ impl Store {
             bounds.end = storage::end(prefix_start.clone());
             bounds.start = bounds.start.max(prefix_start);
         }
-        let budget = self.spec.batch_bytes();
+        // Page at row boundaries. Even an oversized row must make progress.
+        let budget = self
+            .spec
+            .batch_bytes()
+            .min(*LARGE_TXN_THRESHOLD.get().unwrap_or(&usize::MAX));
         let mut page = reuse.then(|| DeliveryPage {
             ts,
             decisions: BTreeMap::new(),

@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 SCRIPTS = Path(__file__).resolve().parents[3] / 'scripts'
 
@@ -151,6 +151,43 @@ class TiFlashConfigTest(unittest.TestCase):
             self.wrapper['merge']({'rocksdb': 1}, {'rocksdb': {'max-total-wal-size': '4MB'}})
 
 
+class IntegrationInventoryTest(unittest.TestCase):
+    def test_verify_rejects_orphans_and_unregistered_cases(self):
+        with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
+            verify = runpy.run_path(str(SCRIPTS / 'integration-test.py'))['verify']
+        with tempfile.TemporaryDirectory() as directory, patch.dict(verify.__globals__, ROOT=Path(directory)):
+            suite = Path(directory) / "tests/integration_tests"
+            (suite / "first/conf").mkdir(parents=True)
+            (suite / "second").mkdir()
+            (suite / "second/run.py").touch()
+            (suite / "nextgen-profiles.json").write_text('{"mysql":["second"]}')
+            profiles = suite / "classic-profiles.json"
+            profiles.write_text('{"mysql":[],"kafka":[],"storage":[],"pulsar":[]}')
+            with self.assertRaisesRegex(ValueError, "missing run.py.*first"):
+                verify()
+            (suite / "first/run.py").touch()
+            with self.assertRaisesRegex(ValueError, "profiles disagree.*first"):
+                verify()
+            profiles.write_text('{"mysql":["first"],"kafka":[],"storage":[],"pulsar":[]}')
+            result = verify()
+            self.assertEqual(result["python_entrypoints"], 2)
+            self.assertEqual(result["classic_profiles"], 1)
+            self.assertEqual(result["nextgen_cases"], 1)
+
+    def test_nextgen_build_and_case_selection(self):
+        with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
+            build = runpy.run_path(str(SCRIPTS / 'integration-test.py'))['build_integration_binary']
+        entry = runpy.run_path(str(SCRIPTS.parent / "tests/integration_tests/run.py"))
+        cases = entry["cases"]
+        self.assertIn("cmek_keyspace", cases("mysql", ["--nextgen"]))
+        self.assertNotIn("cmek_keyspace", cases("mysql", []))
+        self.assertEqual(cases("kafka", ["--nextgen"]), [])
+        with patch.dict(build.__globals__, build_source_digest=lambda: "source"), \
+                patch("subprocess.run", side_effect=Executed) as cargo, self.assertRaises(Executed):
+            build(Path("unused"), nextgen=True)
+        self.assertIn("failpoints,nextgen", cargo.call_args.args[0])
+
+
 class ResourceArgumentsTest(unittest.TestCase):
     def test_invalid_arguments_fail_before_fixture_verification_or_docker(self):
         with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
@@ -196,6 +233,28 @@ class ResourceArgumentsTest(unittest.TestCase):
 
 
 class PythonWorkloadTest(unittest.TestCase):
+    def test_mixed_workload_inserts_new_keys_and_updates_existing_rows(self):
+        root = SCRIPTS.parent / "tests/integration_tests/_utils/workloads"
+        with patch.object(sys, 'path', [str(root), *sys.path]):
+            workload = runpy.run_path(str(root / "ycsb.py"))
+        execute = workload["execute"]
+        db = MagicMock()
+        cursor = db.__enter__.return_value.cursor.return_value.__enter__.return_value
+        rng = MagicMock()
+        rng.random.side_effect = [0.9, 0.1]
+        rng.randrange.return_value = 0
+        rng.choice.return_value = "`FIELD0`"
+        rng.randbytes.return_value = b"x"
+        settings = {"recordcount": "1", "operationcount": "2", "mysql.db": "fixture", "fieldcount": "1",
+                    "updateproportion": "0.5", "insertproportion": "0.5", "target": "100"}
+        with patch.dict(execute.__globals__, connect=lambda *args: db), patch("random.Random", return_value=rng), \
+                patch("time.sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
+            execute("run", settings)
+        insert, update = cursor.execute.call_args_list
+        self.assertEqual(insert.args[1][0], workload["key"](1))
+        self.assertEqual(update.args[1][-1], workload["key"](0))
+        self.assertEqual(sleep.call_count, 2)
+
     def test_worker_partition_preserves_all_requested_operations(self):
         root = SCRIPTS.parent / "tests/integration_tests/_utils/workloads"
         with patch.object(sys, 'path', [str(root), *sys.path]):

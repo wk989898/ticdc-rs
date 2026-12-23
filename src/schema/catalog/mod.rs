@@ -1485,6 +1485,21 @@ impl Multi {
         let prepare = if self.mq.is_some() { plan_source } else { plan };
         let mut changes = prepare(&mut prepared, &self.filter, &job, ts)
             .map_err(|e| e.context(Fatal(format!("catalog DDL at {ts}"))))?;
+        if let Some(rules) = &self.config.txn_order_tables {
+            for change in &changes {
+                let table = &change.ddl.table;
+                if !change.remove
+                    && table.partition.is_some()
+                    && rules.matches(&table.db, &table.name)
+                {
+                    return Err(Fatal(format!(
+                        "txn-order-tables does not support partitioned table {}",
+                        table.qualified
+                    ))
+                    .into());
+                }
+            }
+        }
         let ignored_object = delivery(
             &mut prepared,
             &mut changes,

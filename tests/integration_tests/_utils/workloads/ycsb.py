@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the SQL load and mixed read/update workloads used by the fixture suite."""
+"""Run the SQL load and mixed read/update/insert workloads used by the fixture suite."""
 
 import argparse
 from collections import Counter
@@ -68,11 +68,13 @@ def execute(mode, properties):
                   properties.get("mysql.passwd", ""))
     read = float(properties.get("readproportion", "0"))
     update = float(properties.get("updateproportion", "0"))
+    create = float(properties.get("insertproportion", "0"))
+    target = int(properties.get("target", "0")) if mode == "run" else 0
     if mode == "load":
         with connect(*connection) as db, db.cursor() as cursor:
             cursor.execute(f"CREATE TABLE IF NOT EXISTS {table} (YCSB_KEY VARCHAR(64) PRIMARY KEY,{columns})")
-    elif (abs(read + update - 1) > 1e-9 or min(read, update) < 0
-          or any(float(properties.get(name, "0")) != 0 for name in ("scanproportion", "insertproportion"))):
+    elif (abs(read + update + create - 1) > 1e-9 or min(read, update, create, target) < 0
+          or float(properties.get("scanproportion", "0")) != 0):
         raise ValueError("unsupported operation mix")
 
     beginning = time.monotonic()
@@ -86,7 +88,9 @@ def execute(mode, properties):
             return rng.randbytes(length).translate(TRANSLATION).decode("ascii")
 
         with connect(*connection) as db, db.cursor() as cursor:
-            for index in indices:
+            for offset, index in enumerate(indices):
+                if target:
+                    time.sleep(max(0, beginning + offset * workers / target - time.monotonic()))
                 if timeout and time.monotonic() - beginning >= timeout:
                     raise TimeoutError("workload did not complete its configured operation count")
                 if mode == "load":
@@ -95,15 +99,20 @@ def execute(mode, properties):
                 else:
                     record = key(start + rng.randrange(records))
                     column = rng.choice(names)
-                    if rng.random() < read:
+                    choice = rng.random()
+                    if choice < read:
                         selected = "*" if properties.get("readallfields", "true") == "true" else column
                         cursor.execute(f"SELECT {selected} FROM {table} WHERE YCSB_KEY=%s", (record,))
                         if cursor.fetchone() is None:
                             raise RuntimeError(f"fixture row missing: {record}")
                         counts["READ"] += 1
-                    else:
+                    elif choice < read + update:
                         cursor.execute(f"UPDATE {table} SET {column}=%s WHERE YCSB_KEY=%s", (value(), record))
                         counts["UPDATE"] += 1
+                    else:
+                        # Work partitions have disjoint indices beyond the initial key range.
+                        cursor.execute(insert, (key(start + records + index), *(value() for _ in names)))
+                        counts["INSERT"] += 1
         return counts
 
     counts = Counter()
@@ -113,6 +122,8 @@ def execute(mode, properties):
             counts.update(result)
     if sum(counts.values()) != total:
         raise RuntimeError(f"expected {total} successful operations, got {sum(counts.values())}")
+    if mode == "run" and create and update and not (counts["INSERT"] and counts["UPDATE"]):
+        raise RuntimeError(f"expected both inserts and updates, got {counts}")
     for operation, count in sorted(counts.items()):
         print(f"{operation} - Takes(s): {time.monotonic() - beginning:.3f}, Count: {count}", flush=True)
 

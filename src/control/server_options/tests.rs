@@ -402,27 +402,15 @@
 
     #[test]
     fn debug_compatibility_preserves_active_config_and_syntax_guards() {
-        for section in [
-            "event-service",
-        ] {
-            let mut options = Options::parse(&[]).unwrap().unwrap();
-            let error = options
-                .apply_config(&format!("[debug.{section}]\n"))
-                .unwrap_err();
-            assert!(error.to_string().contains(&format!("debug.{section}")));
-        }
-        for section in [
-            "Event-Service",
-        ] {
-            let mut options = Options::parse(&[]).unwrap().unwrap();
-            assert!(
-                options
-                    .apply_config(&format!("[debug.{section}]\n"))
-                    .is_err(),
-                "{section}"
-            );
-        }
+        let mut options = Options::parse(&[]).unwrap().unwrap();
+        options
+            .apply_config("[debug.Event-Service]\nlarge-txn-threshold-in-bytes = 4096")
+            .unwrap();
+        assert_eq!(options.large_txn_threshold, 4096);
         for text in [
+            "[debug.event-service]\nlarge-txn-threshold-in-bytes = 0",
+            "[debug.event-service]\nlarge-txn-threshold-in-bytes = 'invalid'",
+            "[debug.event-service]\nunsupported = true",
             "debug = true",
             "debug = []",
             "[unrecognized]\nretired = true",

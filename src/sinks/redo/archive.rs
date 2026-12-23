@@ -978,6 +978,7 @@ impl Writer {
                 && checkpoint <= resolved,
             "invalid redo watermarks"
         );
+        crate::server::write_lease::writable().await?;
         let _timer = crate::ticdc_metrics::operations::redo_io("publish");
         self.flush_capture_rows().await?;
         let mut next = self.meta.clone();

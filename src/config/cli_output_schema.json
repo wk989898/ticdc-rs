@@ -241,6 +241,17 @@
                             }
                           },
                           {
+                            "name": "ignore_update_only_columns",
+                            "omit_empty": true,
+                            "schema": {
+                              "element": {
+                                "kind": "string"
+                              },
+                              "kind": "array",
+                              "nullable": true
+                            }
+                          },
+                          {
                             "name": "ignore_insert_value_expr",
                             "schema": {
                               "kind": "string"
@@ -1424,6 +1435,17 @@
                             "nullable": true,
                             "pointer": true
                           }
+                        },
+                        {
+                          "name": "txn_order_tables",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "array",
+                            "nullable": true,
+                            "element": {
+                              "kind": "string"
+                            }
+                          }
                         }
                       ],
                       "kind": "object",
@@ -1612,6 +1634,26 @@
                           "name": "output_old_value",
                           "schema": {
                             "kind": "bool"
+                          }
+                        }
+                      ],
+                      "kind": "object",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "simple",
+                    "omit_empty": true,
+                    "schema": {
+                      "fields": [
+                        {
+                          "name": "include_start_ts",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "bool",
+                            "nullable": true,
+                            "pointer": true
                           }
                         }
                       ],

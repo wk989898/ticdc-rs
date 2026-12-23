@@ -22,6 +22,7 @@ pub(crate) fn cluster_id_valid(id: &str) -> bool {
 pub(crate) struct Options {
     debug_db: debug_compat::Db,
     debug_messages: debug_compat::Messages,
+    pub large_txn_threshold: usize,
     pub event_store: crate::sorter::event_store_options::Spec,
     pub schema_store: crate::ddl::schema_store_options::Spec,
     pub puller: crate::source::puller_options::Spec,
@@ -48,6 +49,7 @@ impl Options {
         let mut result = Self {
             debug_db: Default::default(),
             debug_messages: Default::default(),
+            large_txn_threshold: 1 << 20,
             event_store: Default::default(),
             schema_store: Default::default(),
             puller: Default::default(),
@@ -353,16 +355,20 @@ impl Options {
                             self.schema_store.apply_toml(item)?;
                             continue;
                         }
-                        // Go's StrictDecodeFile exempts unknown debug fields from
-                        // its undecoded-key check, including removed feature flags.
-                        // Its active DebugConfig sections still affect execution.
-                        ensure!(
-                            !matches!(
-                                field.to_ascii_lowercase().as_str(),
-                                "event-service"
-                            ),
-                            "unsupported server config field debug.{field}"
-                        );
+                        if field.eq_ignore_ascii_case("event-service") {
+                            let service = item
+                                .as_table_like()
+                                .context("debug.event-service must be a table")?;
+                            for (name, value) in service.iter() {
+                                ensure!(
+                                    name.eq_ignore_ascii_case("large-txn-threshold-in-bytes"),
+                                    "unsupported server config field debug.event-service.{name}"
+                                );
+                                self.large_txn_threshold = value.as_integer().filter(|n| *n > 0)
+                                    .context("debug.event-service.large-txn-threshold-in-bytes must be positive")?
+                                    .try_into()?;
+                            }
+                        }
                     }
                 }
                 _ => bail!("unsupported server config field {key}"),

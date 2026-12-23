@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avro: Option<Box<crate::avro::Config>>,
     pub extension: bool,
     pub disable_schema: bool,
     pub old_value: bool,
@@ -20,6 +22,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            avro: None,
             extension: false,
             disable_schema: false,
             old_value: true,
@@ -39,6 +42,21 @@ impl Config {
                 .as_bool()
                 .unwrap_or(false);
         }
+        if let Some(avro) = &mut self.avro {
+            ensure!(!self.disable_schema, "Debezium Avro requires schema");
+            let codec = &replica["sink"]["kafka_config"]["codec_config"];
+            for (key, mode) in [
+                ("avro-decimal-handling-mode", &mut avro.decimal),
+                ("avro-bigint-unsigned-handling-mode", &mut avro.unsigned),
+            ] {
+                if parsed.get(key).is_empty() {
+                    if let Some(v) = codec[key.replace('-', "_")].as_str() {
+                        *mode = v.to_owned();
+                    }
+                }
+            }
+            avro.apply_replica(replica)?;
+        }
         self.old_value = replica["sink"]["debezium"]["output_old_value"]
             .as_bool()
             .unwrap_or(true);
@@ -54,6 +72,10 @@ impl Config {
             .as_str()
             .filter(|s| !s.is_empty())
             .unwrap_or("none")))?;
+        ensure!(
+            self.avro.is_none() || self.compression == crate::large_message::Compression::None,
+            "Debezium Avro requires uncompressed Connect messages"
+        );
         Ok(())
     }
 }
@@ -76,7 +98,12 @@ fn packet(key: Value, value: Value, cfg: &Config) -> Result<Message> {
     })
 }
 fn source(db: &str, table: &str, ts: u64, cfg: &Config) -> Value {
-    json!({"version":"2.4.0.Final","connector":"TiCDC","name":cfg.cluster_id,"ts_ms":ts>>18,"snapshot":"false","db":db,"table":table,"server_id":0,"gtid":null,"file":"","pos":0,"row":0,"thread":0,"query":null,"commit_ts":ts,"cluster_id":cfg.cluster_id})
+    let mut value = json!({"version":"2.4.0.Final","connector":"TiCDC","name":cfg.cluster_id,"ts_ms":ts>>18,"snapshot":"false","db":db,"table":table,"server_id":0,"gtid":null,"file":"","pos":0,"row":0,"thread":0,"query":null,"commit_ts":ts,"cluster_id":cfg.cluster_id});
+    if cfg.avro.is_some() {
+        value["snapshot"] = Value::Null;
+        value["thread"] = Value::Null;
+    }
+    value
 }
 // Legacy snapshots route database DDL through a table's topic. The database
 // envelope itself must carry no table identity.
@@ -126,28 +153,41 @@ pub fn row_values(
     let values = after
         .or(before)
         .ok_or_else(|| anyhow::anyhow!("Debezium row has no data"))?;
-    let mut key = json!({"payload":columns::values(table,values,true,None)?});
+    let mut key = json!({"payload":columns::values(table,values,true,None,cfg)?});
     let mut value = json!({"payload":{"source":source(table.target_db(),table.target_name(),ts,cfg),"ts_ms":now,"transaction":null,"op":if after.is_none(){"d"}else if before.is_some(){"u"}else{"c"}}});
     value["payload"]["after"] = if let Some(after) = after {
-        columns::values(table, after, false, selector)?
+        columns::values(table, after, false, selector, cfg)?
     } else {
         Value::Null
     };
     match before {
         None => value["payload"]["before"] = Value::Null,
         Some(before) if after.is_none() || cfg.old_value => {
-            value["payload"]["before"] = columns::values(table, before, false, selector)?;
+            value["payload"]["before"] = columns::values(table, before, false, selector, cfg)?;
         }
         Some(_) => {}
     }
     if !cfg.disable_schema {
         let name = topic_name(table, cfg);
-        key["schema"] = json!({"type":"struct","name":format!("{name}.Key"),"optional":false,"fields":schema::fields(table,cfg,true,None)?});
+        let (key_name, row_name, envelope_name) = if cfg.avro.is_some() {
+            (
+                format!("{name}Key"),
+                name.clone(),
+                format!("{name}Envelope"),
+            )
+        } else {
+            (
+                format!("{name}.Key"),
+                format!("{name}.Value"),
+                format!("{name}.Envelope"),
+            )
+        };
+        key["schema"] = json!({"type":"struct","name":key_name,"optional":false,"fields":schema::fields(table,cfg,true,None)?});
         let fields = schema::fields(table, cfg, false, selector)?;
-        let before = json!({"type":"struct","optional":true,"name":format!("{name}.Value"),"field":"before","fields":fields});
+        let before = json!({"type":"struct","optional":true,"name":row_name,"field":"before","fields":fields});
         let mut after = before.clone();
         after["field"] = json!("after");
-        let mut envelope = schema::envelope(&format!("{name}.Envelope"));
+        let mut envelope = schema::envelope(&envelope_name);
         let tail = envelope["fields"].as_array_mut().unwrap();
         tail.insert(0, after);
         tail.insert(0, before);

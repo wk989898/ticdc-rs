@@ -386,7 +386,13 @@ pub(crate) async fn pump(
         .transpose()?;
     let keys = tables
         .iter()
-        .map(|t| crate::sql_causality::Keys::new(t, t.id as u64))
+        .map(|t| {
+            let ordered = config
+                .txn_order_tables
+                .as_ref()
+                .is_some_and(|rules| rules.matches(&t.db, &t.name));
+            crate::sql_causality::Keys::new(t, t.id as u64).map(|keys| keys.order_table(ordered))
+        })
         .collect::<Result<Vec<_>>>()?;
     // Every entry is discarded when this pump returns. Outstanding SQL receipts
     // survive errors and are independently reconciled when source rows replay.

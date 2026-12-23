@@ -86,7 +86,26 @@ fn metadata_entry(key: &[u8], value: &[u8]) -> Value {
         fields.insert("key".into(), json!(go_string(key)));
     }
     if !value.is_empty() {
-        fields.insert("value".into(), json!(go_string(value)));
+        let text = if key
+            .windows(b"/changefeed/info/".len())
+            .any(|w| w == b"/changefeed/info/")
+        {
+            match serde_json::from_slice::<Value>(value) {
+                Ok(mut info) if info.is_object() => {
+                    if let Some(uri) = info["sink-uri"].as_str() {
+                        info["sink-uri"] = json!(crate::native_create::mask(uri));
+                    }
+                    if let Some(config) = info.get_mut("config") {
+                        crate::native_create::redact_config(config, true);
+                    }
+                    info.to_string()
+                }
+                _ => "******".to_owned(),
+            }
+        } else {
+            go_string(value)
+        };
+        fields.insert("value".into(), json!(text));
     }
     Value::Object(fields)
 }

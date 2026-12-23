@@ -17,7 +17,14 @@ pub(crate) struct Config {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
+struct Mysql {
+    txn_order_tables: Option<Vec<String>>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Sink {
+    mysql_config: Option<Mysql>,
     dispatchers: Vec<Dispatch>,
     column_selectors: Vec<Selector>,
     // API v2 ToInternalReplicaConfig leaves this internal sink field unset,
@@ -372,6 +379,34 @@ pub(crate) fn verify(
     protocol: &str,
     tables: &[Table<'_>],
 ) -> Result<()> {
+    if let Some(patterns) = config
+        .sink
+        .mysql_config
+        .as_ref()
+        .and_then(|c| c.txn_order_tables.as_deref())
+        .filter(|r| !r.is_empty())
+    {
+        let matcher = table_filter(
+            patterns,
+            config.case_sensitive,
+            "txn-order-tables",
+            "ErrFilterRuleInvalid",
+        )?;
+        for table in tables {
+            if table.info["partition"]["enable"] == true
+                && matcher.matches(table.schema, table.name())
+            {
+                return Err(Error::new(
+                    "txn-order-tables",
+                    "ErrInvalidReplicaConfig",
+                    format!(
+                        "txn-order-tables does not support partitioned table {}",
+                        table.label()
+                    ),
+                ));
+            }
+        }
+    }
     let pulsar = matches!(
         scheme,
         "pulsar" | "pulsar+ssl" | "pulsar+http" | "pulsar+https"

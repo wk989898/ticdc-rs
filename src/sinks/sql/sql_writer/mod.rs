@@ -375,7 +375,10 @@ async fn attempt(
             receipts::finish(&mut tx, session.feed, &children).await?;
         }
         if control.stopped() { return Err(Stopped.into()); }
-        if let Some(authority) = &control.authority { authority.check().await?; }
+        if let Some(authority) = &control.authority {
+            crate::server::write_lease::wait(&mut control.stop_receiver()).await?;
+            authority.check().await?;
+        }
         Ok(rows)
     }.await;
     match result {

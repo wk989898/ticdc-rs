@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Classic integration fixtures serially in local Docker."""
+"""Run integration fixtures serially in local Docker."""
 
 import argparse
 import json
@@ -14,18 +14,18 @@ RUNNER = REPO / "scripts/integration-test.py"
 SINKS = ("mysql", "kafka", "pulsar", "storage")
 
 
-def classic_cases(sink):
-    return json.loads((SUITE / "classic-profiles.json").read_text())[sink]
+def cases(sink, runner_args):
+    profile = "nextgen" if "--nextgen" in runner_args else "classic"
+    return json.loads((SUITE / f"{profile}-profiles.json").read_text()).get(sink, [])
 
 
 def run_cases(sink, selected, runner_args=()):
     if not selected:
-        print(f"No Classic cases selected for the {sink} sink.", flush=True)
-        return
-    available = set(classic_cases(sink))
+        raise ValueError(f"No integration cases selected for the {sink} sink")
+    available = set(cases(sink, runner_args))
     unsupported = set(selected) - available
     if unsupported:
-        raise ValueError(f"unsupported Classic cases for {sink}: {sorted(unsupported)}")
+        raise ValueError(f"unsupported integration cases for {sink}: {sorted(unsupported)}")
     command = [sys.executable, "-B", str(RUNNER), "--sink", sink, "--compact"]
     for name in selected:
         command.extend(("--case", name))
@@ -49,13 +49,13 @@ def main():
     parser.add_argument("--list", action="store_true", help="list the available local cases for this sink")
     args, runner_args = split_runner_args()
     options = parser.parse_args(args)
-    selected = [name for name in classic_cases(options.sink) if name != "dummy"]
+    selected = [name for name in cases(options.sink, runner_args) if name != "dummy"]
     if options.list:
         print("\n".join(selected))
         return
     if options.debug:
-        if options.sink != "mysql":
-            parser.error("--debug requires the mysql sink")
+        if options.sink != "mysql" or "--nextgen" in runner_args:
+            parser.error("--debug requires the Classic mysql sink")
         selected = ["dummy"]
         runner_args = ["--interactive", *runner_args]
     elif options.start_at:

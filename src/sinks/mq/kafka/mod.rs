@@ -384,6 +384,7 @@ impl Spec {
                 "avro-decimal-handling-mode" => avro.decimal = value.to_string(),
                 "avro-bigint-unsigned-handling-mode" => avro.unsigned = value.to_string(),
                 "avro-enable-watermark" => avro.watermark = value.parse()?,
+                "simple-include-start-ts" => simple.include_start_ts = Some(value.parse()?),
                 "encoding-format" if !value.is_empty() => {
                     simple.encoding_format = value.to_string()
                 }
@@ -403,7 +404,11 @@ impl Spec {
         match protocol.as_str() {
             "canal-json" => spec.canal = Some(canal),
             "simple" => spec.simple = simple,
-            "debezium" => {
+            "debezium" | "debezium-avro" => {
+                if protocol == "debezium-avro" {
+                    avro.validate()?;
+                    debezium.avro = Some(Box::new(avro));
+                }
                 debezium.extension = canal.enable_tidb_extension;
                 spec.debezium = Some(Box::new(debezium));
             }
@@ -428,7 +433,7 @@ impl Spec {
             "debezium-disable-schema requires protocol=debezium"
         );
         ensure!(
-            protocol == "avro"
+            matches!(protocol.as_str(), "avro" | "debezium-avro")
                 || !seen
                     .iter()
                     .any(|k| k.starts_with("avro-") || k == "schema-registry"),
@@ -441,6 +446,10 @@ impl Spec {
                     "only-output-updated-columns" | "content-compatible"
                 )),
             "Canal-JSON options require protocol=canal-json"
+        );
+        ensure!(
+            protocol == "simple" || !seen.contains("simple-include-start-ts"),
+            "simple-include-start-ts requires protocol=simple"
         );
         ensure!(
             protocol == "simple" || !seen.contains("encoding-format"),
@@ -771,6 +780,7 @@ pub struct Kafka {
     column_selectors: Option<crate::column_selector::Selectors>,
     simple_state: tokio::sync::Mutex<crate::simple::bootstrap::State>,
     avro: Option<crate::avro::Encoder>,
+    connect_registry: Option<crate::avro::Registry>,
 }
 impl Kafka {
     pub async fn connect(spec: Spec, feed: &str, registry: MySqlPool) -> Result<Arc<Self>> {
@@ -826,6 +836,10 @@ impl Kafka {
             Some(value) if value.effective == effective => value.clients,
             None if effective == requested.max_message_bytes => Arc::new(Mutex::new(clients)),
             _ => Arc::new(Mutex::new(Clients::open(&spec)?)),
+        };
+        let connect_registry = match spec.debezium.as_ref().and_then(|c| c.avro.as_ref()) {
+            Some(cfg) => Some(crate::avro::Registry::from_config(cfg).await?),
+            None => None,
         };
         let avro = match &spec.avro {
             Some(cfg) => Some(crate::avro::Encoder::open(cfg.as_ref().clone()).await?),
@@ -900,6 +914,7 @@ impl Kafka {
             claim_publisher,
             column_selectors,
             simple_state: Default::default(),
+            connect_registry,
             avro,
         });
         let topics: Vec<String> = sqlx::query_scalar(
@@ -1037,6 +1052,15 @@ impl Kafka {
         packet: &Message,
         ready: &ReadyTopic,
     ) -> Result<()> {
+        let encoded;
+        let packet = if let Some(registry) = &self.connect_registry {
+            encoded =
+                crate::avro::connect::encode(registry, topic, packet, self.spec.max_message_bytes)
+                    .await?;
+            &encoded
+        } else {
+            packet
+        };
         if let Some(claim) = &packet.claim {
             self.claim_publisher
                 .as_ref()

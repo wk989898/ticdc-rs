@@ -230,3 +230,22 @@ pub(super) fn utc_oracle(test: &str) -> bool {
     );
     true
 }
+
+#[test]
+fn simple_start_ts_uri_overrides_toml_and_requires_json() {
+    let replica = crate::native_toml::replica("[sink.simple]\ninclude-start-ts = true").unwrap();
+    let mut config = Config::default();
+    config.apply_replica(&replica).unwrap();
+    assert_eq!(config.include_start_ts, Some(true));
+    config.encoding_format = "avro".into();
+    assert!(config.validate().is_err());
+    let mut overridden = crate::kafka::Spec::parse(
+        "kafka://broker/events?protocol=simple&simple-include-start-ts=false",
+        Vec::new(),
+    )
+    .unwrap()
+    .simple
+    .unwrap();
+    overridden.apply_replica(&replica).unwrap();
+    assert_eq!(overridden.include_start_ts, Some(false));
+}

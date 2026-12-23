@@ -136,6 +136,38 @@ pub(crate) fn mask_sink(raw: &str) -> super::Result<String> {
     Ok(uri.redacted())
 }
 
+/// Preserve the pinned URI normalization for non-sensitive query options.
+/// Public responses additionally hide credentials accepted by newer sinks.
+pub(crate) fn mask_public_sink(raw: &str) -> super::Result<String> {
+    let mut uri = Uri::parse(raw)?;
+    let mut changed = false;
+    for (key, values) in &mut uri.query {
+        if [
+            b"password".as_slice(),
+            b"access-key",
+            b"secret-access-key",
+            b"session-token",
+            b"sasl-oauth-client-secret",
+            b"sasl-gssapi-password",
+            b"authentication-token",
+            b"basic-password",
+            b"token",
+        ]
+        .iter()
+        .any(|s| key.eq_ignore_ascii_case(s))
+        {
+            *values = vec![b"xxxxx".to_vec()];
+            changed = true;
+        }
+    }
+    if changed {
+        uri.raw_query = encode_query(&uri.query);
+        mask_sink(&format_uri(&uri, false))
+    } else {
+        mask_sink(raw)
+    }
+}
+
 fn sensitive_key(key: &[u8]) -> bool {
     // Go simple lowercase maps only these two non-ASCII code points into
     // ASCII. Other non-ASCII characters separate the ASCII secret tokens.

@@ -33,6 +33,11 @@ pub struct Rule {
     pub ignore_event: Vec<String>,
     #[serde(deserialize_with = "null_default")]
     pub ignore_sql: Vec<String>,
+    #[serde(
+        deserialize_with = "null_default",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub ignore_update_only_columns: Vec<String>,
     pub ignore_insert_value_expr: String,
     pub ignore_update_old_value_expr: String,
     pub ignore_update_new_value_expr: String,
@@ -242,10 +247,10 @@ impl Engine {
         !self.spec.ignore_txn_start_ts.is_empty()
             || self.rules.iter().any(|r| {
                 r.names.matches(&table.db, &table.name)
-                    && r.rule
-                        .ignore_event
-                        .iter()
-                        .any(|e| matches!(e.as_str(), "insert" | "update" | "delete" | "all dml"))
+                    && (!r.rule.ignore_update_only_columns.is_empty()
+                        || r.rule.ignore_event.iter().any(|e| {
+                            matches!(e.as_str(), "insert" | "update" | "delete" | "all dml")
+                        }))
                     || r.expressions.matches(&table.db, &table.name)
                         && [
                             &r.rule.ignore_insert_value_expr,
@@ -406,6 +411,29 @@ impl Engine {
             || self.type_ignored(table, event);
         if !ignored {
             integrity.check(table, row)?;
+            if event == "update" {
+                for rule in &self.rules {
+                    let columns = &rule.rule.ignore_update_only_columns;
+                    if columns.is_empty() || !rule.names.matches(&table.db, &table.name) {
+                        continue;
+                    }
+                    let ignored_column = |col: &crate::codec::Column| {
+                        !col.virtual_generated()
+                            && columns.iter().any(|name| {
+                                if self.spec.case_sensitive {
+                                    name == &col.name
+                                } else {
+                                    name.eq_ignore_ascii_case(&col.name)
+                                }
+                            })
+                    };
+                    if table.columns.iter().any(ignored_column)
+                        && !table.changed_outside(row, ignored_column)?
+                    {
+                        return Ok(true);
+                    }
+                }
+            }
             for rule in self
                 .rules
                 .iter()

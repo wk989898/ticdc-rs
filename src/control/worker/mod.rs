@@ -32,6 +32,7 @@ pub struct Config {
     pub event_filter: crate::event_filter::Spec,
     pub(crate) table_route: crate::table_route::Spec,
     pub(crate) syncpoint: Option<crate::syncpoint::Spec>,
+    pub(crate) txn_order_tables: Option<Arc<crate::filter::Filter>>,
     pub(crate) ordered_transactions: bool,
     pub(crate) span_sinks: bool,
     pub(crate) balance_move_batch_size: usize,
@@ -185,6 +186,7 @@ impl Config {
             bdr_mode: false,
             collector_batch: None,
             syncpoint: None,
+            txn_order_tables: None,
             ordered_transactions: false,
             span_sinks: false,
             balance_move_batch_size: 1024,
@@ -500,6 +502,9 @@ impl Control {
         feed: &str,
         checkpoint: u64,
     ) -> Result<()> {
+        if self.authority.is_some() {
+            crate::server::write_lease::wait(&mut self.stop).await?;
+        }
         // Parallel children already own complete source commits. Only the
         // coordinator can renew GC from the current contiguous root; a child
         // may still hold a launch-time checkpoint that GC has since passed.

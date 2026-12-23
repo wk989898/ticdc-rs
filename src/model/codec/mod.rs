@@ -1063,6 +1063,15 @@ impl Table {
     /// Native event scanning splits updates changing any unique-index column,
     /// including nullable indexes which cannot serve as replication handles.
     pub fn unique_changed(&self, row: &crate::cdcpb::event::Row) -> Result<bool> {
+        self.changed_outside(row, |_| true)
+    }
+
+    /// Unique columns must always be delivered, even when explicitly ignored.
+    pub(crate) fn changed_outside(
+        &self,
+        row: &crate::cdcpb::event::Row,
+        ignored: impl Fn(&Column) -> bool,
+    ) -> Result<bool> {
         if row.op_type != 1 || row.old_value.is_empty() {
             return Ok(false);
         }
@@ -1105,7 +1114,7 @@ impl Table {
                 }
             }
             // Even after finding a changed index, validate later SET columns.
-            if changed || !column.in_unique_index(&indexed) {
+            if changed || (ignored(column) && !column.in_unique_index(&indexed)) {
                 continue;
             }
             // decodeRow does not fill an absent ordinary column with its DDL

@@ -28,3 +28,14 @@
             }
         }
     }
+
+    #[test]
+    fn creation_pause_is_typed_and_never_persisted_in_replica_config() {
+        let (config, paused) = create_options("pause = true\n[filter]\nrules = ['app.*']").unwrap();
+        assert!(paused);
+        assert!(config.get("pause").is_none());
+        assert!(!create_options("").unwrap().1);
+        assert!(!create_options("pause = false").unwrap().1);
+        assert!(create_options("pause = 'true'").is_err());
+        assert!(update("pause = true", &config).is_err());
+    }

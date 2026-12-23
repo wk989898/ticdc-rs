@@ -206,11 +206,34 @@ pub(super) fn fields(
         {
             continue;
         }
-        out.push(field(col.metadata(), cfg)?);
+        let mut field = field(col.metadata(), cfg)?;
+        if let Some(avro) = &cfg.avro {
+            if col.virtual_generated() {
+                continue;
+            }
+            match col.tp {
+                8 if col.flag & 32 != 0 && avro.unsigned == "string" => {
+                    field["type"] = json!("string")
+                }
+                246 if avro.decimal == "string" => field["type"] = json!("string"),
+                246 => {
+                    let ft = &col.metadata()["type"];
+                    field["type"] = json!("bytes");
+                    field["name"] = json!("org.apache.kafka.connect.data.Decimal");
+                    field["parameters"] = json!({
+                        "precision":ft["Flen"].as_i64().filter(|n| *n > 0).unwrap_or(10).to_string(),
+                        "scale":ft["Decimal"].as_i64().unwrap_or(0).max(0).to_string()
+                    });
+                }
+                249..=254 | 15 if col.flag & 128 != 0 => field["type"] = json!("bytes"),
+                _ => {}
+            }
+        }
+        out.push(field);
     }
     // Native Debezium includes non-visible virtual fields again in the schema.
     // Values still skip virtual generated columns.
-    if !keys && table.columns.iter().any(|c| c.virtual_generated()) {
+    if cfg.avro.is_none() && !keys && table.columns.iter().any(|c| c.virtual_generated()) {
         for col in &table.columns {
             if col.virtual_generated() {
                 out.push(field(col.metadata(), cfg)?);

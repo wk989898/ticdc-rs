@@ -440,7 +440,16 @@
             .is_err());
         let mut active = prepared.replica;
         active["scheduler"]["enable_table_across_nodes"] = json!(true);
+        // The manually toggled scheduler still has an unnormalized span size.
         assert!(runtime_guard(&active, "blackhole://").await.is_err());
+        let mut active = crate::replica_validation::prepare(
+            &json!({"sink_uri":"blackhole://","replica_config":active}),
+            |_| async { Ok(()) },
+        )
+        .await
+        .unwrap()
+        .replica;
+        runtime_guard(&active, "blackhole://").await.unwrap();
         active["enable_sync_point"] = json!(true);
         assert!(runtime_guard(&active, "blackhole://").await.is_err());
     }
@@ -740,4 +749,20 @@
             runtime_guard(&prepared.replica, uri).await.unwrap();
             assert_eq!(prepared.replica["mounter"]["worker_num"], 32);
         }
+    }
+
+    #[test]
+    fn redacted_query_update_preserves_omitted_credentials_and_accepts_rotation() {
+        let original = json!({"sink":{"kafka_config":{"sasl_user":"public","sasl_password":"private"}}});
+        let mut request = original.clone();
+        redact_config(&mut request, false);
+        assert_eq!(request["sink"]["kafka_config"], json!({"sasl_user":"public"}));
+        preserve_private(&mut request, &original);
+        assert_eq!(request, original);
+        request["sink"]["kafka_config"]["sasl_password"] = json!("new");
+        preserve_private(&mut request, &original);
+        assert_eq!(request["sink"]["kafka_config"]["sasl_password"], "new");
+        let uri = mask("blackhole://user:private@host?password=private&kafka-client=franz");
+        assert!(uri.contains("kafka-client=franz"));
+        assert!(!uri.contains("private"));
     }

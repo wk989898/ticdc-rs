@@ -3,7 +3,7 @@
 //! before configuration or topic validation. No network connection is made.
 #[path = "masking.rs"]
 mod masking;
-pub(crate) use masking::{mask_sensitive_for_error, mask_sink};
+pub(crate) use masking::{mask_public_sink, mask_sensitive_for_error};
 use std::{collections::BTreeMap, fmt, net::Ipv6Addr};
 
 #[derive(Default, Debug)]
