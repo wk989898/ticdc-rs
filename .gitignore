@@ -4,6 +4,7 @@
 /*.profraw
 /*.profdata
 /coverage/
+/test-runs/
 
 # Python environments and caches
 .venv/
