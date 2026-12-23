@@ -514,8 +514,8 @@ fn encode(bytes: &[u8]) -> Result<Bytes> {
 /// commit after a truncated request, even when it contains complete row frames.
 pub(crate) struct Frames<S> {
     stream: S,
-    pending: Vec<u8>,
-    eof: bool,
+    chunk: Bytes,
+    decoder: crate::messaging::FrameDecoder,
 }
 impl<S, E> Frames<S>
 where
@@ -525,37 +525,31 @@ where
     pub(crate) fn new(stream: S) -> Self {
         Self {
             stream,
-            pending: Vec::new(),
-            eof: false,
+            chunk: Bytes::new(),
+            decoder: Default::default(),
         }
     }
-    pub(crate) async fn next(&mut self, limit: usize) -> Result<Vec<u8>> {
+    pub(crate) async fn next(&mut self, limit: usize) -> Result<Bytes> {
         loop {
-            if self.pending.len() >= 4 {
-                let length = u32::from_be_bytes(self.pending[..4].try_into()?) as usize;
-                ensure!(length <= limit, "dispatcher frame exceeds receive limit");
-                if self.pending.len() >= length + 4 {
-                    let frame = self.pending[4..length + 4].to_vec();
-                    self.pending.drain(..length + 4);
-                    return Ok(frame);
-                }
+            if self.chunk.is_empty() {
+                self.chunk = self
+                    .stream
+                    .next()
+                    .await
+                    .context("truncated dispatcher stream")?
+                    .map_err(|e| anyhow::anyhow!("dispatcher body: {e}"))?;
             }
-            ensure!(!self.eof, "truncated dispatcher stream");
-            match self.stream.next().await {
-                Some(Ok(bytes)) => {
-                    ensure!(
-                        self.pending.len() + bytes.len() <= MAX_FRAME + 65536,
-                        "dispatcher receive buffer exceeded"
-                    );
-                    self.pending.extend_from_slice(&bytes);
-                }
-                Some(Err(e)) => anyhow::bail!("dispatcher body: {e}"),
-                None => self.eof = true,
+            if let Some(frame) = self
+                .decoder
+                .next(&mut self.chunk, 0..=limit)
+                .map_err(|_| anyhow::anyhow!("dispatcher frame exceeds receive limit"))?
+            {
+                return Ok(frame);
             }
         }
     }
     pub(crate) async fn finish(&mut self) -> Result<()> {
-        ensure!(self.pending.is_empty(), "trailing dispatcher bytes");
+        ensure!(self.chunk.is_empty(), "trailing dispatcher bytes");
         while let Some(chunk) = self.stream.next().await {
             ensure!(
                 chunk
@@ -2553,7 +2547,7 @@ impl Service {
                 if bytes.is_empty() {
                     break;
                 }
-                let batch = crate::cdcpb::event::Entries::decode(bytes.as_slice())?;
+                let batch = crate::cdcpb::event::Entries::decode(bytes)?;
                 ensure!(!batch.entries.is_empty(), "empty dispatcher row batch");
                 for row in batch.entries {
                     ensure!(

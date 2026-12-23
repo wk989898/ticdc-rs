@@ -2425,6 +2425,16 @@
         ));
     }
     #[tokio::test]
+    async fn zero_length_event_frame_rejects_the_following_watermark() {
+        let mut wire = 0u32.to_be_bytes().to_vec();
+        wire.extend(encoded(Event::ResolvedTs(20)));
+        let (error, frames, _) = receive(vec![wire]).await;
+        assert!(error
+            .to_string()
+            .contains("invalid event-service frame length 0"));
+        assert!(frames.is_empty());
+    }
+    #[tokio::test]
     async fn invalid_ranges_2pc_records_and_regressing_watermarks_are_rejected() {
         for bad in [
             {

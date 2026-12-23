@@ -11,6 +11,10 @@ use axum::{
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
+#[path = "messaging/frames.rs"]
+mod frames;
+pub(crate) use frames::FrameDecoder;
+
 pub(crate) const SENDER: &str = "x-ticdc-rs-message-sender";
 const POINT: &str = "ticdc-rs/messaging/InjectDropRemoteMessage";
 const RETRY: Duration = Duration::from_millis(200);

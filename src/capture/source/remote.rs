@@ -1150,7 +1150,7 @@ where
     if let Some(span) = &request.span {
         span.validate(&tables.iter().collect::<Vec<_>>())?;
     }
-    let mut bytes = Vec::new();
+    let mut decoder = crate::messaging::FrameDecoder::default();
     let mut watermark = request.checkpoint;
     let sequenced = response
         .headers()
@@ -1168,23 +1168,16 @@ where
                 return std::future::pending().await;
             }
         }
-        let chunk = tokio::time::timeout(Duration::from_secs(30), response.chunk())
+        let mut chunk = tokio::time::timeout(Duration::from_secs(30), response.chunk())
             .await??
             .context("event-service stream closed; replay from sink checkpoint")?;
-        bytes.extend_from_slice(&chunk);
-        while bytes.len() >= 4 {
-            // Pause the next network read, not frames already in flight when
-            // feedback changed. Those frames still need quota/OnDrop admission.
-            let size = u32::from_be_bytes(bytes[..4].try_into().unwrap()) as usize;
-            ensure!(
-                size > 0 && size <= MAX_FRAME,
-                "invalid event-service frame length {size}"
-            );
-            if bytes.len() < size + 4 {
-                break;
-            }
-            let envelope = Envelope::decode(&bytes[4..size + 4])?;
-            bytes.drain(..size + 4);
+        // Pause the next network read, not frames already in flight when
+        // feedback changed. Those frames still need quota/OnDrop admission.
+        while let Some(frame) = decoder
+            .next(&mut chunk, 1..=MAX_FRAME)
+            .map_err(|size| anyhow::anyhow!("invalid event-service frame length {size}"))?
+        {
+            let envelope = Envelope::decode(frame)?;
             if !envelope.error.is_empty() {
                 ensure!(envelope.events.is_none(), "remote error also contains rows");
                 if envelope.fatal {
@@ -1333,10 +1326,6 @@ where
                 watermark = resolved;
             }
         }
-        ensure!(
-            bytes.len() <= MAX_FRAME + 4,
-            "event-service buffer exceeded frame bound"
-        );
     }
 }
 

@@ -530,15 +530,34 @@
         bytes.extend_from_slice(&encode(b"rows").unwrap());
         bytes.extend_from_slice(&encode(&[]).unwrap());
         let mut frames = Frames::new(input(bytes.chunks(3).map(|p| p.to_vec()).collect()));
-        assert_eq!(frames.next(20).await.unwrap(), b"header");
-        assert_eq!(frames.next(20).await.unwrap(), b"rows");
+        assert_eq!(frames.next(20).await.unwrap().as_ref(), b"header");
+        assert_eq!(frames.next(20).await.unwrap().as_ref(), b"rows");
         assert!(frames.next(20).await.unwrap().is_empty());
+        frames.finish().await.unwrap();
+    }
+    #[tokio::test]
+    async fn frame_limit_excludes_coalesced_rows_after_a_split_payload() {
+        let first = encode(b"header").unwrap();
+        let mut tail = first[first.len() - 1..].to_vec();
+        tail.extend_from_slice(&encode(&vec![7; 65536]).unwrap());
+        tail.extend_from_slice(&encode(&[]).unwrap());
+        let tail = Bytes::from(tail);
+        let rows = tail.slice(5..5 + 65536);
+        let parts = [first.slice(..first.len() - 1), Bytes::new(), tail];
+        let mut frames = Frames::new(tokio_stream::iter(parts.map(Ok::<_, std::io::Error>)));
+
+        assert_eq!(frames.next(6).await.unwrap().as_ref(), b"header");
+        let frame = frames.next(rows.len()).await.unwrap();
+        assert_eq!(frame, rows);
+        // The next frame should still point into the original HTTP chunk.
+        assert_eq!(frame.as_ptr(), rows.as_ptr());
+        assert!(frames.next(0).await.unwrap().is_empty());
         frames.finish().await.unwrap();
     }
     #[tokio::test]
     async fn complete_rows_without_terminal_or_a_truncated_payload_cannot_finish() {
         let mut frames = Frames::new(input(vec![encode(b"rows").unwrap().to_vec()]));
-        assert_eq!(frames.next(20).await.unwrap(), b"rows");
+        assert_eq!(frames.next(20).await.unwrap().as_ref(), b"rows");
         assert!(frames.next(20).await.is_err());
         let mut frames = Frames::new(input(vec![vec![0, 0, 0, 5, 1, 2]]));
         assert!(frames.next(20).await.is_err());
