@@ -91,13 +91,24 @@ impl Frame {
                 value.p = None;
             } else if config.only_output_updated_columns {
                 if let Some(before) = &mut value.p {
-                    before.0.retain(|(name, col)| {
-                        after
+                    // Frame::row emits both images in the same table column order.
+                    if before.0.len() == after.0.len()
+                        && before.0.iter().zip(&after.0).all(|(a, b)| a.0 == b.0)
+                    {
+                        let mut updated = after.0.iter();
+                        before
                             .0
-                            .iter()
-                            .find(|(n, _)| n == name)
-                            .is_none_or(|(_, updated)| col.v != updated.v)
-                    });
+                            .retain(|(_, col)| col.v != updated.next().unwrap().1.v);
+                    } else {
+                        // Preserve the original order of sparse or reordered preimages.
+                        let mut updated = std::collections::HashMap::with_capacity(after.0.len());
+                        for (name, col) in &after.0 {
+                            updated.entry(name).or_insert(&col.v);
+                        }
+                        before.0.retain(|(name, col)| {
+                            updated.get(name).is_none_or(|value| col.v != **value)
+                        });
+                    }
                 }
             }
         } else if config.delete_only_handle_key_columns {
