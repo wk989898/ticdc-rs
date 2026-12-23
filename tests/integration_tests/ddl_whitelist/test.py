@@ -24,6 +24,7 @@ import os
 import re
 import subprocess
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -78,7 +79,16 @@ class DDLTest:
         assert target > 0, "failed to acquire a post-DDL TSO"
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
-            status = self.status()
+            try:
+                status = self.status()
+            except urllib.error.HTTPError as error:
+                # A single status read has a shorter deadline than the checkpoint.
+                if error.code != 500 or b"changefeed status query timed out" not in error.read():
+                    raise
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.5)
+                continue
             if status.get("error"):
                 raise AssertionError(f"{self.schema}: changefeed error: {status['error']}")
             if int(status.get("checkpoint_ts", 0)) > target:

@@ -714,9 +714,10 @@ def main():
                 extra_params = ""
                 protocol_case, protocol, schema_registry, extra_params = str(case_entry).split("|", 3)
                 work_dir = f"{case.work}/{protocol_case}"
-                # Six feeds replay the DDL concurrently. Check the multi-table
-                # rename midway before waiting for the final routed marker.
+                # Six feeds replay the DDL concurrently. Check progress after
+                # the rename and partition DDL before waiting for the final marker.
                 case.downstream_table(f"target_{protocol_case}_db.multi_rename_a_new_routed", "90")
+                case.downstream_table(f"target_{protocol_case}_db.truncate_test_routed", "180")
                 verify_table_route_result(
                     work_dir,
                     f"target_{protocol_case}_db",
