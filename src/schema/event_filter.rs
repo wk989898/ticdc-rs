@@ -428,7 +428,7 @@ impl Engine {
                             })
                     };
                     if table.columns.iter().any(ignored_column)
-                        && !table.changed_outside(row, ignored_column)?
+                        && !table.changed_outside_filter(row, ignored_column)?
                     {
                         return Ok(true);
                     }

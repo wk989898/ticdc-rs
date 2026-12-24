@@ -1063,14 +1063,24 @@ impl Table {
     /// Native event scanning splits updates changing any unique-index column,
     /// including nullable indexes which cannot serve as replication handles.
     pub fn unique_changed(&self, row: &crate::cdcpb::event::Row) -> Result<bool> {
-        self.changed_outside(row, |_| true)
+        self.changed_outside(row, |_| true, false)
     }
 
-    /// Unique columns must always be delivered, even when explicitly ignored.
-    pub(crate) fn changed_outside(
+    /// Keep updates to the inputs of generated and partial keys. These
+    /// inputs need not themselves be direct keys for update splitting.
+    pub(crate) fn changed_outside_filter(
         &self,
         row: &crate::cdcpb::event::Row,
         ignored: impl Fn(&Column) -> bool,
+    ) -> Result<bool> {
+        self.changed_outside(row, ignored, true)
+    }
+
+    fn changed_outside(
+        &self,
+        row: &crate::cdcpb::event::Row,
+        ignored: impl Fn(&Column) -> bool,
+        include_inputs: bool,
     ) -> Result<bool> {
         if row.op_type != 1 || row.old_value.is_empty() {
             return Ok(false);
@@ -1114,7 +1124,7 @@ impl Table {
                 }
             }
             // Even after finding a changed index, validate later SET columns.
-            if changed || (ignored(column) && !column.in_unique_index(&indexed)) {
+            if changed || (ignored(column) && !column.in_unique_index(&indexed, include_inputs)) {
                 continue;
             }
             // decodeRow does not fill an absent ordinary column with its DDL
@@ -1267,7 +1277,7 @@ impl Table {
                             // Keep the delivery decoder's type checks, then apply
                             // native JSON formatting without building SQL.
                             let text = crate::json::binary_text(data)?;
-                            Value::String(crate::json::checksum_from_text(&text)?)
+                            Value::String(crate::json::wire_text(&text)?)
                         }
                         Some(None) => Value::Null,
                         None if col.meta["origin_default"].is_null() => {

@@ -78,6 +78,29 @@ fn repeated_native_unique_key_decisions_cover_all_260_oracles() {
 }
 
 #[test]
+fn update_filter_preserves_transitive_virtual_and_partial_key_inputs() {
+    use serde_json::json;
+    let (mut table, row) = changed_integer();
+    let mut schema: Value = serde_json::from_str(&table.fingerprint).unwrap();
+    schema["index_info"][0]["idx_cols"][0]["name"]["O"] = json!("expr");
+    let columns = schema["cols"].as_array_mut().unwrap();
+    columns.push(json!({"name":{"O":"expr"},"hidden":true,"dependences":{"lower":{}}}));
+    columns.push(json!({"name":{"O":"Lower"},"dependences":{"u":{}}}));
+    table.fingerprint = schema.to_string();
+    assert!(!table.unique_changed(&row).unwrap());
+    assert!(table.changed_outside_filter(&row, |_| true).unwrap());
+    schema["cols"][3]["generated_stored"] = json!(true);
+    table.fingerprint = schema.to_string();
+    assert!(!table.changed_outside_filter(&row, |_| true).unwrap());
+    schema["index_info"][0]["affect_column"] = json!([{"offset":1}]);
+    table.fingerprint = schema.to_string();
+    assert!(table.changed_outside_filter(&row, |_| true).unwrap());
+    schema["index_info"][0]["is_unique"] = json!(false);
+    table.fingerprint = schema.to_string();
+    assert!(!table.changed_outside_filter(&row, |_| true).unwrap());
+}
+
+#[test]
 fn changed_fingerprints_and_live_columns_keep_fresh_unique_decisions() {
     let (table, row) = changed_integer();
     assert!(table.unique_changed(&row).unwrap());

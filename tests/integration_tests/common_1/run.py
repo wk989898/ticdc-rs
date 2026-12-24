@@ -2,6 +2,7 @@ from pathlib import Path
 import random
 
 from harness import Case
+from sql import connect, endpoint, rows
 
 
 def main():
@@ -78,6 +79,16 @@ def main():
             case.downstream_table("common_1.recover_and_insert")
             case.downstream_table("common_1.finish_mark")
             case.compare("conf/diff_config.toml")
+            # A numeric comparison alone cannot distinguish JSON integers from doubles.
+            with connect(*endpoint("DOWN")) as db:
+                types = rows(db, """
+                    SELECT JSON_TYPE(JSON_EXTRACT(t_json, '$.whole_number')),
+                           JSON_TYPE(JSON_EXTRACT(t_json, '$.fractional_number'))
+                    FROM common_1.cdc_multi_data_type
+                    WHERE JSON_CONTAINS_PATH(t_json, 'one', '$.whole_number')
+                """)
+                if not types or any(pair != ("DOUBLE", "DOUBLE") for pair in types):
+                    raise AssertionError(f"unexpected downstream JSON number types: {types}")
             case.call("cleanup_process", case.binary)
 
         run()

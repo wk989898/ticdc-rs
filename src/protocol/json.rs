@@ -215,6 +215,16 @@ pub fn checksum_text(raw: &[u8]) -> Result<String> {
     checksum_from_text(&decode_mode(raw, true)?.0)
 }
 pub fn checksum_from_text(text: &str) -> Result<String> {
+    format_text(text, false)
+}
+
+/// A JSON consumer infers the numeric type from the token. The legacy
+/// checksum spelling of integral doubles would turn them into integers.
+pub(crate) fn wire_text(text: &str) -> Result<String> {
+    format_text(text, true)
+}
+
+fn format_text(text: &str, preserve_double: bool) -> Result<String> {
     fn string(text: &str) -> String {
         let mut out = String::from("\"");
         for c in text.chars() {
@@ -233,7 +243,7 @@ pub fn checksum_from_text(text: &str) -> Result<String> {
         out.push('"');
         out
     }
-    fn render(value: &Value) -> String {
+    fn render(value: &Value, preserve_double: bool) -> String {
         match value {
             Value::String(text) => string(text),
             Value::Number(n) if n.is_f64() => {
@@ -244,26 +254,32 @@ pub fn checksum_from_text(text: &str) -> Result<String> {
                     let (m, e) = text.split_once('e').unwrap();
                     let e = e.parse::<i32>().unwrap();
                     format!("{m}e{e:+}")
+                } else if preserve_double && f.fract() == 0.0 {
+                    format!("{f}.0")
                 } else {
                     f.to_string()
                 }
             }
             Value::Array(values) => format!(
                 "[{}]",
-                values.iter().map(render).collect::<Vec<_>>().join(", ")
+                values
+                    .iter()
+                    .map(|v| render(v, preserve_double))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
             Value::Object(values) => format!(
                 "{{{}}}",
                 values
                     .iter()
-                    .map(|(k, v)| format!("{}: {}", string(k), render(v)))
+                    .map(|(k, v)| format!("{}: {}", string(k), render(v, preserve_double)))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
             _ => value.to_string(),
         }
     }
-    Ok(render(&serde_json::from_str(text)?))
+    Ok(render(&serde_json::from_str(text)?, preserve_double))
 }
 
 pub fn binary_sql(raw: &[u8]) -> Result<String> {

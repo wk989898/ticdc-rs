@@ -2,6 +2,18 @@
     use base64::{engine::general_purpose::STANDARD, Engine};
 
     #[test]
+    fn wire_json_preserves_nested_integral_doubles_without_changing_checksums() {
+        let input = r#"{"n":[2500,2500.0,1.5,-0.0,1e21]}"#;
+        let wire = wire_text(input).unwrap();
+        assert_eq!(wire, r#"{"n": [2500, 2500.0, 1.5, -0.0, 1e+21]}"#);
+        assert_eq!(wire_text(&wire).unwrap(), wire);
+        assert_eq!(
+            checksum_from_text(input).unwrap(),
+            r#"{"n": [2500, 2500, 1.5, -0, 1e+21]}"#
+        );
+    }
+
+    #[test]
     fn real_tikv_json_preserves_nested_values_and_numeric_extremes() {
         let fixture: Value =
             serde_json::from_str(include_str!("../../../tests/fixtures/json-rows.json")).unwrap();

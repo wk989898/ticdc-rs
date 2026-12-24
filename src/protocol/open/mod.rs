@@ -305,7 +305,7 @@ fn wire_value(column: &crate::codec::Column, value: &Value) -> Result<Value> {
         return Ok(Value::Null);
     }
     if column.tp == 245 {
-        return Ok(Value::String(crate::json::checksum_from_text(
+        return Ok(Value::String(crate::json::wire_text(
             value
                 .as_str()
                 .context("Open JSON column must contain JSON text")?,
