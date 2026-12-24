@@ -222,6 +222,7 @@
     "partial_index",
     "partition_table",
     "pause_changefeed_with_long_time_ddl",
+    "puller_span_split",
     "random_drop_message",
     "redo_apply_table_route",
     "region_merge",

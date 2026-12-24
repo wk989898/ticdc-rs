@@ -2591,6 +2591,7 @@
                 keys: [b"r".to_vec()].into(),
             },
             lock_resolver: locks::background::Background::default(),
+            puller_spans: None,
             data_prefixes: Vec::new(),
             storage_window: None,
             spans: vec![(b"r".to_vec(), b"s".to_vec())],

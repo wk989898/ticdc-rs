@@ -113,6 +113,18 @@ ordinary errors concise. Look in `stdout<suffix>.log` for panic backtraces and r
 Before stopping CDC, the cleanup helpers save a Linux thread snapshot in `cdc_threads.log` if a capture is
 running. It lists process and thread IDs, states, CPU usage, CPU time, and kernel wait channels.
 
+## Puller regression tests
+
+Run `make integration SINK=mysql CASES=puller_span_split` to check that one table dispatcher can
+cover 16 Regions with eight puller subscriptions. A failpoint scales the configured Region counts down
+for this test. The test compares TiDB's Region order with the live `/debug/puller` response, then checks
+all rows at two checkpoints. The case artifacts retain both lists for diagnosis.
+
+Run `make integration SINK=mysql CASES=resolve_lock` with Classic TiKV 9 or later to exercise the shared
+reader branch. The test checks for 1,280 live readers before a short-lived Put and waits for a later row
+downstream before the table comparison can resolve locks by reading upstream. Older stores still run
+the expired prewrite and Region split workload.
+
 ## Ordered SQL transactions
 
 Run `make integration SINK=mysql CASES=ordered_transactions` to exercise three captures with a TiDB downstream.

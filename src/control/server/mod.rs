@@ -4357,6 +4357,10 @@ async fn start_controller(
         .route("/status", get(status))
         .route("/debug/info", get(debug_info).layer(list_auth.clone()))
         .route(
+            "/debug/puller",
+            get(crate::source::span_split::debug).layer(list_auth.clone()),
+        )
+        .route(
             "/api/v2/changefeeds",
             get(list_native)
                 .layer(list_auth.clone())

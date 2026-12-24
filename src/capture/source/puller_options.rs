@@ -12,6 +12,71 @@ pub(crate) struct Spec {
     stuck_detection: bool,
     stuck_interval_ns: i64,
     log_regions: bool,
+    #[serde(skip_serializing_if = "Split::is_default")]
+    span_split: Split,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(super) struct Split {
+    pub enabled: bool,
+    pub threshold: usize,
+    pub per_span: usize,
+}
+
+impl Default for Split {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            threshold: 500_000,
+            per_span: 100_000,
+        }
+    }
+}
+
+impl Split {
+    pub(super) fn may_split(self, regions: usize) -> bool {
+        self.enabled && regions > self.threshold.max(self.per_span)
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    fn apply(&mut self, item: &toml_edit::Item) -> Result<()> {
+        let table = item
+            .as_table_like()
+            .context("debug.puller.span-split must be a table")?;
+        for (key, value) in table.iter() {
+            let path = format!("debug.puller.span-split.{key}");
+            let count = |min| -> Result<usize> {
+                let n = value
+                    .as_integer()
+                    .with_context(|| format!("{path} must be an integer"))?;
+                ensure!(n >= min, "{path} must be at least {min}");
+                Ok(usize::try_from(n)?)
+            };
+            match key.to_ascii_lowercase().as_str() {
+                "enabled" => {
+                    self.enabled = value
+                        .as_bool()
+                        .with_context(|| format!("{path} must be a boolean"))?
+                }
+                "region-threshold" => self.threshold = count(200_000)?,
+                "region-count-per-span" => self.per_span = count(100_000)?,
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(super) async fn split() -> Split {
+    let mut spec = CONFIG.get().copied().unwrap_or_default().span_split;
+    if crate::failpoints::active("ticdc-rs/logpuller/scaleDownSpanSplitRegionCounts").await {
+        spec.threshold /= 50_000;
+        spec.per_span /= 50_000;
+    }
+    spec
 }
 
 impl Default for Spec {
@@ -21,6 +86,7 @@ impl Default for Spec {
             stuck_detection: false,
             stuck_interval_ns: 300_000_000_000,
             log_regions: false,
+            span_split: Split::default(),
         }
     }
 }
@@ -36,6 +102,7 @@ impl Spec {
         for (key, value) in table.iter() {
             let path = format!("debug.puller.{key}");
             match key.to_ascii_lowercase().as_str() {
+                "span-split" => self.span_split.apply(value)?,
                 "pending-region-request-queue-size" => {
                     self.pending = value
                         .as_integer()
@@ -64,9 +131,7 @@ impl Spec {
                         .map_err(anyhow::Error::msg)
                         .with_context(|| path.clone())?;
                 }
-                // Native StrictDecodeFile exempts unknown debug keys. The
-                // reference currently only consumes the pending-queue field;
-                // the other declared fields are retained and type checked.
+                // Native StrictDecodeFile exempts unknown debug keys.
                 _ => {}
             }
         }
@@ -110,4 +175,37 @@ pub(super) fn store_budget(address: &str) -> Result<Arc<Semaphore>> {
     let budget = Arc::new(Semaphore::new(capacity));
     stores.insert(address.to_owned(), Arc::downgrade(&budget));
     Ok(budget)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn span_split_requires_native_minimum_region_counts_and_a_boolean_switch() {
+        fn parse(options: &str) -> Result<Split> {
+            let doc = format!("[debug.puller.span-split]\n{options}")
+                .parse::<toml_edit::DocumentMut>()?;
+            let mut spec = Spec::default();
+            spec.apply_toml(&doc["debug"]["puller"])?;
+            Ok(spec.span_split)
+        }
+        assert_eq!(parse("").unwrap(), Split::default());
+        assert_eq!(
+            parse("enabled=false\nregion-threshold=200000\nregion-count-per-span=100000").unwrap(),
+            Split {
+                enabled: false,
+                threshold: 200_000,
+                per_span: 100_000
+            }
+        );
+        for options in [
+            "enabled=1",
+            "region-threshold=199999",
+            "region-count-per-span=99999",
+            "region-count-per-span='100000'",
+        ] {
+            assert!(parse(options).is_err(), "{options}");
+        }
+    }
 }

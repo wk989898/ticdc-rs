@@ -47,6 +47,7 @@ mod range_live_test;
 pub(crate) mod regions;
 pub(crate) mod remote;
 mod scheduling;
+pub(crate) mod span_split;
 pub(crate) use range::Span;
 
 /// Raw CDC subscriptions are bound to physical keys and old-value interests.
@@ -1267,6 +1268,7 @@ pub struct Puller {
     _tasks: JoinSet<()>,
     refresh_tasks: JoinSet<(BTreeSet<u64>, Result<Vec<Subscription>>)>,
     lock_resolver: locks::background::Background,
+    puller_spans: Option<span_split::Subscriptions>,
     prefixes: RecordPrefixes,
     data_prefixes: Vec<Vec<u8>>,
     storage_window: Option<crate::storage::Window>,
@@ -1359,6 +1361,7 @@ impl Puller {
 
     pub(crate) fn can_extend(&self) -> bool {
         self.span.is_none()
+            && self.puller_spans.as_ref().is_none_or(|s| !s.split())
             && self.refresh_tasks.is_empty()
             && !self
                 .subscriptions
@@ -1454,6 +1457,11 @@ impl Puller {
         } else {
             self.pd.regions_for_spans(&added).await?
         };
+        if !regions.is_empty() && puller_options::split().await.may_split(regions.len()) {
+            // Rebind so initial discovery also plans children for newly added
+            // tables. Existing requests must keep their own generations.
+            return Ok(false);
+        }
         if regions.iter().any(|new| {
             self.subscriptions.contains_key(&new.region.id)
                 || self.subscriptions.values().any(|old| {
@@ -1478,6 +1486,14 @@ impl Puller {
         self.set_tables(tables, checkpoint, control);
         for (table, birth) in &future {
             self.add_table(table, *birth, control);
+        }
+        if !added.is_empty() {
+            if let Some(spans) = &mut self.puller_spans {
+                spans.extend(
+                    tables.iter().copied().chain(future.iter().map(|(t, _)| t)),
+                    &added,
+                );
+            }
         }
         self.future = future;
         if !regions.is_empty() {
@@ -1676,6 +1692,18 @@ impl Puller {
             )];
             puller.span = Some(span);
         }
+        puller.puller_spans = span_split::Subscriptions::new(
+            tables,
+            puller.span.as_ref(),
+            &regions,
+            pd.keyspace_identity(),
+            puller_options::split().await,
+        );
+        if let Some(children) = puller.puller_spans.as_ref().filter(|s| s.split()) {
+            // Region reloads and lock resolution retain these bounds. Sink
+            // ownership, row filtering and the checkpoint use the parent.
+            puller.spans = children.bounds();
+        }
         for Subscription {
             region,
             address,
@@ -1687,13 +1715,18 @@ impl Puller {
             if !control.recovery.positions.is_empty() {
                 log::info!("native region startup region={} checkpoint={start_ts} global_checkpoint={checkpoint}", region.id);
             }
+            let request_id = puller
+                .puller_spans
+                .as_ref()
+                .and_then(|s| s.child_request(&start))
+                .unwrap_or(region.id);
             let request = cdcpb::ChangeDataRequest {
                 region_id: region.id,
                 region_epoch: region.region_epoch,
                 checkpoint_ts: start_ts,
                 start_key: start,
                 end_key: end,
-                request_id: region.id,
+                request_id,
                 ..puller.template.clone()
             };
             puller.last_request_id = puller.last_request_id.max(request.request_id);
@@ -1795,6 +1828,7 @@ impl Puller {
             _tasks: JoinSet::new(),
             refresh_tasks: JoinSet::new(),
             lock_resolver: locks::background::Background::default(),
+            puller_spans: None,
             prefixes: RecordPrefixes::default(),
             data_prefixes: Vec::new(),
             storage_window: control.mq.as_ref().and_then(|sink| sink.storage_window()),
@@ -2359,6 +2393,9 @@ impl Puller {
                     // Remote readers own the physical subscriptions and their
                     // lock cleanup. Synthetic range IDs are not TiKV regions.
                     if self.source_ranges.is_empty() {
+                        if let Some(spans) = &mut self.puller_spans {
+                            spans.inspect(&self.subscriptions, &self.pipeline);
+                        }
                         self.lock_resolver.poll(&self.pd, &self.spans, self.subscriptions.iter().map(|(&id, subscription)| locks::background::RegionState {
                             id, request: subscription.request.request_id,
                             resolved: self.pipeline.region_resolved(id).unwrap(),
