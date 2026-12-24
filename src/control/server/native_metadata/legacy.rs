@@ -140,6 +140,7 @@ pub(crate) fn load(
                 "encoder-concurrency",
                 "only-output-updated-columns",
                 "delete-only-output-handle-key-columns",
+                "ddl-dispatch-rule",
                 "content-compatible",
                 "kafka-config",
             ] {

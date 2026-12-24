@@ -277,6 +277,37 @@ impl AtomicityLevel<'_> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum DdlDispatchRule {
+    PartitionZero,
+    PartitionAll,
+}
+
+impl DdlDispatchRule {
+    pub(crate) fn parse(value: &str, scheme: &str, protocol: &str) -> Result<Self> {
+        let invalid = |message| Error::rule("CDC:ErrSinkInvalidConfig", message);
+        let rule = match value {
+            "partition-zero" => Self::PartitionZero,
+            "partition-all" => Self::PartitionAll,
+            _ => return Err(invalid(format!(
+                "invalid ddl-dispatch-rule {value:?}, expected \"partition-zero\" or \"partition-all\""
+            ))),
+        };
+        if !matches!(scheme, "kafka" | "kafka+ssl") {
+            return Err(invalid(
+                "ddl-dispatch-rule is only supported for Kafka sink".into(),
+            ));
+        }
+        if !matches!(protocol, "canal" | "canal-json") {
+            return Err(invalid(format!(
+                "ddl-dispatch-rule is only supported for canal and canal-json, got {protocol:?}"
+            )));
+        }
+        Ok(rule)
+    }
+}
+
 fn sink_uri(value: &mut Value, uri: &Uri) -> Result<Option<&'static str>> {
     // Creation retains the native precedence rule: URI values are applied even
     // when they conflict with the file, then validation uses the adjusted sink.
@@ -301,6 +332,9 @@ fn sink_uri(value: &mut Value, uri: &Uri) -> Result<Option<&'static str>> {
                 text(&value["protocol"])
             ),
         ));
+    }
+    if let Some(rule) = value["ddl_dispatch_rule"].as_str() {
+        DdlDispatchRule::parse(rule, &uri.scheme, parsed.unwrap_or_default())?;
     }
     Ok(parsed)
 }

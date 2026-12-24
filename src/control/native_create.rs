@@ -322,6 +322,7 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
         if matches!(
             key.as_str(),
             "delete_only_output_handle_key_columns"
+                | "ddl_dispatch_rule"
                 | "only_output_updated_columns"
                 | "content_compatible"
         ) && (crate::kafka::is_kafka(uri) || crate::pulsar::is_pulsar(uri))

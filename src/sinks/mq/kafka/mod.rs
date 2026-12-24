@@ -29,6 +29,7 @@ use crate::{
     mq::topic_group::{Broker, Member, Topic},
     mq::Route,
     open::Frame,
+    replica_validation::DdlDispatchRule,
 };
 use anyhow::{ensure, Context, Result};
 use futures_util::{stream::FuturesUnordered, TryStreamExt};
@@ -193,6 +194,8 @@ pub struct Spec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub canal: Option<crate::canal::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    ddl_dispatch_rule: Option<DdlDispatchRule>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_large_message: Option<crate::large_message::Spec>,
     #[serde(default, skip_serializing_if = "crate::open::Config::is_default")]
     pub open: crate::open::Config,
@@ -218,7 +221,7 @@ pub struct Spec {
 }
 impl Spec {
     pub fn parse(uri: &str, routes: Vec<Route>) -> Result<Self> {
-        Self::parse_options(uri, routes, None, None)
+        Self::parse_options(uri, routes, None, None, None)
     }
 
     pub(crate) fn parse_native(uri: &str, replica: &Value) -> Result<Self> {
@@ -237,6 +240,7 @@ impl Spec {
             vec![],
             Some(protocol),
             Some(&replica["sink"]["kafka_config"]),
+            replica["sink"]["ddl_dispatch_rule"].as_str(),
         )
     }
 
@@ -245,6 +249,7 @@ impl Spec {
         routes: Vec<Route>,
         native_protocol: Option<&str>,
         configured: Option<&Value>,
+        configured_ddl_rule: Option<&str>,
     ) -> Result<Self> {
         let rest = uri
             .strip_prefix("kafka://")
@@ -298,6 +303,7 @@ impl Spec {
             tls: security::Spec::parse(uri, configured)?,
             sasl: sasl.enabled().then_some(sasl),
             canal: None,
+            ddl_dispatch_rule: None,
             open_large_message: None,
             open: crate::open::Config::default(),
             simple: None,
@@ -331,7 +337,7 @@ impl Spec {
         };
         let mut seen = BTreeSet::new();
         for (key, value) in url.query_pairs() {
-            if key == "output-row-key" {
+            if matches!(key.as_ref(), "output-row-key" | "ddl-dispatch-rule") {
                 continue;
             }
             if timeouts::KEYS.contains(&key.as_ref())
@@ -400,6 +406,13 @@ impl Spec {
                 _ => anyhow::bail!("unsupported Kafka sink option {key}"),
             }
         }
+        let rule = match parsed.query.get(b"ddl-dispatch-rule".as_slice()) {
+            Some(_) => Some(std::str::from_utf8(parsed.get("ddl-dispatch-rule"))?),
+            None => configured_ddl_rule,
+        };
+        spec.ddl_dispatch_rule = rule
+            .map(|rule| DdlDispatchRule::parse(rule, &parsed.scheme, &protocol))
+            .transpose()?;
         let simple = simple.for_protocol(Some(protocol.as_str()));
         match protocol.as_str() {
             "canal-json" => spec.canal = Some(canal),
@@ -482,6 +495,10 @@ impl Spec {
         }
     }
     pub fn validate(&self) -> Result<()> {
+        ensure!(
+            self.ddl_dispatch_rule.is_none() || self.canal.is_some(),
+            "ddl-dispatch-rule requires protocol=canal-json"
+        );
         ensure!(
             self.open.is_default()
                 || (self.canal.is_none()
