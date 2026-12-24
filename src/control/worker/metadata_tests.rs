@@ -1,6 +1,34 @@
 use super::*;
 use sqlx::Connection;
 
+#[tokio::test]
+#[ignore = "requires an owned disposable TiDB or MySQL database"]
+async fn acknowledged_metadata_ddl_must_make_the_requested_table_visible() {
+    let uri = std::env::var("CONCURRENT_METADATA_TARGET").unwrap();
+    let mut connection = crate::sql_sink::connect(&uri).await.unwrap();
+    metadata(&mut connection).await.unwrap();
+    // Model the successful no-op returned to a member of a cancelled
+    // multi-create job. Existing tables must not be issued DDL again.
+    let error = crate::sql_metadata::ensure(
+        &mut connection,
+        &[
+            ("snapshots", "unexpected DDL on an existing table"),
+            (
+                "missing_member",
+                "SET @create_attempts = IFNULL(@create_attempts, 0) + 1",
+            ),
+        ],
+    )
+    .await
+    .unwrap_err();
+    assert!(error.to_string().contains("tidb_cdc.missing_member"));
+    let attempts: i64 = sqlx::query_scalar("SELECT CAST(@create_attempts AS SIGNED)")
+        .fetch_one(&mut connection)
+        .await
+        .unwrap();
+    assert_eq!(attempts, 3);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires an owned disposable TiDB or MySQL database"]
 async fn concurrent_cold_metadata_initialization_and_hot_reopen() {

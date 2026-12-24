@@ -1,6 +1,6 @@
 //! Existing metadata objects must remain usable while other sessions hold row
 //! locks. MySQL can request exclusive metadata locks even for no-op CREATEs.
-use anyhow::Result;
+use anyhow::{ensure, Result};
 use sqlx::{Executor, MySqlConnection};
 use std::collections::HashSet;
 
@@ -14,17 +14,34 @@ pub(crate) async fn ensure(down: &mut MySqlConnection, tables: &[(&str, &str)]) 
         down.execute("CREATE DATABASE IF NOT EXISTS tidb_cdc")
             .await?;
     }
-    let present: HashSet<String> = sqlx::query_scalar(
-        "SELECT CAST(TABLE_NAME AS CHAR) FROM information_schema.tables WHERE TABLE_SCHEMA='tidb_cdc'",
-    )
-    .fetch_all(&mut *down)
-    .await?
-    .into_iter()
-    .collect();
-    for (name, ddl) in tables {
-        if !present.contains(*name) {
-            down.execute(*ddl).await?;
+    // TiDB can batch concurrent CREATE TABLE IF NOT EXISTS statements.
+    // A duplicate name cancels the whole batch, including an unrelated
+    // table whose creator still receives success. Re-read the inventory
+    // before using it and retry only absent names. A hot reopen still
+    // performs a single read and never takes an exclusive metadata lock.
+    let mut attempts = 0;
+    loop {
+        let present: HashSet<String> = sqlx::query_scalar(
+            "SELECT CAST(TABLE_NAME AS CHAR) FROM information_schema.tables WHERE TABLE_SCHEMA='tidb_cdc'",
+        )
+        .fetch_all(&mut *down)
+        .await?
+        .into_iter()
+        .collect();
+        let mut created = false;
+        for (name, ddl) in tables {
+            if !present.contains(*name) {
+                ensure!(
+                    attempts < 3,
+                    "SQL metadata table tidb_cdc.{name} still missing after {attempts} CREATE attempts"
+                );
+                down.execute(*ddl).await?;
+                created = true;
+            }
         }
+        if !created {
+            return Ok(());
+        }
+        attempts += 1;
     }
-    Ok(())
 }
