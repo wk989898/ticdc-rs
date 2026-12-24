@@ -47,10 +47,10 @@ pub(crate) fn go_lowercase(text: &str) -> Cow<'_, str> {
 }
 pub struct Filter(Vec<(bool, Matcher, Matcher, bool)>);
 
-/// The pinned TiCDC DDL allowlist, before table and eligibility filtering.
+/// TiCDC DDL allowlist, before table and eligibility filtering.
 /// An allowed type may still need a runtime implementation in ddl.rs.
 pub(crate) fn ddl_allowed(kind: u64) -> bool {
-    matches!(kind, 1..=15 | 17..=26 | 32 | 33 | 37 | 38 | 41 | 42 | 47 | 60 | 61 | 64 | 65 | 67 | 71 | 72 | 230 | 231)
+    matches!(kind, 1..=15 | 17..=26 | 32 | 33 | 37 | 38 | 41 | 42 | 47 | 60 | 61 | 63..=65 | 67 | 71 | 72 | 230 | 231)
 }
 
 /// TiDB column filters always ignore case, independently of table filters.

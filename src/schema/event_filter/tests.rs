@@ -30,12 +30,36 @@
             if check.get("error").is_some() {
                 assert!(ignored.is_err(), "{check}");
             } else {
-                assert_eq!(
-                    ignored.unwrap(),
-                    check["ignored"].as_bool().unwrap(),
-                    "{check}"
-                );
+                // The pinned fixture predates ActionRecoverSchema in TiCDC's
+                // DDL allowlist. Its generic DDL rule now includes this action.
+                let expected = check["ignored"].as_bool().unwrap()
+                    || (check["kind"] == 63 && check["event"] == "all ddl");
+                assert_eq!(ignored.unwrap(), expected, "{check}");
             }
+        }
+    }
+
+    #[test]
+    fn flashback_database_is_a_schema_event() {
+        for (event, ignored) in [
+            ("all ddl", true),
+            ("recover database", true),
+            ("recover table", false),
+            ("alter table", false),
+        ] {
+            let engine = Spec {
+                event_filters: vec![Rule {
+                    matcher: vec!["d.*".into()],
+                    ignore_event: vec![event.into()],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }
+            .compile()
+            .unwrap();
+            let job = json!({"type":63,"query":"FLASHBACK DATABASE d"});
+            assert_eq!(engine.ddl("d", "", &job).unwrap(), ignored, "{event}");
+            assert!(!engine.ddl("other", "", &job).unwrap());
         }
     }
     #[test]

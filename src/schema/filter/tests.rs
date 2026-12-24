@@ -1,6 +1,6 @@
     use super::*;
     #[test]
-    fn native_ddl_allowlist_covers_every_action_byte() {
+    fn native_ddl_allowlist_adds_recover_schema_to_the_pinned_actions() {
         let native: serde_json::Value =
             serde_json::from_str(include_str!("../../../tests/fixtures/ddl-attributes-native.json"))
                 .unwrap();
@@ -8,11 +8,9 @@
         assert_eq!(actions.len(), 256);
         for (i, action) in actions.iter().enumerate() {
             assert_eq!(action["kind"].as_u64().unwrap(), i as u64);
-            assert_eq!(
-                ddl_allowed(i as u64),
-                action["allowed"].as_bool().unwrap(),
-                "{action}"
-            );
+            // TiCDC e1f7e819 registers ActionRecoverSchema after the pinned fixture.
+            let allowed = action["allowed"].as_bool().unwrap() || i == 63;
+            assert_eq!(ddl_allowed(i as u64), allowed, "{action}");
         }
     }
     #[test]

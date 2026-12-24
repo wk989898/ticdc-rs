@@ -8,8 +8,12 @@ use serde_json::Value;
 use sqlx::{Executor, MySqlConnection};
 use std::collections::HashSet;
 
+pub(crate) fn is_schema_kind(kind: u64) -> bool {
+    matches!(kind, 1 | 2 | 26 | 63)
+}
+
 pub(crate) fn is_schema(job: &Value) -> bool {
-    matches!(job["type"].as_u64(), Some(1 | 2 | 26))
+    job["type"].as_u64().is_some_and(is_schema_kind)
 }
 
 pub(crate) fn is_object(job: &Value) -> bool {
@@ -45,11 +49,23 @@ pub(crate) fn prepare(job: &Value, ts: u64) -> Result<Ddl> {
         match kind {
             1 => "CREATE",
             2 => "DROP",
+            63 => "FLASHBACK",
             _ => "ALTER",
         },
         quote(db)
     );
-    if kind != 2 {
+    if kind == 63 {
+        let args = &job["raw_args"];
+        let recover = args.get("recover_info").unwrap_or(&args[0]);
+        if let Some(old) = recover["OldSchemaName"]["O"]
+            .as_str()
+            .filter(|name| !name.is_empty())
+        {
+            if !old.eq_ignore_ascii_case(db) {
+                query = format!("FLASHBACK DATABASE {} TO {}", quote(old), quote(db));
+            }
+        }
+    } else if kind != 2 {
         let charset = info["charset"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -110,6 +126,26 @@ pub(crate) fn prepare_routed(
         }
     } else if !target["binlog"]["DBInfo"].is_null() {
         target["binlog"]["DBInfo"]["db_name"] = serde_json::json!({"O":ddl.table.target_db(),"L":crate::filter::go_lowercase(ddl.table.target_db())});
+    }
+    if job["type"] == 63 {
+        // Route both sides of FLASHBACK DATABASE old TO new. TiDB v1 stores
+        // positional arguments and v2 uses a named recovery object.
+        let args = &mut target["raw_args"];
+        let recover = if args.is_array() {
+            args.get_mut(0)
+        } else {
+            args.get_mut("recover_info")
+        };
+        if let Some(recover) = recover {
+            if let Some(old) = recover["OldSchemaName"]["O"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+            {
+                let name = router.route(old, "")?.schema;
+                recover["OldSchemaName"] =
+                    serde_json::json!({"O":name,"L":crate::filter::go_lowercase(&name)});
+            }
+        }
     }
     // Rendering from the private metadata also handles TiDB's ALGORITHM and
     // DEFINER view headers without asking the generic DDL parser to parse them.

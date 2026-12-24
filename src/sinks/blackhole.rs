@@ -371,13 +371,10 @@ impl Engine {
                     after = rows.last().unwrap().key.clone();
                     for row in rows {
                         if let Some(value) = crate::ddl::read_job(&row, &self.jobs)? {
-                            let value = names.job(value)?;
-                            if catalog::relevant_source_job(
-                                &catalog,
-                                &self.filter.compile()?,
-                                &value,
-                                ts,
-                            )? || catalog::object_job(&self.filter.compile()?, &value).is_some()
+                            let filter = self.filter.compile()?;
+                            let value = names.catalog_job(value, &self.pd, &filter).await?;
+                            if catalog::relevant_source_job(&catalog, &filter, &value, ts)?
+                                || catalog::object_job(&filter, &value).is_some()
                             {
                                 ensure!(
                                     job.is_none(),

@@ -595,7 +595,7 @@ impl Record {
         // DDL progress. Structural DDL also advances the reserved DDL span.
         if matches!(
             kind,
-            1 | 2 | 3 | 4 | 11 | 14 | 19 | 20 | 21 | 23 | 24 | 26 | 47 | 60 | 64 | 71 | 72
+            1 | 2 | 3 | 4 | 11 | 14 | 19 | 20 | 21 | 23 | 24 | 26 | 47 | 60 | 63 | 64 | 71 | 72
         ) {
             blocked.insert(0);
         }

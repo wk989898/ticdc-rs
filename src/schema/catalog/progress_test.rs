@@ -54,6 +54,7 @@ async fn batch_progress_preserves_exact_keys_and_atomic_rollback() {
                 schema: json!({}),
                 deferred_validation: false,
                 filtered_data: false,
+                ignored_rename: None,
                 parsed: Arc::default(),
             })
             .collect(),

@@ -44,6 +44,10 @@ pub(crate) struct Member {
     pub(crate) deferred_validation: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) filtered_data: bool,
+    /// An ignored RENAME changes the source catalog but leaves the original
+    /// object downstream. Use its source name for routing a later schema DROP.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ignored_rename: Option<crate::table_route::Name>,
     #[serde(skip)]
     parsed: Arc<OnceLock<ParsedTable>>,
 }
@@ -273,6 +277,7 @@ impl Catalog {
             schema: serde_json::from_str(&table.fingerprint)?,
             deferred_validation: false,
             filtered_data: false,
+            ignored_rename: None,
             parsed: Arc::default(),
         });
         Ok(key)
@@ -1158,7 +1163,9 @@ impl Multi {
                         after = rows.last().unwrap().key.clone();
                         for row in rows {
                             if let Some(job) = ddl::read_job(&row, &self.jobs)? {
-                                let job = database_names.job(job)?;
+                                let job = database_names
+                                    .catalog_job(job, &self.pd, &self.filter)
+                                    .await?;
                                 let relevant = if self.mq.is_some() {
                                     relevant_source_job
                                 } else {
@@ -1565,7 +1572,17 @@ impl Multi {
             .iter()
             .filter(|c| c.execute && matches!(job["type"].as_u64(), Some(14 | 47)))
             .collect::<Vec<_>>();
-        let witness = if renames.is_empty() {
+        let renamed_views = if crate::bdr::skip_ddl(control.bdr_mode, &job) {
+            vec![]
+        } else {
+            debezium_rename::selected_views(
+                before,
+                &job,
+                &control.event_filter,
+                Some(&mut prepared),
+            )?
+        };
+        let witness = if renames.is_empty() && renamed_views.is_empty() {
             None
         } else {
             Some(witness.context("missing rename witness")?)
@@ -1575,6 +1592,7 @@ impl Multi {
         // single renames reuse their exact durable catalog intent and the existing
         // single-table retry proof on this already-claimed ordered SQL lane.
         let convergent_rename = if !schema
+            && renamed_views.is_empty()
             && renames.len() == 1
             && changes.len() == 1
             && renames[0].ddl.single_rename()
@@ -1696,8 +1714,9 @@ impl Multi {
                 })
                 .collect::<Vec<_>>();
             for view in &before.views {
-                let (db, name) = crate::view_ddl::name(view)?;
+                let (db, _) = crate::view_ddl::name(view)?;
                 if db.eq_ignore_ascii_case(source_db) {
+                    let (db, name) = debezium_rename::delivered_view_name(view)?;
                     selected.push(router.route(db, name)?);
                 }
             }
@@ -1806,6 +1825,20 @@ impl Multi {
                         change.ddl.table.target_qualified()
                     ));
                 }
+                // TiDB forbids moving views to a temporary database. Keep
+                // their same-schema clauses in the atomic witness statement.
+                for rename in
+                    debezium_rename::prepare(&job, &[], &renamed_views, &prepared.table_route)?
+                {
+                    clauses.push(
+                        rename
+                            .query
+                            .trim_end_matches(';')
+                            .strip_prefix("RENAME TABLE ")
+                            .context("invalid view RENAME")?
+                            .to_owned(),
+                    );
+                }
                 clauses.extend(final_names);
                 clauses.push(format!(
                     "tidb_cdc.{} TO tidb_cdc.{}",
@@ -1858,6 +1891,9 @@ impl Multi {
                         continue;
                     }
                     let mut drop = view.clone();
+                    let (db, name) = debezium_rename::delivered_view_name(view)?;
+                    drop["schema_name"] = json!(db);
+                    drop["table_name"] = json!(name);
                     drop["type"] = json!(24);
                     crate::schema_ddl::prepare_routed(&drop, ts, &prepared.table_route)?
                         .execute_controlled(
@@ -2029,7 +2065,10 @@ impl Multi {
             .bind(&self.feed)
             .execute(&mut *tx)
             .await?;
-        if !changes.is_empty() || object_job(&self.filter, &job).is_some() {
+        if !changes.is_empty()
+            || before.views != prepared.views
+            || object_job(&self.filter, &job).is_some()
+        {
             sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
                 .bind(&self.feed)
                 .bind(ts)
@@ -2048,7 +2087,8 @@ impl Multi {
             .await?;
         crate::exchange::finish(&mut tx, &self.feed, ts).await?;
         let completed = if !crate::bdr::skip_ddl(control.bdr_mode, &job)
-            && (changes.iter().any(|change| change.execute)
+            && (!renamed_views.is_empty()
+                || changes.iter().any(|change| change.execute)
                 || object_job(&self.filter, &job).is_some()
                     && !object_ignored(&control.event_filter, &job)?)
         {
@@ -2147,7 +2187,11 @@ impl Multi {
         let kind = job["type"].as_u64().context("missing DDL type")?;
         let object = object_job(&self.filter, job).is_some();
         let write_object = object && !object_ignored(&control.event_filter, job)?;
-        let writing = write_object || changes.iter().any(|change| change.execute);
+        let renamed_views =
+            debezium_rename::selected_views(before, job, &control.event_filter, None)?;
+        let writing = write_object
+            || !renamed_views.is_empty()
+            || changes.iter().any(|change| change.execute);
         let old = before
             .tables
             .iter()
@@ -2248,13 +2292,19 @@ impl Multi {
                 }),
             )
             .await?;
-        } else if !renames.is_empty() && mq.logical_renames() {
+        } else if (!renames.is_empty() || !renamed_views.is_empty()) && mq.logical_renames() {
             // Native codecs describe each source rename, including intermediate
             // names in a real table swap. SQL replay's extra temporary steps
             // must not become additional schema-change records.
-            for rename in debezium_rename::prepare(job, &renames, &prepared.table_route)? {
+            for rename in
+                debezium_rename::prepare(job, &renames, &renamed_views, &prepared.table_route)?
+            {
                 let name = (rename.table.db.clone(), rename.table.name.clone());
-                let info: Value = serde_json::from_str(&rename.table.fingerprint)?;
+                let tables = [&rename.table];
+                let info: Value = match &rename.view {
+                    Some(view) => view.clone(),
+                    None => serde_json::from_str(&rename.table.fingerprint)?,
+                };
                 let previous = prepared
                     .table_route
                     .compile()?
@@ -2266,7 +2316,7 @@ impl Multi {
                     ts,
                     14,
                     &rename.query,
-                    &[&rename.table],
+                    if rename.view.is_some() { &[] } else { &tables },
                     Some(crate::mq::DdlMetadata {
                         info: &info,
                         previous_info: None,
@@ -2281,10 +2331,11 @@ impl Multi {
                 )
                 .await?;
             }
-        } else if !renames.is_empty() {
+        } else if !renames.is_empty() || !renamed_views.is_empty() {
             // Preserve the source's atomic pair order, including repeated IDs
             // in swaps, while encoding only the selected tables' target names.
-            let events = debezium_rename::prepare(job, &renames, &prepared.table_route)?;
+            let events =
+                debezium_rename::prepare(job, &renames, &renamed_views, &prepared.table_route)?;
             let clauses = events
                 .iter()
                 .map(|event| {
@@ -2444,7 +2495,7 @@ impl Multi {
             .bind(&self.feed)
             .execute(&mut *tx)
             .await?;
-        if !changes.is_empty() || object {
+        if !changes.is_empty() || before.views != prepared.views || object {
             sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
                 .bind(&self.feed)
                 .bind(ts)
@@ -2471,7 +2522,7 @@ impl Multi {
 pub(crate) fn object_ignored(engine: &crate::event_filter::Engine, job: &Value) -> Result<bool> {
     let name = if crate::view_ddl::is_view(job) {
         crate::view_ddl::name(job).ok()
-    } else if matches!(job["type"].as_u64(), Some(1 | 2 | 26)) {
+    } else if crate::schema_ddl::is_schema(job) {
         job["binlog"]["DBInfo"]["db_name"]["O"]
             .as_str()
             .or_else(|| job["schema_name"].as_str())
@@ -2502,7 +2553,7 @@ pub(crate) fn delivery(
             .find(|m| m.key == change.key)
             .context("missing delivery member")?;
         let old = member.table()?;
-        let ignored = if matches!(job["type"].as_u64(), Some(1 | 2 | 26)) {
+        let ignored = if crate::schema_ddl::is_schema(job) {
             ignored_object
         } else {
             // Do not classify an unrelated DDL against DML-only rules.
@@ -2510,6 +2561,13 @@ pub(crate) fn delivery(
             engine.can_ignore_ddl(&old) && engine.ddl(&old.db, &old.name, job)?
         };
         change.execute &= !ignored && !skipped_bdr;
+        if ignored && matches!(job["type"].as_u64(), Some(14 | 47)) {
+            member
+                .ignored_rename
+                .get_or_insert_with(|| crate::table_route::Name::new(&old.db, &old.name));
+        } else if change.execute && matches!(job["type"].as_u64(), Some(2 | 3 | 4 | 14 | 47 | 60)) {
+            member.ignored_rename = None;
+        }
         member.deferred_validation = ignored;
         member.filtered_data |=
             bdr_mode || ignored || engine.divergent(&old) || engine.divergent(&change.ddl.table);
@@ -2618,14 +2676,14 @@ pub(crate) fn relevant_job(
     let mut candidate = catalog.clone();
     let changes = plan(&mut candidate, filter, job, ts)
         .map_err(|error| error.context(Fatal(format!("cannot classify DDL scope at {ts}"))))?;
-    Ok(!changes.is_empty())
+    Ok(!changes.is_empty() || candidate.views != catalog.views)
 }
 pub(crate) fn object_job<'a>(filter: &Filter, job: &'a Value) -> Option<&'a str> {
     if crate::view_ddl::is_view(job) {
         let (db, name) = crate::view_ddl::name(job).ok()?;
         return filter.matches(db, name).then_some(db);
     }
-    if !matches!(job["type"].as_u64(), Some(1 | 2 | 26)) {
+    if !crate::schema_ddl::is_schema(job) {
         return None;
     }
     job["binlog"]["DBInfo"]["db_name"]["O"]
@@ -2648,10 +2706,11 @@ pub(crate) fn relevant_source_job(
     job: &Value,
     ts: u64,
 ) -> Result<bool> {
-    let changes = plan_source(&mut catalog.clone(), filter, job, ts).map_err(|error| {
+    let mut candidate = catalog.clone();
+    let changes = plan_source(&mut candidate, filter, job, ts).map_err(|error| {
         error.context(Fatal(format!("cannot classify source DDL scope at {ts}")))
     })?;
-    Ok(!changes.is_empty())
+    Ok(!changes.is_empty() || candidate.views != catalog.views)
 }
 
 pub(crate) fn plan_source(
@@ -2705,6 +2764,12 @@ fn plan_inner(
             }
         }
         catalog.validate_routes(&changes)?;
+        return Ok(changes);
+    }
+    if kind == 63 {
+        if let Some(db) = object_job(filter, job) {
+            recover_schema(catalog, filter, job, db, ts, &mut changes)?;
+        }
         return Ok(changes);
     }
     if kind == 2 {
@@ -2804,6 +2869,23 @@ fn plan_inner(
             }
             .context("missing RENAME destination database")?;
             let name = info["name"]["O"].as_str().context("missing RENAME name")?;
+            if !info["view"].is_null() {
+                if let Some(pos) = catalog
+                    .views
+                    .iter()
+                    .position(|view| view["binlog"]["TableInfo"]["id"].as_i64() == Some(id))
+                {
+                    if filter.matches(db, name) {
+                        let view = &mut catalog.views[pos];
+                        view["schema_name"] = db.into();
+                        view["table_name"] = name.into();
+                        view["binlog"]["TableInfo"] = (*info).clone();
+                    } else {
+                        catalog.views.remove(pos);
+                    }
+                    continue;
+                }
+            }
             if filter.matches(db, name)
                 && !eligibility::untracked(catalog, info)
                 && !catalog
@@ -2856,7 +2938,12 @@ fn plan_inner(
         {
             let mut scoped = job.clone();
             scoped["type"] = json!(4);
-            prepare(scoped, ts, &table)?
+            if let Some(old) = member.ignored_rename.as_ref().filter(|_| render_sql) {
+                let delivered = Table::absent_mode(&old.schema, &old.table, table.force_replicate);
+                prepare(scoped, ts, &delivered)?
+            } else {
+                prepare(scoped, ts, &table)?
+            }
         } else if ddl::relevant(job, &table) {
             prepare(job.clone(), ts, &table)?
         } else {
@@ -2909,6 +2996,78 @@ fn plan_inner(
         catalog.validate_routes(&changes)?;
     }
     Ok(changes)
+}
+
+/// FLASHBACK DATABASE restores rows in place on the downstream. Rebuild
+/// subscriptions for the physical tables, retaining views only as metadata.
+fn recover_schema(
+    catalog: &mut Catalog,
+    filter: &Filter,
+    job: &Value,
+    db: &str,
+    ts: u64,
+    changes: &mut Vec<Change>,
+) -> Result<()> {
+    let Some(infos) = job["binlog"]["MultipleTableInfos"].as_array() else {
+        // Classification by the parallel queues precedes the historical
+        // metadata read. The schema event itself still forms a barrier.
+        return Ok(());
+    };
+    let router = catalog.table_route.compile()?;
+    // The schema statement is executed once. Avoid copying the entire
+    // recovered database into every per-table checkpoint change.
+    let mut schema_job = job.clone();
+    schema_job["binlog"]["MultipleTableInfos"] = Value::Null;
+    if let Some(args) = schema_job["raw_args"].as_object_mut() {
+        if let Some(recover) = args.get_mut("recover_info").and_then(Value::as_object_mut) {
+            recover.remove("RecoverTableInfos");
+        }
+    }
+    let statement = crate::schema_ddl::prepare_routed(&schema_job, ts, &catalog.table_route)?;
+    let mut slots = std::collections::HashMap::new();
+    for member in &catalog.tables {
+        if member.schema["db_name"] == db {
+            if let Some(name) = member.schema["table_name"].as_str() {
+                slots.insert(name.to_owned(), (member.key, member.table()?.present()));
+            }
+        }
+    }
+    for info in infos {
+        let name = info["name"]["O"]
+            .as_str()
+            .context("missing recovered table name")?;
+        if !filter.matches(db, name) || !info["sequence"].is_null() {
+            continue;
+        }
+        if !info["view"].is_null() {
+            catalog
+                .views
+                .push(crate::view_ddl::baseline(db, info.clone())?);
+            continue;
+        }
+        let Some(mut table) = eligibility::baseline(info, db, name, catalog.force_replicate)?
+        else {
+            continue;
+        };
+        router.project_table(&mut table)?;
+        let key = match slots.get(name) {
+            Some(&(key, present)) => {
+                ensure!(!present, "recovered table already exists");
+                key
+            }
+            None => catalog.add(&Table::absent_mode(db, name, catalog.force_replicate))?,
+        };
+        slots.insert(name.to_owned(), (key, true));
+        let mut ddl = statement.clone();
+        ddl.table = table;
+        changes.push(Change {
+            key,
+            ddl,
+            execute: true,
+            remove: false,
+        });
+    }
+    catalog.validate_routes(changes)
 }
 
 fn infos(job: &Value) -> Vec<&Value> {

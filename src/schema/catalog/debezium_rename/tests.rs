@@ -49,7 +49,7 @@
             let filter = catalog.filter.compile().unwrap();
             let changes = plan_source(&mut catalog, &filter, job, 470232271403876354).unwrap();
             let changes = changes.iter().collect::<Vec<_>>();
-            let events = prepare(job, &changes, &catalog.table_route).unwrap();
+            let events = prepare(job, &changes, &[], &catalog.table_route).unwrap();
             let messages = case["messages"].as_array().unwrap();
             assert_eq!(events.len(), messages.len());
             let config = crate::debezium::Config {
@@ -110,7 +110,7 @@
             .iter()
             .filter(|change| change.ddl.table.id == selected_id)
             .collect::<Vec<_>>();
-        let events = prepare(job, &changes, &catalog.table_route).unwrap();
+        let events = prepare(job, &changes, &[], &catalog.table_route).unwrap();
         assert_eq!(events.len(), 2);
         assert_eq!(events[0].previous, ("catcycleprobe".into(), "a".into()));
         assert!(events[0].query.ends_with("TO `catcycleprobe_dst`.`tmp`;"));
@@ -141,7 +141,7 @@
             let filter = catalog.filter.compile().unwrap();
             let changes = plan_source(&mut catalog, &filter, job, 470232271403876354).unwrap();
             let changes = changes.iter().collect::<Vec<_>>();
-            let events = prepare(job, &changes, &catalog.table_route).unwrap();
+            let events = prepare(job, &changes, &[], &catalog.table_route).unwrap();
             let messages = case["messages"].as_array().unwrap();
             assert_eq!(events.len(), messages.len());
             for (event, expected) in events.iter().zip(messages) {

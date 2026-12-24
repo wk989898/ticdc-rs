@@ -338,7 +338,7 @@ impl Plan {
     pub fn tables(before: &[(&Table, &Table, bool)], kind: u64) -> Self {
         let mut ids = BTreeSet::new();
         let mut dropped = BTreeSet::new();
-        let mut trigger = matches!(kind, 1 | 2 | 3 | 4 | 14 | 21 | 24 | 26 | 47 | 60);
+        let mut trigger = matches!(kind, 1 | 2 | 3 | 4 | 14 | 21 | 24 | 26 | 47 | 60 | 63);
         for (old, new, removed) in before {
             let old: BTreeSet<_> = old.physical.iter().copied().collect();
             let new: BTreeSet<_> = if *removed {

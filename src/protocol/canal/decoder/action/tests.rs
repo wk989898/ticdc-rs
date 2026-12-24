@@ -1,6 +1,24 @@
     use super::*;
 
     #[test]
+    fn flashback_database_preserves_sql_and_uses_the_schema_creation_barrier() {
+        let mut tables = crate::open::decoder::Tables::default();
+        for sql in ["FLASHBACK DATABASE d", "flashback schema old_db to new_db;"] {
+            let (kind, query) = parse_query(sql).unwrap();
+            assert_eq!(kind, 63);
+            assert_eq!(query.trim_end_matches(';'), sql.trim_end_matches(';'));
+            let (blocked, previous) = tables.ddl("d", "", kind, &query).unwrap();
+            assert!(blocked.table_ids.is_empty());
+            assert_eq!(blocked.influence, crate::open::decoder::Influence::Normal);
+            assert!(previous.is_none());
+        }
+        assert_eq!(parse("FLASHBACK TABLE d.t TO old_t").unwrap(), 25);
+        assert!(parse("FLASHBACK DATABASE").is_err());
+        assert!(parse("FLASHBACK DATABASE d TO").is_err());
+        assert!(parse("FLASHBACK DATABASE d; DROP TABLE t").is_err());
+    }
+
+    #[test]
     fn native_ddl_classifier_preserves_all_actions_and_rejections() {
         let matrix: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../../tests/fixtures/canal-DDL-extended-native.json"

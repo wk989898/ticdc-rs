@@ -144,6 +144,7 @@ fn ddl_type(kind: u64) -> Option<(&'static str, bool)> {
         11 => "truncate table",
         14 | 47 => "rename table",
         25 => "recover table",
+        63 => "recover database",
         17 => "modify table comment",
         22 => "modify table charset and collate",
         21 => "create view",
@@ -177,7 +178,7 @@ fn ddl_type(kind: u64) -> Option<(&'static str, bool)> {
     };
     Some((
         name,
-        !matches!(kind, 1..=4 | 9..=11 | 21 | 24..=26 | 60 | 230 | 231),
+        !matches!(kind, 1..=4 | 9..=11 | 21 | 24..=26 | 60 | 63 | 230 | 231),
     ))
 }
 fn event_matches(events: &[String], event: &str, ddl: bool, alter: bool) -> bool {

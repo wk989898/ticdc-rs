@@ -105,6 +105,7 @@ async fn status_preserves_exact_members_and_aggregate_with_bounded_snapshot_quer
             schema,
             deferred_validation: false,
             filtered_data: false,
+            ignored_rename: None,
             parsed: Arc::default(),
         });
     }

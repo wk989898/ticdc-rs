@@ -389,7 +389,7 @@ pub(in crate::redo) async fn run(
                     after = rows.last().unwrap().key.clone();
                     for row in rows {
                         if let Some(job) = ddl::read_job(&row, &jobs)? {
-                            let job = names.job(job)?;
+                            let job = names.catalog_job(job, &pd, &filter).await?;
                             for change in catalog::plan_source(&mut catalog, &filter, &job, ts)? {
                                 if change.remove {
                                     catalog.tables.retain(|member| member.key != change.key);

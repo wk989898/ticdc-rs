@@ -108,7 +108,7 @@ fn source(db: &str, table: &str, ts: u64, cfg: &Config) -> Value {
 // Legacy snapshots route database DDL through a table's topic. The database
 // envelope itself must carry no table identity.
 pub(crate) fn ddl_table_name(name: &str, kind: u64) -> &str {
-    if matches!(kind, 1 | 2 | 26) {
+    if crate::schema_ddl::is_schema_kind(kind) {
         ""
     } else {
         name

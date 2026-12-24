@@ -508,6 +508,89 @@
             assert_eq!(serde_json::to_value(&catalog).unwrap(), original);
         }
     }
+    #[test]
+    fn recover_schema_reuses_absent_members_and_restores_only_selected_metadata() {
+        let (mut catalog, cycle_job) = cycle();
+        catalog.tables.clear();
+        let slot = catalog.add(&Table::absent("common_1", "b")).unwrap();
+        catalog.filter.rules = vec!["common_1.b".into(), "common_1.v1".into()];
+        let views: Vec<Value> =
+            serde_json::from_str(include_str!("../../../tests/fixtures/view-ddl-jobs.json"))
+                .unwrap();
+        let tables = infos(&cycle_job);
+        let job = json!({
+            "type":63, "schema_name":"common_1", "query":"FLASHBACK DATABASE common_1",
+            "binlog":{
+                "DBInfo":{"db_name":{"O":"common_1","L":"common_1"}},
+                "MultipleTableInfos":[tables[0],tables[1],views[0]["binlog"]["TableInfo"]]
+            }
+        });
+        let filter = catalog.filter.compile().unwrap();
+        let changes = plan(&mut catalog, &filter, &job, 100).unwrap();
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].key, slot);
+        assert!(changes[0].ddl.job["binlog"]["MultipleTableInfos"].is_null());
+        let mut after = catalog.after_changes(&changes).unwrap();
+        assert_eq!(after.tables.len(), 1);
+        assert_eq!(after.tables[0].table().unwrap().name, "b");
+        assert_eq!(after.views.len(), 1);
+        assert_eq!(
+            crate::view_ddl::name(&after.views[0]).unwrap(),
+            ("common_1", "v1")
+        );
+        assert!(plan(&mut after, &filter, &job, 101).is_err());
+    }
+
+    #[test]
+    fn view_rename_advances_source_names_and_respects_delivery_filter() {
+        let (mut catalog, _) = cycle();
+        catalog.tables.clear();
+        let views: Vec<Value> =
+            serde_json::from_str(include_str!("../../../tests/fixtures/view-ddl-jobs.json"))
+                .unwrap();
+        catalog.views.push(views[0].clone());
+        let mut info = views[0]["binlog"]["TableInfo"].clone();
+        info["name"] = json!({"O":"renamed","L":"renamed"});
+        let job = json!({"type":14,"schema_name":"common_1","table_id":info["id"],
+            "query":"RENAME TABLE common_1.v1 TO common_1.renamed",
+            "binlog":{"TableInfo":info}});
+        let filter = catalog.filter.compile().unwrap();
+        let mut next = catalog.clone();
+        assert!(plan(&mut next, &filter, &job, 100).unwrap().is_empty());
+        assert!(next.tables.is_empty());
+        assert_eq!(crate::view_ddl::name(&next.views[0]).unwrap().1, "renamed");
+        let engine = crate::event_filter::Engine::default();
+        let selected = debezium_rename::selected_views(&catalog, &job, &engine, None).unwrap();
+        let events = debezium_rename::prepare(&job, &[], &selected, &next.table_route).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(
+            events[0].query,
+            "RENAME TABLE `common_1`.`v1` TO `common_1`.`renamed`;"
+        );
+        assert_eq!(events[0].view.as_ref().unwrap(), &info);
+        let engine = crate::event_filter::Spec {
+            event_filters: vec![crate::event_filter::Rule {
+                matcher: vec!["common_1.v1".into()],
+                ignore_event: vec!["rename table".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+        .compile()
+        .unwrap();
+        let selected =
+            debezium_rename::selected_views(&catalog, &job, &engine, Some(&mut next)).unwrap();
+        assert!(selected.is_empty());
+        let saved: Catalog = serde_json::from_value(serde_json::to_value(next).unwrap()).unwrap();
+        assert_eq!(
+            debezium_rename::delivered_view_name(&saved.views[0])
+                .unwrap()
+                .1,
+            "v1"
+        );
+        assert_eq!(crate::view_ddl::name(&saved.views[0]).unwrap().1, "renamed");
+    }
+
     fn cycle() -> (Catalog, Value) {
         let fixture: Value =
             serde_json::from_str(include_str!("../../../tests/fixtures/catalog-rename-cycle.json"))
@@ -786,6 +869,12 @@
         let member = saved.tables.iter().find(|m| m.key == key).unwrap();
         let table = member.table().unwrap();
         assert_eq!(table.name, "b");
+        assert_eq!(member.ignored_rename.as_ref().unwrap().table, "a");
+        let mut at_drop = saved.clone();
+        let drop = json!({"type":2,"schema_name":"catcycleprobe"});
+        let changes = plan(&mut at_drop, &saved.filter.compile().unwrap(), &drop, 101).unwrap();
+        let delivered = changes.iter().find(|c| c.key == key).unwrap();
+        assert_eq!(delivered.ddl.table.target_name(), "a");
         assert!(
             member.deferred_validation
                 && member.filtered_data

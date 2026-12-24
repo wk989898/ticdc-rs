@@ -181,7 +181,7 @@ class Apply:
         if not query:
             return
         lead = re.sub(r"^\s*(?:/\*.*?\*/\s*)*", "", query, flags=re.DOTALL)
-        database = re.match(r"(CREATE|DROP|ALTER)\s+(?:DATABASE|SCHEMA)\b", lead, flags=re.I)
+        database = re.match(r"(CREATE|DROP|ALTER|FLASHBACK)\s+(?:DATABASE|SCHEMA)\b", lead, flags=re.I)
         with self.db.cursor() as cursor:
             if schema and not database:
                 cursor.execute(f"CREATE DATABASE IF NOT EXISTS {quoted(schema)}")

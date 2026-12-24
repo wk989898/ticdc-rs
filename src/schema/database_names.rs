@@ -70,6 +70,51 @@ impl Names {
         Ok(job)
     }
 
+    /// RecoverSchema may omit the table list entirely. Read the objects at
+    /// the Done commit, never from the current SQL schema or a later DDL.
+    /// Carry the result in the durable job so recovery needs no new snapshot.
+    pub(crate) async fn catalog_job(
+        &mut self,
+        job: Value,
+        pd: &Pd,
+        filter: &crate::filter::Filter,
+    ) -> Result<Value> {
+        let mut job = self.job(job)?;
+        if job["type"] == 63 {
+            let Some(db) = crate::catalog::object_job(filter, &job) else {
+                return Ok(job);
+            };
+            let id = job["binlog"]["DBInfo"]["id"]
+                .as_i64()
+                .context("missing recovered schema ID")?;
+            let ts = job["binlog"]["FinishedTS"]
+                .as_u64()
+                .context("missing recovery commit timestamp")?;
+            let objects = tokio::time::timeout(Duration::from_secs(30), async {
+                let mut snapshot = Snapshot::open(pd.clone(), ts).await?;
+                snapshot.hash(format!("DB:{id}").as_bytes()).await
+            })
+            .await
+            .context("recovered schema metadata read timed out")??;
+            let mut tables = Vec::new();
+            for (field, bytes) in objects {
+                if field.starts_with(b"Table") {
+                    let info: Value =
+                        serde_json::from_slice(&bytes).context("decode recovered object")?;
+                    let name = info["name"]["O"]
+                        .as_str()
+                        .context("missing recovered object name")?;
+                    if filter.matches(db, name) && info["sequence"].is_null() {
+                        tables.push(info);
+                    }
+                }
+            }
+            tables.sort_by_key(|table| table["id"].as_i64());
+            job["binlog"]["MultipleTableInfos"] = Value::Array(tables);
+        }
+        Ok(job)
+    }
+
     fn resolve(&mut self, job: &mut Value) -> Result<()> {
         let schema = crate::schema_ddl::is_schema(job);
         if schema && !job["binlog"]["DBInfo"].is_null() {

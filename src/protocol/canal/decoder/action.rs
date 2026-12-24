@@ -776,13 +776,19 @@ pub(crate) fn parse_query(query: &str) -> Result<(u64, String)> {
         cursor.end()?;
         25
     } else if cursor.take("FLASHBACK") {
-        cursor.expect("TABLE")?;
-        cursor.name()?;
+        let action = if cursor.take("DATABASE") || cursor.take("SCHEMA") {
+            cursor.ident()?;
+            63
+        } else {
+            cursor.expect("TABLE")?;
+            cursor.name()?;
+            25
+        };
         if cursor.take("TO") {
             cursor.ident()?;
         }
         cursor.end()?;
-        25
+        action
     } else if cursor.take("TRUNCATE") {
         cursor.take("TABLE");
         cursor.name()?;

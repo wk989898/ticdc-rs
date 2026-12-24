@@ -67,7 +67,7 @@ impl Kafka {
                 }
             }
         }
-        if current.is_none() && !matches!(kind, 1 | 2 | 26) {
+        if current.is_none() && !crate::schema_ddl::is_schema_kind(kind) {
             current = self.simple_state.lock().await.named(db, name);
         }
         if let Some((table, (db, name))) =

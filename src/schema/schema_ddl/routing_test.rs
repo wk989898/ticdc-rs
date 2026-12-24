@@ -1,6 +1,32 @@
     use super::*;
 
     #[test]
+    fn flashback_routes_both_database_names_without_mutating_the_source_job() {
+        let rules = crate::table_route::Spec::from_replica(&serde_json::json!({
+            "sink":{"dispatchers":[{"matcher":["*.*"],"target-schema":"{schema}_dst"}]}
+        }))
+        .unwrap();
+        let info = serde_json::json!({"OldSchemaName":{"O":"Old","L":"old"}});
+        for args in [
+            serde_json::json!([info]),
+            serde_json::json!({"recover_info":info}),
+        ] {
+            let job = serde_json::json!({
+                "type":63, "raw_args":args, "schema_name":"New",
+                "binlog":{"DBInfo":{"db_name":{"O":"New","L":"new"}}},
+                "query":"FLASHBACK DATABASE Old TO New",
+            });
+            let ddl = prepare_routed(&job, 100, &rules).unwrap();
+            assert_eq!(ddl.job, job);
+            assert_eq!(mq_query(&ddl), "FLASHBACK DATABASE `Old_dst` TO `New_dst`");
+            assert_eq!(
+                mq_query(&prepare(&job, 100).unwrap()),
+                "FLASHBACK DATABASE Old TO New"
+            );
+        }
+    }
+
+    #[test]
     fn mq_database_events_preserve_source_sql_and_routed_sql_uses_the_projection() {
         let rules = crate::table_route::Spec::from_replica(&serde_json::json!({"sink":{"dispatchers":[{"matcher":["*.*"],"target-schema":"{schema}_dst"}]}})).unwrap();
         for (kind, query) in [

@@ -454,7 +454,7 @@ async fn execute_ddl(
         Vec::new()
     };
     let tag = feed(id);
-    if matches!(kind, 1 | 2 | 26) {
+    if crate::schema_ddl::is_schema_kind(kind) {
         let db = table_name.get("db-name").text()?;
         if kind == 2 && ext.job.is_some() {
             // Rust archives reserve selected table names, not unrelated target
