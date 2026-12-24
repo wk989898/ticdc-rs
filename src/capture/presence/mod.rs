@@ -3,7 +3,8 @@
 use crate::etcdserverpb::{
     compare::TargetUnion, kv_client::KvClient, lease_client::LeaseClient, request_op::Request,
     Compare, DeleteRangeRequest, LeaseGrantRequest, LeaseKeepAliveRequest, LeaseKeepAliveResponse,
-    LeaseRevokeRequest, PutRequest, RangeRequest, RequestOp, ResponseHeader, TxnRequest,
+    LeaseRevokeRequest, PutRequest, RangeRequest, RangeResponse, RequestOp, ResponseHeader,
+    TxnRequest,
 };
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::json;
@@ -17,6 +18,7 @@ use tokio::{
     time::Instant,
 };
 use tokio_stream::wrappers::ReceiverStream;
+use tokio_util::task::AbortOnDropHandle;
 use tonic::transport::Channel;
 
 mod cohort;
@@ -577,18 +579,30 @@ impl Authority {
         )
         .into_bytes()
     }
+    // A large redo row can occupy the data workers for longer than one
+    // RPC. Poll the point read and its timer beside the lease transport,
+    // keeping the original deadline and cancelling it if the caller exits.
+    fn read_assignment(&self, key: Vec<u8>) -> Result<AbortOnDropHandle<Result<RangeResponse>>> {
+        let deadline = Instant::now() + RPC;
+        let mut client = self.client.clone();
+        let task = lease_io::handle()?.spawn(async move {
+            let request = RangeRequest {
+                key,
+                ..Default::default()
+            };
+            let response = tokio::time::timeout_at(deadline, client.range(request))
+                .await
+                .context("maintainer assignment read timed out")??;
+            Ok(response.into_inner())
+        });
+        Ok(AbortOnDropHandle::new(task))
+    }
     pub(crate) async fn assignment(&self, feed: &str) -> Result<Option<(Vec<u8>, u64)>> {
         let key = self.assignment_key(feed);
-        let response = tokio::time::timeout(
-            RPC,
-            self.client.clone().range(RangeRequest {
-                key: key.clone(),
-                ..Default::default()
-            }),
-        )
-        .await
-        .context("maintainer assignment read timed out")??
-        .into_inner();
+        let response = self
+            .read_assignment(key.clone())?
+            .await
+            .context("maintainer assignment read task failed")??;
         ensure!(
             cluster(response.header)? == self.etcd_cluster,
             "etcd cluster changed"

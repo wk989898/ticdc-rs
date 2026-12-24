@@ -81,6 +81,9 @@
             request: tonic::Request<RangeRequest>,
         ) -> std::result::Result<tonic::Response<RangeResponse>, tonic::Status> {
             let key = request.into_inner().key;
+            if self.mode == 15 {
+                return std::future::pending().await;
+            }
             let kvs = if key.ends_with(b"/capture/worker") {
                 vec![KeyValue {
                     key,
@@ -333,6 +336,40 @@
         invalid.store(true, Ordering::SeqCst);
         (coordinator, assignment, move || invalid.store(false, Ordering::SeqCst), fixture)
     }
+    #[tokio::test]
+    async fn assignment_point_read_progresses_while_the_data_worker_is_busy() {
+        // Match production by opening the channel on the lease runtime.
+        let fixture = lease_io::handle()
+            .unwrap()
+            .spawn(fixture(14))
+            .await
+            .unwrap();
+        let key = fixture.authority.assignment_key("feed");
+        let read = fixture.authority.read_assignment(key.clone()).unwrap();
+        let until = Instant::now() + RPC;
+        // Deliberately never yield this current-thread runtime to the RPC.
+        while !read.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(read.is_finished());
+        let response = read.await.unwrap().unwrap();
+        assert_eq!(response.kvs.len(), 1);
+        assert_eq!(response.kvs[0].key, key);
+        assert_eq!(response.kvs[0].mod_revision, 50);
+        assert_eq!(response.kvs[0].value, b"existing-work");
+    }
+
+    #[tokio::test]
+    async fn a_stalled_assignment_read_still_observes_the_rpc_deadline() {
+        let fixture = fixture(15).await;
+        let error = tokio::time::timeout(RPC * 2, fixture.authority.assignment("feed"))
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert!(error.is::<tokio::time::error::Elapsed>());
+        assert!(fixture.state.commits.lock().unwrap().is_empty());
+    }
+
     #[tokio::test]
     async fn coordinator_placement_snapshot_uses_one_fenced_read() {
         let mut fixture = fixture(4).await;
