@@ -871,7 +871,9 @@
         assert_eq!(table.name, "b");
         assert_eq!(member.ignored_rename.as_ref().unwrap().table, "a");
         let mut at_drop = saved.clone();
-        let drop = json!({"type":2,"schema_name":"catcycleprobe"});
+        let drop = json!({
+            "type":2, "schema_name":"catcycleprobe", "query":"DROP DATABASE catcycleprobe"
+        });
         let changes = plan(&mut at_drop, &saved.filter.compile().unwrap(), &drop, 101).unwrap();
         let delivered = changes.iter().find(|c| c.key == key).unwrap();
         assert_eq!(delivered.ddl.table.target_name(), "a");
