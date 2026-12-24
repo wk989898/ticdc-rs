@@ -314,8 +314,7 @@ def changefeed_listing_evidence(runner_log):
 
 
 def sql_execution_evidence(case, artifacts):
-    # These cases require each SQL statement to succeed. Inspect the SQL logs
-    # because the helper pipes mysql through tee.
+    # Check the retained SQL logs even when a stage's exit status is lost.
     if case not in {'move_table','consistent_replicate_ddl','consistent_replicate_nfs',
                     'complex_transaction','multi_changefeeds','changefeed_error',
                     'consistent_replicate_storage_file','consistent_replicate_storage_file_large_value',
@@ -333,7 +332,8 @@ def sql_execution_evidence(case, artifacts):
     for path in logs:
         with path.open(errors='replace') as lines:
             for number,line in enumerate(lines,1):
-                if re.search(r'^\[[^\]]+\]\s+ERROR\s+\d+\s+\(',line):
+                # mysql -vv can interleave its separator with stderr.
+                if re.search(r'^\[[^\]]+\]\s+(?:-+\s*)?ERROR\s+\d+\s+\(',line):
                     errors.append(dict(path=str(path),line=number,message=line[:1000].rstrip()))
     return dict(logs=[str(p) for p in logs],errors=errors,passed=bool(logs) and not errors)
 
@@ -804,6 +804,11 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
         receipt['ddl_wait']=ddl_wait_evidence(case,artifacts,out/'runner.log')
         receipt['generated_conflict']=generated_conflict_evidence(case,artifacts)
         receipt['syncpoint']=syncpoint_evidence(case,out/'runner.log')
+        if case == "kafka_messages":
+            # Both message limits exercise five downstream comparisons.
+            with (out / "runner.log").open(errors="replace") as logs:
+                receipt["kafka_message_comparisons"] = sum(
+                    line.strip() == "check diff successfully" for line in logs)
         memory_events=artifacts/'cgroup-memory.events'
         receipt['memory_events'] = dict((k,int(v)) for k,v in
             (line.split() for line in memory_events.read_text().splitlines())) if memory_events.exists() else None
@@ -824,6 +829,7 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
                                  set(receipt.get("debezium_cleanup", {})) == {"connect", "mysql"}
                                  and all(item["removed"] for item in receipt["debezium_cleanup"].values())))
                              and receipt["case_assertions_reported"]
+                             and (case != "kafka_messages" or receipt["kafka_message_comparisons"] == 10)
                              and not receipt["skip_messages"]
                              and (receipt['workload'] is None or receipt['workload']['passed'])
                              and (receipt['complex_workload'] is None or receipt['complex_workload']['passed'])

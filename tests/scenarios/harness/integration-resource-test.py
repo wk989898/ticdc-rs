@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -233,6 +234,27 @@ class ResourceArgumentsTest(unittest.TestCase):
 
 
 class PythonWorkloadTest(unittest.TestCase):
+    def test_mysql_failures_survive_the_logging_pipeline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'input.sql').write_text('USE missing_database;')
+            mysql = root / 'mysql'
+            mysql.write_text('#!/bin/bash\n[[ $* == *tidb_enable_clustered_index* ]] && exit 0\n'
+                             'echo "-------ERROR 1049 (42000) at line 1" >&2\nexit 1\n')
+            mysql.chmod(0o755)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", TEST_NAME="multi_tables_ddl", OUT_DIR=tmp)
+            with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
+                evidence = runpy.run_path(str(SCRIPTS / 'integration-test.py'))['sql_execution_evidence']
+            for i, (helper, sql) in enumerate([('run_sql_file', root / 'input.sql'),
+                                               ('run_sql', 'USE missing_database;')], 1):
+                tool = SCRIPTS.parent / 'tests/integration_tests/_utils' / helper
+                result = subprocess.run([tool, sql, 'localhost', '4000'], env=env)
+                self.assertEqual(result.returncode, 1)
+                report = evidence(env['TEST_NAME'], root)
+                self.assertFalse(report['passed'])
+                self.assertEqual(len(report['errors']), i)
+                self.assertIn('ERROR 1049', report['errors'][-1]['message'])
+
     def test_mixed_workload_inserts_new_keys_and_updates_existing_rows(self):
         root = SCRIPTS.parent / "tests/integration_tests/_utils/workloads"
         with patch.object(sys, 'path', [str(root), *sys.path]):

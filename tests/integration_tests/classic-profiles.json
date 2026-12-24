@@ -399,6 +399,7 @@
     "storage_split_span_schema",
     "table_route",
     "tiflash",
+    "update_changefeed_check_config",
     "vector",
     "wide_table"
   ]
