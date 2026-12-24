@@ -1,5 +1,5 @@
 //! Native logpuller lock fences and bounded, cancellable background cleanup.
-use super::{resolve_counted, Pd};
+use super::{resolve_region, Pd};
 use std::{
     collections::{BTreeMap, BTreeSet},
     ops::Bound::{Excluded, Included, Unbounded},
@@ -225,7 +225,7 @@ impl Background {
                     let(physical,logical)=pd.tso().await?;
                     let current=(physical as u64)<<18|logical as u64;
                     if let Some(cutoff)=target(resolved,current) {
-                        let counts=resolve_counted(pd,region,cutoff).await?;
+                        let counts=resolve_region(pd,region,cutoff,true).await?;
                         log::info!("background lock resolution completed region={region} request={request} cutoff={cutoff} scanned={} resolved={}",counts.scanned,counts.resolved);
                     }
                     Ok::<_,anyhow::Error>(())

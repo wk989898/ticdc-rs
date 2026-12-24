@@ -51,6 +51,33 @@
         }
     }
     #[test]
+    fn progress_repair_advances_past_a_truncated_shared_key() {
+        let wrapper = kv::LockInfo {
+            lock_type: 7,
+            shared_lock_infos: (0..PAGE)
+                .map(|i| kv::LockInfo {
+                    key: b"read".to_vec(),
+                    lock_type: 8,
+                    lock_version: i as u64 + 1,
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let page = flatten(vec![wrapper]).unwrap();
+        assert!(!page.iter().any(blocks_progress));
+        assert_eq!(progress_cursor(&page, b"z"), Some(b"read\0".to_vec()));
+        assert_eq!(progress_cursor(&page, b"read\0"), None);
+        assert_eq!(progress_cursor(&page[..PAGE - 1], b""), None);
+        for op in [0, 1, 2, 4, 5, 8] {
+            assert_eq!(
+                blocks_progress(&kv::LockInfo { lock_type: op, ..Default::default() }),
+                matches!(op, 0 | 1 | 4)
+            );
+        }
+    }
+
+    #[test]
     fn active_locks_expire_at_physical_time_and_shared_holders_keep_their_identity() {
         let start = (1000 << 18) | 123;
         assert!(!expired(start, 100, 1099 << 18));

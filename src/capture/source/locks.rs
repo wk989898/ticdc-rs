@@ -51,6 +51,23 @@ fn expired(start: u64, ttl: u64, now: u64) -> bool {
 fn pessimistic(lock: &kv::LockInfo) -> bool {
     matches!(lock.lock_type, 5 | 8)
 }
+
+/// A background resolved-ts repair needs only data locks. Shared readers
+/// and pure locks can remain live across many repair intervals.
+fn blocks_progress(lock: &kv::LockInfo) -> bool {
+    !matches!(lock.lock_type, 2 | 5 | 7 | 8)
+}
+
+fn progress_cursor(locks: &[kv::LockInfo], end: &[u8]) -> Option<Vec<u8>> {
+    if locks.len() < PAGE {
+        return None;
+    }
+    // The scan limit counts holders, not physical keys. A page can end
+    // inside a shared key. No further reader at that key blocks resolved-ts.
+    let mut next = locks.last()?.key.clone();
+    next.push(0);
+    (end.is_empty() || next.as_slice() < end).then_some(next)
+}
 fn flatten(locks: Vec<kv::LockInfo>) -> Result<Vec<kv::LockInfo>> {
     let mut result = vec![];
     for mut lock in locks {
@@ -407,7 +424,7 @@ impl Resolver {
             return Ok(false);
         }
     }
-    async fn scan(&mut self, region_id: u64, cutoff: u64) -> Result<Resolution> {
+    async fn scan(&mut self, region_id: u64, cutoff: u64, data_only: bool) -> Result<Resolution> {
         let mut next = None;
         let mut counts = Resolution::default();
         loop {
@@ -467,12 +484,24 @@ impl Resolver {
             self.cleaned.clear();
             let mut live = false;
             for lock in &locks {
+                if data_only && !blocks_progress(lock) {
+                    continue;
+                }
                 let resolve_started = std::time::Instant::now();
                 let pending = self.resolve(lock).await?;
                 crate::ticdc_metrics::pipeline::lock_resolve(!pending, resolve_started.elapsed());
                 counts.scanned += 1;
                 counts.resolved += u64::from(!pending);
                 live |= pending;
+            }
+            if data_only {
+                match progress_cursor(&locks, &end) {
+                    Some(cursor) => {
+                        next = Some(cursor);
+                        continue;
+                    }
+                    None => return Ok(counts),
+                }
             }
             if live || locks.len() < PAGE {
                 return Ok(counts);
@@ -491,6 +520,9 @@ pub(crate) async fn resolve(pd: Pd, region: u64, cutoff: u64) -> Result<()> {
     resolve_counted(pd, region, cutoff).await.map(|_| ())
 }
 async fn resolve_counted(pd: Pd, region: u64, cutoff: u64) -> Result<Resolution> {
+    resolve_region(pd, region, cutoff, false).await
+}
+async fn resolve_region(pd: Pd, region: u64, cutoff: u64, data_only: bool) -> Result<Resolution> {
     let result = tokio::time::timeout(
         Duration::from_secs(60),
         Resolver {
@@ -501,7 +533,7 @@ async fn resolve_counted(pd: Pd, region: u64, cutoff: u64) -> Result<Resolution>
             clock: None,
             routes: BTreeMap::new(),
         }
-        .scan(region, cutoff),
+        .scan(region, cutoff, data_only),
     )
     .await
     .context("TiKV lock resolution timed out")
