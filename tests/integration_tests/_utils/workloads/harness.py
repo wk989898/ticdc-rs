@@ -235,7 +235,7 @@ class Case:
 
     def open_replication(self, topic_prefix, mysql, *, timestamp=None, consumer_config="",
                          versioned=True, max_bytes=10485760, retry=False, feed_id=None, changefeed_config=None,
-                         consumer_use_sink_uri=False):
+                         consumer_use_sink_uri=False, target_ts=None):
         topic = f"{topic_prefix}-{uuid.uuid4().hex[:8]}"
         kafka = f"kafka://127.0.0.1:9092/{topic}?protocol=open-protocol&partition-num=4"
         if max_bytes is not None:
@@ -250,6 +250,8 @@ class Case:
             self.call("run_pulsar_cluster", self.work, "normal")
         start = [] if timestamp is None else [f"--start-ts={timestamp}"]
         command = ["cdc_cli_changefeed", "create", *start, f"--sink-uri={uri}"]
+        if target_ts is not None:
+            command.append(f"--target-ts={target_ts}")
         if changefeed_config is not None:
             command.append(f"--config={changefeed_config}")
         if feed_id is not None:
