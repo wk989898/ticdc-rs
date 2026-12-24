@@ -26,6 +26,51 @@ async fn inspecting_slow_event_configuration_preserves_counted_actions() {
 
 #[cfg(feature = "failpoints")]
 #[tokio::test]
+async fn stalled_failpoint_action_does_not_block_lease_renewal_or_listing() {
+    use std::time::Duration;
+
+    let name = format!("ticdc-rs/test/paused-stream-{}", uuid::Uuid::new_v4());
+    enable(&name, "pause").await.unwrap();
+    let mut first = std::pin::pin!(value(&name));
+    let mut stalled = std::pin::pin!(value(&name));
+    assert!(futures_util::poll!(&mut first).is_pending());
+    assert!(futures_util::poll!(&mut stalled).is_pending());
+
+    // Releasing the first call wakes the second. Leave that caller unpolled
+    // while the coordinator evaluates its own point and the API lists points.
+    disable(&name).await.unwrap();
+    assert_eq!(first.await, Some(Value::Null));
+    tokio::time::timeout(Duration::from_secs(1), async {
+        assert!(!active("ticdc-rs/coordinator/DropCaptureWriteLeaseResponse").await);
+        assert!(!list().await.iter().any(|point| point.name == name));
+    })
+    .await
+    .unwrap();
+    assert_eq!(stalled.await, None);
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
+async fn inactive_failpoint_lookups_cannot_park_a_stream() {
+    // A stream can be left unpolled while its sink waits for a write lease.
+    // An absent injection point must never enqueue the stream on a global
+    // async lock, including when it has used up Tokio's cooperative budget.
+    tokio::spawn(async {
+        for _ in 0..512 {
+            let lookup = active("ticdc-rs/test/absent-stream-action");
+            tokio::pin!(lookup);
+            assert_eq!(
+                futures_util::poll!(&mut lookup),
+                std::task::Poll::Ready(false)
+            );
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[cfg(feature = "failpoints")]
+#[tokio::test]
 async fn mysql_hang_is_cancellable_and_counted() {
     use super::super::mysql_delay_with;
     use std::time::Duration;

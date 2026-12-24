@@ -67,18 +67,22 @@ mod enabled {
     use serde_json::{json, Value};
     use std::{
         collections::BTreeMap,
-        sync::{Arc, OnceLock},
+        sync::{Arc, OnceLock, RwLock},
     };
     use tokio::sync::Mutex;
     use tokio_util::sync::CancellationToken;
 
-    static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
+    // A backpressured stream can stop polling a lookup while waiting for a
+    // write lease. A queued Tokio mutex waiter can then own the next permit,
+    // blocking the coordinator's lease lookup and the debug API. Only protect
+    // the synchronous map operations here. Async actions serialize per point.
+    static REGISTRY: OnceLock<RwLock<Registry>> = OnceLock::new();
 
     pub(crate) fn init() -> Result<()> {
         if cfg!(feature = "failpoints") && REGISTRY.get().is_none() {
             let environment = std::env::var("TICDC_RS_FAILPOINTS").unwrap_or_default();
             let registry = Registry::parse(&environment)?;
-            let _ = REGISTRY.set(Mutex::new(registry));
+            let _ = REGISTRY.set(RwLock::new(registry));
         }
         Ok(())
     }
@@ -97,7 +101,7 @@ mod enabled {
             return None;
         }
         let point = {
-            let registry = registry().lock().await;
+            let registry = registry().read().unwrap();
             // Also honor native fail::cfg and FailGuard registrations in tests.
             let Some(point) = registry.point(name) else {
                 return selected(name).map(decode);
@@ -107,20 +111,20 @@ mod enabled {
         point.eval(name).await
     }
 
-    fn registry() -> &'static Mutex<Registry> {
-        REGISTRY.get_or_init(|| Mutex::new(Registry::default()))
+    fn registry() -> &'static RwLock<Registry> {
+        REGISTRY.get_or_init(RwLock::default)
     }
 
     pub(crate) async fn enable(name: &str, expr: &str) -> Result<()> {
-        registry().lock().await.enable(name, expr)
+        registry().write().unwrap().enable(name, expr)
     }
 
     pub(crate) async fn disable(name: &str) -> Result<()> {
-        registry().lock().await.disable(name)
+        registry().write().unwrap().disable(name)
     }
 
     pub(crate) async fn list() -> Vec<Info> {
-        registry().lock().await.list()
+        registry().read().unwrap().list()
     }
 
     #[derive(serde::Serialize)]
