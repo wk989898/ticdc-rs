@@ -7,6 +7,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 from harness import Case
+from sql import connect, endpoint, rows
 
 
 CLOSE = "ticdc-rs/dispatcher/NotReadyToCloseDispatcher"
@@ -111,11 +112,22 @@ def run(case, mode):
     api = origin
     nodes = {item["address"]: item["id"] for item in get("captures")["items"]}
     for t in ids:
-        for _ in range(20):
-            if len(wait(f"t{t} scheduled", lambda: owners(t))) == 1:
+        for step in range(20):
+            before = len(wait(f"t{t} scheduled", lambda: owners(t)))
+            if before == 1:
                 break
             case.call("merge_table_with_retry", ids[t], feed, 3, mode)
-            time.sleep(1)
+            placement(t, lambda items: 0 < len(items) < before)
+            if sql:
+                # The tables API counts a preparing merge before it can accept
+                # writes. Prove delivery on the new layout before another merge
+                # or move. The later, deliberately blocked merge stays in flight.
+                marker = f"merged-{step}"
+                case.sql(f"UPDATE {case.name}.t{t} SET val = '{marker}' WHERE id = 2;")
+                with connect(*endpoint("DOWN")) as down:
+                    query = f"SELECT val FROM {case.name}.t{t} WHERE id = 2"
+                    wait(f"t{t} merged delivery", lambda: rows(down, query), lambda data: data == ((marker,),))
+                print(f"t{t} delivered {marker} before move (mode {mode})", flush=True)
         placement(t, lambda items: len(items) == 1)
         case.call("move_table_with_retry", origin, ids[t], feed, 10, mode)
         placement(t, lambda items: items == [nodes[origin]])
