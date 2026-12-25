@@ -398,6 +398,43 @@ class ResourceArgumentsTest(unittest.TestCase):
                     build(destination)
 
 
+class SyncpointReadinessTest(unittest.TestCase):
+    def setUp(self):
+        root = SCRIPTS.parent / 'tests/integration_tests'
+        with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
+            workload = runpy.run_path(str(root / 'in_flight_syncpoint_during_scheduling/run.py'))
+        self.wait = workload['wait_for_syncpoint']
+        self.case = workload['Case'].__new__(workload['Case'])
+        self.query = MagicMock()
+        self.enterContext(patch.dict(self.wait.__globals__, rows=self.query, connect=MagicMock()))
+        self.sleep = self.enterContext(patch.object(time, 'sleep'))
+
+    def test_waits_for_the_table_then_reads_the_exact_mapping_once_published(self):
+        self.query.side_effect = [(), ((1,),), (), ((1,),), (('456',),)]
+        self.assertEqual(self.wait(self.case, 'test', '123'), '456')
+        calls = self.query.call_args_list
+        self.assertIn('information_schema.tables', calls[0].args[1])
+        for query in (calls[2], calls[4]):
+            self.assertIn('WHERE changefeed=%s AND primary_ts=%s', query.args[1])
+            self.assertEqual(query.args[2], ('default/test', '123'))
+        self.assertEqual(self.sleep.call_count, 2)
+
+    def test_table_creation_and_mapping_share_one_retry_budget(self):
+        self.query.side_effect = [()] * 119 + [((1,),), ()]
+        with self.assertRaisesRegex(AssertionError, '120 attempts'):
+            self.wait(self.case, 'test', '123')
+        self.assertEqual(self.sleep.call_count, 119)
+
+    def test_rejects_invalid_timestamps_and_propagates_query_errors(self):
+        self.query.side_effect = [((1,),), (('0',),)]
+        with self.assertRaisesRegex(AssertionError, 'invalid secondary timestamp'):
+            self.wait(self.case, 'test', '123')
+        self.query.side_effect = [((1,),), RuntimeError('query failed')]
+        with self.assertRaisesRegex(RuntimeError, 'query failed'):
+            self.wait(self.case, 'test', '123')
+        self.sleep.assert_not_called()
+
+
 class TTLAttributesTest(unittest.TestCase):
     def setUp(self):
         root = SCRIPTS.parent / 'tests/integration_tests'

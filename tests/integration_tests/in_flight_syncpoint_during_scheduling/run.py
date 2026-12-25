@@ -8,6 +8,32 @@ from pathlib import Path
 import time
 
 from harness import Case
+from sql import connect, endpoint, rows
+
+
+def wait_for_syncpoint(case, changefeed_id, primary_ts):
+    # The failpoint can block the first syncpoint before its table exists.
+    # Check both creation and publication within the same retry budget.
+    with connect(*endpoint("DOWN")) as down:
+        secondary_ts = None
+
+        def published():
+            nonlocal secondary_ts
+            if not rows(down, "SELECT 1 FROM information_schema.tables "
+                              "WHERE table_schema='tidb_cdc' AND table_name='syncpoint_v1'"):
+                return False
+            mapping = rows(down, "SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 "
+                                 "WHERE changefeed=%s AND primary_ts=%s",
+                           (f"default/{changefeed_id}", primary_ts))
+            if not mapping:
+                return False
+            ((secondary_ts,),) = mapping
+            if not secondary_ts or not secondary_ts.isdecimal() or int(secondary_ts) == 0:
+                raise AssertionError(f"invalid secondary timestamp for syncpoint {primary_ts}")
+            return True
+
+        case.wait_for(120, published)
+        return secondary_ts
 
 
 def main():
@@ -279,49 +305,7 @@ def main():
                 "ticdc-rs/scheduler/StopBalanceScheduler=return(true)"
             )
             case.server("--logsuffix", "0-2", "--addr", "127.0.0.1:8300")
-            # Wait until the syncpoint is written downstream, then validate snapshot consistency by sync_diff.
-            case.wait_for(
-                120,
-                lambda: case.pipeline(
-                    [
-                        (
-                            (
-                                "mysql",
-                                f"-h{case.env['DOWN_TIDB_HOST']}",
-                                f"-P{case.env['DOWN_TIDB_PORT']}",
-                                "-uroot",
-                                "-N",
-                                "-s",
-                                "-e",
-                                f"SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 WHERE changefeed='default/{changefeed_id}' AND primary_ts='{syncpoint_ts}';",
-                            ),
-                            {},
-                        ),
-                        (("grep", "-E", "^[0-9]+"), {}),
-                    ],
-                    check=False,
-                )
-                == 0,
-            )
-            secondary_ts = case.pipeline(
-                [
-                    (
-                        (
-                            "mysql",
-                            f"-h{case.env['DOWN_TIDB_HOST']}",
-                            f"-P{case.env['DOWN_TIDB_PORT']}",
-                            "-uroot",
-                            "-N",
-                            "-s",
-                            "-e",
-                            f"SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 WHERE changefeed='default/{changefeed_id}' AND primary_ts='{syncpoint_ts}';",
-                        ),
-                        {},
-                    ),
-                    (("tail", "-n", "1"), {}),
-                ],
-                capture=True,
-            )
+            secondary_ts = wait_for_syncpoint(case, changefeed_id, syncpoint_ts)
             print(f"secondary_ts: {secondary_ts}", flush=True)
             deployConfig(syncpoint_ts, secondary_ts)
             case.compare("conf/diff_config.toml", "120")
