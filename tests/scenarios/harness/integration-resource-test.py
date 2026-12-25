@@ -9,9 +9,11 @@ import json
 import os
 from pathlib import Path
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from types import SimpleNamespace
 import unittest
@@ -324,6 +326,37 @@ class TTLAttributesTest(unittest.TestCase):
 
 
 class PythonWorkloadTest(unittest.TestCase):
+    def worker_case(self):
+        root = SCRIPTS.parent / 'tests/integration_tests/_utils/workloads'
+        with patch.object(sys, 'path', [str(root), *sys.path]):
+            from harness import Case
+        case = Case.__new__(Case)
+        case.workers = []
+        case.children = []
+        case.cleanup = lambda: None
+        return case
+
+    def test_cleanup_reports_failed_workers_without_masking_a_primary_failure(self):
+        case = self.worker_case()
+        case.background(sys.exit, 1).join()
+        with self.assertRaisesRegex(RuntimeError, 'fixture worker .* exited with 1'):
+            case.__exit__(None, None, None)
+        case.__exit__(ValueError, ValueError('primary'), None)
+
+    def test_continuous_workers_must_not_exit_even_with_zero_status(self):
+        for status in (0, 1):
+            with self.subTest(status=status):
+                case = self.worker_case()
+                with self.assertRaisesRegex(RuntimeError, f'exit.*exited early with status {status}'):
+                    case.run_workers_for(5, (time.sleep, 30), (sys.exit, status))
+                self.assertEqual([w.exitcode for w in case.workers], [-signal.SIGKILL, status])
+
+    def test_continuous_workers_are_reaped_at_the_deadline(self):
+        case = self.worker_case()
+        with contextlib.redirect_stdout(io.StringIO()):
+            case.run_workers_for(0.1, (time.sleep, 30), (time.sleep, 30))
+        self.assertEqual([w.exitcode for w in case.workers], [-signal.SIGKILL, -signal.SIGKILL])
+
     def test_resume_boundary_uses_the_gc_worker_not_a_changefeed_lease(self):
         root = SCRIPTS.parent / 'tests/integration_tests'
         with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
