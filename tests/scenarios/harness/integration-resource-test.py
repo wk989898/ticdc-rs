@@ -351,6 +351,18 @@ class PythonWorkloadTest(unittest.TestCase):
                     case.run_workers_for(5, (time.sleep, 30), (sys.exit, status))
                 self.assertEqual([w.exitcode for w in case.workers], [-signal.SIGKILL, status])
 
+    def test_early_kill_is_not_mistaken_for_scheduled_shutdown(self):
+        parent = os.getpid()
+
+        def stop_early():
+            if os.getpid() != parent:
+                os.kill(os.getpid(), signal.SIGKILL)
+
+        case = self.worker_case()
+        with self.assertRaisesRegex(RuntimeError, f'stop_early.*exited early with status {-signal.SIGKILL}'):
+            case.run_workers_for(5, (stop_early,), (time.sleep, 30))
+        self.assertEqual([w.exitcode for w in case.workers], [-signal.SIGKILL, -signal.SIGKILL])
+
     def test_continuous_workers_are_reaped_at_the_deadline(self):
         case = self.worker_case()
         with contextlib.redirect_stdout(io.StringIO()):

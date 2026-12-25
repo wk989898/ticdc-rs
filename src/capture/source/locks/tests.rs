@@ -71,7 +71,10 @@
         assert_eq!(progress_cursor(&page[..PAGE - 1], b""), None);
         for op in [0, 1, 2, 4, 5, 8] {
             assert_eq!(
-                blocks_progress(&kv::LockInfo { lock_type: op, ..Default::default() }),
+                blocks_progress(&kv::LockInfo {
+                    lock_type: op,
+                    ..Default::default()
+                }),
                 matches!(op, 0 | 1 | 4)
             );
         }
