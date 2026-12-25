@@ -17,7 +17,7 @@ Use Rust 2021, four-space indentation, `snake_case` for modules and functions, a
 
 ## Testing
 
-Put Rust unit tests alongside the code, typically in a module's `tests.rs`. Name tests for the behavior they verify. Shared fixtures live in `tests/fixtures/`.
+Put Rust unit tests at the end of the source file they exercise, usually in an inline `#[cfg(test)] mod tests { ... }`. Keep existing module names when scenarios select tests by their full path. Name tests for the behavior they verify. Shared fixtures live in `tests/fixtures/`.
 
 - `make test` runs the locked Cargo test suite. Use `make test TEST_ARGS=keyspace` to filter by test name.
 - `make verify-integration` validates test definitions. List focused scenarios with `python3 -B tests/scenarios/run.py --list`.

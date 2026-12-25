@@ -612,8 +612,6 @@ fn copy_stats(stats: &crate::sorter::Stats, value: &Value) {
         *stats.warning.lock().unwrap() = value["warning"].clone();
     }
 }
-#[cfg(test)]
-include!("maintainer/maintainer_inline_tests.rs");
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
@@ -1218,4 +1216,180 @@ pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: b
 }
 
 #[cfg(test)]
-include!("maintainer/maintainer_inline_tests_2.rs");
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_capture_catalog_sinks_require_real_maintainer_assignment() {
+        use crate::mq::Spec;
+        let kafka = Spec::Kafka(
+            crate::kafka::Spec::parse("kafka://127.0.0.1:9092/test?protocol=canal-json", vec![])
+                .unwrap(),
+        );
+        let pulsar =
+            Spec::Pulsar(crate::pulsar::Spec::parse("pulsar://localhost/events", vec![]).unwrap());
+        let storage =
+            Spec::Storage(crate::storage::Spec::parse("file:///tmp/ticdc-placement-test").unwrap());
+        let blackhole = Spec::Blackhole(crate::blackhole::Spec { blackhole: true });
+        for sink in [&kafka, &pulsar, &storage] {
+            assert!(needs_assigned_maintainer(false, Some(sink)));
+        }
+        assert!(!needs_assigned_maintainer(false, Some(&blackhole)));
+        assert!(!needs_assigned_maintainer(false, None));
+        assert!(needs_assigned_maintainer(true, None));
+    }
+
+    #[test]
+    fn replacement_reports_cannot_rewind_checkpoint_or_clear_a_retained_warning() {
+        let stats = crate::sorter::Stats::default();
+        stats.sink_checkpoint_ts.store(42, Ordering::Relaxed);
+        stats.retry.lock().unwrap().progress(42);
+        stats
+            .retry
+            .lock()
+            .unwrap()
+            .next(std::time::Instant::now(), 0.5);
+        *stats.warning.lock().unwrap() =
+            json!({"code":"CDC:ErrOwnerUnknown","message":"temporary failure"});
+        for checkpoint in [0, 41, 42] {
+            copy_stats(
+                &stats,
+                &json!({"sink_checkpoint_ts":checkpoint,"warning":null}),
+            );
+            assert_eq!(stats.sink_checkpoint_ts.load(Ordering::Relaxed), 42);
+            assert_eq!(
+                stats.warning.lock().unwrap()["message"],
+                "temporary failure"
+            );
+            assert!(stats.retry.lock().unwrap().retrying());
+        }
+        copy_stats(&stats, &json!({"sink_checkpoint_ts":43,"warning":null}));
+        assert_eq!(stats.sink_checkpoint_ts.load(Ordering::Relaxed), 43);
+        assert!(stats.warning.lock().unwrap().is_null());
+        assert!(!stats.retry.lock().unwrap().retrying());
+    }
+
+    #[test]
+    fn native_split_ddl_error_code_survives_context_and_remote_reporting() {
+        let error = anyhow::Error::new(crate::span_sink::NotSplittable("`db`.`table`".into()))
+            .context(crate::ddl::Fatal("catalog DDL at 42".into()))
+            .context("maintainer execution");
+        assert!(crate::retry::terminal(&error));
+        assert_eq!(
+            super::super::running_error_code(&error),
+            "CDC:ErrChangefeedUnretryable"
+        );
+        let remote = anyhow::Error::new(Failed {
+            code: super::super::running_error_code(&error).into(),
+            message: format!("{error:#}"),
+        })
+        .context("coordinator polling remote maintainer");
+        assert_eq!(
+            super::super::running_error_code(&remote),
+            "CDC:ErrChangefeedUnretryable"
+        );
+        assert!(format!("{remote:#}").contains("`db`.`table`"));
+        assert!(format!("{remote:#}").contains("[CDC:ErrTableAfterNotSplitable]"));
+        // Message text alone is not authority to assign a typed native error.
+        let ordinary = anyhow::anyhow!("[CDC:ErrTableAfterDDLNotSplitable]other error");
+        assert_eq!(
+            super::super::running_error_code(&ordinary),
+            "CDC:ErrRustWorkerFailed"
+        );
+        assert!(!crate::retry::terminal(&ordinary));
+    }
+
+    #[tokio::test]
+    async fn pause_retains_drain_intent_until_the_placement_fence_succeeds() {
+        let (mut manager, _) = super::super::tests::manager();
+        let (coordinator, assignment, recover_etcd, _fixture) =
+            crate::presence::test_coordinator_assignment().await;
+        manager.base.authority = Some(coordinator.clone());
+        let entry: Entry = serde_json::from_value(json!({
+        "id":"feed", "table":"test.t", "snapshot":false, "start_ts":10, "batch_size":8, "state":"normal"
+    }))
+    .unwrap();
+        let mut entry = entry;
+        entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
+            sink_uri: "blackhole://".into(),
+            downstream: None,
+            replica: crate::config_binding::replica_defaults(),
+            created_at: String::new(),
+            gid: crate::native_create::Gid::new(),
+            epoch: None,
+            creator_version: None,
+        });
+        manager.manifest.feeds.insert("feed".into(), entry.clone());
+        manager.placements.insert(
+            "feed".into(),
+            Placement {
+                work: Work {
+                    run: false,
+                    target: "capture".into(),
+                    address: String::new(),
+                    coordinator: coordinator.capture_id.clone(),
+                    coordinator_address: String::new(),
+                    coordinator_epoch: coordinator.coordinator_epoch,
+                    binding: manager.manifest.binding.clone(),
+                    controller: manager.manifest.controller_id.clone(),
+                    entry,
+                },
+                authority: assignment,
+                report: Arc::default(),
+                fence_acknowledged: false,
+            },
+        );
+        let (stop, mut stopping) = watch::channel(false);
+        let (stopping_seen, observed) = tokio::sync::oneshot::channel();
+        let (release, drain) = tokio::sync::oneshot::channel();
+        manager.workers.insert(
+            "feed".into(),
+            Running {
+                stop,
+                ready: watch::channel(true).1,
+                operation: None,
+                task: tokio::spawn(async move {
+                    crate::presence::fenced(&mut stopping).await;
+                    stopping_seen.send(()).unwrap();
+                    drain.await.unwrap();
+                    Ok(())
+                }),
+            },
+        );
+        let state = Arc::new(Mutex::new(manager));
+        let pause_request = tokio::spawn(pause(
+            State(state.clone()),
+            Path("feed".into()),
+            Query(ApiQuery::default()),
+        ));
+        observed.await.unwrap();
+        let read = tokio::time::timeout(
+            Duration::from_secs(1),
+            super::super::status(State(state.clone())),
+        )
+        .await
+        .expect("pause held the coordinator lock while the worker drained");
+        assert!(read.0["is_owner"].as_bool().unwrap());
+        assert!(!pause_request.is_finished());
+        release.send(()).unwrap();
+        assert!(pause_request.await.unwrap().is_err());
+        let mut manager = state.lock().await;
+        let saved: Manifest =
+            serde_json::from_slice(&fs::read(manager.directory.join("changefeeds.json")).unwrap())
+                .unwrap();
+        assert!(saved.feeds["feed"].draining);
+        assert_eq!(saved.feeds["feed"].state, "stopped");
+        manager.finish_drain("feed").await.unwrap();
+
+        assert!(manager.placements["feed"].authority.is_fenced());
+        recover_etcd();
+        let result = manager.start_lifecycle(state.clone(), "feed");
+        drop(manager);
+        super::super::lifecycle::wait(result).await.unwrap();
+        let manager = state.lock().await;
+        assert!(!manager.manifest.feeds["feed"].draining);
+        assert!(!manager.placements["feed"].authority.is_fenced());
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+}

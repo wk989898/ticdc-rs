@@ -166,7 +166,266 @@ pub(crate) fn set_level(value: &str) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dynamic_level_uses_native_zap_spellings_without_changing_cli_aliases() {
+        for (text, expected) in [
+            ("", LevelFilter::Info),
+            ("dEbUg", LevelFilter::Debug),
+            ("INFO", LevelFilter::Info),
+            ("Warn", LevelFilter::Warn),
+            ("error", LevelFilter::Error),
+            ("DPANIC", LevelFilter::Off),
+            ("panic", LevelFilter::Off),
+            ("fatal", LevelFilter::Off),
+        ] {
+            assert_eq!(api_level(text).unwrap(), expected);
+        }
+        for text in ["warning", "WARNING", "trace", "off", " debug "] {
+            assert!(api_level(text).is_err());
+        }
+        assert_eq!(level("warning").unwrap(), LevelFilter::Warn);
+    }
+
+    #[test]
+    fn debug_logging_keeps_application_diagnostics_and_transport_operational_records() {
+        let logger = Logger::open(None, LevelFilter::Debug).unwrap();
+        let enabled = |target, level| {
+            logger.enabled(&Metadata::builder().target(target).level(level).build())
+        };
+        for target in [
+            "h2::codec",
+            "hyper",
+            "hyper_util::client",
+            "tower::buffer",
+            "reqwest::connect",
+        ] {
+            assert!(!enabled(target, log::Level::Debug));
+            for level in [log::Level::Info, log::Level::Warn, log::Level::Error] {
+                assert!(enabled(target, level));
+            }
+        }
+        for target in [
+            "ticdc_rs::source",
+            "ticdc_rs::redo::capture",
+            "sqlx::query",
+            "h2_application",
+        ] {
+            assert!(enabled(target, log::Level::Debug));
+        }
+        assert!(!enabled("ticdc_rs::source", log::Level::Trace));
+    }
+
+    #[test]
+    fn quiet_sql_debug_keeps_application_logs_and_slow_queries() {
+        let mut logger = Logger::open(None, LevelFilter::Debug).unwrap();
+        logger.quiet_sql_debug = true;
+        let enabled = |target, level| {
+            logger.enabled(&Metadata::builder().target(target).level(level).build())
+        };
+        for target in ["sqlx::query", "sqlparser::parser", "sqlparser::dialect"] {
+            assert!(!enabled(target, log::Level::Debug));
+            assert!(enabled(target, log::Level::Warn));
+            assert!(enabled(target, log::Level::Error));
+        }
+        assert!(enabled("ticdc_rs::sql_transport", log::Level::Debug));
+        assert!(enabled("ticdc_rs::dispatcher", log::Level::Debug));
+    }
+
+    #[test]
+    fn file_logs_filter_append_and_keep_concurrent_records_intact() {
+        let dir = std::env::temp_dir().join(format!("ticdc-log-{}", uuid::Uuid::new_v4()));
+        let path = dir.join("nested/cdc.log");
+        let logger = Logger::open(Some(&path), LevelFilter::Warn).unwrap();
+        logger.log(
+            &Record::builder()
+                .level(log::Level::Info)
+                .args(format_args!("hidden"))
+                .build(),
+        );
+        std::thread::scope(|scope| {
+            for worker in 0..8 {
+                let logger = &logger;
+                scope.spawn(move || {
+                    for row in 0..20 {
+                        logger.log(
+                            &Record::builder()
+                                .level(log::Level::Warn)
+                                .args(format_args!("worker={worker} row={row}"))
+                                .build(),
+                        );
+                    }
+                });
+            }
+        });
+        logger.flush();
+        drop(logger);
+        let logger = Logger::open(Some(&path), LevelFilter::Error).unwrap();
+        logger.log(
+            &Record::builder()
+                .level(log::Level::Error)
+                .target("ticdc_rs::server")
+                .args(format_args!("reopened"))
+                .build(),
+        );
+        logger.flush();
+        let data = fs::read_to_string(&path).unwrap();
+        let lines = data.lines().collect::<Vec<_>>();
+        assert_eq!(lines.len(), 161);
+        assert!(!data.contains("hidden"));
+        for worker in 0..8 {
+            for row in 0..20 {
+                assert_eq!(
+                    lines
+                        .iter()
+                        .filter(|line| line.ends_with(&format!("worker={worker} row={row}")))
+                        .count(),
+                    1
+                );
+            }
+        }
+        let last = lines.last().unwrap();
+        let timestamp = last
+            .strip_suffix(" ERROR ticdc_rs::server: reopened")
+            .unwrap();
+        assert!(chrono::DateTime::parse_from_rfc3339(timestamp).is_ok());
+        assert!(Logger::open(Some(&dir), LevelFilter::Info).is_err());
+        drop(logger);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
 
 #[cfg(test)]
-mod large_budget_test;
+mod large_budget_test {
+    use super::*;
+    use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection};
+    use std::time::Duration;
+
+    fn exercise(case: &str, name: &str) {
+        if std::env::var("TICDC_SQL_LOG_BUDGET_CHILD").ok().as_deref() != Some(case) {
+            let dir = std::env::temp_dir().join(format!("sql-log-budget-{}", uuid::Uuid::new_v4()));
+            fs::create_dir(&dir).unwrap();
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    &format!("logging::large_budget_test::{name}"),
+                    "--nocapture",
+                    "--test-threads=1",
+                ])
+                .env("TICDC_SQL_LOG_BUDGET_CHILD", case)
+                .env("TICDC_SQL_LOG_BUDGET_FILE", dir.join("query.log"))
+                .output()
+                .unwrap();
+            print!("{}", String::from_utf8_lossy(&output.stdout));
+            assert!(
+                output.status.success(),
+                "SQL_LOG_CHILD {case}: {}\n{}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return;
+        }
+        let path = std::env::var("TICDC_SQL_LOG_BUDGET_FILE").unwrap();
+        init(Some(Path::new(&path)), LevelFilter::Debug).unwrap();
+        let slow = case == "slow";
+        let payload = if case == "utf8" {
+            "界🙂".repeat(100_000)
+        } else {
+            "a".repeat(256 << 10)
+        } + "SQL_LITERAL_END_MUST_NOT_BE_LOGGED";
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let query_bytes = runtime.block_on(async {
+            let options = SqliteConnectOptions::new()
+                .in_memory(true)
+                .log_statements(LevelFilter::Debug)
+                .log_slow_statements(
+                    LevelFilter::Warn,
+                    if slow {
+                        Duration::ZERO
+                    } else {
+                        Duration::from_secs(60)
+                    },
+                );
+            let mut down = sqlx::SqliteConnection::connect_with(&options)
+                .await
+                .unwrap();
+            let bytes;
+            if case == "utf8" {
+                let query = format!("SELECT '{payload}' AS value");
+                bytes = query.len();
+                let actual: String = sqlx::query_scalar(&query)
+                    .fetch_one(&mut down)
+                    .await
+                    .unwrap();
+                assert_eq!(actual, payload);
+            } else {
+                sqlx::query("CREATE TABLE items(id INTEGER PRIMARY KEY,v BLOB)")
+                    .execute(&mut down)
+                    .await
+                    .unwrap();
+                let query = format!(
+                    "INSERT INTO items (id,v) VALUES (1,{})",
+                    crate::codec::hex_literal(payload.as_bytes())
+                );
+                bytes = query.len();
+                sqlx::query(&query).execute(&mut down).await.unwrap();
+                let actual: Vec<u8> = sqlx::query_scalar("SELECT v FROM items WHERE id=1")
+                    .fetch_one(&mut down)
+                    .await
+                    .unwrap();
+                assert_eq!(actual, payload.as_bytes());
+            }
+            down.close().await.unwrap();
+            bytes
+        });
+        log::logger().flush();
+        let text = fs::read_to_string(&path).unwrap();
+        println!(
+            "SQL_LOG_BUDGET {}",
+            serde_json::json!({"case":case,"query_bytes":query_bytes,"log_bytes":text.len(),"payload_bytes":payload.len(),"driver_values_unchanged":true})
+        );
+        assert!(
+            text.len() <= 16 << 10,
+            "unbounded SQL log: {} bytes",
+            text.len()
+        );
+        assert!(!text.contains("SQL_LITERAL_END_MUST_NOT_BE_LOGGED"));
+        assert!(text.contains(&format!("statement_bytes={query_bytes}")));
+        assert!(text.contains("statement_truncated=true"));
+        assert!(text.contains("rows_affected=") && text.contains("elapsed_secs="));
+        assert!(text.contains(if slow {
+            " WARN sqlx::query:"
+        } else {
+            " DEBUG sqlx::query:"
+        }));
+        if slow {
+            assert!(text.contains("slow_threshold=0ns"));
+        }
+    }
+    #[test]
+    fn normal_sql_logs_bound_literal_previews_without_changing_driver_values() {
+        exercise(
+            "normal",
+            "normal_sql_logs_bound_literal_previews_without_changing_driver_values",
+        );
+    }
+    #[test]
+    fn slow_sql_logs_keep_latency_diagnostics_without_copying_full_literals() {
+        exercise(
+            "slow",
+            "slow_sql_logs_keep_latency_diagnostics_without_copying_full_literals",
+        );
+    }
+    #[test]
+    fn multibyte_sql_summaries_are_bounded_on_character_boundaries() {
+        exercise(
+            "utf8",
+            "multibyte_sql_summaries_are_bounded_on_character_boundaries",
+        );
+    }
+}

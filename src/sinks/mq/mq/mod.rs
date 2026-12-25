@@ -1,9 +1,6 @@
 //! Shared external delivery entry point. The untagged Kafka representation keeps
 //! existing durable sink bindings byte-for-byte compatible.
 pub(crate) mod checkpoint;
-#[cfg(test)]
-#[path = "routing_tests.rs"]
-pub(crate) mod routing_tests;
 use crate::{
     codec::Table,
     sink_plugin::{self, Binding, Connect, Ddl, EventSink, Extension},
@@ -339,10 +336,6 @@ impl Sink {
     }
 }
 
-#[cfg(test)]
-#[path = "sink_binding_test.rs"]
-mod binding_test;
-
 fn binding_spec(spec: &Spec) -> Cow<'_, Spec> {
     if let Spec::Pulsar(pulsar) = spec {
         if let Cow::Owned(binding) = pulsar.without_inline_auth() {
@@ -463,4 +456,762 @@ pub async fn replace_binding(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod routing_tests {
+    //! Expectations are captured from routing.NewRouter and the actual Go encoders.
+    use crate::codec::Table;
+    use serde_json::{json, Value};
+
+    pub(crate) const TS: u64 = 470232271403876354;
+    pub(crate) fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/mq-target-route-native.json"
+        ))
+        .unwrap()
+    }
+    pub(crate) fn table(fixture: &Value) -> Table {
+        let mut table = Table::from_value(&fixture["table_info"], "SourceDB", "items").unwrap();
+        crate::table_route::Spec::from_replica(&replica(fixture))
+            .unwrap()
+            .compile()
+            .unwrap()
+            .project_table(&mut table)
+            .unwrap();
+        table
+    }
+    pub(crate) fn replica(fixture: &Value) -> Value {
+        json!({"case_sensitive":true,"sink":{"dispatchers":fixture["rules"]}})
+    }
+    pub(crate) fn values(kind: &str) -> (Option<Vec<Value>>, Option<Vec<Value>>) {
+        let after = (kind != "DELETE").then(|| vec![json!(1), json!(20), json!(200)]);
+        let before = (kind != "INSERT").then(|| vec![json!(1), json!(10), json!(100)]);
+        (after, before)
+    }
+
+    #[test]
+    fn native_mq_target_names_match_go_without_changing_source_topics_or_physical_identity() {
+        let fixture = fixture();
+        let table = table(&fixture);
+        assert_eq!(
+            (&table.db, &table.name),
+            (&"SourceDB".into(), &"items".into())
+        );
+        assert_eq!(table.id, 42);
+        assert_eq!(table.physical, [42]);
+        assert_eq!(table.target_db(), fixture["target_schema"]);
+        assert_eq!(table.target_name(), fixture["target_table"]);
+        let source = table.source_table().unwrap();
+        assert_eq!(source.id, table.id);
+        assert_eq!(source.prefix, table.prefix);
+        assert_eq!(crate::simple::version(&table).unwrap(), 470232271400000001);
+        let spec = crate::mq_route::Spec::from_replica(&replica(&fixture))
+            .unwrap()
+            .unwrap();
+        for pulsar in [false, true] {
+            let router = spec.compile(pulsar).unwrap();
+            assert_eq!(
+                router.topic(&table.db, &table.name, "fallback").unwrap(),
+                fixture["topic"]
+            );
+            // Routing projections must never change Source-based partition hashes.
+            for kind in ["INSERT", "UPDATE", "DELETE"] {
+                let (after, before) = values(kind);
+                let row = after.as_ref().or(before.as_ref()).unwrap();
+                assert_eq!(
+                    router.partition(&table, row, TS).unwrap(),
+                    router.partition(&source, row, TS).unwrap()
+                );
+            }
+            for case in fixture["ddls"].as_array().unwrap() {
+                let old = (case["kind"] == "rename").then_some(("SourceDB", "previous"));
+                let name = if case["kind"] == "drop-database" {
+                    ""
+                } else {
+                    "items"
+                };
+                assert_eq!(
+                    router
+                        .ddl_event_topic("SourceDB", name, old, "fallback")
+                        .unwrap(),
+                    case["topic"]
+                );
+            }
+        }
+        let canal = crate::canal::Config {
+            enable_tidb_extension: true,
+            ..Default::default()
+        };
+        let dbz = crate::debezium::Config {
+            extension: true,
+            cluster_id: "cluster.alpha".into(),
+            ..Default::default()
+        };
+        let mut checked = 0;
+        for case in fixture["cases"].as_array().unwrap() {
+            let kind = case["kind"].as_str().unwrap();
+            let (after, before) = values(kind);
+            let actual = match case["protocol"].as_str().unwrap() {
+                "canal-json" => {
+                    let msg = crate::canal::row(
+                        &table,
+                        TS,
+                        after.as_deref(),
+                        before.as_deref(),
+                        &canal,
+                        1_000_000,
+                    )
+                    .unwrap();
+                    let mut value: Value = serde_json::from_slice(&msg.value).unwrap();
+                    value["ts"] = json!(0);
+                    value
+                }
+                "open-protocol" => {
+                    let frame = crate::open::Frame::row(
+                        &table,
+                        TS,
+                        None,
+                        after.as_deref(),
+                        before.as_deref(),
+                        None,
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        serde_json::from_slice::<Value>(&frame.key).unwrap(),
+                        case["expected_key"]
+                    );
+                    serde_json::from_slice(&frame.value).unwrap()
+                }
+                "simple-json" => {
+                    let build = case["expected"]["buildTs"].as_i64().unwrap();
+                    let msg = crate::simple::row_values(
+                        &table,
+                        42,
+                        TS,
+                        after.as_deref(),
+                        before.as_deref(),
+                        None,
+                        &Default::default(),
+                        1_000_000,
+                        None,
+                        build,
+                    )
+                    .unwrap();
+                    serde_json::from_slice(&msg.value).unwrap()
+                }
+                "debezium" => {
+                    let msg = crate::debezium::row_values(
+                        &table,
+                        TS,
+                        after.as_deref(),
+                        before.as_deref(),
+                        &dbz,
+                        None,
+                        0,
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        serde_json::from_slice::<Value>(&msg.key).unwrap(),
+                        case["expected_key"]
+                    );
+                    serde_json::from_slice(&msg.value).unwrap()
+                }
+                _ => continue, // Binary codecs and CSV are checked inside their modules.
+            };
+            assert_eq!(actual, case["expected"], "{} {kind}", case["protocol"]);
+            checked += 1;
+        }
+        assert_eq!(checked, 12);
+    }
+
+    // Go AST restore changes spacing, whereas the routing layer preserves source
+    // literals and comments. Compare SQL tokens, keeping every other field exact.
+    fn sql_tokens(query: &str) -> String {
+        use sqlparser::{
+            dialect::MySqlDialect,
+            tokenizer::{Token, Tokenizer},
+        };
+        let tokens = Tokenizer::new(&MySqlDialect {}, query)
+            .tokenize()
+            .unwrap()
+            .into_iter()
+            .filter(|t| !matches!(t, Token::Whitespace(_) | Token::SemiColon))
+            .collect::<Vec<_>>();
+        format!("{tokens:?}")
+    }
+    fn sql_fields(mut value: Value) -> Value {
+        match &mut value {
+            Value::Object(object) => {
+                for (key, field) in object {
+                    if matches!(key.as_str(), "sql" | "q" | "ddl") && field.is_string() {
+                        *field = json!(sql_tokens(field.as_str().unwrap()));
+                    } else {
+                        *field = sql_fields(field.take());
+                    }
+                }
+            }
+            Value::Array(array) => {
+                for field in array {
+                    *field = sql_fields(field.take());
+                }
+            }
+            _ => {}
+        }
+        value
+    }
+    #[test]
+    fn native_mq_routed_ddl_headers_queries_and_bootstrap_match_go() {
+        let fixture = fixture();
+        let table = table(&fixture);
+        let canal = crate::canal::Config {
+            enable_tidb_extension: true,
+            ..Default::default()
+        };
+        let dbz = crate::debezium::Config {
+            extension: true,
+            cluster_id: "cluster.alpha".into(),
+            ..Default::default()
+        };
+        let router = crate::table_route::Spec::from_replica(&replica(&fixture))
+            .unwrap()
+            .compile()
+            .unwrap();
+        let mut checked = 0;
+        for case in fixture["ddls"].as_array().unwrap() {
+            let kind = case["ddl_type"].as_u64().unwrap();
+            let query = router
+                .rewrite_ddl(case["original_query"].as_str().unwrap(), "SourceDB", kind)
+                .unwrap();
+            assert_eq!(
+                sql_tokens(&query),
+                sql_tokens(case["query"].as_str().unwrap())
+            );
+            let db = case["target_schema"].as_str().unwrap();
+            let name = case["target_table"].as_str().unwrap();
+            let source: (String, String) = (
+                "SourceDB".into(),
+                if kind == 2 { "".into() } else { "items".into() },
+            );
+            let explicit = (db.to_owned(), name.to_owned());
+            assert_eq!(
+                super::ddl_target((&source.0, &source.1), &[&table], Some(&explicit)),
+                (db, name)
+            );
+            let actual = match case["protocol"].as_str().unwrap() {
+                "canal-json" => {
+                    let msg =
+                        crate::canal::ddl(db, name, TS, kind, &query, &canal, 1_000_000).unwrap();
+                    let mut v: Value = serde_json::from_slice(&msg.value).unwrap();
+                    v["ts"] = json!(0);
+                    v
+                }
+                "open-protocol" => {
+                    let frame = crate::open::Frame::ddl(db, name, TS, kind, &query).unwrap();
+                    assert_eq!(
+                        serde_json::from_slice::<Value>(&frame.key).unwrap(),
+                        case["expected_key"]
+                    );
+                    serde_json::from_slice(&frame.value).unwrap()
+                }
+                "simple-json" => {
+                    let build = case["expected"]["buildTs"].as_i64().unwrap();
+                    let msg = if case["kind"] == "bootstrap" {
+                        crate::simple::bootstrap(&table, &Default::default(), 1_000_000, build)
+                            .unwrap()
+                    } else {
+                        crate::simple::ddl(
+                            kind,
+                            &query,
+                            TS,
+                            (kind != 2).then_some(&table),
+                            None,
+                            &Default::default(),
+                            1_000_000,
+                            build,
+                        )
+                        .unwrap()
+                    };
+                    serde_json::from_slice(&msg.value).unwrap()
+                }
+                "debezium" => {
+                    let previous = (kind == 14).then_some(("SourceDB_dst", "previous_mirror"));
+                    let msg = crate::debezium::ddl(
+                        db,
+                        name,
+                        TS,
+                        kind,
+                        &query,
+                        (kind != 2).then_some(&fixture["table_info"]),
+                        previous,
+                        &dbz,
+                        0,
+                    )
+                    .unwrap()
+                    .unwrap();
+                    assert_eq!(
+                        serde_json::from_slice::<Value>(&msg.key).unwrap(),
+                        case["expected_key"]
+                    );
+                    serde_json::from_slice(&msg.value).unwrap()
+                }
+                _ => continue,
+            };
+            assert_eq!(
+                sql_fields(actual),
+                sql_fields(case["expected"].clone()),
+                "{} {}",
+                case["protocol"],
+                case["kind"]
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 13);
+        for invalid in [
+            "ALTER TABLE SourceDB.items COMMENT = nonliteral",
+            "ALTER TABLE SourceDB.items COMMENT = 'ok', ADD COLUMN",
+        ] {
+            assert!(
+                router.rewrite_ddl(invalid, "SourceDB", 17).is_err(),
+                "{invalid}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod binding_test {
+    use super::*;
+    use std::collections::BTreeMap;
+    use std::sync::{LazyLock, Mutex};
+    use tokio::sync::Barrier;
+
+    static MISSING: LazyLock<Mutex<BTreeMap<String, Arc<Barrier>>>> = LazyLock::new(Mutex::default);
+
+    pub(super) async fn after_missing(feed: &str) {
+        let barrier = MISSING.lock().unwrap().get(feed).cloned();
+        if let Some(barrier) = barrier {
+            barrier.wait().await;
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable real DML_PREP_TEST_TARGET"]
+    async fn concurrent_cold_sink_bindings_converge_without_accepting_different_configs(
+    ) -> Result<()> {
+        use sqlx::Connection;
+        let target = std::env::var("DML_PREP_TEST_TARGET")?;
+        let mut observer = crate::sql_sink::connect(&target).await?;
+        crate::worker::metadata(&mut observer).await?;
+        let token = uuid::Uuid::new_v4().simple().to_string();
+        let mq = Spec::Blackhole(crate::blackhole::Spec { blackhole: true });
+        let mut cases = Vec::new();
+        for (label, legacy) in [
+            ("same-sql", false),
+            ("same-mq", false),
+            ("conflict", false),
+            ("legacy-sql", true),
+        ] {
+            let feed = format!("binding-{token}-{label}");
+            if legacy {
+                sqlx::query(
+                    "INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,100,'{}')",
+                )
+                .bind(&feed)
+                .execute(&mut observer)
+                .await?;
+            }
+            let expected = (0..8)
+                .map(|n| {
+                    if label == "same-mq" || label == "conflict" && n % 2 == 0 {
+                        Some(mq.clone())
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>();
+            assert!(MISSING
+                .lock()
+                .unwrap()
+                .insert(feed.clone(), Arc::new(Barrier::new(8)))
+                .is_none());
+            let mut tasks = tokio::task::JoinSet::new();
+            for (index, spec) in expected.iter().cloned().enumerate() {
+                let target = target.clone();
+                let feed = feed.clone();
+                tasks.spawn(async move {
+                    let mut down = crate::sql_sink::connect(&target).await?;
+                    let result = bind(&mut down, &feed, spec.as_ref()).await;
+                    down.close().await?;
+                    Ok::<_, anyhow::Error>((index, result.map_err(|e| format!("{e:#}"))))
+                });
+            }
+            let mut results = Vec::new();
+            while let Some(result) = tasks.join_next().await {
+                results.push(result??);
+            }
+            MISSING.lock().unwrap().remove(&feed);
+            let stored: String =
+                sqlx::query_scalar("SELECT config_json FROM tidb_cdc.sink_bindings WHERE feed=?")
+                    .bind(&feed)
+                    .fetch_one(&mut observer)
+                    .await?;
+            let winner: Value = serde_json::from_str(&stored)?;
+            let mut successes = 0;
+            for (index, result) in &results {
+                let matches = serde_json::to_value(&expected[*index])? == winner;
+                ensure!(
+                    result.is_ok() == matches,
+                    "{label}: durable identity match={matches}, result={result:?}"
+                );
+                if matches {
+                    successes += 1;
+                } else {
+                    ensure!(
+                        result
+                            .as_ref()
+                            .unwrap_err()
+                            .contains("sink configuration differs"),
+                        "conflicting binding lost semantic error"
+                    );
+                }
+            }
+            ensure!(
+                successes == if label == "conflict" { 4 } else { 8 },
+                "wrong binding winner count"
+            );
+            let other = if winner.is_null() { Some(&mq) } else { None };
+            ensure!(
+                bind(&mut observer, &feed, other).await.is_err(),
+                "changed durable identity admitted"
+            );
+            let unchanged: String =
+                sqlx::query_scalar("SELECT config_json FROM tidb_cdc.sink_bindings WHERE feed=?")
+                    .bind(&feed)
+                    .fetch_one(&mut observer)
+                    .await?;
+            ensure!(unchanged == stored, "conflict changed durable binding");
+            cases.push(serde_json::json!({"case":label,"attempts":8,"successes":successes,"binding_unchanged_after_conflict":true}));
+        }
+        let feed = format!("binding-{token}-legacy-reject");
+        sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,100,'{}')")
+            .bind(&feed)
+            .execute(&mut observer)
+            .await?;
+        let error = bind(&mut observer, &feed, Some(&mq)).await.unwrap_err();
+        ensure!(
+            error
+                .to_string()
+                .contains("existing SQL feed cannot switch to MQ"),
+            "legacy restriction changed"
+        );
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tidb_cdc.sink_bindings WHERE feed=?")
+                .bind(&feed)
+                .fetch_one(&mut observer)
+                .await?;
+        ensure!(count == 0, "rejected legacy switch persisted a binding");
+        let malformed = format!("binding-{token}-malformed");
+        sqlx::query("INSERT INTO tidb_cdc.sink_bindings VALUES(?,'invalid-json')")
+            .bind(&malformed)
+            .execute(&mut observer)
+            .await?;
+        ensure!(
+            bind(&mut observer, &malformed, None).await.is_err(),
+            "malformed identity admitted"
+        );
+        let saved: String =
+            sqlx::query_scalar("SELECT config_json FROM tidb_cdc.sink_bindings WHERE feed=?")
+                .bind(&malformed)
+                .fetch_one(&mut observer)
+                .await?;
+        ensure!(saved == "invalid-json", "malformed identity overwritten");
+        observer.close().await?;
+        println!(
+            "SINK_BINDING_CONCURRENCY {}",
+            serde_json::json!({"completed":true,"cases":cases,
+        "actual_bind_entry":true,"synchronized_after_absence_read":true,
+        "different_configs_rejected":true,"legacy_sql_to_mq_rejected":true,"malformed_identity_rejected":true})
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn native_case_selection_update_preserves_only_inactive_dispatcher_flags() {
+        for uri in [
+            "kafka://localhost/events?protocol=open-protocol",
+            "kafka://localhost/events?protocol=canal-json&enable-tidb-extension=true",
+            "pulsar://localhost/events?protocol=canal-json&enable-tidb-extension=true",
+        ] {
+            for sensitive in [false, true] {
+                let prepared = |case, across| {
+                    json!({"sink_uri":uri,"replica_config":{
+                    "case_sensitive":case,"scheduler":{"enable_table_across_nodes":across}}})
+                };
+                let before =
+                    crate::replica_validation::prepare(&prepared(sensitive, false), |_| async {
+                        Ok(())
+                    })
+                    .await
+                    .unwrap();
+                let after =
+                    crate::replica_validation::prepare(&prepared(!sensitive, true), |_| async {
+                        Ok(())
+                    })
+                    .await
+                    .unwrap();
+                let previous = Spec::native(uri, &before.replica).unwrap();
+                let mut changed = Spec::native(uri, &after.replica).unwrap();
+                assert_ne!(previous, changed);
+                changed.preserve_inactive_router_case(&previous);
+                assert_eq!(changed, previous);
+                assert_eq!(
+                    topic_group::shared_topic_format(&changed).unwrap(),
+                    topic_group::shared_topic_format(&previous).unwrap()
+                );
+                assert_eq!(after.replica["case_sensitive"], !sensitive);
+                assert_eq!(
+                    after.replica["scheduler"]["enable_table_across_nodes"],
+                    true
+                );
+                assert_ne!(
+                    crate::native_create::filter(&before.replica).unwrap(),
+                    crate::native_create::filter(&after.replica).unwrap()
+                );
+                let reopened: Spec =
+                    serde_json::from_value(serde_json::to_value(&changed).unwrap()).unwrap();
+                assert_eq!(reopened, previous);
+
+                let mut active_replica = after.replica.clone();
+                active_replica["sink"]["dispatchers"] = json!([{
+                    "matcher":["Mixed.*"],"topic":"alternate","partition":"ts"}]);
+                let mut active = Spec::native(uri, &active_replica).unwrap();
+                let expected = active.clone();
+                active.preserve_inactive_router_case(&previous);
+                assert_eq!(active, expected);
+                assert_ne!(active, previous);
+                assert!(topic_group::shared_topic_format(&active).unwrap().is_none());
+
+                let mut reverse = previous.clone();
+                reverse.preserve_inactive_router_case(&active);
+                assert_eq!(reverse, previous);
+                let mut different = changed.clone();
+                match &mut different {
+                    Spec::Kafka(spec) => spec.topic = "other".into(),
+                    Spec::Pulsar(spec) => spec.topic = "other".into(),
+                    _ => unreachable!(),
+                }
+                different.preserve_inactive_router_case(&previous);
+                assert_ne!(different, previous);
+            }
+        }
+    }
+
+    #[test]
+    fn native_pulsar_binding_omits_inline_credentials() -> Result<()> {
+        let uri = "pulsar://localhost/events?protocol=canal-json&enable-tidb-extension=true";
+        let plain = Spec::native(uri, &serde_json::json!({}))?;
+        let configured = Spec::native(
+            uri,
+            &serde_json::json!({"sink":{"pulsar_config":{
+                "authentication-token":"fixture-token", "send-timeout":7, "compression-type":"lz4"
+            }}}),
+        )?;
+        assert!(serde_json::to_string(&configured)?.contains("fixture-token"));
+        // Preserve the exact pre-runtime-options binding. Both default and customized
+        // transports use this logical identity; credentials and timers belong to the feed config.
+        let legacy = r#"{"broker":"pulsar://localhost:6650","topic":"persistent://public/default/events","partitions":null,"auto_create":true,"max_message_bytes":5242880,"delivery_timeout_ms":10000,"canal":{"enable_tidb_extension":true,"only_output_updated_columns":false,"content_compatible":false},"routes":[],"token_env":null,"native_router":{"case_sensitive":false,"rules":[]}}"#;
+        assert_eq!(serde_json::to_string(&binding_spec(&plain))?, legacy);
+        assert_eq!(serde_json::to_string(&binding_spec(&configured))?, legacy);
+        assert_eq!(
+            topic_group::shared_topic_format(&configured)?,
+            topic_group::shared_topic_format(&plain)?,
+        );
+        Ok(())
+    }
+    #[test]
+    fn native_kafka_protocol_precedence_matches_validated_go_config() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/mq-identity-native.json"
+        ))
+        .unwrap();
+        let cases = fixture["protocols"].as_array().unwrap();
+        assert_eq!(cases.len(), 96);
+        for case in cases {
+            let replica = serde_json::json!({"sink":{"protocol":case["configured"],"schema_registry":"http://registry.invalid"}});
+            let actual = Spec::native(case["uri"].as_str().unwrap(), &replica);
+            if case["error"].is_string() {
+                assert!(actual.is_err(), "{case}");
+                continue;
+            }
+            let Spec::Kafka(spec) = actual.unwrap_or_else(|error| panic!("{case}: {error:#}"))
+            else {
+                panic!("Kafka")
+            };
+            let protocol = if spec.debezium.is_some() {
+                "debezium"
+            } else if spec.simple.is_some() {
+                "simple"
+            } else if spec.avro.is_some() {
+                "avro"
+            } else if spec.canal.is_some() {
+                "canal-json"
+            } else {
+                "open-protocol"
+            };
+            assert_eq!(protocol, case["protocol"].as_str().unwrap(), "{case}");
+        }
+    }
+
+    #[test]
+    fn cyclic_mq_renames_keep_each_old_table_barrier_and_destination_header() {
+        let steps = rename_messages(
+            47,
+            "RENAME TABLE db.a TO db.tmp_a,db.b TO db.tmp_b,db.tmp_a TO db.b,db.tmp_b TO db.a",
+        )
+        .unwrap();
+        assert_eq!(
+            steps.iter().map(|s| s.name.1.as_str()).collect::<Vec<_>>(),
+            ["tmp_a", "tmp_b", "b", "a"]
+        );
+        assert_eq!(
+            steps.iter().map(|s| s.query.as_str()).collect::<Vec<_>>(),
+            [
+                "RENAME TABLE db.a TO db.tmp_a",
+                "RENAME TABLE db.b TO db.tmp_b",
+                "RENAME TABLE db.tmp_a TO db.b",
+                "RENAME TABLE db.tmp_b TO db.a"
+            ]
+        );
+        assert!(rename_messages(47, "RENAME TABLE db.a TO db.b;DROP TABLE db.b").is_err());
+    }
+
+    #[test]
+    fn single_table_source_rename_splits_its_temporary_sql_steps_for_native_decoders() {
+        let steps = rename_messages(
+            14,
+            "RENAME TABLE `test`.`test_ddl1` TO `test`._ticdc_rs_rename_123_11,`test`._ticdc_rs_rename_123_11 TO `test`.`test_ddl`",
+        )
+        .unwrap();
+        assert_eq!(steps.len(), 2);
+        assert_eq!(
+            steps[0].name,
+            ("test".into(), "_ticdc_rs_rename_123_11".into())
+        );
+        assert_eq!(steps[1].name, ("test".into(), "test_ddl".into()));
+        for step in &steps {
+            let statements = sqlparser::parser::Parser::parse_sql(
+                &sqlparser::dialect::MySqlDialect {},
+                &step.query,
+            )
+            .unwrap();
+            let sqlparser::ast::Statement::RenameTable(pairs) = &statements[0] else {
+                panic!("rename message lost its native SQL action");
+            };
+            assert_eq!(pairs.len(), 1);
+        }
+        assert!(
+            rename_messages(3, "CREATE TABLE test.t(id INT PRIMARY KEY)")
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn native_default_dispatchers_allow_shared_broker_topics() {
+        for uri in [
+            "kafka://host/events?protocol=open-protocol",
+            "kafka://host/events?protocol=canal-json&enable-tidb-extension=true",
+            "pulsar://host/events?protocol=canal-json&enable-tidb-extension=true",
+        ] {
+            let config = serde_json::json!({"sink": {"dispatchers": []}});
+            let spec = Spec::native(uri, &config).unwrap();
+            let router = match &spec {
+                Spec::Kafka(kafka) => &kafka.native_router,
+                Spec::Pulsar(pulsar) => &pulsar.native_router,
+                _ => unreachable!(),
+            };
+            assert!(router.as_ref().unwrap().rules.is_empty());
+            assert!(topic_group::shared_topic_format(&spec).unwrap().is_some());
+
+            let config = serde_json::json!({
+                "sink": {"dispatchers": [{"matcher": ["*.*"], "topic": "alternate"}]}
+            });
+            let spec = Spec::native(uri, &config).unwrap();
+            assert!(topic_group::shared_topic_format(&spec).unwrap().is_none());
+        }
+    }
+
+    #[test]
+    fn kafka_bindings_serialize_exactly_as_before_and_roundtrip_external_sinks() {
+        let kafka = crate::kafka::Spec::parse(
+            "kafka://host/events?protocol=canal-json&enable-tidb-extension=true",
+            vec![],
+        )
+        .unwrap();
+        let old = serde_json::to_value(Some(&kafka)).unwrap();
+        let common = Spec::Kafka(kafka);
+        assert_eq!(serde_json::to_value(Some(&common)).unwrap(), old);
+        assert_eq!(
+            serde_json::from_value::<Option<Spec>>(old).unwrap(),
+            Some(common)
+        );
+        for uri in [
+            "pulsar://host/events",
+            "s3://bucket/data",
+            "blackhole://",
+            "blackhole://?aa=bb",
+            "blackhole://create=test",
+        ] {
+            let spec = Spec::parse(uri, vec![]).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Spec>(&serde_json::to_string(&spec).unwrap()).unwrap(),
+                spec
+            );
+        }
+        assert!(Spec::parse("pulsar+ssl://host/events", vec![]).is_ok());
+    }
+
+    #[tokio::test]
+    async fn native_pulsar_tls_configuration_roundtrips_only_paths() {
+        let uri = "pulsar+ssl://localhost/events?protocol=canal-json&enable-tidb-extension=true";
+        let config = crate::native_toml::replica(
+            "[sink.pulsar-config]\n\
+             tls-trust-certs-file-path='/fixtures/pulsar-ca.pem'\n\
+             auth-tls-certificate-path='/fixtures/pulsar-client.pem'\n\
+             auth-tls-private-key-path='/fixtures/pulsar-client-key.pem'\n",
+        )
+        .unwrap();
+        let mut replica = crate::replica_validation::prepare(
+            &serde_json::json!({"sink_uri":uri,"replica_config":config}),
+            |_| async { Ok(()) },
+        )
+        .await
+        .unwrap()
+        .replica;
+        crate::native_create::runtime_guard(&replica, uri)
+            .await
+            .unwrap();
+        let spec = Spec::native(uri, &replica).unwrap();
+        let serialized = serde_json::to_value(&spec).unwrap();
+        assert_eq!(serialized["broker"], "pulsar+ssl://localhost:6651");
+        assert_eq!(serialized["tls"]["ca"], "/fixtures/pulsar-ca.pem");
+        assert_eq!(
+            serialized["tls"]["certificate"],
+            "/fixtures/pulsar-client.pem"
+        );
+        assert_eq!(serialized["tls"]["key"], "/fixtures/pulsar-client-key.pem");
+        assert_eq!(serialized["tls"]["authenticate"], true);
+        assert_eq!(serde_json::from_value::<Spec>(serialized).unwrap(), spec);
+        assert!(Spec::native("pulsar://localhost/events", &replica).is_err());
+        let pulsar = replica["sink"]["pulsar_config"].as_object_mut().unwrap();
+        pulsar.remove("auth-tls-private-key-path");
+        pulsar.remove("auth_tls_private_key_path");
+        assert!(Spec::native(uri, &replica).is_err());
+        let old = Spec::parse("pulsar://localhost/events", vec![]).unwrap();
+        assert!(serde_json::to_value(old).unwrap().get("tls").is_none());
+    }
+}

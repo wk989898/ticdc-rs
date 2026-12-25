@@ -600,13 +600,217 @@ async fn evaluate(source: &mut MySqlConnection, expression: &str, from: &str) ->
 }
 
 #[cfg(test)]
-#[path = "event_filter/tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn all_native_action_bytes_and_config_errors() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/event-filter-native.json"
+        ))
+        .unwrap();
+        assert_eq!(fixture["checks"].as_array().unwrap().len(), 10500);
+        for check in fixture["checks"].as_array().unwrap() {
+            let spec = Spec {
+                event_filters: vec![Rule {
+                    matcher: vec!["d.t".into()],
+                    ignore_event: vec![check["event"].as_str().unwrap().into()],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
+            let result = spec.compile();
+            if check.get("config_error").is_some() {
+                assert!(result.is_err(), "{check}");
+                continue;
+            }
+            let engine = result.unwrap();
+            let ignored = engine.ddl(
+                "d",
+                "t",
+                &json!({"type":check["kind"],"start_ts":101,"query":"ALTER TABLE t COMMENT='x'"}),
+            );
+            if check.get("error").is_some() {
+                assert!(ignored.is_err(), "{check}");
+            } else {
+                assert_eq!(
+                    ignored.unwrap(),
+                    check["ignored"].as_bool().unwrap(),
+                    "{check}"
+                );
+            }
+        }
+    }
+    #[test]
+    fn rule_scope_query_txn_and_expression_case() {
+        let spec = Spec {
+            ignore_txn_start_ts: vec![7],
+            event_filters: vec![Rule {
+                matcher: vec!["D.T*".into(), "!D.T2".into()],
+                ignore_event: vec!["update".into()],
+                ignore_sql: vec!["^alter.*comment".into()],
+                ignore_insert_value_expr: "id=2".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let engine = spec.compile().unwrap();
+        let mut table = Table::absent("d", "t1");
+        assert!(engine.type_ignored(&table, "update"));
+        assert!(!engine.type_ignored(&table, "insert"));
+        assert!(engine.expressions(&table, "insert", false).is_empty());
+        table.db = "D".into();
+        table.name = "T1".into();
+        assert_eq!(engine.expressions(&table, "insert", false), vec!["id=2"]);
+        assert!(engine
+            .ddl(
+                "d",
+                "t1",
+                &json!({"type":17,"query":"ALTER TABLE t COMMENT='z'"})
+            )
+            .unwrap());
+        assert!(!engine
+            .ddl(
+                "d",
+                "t2",
+                &json!({"type":17,"query":"ALTER TABLE t COMMENT='z'"})
+            )
+            .unwrap());
+        assert!(engine
+            .ddl("other", "table", &json!({"type":3,"start_ts":7}))
+            .unwrap());
+        assert!(!engine
+            .ddl(
+                "d",
+                "t1",
+                &json!({"type":255,"query":"ALTER TABLE t COMMENT='z'"})
+            )
+            .unwrap());
+    }
+}
 
 #[cfg(test)]
-#[path = "event_filter/sorter_tests.rs"]
-mod sorter_tests;
+mod sorter_tests {
+    use super::*;
+    #[tokio::test]
+    async fn native_raw_type_gate_and_partial_split_masks_share_one_cached_plan() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../tests/fixtures/delivery-filter-native.json"
+        ))
+        .unwrap();
+        assert_eq!(cases.len(), 640);
+        let root = std::env::temp_dir().join(format!("ticdc-row-plan-{}", uuid::Uuid::new_v4()));
+        let mut store = sorter::Store::open(&root, "plans", Default::default(), Default::default())
+            .await
+            .unwrap();
+        let bytes = |s: &str| {
+            (0..s.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let mut checked = 0;
+        for (index, case) in cases.iter().enumerate() {
+            let spec: Spec = serde_json::from_value(case["spec"].clone()).unwrap();
+            let table = Table::from_value(&case["table_info"], "test", "items").unwrap();
+            let mut engine = spec.compile().unwrap();
+            let early = case["txn_ignored"] == true || engine.type_ignored(&table, "update");
+            if case["expression_case"] != 0 && !early {
+                continue;
+            }
+            assert!(case.get("error").is_none(), "{case}");
+            let mut row = Row {
+                op_type: 1,
+                start_ts: 10,
+                commit_ts: index as u64 + 100,
+                key: bytes(case["key"].as_str().unwrap()),
+                old_value: bytes(case["old"].as_str().unwrap()),
+                value: bytes(case["new"].as_str().unwrap()),
+                ..Default::default()
+            };
+            if early {
+                row.value = vec![255];
+            } // A raw type gate must precede decoding.
+            store.committed(&row).await.unwrap();
+            let raw = case["raw_changes"].as_bool().unwrap();
+            let plan = engine
+                .plan(
+                    &table,
+                    &row,
+                    &mut store,
+                    &Default::default(),
+                    "mysql://root@127.0.0.1:1",
+                    raw,
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                u64::from(plan.bits()),
+                case["plan"].as_u64().unwrap(),
+                "{case}"
+            );
+            assert_eq!(
+                engine
+                    .plan(
+                        &table,
+                        &row,
+                        &mut store,
+                        &Default::default(),
+                        "mysql://root@127.0.0.1:1",
+                        raw
+                    )
+                    .await
+                    .unwrap(),
+                plan
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 460);
+        drop(store);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test]
+    async fn decisions_share_both_sql_phases_and_are_removed_with_rows() {
+        let root =
+            std::env::temp_dir().join(format!("ticdc-event-filter-{}", uuid::Uuid::new_v4()));
+        let mut store =
+            sorter::Store::open(&root, "filter", Default::default(), Default::default())
+                .await
+                .unwrap();
+        let row = Row {
+            commit_ts: 10,
+            start_ts: 2,
+            key: vec![1],
+            value: vec![2],
+            ..Default::default()
+        };
+        store.committed(&row).await.unwrap();
+        assert_eq!(store.delivery_plan(&row).await.unwrap(), None);
+        store.set_delivery_plan(&row, 6).await.unwrap();
+        assert_eq!(store.delivery_plan(&row).await.unwrap(), Some(6));
+        store.committed(&row).await.unwrap();
+        assert_eq!(store.delivery_plan(&row).await.unwrap(), Some(6));
+        store.set_delivery_plan(&row, 0).await.unwrap();
+        assert_eq!(store.delivery_plan(&row).await.unwrap(), Some(0));
+        let mut changed = row.clone();
+        changed.old_value = vec![3];
+        store.committed(&changed).await.unwrap();
+        assert_eq!(store.delivery_plan(&changed).await.unwrap(), None);
+        drop(store);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
 
 #[cfg(test)]
-#[path = "event_filter/pinned_go_rfc_tests.rs"]
-mod pinned_go_rfc_tests;
+mod pinned_go_rfc_tests {
+    use super::*;
+    #[test]
+    fn pinned_go_filter_expression_serialized_rfc() {
+        let error = validate_expression("a >").unwrap_err();
+        assert!(error
+            .to_string()
+            .starts_with("[CDC:ErrInvalidFilterExpression]"));
+        assert!(error.is::<crate::ddl::Fatal>());
+        assert!(crate::retry::terminal(&error));
+    }
+}

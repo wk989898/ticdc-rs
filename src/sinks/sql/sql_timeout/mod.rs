@@ -114,8 +114,226 @@ pub(crate) fn terminal(error: &anyhow::Error) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    #[test]
+    fn native_config_driver_and_signed_execution_budgets() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/sql-timeout-native.json"
+        ))
+        .unwrap();
+        for case in fixture["config"].as_array().unwrap() {
+            let replica = serde_json::json!({"sink":{"mysql_config":case["mysql_config"]}});
+            let result = crate::sql_batch::project(case["uri"].as_str().unwrap(), &replica)
+                .and_then(|uri| Spec::parse(&uri));
+            assert_eq!(
+                result.is_err(),
+                case.get("error").is_some(),
+                "{case}: {result:?}"
+            );
+            if let Ok(value) = result {
+                assert_eq!(
+                    (value.read, value.write, value.dial),
+                    (
+                        case["read_ns"].as_i64().unwrap(),
+                        case["write_ns"].as_i64().unwrap(),
+                        case["dial_ns"].as_i64().unwrap()
+                    ),
+                    "{case}"
+                );
+                assert_eq!(
+                    value.dml().as_nanos(),
+                    case["dml_context_ns"].as_i64().unwrap().max(0) as u128,
+                    "{case}"
+                );
+            }
+        }
+        for case in fixture["executions"].as_array().unwrap() {
+            let uri = format!(
+                "mysql://root@localhost?write-timeout={}",
+                case["write_timeout"].as_str().unwrap()
+            );
+            assert_eq!(
+                Spec::parse(&uri).unwrap().dml().as_nanos(),
+                case["context_ns"].as_i64().unwrap().max(0) as u128
+            );
+        }
+    }
+    #[test]
+    fn native_toml_fields_and_uri_empty_first_value() {
+        let config = crate::native_toml::replica(
+            "[sink.mysql-config]\nread-timeout='0'\nwrite-timeout='-4.9s'\ntimeout='9ms'\n",
+        )
+        .unwrap();
+        let uri = crate::sql_batch::project(
+            "mysql://root@localhost?read-timeout=&read-timeout=2s&write-timeout=3ms",
+            &config,
+        )
+        .unwrap();
+        assert_eq!(
+            Spec::parse(&uri).unwrap(),
+            Spec {
+                read: 0,
+                write: 3_000_000,
+                dial: 9_000_000
+            }
+        );
+        assert!(!crate::sql_sink::driver_uri(&uri)
+            .unwrap()
+            .contains("timeout"));
+    }
+}
 
 #[cfg(test)]
-#[path = "tcp_test.rs"]
-mod tcp_tests;
+mod tcp_tests {
+    use super::{finish, Spec};
+    use sqlx::{Connection, Executor};
+    use std::{path::PathBuf, time::Instant};
+
+    #[tokio::test]
+    #[ignore = "requires owned SQL target and timeout relay via SQL_TIMEOUT_TEST_TARGET/CONTROL/PROOF"]
+    async fn real_io_and_context_deadlines() {
+        let base = std::env::var("SQL_TIMEOUT_TEST_TARGET").expect("SQL_TIMEOUT_TEST_TARGET");
+        let control =
+            PathBuf::from(std::env::var("SQL_TIMEOUT_CONTROL").expect("SQL_TIMEOUT_CONTROL"));
+        let proof_path =
+            PathBuf::from(std::env::var("SQL_TIMEOUT_PROOF").expect("SQL_TIMEOUT_PROOF"));
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/sql-timeout-wire.json"
+        ))
+        .unwrap();
+        let mut proofs = Vec::new();
+        for case in cases {
+            let name = case["name"].as_str().unwrap();
+            let op = case["operation"].as_str().unwrap();
+            let mut uri = reqwest::Url::parse(&base).unwrap();
+            uri.query_pairs_mut()
+                .append_pair("read-timeout", case["read"].as_str().unwrap())
+                .append_pair("write-timeout", case["write"].as_str().unwrap())
+                .append_pair("timeout", case["dial"].as_str().unwrap());
+            let uri = crate::sql_sink::connection_uri(uri.as_str()).unwrap();
+            let mut settings =
+                serde_json::json!({"match":"timeout-","mode":case["mode"],"once":true});
+            for key in ["delay_ms", "chunk", "interval_ms"] {
+                if let Some(value) = case.get(key) {
+                    settings[key] = value.clone();
+                }
+            }
+            let arm = || std::fs::write(&control, serde_json::to_vec(&settings).unwrap()).unwrap();
+            if op == "connect" {
+                arm();
+            } else {
+                let _ = std::fs::remove_file(&control);
+            }
+            let mut started = Instant::now();
+            let opened = crate::sql_sink::connect(&uri).await;
+            let mut connection = None;
+            let mut error = None;
+            let mut actual = None;
+            match opened {
+                Ok(mut down) => {
+                    if op != "connect" {
+                        arm();
+                        started = Instant::now();
+                        let query = format!("SELECT /*timeout-{name}*/ REPEAT('x',80)");
+                        let result = match op {
+                            "context" => {
+                                down.set_execution_deadline(
+                                    Instant::now() + Spec::parse(&uri).unwrap().dml(),
+                                );
+                                let result = (&mut down).fetch_one(query.as_str()).await;
+                                finish(&mut down, result)
+                                    .map(|row| sqlx::Row::get::<String, _>(&row, 0))
+                            }
+                            "prepare" => {
+                                // Like native Conn.PrepareContext(parent), and the
+                                // production DML binder: Prepare uses the parent;
+                                // the child execution budget starts beforehand.
+                                let deadline = Instant::now() + Spec::parse(&uri).unwrap().dml();
+                                async {
+                                    let statement = down
+                                        .prepare_owned(&format!("SELECT /*timeout-{name}*/ ?"))
+                                        .await?;
+                                    let mut arguments = sqlx::mysql::MySqlArguments::default();
+                                    sqlx::Arguments::add(&mut arguments, 1_i64).unwrap();
+                                    down.set_execution_deadline(deadline);
+                                    let result = down.execute_owned(&statement, arguments).await;
+                                    let result = finish(&mut down, result);
+                                    drop(statement);
+                                    down.flush_owned_statement_closes().await?;
+                                    result.map(|_| String::new())
+                                }
+                                .await
+                            }
+                            "write" => {
+                                let query = format!(
+                                    "SELECT /*timeout-{name}*/ LENGTH('{}')",
+                                    "x".repeat(8 << 20)
+                                );
+                                (&mut down)
+                                    .fetch_one(query.as_str())
+                                    .await
+                                    .map(|_| String::new())
+                            }
+                            _ => (&mut down)
+                                .fetch_one(query.as_str())
+                                .await
+                                .map(|row| sqlx::Row::get::<String, _>(&row, 0)),
+                        };
+                        match result {
+                            Ok(value) => actual = Some(value),
+                            Err(value) => error = Some(value),
+                        }
+                    }
+                    connection = Some(down);
+                }
+                Err(value) => error = Some(value),
+            }
+            let elapsed = started.elapsed();
+            assert_eq!(
+                error.is_some(),
+                case["error"].as_bool().unwrap(),
+                "{name}: {error:?}"
+            );
+            assert!(
+                elapsed.as_millis() >= u128::from(case["minimum_ms"].as_u64().unwrap())
+                    && elapsed.as_millis() <= u128::from(case["maximum_ms"].as_u64().unwrap()),
+                "{name}: {elapsed:?} {error:?}"
+            );
+            if let Some(error) = &error {
+                assert!(matches!(error, sqlx::Error::Io(_)), "{name}: {error:?}");
+                assert_eq!(
+                    super::context_expired(error),
+                    matches!(op, "context" | "prepare"),
+                    "{name}: socket and execution deadline classification: {error:?}"
+                );
+            }
+            if error.is_none() && op != "connect" {
+                assert_eq!(actual, Some("x".repeat(80)), "{name}");
+            }
+            let _ = std::fs::remove_file(&control);
+            let mut reuse_rejected = false;
+            if let Some(mut down) = connection {
+                let result = (&mut down).fetch_one("SELECT 1").await;
+                reuse_rejected = result.is_err();
+                if op == "prepare" {
+                    assert!(
+                        result.is_ok(),
+                        "unexecuted expired context poisoned socket: {result:?}"
+                    );
+                } else if error.is_some() {
+                    assert!(reuse_rejected, "timed-out socket was reused: {name}");
+                }
+                down.close_hard().await.unwrap();
+            }
+            proofs.push(serde_json::json!({"name":name,"elapsed_ns":elapsed.as_nanos(),"error":error.is_some(),"error_text":format!("{error:?}"),"connection_reuse_rejected":reuse_rejected,"actual":actual}));
+            println!("PASS: Rust timeout TCP {name}");
+        }
+        std::fs::write(
+            proof_path,
+            serde_json::to_vec_pretty(&serde_json::json!({"completed":true,"proofs":proofs}))
+                .unwrap(),
+        )
+        .unwrap();
+    }
+}

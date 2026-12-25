@@ -455,14 +455,896 @@ fn column_bytes(column: &crate::codec::Column, value: &Value) -> Result<Option<V
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pulsar_topic_rejects_a_native_byte_truncation_that_splits_utf8() {
+        let router = Spec {
+            case_sensitive: true,
+            rules: vec![Rule {
+                matcher: vec!["*.*".into()],
+                topic: "é".repeat(125),
+                partition: "default".into(),
+                index: String::new(),
+                columns: Vec::new(),
+            }],
+        }
+        .compile(true)
+        .unwrap();
+        assert!(router
+            .topic("db", "t", "events")
+            .unwrap_err()
+            .to_string()
+            .contains("splits UTF-8"));
+    }
+
+    #[test]
+    fn native_go_partition_and_topic_corpus() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/mq-dispatch-native.json"
+        ))
+        .unwrap();
+        assert_eq!(fixture["case_count"], 1344);
+        for (number, case) in fixture["cases"].as_array().unwrap().iter().enumerate() {
+            let input = &fixture["tables"][case["table"].as_str().unwrap()];
+            let table = Table::from_value(
+                &input["schema"],
+                input["schema_name"].as_str().unwrap(),
+                input["table_name"].as_str().unwrap(),
+            )
+            .unwrap();
+            let pulsar = case["pulsar"].as_bool().unwrap();
+            let router = Spec {
+                case_sensitive: case["case_sensitive"].as_bool().unwrap(),
+                rules: vec![serde_json::from_value(case["rule"].clone()).unwrap()],
+            }
+            .compile(pulsar)
+            .unwrap();
+            assert_eq!(
+                router.topic(&table.db, &table.name, "events").unwrap(),
+                case["topic"],
+                "case {number}"
+            );
+            let actual = router.partition(
+                &table,
+                input["values"].as_array().unwrap(),
+                case["ts"].as_u64().unwrap(),
+            );
+            if case["error"] == true {
+                assert!(
+                    actual.unwrap_err().is::<DispatchError>(),
+                    "case {number}: {case}"
+                );
+            } else {
+                let actual = actual.unwrap();
+                assert_eq!(actual.key, case["key"], "case {number}: {case}");
+                let count = case["count"].as_u64().unwrap() as usize;
+                if !pulsar {
+                    assert_eq!(
+                        actual.index(count, false) as u64,
+                        case["partition"],
+                        "case {number}"
+                    );
+                } else {
+                    assert_eq!(
+                        actual.index(count, true) as u64,
+                        case["pulsar_partition"],
+                        "case {number}"
+                    );
+                }
+            }
+        }
+        for case in fixture["topics"].as_array().unwrap() {
+            let router = Spec {
+                case_sensitive: true,
+                rules: vec![Rule {
+                    matcher: vec!["*.*".into()],
+                    topic: case["expression"].as_str().unwrap().into(),
+                    partition: "default".into(),
+                    index: String::new(),
+                    columns: Vec::new(),
+                }],
+            }
+            .compile(case["pulsar"].as_bool().unwrap());
+            if case["error"] == true {
+                assert!(router.is_err(), "topic {case}");
+            } else {
+                let router = router.unwrap();
+                assert_eq!(
+                    router
+                        .ddl_topic(case["schema"].as_str().unwrap(), "", "events")
+                        .unwrap(),
+                    case["schema_ddl_topic"],
+                    "schema DDL {case}"
+                );
+                assert_eq!(
+                    router
+                        .topic(
+                            case["schema"].as_str().unwrap(),
+                            case["table"].as_str().unwrap(),
+                            "events"
+                        )
+                        .unwrap(),
+                    case["topic"],
+                    "topic {case}"
+                );
+            }
+        }
+    }
+}
 
 #[cfg(test)]
-mod pinned_topic_tests;
+mod pinned_topic_tests {
+    use super::*;
+
+    fn spec(expression: &str) -> Spec {
+        Spec {
+            case_sensitive: true,
+            rules: vec![Rule {
+                matcher: vec!["*.*".into()],
+                topic: expression.into(),
+                partition: "default".into(),
+                index: String::new(),
+                columns: Vec::new(),
+            }],
+        }
+    }
+
+    #[test]
+    fn pinned_go_static_topic_dispatcher() {
+        let router = spec("cdctest").compile(false).unwrap();
+        assert_eq!(router.topic("db1", "tbl1", "events").unwrap(), "cdctest");
+    }
+
+    #[test]
+    fn pinned_go_dynamic_topic_for_schema() {
+        let router = spec("hello_{schema}_world").compile(false).unwrap();
+        for (schema, table, expected) in [
+            ("test1", "tb1", "hello_test1_world"),
+            ("test1", "tb2", "hello_test1_world"),
+            ("test2", "tb1", "hello_test2_world"),
+            ("test2", "tb2", "hello_test2_world"),
+        ] {
+            assert_eq!(router.topic(schema, table, "events").unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn pinned_go_dynamic_topic_for_table() {
+        let router = spec("{schema}_{table}").compile(false).unwrap();
+        for (schema, table, expected) in [
+            ("test1", "tb1", "test1_tb1"),
+            ("test1", "tb2", "test1_tb2"),
+            ("test2", "tb1", "test2_tb1"),
+            ("test2", "tb2", "test2_tb2"),
+        ] {
+            assert_eq!(router.topic(schema, table, "events").unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn pinned_go_schema_optional() {
+        let router = spec("prefix_{table}").compile(false).unwrap();
+        assert_eq!(
+            router.topic("test", "table1", "events").unwrap(),
+            "prefix_table1"
+        );
+    }
+
+    #[test]
+    fn pinned_go_table_optional() {
+        let router = spec("prefix_{schema}").compile(false).unwrap();
+        assert_eq!(
+            router.topic("test", "abc", "events").unwrap(),
+            "prefix_test"
+        );
+    }
+
+    #[test]
+    fn pinned_go_invalid_expression_class_and_context() {
+        let invalid = "%invalid{schema}";
+        for avro in [false, true] {
+            let error = spec(invalid).compile_for_codec(false, avro).err().unwrap();
+            let typed = error.downcast_ref::<TopicExpressionError>().unwrap();
+            assert_eq!(typed.code(), "CDC:ErrKafkaInvalidConfig");
+            assert!(error.to_string().contains(invalid));
+            if avro {
+                assert!(error.to_string().contains("Avro"));
+            }
+        }
+    }
+
+    #[test]
+    fn pinned_go_substitution_table() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/pinned-topic-dispatch.json"
+        ))
+        .unwrap();
+        for case in fixture["original_substitution_cases"].as_array().unwrap() {
+            let expression = case["expression"].as_str().unwrap();
+            let router = spec(expression).compile(false);
+            let wanted_error = case["wantErr"].as_str().unwrap_or_default();
+            if !wanted_error.is_empty() {
+                let error = router.err().unwrap();
+                assert!(error.downcast_ref::<TopicExpressionError>().is_some());
+                assert!(error.to_string().contains(wanted_error), "{case}: {error}");
+            } else {
+                assert_eq!(
+                    router
+                        .unwrap()
+                        .topic(
+                            case["schema"].as_str().unwrap_or_default(),
+                            case["table"].as_str().unwrap_or_default(),
+                            "events"
+                        )
+                        .unwrap(),
+                    case["expected"].as_str().unwrap(),
+                    "{case}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pinned_go_avro_codec_entry_validation() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/pinned-topic-dispatch.json"
+        ))
+        .unwrap();
+        assert_eq!(fixture["codec_cases"].as_array().unwrap().len(), 26);
+        for case in fixture["codec_cases"].as_array().unwrap() {
+            let expression = case["expression"].as_str().unwrap();
+            let avro = case["avro"].as_bool().unwrap();
+            let mut sink = crate::kafka::Spec::parse(
+            if avro {
+                "kafka://127.0.0.1:9092/events?protocol=avro&schema-registry=http://127.0.0.1:8081"
+            } else {
+                "kafka://127.0.0.1:9092/events?protocol=open-protocol"
+            },
+            Vec::new(),
+        )
+        .unwrap();
+            sink.native_router = Some(spec(expression));
+            let result = sink.validate();
+            if case["error"] == true {
+                assert_eq!(case["kafka_invalid_config"], true);
+                let error = result.err().unwrap();
+                assert_eq!(
+                    error.downcast_ref::<TopicExpressionError>().unwrap().code(),
+                    "CDC:ErrKafkaInvalidConfig",
+                    "{case}"
+                );
+                assert!(error.to_string().contains(expression), "{case}");
+                if avro {
+                    assert!(error.to_string().contains("Avro"), "{case}");
+                }
+            } else {
+                result.unwrap();
+                assert_eq!(
+                    spec(expression)
+                        .compile_for_codec(false, avro)
+                        .unwrap()
+                        .topic("Mixed", "Orders", "events")
+                        .unwrap(),
+                    case["topic"],
+                    "{case}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pinned_go_pulsar_expression_rfc_and_substitution() {
+        let fixture: Value = serde_json::from_str(r#"{"original_pulsar_cases":[{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://","name":"like a full topic ,no {schema}","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://{schema}","name":"like a full topic","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://public","name":"like a full topic ,no {schema}","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://public_test-table","name":"like a full topic ,no {schema}","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://public/_test-table","name":"like a full topic ,need '/' after 'test-table'","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of a <topic> and topic name must contain '{schema}'and simple topic name must not contain '/')","original":{"expression":"persistent_public/test__{table}","name":"like a full topic","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://{schema}_{table}","name":"like a full topic","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://{schema}/{table}/test/name","name":"like a full topic, but more '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://test/{table}/test/name/admin","name":"like a full topic, but more '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"non-persistent://public/test_{schema}_{table}","name":"like a full topic, but less '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"non-persistent://public/test {table}_123456aaaa","name":"like a full topic, but less '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":false,"original":{"expectedTopic":"public","expression":"public","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"public"},{"error":false,"original":{"expectedTopic":"_xyz","expression":"_xyz","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"_xyz"},{"error":false,"original":{"expectedTopic":"123456","expression":"123456","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"123456"},{"error":false,"original":{"expectedTopic":"ABCD","expression":"ABCD","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"ABCD"},{"error":false,"original":{"expectedTopic":"persistent:public_test-table","expression":"persistent:public_test-table","name":"like a full topic ,no {schema}"},"schema":"schema","table":"table","topic":"persistent:public_test-table"},{"error":false,"original":{"expectedTopic":"schema","expression":"{schema}","name":"simple topic"},"schema":"schema","table":"table","topic":"schema"},{"error":false,"original":{"expectedTopic":"AZ_schema","expression":"AZ_{schema}","name":"simple topic"},"schema":"schema","table":"table","topic":"AZ_schema"},{"error":false,"original":{"expectedTopic":"table_schema","expression":"{table}_{schema}","name":"simple topic"},"schema":"schema","table":"table","topic":"table_schema"},{"error":false,"original":{"expectedTopic":"123_schema_non-persistenttest__table)","expression":"123_{schema}_non-persistenttest__{table})","name":"simple topic"},"schema":"schema","table":"table","topic":"123_schema_non-persistenttest__table)"},{"error":false,"original":{"expectedTopic":"persistent_public_test_schema_table","expression":"persistent_public_test_{schema}_{table}","name":"simple topic"},"schema":"schema","table":"table","topic":"persistent_public_test_schema_table"},{"error":false,"original":{"expectedTopic":"persistentschema_table","expression":"persistent{schema}_{table}","name":"simple topic"},"schema":"schema","table":"table","topic":"persistentschema_table"},{"error":false,"original":{"expectedTopic":"persistent://public/default/schema_table","expression":"persistent://public/default/{schema}_{table}","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://public/default/schema_table"},{"error":false,"original":{"expectedTopic":"persistent://public/default/2342-schema_abc234","expression":"persistent://public/default/2342-{schema}_abc234","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://public/default/2342-schema_abc234"},{"error":false,"original":{"expectedTopic":"persistent://schema/schema/2342-schema_abc234","expression":"persistent://{schema}/{schema}/2342-{schema}_abc234","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://schema/schema/2342-schema_abc234"},{"error":false,"original":{"expectedTopic":"persistent://schema/dev/2342-schema_abc234","expression":"persistent://{schema}/dev/2342-{schema}_abc234","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://schema/dev/2342-schema_abc234"},{"error":false,"original":{"expectedTopic":"non-persistent://public/default/test_schema_table_back_up","expression":"non-persistent://public/default/test_{schema}_{table}_back_up","name":"full topic"},"schema":"schema","table":"table","topic":"non-persistent://public/default/test_schema_table_back_up"},{"error":false,"original":{"expectedTopic":"123_schema_non-persistenttest__table","expression":"123_{schema}_non-persistenttest__{table}","name":"full topic"},"schema":"schema","table":"table","topic":"123_schema_non-persistenttest__table"}]}"#).unwrap();
+        let cases = fixture["original_pulsar_cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 28);
+        for case in cases {
+            let expression = case["original"]["expression"].as_str().unwrap();
+            let result = spec(expression).compile(true);
+            if case["error"] == true {
+                let error = result.err().unwrap();
+                let typed = error.downcast_ref::<TopicExpressionError>().unwrap();
+                assert_eq!(typed.code(), case["rfc_code"].as_str().unwrap(), "{case}");
+                assert!(
+                    error
+                        .to_string()
+                        .contains(case["original"]["wantErr"].as_str().unwrap()),
+                    "{case}: {error}"
+                );
+            } else {
+                let actual = result
+                    .unwrap()
+                    .topic(
+                        case["schema"].as_str().unwrap(),
+                        case["table"].as_str().unwrap(),
+                        "events",
+                    )
+                    .unwrap();
+                assert_eq!(actual, case["topic"], "{case}");
+                assert_eq!(actual, case["original"]["expectedTopic"], "{case}");
+            }
+        }
+    }
+}
 
 #[cfg(test)]
-#[path = "pinned_original_router_tests.rs"]
-pub(crate) mod pinned_original_router_tests;
+pub(crate) mod pinned_original_router_tests {
+    //! Pinned v8.5.8 original operations and assertions, observed without changing
+    //! their Go bodies. Decoded TestKit chunks are not represented as TiKV rows.
+    use super::*;
+    use serde_json::json;
+
+    pub(crate) fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/mq-router-selector-original-native.json"
+        ))
+        .unwrap()
+    }
+
+    pub(crate) fn items<'a>(record: &'a Value, field: &str) -> &'a [Value] {
+        record["data"][field]["items"].as_array().unwrap()
+    }
+
+    fn plain(typed: &Value) -> Value {
+        if let Some(items) = typed["items"].as_array() {
+            Value::Array(items.iter().map(plain).collect())
+        } else {
+            typed["value"].clone()
+        }
+    }
+
+    pub(crate) fn witness(record: &Value, phase: &str, actual: &Value) {
+        eprintln!(
+            "MQ_ORIGINAL_WITNESS {}",
+            json!({"root":record["root"],"test":record["test"],
+            "sequence":record["sequence"],"site":record["qualified_site"],
+            "phase":phase,"actual":actual})
+        );
+    }
+
+    pub(crate) fn check_assertion(record: &Value, actual: Value) {
+        let arguments = items(record, "arguments");
+        let helper = record["data"]["helper"].as_str().unwrap();
+        match helper {
+            "Equal" => assert_eq!(actual, plain(&arguments[0]), "{record}"),
+            "IsType" => assert_eq!(actual, arguments[0]["go_type"], "{record}"),
+            "NoError" => assert!(actual.is_null(), "{record}: {actual}"),
+            "NotNil" => assert!(!actual.is_null(), "{record}"),
+            "True" => assert_eq!(actual, true, "{record}"),
+            "False" => assert_eq!(actual, false, "{record}"),
+            "Len" => assert_eq!(actual, plain(&arguments[1]), "{record}"),
+            _ => panic!("unhandled original assertion {helper}"),
+        }
+        witness(record, "assertion", &actual);
+    }
+
+    pub(crate) fn new_router(record: &Value) -> (Router, String) {
+        let arguments = items(record, "arguments");
+        let spec = Spec::from_replica(&json!({"sink":arguments[0]["value"]}))
+            .unwrap()
+            .unwrap();
+        let router = spec
+            .compile_for_codec(
+                arguments[2]["value"].as_bool().unwrap(),
+                arguments[3]["value"].as_bool().unwrap(),
+            )
+            .unwrap();
+        (router, arguments[1]["value"].as_str().unwrap().into())
+    }
+
+    fn partition_type(kind: PartitionKind) -> &'static str {
+        match kind {
+            PartitionKind::Table => "*partition.TablePartitionGenerator",
+            PartitionKind::Ts => "*partition.TsPartitionGenerator",
+            PartitionKind::IndexValue => "*partition.IndexValuePartitionGenerator",
+            PartitionKind::Columns => "*partition.ColumnsPartitionGenerator",
+            PartitionKind::Key => "*partition.KeyPartitionGenerator",
+        }
+    }
+
+    fn topic_type(kind: TopicKind) -> &'static str {
+        match kind {
+            TopicKind::Static => "*topic.StaticTopicGenerator",
+            TopicKind::Dynamic => "*topic.DynamicTopicGenerator",
+        }
+    }
+
+    pub(super) fn chunk_values(record: &Value) -> Vec<Value> {
+        let arguments = items(record, "arguments");
+        let row = &arguments[1]["value"]["row"];
+        if row["empty"] == true {
+            return Vec::new();
+        }
+        assert_eq!(row["schema_order_not_visible_column_order"], true);
+        row["cells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+            .map(|(index, cell)| {
+                assert_eq!(cell["column_index"], index);
+                if cell["is_null"] == true {
+                    Value::Null
+                } else {
+                    // This original root has two TiDB INT columns. Chunk stores
+                    // both as signed little-endian int64, unlike TiKV rowcodec.
+                    assert_eq!(arguments[3]["value"]["columns"][index]["type"]["Tp"], 3);
+                    let text = cell["raw_hex"].as_str().unwrap();
+                    assert_eq!(text.len(), 16);
+                    let raw: Vec<u8> = (0..text.len())
+                        .step_by(2)
+                        .map(|index| u8::from_str_radix(&text[index..index + 2], 16).unwrap())
+                        .collect();
+                    json!(i64::from_le_bytes(raw.try_into().unwrap()))
+                }
+            })
+            .collect()
+    }
+
+    fn replay(root: &str) {
+        let fixture = fixture();
+        let records: Vec<_> = fixture["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|record| record["root"] == root)
+            .collect();
+        assert!(!records.is_empty());
+        let mut router = None;
+        let mut default = String::new();
+        let mut last = Value::Null;
+        let mut partition_kind = None;
+        let mut topic_kind = None;
+        let mut assertions = 0;
+        for record in &records {
+            let kind = record["kind"].as_str().unwrap();
+            if kind == "assertion" {
+                let helper = record["data"]["helper"].as_str().unwrap();
+                let actual = match helper {
+                    "NoError" => Value::Null, // preceding fallible Rust operation unwrapped
+                    "IsType" => {
+                        let expected = items(record, "arguments")[0]["go_type"].as_str().unwrap();
+                        if expected.starts_with("*partition.") {
+                            json!(partition_type(partition_kind.unwrap()))
+                        } else {
+                            json!(topic_type(topic_kind.unwrap()))
+                        }
+                    }
+                    "NotNil" => {
+                        // Original TestKit scaffold: consume its actual successful
+                        // DDL job schema through the Rust Table constructor.
+                        let job = &items(record, "arguments")[0]["value"];
+                        let table = Table::from_value(
+                            &job["binlog"]["TableInfo"],
+                            job["schema_name"].as_str().unwrap(),
+                            job["table_name"].as_str().unwrap(),
+                        )
+                        .unwrap();
+                        json!({"table_id":table.id,"columns":table.columns.len()})
+                    }
+                    "True" => {
+                        let native = records
+                            .iter()
+                            .find(|record| {
+                                record["kind"] == "operation_Generator.GeneratePartitionIndexAndKey"
+                                    && items(record, "arguments")[3]["value"]
+                                        ["column_schema_present"]
+                                        == true
+                            })
+                            .unwrap();
+                        let rows = vec![chunk_values(native)];
+                        let mut rows = rows.into_iter();
+                        let next = rows.next().filter(|row| !row.is_empty());
+                        assert!(rows.next().is_none());
+                        json!(next.is_some())
+                    }
+                    "Equal" => last.clone(),
+                    _ => panic!("unhandled router assertion {helper}"),
+                };
+                check_assertion(record, actual);
+                assertions += 1;
+                continue;
+            }
+            let arguments = items(record, "arguments");
+            if kind == "operation_NewEventRouter" {
+                let (compiled, topic) = new_router(record);
+                router = Some(compiled);
+                default = topic;
+                witness(record, kind, &json!({"default_topic":default}));
+                continue;
+            }
+            let router = router.as_ref().unwrap();
+            match kind {
+                "operation_EventRouter.GetDefaultTopic" => {
+                    // Rust owns the default topic in the real sink Spec.
+                    last = json!(
+                        crate::kafka::Spec::parse(
+                            &format!("kafka://127.0.0.1:9092/{default}"),
+                            Vec::new()
+                        )
+                        .unwrap()
+                        .topic
+                    );
+                }
+                "operation_EventRouter.GetPartitionGenerator" => {
+                    let (_, kind) = router.partition_rule(
+                        arguments[1]["value"].as_str().unwrap(),
+                        arguments[2]["value"].as_str().unwrap(),
+                    );
+                    partition_kind = Some(kind);
+                    last = json!(partition_type(kind));
+                }
+                "operation_EventRouter.matchTopicGenerator" => {
+                    let kind = router
+                        .rule(
+                            arguments[1]["value"].as_str().unwrap(),
+                            arguments[2]["value"].as_str().unwrap(),
+                        )
+                        .map_or(TopicKind::Static, Rule::topic_kind);
+                    topic_kind = Some(kind);
+                    last = json!(topic_type(kind));
+                }
+                "operation_Generator.Substitute" | "operation_EventRouter.GetTopicForRowChange" => {
+                    last = json!(router
+                        .topic(
+                            arguments[1]["value"].as_str().unwrap(),
+                            arguments[2]["value"].as_str().unwrap(),
+                            &default
+                        )
+                        .unwrap());
+                }
+                "operation_EventRouter.GetActiveTopics" => {
+                    let names = arguments[1]["items"].as_array().unwrap();
+                    last = json!(router
+                        .active_topics(
+                            names.iter().map(|name| (
+                                name["value"]["SchemaName"].as_str().unwrap(),
+                                name["value"]["TableName"].as_str().unwrap(),
+                            )),
+                            &default
+                        )
+                        .unwrap());
+                }
+                "operation_Generator.GeneratePartitionIndexAndKey" => {
+                    let info = &arguments[3]["value"];
+                    let db = info["schema"].as_str().unwrap();
+                    let name = info["table"].as_str().unwrap();
+                    let table = if info["column_schema_present"] == true {
+                        Table::from_value(&info["table_info"], db, name).unwrap()
+                    } else {
+                        assert!(info["table_info"].is_null());
+                        Table::absent(db, name)
+                    };
+                    assert_eq!(Some(router.partition_rule(db, name).1), partition_kind);
+                    let partition = router
+                        .partition(
+                            &table,
+                            &chunk_values(record),
+                            arguments[4]["value"].as_u64().unwrap(),
+                        )
+                        .unwrap();
+                    assert_eq!(
+                        partition.key,
+                        items(record, "returns")[1]["value"].as_str().unwrap()
+                    );
+                    last =
+                        json!(partition
+                            .index(arguments[2]["value"].as_u64().unwrap() as usize, false));
+                }
+                "operation_EventRouter.GetTopicForDDL" => {
+                    let event = &arguments[1]["value"]["event"];
+                    let text = |name: &str| event[name].as_str().unwrap();
+                    last = json!(router
+                        .ddl_event_topic(
+                            text("schema_name"),
+                            text("table_name"),
+                            Some((text("extra_schema_name"), text("extra_table_name"))),
+                            &default
+                        )
+                        .unwrap());
+                }
+                _ => panic!("unhandled original operation {kind}"),
+            }
+            witness(record, kind, &last);
+        }
+        assert_eq!(
+            assertions,
+            records.iter().filter(|r| r["kind"] == "assertion").count()
+        );
+    }
+
+    #[test]
+    fn original_event_router() {
+        replay("TestEventRouter");
+    }
+    #[test]
+    fn original_get_active_topics() {
+        replay("TestGetActiveTopics");
+    }
+    #[test]
+    fn original_get_topic_for_row_change() {
+        replay("TestGetTopicForRowChange");
+    }
+    #[test]
+    fn original_get_partition_for_row_change() {
+        replay("TestGetPartitionForRowChange");
+    }
+    #[test]
+    fn original_get_topic_for_ddl() {
+        replay("TestGetTopicForDDL");
+    }
+    #[test]
+    fn original_table_routing_does_not_affect_ddl_topic_matching() {
+        replay("TestTableRoutingDoesNotAffectDDLTopicMatching");
+    }
+
+    #[test]
+    fn active_topics_keeps_first_occurrence_and_always_includes_default() {
+        let router = Spec {
+            case_sensitive: true,
+            rules: vec![Rule {
+                matcher: vec!["db.*".into()],
+                topic: "{table}".into(),
+                partition: "table".into(),
+                index: String::new(),
+                columns: Vec::new(),
+            }],
+        }
+        .compile(false)
+        .unwrap();
+        assert_eq!(router.active_topics([], "default").unwrap(), ["default"]);
+        assert_eq!(
+            router
+                .active_topics([("db", "z"), ("db", "a"), ("db", "z")], "default")
+                .unwrap(),
+            ["z", "a", "default"]
+        );
+        assert_eq!(
+            router
+                .active_topics(
+                    [("db", "default"), ("db", "a"), ("db", "default")],
+                    "default"
+                )
+                .unwrap(),
+            ["default", "a"]
+        );
+    }
+}
 
 #[cfg(test)]
-mod pinned_original_partition_tests;
+mod pinned_original_partition_tests {
+    //! Replay the original partition tests using their actual decoded TestKit
+    //! chunks. The fixture preserves source column order and original column case.
+    use super::pinned_original_router_tests::{chunk_values, items};
+    use super::*;
+    use serde_json::json;
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/mq-partition-original-native.json"
+        ))
+        .unwrap()
+    }
+
+    fn witness(record: &Value, phase: &str, actual: &Value) {
+        eprintln!(
+            "MQ_PARTITION_ORIGINAL_WITNESS {}",
+            json!({"root":record["root"],"test":record["test"],
+            "sequence":record["sequence"],"site":record["qualified_site"],
+            "phase":phase,"actual":actual})
+        );
+    }
+
+    fn check_assertion(record: &Value, actual: Value) {
+        let helper = record["data"]["helper"].as_str().unwrap();
+        match helper {
+            "Equal" => assert_eq!(actual, items(record, "arguments")[0]["value"], "{record}"),
+            "NoError" => assert!(actual.is_null(), "{record}: {actual}"),
+            "NotNil" => assert!(!actual.is_null(), "{record}"),
+            "True" => assert_eq!(actual, true, "{record}"),
+            _ => panic!("unhandled original partition assertion {helper}"),
+        }
+        witness(record, "assertion", &actual);
+    }
+
+    fn replay(root: &str) {
+        let fixture = fixture();
+        let records: Vec<_> = fixture["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["root"] == root)
+            .collect();
+        assert!(!records.is_empty());
+        let generated: Vec<_> = records
+            .iter()
+            .copied()
+            .filter(|r| r["kind"] == "operation_Generator.GeneratePartitionIndexAndKey")
+            .collect();
+        let mut row_index = 0;
+        let mut router = None;
+        let mut index = Value::Null;
+        let mut failure: Option<anyhow::Error> = None;
+        let mut assertions = 0;
+        for record in &records {
+            let kind = record["kind"].as_str().unwrap();
+            if kind == "assertion" {
+                let helper = record["data"]["helper"].as_str().unwrap();
+                if helper == "ErrorIs" {
+                    let error = failure
+                        .as_ref()
+                        .expect("original dispatcher error must be returned");
+                    let matches = error.downcast_ref::<DispatchError>().is_some();
+                    assert!(matches, "wrong Rust error class: {error:#}");
+                    witness(
+                        record,
+                        "assertion",
+                        &json!({"is_dispatcher_failed":matches,"error":error.to_string()}),
+                    );
+                } else {
+                    let actual = match helper {
+                        "NotNil" => {
+                            // This assertion checks the original TestKit scaffold.
+                            // Rust consumes the real completed DDL job's schema.
+                            let job = &items(record, "arguments")[0]["value"];
+                            let table = Table::from_metadata(
+                                &job["binlog"]["TableInfo"],
+                                job["schema_name"].as_str().unwrap(),
+                                job["table_name"].as_str().unwrap(),
+                            )
+                            .unwrap();
+                            json!({"table_id":table.id,"columns":table.columns.len()})
+                        }
+                        "True" => {
+                            let rows = vec![chunk_values(generated[row_index])];
+                            row_index += 1;
+                            let mut rows = rows.into_iter();
+                            let first = rows.next().filter(|row| !row.is_empty());
+                            assert!(rows.next().is_none());
+                            json!(first.is_some())
+                        }
+                        "NoError" => failure
+                            .as_ref()
+                            .map(|error| json!(error.to_string()))
+                            .unwrap_or(Value::Null),
+                        "Equal" => index.clone(),
+                        _ => panic!("unhandled original partition assertion {helper}"),
+                    };
+                    check_assertion(record, actual);
+                }
+                assertions += 1;
+                continue;
+            }
+            let arguments = items(record, "arguments");
+            match kind {
+                "operation_newIndexValuePartitionGenerator"
+                | "operation_newColumnsPartitionGenerator" => {
+                    let is_index = kind == "operation_newIndexValuePartitionGenerator";
+                    let index_name = if is_index {
+                        arguments[0]["value"].as_str().unwrap().into()
+                    } else {
+                        String::new()
+                    };
+                    let columns = if is_index {
+                        Vec::new()
+                    } else {
+                        arguments[0]["items"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|v| v["value"].as_str().unwrap().to_owned())
+                            .collect()
+                    };
+                    let compiled = Spec {
+                        case_sensitive: true,
+                        rules: vec![Rule {
+                            matcher: vec!["*.*".into()],
+                            topic: String::new(),
+                            partition: if is_index { "index-value" } else { "columns" }.into(),
+                            index: index_name,
+                            columns,
+                        }],
+                    }
+                    .compile(false)
+                    .unwrap();
+                    let expected = if is_index {
+                        PartitionKind::IndexValue
+                    } else {
+                        PartitionKind::Columns
+                    };
+                    assert_eq!(compiled.partition_rule("test", "t1").1, expected);
+                    let rule = compiled.rule("test", "t1").unwrap();
+                    witness(
+                        record,
+                        kind,
+                        &json!({"partition":rule.partition,"index":rule.index,"columns":rule.columns}),
+                    );
+                    router = Some(compiled);
+                }
+                "operation_Generator.GeneratePartitionIndexAndKey" => {
+                    let info = &arguments[3]["value"];
+                    assert_eq!(info["column_schema_present"], true);
+                    let table = Table::from_metadata(
+                        &info["table_info"],
+                        info["schema"].as_str().unwrap(),
+                        info["table"].as_str().unwrap(),
+                    )
+                    .unwrap();
+                    let result = router.as_ref().unwrap().partition(
+                        &table,
+                        &chunk_values(record),
+                        arguments[4]["value"].as_u64().unwrap(),
+                    );
+                    let native = items(record, "returns");
+                    match result {
+                        Ok(partition) => {
+                            assert!(
+                                native[2]["value"].is_null(),
+                                "original returned an error: {record}"
+                            );
+                            index = json!(partition
+                                .index(arguments[2]["value"].as_u64().unwrap() as usize, false));
+                            assert_eq!(index, native[0]["value"]);
+                            assert_eq!(partition.key, native[1]["value"].as_str().unwrap());
+                            witness(
+                                record,
+                                kind,
+                                &json!({"index":index,"key":partition.key,"error":null,"hash":partition.hash}),
+                            );
+                            failure = None;
+                        }
+                        Err(error) => {
+                            assert!(
+                                !native[2]["value"].is_null(),
+                                "original returned success: {record}"
+                            );
+                            let matches = error.downcast_ref::<DispatchError>().is_some();
+                            assert!(matches, "unexpected Rust dispatcher failure: {error:#}");
+                            // Go's discarded zero index/key have no equivalent in
+                            // Result::Err; preserve the actual Rust error instead.
+                            witness(
+                                record,
+                                kind,
+                                &json!({"index":null,"key":null,"is_dispatcher_failed":matches,"error":error.to_string()}),
+                            );
+                            failure = Some(error);
+                            index = Value::Null;
+                        }
+                    }
+                }
+                _ => panic!("unhandled original partition operation {kind}"),
+            }
+        }
+        assert_eq!(
+            row_index,
+            if root == "TestIndexValueDispatcher" {
+                7
+            } else {
+                1
+            }
+        );
+        assert_eq!(
+            assertions,
+            match root {
+                "TestColumnsDispatcher" => 7,
+                "TestIndexValueDispatcher" => 23,
+                "TestIndexValueDispatcherWithIndexName" => 9,
+                _ => unreachable!(),
+            }
+        );
+    }
+
+    #[test]
+    fn original_index_value_dispatcher() {
+        replay("TestIndexValueDispatcher");
+    }
+    #[test]
+    fn original_index_value_dispatcher_with_index_name() {
+        replay("TestIndexValueDispatcherWithIndexName");
+    }
+    #[test]
+    fn original_columns_dispatcher() {
+        replay("TestColumnsDispatcher");
+    }
+}

@@ -137,13 +137,8 @@ async fn local(
     admission.close().await;
     result
 }
-#[cfg(test)]
-mod heads_test;
 mod schedule;
 use schedule::Graph;
-#[cfg(test)]
-#[path = "receipts_test.rs"]
-mod receipt_tests;
 
 #[cfg(test)]
 pub(crate) struct Progress<'a> {
@@ -516,4 +511,223 @@ pub(crate) async fn pump(
         .await?;
     }
     run
+}
+
+#[cfg(test)]
+mod heads_test {
+    use crate::sorter::{Spec, Store};
+    use sqlx::{Connection, SqliteConnection};
+    use std::{collections::BTreeMap, path::PathBuf};
+
+    async fn store() -> (PathBuf, Store) {
+        let root =
+            std::env::temp_dir().join(format!("lsm-parallel-heads-{}", uuid::Uuid::new_v4()));
+        let store = Store::open(&root, "heads", Spec::default(), Default::default())
+            .await
+            .unwrap();
+        (root, store)
+    }
+
+    async fn memory() -> SqliteConnection {
+        SqliteConnection::connect("sqlite::memory:").await.unwrap()
+    }
+
+    async fn old_replace(db: &mut SqliteConnection, key: &[u8], ts: u64) -> Option<u64> {
+        let previous: Option<Vec<u8>> =
+            sqlx::query_scalar("SELECT ts FROM parallel_heads WHERE h=?")
+                .bind(key)
+                .fetch_optional(&mut *db)
+                .await
+                .unwrap();
+        sqlx::query(
+        "INSERT INTO parallel_heads(h,ts) VALUES(?,?) ON CONFLICT(h) DO UPDATE SET ts=excluded.ts",
+    )
+    .bind(key)
+    .bind(crate::sorter::stamp(ts))
+    .execute(db)
+    .await
+    .unwrap();
+        previous.map(|bytes| crate::sorter::timestamp(&bytes).unwrap())
+    }
+
+    #[tokio::test]
+    async fn atomic_predecessors_match_two_statement_sql_and_independent_model_through_cleanup() {
+        let (root, mut db) = store().await;
+        let mut old = memory().await;
+        sqlx::query(
+            "CREATE TABLE parallel_heads(h BLOB PRIMARY KEY,ts BLOB NOT NULL) WITHOUT ROWID",
+        )
+        .execute(&mut old)
+        .await
+        .unwrap();
+        let mut model = BTreeMap::new();
+        let mut random = 0x12345678u64;
+        for index in 0..1200u64 {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            let key = (random % 47).to_be_bytes();
+            let ts = 10 + index / 3;
+            let expected = model.insert(key, ts);
+            let previous = db.replace_head(&key, ts).await.unwrap();
+            assert_eq!(previous, expected);
+            assert_eq!(previous, old_replace(&mut old, &key, ts).await);
+            let checkpoint = ts.saturating_sub(9);
+            assert_eq!(
+                previous.filter(|p| *p != ts && *p > checkpoint),
+                expected.filter(|p| *p != ts && *p > checkpoint)
+            );
+            if index % 19 == 0 {
+                let done = ts.saturating_sub(4);
+                db.remove_heads(done).await.unwrap();
+                sqlx::query("DELETE FROM parallel_heads WHERE ts=?")
+                    .bind(crate::sorter::stamp(done))
+                    .execute(&mut old)
+                    .await
+                    .unwrap();
+                model.retain(|_, value| *value != done);
+            }
+        }
+        for (key, ts) in model {
+            assert_eq!(db.replace_head(&key, ts).await.unwrap(), Some(ts));
+        }
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn resetting_parallel_heads_keeps_pending_source_events() {
+        let (root, mut store) = store().await;
+        let row = crate::cdcpb::event::Row {
+            key: b"row".to_vec(),
+            value: b"retained".to_vec(),
+            commit_ts: 20,
+            ..Default::default()
+        };
+        store.committed(&row).await.unwrap();
+        assert_eq!(store.replace_head(b"old", 20).await.unwrap(), None);
+        for _ in 0..2 {
+            store.reset_heads().await.unwrap();
+            assert_eq!(store.batch(20, &[], None).await.unwrap(), vec![row.clone()]);
+            assert_eq!(store.replace_head(b"old", u64::MAX).await.unwrap(), None);
+            assert_eq!(
+                store.replace_head(b"old", u64::MAX).await.unwrap(),
+                Some(u64::MAX)
+            );
+        }
+        drop(store);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+    use sqlx::{Connection, Executor};
+
+    #[tokio::test]
+    #[ignore = "requires RECEIPT_TEST_TARGET with TiDB or MySQL"]
+    async fn real_orphan_retirement_is_atomic_bounded_and_nonblocking() -> Result<()> {
+        let uri = std::env::var("RECEIPT_TEST_TARGET")?;
+        let mut down = MySqlConnection::connect(&uri).await?;
+        down.execute("CREATE DATABASE IF NOT EXISTS tidb_cdc")
+            .await?;
+        down.execute("CREATE TABLE IF NOT EXISTS tidb_cdc.dml_commits (feed VARBINARY(512), ts BIGINT UNSIGNED, schema_hash BINARY(32) NOT NULL, done BOOLEAN NOT NULL, PRIMARY KEY(feed,ts)) ENGINE=InnoDB").await?;
+        let feed = format!("receipt-test-{}-'\\雪", std::process::id());
+        let other = format!("{feed}-other");
+        // Adjacent real-sized TSOs must remain exact in the derived key table.
+        let base = 470_273_535_000_000_000u64;
+        let mut seed = sqlx::QueryBuilder::<sqlx::MySql>::new(
+            "INSERT INTO tidb_cdc.dml_commits(feed,ts,schema_hash,done) ",
+        );
+        seed.push_values((1..=300u64).filter(|ts| *ts != 150), |mut row, ts| {
+            row.push_bind(&feed)
+                .push_bind(base + ts)
+                .push_bind([0u8; 32].as_slice())
+                .push("1");
+        });
+        seed.build().execute(&mut down).await?;
+        for (name, ts, done) in [
+            (&feed, base + 301, false),
+            (&feed, base + 400, true),
+            (&other, 1, true),
+        ] {
+            sqlx::query("INSERT INTO tidb_cdc.dml_commits VALUES(?,?,?,?)")
+                .bind(name)
+                .bind(ts)
+                .bind([0u8; 32].as_slice())
+                .bind(done)
+                .execute(&mut down)
+                .await?;
+        }
+        let mut child = MySqlConnection::connect(&uri).await?;
+        let mut pending = child.begin().await?;
+        // An uncommitted key inside the selected timestamp span must also remain
+        // untouched. A range DELETE can wait here even though its predicate skips it.
+        sqlx::query("INSERT INTO tidb_cdc.dml_commits VALUES(?,?,?,0)")
+            .bind(&feed)
+            .bind(base + 150)
+            .bind([0u8; 32].as_slice())
+            .execute(&mut *pending)
+            .await?;
+        sqlx::query("INSERT INTO tidb_cdc.dml_commits VALUES(?,?,?,0)")
+            .bind(&feed)
+            .bind(base + 500)
+            .bind([0u8; 32].as_slice())
+            .execute(&mut *pending)
+            .await?;
+        let mut root = down.begin().await?;
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            retire_receipts(&mut root, &feed, base + 300),
+        )
+        .await??;
+        let rows: Vec<u64> =
+            sqlx::query_scalar("SELECT ts FROM tidb_cdc.dml_commits WHERE feed=? ORDER BY ts")
+                .bind(&feed)
+                .fetch_all(&mut *root)
+                .await?;
+        assert_eq!(rows, [base + 301, base + 400]);
+        root.rollback().await?;
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tidb_cdc.dml_commits WHERE feed=?")
+                .bind(&feed)
+                .fetch_one(&mut down)
+                .await?;
+        assert_eq!(count, 301);
+        let mut root = down.begin().await?;
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            retire_receipts(&mut root, &feed, base + 300),
+        )
+        .await??;
+        root.commit().await?;
+        pending.commit().await?;
+        let rows: Vec<(u64, bool)> =
+            sqlx::query_as("SELECT ts,done FROM tidb_cdc.dml_commits WHERE feed=? ORDER BY ts")
+                .bind(&feed)
+                .fetch_all(&mut down)
+                .await?;
+        assert_eq!(
+            rows,
+            [
+                (base + 150, false),
+                (base + 301, false),
+                (base + 400, true),
+                (base + 500, false)
+            ]
+        );
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tidb_cdc.dml_commits WHERE feed=?")
+                .bind(&other)
+                .fetch_one(&mut down)
+                .await?;
+        assert_eq!(count, 1);
+        sqlx::query("DELETE FROM tidb_cdc.dml_commits WHERE feed IN (?,?)")
+            .bind(&feed)
+            .bind(&other)
+            .execute(&mut down)
+            .await?;
+        Ok(())
+    }
 }

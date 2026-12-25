@@ -46,32 +46,37 @@ impl Cursor {
     }
 }
 
-#[tokio::test]
-#[ignore = "requires isolated ADMISSION_TEST_TARGET real MySQL or TiDB"]
-async fn only_the_bound_target_can_resume_at_the_online_archive_checkpoint() -> Result<()> {
-    let url = std::env::var("ADMISSION_TEST_TARGET")?;
-    let mut meta = Meta::new(100, serde_json::json!({}))?;
-    let (down, base, _) = connect_replay(&url, &meta, None, None, None, Some(100)).await?;
-    assert_eq!(base, 100);
-    down.close().await?;
-    meta.resolved = 300;
-    meta.checkpoint = 200;
-    meta.retained_from = Some(199);
-    let (mut down, resumed, _) = connect_replay(&url, &meta, None, None, None, None).await?;
-    assert_eq!(resumed, 200);
-    // A target with the same baseline but no online binding cannot safely
-    // resume after the intervening records have been reclaimed.
-    sqlx::query("DELETE FROM tidb_cdc.redo_targets WHERE id=?")
-        .bind(&meta.id)
-        .execute(&mut down)
-        .await?;
-    down.close().await?;
-    let error = connect_replay(&url, &meta, None, None, None, None)
-        .await
-        .err()
-        .context("unbound target skipped a missing prefix")?;
-    assert!(error
-        .to_string()
-        .contains("outside the retained redo range"));
-    Ok(())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires isolated ADMISSION_TEST_TARGET real MySQL or TiDB"]
+    async fn only_the_bound_target_can_resume_at_the_online_archive_checkpoint() -> Result<()> {
+        let url = std::env::var("ADMISSION_TEST_TARGET")?;
+        let mut meta = Meta::new(100, serde_json::json!({}))?;
+        let (down, base, _) = connect_replay(&url, &meta, None, None, None, Some(100)).await?;
+        assert_eq!(base, 100);
+        down.close().await?;
+        meta.resolved = 300;
+        meta.checkpoint = 200;
+        meta.retained_from = Some(199);
+        let (mut down, resumed, _) = connect_replay(&url, &meta, None, None, None, None).await?;
+        assert_eq!(resumed, 200);
+        // A target with the same baseline but no online binding cannot safely
+        // resume after the intervening records have been reclaimed.
+        sqlx::query("DELETE FROM tidb_cdc.redo_targets WHERE id=?")
+            .bind(&meta.id)
+            .execute(&mut down)
+            .await?;
+        down.close().await?;
+        let error = connect_replay(&url, &meta, None, None, None, None)
+            .await
+            .err()
+            .context("unbound target skipped a missing prefix")?;
+        assert!(error
+            .to_string()
+            .contains("outside the retained redo range"));
+        Ok(())
+    }
 }

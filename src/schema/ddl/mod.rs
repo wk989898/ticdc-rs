@@ -11,10 +11,6 @@ use std::fmt;
 
 mod create_tables;
 pub(crate) mod schema_store_options;
-#[cfg(test)]
-mod snapshot_test;
-#[cfg(test)]
-mod pinned_mysql_writer_tests;
 mod validation_snapshot;
 
 #[derive(Debug)]
@@ -1357,9 +1353,16 @@ impl Ddl {
         Ok(false)
     }
 }
-#[cfg(test)]
-include!("inline_tests.rs");
 
+#[cfg(test)]
+impl Ddl {
+    pub fn parse(row: &Row, jobs: &Table, table: &Table) -> Result<Option<Self>> {
+        let Some(job) = read_job(row, jobs)? else {
+            return Ok(None);
+        };
+        Self::parse_job(job, row.commit_ts, table)
+    }
+}
 
 /// Validate the result of a replay before acknowledging a DDL. The target is
 /// exclusively owned by this feed; schema drift is an error, not a retry hint.
@@ -1386,7 +1389,14 @@ pub(crate) struct IndexObservation {
 }
 
 #[cfg(test)]
-include!("inline_tests_2.rs");
+pub(crate) async fn validate_indexes_with_version(
+    down: &mut MySqlConnection,
+    table: &Table,
+    ignored: &std::collections::HashSet<String>,
+) -> (Option<String>, Result<()>) {
+    let (observed, result) = validate_indexes_with_jobs(down, table, ignored, false).await;
+    (observed.version, result)
+}
 
 pub(crate) async fn validate_indexes_with_jobs(
     down: &mut MySqlConnection,
@@ -1891,13 +1901,1640 @@ pub(crate) async fn table_engine(
 }
 
 #[cfg(test)]
-mod tests;
+mod snapshot_test {
+    use super::*;
+    use serde_json::json;
+
+    fn base(fixture: &Value) -> Value {
+        let mut schema = fixture["tables"][0].clone();
+        let mut text = schema["cols"][0].clone();
+        text["id"] = json!(2);
+        text["offset"] = json!(1);
+        text["name"] = json!({"O":"txt","L":"txt"});
+        text["type"]["Tp"] = json!(15);
+        text["type"]["Flag"] = json!(0);
+        text["type"]["Flen"] = json!(20);
+        text["type"]["Charset"] = json!("utf8mb4");
+        text["type"]["Collate"] = json!("utf8mb4_bin");
+        schema["cols"].as_array_mut().unwrap().push(text);
+        schema["max_col_id"] = json!(2);
+        schema
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable real SNAPSHOT_VALIDATION_TEST_TARGET"]
+    async fn fresh_snapshot_preserves_schema_checks_and_reports_validation_budget() -> Result<()> {
+        let target = std::env::var("SNAPSHOT_VALIDATION_TEST_TARGET")?;
+        let mut down = crate::sql_sink::connect(&target).await?;
+        crate::configure_session(&mut down).await?;
+        let version: String = sqlx::query_scalar("SELECT VERSION()")
+            .fetch_one(&mut down)
+            .await?;
+        let tidb = version.contains("TiDB");
+        let db = format!("snapshot_é_{}", uuid::Uuid::new_v4().simple());
+        down.execute(format!("CREATE DATABASE {}", quote(&db)).as_str())
+            .await?;
+        down.execute(format!("CREATE TABLE {}.parent(id INT PRIMARY KEY)", quote(&db)).as_str())
+            .await?;
+        down.execute(format!("INSERT INTO {}.parent VALUES(7)", quote(&db)).as_str())
+            .await?;
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/preflight-catalog.json"
+        ))?;
+        let mut weak = base(&fixture);
+        weak["pk_is_handle"] = json!(false);
+        weak["cols"][0]["type"]["Flag"] = json!(0);
+        let mut indexed = base(&fixture);
+        indexed["index_info"] = json!([{"id":1,"idx_name":{"O":"idx_txt","L":"idx_txt"},"idx_cols":[{"name":{"O":"txt","L":"txt"},"offset":1,"length":-1},{"name":{"O":"id","L":"id"},"offset":0,"length":-1}],"state":5,"tp":1,"is_unique":false,"is_primary":false,"is_invisible":false}]);
+        indexed["max_idx_id"] = json!(1);
+        let mut invisible = indexed.clone();
+        invisible["index_info"][0]["is_invisible"] = json!(true);
+        let mut foreign = base(&fixture);
+        foreign["fk_info"] = json!([{"id":1,"state":5,"fk_name":{"O":"fk_parent","L":"fk_parent"},"cols":[{"O":"id","L":"id"}],"ref_cols":[{"O":"id","L":"id"}],"ref_schema":{"O":db,"L":db},"ref_table":{"O":"parent","L":"parent"},"on_delete":2,"on_update":1}]);
+        let mut ttl = base(&fixture);
+        ttl["cols"][1]["name"] = json!({"O":"created","L":"created"});
+        ttl["cols"][1]["type"]["Tp"] = json!(12);
+        ttl["cols"][1]["type"]["Flen"] = json!(19);
+        ttl["cols"][1]["type"]["Decimal"] = json!(0);
+        ttl["cols"][1]["type"]["Charset"] = json!("binary");
+        ttl["cols"][1]["type"]["Collate"] = json!("binary");
+        // TiDB 6.5 has TTL expressions and enable flags, but predates the job
+        // interval option. Keep all five shapes and all drift checks on that target.
+        let ttl_job_interval = if version.contains("TiDB-v6.5.") {
+            ""
+        } else {
+            "1h"
+        };
+        ttl["ttl_info"] = json!({"column":{"O":"created","L":"created"},"interval_expr":"1","interval_time_unit":5,"enable":true,"job_interval":ttl_job_interval});
+        let part = fixture["tables"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["name"]["O"] == "part")
+            .unwrap()
+            .clone();
+        let mut tables = Vec::new();
+        for (name, schema, force, values) in [
+            ("weak", weak.clone(), true, "7,'row'"),
+            ("indexed", indexed, false, "7,'row'"),
+            ("foreign_child", foreign, false, "7,'row'"),
+            ("ttl", ttl, false, "7,'2026-01-01 12:00:00'"),
+            ("partitioned", part, false, "7"),
+        ] {
+            let table = Table::from_value_mode(&schema, &db, name, force)?;
+            down.execute(table.create_sql(0)?.as_str()).await?;
+            down.execute(
+                format!("INSERT INTO {} VALUES({values})", table.target_qualified()).as_str(),
+            )
+            .await?;
+            validate(&mut down, &table)
+                .await
+                .with_context(|| format!("valid {name} schema rejected"))?;
+            tables.push((name.to_owned(), table));
+        }
+        let weak_table = &tables[0].1;
+        let mut drift = weak.clone();
+        drift["cols"][1]["type"]["Collate"] = json!("utf8mb4_general_ci");
+        let different_collation = Table::from_value_mode(&drift, &db, "weak", true)?;
+        ensure!(
+            validate(&mut down, &different_collation)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("collation mismatch"),
+            "keyless collation drift admitted"
+        );
+        drift = weak;
+        drift["cols"][0]["type"]["Flag"] = json!(32);
+        let different_signedness = Table::from_value_mode(&drift, &db, "weak", true)?;
+        ensure!(
+            validate(&mut down, &different_signedness)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("signedness mismatch"),
+            "signedness drift admitted"
+        );
+        let indexed_table = &tables[1].1;
+        let visibility_sql = |keyword| {
+            format!(
+                "ALTER TABLE {} ALTER INDEX idx_txt {keyword}",
+                indexed_table.target_qualified()
+            )
+        };
+        down.execute(visibility_sql("INVISIBLE").as_str()).await?;
+        let (read_version, drift) =
+            validate_indexes_with_version(&mut down, indexed_table, &Default::default()).await;
+        ensure!(
+            drift
+                .unwrap_err()
+                .to_string()
+                .contains("index visibility mismatch")
+                && read_version.as_deref() == Some(version.as_str()),
+            "visibility drift or its connection version was lost"
+        );
+        let invisible_table = Table::from_value(&invisible, &db, "indexed")?;
+        validate(&mut down, &invisible_table).await?;
+        validate_indexes(
+            &mut down,
+            indexed_table,
+            &std::collections::HashSet::from(["idx_txt".into()]),
+        )
+        .await?;
+        down.execute(visibility_sql("VISIBLE").as_str()).await?;
+        validate(&mut down, indexed_table).await?;
+        let bundle_jobs = version.contains("TiDB-v8.5.8");
+        let (observation, validation) =
+            validate_indexes_with_jobs(&mut down, indexed_table, &Default::default(), bundle_jobs)
+                .await;
+        validation?;
+        ensure!(
+            observation.version.as_deref() == Some(version.as_str())
+                && observation.active_jobs == bundle_jobs.then(Vec::new),
+            "snapshot reported unexpected background index jobs"
+        );
+        crate::worker::metadata(&mut down).await?;
+        crate::ddl_job::validate(&mut down, &db, indexed_table).await?;
+        down.execute(
+            format!(
+                "ALTER TABLE {} ADD COLUMN extra INT",
+                indexed_table.target_qualified()
+            )
+            .as_str(),
+        )
+        .await?;
+        ensure!(
+            validate(&mut down, indexed_table)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("column count mismatch"),
+            "extra column admitted"
+        );
+        down.execute(
+            format!(
+                "ALTER TABLE {} DROP COLUMN extra",
+                indexed_table.target_qualified()
+            )
+            .as_str(),
+        )
+        .await?;
+        let foreign_table = &tables[2].1;
+        down.execute(
+            format!(
+                "ALTER TABLE {} DROP FOREIGN KEY fk_parent",
+                foreign_table.target_qualified()
+            )
+            .as_str(),
+        )
+        .await?;
+        ensure!(
+            validate(&mut down, foreign_table)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("foreign-key definition mismatch"),
+            "missing foreign key admitted"
+        );
+        // Restore the complete expected table, including supporting indexes,
+        // after the negative FK mutation rather than assume ALTER ADD is identical.
+        down.execute(format!("DROP TABLE {}", foreign_table.target_qualified()).as_str())
+            .await?;
+        down.execute(foreign_table.create_sql(0)?.as_str()).await?;
+        down.execute(
+            format!(
+                "INSERT INTO {} VALUES(7,'row')",
+                foreign_table.target_qualified()
+            )
+            .as_str(),
+        )
+        .await?;
+        if tidb {
+            let ttl_table = &tables[3].1;
+            down.execute(
+                format!(
+                    "ALTER TABLE {} /*T![ttl] REMOVE TTL */",
+                    ttl_table.target_qualified()
+                )
+                .as_str(),
+            )
+            .await?;
+            ensure!(
+                validate(&mut down, ttl_table)
+                    .await
+                    .unwrap_err()
+                    .to_string()
+                    .contains("TTL definition mismatch"),
+                "missing TTL admitted"
+            );
+            let source: Value = serde_json::from_str(&ttl_table.fingerprint)?;
+            down.execute(
+                format!(
+                    "ALTER TABLE {} {}",
+                    ttl_table.target_qualified(),
+                    crate::ttl::options(&source, 0)?
+                )
+                .as_str(),
+            )
+            .await?;
+        }
+        // The same physical SQL connection must observe a missing and recreated
+        // table, including invalidated SHOW plans, rather than retain old facts.
+        down.execute(format!("DROP TABLE {}", indexed_table.target_qualified()).as_str())
+            .await?;
+        ensure!(
+            validate(&mut down, indexed_table).await.is_err(),
+            "dropped target admitted"
+        );
+        down.execute(indexed_table.create_sql(0)?.as_str()).await?;
+        down.execute(
+            format!(
+                "INSERT INTO {} VALUES(7,'row')",
+                indexed_table.target_qualified()
+            )
+            .as_str(),
+        )
+        .await?;
+        for (name, table) in &tables {
+            validate(&mut down, table)
+                .await
+                .with_context(|| format!("restored {name} schema rejected"))?;
+            let ids: Vec<i64> = sqlx::query_scalar(&format!(
+                "SELECT id FROM {} ORDER BY id",
+                table.target_qualified()
+            ))
+            .fetch_all(&mut down)
+            .await?;
+            ensure!(ids == vec![7], "schema checks changed actual rows");
+        }
+        let mut samples = Vec::new();
+        for sample in 0..6 {
+            let started = std::time::Instant::now();
+            for _ in 0..25 {
+                validate(&mut down, weak_table).await?;
+            }
+            if sample != 0 {
+                samples.push(started.elapsed().as_secs_f64());
+            }
+        }
+        down.execute(format!("DROP DATABASE {}", quote(&db)).as_str())
+            .await?;
+        down.close().await?;
+        println!(
+            "TARGET_VALIDATION_BUDGET {}",
+            json!({"completed":true,"backend_version":version,"valid_shapes":5,
+        "keyless_collation_drift_rejected":true,"signedness_drift_rejected":true,"extra_column_rejected":true,
+        "missing_foreign_key_rejected":true,"ttl_drift_checked":tidb,"ttl_job_interval":ttl_job_interval,"drop_recreate_checked":true,
+        "rows_preserved":true,"bundled_index_jobs_checked":bundle_jobs,"ddl_job_validation_checked":true,
+        "samples":5,"validations_per_sample":25,"sample_seconds":samples,
+        "scope":"Actual ddl::validate on real SQL with fresh metadata, Unicode database, FK/partition/index/TTL and negative schema checks; fixed weak-table validation timing only."})
+        );
+        Ok(())
+    }
+}
 
 #[cfg(test)]
-mod pinned_go_error_tests;
+mod pinned_mysql_writer_tests {
+    //! Exercise native writer inputs through the production DDL constructor.
+    use super::*;
+    use serde_json::json;
+    use sqlparser::ast::{AlterTableOperation, TableConstraint};
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/mysql-writer-original-native.json"
+        ))
+        .unwrap()
+    }
+
+    fn index_job(row: &Value) -> (Value, Value, Value) {
+        let args = &row["data"]["arguments"]["items"];
+        let query = args[0]["value"].as_str().unwrap();
+        let after = args[1]["value"]["table_info"].clone();
+        let ids = args[2]["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|id| id["value"].as_i64().unwrap())
+            .collect::<Vec<_>>();
+        let mut before = after.clone();
+        before["index_info"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|index| !ids.contains(&index["id"].as_i64().unwrap()));
+        let statement = crate::sql_timestamp::parse(query).unwrap();
+        let sqlparser::ast::Statement::AlterTable(alter) = statement else {
+            panic!("native index input is not ALTER TABLE");
+        };
+        // The Go helper captures post metadata and index IDs, rather than its job.
+        // This adapter constructs a valid pre-schema and job frame for the Rust
+        // constructor; the SQL and all post-column/index definitions stay native.
+        let mut jobs = Vec::new();
+        for operation in alter.operations {
+            let kind = match operation {
+                AlterTableOperation::AddConstraint { constraint, .. } => {
+                    if matches!(constraint, TableConstraint::PrimaryKey(_)) {
+                        before["index_info"]
+                            .as_array_mut()
+                            .unwrap()
+                            .retain(|index| index["is_primary"] != true);
+                        before["pk_is_handle"] = json!(false);
+                        for column in before["cols"].as_array_mut().unwrap() {
+                            let flag = column["type"]["Flag"].as_u64().unwrap();
+                            column["type"]["Flag"] = json!(flag & !2);
+                        }
+                        32
+                    } else {
+                        7
+                    }
+                }
+                AlterTableOperation::AddColumn { column_def, .. } => {
+                    before["cols"].as_array_mut().unwrap().retain(|column| {
+                        column["name"]["O"].as_str().unwrap() != column_def.name.value
+                    });
+                    5
+                }
+                AlterTableOperation::DropIndex { name } => {
+                    // Supply a disposable existing secondary index for DROP. Its
+                    // historical column is outside the captured helper inputs.
+                    let mut index = after["index_info"].as_array().unwrap()[0].clone();
+                    index["id"] = json!(1_000_000);
+                    index["idx_name"] = json!({"O":name.value,"L":name.value.to_lowercase()});
+                    index["is_primary"] = json!(false);
+                    index["is_unique"] = json!(false);
+                    before["index_info"].as_array_mut().unwrap().push(index);
+                    8
+                }
+                other => panic!("unexpected native operation: {other}"),
+            };
+            jobs.push(json!({"type":kind}));
+        }
+        let kind = if jobs.len() == 1 { 7 } else { 61 };
+        let job = json!({"type":kind,"query":query,"schema_name":"test",
+        "table_id":after["id"],"binlog":{"TableInfo":after},
+        "multi_schema_info":{"sub_jobs":jobs}});
+        (before, after, job)
+    }
+
+    #[test]
+    fn native_anonymous_index_sql_is_used_by_the_full_ddl_job_constructor() {
+        let native = fixture();
+        let mut changed = 0;
+        let mut source = 0;
+        for row in native["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "operation_restoreAnonymousIndexToNamedIndex")
+        {
+            let (before, after, job) = index_job(row);
+            let name = after["name"]["O"].as_str().unwrap();
+            let mut table = Table::from_value_mode(&before, "test", name, true).unwrap();
+            table
+                .set_target(crate::table_route::Name::new("old_target", "old_table"))
+                .unwrap();
+            let native_source = Ddl::from_source_job(job.clone(), 100, &table).unwrap();
+            assert_eq!(native_source.query, job["query"].as_str().unwrap());
+            source += 1;
+            if row["data"]["returns"]["items"][1]["value"] != true {
+                continue;
+            }
+            let ddl = Ddl::from_job(job, 100, &table).unwrap();
+            let expected = row["data"]["returns"]["items"][0]["value"]
+                .as_str()
+                .unwrap();
+            assert_eq!(ddl.query, expected, "{}", row["test"]);
+            assert_eq!(ddl.table.id, after["id"].as_i64().unwrap());
+            assert_eq!(ddl.table.target_db(), "test");
+            assert_eq!(ddl.table.target_name(), name);
+            changed += 1;
+        }
+        assert_eq!(changed, 22);
+        assert_eq!(source, 25);
+    }
+
+    #[test]
+    fn native_current_timestamp_defaults_match_the_go_writer_session_value() {
+        let native = fixture();
+        let mut count = 0;
+        for row in native["records"].as_array().unwrap().iter().filter(|row| {
+            row["kind"] == "operation_Writer.execDDL"
+                && row["root"].as_str().unwrap().starts_with("TestExecDDL_")
+                && row["root"].as_str().unwrap().contains("Timestamp")
+        }) {
+            let event = &row["data"]["arguments"]["items"][1]["value"];
+            let raw = &event["event"];
+            let table = Table::from_value_mode(
+                &event["table_info"]["table_info"],
+                raw["schema_name"].as_str().unwrap(),
+                raw["table_name"].as_str().unwrap(),
+                true,
+            )
+            .unwrap();
+            let ddl = Ddl {
+                ts: raw["finished_ts"].as_u64().unwrap(),
+                job: json!({"type":raw["type"],"_ticdc_rs_ddl_timezone":"UTC"}),
+                target_job: None,
+                table,
+                query: raw["query"].as_str().unwrap().to_owned(),
+                sql_mode: 0,
+                renamed_from: None,
+            };
+            let expected = native["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|record| {
+                    record["root"] == row["root"]
+                        && record["kind"] == "sqlmock_driver_begin"
+                        && record["data"]["operation"] == "ExecContext"
+                })
+                .filter_map(|record| record["data"]["arguments"]["items"][1]["value"].as_str())
+                .find_map(|query| {
+                    query
+                        .strip_prefix("SET TIMESTAMP = ")
+                        .filter(|v| *v != "DEFAULT")
+                });
+            assert_eq!(
+                crate::sql_timestamp::origin(&ddl, chrono_tz::UTC).as_deref(),
+                expected
+            );
+            assert_eq!(
+                expected.is_some(),
+                row["root"].as_str().unwrap().contains("UsesOrigin")
+            );
+            count += 1;
+        }
+        assert_eq!(count, 2);
+    }
+
+    fn secondary_names(info: &Value) -> Vec<String> {
+        let mut names = info["index_info"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|index| index["is_primary"] != true)
+            .map(|index| index["idx_name"]["O"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    }
+
+    async fn actual_secondary_names(
+        down: &mut MySqlConnection,
+        table: &str,
+    ) -> Result<Vec<String>> {
+        let names: Vec<Vec<u8>> = sqlx::query_scalar(
+            "SELECT DISTINCT CAST(INDEX_NAME AS BINARY) FROM information_schema.statistics \
+         WHERE TABLE_SCHEMA='test' AND TABLE_NAME=? AND INDEX_NAME<>'PRIMARY' \
+         ORDER BY 1",
+        )
+        .bind(table)
+        .fetch_all(down)
+        .await?;
+        Ok(names
+            .into_iter()
+            .map(String::from_utf8)
+            .collect::<std::result::Result<_, _>>()?)
+    }
+
+    fn native_wire_commands(path: &std::path::Path, skip: usize) -> Result<Vec<String>> {
+        let rows = std::fs::read(path)?;
+        rows.split(|byte| *byte == b'\n')
+            .filter(|line| !line.is_empty())
+            .skip(skip)
+            .map(serde_json::from_slice::<Value>)
+            .filter_map(|row| match row {
+                Ok(row) if row["kind"] == "request" && row["command"] == 3 => {
+                    let sql = row["sql"].as_str().unwrap();
+                    Some(Ok(sql
+                        .strip_prefix("/*")
+                        .and_then(|body| body.split_once("*/"))
+                        .map_or(sql, |(_, body)| body.trim_start())
+                        .to_owned()))
+                }
+                Ok(_) => None,
+                Err(error) => Some(Err(error.into())),
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires owned MYSQL_WRITER_INDEX_TARGET and WIRE"]
+    async fn original_index_and_timestamp_ddl_execute_native_sql_and_preserve_like_names(
+    ) -> Result<()> {
+        let uri = std::env::var("MYSQL_WRITER_INDEX_TARGET")?;
+        let wire = std::path::PathBuf::from(std::env::var("MYSQL_WRITER_INDEX_WIRE")?);
+        let native = fixture();
+        let records = native["records"].as_array().unwrap();
+        let resume_first = std::env::var("MYSQL_WRITER_INDEX_RESUME_FIRST").as_deref() == Ok("1");
+        let mut down = crate::sql_sink::connect(&uri).await?;
+        down.execute("CREATE DATABASE IF NOT EXISTS test").await?;
+        down.execute("USE test").await?;
+        let mut indexes = Vec::new();
+        for (position, call) in records
+            .iter()
+            .filter(|row| {
+                row["kind"] == "operation_restoreAnonymousIndexToNamedIndex"
+                    && row["data"]["returns"]["items"][1]["value"] == true
+            })
+            .enumerate()
+        {
+            let (before, after, job) = index_job(call);
+            let name = after["name"]["O"].as_str().unwrap();
+            let table = Table::from_value_mode(&before, "test", name, true)?;
+            let ddl = Ddl::from_job(job, 100, &table)?;
+            let query = call["data"]["returns"]["items"][0]["value"]
+                .as_str()
+                .unwrap();
+            assert_eq!(ddl.query, query);
+            let resumed = position == 0 && resume_first;
+            if resumed {
+                // The predecessor completed this DDL and its full schema check.
+                // Re-read the retained database; do not submit that event twice.
+                validate(&mut down, &ddl.table).await?;
+            } else {
+                down.execute(format!("DROP TABLE IF EXISTS {}", table.qualified).as_str())
+                    .await?;
+                down.execute(table.create_sql(0)?.as_str()).await?;
+                ddl.execute(&mut down, "native-index", false).await?;
+            }
+            let names = actual_secondary_names(&mut down, name).await?;
+            assert_eq!(names, secondary_names(&after));
+            let observation = json!({"root":call["root"],"test":call["test"],"site":call["site"],
+            "sequence":call["sequence"],"query":ddl.query,"secondary_names":names,
+            "resumed_from_retained_postcondition":resumed});
+            if resumed {
+                println!("MYSQL_WRITER_NATIVE_INDEX_RESUMED_FIRST {observation}");
+            }
+            indexes.push(observation);
+        }
+        assert_eq!(indexes.len(), 22);
+        // Both metadata objects are the unchanged native arguments to the original
+        // final assertions, after the original nine-call index sequence.
+        let metadata = |site: &str| -> &Value {
+            &records
+                .iter()
+                .find(|row| {
+                    row["root"] == "TestCreateTableLikeKeepsAnonymousIndexNamesAfterDDLWaitCases"
+                        && row["kind"] == "assertion"
+                        && row["site"] == site
+                })
+                .unwrap()["data"]["arguments"]["items"][0]["value"]["table_info"]
+        };
+        let source_info = metadata("mysql_writer_ddl_index_rewrite_test.go:506:10");
+        let like_info = metadata("mysql_writer_ddl_index_rewrite_test.go:507:10");
+        let source = Table::from_value(source_info, "test", "t_anon_idx")?;
+        down.execute("DROP TABLE IF EXISTS test.t_anon_idx_like")
+            .await?;
+        // The preceding loop also executes another root after this table's final
+        // operation; validate the retained source independently before CREATE LIKE.
+        let source_names = actual_secondary_names(&mut down, "t_anon_idx").await?;
+        assert_eq!(source_names, secondary_names(source_info));
+        let query = "create table t_anon_idx_like like t_anon_idx";
+        let job =
+            json!({"type":3,"query":query,"schema_name":"test", "binlog":{"TableInfo":like_info}});
+        let ddl = Ddl::from_source_job(job, 101, &Table::absent("test", "t_anon_idx_like"))?;
+        ddl.execute(&mut down, "native-like", false).await?;
+        let like_names = actual_secondary_names(&mut down, "t_anon_idx_like").await?;
+        assert_eq!(like_names, secondary_names(like_info));
+        assert_eq!(like_names, source_names);
+        assert_eq!(source.id, source_info["id"].as_i64().unwrap());
+        let mut timestamps = Vec::new();
+        for call in records.iter().filter(|row| {
+            row["kind"] == "operation_Writer.execDDL"
+                && row["root"].as_str().unwrap().contains("Timestamp")
+        }) {
+            let value = &call["data"]["arguments"]["items"][1]["value"];
+            let event = &value["event"];
+            down.execute("DROP TABLE IF EXISTS test.t").await?;
+            down.execute("create table test.t (id int primary key)")
+                .await?;
+            down.execute("INSERT INTO test.t VALUES (1)").await?;
+            let table = Table::from_value(&value["table_info"]["table_info"], "test", "t")?;
+            let ddl = Ddl {
+                ts: event["finished_ts"].as_u64().unwrap(),
+                job: json!({"type":event["type"],"_ticdc_rs_ddl_timezone":"UTC"}),
+                target_job: None,
+                table,
+                query: event["query"].as_str().unwrap().to_owned(),
+                sql_mode: 0,
+                renamed_from: None,
+            };
+            let start = std::fs::read(&wire)?
+                .split(|byte| *byte == b'\n')
+                .filter(|line| !line.is_empty())
+                .count();
+            ddl.execute(&mut down, "native-timestamp", false).await?;
+            let commands = native_wire_commands(&wire, start)?;
+            let expected = records
+                .iter()
+                .filter(|row| {
+                    row["root"] == call["root"]
+                        && row["kind"] == "sqlmock_driver_begin"
+                        && row["data"]["operation"] == "ExecContext"
+                })
+                .filter_map(|row| row["data"]["arguments"]["items"][1]["value"].as_str())
+                .filter(|sql| sql.starts_with("SET TIMESTAMP") || *sql == ddl.query)
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            let actual = commands
+                .iter()
+                .filter(|sql| sql.starts_with("SET TIMESTAMP") || **sql == ddl.query)
+                .cloned()
+                .collect::<Vec<_>>();
+            assert_eq!(actual, expected);
+            let current = call["root"].as_str().unwrap().contains("UsesOrigin");
+            let row_value: Vec<u8> = sqlx::query_scalar(if current {
+                "SELECT CAST(updatetime AS BINARY) FROM test.t WHERE id=1"
+            } else {
+                "SELECT CAST(age AS BINARY) FROM test.t WHERE id=1"
+            })
+            .fetch_one(&mut down)
+            .await?;
+            let row_value = String::from_utf8(row_value)?;
+            let expected_value = if current {
+                "2024-07-03 09:46:40.123456"
+            } else {
+                "1"
+            };
+            assert_eq!(row_value, expected_value);
+            timestamps.push(
+                json!({"root":call["root"],"site":call["site"],"sequence":call["sequence"],
+            "commands":actual,"existing_row_value":row_value,"source_input_unchanged":true}),
+            );
+        }
+        assert_eq!(timestamps.len(), 2);
+        println!(
+            "MYSQL_WRITER_NATIVE_INDEX_SESSION {}",
+            json!({"completed":true,
+        "indexes":indexes,"timestamps":timestamps,"source_secondary_names":source_names,
+        "like_secondary_names":like_names,"create_like_query":query,
+        "source_inputs_are_native_metadata_not_KV":true})
+        );
+        Ok(())
+    }
+}
 
 #[cfg(test)]
-mod pinned_event_metadata_tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actual_index_visibility_jobs_preserve_rows_keys_and_other_indexes() {
+        let jobs: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/index-visibility-jobs.json"
+        ))
+        .unwrap();
+        let invisible = |table: &Table, name: &str| {
+            let schema: Value = serde_json::from_str(&table.fingerprint).unwrap();
+            schema["index_info"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|index| index["idx_name"]["O"] == name)
+                .unwrap()["is_invisible"]
+                .as_bool()
+                .unwrap()
+        };
+        for render_sql in [false, true] {
+            let mut before =
+                Table::from_value_mode(&jobs[0]["binlog"]["TableInfo"], "test", "t3", true)
+                    .unwrap();
+            assert!(invisible(&before, "i_idx"));
+            for (job, expected) in jobs[1..].iter().zip([false, true]) {
+                let ddl = Ddl::from_job_inner(job.clone(), 100, &before, render_sql).unwrap();
+                assert_eq!(ddl.table.id, before.id);
+                assert_eq!(ddl.table.keys, before.keys);
+                assert_eq!(ddl.table.spans(), before.spans());
+                assert_eq!(ddl.query, job["query"].as_str().unwrap());
+                assert_eq!(invisible(&ddl.table, "i_idx"), expected);
+                assert!(invisible(&ddl.table, "j_idx"));
+                assert!(invisible(&ddl.table, "k_idx"));
+                before = ddl.table;
+            }
+        }
+    }
+
+    #[test]
+    fn actual_rebase_auto_id_job_preserves_keys_and_replays_the_source_statement() {
+        let jobs: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/rebase-auto-id-jobs.json"
+        ))
+        .unwrap();
+        let before =
+            Table::from_value(&jobs[0]["binlog"]["TableInfo"], "test", "products").unwrap();
+        assert_eq!(jobs[0]["binlog"]["TableInfo"]["auto_inc_id"], 0);
+        for render_sql in [false, true] {
+            let ddl = Ddl::from_job_inner(jobs[1].clone(), 470244170169057286, &before, render_sql)
+                .unwrap();
+            assert_eq!(ddl.table.id, before.id);
+            assert_eq!(ddl.table.keys, before.keys);
+            assert_eq!(ddl.table.primary, before.primary);
+            assert_eq!(ddl.job["binlog"]["TableInfo"]["auto_inc_id"], 101);
+            assert_eq!(ddl.query, "ALTER TABLE products AUTO_INCREMENT = 101;");
+            assert_eq!(
+                blocked_tables(&ddl.job, &[&before]).unwrap(),
+                vec![("test".into(), "products".into())]
+            );
+        }
+    }
+
+    #[test]
+    fn actual_add_primary_key_job_updates_source_and_sql_schemas() {
+        let jobs: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/add-primary-key-jobs.json"
+        ))
+        .unwrap();
+        let before =
+            Table::from_value_mode(&jobs[0]["binlog"]["TableInfo"], "test", "TX_SQL", true)
+                .unwrap();
+        assert!(before.keys.is_empty());
+        for render_sql in [false, true] {
+            let ddl = Ddl::from_job_inner(jobs[1].clone(), 470242525030383630, &before, render_sql)
+                .unwrap();
+            assert_eq!(ddl.table.id, before.id);
+            assert!(ddl.table.primary);
+            assert_eq!(ddl.table.keys.len(), 1);
+            assert_eq!(ddl.table.columns[ddl.table.keys[0].0].name, "SQL_ID");
+            assert_eq!(ddl.query, jobs[1]["query"].as_str().unwrap());
+            assert_eq!(
+                blocked_tables(&ddl.job, &[&before]).unwrap(),
+                vec![("test".into(), "TX_SQL".into())]
+            );
+        }
+        // ADD PRIMARY KEY must replay its source statement even when another
+        // column would normally select metadata-based ALTER rendering.
+        let mut jobs = jobs;
+        for job in &mut jobs {
+            job["binlog"]["TableInfo"]["cols"][1]["type"] = serde_json::json!({
+                "Tp":12,"Flag":128,"Flen":26,"Decimal":6,
+                "Charset":"binary","Collate":"binary"
+            });
+        }
+        let before =
+            Table::from_value_mode(&jobs[0]["binlog"]["TableInfo"], "test", "TX_SQL", true)
+                .unwrap();
+        let ddl = Ddl::from_job(jobs[1].clone(), 470242525030383630, &before).unwrap();
+        assert_eq!(ddl.query, jobs[1]["query"].as_str().unwrap());
+        assert!(ddl.table.primary);
+    }
+
+    #[test]
+    fn validation_transport_failures_preserve_cause_and_schema_drift_is_fatal() {
+        let transport = sqlx::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "metadata read timed out",
+        ));
+        let error = validation_error(
+            "DDL result",
+            anyhow::Error::from(transport).context("metadata"),
+        );
+        assert!(!error.is::<Fatal>());
+        assert!(matches!(
+            error.downcast_ref::<sqlx::Error>(),
+            Some(sqlx::Error::Io(e)) if e.kind() == std::io::ErrorKind::TimedOut
+        ));
+        assert!(format!("{error:#}").contains("DDL result: metadata"));
+        let pending = validation_error(
+            "DDL result",
+            crate::ddl_job::Pending("external job 7 still running".into()).into(),
+        );
+        assert!(!pending.is::<Fatal>());
+        assert!(pending.is::<crate::ddl_job::Pending>());
+        let error = validation_error("DDL result", anyhow::anyhow!("column type changed"));
+        assert!(error.is::<Fatal>());
+        assert!(error.to_string().contains("column type changed"));
+    }
+
+    #[test]
+    fn ignorable_ddl_errors_match_unmodified_native_go() {
+        let native: Vec<u16> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/shared-sql-native.json"
+        ))
+        .unwrap();
+        let actual = (0..=u16::MAX)
+            .filter(|n| ignorable_number(*n, false))
+            .collect::<Vec<_>>();
+        assert_eq!(actual, native);
+        assert!(!ignorable_number(1146, false));
+        assert!(ignorable_number(1146, true));
+    }
+
+    #[test]
+    fn source_diagnostics_match_native_restore_without_rewriting_string_values() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/ddl-replay-native.json"
+        ))
+        .unwrap();
+        for case in cases {
+            let job = serde_json::json!({"type":case["kind"],"query":case["sql"]});
+            assert_eq!(
+                source_query(&job).unwrap(),
+                case["restored"].as_str().unwrap(),
+                "{}",
+                case["sql"]
+            );
+        }
+    }
+
+    #[test]
+    fn async_ddl_dependencies_keep_old_names_and_resolve_like_shared_schema() {
+        let table =
+            Table::from_value(&fixture()["binlog"]["TableInfo"], "Source", "items").unwrap();
+        for kind in [7, 11, 14, 42, 47, 61] {
+            assert_eq!(
+                blocked_tables(
+                    &serde_json::json!({"type":kind,"schema_name":"New","table_name":"renamed"}),
+                    &[&table]
+                )
+                .unwrap(),
+                vec![("Source".into(), "items".into())]
+            );
+        }
+        for (query, expected) in [
+            ("CREATE TABLE target LIKE `src`.`items`", ("src", "items")),
+            ("CREATE TABLE target LIKE items", ("Source", "items")),
+            (
+                "CREATE TABLE target (LIKE `s``rc`.`li.ke`)",
+                ("s`rc", "li.ke"),
+            ),
+        ] {
+            let job = serde_json::json!({"type":3,"query":query,"schema_name":"Dest","involving_schema_info":[{"database":"Dest","table":"items","mode":0},{"database":"Source","table":"items","mode":1}]});
+            assert_eq!(
+                blocked_tables(&job, &[]).unwrap(),
+                vec![(expected.0.into(), expected.1.into())]
+            );
+        }
+        let fallback = serde_json::json!({"type":3,"schema_name":"Default","query":"CREATE TABLE target LIKE items"});
+        assert_eq!(
+            blocked_tables(&fallback, &[]).unwrap(),
+            vec![("Default".into(), "items".into())]
+        );
+    }
+
+    #[test]
+    fn source_create_like_qualifies_shared_reference_before_target_routing() {
+        for (query, source, expected) in [
+            (
+                "CREATE TABLE `extra`.`copy` LIKE users",
+                "source",
+                "CREATE TABLE `extra`.`copy` LIKE `source`.users",
+            ),
+            (
+                "CREATE TABLE copy (LIKE `u``sers`)",
+                "源库",
+                "CREATE TABLE copy (LIKE `源库`.`u``sers`)",
+            ),
+            (
+                "/* 源注释 */ CREATE TABLE copy\nLIKE /* 保留 */ users; -- 原样",
+                "源`库",
+                "/* 源注释 */ CREATE TABLE copy\nLIKE /* 保留 */ `源``库`.users; -- 原样",
+            ),
+            (
+                "CREATE TABLE copy LIKE `source`.`users`",
+                "ignored",
+                "CREATE TABLE copy LIKE `source`.`users`",
+            ),
+            (
+                "CREATE TABLE copy LIKE users",
+                "extra",
+                "CREATE TABLE copy LIKE users",
+            ),
+        ] {
+            let name = if query.contains("u``sers") {
+                "u`sers"
+            } else {
+                "users"
+            };
+            let job = serde_json::json!({"type":3,"schema_name":"extra","query":query,
+                "involving_schema_info":[{"database":"extra","table":name,"mode":0},
+                    {"database":source,"table":name,"mode":1}]});
+            assert_eq!(source_create_query(&job).unwrap(), expected);
+        }
+        let job = serde_json::json!({"type":3,"schema_name":"source_extra_db",
+            "query":"CREATE TABLE `source_extra_db`.`external_users_from_default` LIKE `users`",
+            "involving_schema_info":[{"database":"source_extra_db","table":"external_users_from_default","mode":0},
+              {"database":"source_db","table":"users","mode":1}]});
+        let rules = crate::table_route::Spec::from_replica(&serde_json::json!({"sink":{"dispatchers":[
+          {"matcher":["source_db.*"],"target-schema":"target_db","target-table":"{table}_routed"},
+          {"matcher":["source_extra_db.*"],"target-schema":"target_extra_db","target-table":"{table}_routed"}
+        ]}})).unwrap();
+        let projected = rules
+            .compile()
+            .unwrap()
+            .rewrite_ddl(&source_create_query(&job).unwrap(), "source_extra_db", 3)
+            .unwrap();
+        assert_eq!(projected, "CREATE TABLE `target_extra_db`.`external_users_from_default_routed` LIKE `target_db`.`users_routed`");
+        let mut ambiguous = job.clone();
+        ambiguous["involving_schema_info"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"database":"other","table":"users","mode":1}));
+        assert!(source_create_query(&ambiguous).is_err());
+    }
+
+    #[test]
+    fn ordinary_create_does_not_parse_tidb_extensions_or_expression_like_as_a_dependency() {
+        for query in [
+            "CREATE TABLE target (n INT, g INT AS (n LIKE 'a%'))",
+            "CREATE TABLE target (v VECTOR(3)) /*T![clustered_index] CLUSTERED */",
+            "CREATE TABLE target AS SELECT * FROM source WHERE n LIKE 'a%'",
+        ] {
+            assert!(blocked_tables(
+                &serde_json::json!({"type":3,"schema_name":"db","query":query}),
+                &[]
+            )
+            .unwrap()
+            .is_empty());
+        }
+        assert!(blocked_tables(
+            &serde_json::json!({"type":3,"query":"CREATE TABLE x LIKE ?"}),
+            &[]
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn completed_generated_jobs_preserve_definitions_through_history() {
+        let fixtures: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/generated-jobs.json"))
+                .unwrap();
+        let mut table = Table::absent("test", "generated_fixture");
+        for job in fixtures["jobs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|j| j["table_name"] == "generated_fixture")
+        {
+            assert!(relevant(job, &table));
+            let ddl = Ddl::from_job(job.clone(), 100, &table).unwrap();
+            let saved: Value = serde_json::from_str(&ddl.table.fingerprint).unwrap();
+            table = Table::from_value(&saved, "test", "generated_fixture").unwrap();
+            assert!(table.create_sql(0).unwrap().contains("GENERATED ALWAYS AS"));
+        }
+        let g = table.columns.iter().find(|c| c.name == "g").unwrap();
+        assert!(g.virtual_generated());
+        assert_eq!(
+            crate::expression::parse(g.generated_expr()).unwrap(),
+            crate::expression::parse("(n+1)*2").unwrap()
+        );
+        assert!(table
+            .columns
+            .iter()
+            .any(|c| c.name == "addv" && c.virtual_generated()));
+        let job = fixtures["jobs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["table_name"] == "mysql_gen_mode")
+            .unwrap();
+        let old = Table::absent("test", "mysql_gen_mode");
+        let ddl = Ddl::from_job(job.clone(), 101, &old).unwrap();
+        assert_ne!(ddl.job["sql_mode"].as_u64().unwrap() & (1 << 20), 0);
+        assert_eq!(ddl.sql_mode & (1 << 20), 0);
+        let replay = Ddl::from_job(ddl.job.clone(), 101, &old).unwrap();
+        assert_eq!(replay.sql_mode, ddl.sql_mode);
+        assert_eq!(replay.query, ddl.query);
+    }
+
+    #[test]
+    fn real_partition_jobs_switch_physical_spans_even_when_logical_id_stays() {
+        let fixtures: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/partition-jobs.json"))
+                .unwrap();
+        let mut table = Table::absent("test", "partition_fixture");
+        for job in fixtures["jobs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|j| j["table_name"] == "partition_fixture")
+        {
+            assert!(relevant(job, &table));
+            let previous = table.physical.clone();
+            let id = table.id;
+            let ddl = Ddl::from_job(job.clone(), 100, &table).unwrap();
+            let kind = job["type"].as_u64().unwrap();
+            if matches!(kind, 19 | 20 | 23 | 64) {
+                assert_eq!(ddl.table.id, id);
+                assert_ne!(ddl.table.physical, previous);
+            }
+            if matches!(kind, 71 | 72) {
+                assert_ne!(ddl.table.id, id);
+            }
+            table = ddl.table;
+        }
+        assert_eq!(table.physical.len(), 2); // HASH after COALESCE.
+    }
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!("../../../tests/fixtures/add-column-job.json")).unwrap()
+    }
+
+    fn ttl_fixture() -> Value {
+        let mut info = fixture()["binlog"]["TableInfo"].clone();
+        info["cols"].as_array_mut().unwrap().truncate(2);
+        info["cols"][1]["name"] = serde_json::json!({"O":"created","L":"created"});
+        info["cols"][1]["type"] = serde_json::json!({
+            "Tp":12,"Flag":0,"Flen":19,"Decimal":0,
+            "Charset":"binary","Collate":"binary"
+        });
+        info["ttl_info"] = serde_json::json!({"column":{"O":"created","L":"created"},
+            "interval_expr":"1","interval_time_unit":5,"enable":true,"job_interval":"7h"});
+        info
+    }
+
+    #[test]
+    fn source_create_ttl_projection_preserves_native_definition_and_original_job() {
+        let info = ttl_fixture();
+        for kind in [3, 60] {
+            let job = serde_json::json!({"type":kind,"schema_name":"test",
+                "query":"CREATE TABLE items(id BIGINT PRIMARY KEY,created DATETIME) TTL=created + INTERVAL 1 DAY TTL_ENABLE='ON' TTL_JOB_INTERVAL='7h'",
+                "binlog":{"TableInfo":info,"MultipleTableInfos":[info]}});
+            let ddl =
+                Ddl::from_source_job(job.clone(), 100, &Table::absent("test", "items")).unwrap();
+            assert_eq!(ddl.job, job, "source job remains available for recovery");
+            assert_eq!(
+                serde_json::from_str::<Value>(&ddl.table.fingerprint).unwrap()["ttl_info"],
+                info["ttl_info"]
+            );
+            crate::ttl::validate(&info, "TiDB", &ddl.query).unwrap();
+            assert!(ddl.query.starts_with("CREATE TABLE `test`.`items`"));
+            assert!(ddl.query.contains("TTL_ENABLE='OFF'"));
+            assert!(ddl.query.contains("TTL_JOB_INTERVAL='7h'"));
+        }
+        let mut ordinary = info;
+        ordinary["ttl_info"] = Value::Null;
+        let query = "CREATE TABLE items(id BIGINT PRIMARY KEY, note TEXT COMMENT 'TTL_ENABLE=ON')";
+        let job = serde_json::json!({"type":3,"schema_name":"test","query":query,
+            "binlog":{"TableInfo":ordinary}});
+        assert_eq!(
+            Ddl::from_source_job(job, 100, &Table::absent("test", "items"))
+                .unwrap()
+                .query,
+            query
+        );
+    }
+
+    #[test]
+    fn source_alter_ttl_projection_cannot_enable_downstream_expiration() {
+        let info = ttl_fixture();
+        let mut before = info.clone();
+        before["ttl_info"] = Value::Null;
+        let mut table = Table::from_value(&before, "test", "items").unwrap();
+        for query in [
+            "ALTER TABLE items TTL=created + INTERVAL 1 DAY",
+            "ALTER TABLE items TTL_ENABLE='ON'",
+            "ALTER TABLE items TTL_JOB_INTERVAL='7h'",
+        ] {
+            let job = serde_json::json!({"type":65,"query":query,"binlog":{"TableInfo":info}});
+            let ddl = Ddl::from_source_job(job.clone(), 100, &table).unwrap();
+            assert_eq!(ddl.job, job);
+            crate::ttl::validate(&info, "TiDB", &ddl.query).unwrap();
+            assert!(ddl.query.starts_with("ALTER TABLE `test`.`items`"));
+            assert!(ddl.query.contains("TTL_ENABLE='OFF'"));
+            assert!(ddl.query.contains("TTL_JOB_INTERVAL='7h'"));
+            table = ddl.table;
+        }
+        let job = serde_json::json!({"type":67,"query":"ALTER TABLE items REMOVE TTL",
+            "binlog":{"TableInfo":before}});
+        let ddl = Ddl::from_source_job(job.clone(), 101, &table).unwrap();
+        assert_eq!(ddl.job, job);
+        assert_eq!(
+            ddl.query,
+            "ALTER TABLE `test`.`items` /*T![ttl] REMOVE TTL */"
+        );
+        assert!(
+            serde_json::from_str::<Value>(&ddl.table.fingerprint).unwrap()["ttl_info"].is_null()
+        );
+    }
+
+    fn row(job: &Value) -> Row {
+        let data = job.to_string();
+        let mut value = vec![128, 0, 1, 0, 0, 0, 5];
+        value.extend_from_slice(&(data.len() as u16).to_le_bytes());
+        value.extend_from_slice(data.as_bytes());
+        Row {
+            commit_ts: 100,
+            op_type: 1,
+            value,
+            ..Row::default()
+        }
+    }
+
+    #[test]
+    fn timestamp_column_ddl_uses_utc_metadata_and_preserves_on_update() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/temporal-rows.json"))
+                .unwrap();
+        let mut old = fixture["table_info"].clone();
+        old["cols"].as_array_mut().unwrap().pop();
+        let table = Table::from_value(&old, "test", "temporal_fixture").unwrap();
+        let add = Ddl::from_job(fixture["jobs"]["5"].clone(), 100, &table).unwrap();
+        assert!(add.query.contains(
+            "ADD COLUMN `added` timestamp(6) NOT NULL DEFAULT '2002-03-03 21:06:07.123456'"
+        ));
+        assert!(!add.query.contains("CHANGE COLUMN `created`"));
+        assert!(add
+            .table
+            .create_sql(0)
+            .unwrap()
+            .contains("DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)"));
+        let change = Ddl::from_job(fixture["jobs"]["15"].clone(), 200, &add.table).unwrap();
+        assert!(change
+            .query
+            .contains("DEFAULT '2003-04-04 22:07:08.654321'"));
+        let mut job = fixture["jobs"]["15"].clone();
+        job["type"] = Value::from(12);
+        job["binlog"]["TableInfo"]["cols"][3]["type"]["Tp"] = Value::from(12);
+        assert!(Ddl::from_job(job, 300, &change.table).is_err());
+    }
+
+    #[test]
+    fn temporal_reorg_keeps_data_when_modify_changes_the_column_id() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/temporal-rows.json"))
+                .unwrap();
+        let mut job = fixture["jobs"]["12"].clone();
+        let mut schema = job["binlog"]["TableInfo"].clone();
+        let cols = schema["cols"].as_array_mut().unwrap();
+        let mut col = cols.remove(2);
+        col["id"] = Value::from(5);
+        col["name"] = serde_json::json!({"O":"duration","L":"duration"});
+        col["type"]["Decimal"] = Value::from(6);
+        cols.insert(5, col);
+        let old = Table::from_value(&schema, "test", "temporal_items").unwrap();
+        for _ in 0..2 {
+            let ddl = Ddl::from_job(job.clone(), 100, &old).unwrap();
+            assert!(ddl
+                .query
+                .contains("CHANGE COLUMN `duration` `span` time(3) NULL AFTER `d`"));
+            assert!(!ddl.query.contains("DROP COLUMN"));
+            assert_eq!(ddl.table.columns[2].id, 11);
+            job["raw_args"] = serde_json::json!([
+                job["raw_args"]["column"],
+                job["raw_args"]["old_column_name"]
+            ]);
+        }
+        job["raw_args"] = Value::Null;
+        assert!(Ddl::from_job(job, 100, &old).is_err());
+    }
+
+    #[test]
+    fn parses_only_successful_target_jobs_and_retains_event_commit_ts() {
+        let mut job = fixture();
+        let table = Table::from_value(&job["binlog"]["TableInfo"], "test", "items").unwrap();
+        let mut jobs_schema = job["binlog"]["TableInfo"].clone();
+        jobs_schema["cols"][1]["name"]["O"] = Value::from("job_meta");
+        jobs_schema["cols"][1]["id"] = Value::from(5);
+        let jobs = Table::from_value(&jobs_schema, "mysql", "tidb_ddl_job").unwrap();
+        for state in [0, 1, 2, 3, 5, 6] {
+            job["state"] = Value::from(state);
+            assert!(Ddl::parse(&row(&job), &jobs, &table).unwrap().is_none());
+        }
+        job["state"] = Value::from(4);
+        let ddl = Ddl::parse(&row(&job), &jobs, &table).unwrap().unwrap();
+        assert_eq!(ddl.ts, 100); // Binlog FinishedTS is zero at the Done transition.
+        assert_eq!(ddl.table.columns.len(), 3);
+        job["table_id"] = Value::from(999);
+        assert!(Ddl::parse(&row(&job), &jobs, &table).unwrap().is_none());
+        let mut delete = row(&Value::Null);
+        delete.op_type = 2;
+        assert!(Ddl::parse(&delete, &jobs, &table).unwrap().is_none());
+    }
+
+    #[test]
+    fn unsupported_or_partially_supported_multi_schema_jobs_fail() {
+        let mut job = fixture();
+        let table = Table::from_value(&job["binlog"]["TableInfo"], "test", "items").unwrap();
+        job["type"] = Value::from(34);
+        assert!(Ddl::from_job(job.clone(), 100, &table).is_err());
+        job["type"] = Value::from(61);
+        job["multi_schema_info"] = serde_json::json!({"sub_jobs":[{"type":5},{"type":6}]});
+        assert!(Ddl::from_job(job.clone(), 100, &table).is_ok());
+        job["multi_schema_info"]["sub_jobs"][1]["type"] = Value::from(34);
+        assert!(Ddl::from_job(job, 100, &table).is_err());
+    }
+
+    #[test]
+    fn sql_mode_preserves_ddl_parsing_flags_without_obsolete_user_mode() {
+        assert_eq!(
+            sql_mode((1 << 2) | (1 << 20) | (1 << 28)),
+            "ANSI_QUOTES,NO_BACKSLASH_ESCAPES"
+        );
+        assert_eq!(sql_mode(0), "");
+        assert!(sql_mode(1436549152).contains("STRICT_TRANS_TABLES"));
+    }
+
+    #[test]
+    fn real_lifecycle_jobs_follow_identity_and_scope_multi_table_rename() {
+        let jobs: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/table-lifecycle-jobs.json"
+        ))
+        .unwrap();
+        let mut internal = jobs[0]["binlog"]["TableInfo"].clone();
+        internal["cols"][1]["name"]["O"] = Value::from("job_meta");
+        internal["cols"][1]["id"] = Value::from(5);
+        let internal = Table::from_value(&internal, "mysql", "tidb_ddl_job").unwrap();
+        let mut state = Table::absent("test", "life");
+        let expected = [
+            (114, "test", "life"),
+            (114, "life_dest", "renamed"),
+            (117, "life_dest", "renamed"),
+            (0, "life_dest", "renamed"),
+            (120, "life_dest", "renamed"),
+            (120, "life_dest", "final"),
+        ];
+        for (job, (id, db, name)) in jobs.iter().zip(expected) {
+            let ddl = Ddl::parse(&row(job), &internal, &state).unwrap().unwrap();
+            assert_eq!(
+                (ddl.table.id, ddl.table.db.as_str(), ddl.table.name.as_str()),
+                (id, db, name)
+            );
+            if job["type"] == 47 {
+                // This real job's TableID=122 is another table. Replay only our
+                // table 120, not the unrelated rename in the original SQL.
+                assert_ne!(job["table_id"].as_i64(), Some(state.id));
+                assert_eq!(
+                    ddl.query,
+                    "RENAME TABLE `life_dest`.`renamed` TO `life_dest`.`final`"
+                );
+                assert!(!ddl.query.contains("other"));
+            }
+            state = ddl.table;
+            state = Table::from_value(
+                &serde_json::from_str(&state.fingerprint).unwrap(),
+                "wrong",
+                "wrong",
+            )
+            .unwrap();
+            assert_eq!((state.db.as_str(), state.name.as_str()), (db, name));
+            if !state.present() {
+                assert!(!state.matches_key(b"any key"));
+            }
+        }
+        assert!(Ddl::parse(&row(&jobs[0]), &internal, &state)
+            .unwrap()
+            .is_none());
+    }
+}
 
 #[cfg(test)]
-mod pinned_go_sql_tests;
+mod pinned_go_error_tests {
+    use super::*;
+    use crate::sql_writer::pinned_go_error_tests::{error, fixture};
+
+    #[tokio::test]
+    async fn pinned_go_ignorable_mysql_ddl_exact_original_cases() {
+        let data = fixture();
+        for row in data["original_roots"]["TestIgnoreMysqlDDLError"]
+            .as_array()
+            .unwrap()
+        {
+            let error = error(row).await.unwrap().context("DDL execution");
+            let actual = error
+                .downcast_ref::<sqlx::Error>()
+                .and_then(|e| ignorable(e, false));
+            assert_eq!(
+                actual.is_some(),
+                row["expected"].as_bool().unwrap(),
+                "{row}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn pinned_go_retryable_ddl_exact_original_cases() {
+        let data = fixture();
+        for row in data["original_roots"]["TestIsRetryableDDLError"]
+            .as_array()
+            .unwrap()
+        {
+            let error = error(row).await.unwrap();
+            let expected = row["expected"].as_bool().unwrap();
+            assert_eq!(retryable(&error), expected, "{row}");
+            assert_eq!(
+                retryable(&error.context("DDL execution")),
+                expected,
+                "{row}"
+            );
+        }
+    }
+
+    #[test]
+    fn pinned_go_ddl_numeric_witnesses() {
+        let data = fixture();
+        let ignored: Vec<u16> = (0..=u16::MAX)
+            .filter(|n| ignorable_number(*n, false))
+            .collect();
+        assert_eq!(
+            serde_json::to_value(ignored).unwrap(),
+            data["ignorable_ddl_numbers"]
+        );
+        let stopped: Vec<u16> = (0..=u16::MAX).filter(|n| !retryable_number(*n)).collect();
+        assert_eq!(
+            serde_json::to_value(stopped).unwrap(),
+            data["nonretryable_ddl_numbers"]
+        );
+    }
+}
+
+#[cfg(test)]
+mod pinned_event_metadata_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/original-event-metadata-cases.json"
+        ))
+        .unwrap()
+    }
+
+    fn names(items: impl IntoIterator<Item = (String, String)>) -> Value {
+        Value::Array(
+            items
+                .into_iter()
+                .map(|(schema, table)| json!({"SchemaName":schema,"TableName":table}))
+                .collect(),
+        )
+    }
+
+    fn check(root: &str, expected_assertions: usize) {
+        let fixture = fixture();
+        let case = &fixture["cases"][root];
+        let assertions = case["assertions"].as_array().unwrap();
+        assert_eq!(assertions.len(), expected_assertions);
+        let mut projected = Vec::new();
+        for event in case["events"].as_array().unwrap() {
+            let job = &event["job"];
+            let filter = crate::filter::Spec {
+                case_sensitive: true,
+                rules: vec!["*.*".into()],
+            };
+            let mut catalog = crate::catalog::Catalog {
+                catalog_version: 1,
+                filter: filter.clone(),
+                table_route: Default::default(),
+                force_replicate: false,
+                next_key: 1,
+                tables: Vec::new(),
+                views: Vec::new(),
+            };
+            let mut tables = event["before_tables"].as_array().unwrap().clone();
+            tables.sort_by_key(|row| {
+                (
+                    row["schema"].as_str().unwrap().to_owned(),
+                    row["table_info"]["name"]["O"].as_str().unwrap().to_owned(),
+                )
+            });
+            for table in tables {
+                let info = &table["table_info"];
+                if !info["view"].is_null() || !info["sequence"].is_null() {
+                    continue;
+                }
+                let table = Table::from_value(
+                    info,
+                    table["schema"].as_str().unwrap(),
+                    info["name"]["O"].as_str().unwrap(),
+                )
+                .unwrap();
+                catalog.add(&table).unwrap();
+            }
+            let before = catalog.clone();
+            let timestamp = job["binlog"]["FinishedTS"].as_u64().unwrap();
+            let changes = crate::catalog::plan_source(
+                &mut catalog,
+                &filter.compile().unwrap(),
+                job,
+                timestamp,
+            )
+            .unwrap();
+            if crate::view_ddl::is_view(job) {
+                let ddl = crate::view_ddl::prepare(job, timestamp).unwrap();
+                projected.push(json!({"query":ddl.query}));
+                continue;
+            }
+            assert!(!changes.is_empty(), "{root}: {job}");
+            let old = changes
+                .iter()
+                .filter_map(|change| before.tables.iter().find(|member| member.key == change.key))
+                .map(|member| member.table().unwrap())
+                .collect::<Vec<_>>();
+            let blocked = blocked_tables(job, &old.iter().collect::<Vec<_>>()).unwrap();
+            let mut added = Vec::new();
+            let mut dropped = Vec::new();
+            let mut multiple = Vec::new();
+            for change in &changes {
+                let new = &change.ddl.table;
+                let old = before
+                    .tables
+                    .iter()
+                    .find(|member| member.key == change.key)
+                    .map(|member| member.table().unwrap());
+                let old_name = old
+                    .as_ref()
+                    .filter(|old| old.present())
+                    .map(|old| (&old.db, &old.name));
+                let new_name = new.present().then_some((&new.db, &new.name));
+                if old_name != new_name {
+                    if let Some((db, name)) = old_name {
+                        dropped.push((db.clone(), name.clone()));
+                    }
+                    if let Some((db, name)) = new_name {
+                        added.push((db.clone(), name.clone()));
+                    }
+                }
+                multiple.push(json!({"schema":new.db,"table":new.name,"present":new.present()}));
+            }
+            let first = &changes[0].ddl;
+            // Project source metadata from the actual plan used by sink delivery.
+            // Caller-owned JSON adapts Go's event representation; all decisions
+            // about dependencies, names, IDs, and SQL come from production code.
+            projected.push(json!({
+            "kind":first.job["type"],"schema":first.table.db,"table":first.table.name,
+            "query":first.query,"blocked":names(blocked),"added":names(added),"dropped":names(dropped),
+            "renamed_from":first.renamed_from,"multiple":multiple,
+            "single_present":changes.len()==1 && first.table.present(),
+        }));
+        }
+        for assertion in assertions {
+            let index = assertion["stage"].as_u64().unwrap() as usize;
+            let actual = &projected[index];
+            let expression = assertion["expression"].as_str().unwrap();
+            let kind = assertion["kind"].as_str().unwrap();
+            let value = if expression.contains("ddlEvent.BlockedTableNames") {
+                actual["blocked"].clone()
+            } else if expression.contains("ddlEvent.TableNameChange.AddName") {
+                actual["added"].clone()
+            } else if expression.contains("ddlEvent.TableNameChange.DropName") {
+                actual["dropped"].clone()
+            } else if expression.contains("ddlEvent.MultipleTableInfos") {
+                let items = actual["multiple"].as_array().unwrap();
+                if kind == "require.Len" {
+                    json!(items.len())
+                } else {
+                    let index = if expression.contains("[0]") { 0 } else { 1 };
+                    let field = if expression.contains("GetSchemaName") {
+                        "schema"
+                    } else {
+                        "table"
+                    };
+                    items[index][field].clone()
+                }
+            } else if expression.contains("ddlEvent.TableInfo") {
+                match kind {
+                    "require.Nil" => json!(!actual["single_present"].as_bool().unwrap()),
+                    "require.NotNil" => actual["single_present"].clone(),
+                    _ if expression.contains("GetSchemaName") => actual["schema"].clone(),
+                    _ if expression.contains("GetTableName") => actual["table"].clone(),
+                    _ => panic!("unmapped original table assertion: {expression}"),
+                }
+            } else if expression.contains("ddlEvent.ExtraSchemaName") {
+                actual["renamed_from"][0].clone()
+            } else if expression.contains("ddlEvent.ExtraTableName") {
+                actual["renamed_from"][1].clone()
+            } else if expression.contains("ddlEvent.SchemaName") {
+                actual["schema"].clone()
+            } else if expression.contains("ddlEvent.TableName") {
+                actual["table"].clone()
+            } else if expression.contains("ddlEvent.Type") {
+                actual["kind"].clone()
+            } else if expression.contains("ddlEvent.Query") {
+                actual["query"].clone()
+            } else {
+                panic!("unmapped original assertion: {expression}");
+            };
+            let expected = &assertion["expected"];
+            if kind == "require.Contains" {
+                assert!(
+                    value.as_str().unwrap().contains(expected.as_str().unwrap()),
+                    "{root}: {expression}: {value}"
+                );
+            } else {
+                assert_eq!(&value, expected, "{root}: {expression}");
+            }
+        }
+    }
+
+    #[test]
+    fn pinned_go_ddl_single_table_metadata() {
+        check("TestDDL2EventFillsSingleTableMetadata", 4);
+    }
+
+    #[test]
+    fn pinned_go_ddl_add_index_metadata() {
+        check("TestDDL2EventFillsAddIndexMetadata", 7);
+    }
+
+    #[test]
+    fn pinned_go_ddl_create_like_metadata() {
+        check("TestDDL2EventFillsCreateTableLikeMetadata", 5);
+    }
+
+    #[test]
+    fn pinned_go_ddl_cross_schema_view_metadata() {
+        check("TestDDL2EventNormalizesCrossSchemaCreateView", 1);
+    }
+
+    #[test]
+    fn pinned_go_ddl_single_rename_metadata() {
+        check("TestDDL2EventFillsRenameTableMetadata", 7);
+    }
+
+    #[test]
+    fn pinned_go_ddl_multiple_rename_metadata() {
+        check("TestDDL2EventFillsRenameTablesMetadata", 8);
+    }
+
+    #[test]
+    fn pinned_go_ddl_batch_create_metadata() {
+        check("TestBatchCreateTableDDLs2EventFillsMetadata", 9);
+    }
+}
+
+#[cfg(test)]
+mod pinned_go_sql_tests {
+    use super::*;
+    use serde_json::Value;
+    fn cases() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/original-sql-utilities-cases.json"
+        ))
+        .unwrap()
+    }
+    #[test]
+    fn pinned_original_split_queries() {
+        let fixture = cases();
+        let cases = fixture["split_queries"].as_array().unwrap();
+        assert_eq!(cases.len(), 13);
+        for case in cases {
+            let result = crate::sql_ast::split_queries(case["query"].as_str().unwrap());
+            assert_eq!(
+                result.is_err(),
+                case["expected_error"].as_bool().unwrap(),
+                "{}",
+                case["name"]
+            );
+            if let Ok(statements) = result {
+                if case["expected"].is_null() {
+                    assert!(statements.is_empty());
+                } else {
+                    assert_eq!(
+                        serde_json::to_value(statements).unwrap(),
+                        case["expected"],
+                        "{}",
+                        case["name"]
+                    );
+                }
+            }
+        }
+    }
+    #[test]
+    fn pinned_original_table_schemas() {
+        let fixture = cases();
+        let cases = fixture["table_schemas"].as_array().unwrap();
+        assert_eq!(cases.len(), 4);
+        for case in cases {
+            let actual = if case["nil_ast"] == true {
+                crate::sql_ast::table_schemas(None)
+            } else {
+                let statements = sqlparser::parser::Parser::parse_sql(
+                    &sqlparser::dialect::MySqlDialect {},
+                    case["query"].as_str().unwrap(),
+                )
+                .unwrap();
+                assert_eq!(statements.len(), 1);
+                crate::sql_ast::table_schemas(statements.first())
+            };
+            if case["expected"].is_null() {
+                assert!(actual.is_empty());
+            } else {
+                assert_eq!(
+                    serde_json::to_value(actual).unwrap(),
+                    case["expected"],
+                    "{}",
+                    case["name"]
+                );
+            }
+        }
+    }
+    #[test]
+    fn source_ddl_restore_keeps_quoted_defaults_and_callable_function_names() {
+        let query = "CREATE TABLE test (c VARCHAR(100) DEFAULT 'a''b;c')";
+        let restored = source_query(&serde_json::json!({"query":query,"type":3})).unwrap();
+        assert_eq!(
+            restored,
+            "CREATE TABLE `test` (`c` VARCHAR(100) DEFAULT _UTF8MB4'a''b;c')"
+        );
+        let query = "CREATE TABLE test (c VARCHAR(100) DEFAULT (CONCAT('a''b', 'c;d')))";
+        let restored = source_query(&serde_json::json!({"query":query,"type":3})).unwrap();
+        assert!(
+            restored.contains("CONCAT(_UTF8MB4'a''b', _UTF8MB4'c;d')"),
+            "{restored}"
+        );
+        let parsed =
+            sqlparser::parser::Parser::parse_sql(&sqlparser::dialect::MySqlDialect {}, &restored)
+                .unwrap();
+        assert_eq!(parsed.len(), 1);
+    }
+}

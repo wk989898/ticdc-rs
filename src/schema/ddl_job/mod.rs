@@ -15,11 +15,6 @@ mod adoption;
 mod observed_index;
 mod truncate;
 pub(crate) use truncate::ensure_metadata as ensure_truncate_metadata;
-#[cfg(test)]
-mod pinned_mysql_writer_tests;
-#[cfg(test)]
-#[path = "replay_tests.rs"]
-pub(crate) mod replay_tests;
 
 /// An untracked job can outlive its submitting client. Retry from the durable
 /// frontier until it is identifiable or terminal, without submitting its SQL.
@@ -999,4 +994,2254 @@ pub(crate) async fn drain(down: &mut MySqlConnection, feed: &str) -> Result<()> 
 }
 
 #[cfg(test)]
-mod tests;
+mod pinned_mysql_writer_tests {
+    //! Query external index jobs even when this feed has no registered DDL.
+    use super::*;
+    use serde_json::{json, Value};
+    use std::{path::Path, time::Instant};
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/mysql-writer-original-native.json"
+        ))
+        .unwrap()
+    }
+    fn arm(path: &Path, replies: &[Value]) -> Result<()> {
+        std::fs::write(
+            path,
+            json!({"mode":"mysql_writer_reference","responses":replies}).to_string(),
+        )?;
+        Ok(())
+    }
+    fn consumed(path: &Path) -> Result<()> {
+        let value: Value = serde_json::from_slice(&std::fs::read(path)?)?;
+        assert_eq!(value["responses"], json!([]));
+        std::fs::remove_file(path)?;
+        Ok(())
+    }
+    fn wire(path: &Path) -> Result<Vec<Value>> {
+        std::fs::read(path)?
+            .split(|byte| *byte == b'\n')
+            .filter(|line| !line.is_empty())
+            .map(|line| Ok(serde_json::from_slice(line)?))
+            .collect()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires owned MYSQL_WRITER_DEPENDENCY_TARGET, CONTROL and WIRE"]
+    async fn create_like_queries_external_add_index_without_local_jobs_and_waits_for_completion(
+    ) -> Result<()> {
+        let uri = std::env::var("MYSQL_WRITER_DEPENDENCY_TARGET")?;
+        let control_file =
+            std::path::PathBuf::from(std::env::var("MYSQL_WRITER_DEPENDENCY_CONTROL")?);
+        let trace = std::path::PathBuf::from(std::env::var("MYSQL_WRITER_DEPENDENCY_WIRE")?);
+        let mut down = crate::sql_sink::connect(&uri).await?;
+        crate::worker::metadata(&mut down).await?;
+        let native = fixture();
+        let records = native["records"].as_array().unwrap();
+        let root = "TestWaitAsyncDDLDone_CreateTableLikeShouldQueryDownstreamAddIndexJob";
+        let call = records
+            .iter()
+            .find(|row| row["root"] == root && row["kind"] == "operation_Writer.waitAsyncDDLDone")
+            .unwrap();
+        let event = &call["data"]["arguments"]["items"][1]["value"]["event"];
+        let blocked = event["blocked_table_names"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|name| {
+                (
+                    name["SchemaName"].as_str().unwrap().to_owned(),
+                    name["TableName"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(blocked, vec![("test".to_owned(), "a".to_owned())]);
+        let original = records
+            .iter()
+            .find(|row| {
+                row["root"] == root
+                    && row["kind"] == "sqlmock_driver_end"
+                    && row["data"]["operation"] == "QueryContext"
+            })
+            .unwrap();
+        let original_set = &original["data"]["returns"]["items"][0]["value"]["sets"][0];
+        assert_eq!(original_set["rows"], json!([]));
+        let version = down.server_version_text().to_owned();
+        assert!(version.contains("TiDB"));
+        let mut sql = adoption::active_query(&version).to_owned();
+        for value in [&blocked[0].0, &blocked[0].1] {
+            sql = sql.replacen(
+                "?",
+                &format!(
+                    "CONVERT({} USING utf8mb4)",
+                    crate::codec::hex_literal(value.as_bytes())
+                ),
+                1,
+            );
+        }
+        let empty =
+            json!({"match":sql,"columns":original_set["columns"],"rows":original_set["rows"]});
+        let mut running = empty.clone();
+        running["rows"] = json!([[
+            "123",
+            "add index",
+            "write reorganization",
+            "running",
+            "alter table a add index idx(id)"
+        ]]);
+        let mut queueing = running.clone();
+        queueing["rows"][0][3] = "queueing".into();
+        let feed = format!("native-dependency-{}", uuid::Uuid::new_v4().simple());
+        let (stop, control) = Control::new(String::new());
+        assert!(load(&mut down, &feed).await?.is_empty());
+        let mut observations = Vec::new();
+        for (label, replies, wait) in [
+            ("original_empty", vec![empty.clone()], false),
+            (
+                "running_then_finished",
+                vec![running.clone(), empty.clone()],
+                true,
+            ),
+            (
+                "queueing_then_finished",
+                vec![queueing, empty.clone()],
+                true,
+            ),
+        ] {
+            let first = wire(&trace)?.len();
+            arm(&control_file, &replies)?;
+            let started = Instant::now();
+            tokio::time::timeout(
+                Duration::from_secs(5),
+                refresh(&mut down, &feed, 1, Some(&blocked), &[], &control),
+            )
+            .await??;
+            let elapsed = started.elapsed();
+            consumed(&control_file)?;
+            if wait {
+                assert!(elapsed >= Duration::from_millis(450));
+            }
+            let actual = wire(&trace)?
+                .into_iter()
+                .skip(first)
+                .filter(|row| row["kind"] == "native_variable_response")
+                .collect::<Vec<_>>();
+            assert_eq!(actual.len(), replies.len());
+            assert_eq!(
+                actual
+                    .iter()
+                    .map(|row| row["reply"].clone())
+                    .collect::<Vec<_>>(),
+                replies
+            );
+            assert!(load(&mut down, &feed).await?.is_empty());
+            observations.push(json!({"case":label,"root":call["root"],"site":call["site"],"sequence":call["sequence"],"blocked":blocked,"local_jobs":0,"queries":actual.len(),"responses":replies,"elapsed_ms":elapsed.as_millis()}));
+        }
+        // DML has no DDL dependencies and must not wait for an unrelated job.
+        arm(&control_file, &[running.clone()])?;
+        refresh(&mut down, &feed, 1, None, &[], &control).await?;
+        let unconsumed: Value = serde_json::from_slice(&std::fs::read(&control_file)?)?;
+        assert_eq!(unconsumed["responses"], json!([running.clone()]));
+        std::fs::remove_file(&control_file)?;
+        observations.push(json!({"case":"no_dependencies","queries":0,"local_jobs":0}));
+        // A metadata-query failure cannot release a blocked table for DDL.
+        let error = json!({"match":sql,"error":{"code":9997,"message":"owned external job metadata unavailable"}});
+        arm(&control_file, &[error])?;
+        let result = refresh(&mut down, &feed, 1, Some(&blocked), &[], &control).await;
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("external job metadata unavailable"));
+        consumed(&control_file)?;
+        observations.push(json!({"case":"query_error","returned_error":true}));
+        // Cancellation while a job is active exits before another poll.
+        stop.send(true)?;
+        arm(&control_file, &[running])?;
+        let result = refresh(&mut down, &feed, 1, Some(&blocked), &[], &control).await;
+        assert!(result
+            .unwrap_err()
+            .downcast_ref::<crate::worker::Stopped>()
+            .is_some());
+        consumed(&control_file)?;
+        observations.push(json!({"case":"cancelled","returned_stopped":true}));
+        assert!(load(&mut down, &feed).await?.is_empty());
+        println!(
+            "MYSQL_WRITER_NATIVE_DEPENDENCY {}",
+            json!({"completed":true,"observations":observations,"original_columns":original_set["columns"],"original_rows":original_set["rows"],"query":sql,"native_root":root,"controlled_replies_on_real_sqlx_not_real_background_job":true})
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod replay_tests {
+    use super::*;
+    use crate::{codec::Table, presence::Authority, sql_control, sql_pool::Pool};
+    use serde_json::{json, Value};
+    use std::{
+        collections::BTreeMap,
+        sync::{Arc, LazyLock, Mutex},
+    };
+    use tokio::sync::oneshot;
+
+    pub(crate) use truncate_tests::real_truncate_cases;
+
+    struct Hook {
+        entered: oneshot::Sender<()>,
+        resume: oneshot::Receiver<()>,
+    }
+    static HOOKS: LazyLock<Mutex<BTreeMap<String, Hook>>> = LazyLock::new(Mutex::default);
+
+    // Test-build-only scheduling point. It changes no production binary behavior
+    // and is keyed by the private test feed, so concurrent tests cannot consume it.
+    pub(super) async fn after_missing(feed: &str) {
+        let hook = HOOKS.lock().unwrap().remove(feed);
+        if let Some(hook) = hook {
+            let _ = hook.entered.send(());
+            let _ = hook.resume.await;
+        }
+    }
+
+    pub(crate) fn pause_missing(feed: &str) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
+        let (entered, waiting) = oneshot::channel();
+        let (resume, continued) = oneshot::channel();
+        assert!(HOOKS
+            .lock()
+            .unwrap()
+            .insert(
+                feed.into(),
+                Hook {
+                    entered,
+                    resume: continued
+                }
+            )
+            .is_none());
+        (waiting, resume)
+    }
+
+    fn ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+        let mut job: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/add-column-job.json"))
+                .unwrap();
+        job["type"] = json!(3);
+        job["state"] = json!(4);
+        job["schema_name"] = json!(scope);
+        job["query"] = json!(format!(
+            "CREATE TABLE {}.{} (id BIGINT PRIMARY KEY,v LONGTEXT,added INT NOT NULL DEFAULT 3)",
+            crate::codec::quote(scope),
+            crate::codec::quote(name)
+        ));
+        job["binlog"]["TableInfo"]["name"] = json!({"O":name,"L":name.to_lowercase()});
+        let table = Table::absent(scope, name);
+        Ddl::from_job(job, ts, &table).unwrap()
+    }
+    fn job(ddl: &Ddl) -> Job {
+        Job {
+            ts: ddl.ts,
+            hash: Sha256::digest(ddl.query.as_bytes()).to_vec(),
+            query: ddl.query.clone(),
+            db: ddl.table.target_db().into(),
+            table: ddl.table.target_name().into(),
+            floor: 1,
+            id: None,
+            session_id: 0,
+            target_table_id: None,
+            indexes: vec![],
+            submitted: true,
+            done: false,
+            adoption: None,
+        }
+    }
+
+    #[test]
+    fn only_one_schema_only_create_of_the_exact_target_can_be_replayed() {
+        let normal = ddl("replay", "t", 100);
+        assert!(replayable_create(&normal, &job(&normal), true));
+        for query in [
+            "CREATE OR REPLACE TABLE replay.t (id INT)",
+            "CREATE TEMPORARY TABLE replay.t (id INT)",
+            "CREATE EXTERNAL TABLE replay.t (id INT)",
+            "CREATE TABLE replay.t AS SELECT 1 AS id",
+            "CREATE TABLE replay.t LIKE replay.source",
+            "CREATE TABLE replay.t CLONE replay.source",
+            "CREATE TABLE replay.t(id INT); DROP TABLE replay.other",
+            "CREATE TABLE other.t(id INT)",
+            "CREATE TABLE replay.other(id INT)",
+            "CREATE TABLE t(id INT)",
+            "TRUNCATE TABLE replay.t",
+            "RENAME TABLE replay.t TO replay.other",
+            "ALTER TABLE replay.t ADD COLUMN n INT",
+            "not valid SQL",
+        ] {
+            let mut candidate = normal.clone();
+            candidate.query = query.into();
+            assert!(
+                !replayable_create(&candidate, &job(&candidate), true),
+                "{query}"
+            );
+        }
+        let mut quoted = ddl("含`号", "t`表", 100);
+        quoted.query = "CREATE TABLE `含``号`.`t``表` (id INT PRIMARY KEY)".into();
+        assert!(replayable_create(&quoted, &job(&quoted), true));
+    }
+
+    #[test]
+    fn create_replay_requires_durable_identity_replay_and_no_known_or_adopted_job() {
+        for mutation in 0..12 {
+            let mut ddl = ddl("replay", "t", 100);
+            let mut job = job(&ddl);
+            let mut replay = true;
+            match mutation {
+                0 => replay = false,
+                1 => ddl.job["type"] = json!(5),
+                2 => job.submitted = false,
+                3 => job.done = true,
+                4 => job.id = Some(17),
+                5 => {
+                    job.adoption = Some(adoption::Proof {
+                        table_id: 1,
+                        schema: json!({}),
+                    })
+                }
+                6 => job.ts += 1,
+                7 => job.hash[0] ^= 1,
+                8 => job.query.push(' '),
+                9 => job.db.push('x'),
+                10 => job.table.push('x'),
+                _ => ddl.ts += 1,
+            }
+            assert!(
+                !replayable_create(&ddl, &job, replay),
+                "mutation {mutation}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_missing_job_errors_select_create_recovery() {
+        let missing = anyhow::Error::new(MissingJob {
+            feed: "feed".into(),
+            ts: 100,
+        })
+        .context("outer operation");
+        assert!(missing.is::<MissingJob>());
+        let query = "CREATE TABLE replay.t(id INT)";
+        let duplicate = vec![
+            (10, "create table".into(), "done".into(), query.into()),
+            (11, "create table".into(), "running".into(), query.into()),
+        ];
+        let ambiguous = matching_job(query, duplicate, None).unwrap_err();
+        assert!(!ambiguous.is::<MissingJob>());
+        assert!(!anyhow::Error::new(std::io::Error::other("transport")).is::<MissingJob>());
+    }
+
+    /// Called by the existing owned real SQL control test (TiDB only). No default
+    /// ignore is added; all SQL and metadata stay inside its disposable scope.
+    pub(crate) async fn real_cases(
+        pool: &Arc<Pool>,
+        parent: &Authority,
+        feed: &str,
+        scope: &str,
+        target: &str,
+        pd_endpoint: &str,
+        observer: &mut MySqlConnection,
+    ) -> Value {
+        let version: String = sqlx::query_scalar("SELECT VERSION()")
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+        if !version.contains("TiDB") {
+            return json!({"applicable":false});
+        }
+        let mut results = Vec::new();
+        for action in [
+            "absent",
+            "late-create",
+            "mismatched-schema",
+            "checkpoint",
+            "stale-owner",
+        ] {
+            let name = format!("create_{}", action.replace('-', "_"));
+            let case_feed = format!("{feed}/create-replay/{action}");
+            let case_role = format!("{case_feed}/owner");
+            let authority = parent
+                .assign(
+                    &case_role,
+                    b"create-replay".to_vec(),
+                    &parent.local_capture_id,
+                )
+                .await
+                .unwrap();
+            let mut pd = crate::source::Pd::connect(pd_endpoint).await.unwrap();
+            let (physical, logical) = pd.tso().await.unwrap();
+            let ts = (physical as u64) << 18 | logical as u64;
+            let ddl = ddl(scope, &name, ts);
+            let hash = Sha256::digest(ddl.query.as_bytes()).to_vec();
+            let floor: u64 = sqlx::query_scalar(
+                "SELECT CAST(COALESCE(MAX(JOB_ID),0) AS UNSIGNED) FROM information_schema.ddl_jobs",
+            )
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+            sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,?)")
+                .bind(&case_feed)
+                .bind(ts - 1)
+                .bind("{}")
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO tidb_cdc.ddl_jobs(feed,ts,query_hash,query_text,db_name,table_name,job_floor,session_id,index_names,submitted,done) VALUES(?,?,?,?,?,?,?,0,'[]',TRUE,FALSE)")
+            .bind(&case_feed).bind(ts).bind(&hash).bind(&ddl.query).bind(scope).bind(&name).bind(floor).execute(&mut *observer).await.unwrap();
+            let (entered, waiting) = oneshot::channel();
+            let (resume, continue_after) = oneshot::channel();
+            assert!(HOOKS
+                .lock()
+                .unwrap()
+                .insert(
+                    case_feed.clone(),
+                    Hook {
+                        entered,
+                        resume: continue_after
+                    }
+                )
+                .is_none());
+            let mut session = sql_control::Session::open(
+                pool.clone(),
+                Some(&authority),
+                &case_feed,
+                format!("{case_feed}/ddl"),
+            )
+            .await
+            .unwrap();
+            let (_stop, mut control) = Control::new(String::new());
+            control.authority = Some(authority.clone());
+            control.downstream = target.into();
+            let task = tokio::spawn({
+                let feed = case_feed.clone();
+                let ddl = ddl.clone();
+                async move {
+                    let result =
+                        execute(&ddl, &mut session, &feed, true, &mut control, &mut pd, None).await;
+                    (result, session)
+                }
+            });
+            tokio::time::timeout(Duration::from_secs(5), waiting)
+                .await
+                .unwrap()
+                .unwrap();
+            match action {
+                "late-create" => {
+                    observer.execute(ddl.query.as_str()).await.unwrap();
+                    observer
+                        .execute(
+                            format!(
+                            "INSERT INTO `{scope}`.`{name}`(id,v,added) VALUES(7,'preserved',3)"
+                        )
+                            .as_str(),
+                        )
+                        .await
+                        .unwrap();
+                }
+                "mismatched-schema" => {
+                    observer
+                        .execute(
+                            format!("CREATE TABLE `{scope}`.`{name}`(id BIGINT PRIMARY KEY)")
+                                .as_str(),
+                        )
+                        .await
+                        .unwrap();
+                    observer
+                        .execute(format!("INSERT INTO `{scope}`.`{name}` VALUES(7)").as_str())
+                        .await
+                        .unwrap();
+                }
+                "checkpoint" => {
+                    sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
+                        .bind(ts)
+                        .bind(&case_feed)
+                        .execute(&mut *observer)
+                        .await
+                        .unwrap();
+                }
+                "stale-owner" => {
+                    parent
+                        .assign(&case_role, b"moved".to_vec(), &parent.local_capture_id)
+                        .await
+                        .unwrap();
+                }
+                _ => (),
+            }
+            resume.send(()).unwrap();
+            let (result, session) = tokio::time::timeout(Duration::from_secs(15), task)
+                .await
+                .unwrap()
+                .unwrap();
+            let error = result.as_ref().err().map(|e| format!("{e:#}"));
+            let done: bool = sqlx::query_scalar(
+                "SELECT done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=? AND query_hash=?",
+            )
+            .bind(&case_feed)
+            .bind(ts)
+            .bind(&hash)
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+            if matches!(action, "absent" | "late-create") {
+                result.unwrap();
+                assert!(done);
+                let mut session = session;
+                ddl.validate_result(&mut session).await.unwrap();
+                session.finish().await.unwrap();
+                let rows: i64 =
+                    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM `{scope}`.`{name}`"))
+                        .fetch_one(&mut *observer)
+                        .await
+                        .unwrap();
+                assert_eq!(rows, i64::from(action == "late-create"));
+            } else {
+                assert!(result.is_err() && !done, "{action}: {error:?}");
+                drop(session);
+                if action == "checkpoint" {
+                    assert!(error.as_ref().unwrap().contains("after its checkpoint"));
+                }
+                if action == "mismatched-schema" {
+                    let rows: i64 =
+                        sqlx::query_scalar(&format!("SELECT COUNT(*) FROM `{scope}`.`{name}`"))
+                            .fetch_one(&mut *observer)
+                            .await
+                            .unwrap();
+                    assert_eq!(rows, 1);
+                }
+            }
+            parent.check().await.unwrap();
+            results.push(json!({"case":action,"done":done,"error":error,"source_ts":ts}));
+        }
+        json!({"applicable":true,"cases":results,"submitted_before_sql_recovered":true,"late_create_rows_preserved":true,"mismatched_schema_rejected":true,"checkpoint_and_stale_owner_rejected":true})
+    }
+
+    // Actual TiDB replay cases share the disposable scope and parent authority.
+    fn index_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+        let mut job = ddl(scope, name, ts).job;
+        job["type"] = json!(7);
+        job["query"] = json!(format!(
+            "ALTER TABLE {}.{} ADD INDEX `idx_added` (`added`)",
+            crate::codec::quote(scope),
+            crate::codec::quote(name)
+        ));
+        job["binlog"]["TableInfo"]["index_info"] = json!([{"id":1,"idx_name":{"O":"idx_added","L":"idx_added"},"tbl_name":{"O":name,"L":name.to_lowercase()},"idx_cols":[{"name":{"O":"added","L":"added"},"offset":2,"length":-1}],"state":5,"index_type":1,"is_unique":false,"is_primary":false,"is_invisible":false}]);
+        job["binlog"]["TableInfo"]["max_idx_id"] = json!(1);
+        let before = ddl(scope, name, ts).table;
+        Ddl::from_job(job, ts, &before).unwrap()
+    }
+
+    pub(crate) async fn real_index_cases(
+        pool: &Arc<Pool>,
+        parent: &Authority,
+        feed: &str,
+        scope: &str,
+        target: &str,
+        pd_endpoint: &str,
+        observer: &mut MySqlConnection,
+    ) -> Value {
+        let version: String = sqlx::query_scalar("SELECT VERSION()")
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+        if !version.contains("TiDB") {
+            return json!({"applicable":false});
+        }
+        let mut results = Vec::new();
+        for action in [
+            "absent",
+            "late-index",
+            "mismatched-index",
+            "checkpoint",
+            "stale-owner",
+        ] {
+            let name = format!("index_{}", action.replace('-', "_"));
+            let case_feed = format!("{feed}/index-replay/{action}");
+            let case_role = format!("{case_feed}/owner");
+            let authority = parent
+                .assign(
+                    &case_role,
+                    b"index-replay".to_vec(),
+                    &parent.local_capture_id,
+                )
+                .await
+                .unwrap();
+            let mut pd = crate::source::Pd::connect(pd_endpoint).await.unwrap();
+            let (physical, logical) = pd.tso().await.unwrap();
+            let ts = (physical as u64) << 18 | logical as u64;
+            let create = ddl(scope, &name, ts);
+            observer.execute(create.query.as_str()).await.unwrap();
+            observer
+                .execute(format!("INSERT INTO `{scope}`.`{name}` VALUES(7,'preserved',3)").as_str())
+                .await
+                .unwrap();
+            let ddl = index_ddl(scope, &name, ts);
+            let hash = Sha256::digest(ddl.query.as_bytes()).to_vec();
+            let floor: u64 = sqlx::query_scalar(
+                "SELECT CAST(COALESCE(MAX(JOB_ID),0) AS UNSIGNED) FROM information_schema.ddl_jobs",
+            )
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+            sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,?)")
+                .bind(&case_feed)
+                .bind(ts - 1)
+                .bind("{}")
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO tidb_cdc.ddl_jobs(feed,ts,query_hash,query_text,db_name,table_name,job_floor,session_id,index_names,submitted,done) VALUES(?,?,?,?,?,?,?,0,'[\"idx_added\"]',TRUE,FALSE)").bind(&case_feed).bind(ts).bind(&hash).bind(&ddl.query).bind(scope).bind(&name).bind(floor).execute(&mut *observer).await.unwrap();
+            let mut session = sql_control::Session::open(
+                pool.clone(),
+                Some(&authority),
+                &case_feed,
+                format!("{case_feed}/ddl"),
+            )
+            .await
+            .unwrap();
+            let (_stop, mut control) = Control::new(String::new());
+            control.authority = Some(authority.clone());
+            control.downstream = target.into();
+            // The first case returns the old MissingJob error directly, so the
+            // unchanged production counterfactual fails for the actual reason.
+            let result = if action == "absent" {
+                execute(
+                    &ddl,
+                    &mut session,
+                    &case_feed,
+                    true,
+                    &mut control,
+                    &mut pd,
+                    None,
+                )
+                .await
+            } else {
+                let (entered, waiting) = oneshot::channel();
+                let (resume, continue_after) = oneshot::channel();
+                assert!(HOOKS
+                    .lock()
+                    .unwrap()
+                    .insert(
+                        case_feed.clone(),
+                        Hook {
+                            entered,
+                            resume: continue_after
+                        }
+                    )
+                    .is_none());
+                let task = tokio::spawn({
+                    let feed = case_feed.clone();
+                    let ddl = ddl.clone();
+                    async move {
+                        let result =
+                            execute(&ddl, &mut session, &feed, true, &mut control, &mut pd, None)
+                                .await;
+                        (result, session)
+                    }
+                });
+                tokio::time::timeout(Duration::from_secs(5), waiting)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                match action {
+                    "late-index" => {
+                        observer.execute(ddl.query.as_str()).await.unwrap();
+                    }
+                    "mismatched-index" => {
+                        observer
+                            .execute(
+                                format!("ALTER TABLE `{scope}`.`{name}` ADD INDEX idx_added(v(8))")
+                                    .as_str(),
+                            )
+                            .await
+                            .unwrap();
+                    }
+                    "checkpoint" => {
+                        sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
+                            .bind(ts)
+                            .bind(&case_feed)
+                            .execute(&mut *observer)
+                            .await
+                            .unwrap();
+                    }
+                    "stale-owner" => {
+                        parent
+                            .assign(&case_role, b"moved".to_vec(), &parent.local_capture_id)
+                            .await
+                            .unwrap();
+                    }
+                    _ => unreachable!(),
+                }
+                resume.send(()).unwrap();
+                let (outcome, returned) = tokio::time::timeout(Duration::from_secs(15), task)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                session = returned;
+                outcome
+            };
+            let error = result.as_ref().err().map(|e| format!("{e:#}"));
+            let tracked_status = || {
+                sqlx::query_as::<_, (Option<u64>, bool)>(
+                "SELECT job_id,done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=? AND query_hash=?",
+            )
+            .bind(&case_feed)
+            .bind(ts)
+            .bind(&hash)
+            };
+            let (native_job, mut done) = tracked_status().fetch_one(&mut *observer).await.unwrap();
+            let accepted_running = result.is_ok() && !done;
+            if matches!(action, "absent" | "late-index") {
+                assert!(
+                    result.is_ok(),
+                    "missing submitted named index must converge: {action}: {error:?}"
+                );
+                if !done {
+                    assert_eq!(action, "absent");
+                    assert!(
+                        native_job.is_some(),
+                        "accepted index has no native job identity"
+                    );
+                    validate(&mut session, &case_feed, &ddl.table)
+                        .await
+                        .unwrap();
+                    let blocked = [(scope.to_owned(), name.clone())];
+                    let (_stop, mut refresh_control) = Control::new(String::new());
+                    refresh_control.authority = Some(authority.clone());
+                    tokio::time::timeout(
+                        Duration::from_secs(15),
+                        refresh(
+                            &mut session,
+                            &case_feed,
+                            ts + 1,
+                            Some(&blocked),
+                            &[&ddl.table],
+                            &refresh_control,
+                        ),
+                    )
+                    .await
+                    .unwrap()
+                    .unwrap();
+                    let converged = tracked_status().fetch_one(&mut *observer).await.unwrap();
+                    assert_eq!(converged, (native_job, true));
+                    done = converged.1;
+                }
+                assert!(done, "{action}: native index job did not converge");
+                ddl.validate_result(&mut session).await.unwrap();
+                session.finish().await.unwrap();
+            } else {
+                assert!(result.is_err() && !done, "{action}: {error:?}");
+                drop(session);
+                if action == "checkpoint" {
+                    assert!(error.as_ref().unwrap().contains("after its checkpoint"));
+                }
+            }
+            let rows: Vec<(i64, String, i32)> =
+                sqlx::query_as(&format!("SELECT id,v,added FROM `{scope}`.`{name}`"))
+                    .fetch_all(&mut *observer)
+                    .await
+                    .unwrap();
+            assert_eq!(rows, vec![(7, "preserved".into(), 3)]);
+            let checkpoint: u64 =
+                sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                    .bind(&case_feed)
+                    .fetch_one(&mut *observer)
+                    .await
+                    .unwrap();
+            assert_eq!(checkpoint, if action == "checkpoint" { ts } else { ts - 1 });
+            parent.check().await.unwrap();
+            results.push(json!({"case":action,"done":done,"error":error,"source_ts":ts,"rows_preserved":true,"checkpoint_unchanged":true,"accepted_running":accepted_running,"native_job":native_job}));
+        }
+        json!({"applicable":true,"cases":results,"missing_submission_recovered":true,"late_index_converges":true,"mismatched_index_rejected":true,"checkpoint_and_stale_owner_rejected":true,"rows_preserved":true})
+    }
+
+    fn index_job(ddl: &Ddl) -> Job {
+        let mut job = job(ddl);
+        job.indexes = vec!["idx_added".into()];
+        job
+    }
+    #[test]
+    fn only_one_named_nonunique_index_matching_the_exact_source_can_be_replayed() {
+        let normal = index_ddl("replay", "t", 100);
+        assert!(replayable_index(&normal, &index_job(&normal), true));
+        for query in [
+            "ALTER TABLE replay.t ADD KEY idx_added(added)",
+            "ALTER TABLE `replay`.`t` ADD INDEX `idx_added` USING BTREE (`added`)",
+        ] {
+            let mut ddl = normal.clone();
+            ddl.query = query.into();
+            assert!(replayable_index(&ddl, &index_job(&ddl), true), "{query}");
+        }
+        for query in [
+            "ALTER TABLE replay.t ADD INDEX(added)",
+            "ALTER TABLE replay.t ADD UNIQUE INDEX idx_added(added)",
+            "ALTER TABLE replay.t ADD INDEX other(added)",
+            "ALTER TABLE replay.t ADD INDEX idx_added(id)",
+            "ALTER TABLE replay.t ADD INDEX idx_added(added DESC)",
+            "ALTER TABLE replay.t ADD INDEX idx_added(added) COMMENT 'extra'",
+            "ALTER TABLE replay.t ADD INDEX idx_added(added),ADD COLUMN other INT",
+            "ALTER TABLE replay.t ADD INDEX idx_added(added),ADD INDEX n(v)",
+            "ALTER TABLE replay.t ADD INDEX idx_added(added);DROP TABLE replay.other",
+            "ALTER TABLE replay.t ADD INDEX idx_added((added+1))",
+            "ALTER TABLE replay.t ADD INDEX idx_added(v(8))",
+            "ALTER TABLE replay.t ADD INDEX idx_added(added) INVISIBLE",
+            "ALTER TABLE replay.t ADD INDEX idx_added(added) WHERE added>0",
+            "ALTER TABLE other.t ADD INDEX idx_added(added)",
+            "ALTER TABLE replay.other ADD INDEX idx_added(added)",
+            "ALTER TABLE t ADD INDEX idx_added(added)",
+            "CREATE INDEX idx_added ON replay.t(added)",
+            "ALTER TABLE replay.t DROP INDEX idx_added",
+            "TRUNCATE TABLE replay.t",
+            "invalid SQL",
+        ] {
+            let mut ddl = normal.clone();
+            ddl.query = query.into();
+            assert!(!replayable_index(&ddl, &index_job(&ddl), true), "{query}");
+        }
+    }
+    #[test]
+    fn index_replay_retains_durable_identity_and_rejects_known_or_adopted_jobs() {
+        for mutation in 0..14 {
+            let mut ddl = index_ddl("replay", "t", 100);
+            let mut job = index_job(&ddl);
+            let mut replay = true;
+            match mutation {
+                0 => replay = false,
+                1 => ddl.job["type"] = json!(8),
+                2 => job.submitted = false,
+                3 => job.done = true,
+                4 => job.id = Some(17),
+                5 => {
+                    job.adoption = Some(adoption::Proof {
+                        table_id: 1,
+                        schema: json!({}),
+                    })
+                }
+                6 => job.ts += 1,
+                7 => job.hash[0] ^= 1,
+                8 => job.query.push(' '),
+                9 => job.db.push('x'),
+                10 => job.table.push('x'),
+                11 => ddl.ts += 1,
+                12 => job.indexes.clear(),
+                _ => job.indexes.push("other".into()),
+            }
+            assert!(!replayable_index(&ddl, &job, replay), "mutation {mutation}");
+        }
+    }
+
+    fn rename_ddl(scope: &str, old: &str, new: &str) -> Ddl {
+        let before = ddl(scope, old, 100).table;
+        let mut source: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/add-column-job.json"))
+                .unwrap();
+        source["type"] = json!(14);
+        source["schema_name"] = json!(scope);
+        source["table_name"] = json!(old);
+        source["table_id"] = json!(before.id);
+        source["query"] = json!(format!(
+            "RENAME TABLE {} TO {}.{}",
+            before.qualified,
+            crate::codec::quote(scope),
+            crate::codec::quote(new)
+        ));
+        source["binlog"]["TableInfo"]["name"] = json!({"O":new,"L":new.to_lowercase()});
+        Ddl::from_job(source, 100, &before).unwrap()
+    }
+    #[test]
+    fn native_single_rename_excludes_swaps_cross_schema_noops_and_other_statements() {
+        let normal = rename_ddl("db", "old", "new");
+        assert!(normal.single_rename());
+        assert!(rename_ddl("库`名", "旧`表", "新`表").single_rename());
+        assert!(!rename_ddl("db", "same", "SAME").single_rename());
+        for query in [
+            "RENAME TABLE db.old TO other.new",
+            "RENAME TABLE db.old TO db.new,db.b TO db.a",
+            "RENAME TABLE db.old TO db.new;DROP TABLE db.x",
+            "ALTER TABLE db.old RENAME TO db.new",
+        ] {
+            let mut candidate = normal.clone();
+            candidate.query = query.into();
+            assert!(!candidate.single_rename(), "{query}");
+        }
+        let mut candidate = normal.clone();
+        candidate.renamed_from = None;
+        assert!(!candidate.single_rename());
+        candidate = normal.clone();
+        candidate.job["type"] = json!(4);
+        assert!(!candidate.single_rename());
+    }
+    #[test]
+    fn native_rename_replay_requires_exact_unfinished_intent_without_a_known_job() {
+        let ddl = rename_ddl("db", "old", "new");
+        let mut original = job(&ddl);
+        original.floor = 42;
+        assert!(replayable_rename(&ddl, &original, true));
+        assert_eq!(original.floor, 42);
+        assert!(!replayable_rename(&ddl, &original, false));
+        let mut changed = job(&ddl);
+        changed.id = Some(43);
+        assert!(!replayable_rename(&ddl, &changed, true));
+        changed = job(&ddl);
+        changed.done = true;
+        assert!(!replayable_rename(&ddl, &changed, true));
+        changed = job(&ddl);
+        changed.query.push(' ');
+        assert!(!replayable_rename(&ddl, &changed, true));
+        changed = job(&ddl);
+        changed.hash[0] ^= 1;
+        assert!(!replayable_rename(&ddl, &changed, true));
+        changed = job(&ddl);
+        changed.table = "other".into();
+        assert!(!replayable_rename(&ddl, &changed, true));
+    }
+
+    fn drop_column_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+        let before = ddl(scope, name, ts);
+        let mut source = before.job;
+        source["type"] = json!(6);
+        source["query"] = json!(format!(
+            "ALTER TABLE {}.{} DROP COLUMN added",
+            crate::codec::quote(scope),
+            crate::codec::quote(name)
+        ));
+        source["binlog"]["TableInfo"]["cols"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|column| column["name"]["O"] != "added");
+        Ddl::from_job(source, ts, &before.table).unwrap()
+    }
+
+    #[test]
+    fn missing_drop_column_replay_requires_exact_single_column_and_expected_absence() {
+        let ddl = drop_column_ddl("db", "t", 100);
+        assert!(!ddl.table.columns.iter().any(|c| c.name == "added"));
+        assert!(replayable_drop_column(&ddl, &job(&ddl), true));
+        assert!(!replayable_drop_column(&ddl, &job(&ddl), false));
+        for query in [
+            "ALTER TABLE db.t DROP COLUMN id",
+            "ALTER TABLE other.t DROP COLUMN added",
+            "ALTER TABLE db.other DROP COLUMN added",
+            "ALTER TABLE db.t DROP COLUMN added CASCADE",
+            "ALTER TABLE db.t DROP COLUMN added, DROP COLUMN v",
+            "ALTER TABLE db.t DROP COLUMN added; DROP TABLE db.t",
+            "TRUNCATE TABLE db.t",
+            "DROP TABLE db.t",
+        ] {
+            let mut changed = ddl.clone();
+            changed.query = query.into();
+            assert!(
+                !replayable_drop_column(&changed, &job(&changed), true),
+                "{query}"
+            );
+        }
+        for mutation in 0..9 {
+            let mut changed = job(&ddl);
+            match mutation {
+                0 => changed.ts += 1,
+                1 => changed.hash[0] ^= 1,
+                2 => changed.query.push(' '),
+                3 => changed.db.push('x'),
+                4 => changed.table.push('x'),
+                5 => changed.id = Some(17),
+                6 => changed.done = true,
+                7 => changed.submitted = false,
+                _ => {
+                    changed.adoption = Some(adoption::Proof {
+                        table_id: 1,
+                        schema: json!({}),
+                    })
+                }
+            }
+            assert!(
+                !replayable_drop_column(&ddl, &changed, true),
+                "mutation {mutation}"
+            );
+        }
+    }
+
+    fn drop_index_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+        let before = index_ddl(scope, name, ts);
+        let mut source = before.job.clone();
+        source["type"] = json!(8);
+        source["query"] = json!(format!(
+            "DROP INDEX `idx_added` ON {}.{}",
+            crate::codec::quote(scope),
+            crate::codec::quote(name)
+        ));
+        source["binlog"]["TableInfo"]["index_info"] = json!([]);
+        Ddl::from_job(source, ts, &before.table).unwrap()
+    }
+
+    #[test]
+    fn missing_drop_index_replay_requires_exact_named_secondary_index_and_expected_absence() {
+        let ddl = drop_index_ddl("db", "t", 100);
+        assert!(replayable_drop_index(&ddl, &job(&ddl), true));
+        assert!(!replayable_drop_index(&ddl, &job(&ddl), false));
+        for query in [
+            "ALTER TABLE db.t DROP INDEX idx_added",
+            "DROP INDEX idx_added ON db.t",
+        ] {
+            let mut candidate = ddl.clone();
+            candidate.query = query.into();
+            assert!(
+                replayable_drop_index(&candidate, &job(&candidate), true),
+                "{query}"
+            );
+        }
+        for query in [
+            "DROP INDEX idx_added ON other.t",
+            "DROP INDEX idx_added ON db.other",
+            "DROP INDEX idx_added ON t",
+            "DROP INDEX PRIMARY ON db.t",
+            "ALTER TABLE db.t DROP PRIMARY KEY",
+            "ALTER TABLE db.t DROP FOREIGN KEY idx_added",
+            "ALTER TABLE db.t DROP INDEX idx_added, DROP COLUMN added",
+            "DROP INDEX idx_added ON db.t; DROP TABLE db.t",
+            "DROP TABLE db.t",
+            "TRUNCATE TABLE db.t",
+        ] {
+            let mut candidate = ddl.clone();
+            candidate.query = query.into();
+            assert!(
+                !replayable_drop_index(&candidate, &job(&candidate), true),
+                "{query}"
+            );
+        }
+        let mut still_present = ddl.clone();
+        still_present.table = index_ddl("db", "t", 100).table;
+        assert!(!replayable_drop_index(
+            &still_present,
+            &job(&still_present),
+            true
+        ));
+        for mutation in 0..10 {
+            let mut changed = job(&ddl);
+            let mut candidate = ddl.clone();
+            match mutation {
+                0 => changed.ts += 1,
+                1 => changed.hash[0] ^= 1,
+                2 => changed.query.push(' '),
+                3 => changed.db.push('x'),
+                4 => changed.table.push('x'),
+                5 => changed.id = Some(17),
+                6 => changed.done = true,
+                7 => changed.submitted = false,
+                8 => {
+                    changed.adoption = Some(adoption::Proof {
+                        table_id: 1,
+                        schema: json!({}),
+                    })
+                }
+                _ => candidate.job["type"] = json!(6),
+            }
+            assert!(
+                !replayable_drop_index(&candidate, &changed, true),
+                "mutation {mutation}"
+            );
+        }
+    }
+
+    pub(crate) async fn real_drop_cases(
+        pool: &Arc<Pool>,
+        parent: &Authority,
+        feed: &str,
+        scope: &str,
+        target: &str,
+        pd_endpoint: &str,
+        observer: &mut MySqlConnection,
+        index: bool,
+    ) -> Value {
+        let version: String = sqlx::query_scalar("SELECT VERSION()")
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+        if !version.contains("TiDB") {
+            return json!({"applicable":false});
+        }
+        let mut results = Vec::new();
+        for action in [
+            "absent",
+            "late-drop",
+            "mismatched-schema",
+            "checkpoint",
+            "stale-owner",
+        ] {
+            let kind = if index { "index" } else { "column" };
+            let name = format!("drop_{kind}_{}", action.replace('-', "_"));
+            let case_feed = format!("{feed}/drop-{kind}-replay/{action}");
+            let role = format!("{case_feed}/owner");
+            let authority = parent
+                .assign(
+                    &role,
+                    format!("drop-{kind}").into_bytes(),
+                    &parent.local_capture_id,
+                )
+                .await
+                .unwrap();
+            let mut pd = crate::source::Pd::connect(pd_endpoint).await.unwrap();
+            let (physical, logical) = pd.tso().await.unwrap();
+            let ts = (physical as u64) << 18 | logical as u64;
+            let create = ddl(scope, &name, ts);
+            observer.execute(create.query.as_str()).await.unwrap();
+            observer
+                .execute(format!("INSERT INTO `{scope}`.`{name}` VALUES(7,'preserved',3)").as_str())
+                .await
+                .unwrap();
+            if index {
+                observer
+                    .execute(index_ddl(scope, &name, ts).query.as_str())
+                    .await
+                    .unwrap();
+            }
+            let ddl = if index {
+                drop_index_ddl(scope, &name, ts)
+            } else {
+                drop_column_ddl(scope, &name, ts)
+            };
+            let hash = Sha256::digest(ddl.query.as_bytes()).to_vec();
+            let floor: u64 = sqlx::query_scalar(
+                "SELECT CAST(COALESCE(MAX(JOB_ID),0) AS UNSIGNED) FROM information_schema.ddl_jobs",
+            )
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+            sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,?)")
+                .bind(&case_feed)
+                .bind(ts - 1)
+                .bind("{}")
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO tidb_cdc.ddl_jobs(feed,ts,query_hash,query_text,db_name,table_name,job_floor,session_id,index_names,submitted,done) VALUES(?,?,?,?,?,?,?,0,'[]',TRUE,FALSE)")
+            .bind(&case_feed).bind(ts).bind(&hash).bind(&ddl.query).bind(scope).bind(&name).bind(floor).execute(&mut *observer).await.unwrap();
+            let mut session = sql_control::Session::open(
+                pool.clone(),
+                Some(&authority),
+                &case_feed,
+                format!("{case_feed}/ddl"),
+            )
+            .await
+            .unwrap();
+            let (_stop, mut control) = Control::new(String::new());
+            control.authority = Some(authority.clone());
+            control.downstream = target.into();
+            let result = if action == "absent" {
+                execute(
+                    &ddl,
+                    &mut session,
+                    &case_feed,
+                    true,
+                    &mut control,
+                    &mut pd,
+                    None,
+                )
+                .await
+            } else {
+                let (waiting, resume) = pause_missing(&case_feed);
+                let task = tokio::spawn({
+                    let feed = case_feed.clone();
+                    let ddl = ddl.clone();
+                    async move {
+                        let result =
+                            execute(&ddl, &mut session, &feed, true, &mut control, &mut pd, None)
+                                .await;
+                        (result, session)
+                    }
+                });
+                tokio::time::timeout(Duration::from_secs(5), waiting)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                match action {
+                    "late-drop" => {
+                        observer.execute(ddl.query.as_str()).await.unwrap();
+                    }
+                    "mismatched-schema" => {
+                        observer.execute(ddl.query.as_str()).await.unwrap();
+                        observer
+                            .execute(
+                                format!("ALTER TABLE `{scope}`.`{name}` ADD COLUMN unrelated INT")
+                                    .as_str(),
+                            )
+                            .await
+                            .unwrap();
+                    }
+                    "checkpoint" => {
+                        sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
+                            .bind(ts)
+                            .bind(&case_feed)
+                            .execute(&mut *observer)
+                            .await
+                            .unwrap();
+                    }
+                    "stale-owner" => {
+                        parent
+                            .assign(&role, b"moved".to_vec(), &parent.local_capture_id)
+                            .await
+                            .unwrap();
+                    }
+                    _ => unreachable!(),
+                }
+                resume.send(()).unwrap();
+                let (outcome, returned) = tokio::time::timeout(Duration::from_secs(15), task)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                session = returned;
+                outcome
+            };
+            let error = result.as_ref().err().map(|e| format!("{e:#}"));
+            let done: bool = sqlx::query_scalar(
+                "SELECT done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=? AND query_hash=?",
+            )
+            .bind(&case_feed)
+            .bind(ts)
+            .bind(&hash)
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+            if matches!(action, "absent" | "late-drop") {
+                assert!(result.is_ok() && done, "{action}: {error:?}");
+                ddl.validate_result(&mut session).await.unwrap();
+                session.finish().await.unwrap();
+            } else {
+                assert!(result.is_err() && !done, "{action}: {error:?}");
+                drop(session);
+                if action == "checkpoint" {
+                    assert!(error.as_ref().unwrap().contains("after its checkpoint"));
+                }
+            }
+            let rows: Vec<(i64, String)> =
+                sqlx::query_as(&format!("SELECT id,v FROM `{scope}`.`{name}`"))
+                    .fetch_all(&mut *observer)
+                    .await
+                    .unwrap();
+            assert_eq!(rows, vec![(7, "preserved".into())]);
+            let count_query = if index {
+                "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=? AND table_name=? AND index_name='idx_added'"
+            } else {
+                "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name=? AND column_name='added'"
+            };
+            let column_count: i64 = sqlx::query_scalar(count_query)
+                .bind(scope)
+                .bind(&name)
+                .fetch_one(&mut *observer)
+                .await
+                .unwrap();
+            assert_eq!(
+                column_count,
+                i64::from(matches!(action, "checkpoint" | "stale-owner"))
+            );
+            let checkpoint: u64 =
+                sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                    .bind(&case_feed)
+                    .fetch_one(&mut *observer)
+                    .await
+                    .unwrap();
+            assert_eq!(checkpoint, if action == "checkpoint" { ts } else { ts - 1 });
+            parent.check().await.unwrap();
+            let mut result = json!({"case":action,"done":done,"error":error,"source_ts":ts,"rows_preserved":true,"checkpoint_unchanged":true});
+            result[if index {
+                "index_present"
+            } else {
+                "column_present"
+            }] = json!(column_count > 0);
+            results.push(result);
+        }
+        json!({"applicable":true,"cases":results,"missing_submission_recovered":true,"late_drop_converges":true,"mismatched_schema_rejected":true,"checkpoint_and_stale_owner_rejected":true,"rows_preserved":true})
+    }
+
+    mod observed_index_tests {
+        use super::*;
+        use sqlx::Connection;
+
+        fn change(scope: &str, name: &str, ts: u64) -> (Ddl, Ddl) {
+            let create = ddl(scope, name, ts - 1);
+            let mut job = create.job.clone();
+            job["type"] = json!(7);
+            job["query"] = json!(format!(
+                "ALTER TABLE `{scope}`.`{name}` ADD INDEX idx_v(v(32))"
+            ));
+            job["binlog"]["TableInfo"]["index_info"] = json!([{
+                "id":1,"idx_name":{"O":"idx_v","L":"idx_v"},
+                "tbl_name":{"O":name,"L":name.to_lowercase()},
+                "idx_cols":[{"name":{"O":"v","L":"v"},"offset":1,"length":32}],
+                "state":5,"index_type":1,"is_unique":false,"is_primary":false,
+                "is_invisible":false,"is_global":false,"comment":""
+            }]);
+            job["binlog"]["TableInfo"]["max_idx_id"] = json!(1);
+            let change = Ddl::from_job(job, ts, &create.table).unwrap();
+            (create, change)
+        }
+
+        #[tokio::test]
+        #[ignore = "requires disposable real TiDB/TiKV, PD and bounded ingest scratch"]
+        async fn real_observed_index() {
+            let target = std::env::var("SQL_CONTROL_TEST_TARGET").unwrap();
+            let pd_url = std::env::var("SQL_CONTROL_TEST_PD").unwrap();
+            let expected_async = std::env::var("OBSERVED_INDEX_EXPECT_ASYNC").unwrap() == "1";
+            let unique = uuid::Uuid::new_v4().simple().to_string();
+            let (failed, _) = tokio::sync::watch::channel(false);
+            let mut presence = crate::presence::Presence::register(
+                &pd_url,
+                &format!("observed-index-{unique}"),
+                "127.0.0.1:1",
+                failed,
+            )
+            .await
+            .unwrap();
+            assert!(presence.try_lead().await.unwrap());
+            let root = presence.authority().unwrap();
+            let mut pd = crate::source::Pd::connect(&pd_url).await.unwrap();
+            let source = pd.cluster_id;
+            let mut observer = crate::sql_sink::connect(&target).await.unwrap();
+            crate::worker::metadata(&mut observer).await.unwrap();
+            let version: String = sqlx::query_scalar("SELECT VERSION()")
+                .fetch_one(&mut observer)
+                .await
+                .unwrap();
+            assert!(version.contains("TiDB"));
+            observer
+                .execute("SET GLOBAL tidb_ddl_reorg_max_write_speed=131072")
+                .await
+                .unwrap();
+            let scope = format!("index_{unique}");
+            observer
+                .execute(format!("CREATE DATABASE `{scope}`").as_str())
+                .await
+                .unwrap();
+            let mut proofs = Vec::new();
+            for (name, capacity, mismatch) in [
+                ("observed", 4u64, false),
+                ("single", 1, false),
+                ("mismatch", 4, true),
+            ] {
+                let feed = format!("{source}:managed:{unique}:{name}");
+                let parent = root
+                    .assign(&feed, b"index".to_vec(), &root.capture_id)
+                    .await
+                    .unwrap();
+                let (physical, logical) = pd.tso().await.unwrap();
+                let ts = (physical as u64) << 18 | logical as u64;
+                let (create, mut ddl) = change(&scope, name, ts);
+                observer.execute(create.query.as_str()).await.unwrap();
+                for batch in 0..4 {
+                    let values = (0..250)
+                        .map(|i| format!("({},REPEAT('x',128),3)", batch * 250 + i))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    observer
+                        .execute(
+                            format!("INSERT INTO `{scope}`.`{name}`(id,v,added) VALUES {values}")
+                                .as_str(),
+                        )
+                        .await
+                        .unwrap();
+                }
+                sqlx::query(
+                    "INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,'{}')",
+                )
+                .bind(&feed)
+                .bind(ts - 1)
+                .execute(&mut observer)
+                .await
+                .unwrap();
+                if mismatch {
+                    ddl.table.columns[2].name = "different_added".into();
+                }
+                let pool = Pool::new(&target, capacity, 1).unwrap();
+                let role = format!("{feed}/ddl/execute");
+                let mut session =
+                    sql_control::Session::open(pool.clone(), Some(&parent), &feed, role.clone())
+                        .await
+                        .unwrap();
+                let old_id: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+                    .fetch_one(&mut *session)
+                    .await
+                    .unwrap();
+                let (_stop, mut control) = Control::new(String::new());
+                control.authority = Some(parent.clone());
+                control.downstream = target.clone();
+                let started = std::time::Instant::now();
+                execute(
+                    &ddl,
+                    &mut session,
+                    &feed,
+                    false,
+                    &mut control,
+                    &mut pd,
+                    None,
+                )
+                .await
+                .unwrap();
+                let returned_ms = started.elapsed().as_millis();
+                let current_id: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+                    .fetch_one(&mut *session)
+                    .await
+                    .unwrap();
+                let (id, done): (Option<u64>, bool) = sqlx::query_as(
+                    "SELECT job_id,done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=?",
+                )
+                .bind(&feed)
+                .bind(ts)
+                .fetch_one(&mut observer)
+                .await
+                .unwrap();
+                let asynchronous = expected_async && capacity > 1;
+                assert_eq!(!done, asynchronous, "case={name} returned_ms={returned_ms}");
+                assert_eq!(current_id != old_id, asynchronous);
+                let proof_state = if asynchronous {
+                    let id = id.unwrap();
+                    let state: String = sqlx::query_scalar(
+                "SELECT CAST(STATE AS CHAR) FROM information_schema.ddl_jobs WHERE JOB_ID=?",
+            )
+            .bind(id)
+            .fetch_one(&mut observer)
+            .await
+            .unwrap();
+                    assert_eq!(state, "running");
+                    let token: Vec<u8> = sqlx::query_scalar(
+                "SELECT token FROM tidb_cdc.worker_connections WHERE feed=? AND session_id=?",
+            )
+            .bind(role.as_bytes())
+            .bind(old_id)
+            .fetch_one(&mut observer)
+            .await
+            .unwrap();
+                    let witness = format!(
+                        "ticdc-rs-session:{}",
+                        &format!("{:x}", Sha256::digest(&token))[..40]
+                    );
+                    let live: Option<u64> =
+                        sqlx::query_scalar("SELECT CAST(IS_USED_LOCK(?) AS UNSIGNED)")
+                            .bind(witness)
+                            .fetch_one(&mut observer)
+                            .await
+                            .unwrap();
+                    assert!(
+                        live.is_some_and(|v| v > 0),
+                        "running native command lost its execution witness"
+                    );
+                    state
+                } else {
+                    "completed".into()
+                };
+                let validation = validate(&mut session, &feed, &ddl.table).await;
+                assert_eq!(validation.is_ok(), !mismatch);
+                let saved: u64 =
+                    sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                        .bind(&feed)
+                        .fetch_one(&mut observer)
+                        .await
+                        .unwrap();
+                assert_eq!(
+                    saved,
+                    ts - 1,
+                    "no work may advance a checkpoint before schema validation"
+                );
+                let mut dml_during_index = false;
+                if !mismatch {
+                    observer
+                        .execute(
+                            format!("INSERT INTO `{scope}`.`{name}` VALUES(1001,'during-index',3)")
+                                .as_str(),
+                        )
+                        .await
+                        .unwrap();
+                    if asynchronous {
+                        let state: String = sqlx::query_scalar(
+                    "SELECT CAST(STATE AS CHAR) FROM information_schema.ddl_jobs WHERE JOB_ID=?",
+                )
+                .bind(id.unwrap())
+                .fetch_one(&mut observer)
+                .await
+                .unwrap();
+                        assert_eq!(state, "running", "DML must complete during index backfill");
+                        dml_during_index = true;
+                    }
+                    let blocked = [(scope.clone(), name.to_string())];
+                    refresh(
+                        &mut session,
+                        &feed,
+                        ts + 1,
+                        Some(&blocked),
+                        &[&ddl.table],
+                        &control,
+                    )
+                    .await
+                    .unwrap();
+                    assert!(sqlx::query_scalar::<_, bool>(
+                        "SELECT done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=?"
+                    )
+                    .bind(&feed)
+                    .bind(ts)
+                    .fetch_one(&mut observer)
+                    .await
+                    .unwrap());
+                } else {
+                    for _ in 0..200 {
+                        let state: String=sqlx::query_scalar("SELECT CAST(STATE AS CHAR) FROM information_schema.ddl_jobs WHERE DB_NAME=? AND TABLE_NAME=? AND JOB_TYPE='add index' ORDER BY JOB_ID DESC LIMIT 1").bind(&scope).bind(name).fetch_one(&mut observer).await.unwrap();
+                        if matches!(state.as_str(), "done" | "synced") {
+                            break;
+                        }
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
+                }
+                session.finish().await.unwrap();
+                let count: i64 =
+                    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM `{scope}`.`{name}`"))
+                        .fetch_one(&mut observer)
+                        .await
+                        .unwrap();
+                assert_eq!(count, if mismatch { 1000 } else { 1001 });
+                let public: i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.statistics WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND INDEX_NAME='idx_v'").bind(&scope).bind(name).fetch_one(&mut observer).await.unwrap();
+                assert_eq!(public, 1);
+                parent.check().await.unwrap();
+                pool.close().await.unwrap();
+                proofs.push(json!({"case":name,"capacity":capacity,"returned_ms":returned_ms,"accepted_running":asynchronous,"native_state_at_return":proof_state,"physical_socket_replaced":current_id!=old_id,"schema_validation_ok":validation.is_ok(),"checkpoint_preserved":true,"index_public":true,"preserved_rows":count,"dml_during_index":dml_during_index,"dependent_refresh_completed":!mismatch}));
+            }
+            if expected_async {
+                for action in ["stale-before-accept", "cancel-before-accept"] {
+                    proofs.push(
+                        race_case(action, &root, &scope, &target, &pd_url, &mut observer).await,
+                    );
+                }
+            }
+            if expected_async {
+                proofs.push(
+                    progress_snapshot_case(&root, &scope, &target, &pd_url, &mut observer).await,
+                );
+            }
+            observer.close().await.unwrap();
+            presence.close().await;
+            println!(
+                "OBSERVED_INDEX_RECEIPT {}",
+                json!({"version":version,"expected_async":expected_async,"cases":proofs})
+            );
+        }
+
+        async fn race_case(
+            action: &str,
+            root: &Authority,
+            scope: &str,
+            target: &str,
+            pd_url: &str,
+            observer: &mut MySqlConnection,
+        ) -> Value {
+            let mut pd = crate::source::Pd::connect(pd_url).await.unwrap();
+            let feed = format!("{}:managed:{scope}:{action}", pd.cluster_id);
+            let parent = root
+                .assign(&feed, b"index-race".to_vec(), &root.capture_id)
+                .await
+                .unwrap();
+            let (physical, logical) = pd.tso().await.unwrap();
+            let ts = (physical as u64) << 18 | logical as u64;
+            let name = action.replace('-', "_");
+            let (create, ddl) = change(scope, &name, ts);
+            observer.execute(create.query.as_str()).await.unwrap();
+            for batch in 0..4 {
+                let values = (0..250)
+                    .map(|i| format!("({},REPEAT('x',128),3)", batch * 250 + i))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                observer
+                    .execute(
+                        format!("INSERT INTO `{scope}`.`{name}`(id,v,added) VALUES {values}")
+                            .as_str(),
+                    )
+                    .await
+                    .unwrap();
+            }
+            sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,'{}')")
+                .bind(&feed)
+                .bind(ts - 1)
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+            let pool = Pool::new(target, 4, 1).unwrap();
+            let role = format!("{feed}/ddl/execute");
+            let mut session =
+                sql_control::Session::open(pool.clone(), Some(&parent), &feed, role.clone())
+                    .await
+                    .unwrap();
+            let original_id: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+                .fetch_one(&mut *session)
+                .await
+                .unwrap();
+            let (_stop, mut control) = Control::new(String::new());
+            control.authority = Some(parent.clone());
+            control.downstream = target.into();
+            let (entered, waiting) = oneshot::channel();
+            let (resume, receive) = oneshot::channel();
+            assert!(HOOKS
+                .lock()
+                .unwrap()
+                .insert(
+                    feed.clone(),
+                    Hook {
+                        entered,
+                        resume: receive
+                    }
+                )
+                .is_none());
+            let task = tokio::spawn({
+                let feed = feed.clone();
+                let ddl = ddl.clone();
+                async move {
+                    let result = execute(
+                        &ddl,
+                        &mut session,
+                        &feed,
+                        false,
+                        &mut control,
+                        &mut pd,
+                        None,
+                    )
+                    .await;
+                    (result, session)
+                }
+            });
+            tokio::time::timeout(Duration::from_secs(10), waiting)
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(!task.is_finished());
+            let (id, done): (Option<u64>, bool) =
+                sqlx::query_as("SELECT job_id,done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=?")
+                    .bind(&feed)
+                    .bind(ts)
+                    .fetch_one(&mut *observer)
+                    .await
+                    .unwrap();
+            let id = id.unwrap();
+            assert!(!done);
+            let no_early_acceptance = if action == "stale-before-accept" {
+                root.assign(&feed, b"replaced".to_vec(), &root.capture_id)
+                    .await
+                    .unwrap();
+                resume.send(()).unwrap();
+                let (result, mut returned) = tokio::time::timeout(Duration::from_secs(15), task)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                result.unwrap();
+                let current: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+                    .fetch_one(&mut *returned)
+                    .await
+                    .unwrap();
+                assert_eq!(current, original_id);
+                assert!(parent.check().await.is_err());
+                returned.finish().await.unwrap();
+                true
+            } else {
+                task.abort();
+                assert!(matches!(task.await, Err(error) if error.is_cancelled()));
+                drop(resume);
+                for _ in 0..300 {
+                    let state: String = sqlx::query_scalar(
+                "SELECT CAST(STATE AS CHAR) FROM information_schema.ddl_jobs WHERE JOB_ID=?",
+            )
+            .bind(id)
+            .fetch_one(&mut *observer)
+            .await
+            .unwrap();
+                    assert!(!matches!(
+                        state.as_str(),
+                        "cancelled" | "rollback done" | "rollingback"
+                    ));
+                    if matches!(state.as_str(), "done" | "synced") {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                parent.check().await.unwrap();
+                let mut recovered =
+                    sql_control::Session::open(pool.clone(), Some(&parent), &feed, role)
+                        .await
+                        .unwrap();
+                let mut pd = crate::source::Pd::connect(pd_url).await.unwrap();
+                let (_stop, mut control) = Control::new(String::new());
+                control.authority = Some(parent.clone());
+                control.downstream = target.into();
+                execute(
+                    &ddl,
+                    &mut recovered,
+                    &feed,
+                    true,
+                    &mut control,
+                    &mut pd,
+                    None,
+                )
+                .await
+                .unwrap();
+                validate(&mut recovered, &feed, &ddl.table).await.unwrap();
+                recovered.finish().await.unwrap();
+                true
+            };
+            let saved: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                .bind(&feed)
+                .fetch_one(&mut *observer)
+                .await
+                .unwrap();
+            assert_eq!(saved, ts - 1);
+            let jobs:i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.ddl_jobs WHERE DB_NAME=? AND TABLE_NAME=? AND JOB_TYPE='add index'").bind(scope).bind(&name).fetch_one(&mut *observer).await.unwrap();
+            assert_eq!(jobs, 1, "must not resubmit a proven native index");
+            let count: i64 =
+                sqlx::query_scalar(&format!("SELECT COUNT(*) FROM `{scope}`.`{name}`"))
+                    .fetch_one(&mut *observer)
+                    .await
+                    .unwrap();
+            assert_eq!(count, 1000);
+            pool.close().await.unwrap();
+            json!({"case":action,"no_early_acceptance":no_early_acceptance,"known_native_job":id,"native_jobs":jobs,"checkpoint_preserved":true,"preserved_rows":count,"recovery_without_resubmission":action=="cancel-before-accept"})
+        }
+
+        struct SchemaPinnedProgress<'a> {
+            inner: crate::sql_parallel::Progress<'a>,
+            entered: Option<oneshot::Sender<()>>,
+            resume: Option<oneshot::Receiver<()>>,
+            prepared: Arc<std::sync::atomic::AtomicBool>,
+            scope: String,
+            name: String,
+            job: u64,
+        }
+        #[async_trait::async_trait]
+        impl crate::sql_writer::Batch for SchemaPinnedProgress<'_> {
+            async fn prepare(
+                &mut self,
+                down: &mut MySqlConnection,
+                control: &Control,
+            ) -> Result<()> {
+                assert!(!down.is_in_transaction());
+                self.prepared
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+                crate::sql_writer::Batch::prepare(&mut self.inner, down, control).await
+            }
+            async fn has_dml(
+                &mut self,
+                _: &mut MySqlConnection,
+                _: &mut Control,
+                _: &mut crate::source::Pd,
+            ) -> Result<bool> {
+                Ok(false)
+            }
+            async fn execute(
+                &mut self,
+                down: &mut MySqlConnection,
+                control: &mut Control,
+                pd: &mut crate::source::Pd,
+            ) -> Result<u64> {
+                assert!(down.is_in_transaction());
+                let before:i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.statistics WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND INDEX_NAME='idx_v'").bind(&self.scope).bind(&self.name).fetch_one(&mut *down).await?;
+                assert_eq!(before, 0, "transaction must start before index publication");
+                self.entered.take().unwrap().send(()).unwrap();
+                self.resume.take().unwrap().await.unwrap();
+                let status: String = sqlx::query_scalar(
+                    "SELECT CAST(STATE AS CHAR) FROM information_schema.ddl_jobs WHERE JOB_ID=?",
+                )
+                .bind(self.job)
+                .fetch_one(&mut *down)
+                .await?;
+                assert!(matches!(status.as_str(), "done" | "synced"));
+                let pinned:i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.statistics WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND INDEX_NAME='idx_v'").bind(&self.scope).bind(&self.name).fetch_one(&mut *down).await?;
+                assert_eq!(
+                    pinned, 0,
+                    "the old transaction schema must remain pinned for this regression"
+                );
+                crate::sql_writer::Batch::execute(&mut self.inner, down, control, pd).await
+            }
+        }
+
+        async fn progress_snapshot_case(
+            root: &Authority,
+            scope: &str,
+            target: &str,
+            pd_url: &str,
+            observer: &mut MySqlConnection,
+        ) -> Value {
+            let expected_fixed = std::env::var("INDEX_SNAPSHOT_EXPECT_FIXED").unwrap() == "1";
+            let mut pd = crate::source::Pd::connect(pd_url).await.unwrap();
+            let feed = format!("{}:managed:{scope}:progress-snapshot", pd.cluster_id);
+            let parent = root
+                .assign(&feed, b"snapshot".to_vec(), &root.capture_id)
+                .await
+                .unwrap();
+            let (p, l) = pd.tso().await.unwrap();
+            let ts = (p as u64) << 18 | l as u64;
+            let name = "progress_snapshot";
+            let (create, ddl) = change(scope, name, ts);
+            observer.execute(create.query.as_str()).await.unwrap();
+            for batch in 0..4 {
+                let values = (0..250)
+                    .map(|i| format!("({},REPEAT('x',128),3)", batch * 250 + i))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                observer
+                    .execute(
+                        format!("INSERT INTO `{scope}`.`{name}`(id,v,added) VALUES {values}")
+                            .as_str(),
+                    )
+                    .await
+                    .unwrap();
+            }
+            sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,'{}')")
+                .bind(&feed)
+                .bind(ts - 1)
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+            let pool = Pool::new(target, 4, 1).unwrap();
+            let mut session = sql_control::Session::open(
+                pool.clone(),
+                Some(&parent),
+                &feed,
+                format!("{feed}/ddl/execute"),
+            )
+            .await
+            .unwrap();
+            let (_stop, mut control) = Control::new(String::new());
+            control.authority = Some(parent.clone());
+            control.downstream = target.into();
+            execute(
+                &ddl,
+                &mut session,
+                &feed,
+                false,
+                &mut control,
+                &mut pd,
+                None,
+            )
+            .await
+            .unwrap();
+            let (id, done): (Option<u64>, bool) =
+                sqlx::query_as("SELECT job_id,done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=?")
+                    .bind(&feed)
+                    .bind(ts)
+                    .fetch_one(&mut *observer)
+                    .await
+                    .unwrap();
+            let id = id.unwrap();
+            assert!(!done);
+            validate(&mut session, &feed, &ddl.table).await.unwrap();
+            let mut catalog = crate::catalog::Catalog {
+                catalog_version: 1,
+                filter: crate::filter::Spec {
+                    rules: vec![format!("{scope}.*")],
+                    case_sensitive: false,
+                },
+                table_route: Default::default(),
+                force_replicate: false,
+                next_key: 1,
+                tables: vec![],
+                views: vec![],
+            };
+            let key = catalog.add(&ddl.table).unwrap();
+            sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=?,schema_json=? WHERE feed=?")
+                .bind(ts)
+                .bind(serde_json::to_string(&catalog).unwrap())
+                .bind(&feed)
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,?)")
+                .bind(format!("{feed}/table/{key}"))
+                .bind(ts)
+                .bind(&ddl.table.fingerprint)
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+            let (entered, waiting) = oneshot::channel();
+            let (resume, receive) = oneshot::channel();
+            let prepared = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let task = tokio::spawn({
+                let feed = feed.clone();
+                let prepared = prepared.clone();
+                let scope = scope.to_string();
+                async move {
+                    let mut batch = SchemaPinnedProgress {
+                        inner: crate::sql_parallel::Progress {
+                            feed: &feed,
+                            catalog: &catalog,
+                            end: ts + 1,
+                            active_spans: None,
+                        },
+                        entered: Some(entered),
+                        resume: Some(receive),
+                        prepared,
+                        scope,
+                        name: name.into(),
+                        job: id,
+                    };
+                    let result = crate::sql_writer::transact(
+                        &mut session,
+                        &mut batch,
+                        crate::sql_writer::Session {
+                            child_hash: None,
+                            feed: &feed,
+                            checkpoint: ts,
+                            end: Some(ts + 1),
+                        },
+                        &mut control,
+                        &mut pd,
+                    )
+                    .await;
+                    (result, session)
+                }
+            });
+            tokio::time::timeout(Duration::from_secs(10), waiting)
+                .await
+                .unwrap()
+                .unwrap();
+            for _ in 0..300 {
+                let state: String = sqlx::query_scalar(
+                    "SELECT CAST(STATE AS CHAR) FROM information_schema.ddl_jobs WHERE JOB_ID=?",
+                )
+                .bind(id)
+                .fetch_one(&mut *observer)
+                .await
+                .unwrap();
+                if matches!(state.as_str(), "done" | "synced") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            resume.send(()).unwrap();
+            let (result, mut session) = tokio::time::timeout(Duration::from_secs(15), task)
+                .await
+                .unwrap()
+                .unwrap();
+            let error = result.as_ref().err().map(|e| format!("{e:#}"));
+            assert_eq!(result.is_ok(), expected_fixed, "{error:?}");
+            assert_eq!(
+                prepared.load(std::sync::atomic::Ordering::SeqCst),
+                expected_fixed
+            );
+            if !expected_fixed {
+                assert!(error
+                    .as_ref()
+                    .unwrap()
+                    .contains("index definition mismatch"));
+            }
+            let cp: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                .bind(&feed)
+                .fetch_one(&mut *observer)
+                .await
+                .unwrap();
+            assert_eq!(cp, ts + u64::from(expected_fixed));
+            let (_stop, mut control) = Control::new(String::new());
+            control.authority = Some(parent.clone());
+            refresh(&mut session, &feed, ts + 2, None, &[&ddl.table], &control)
+                .await
+                .unwrap();
+            validate(&mut session, &feed, &ddl.table).await.unwrap();
+            session.finish().await.unwrap();
+            parent.check().await.unwrap();
+            pool.close().await.unwrap();
+            let rows: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM `{scope}`.`{name}`"))
+                .fetch_one(&mut *observer)
+                .await
+                .unwrap();
+            assert_eq!(rows, 1000);
+            json!({"case":"progress-schema-snapshot","expected_fixed":expected_fixed,"prepare_before_transaction":prepared.load(std::sync::atomic::Ordering::SeqCst),"native_job":id,"native_done_with_pinned_schema":true,"progress_ok":result.is_ok(),"error":error,"checkpoint_advanced":expected_fixed,"fresh_schema_validation_after_commit":true,"preserved_rows":rows})
+        }
+    }
+
+    mod truncate_tests {
+        use super::*;
+        use sqlx::Connection;
+
+        fn truncate_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+            let mut ddl = ddl(scope, name, ts);
+            ddl.job["type"] = json!(11);
+            ddl.query = format!("TRUNCATE TABLE {}", ddl.table.qualified);
+            ddl
+        }
+
+        #[test]
+        fn missing_truncate_requires_an_exact_physical_intent() {
+            let mut ddl = truncate_ddl("test", "t", 100);
+            assert!(truncate::plain(&ddl));
+            let mut pending = job(&ddl);
+            assert!(!truncate::same_intent(&ddl, &pending));
+            pending.target_table_id = Some(45);
+            pending.session_id = 31;
+            assert!(truncate::same_intent(&ddl, &pending));
+            pending.table = "other".into();
+            assert!(!truncate::same_intent(&ddl, &pending));
+            ddl.query.push_str(" PARTITION p0");
+            assert!(!truncate::plain(&ddl));
+        }
+
+        pub(crate) async fn real_truncate_cases(
+            pool: &Arc<Pool>,
+            parent: &Authority,
+            feed: &str,
+            scope: &str,
+            target: &str,
+            pd_endpoint: &str,
+            observer: &mut MySqlConnection,
+        ) -> Value {
+            let version: String = sqlx::query_scalar("SELECT VERSION()")
+                .fetch_one(&mut *observer)
+                .await
+                .unwrap();
+            if !version.contains("TiDB") {
+                return json!({"applicable": false});
+            }
+            let mut cases = Vec::new();
+            for (case, error) in [
+                ("unsent", None),
+                ("late_job", None),
+                ("replaced_table", Some("table incarnation changed")),
+                ("live_session", Some("session has not drained")),
+                ("checkpoint", Some("after its checkpoint")),
+            ] {
+                let name = format!("truncate_{case}");
+                let case_feed = format!("{feed}/truncate/{case}");
+                let authority = parent
+                    .assign(
+                        &format!("{case_feed}/owner"),
+                        b"truncate-replay".to_vec(),
+                        &parent.local_capture_id,
+                    )
+                    .await
+                    .unwrap();
+                let mut pd = crate::source::Pd::connect(pd_endpoint).await.unwrap();
+                let (physical, logical) = pd.tso().await.unwrap();
+                let ts = (physical as u64) << 18 | logical as u64;
+                let create = ddl(scope, &name, ts);
+                observer.execute(create.query.as_str()).await.unwrap();
+                let ddl = truncate_ddl(scope, &name, ts);
+                assert!(truncate::plain(&ddl));
+                let populate = format!(
+                    "INSERT INTO {} (id,v) VALUES(7,'kept')",
+                    ddl.table.qualified
+                );
+                observer.execute(populate.as_str()).await.unwrap();
+                let before = truncate::target(observer, scope, &name)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                let floor: u64 = sqlx::query_scalar(
+            "SELECT CAST(COALESCE(MAX(JOB_ID),0) AS UNSIGNED) FROM information_schema.ddl_jobs",
+        )
+        .fetch_one(&mut *observer)
+        .await
+        .unwrap();
+                let old = crate::sql_sink::connect(target).await.unwrap();
+                let mut old = Some(old);
+                let previous: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+                    .fetch_one(old.as_mut().unwrap())
+                    .await
+                    .unwrap();
+                if case != "live_session" {
+                    old.take().unwrap().close().await.unwrap();
+                }
+                let hash = Sha256::digest(ddl.query.as_bytes()).to_vec();
+                sqlx::query(
+                    "INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,'{}')",
+                )
+                .bind(&case_feed)
+                .bind(ts - 1)
+                .execute(&mut *observer)
+                .await
+                .unwrap();
+                sqlx::query("INSERT INTO tidb_cdc.ddl_jobs(feed,ts,query_hash,query_text,db_name,table_name,job_floor,session_id,target_table_id,index_names,submitted,done) VALUES(?,?,?,?,?,?,?,?,?,'[]',TRUE,FALSE)")
+            .bind(&case_feed).bind(ts).bind(&hash).bind(&ddl.query).bind(scope).bind(&name)
+            .bind(floor).bind(previous).bind(before).execute(&mut *observer).await.unwrap();
+                let (waiting, resume) = pause_missing(&case_feed);
+                let (_stop, mut control) = Control::new(String::new());
+                control.authority = Some(authority.clone());
+                let mut session = sql_control::Session::open(
+                    pool.clone(),
+                    Some(&authority),
+                    &case_feed,
+                    format!("{case_feed}/ddl"),
+                )
+                .await
+                .unwrap();
+                let task = tokio::spawn({
+                    let case_feed = case_feed.clone();
+                    let ddl = ddl.clone();
+                    async move {
+                        let result = execute(
+                            &ddl,
+                            &mut session,
+                            &case_feed,
+                            true,
+                            &mut control,
+                            &mut pd,
+                            None,
+                        )
+                        .await;
+                        session.finish().await.unwrap();
+                        result
+                    }
+                });
+                tokio::time::timeout(Duration::from_secs(8), waiting)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                match case {
+                    "late_job" | "replaced_table" => {
+                        let sql = if case == "late_job" {
+                            crate::worker::ddl_sql(&case_feed, &ddl.query)
+                        } else {
+                            ddl.query.clone()
+                        };
+                        observer.execute(sql.as_str()).await.unwrap();
+                        observer.execute(populate.as_str()).await.unwrap();
+                    }
+                    "checkpoint" => {
+                        sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
+                            .bind(ts)
+                            .bind(&case_feed)
+                            .execute(&mut *observer)
+                            .await
+                            .unwrap();
+                    }
+                    _ => (),
+                }
+                resume.send(()).unwrap();
+                let result = tokio::time::timeout(Duration::from_secs(20), task)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                match error {
+                    Some(expected) => {
+                        let error = result.unwrap_err();
+                        assert!(format!("{error:#}").contains(expected), "{case}: {error:#}");
+                    }
+                    None => result.unwrap(),
+                }
+                let done: bool = sqlx::query_scalar(
+                    "SELECT done FROM tidb_cdc.ddl_jobs WHERE feed=? AND ts=? AND query_hash=?",
+                )
+                .bind(&case_feed)
+                .bind(ts)
+                .bind(&hash)
+                .fetch_one(&mut *observer)
+                .await
+                .unwrap();
+                assert_eq!(done, error.is_none());
+                let rows: i64 =
+                    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {}", ddl.table.qualified))
+                        .fetch_one(&mut *observer)
+                        .await
+                        .unwrap();
+                assert_eq!(rows, i64::from(case != "unsent"));
+                let after = truncate::target(observer, scope, &name)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(
+                    before == after,
+                    matches!(case, "live_session" | "checkpoint")
+                );
+                let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.ddl_jobs WHERE JOB_ID>? AND DB_NAME=? AND TABLE_NAME=? AND JOB_TYPE='truncate table'")
+            .bind(floor).bind(scope).bind(&name).fetch_one(&mut *observer).await.unwrap();
+                assert_eq!(
+                    jobs,
+                    i64::from(matches!(case, "unsent" | "late_job" | "replaced_table"))
+                );
+                if let Some(connection) = old {
+                    connection.close().await.unwrap();
+                }
+                cases.push(json!({"case": case, "done": done, "rows": rows, "native_jobs": jobs}));
+            }
+            json!({"applicable": true, "cases": cases})
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn multi_schema_subjobs_cannot_complete_or_duplicate_the_parent_job() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/ddl-multi-schema-jobs.json"
+        ))
+        .unwrap();
+        let rows = fixture["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| {
+                (
+                    r["id"].as_u64().unwrap(),
+                    r["kind"].as_str().unwrap().to_owned(),
+                    r["state"].as_str().unwrap().to_owned(),
+                    r["query"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let query = rows[0].3.clone();
+        assert_eq!(
+            super::matching_job(&query, rows.clone(), None).unwrap(),
+            Some((161, "synced".into()))
+        );
+        let mut running = rows.clone();
+        running[0].2 = "running".into();
+        assert_eq!(
+            super::matching_job(&query, running, None).unwrap(),
+            Some((161, "running".into()))
+        );
+        let mut ambiguous = rows;
+        let mut different = ambiguous[0].clone();
+        different.0 += 1;
+        ambiguous.push(different);
+        assert!(super::matching_job(&query, ambiguous, None).is_err());
+    }
+
+    #[test]
+    fn downstream_index_waits_for_schema_sync_before_validation() {
+        let query = "ALTER TABLE t ADD INDEX idx (v)";
+        for allow_cancelled in [false, true] {
+            for status in ["queueing", "running", "done"] {
+                assert!(!super::job_synced(1, status, query, allow_cancelled).unwrap());
+            }
+            assert!(super::job_synced(1, "synced", query, allow_cancelled).unwrap());
+            assert!(super::job_synced(1, "unknown", query, allow_cancelled).is_err());
+        }
+        assert!(super::job_synced(1, "rollback done", query, false).is_err());
+        assert!(!super::job_synced(1, "rollback done", query, true).unwrap());
+    }
+
+    #[test]
+    fn early_index_observation_requires_the_submitting_feed() {
+        let query = "ALTER TABLE `t` ADD INDEX `idx` (`x`)";
+        let tag = "/*ticdc-rs:owner*/ ";
+        let rows = [
+            (30, format!("/*ticdc-rs:other*/ {query}")),
+            (31, query.into()),
+            (32, format!("{tag}{query}")),
+        ]
+        .map(|(id, sql)| (id, "add index".to_owned(), "running".to_owned(), sql));
+        assert_eq!(
+            super::matching_job(query, rows[..2].to_vec(), Some(tag)).unwrap(),
+            None,
+        );
+        assert_eq!(
+            super::matching_job(query, rows.to_vec(), Some(tag)).unwrap(),
+            Some((32, "running".to_owned())),
+        );
+    }
+
+    #[test]
+    fn job_query_identity_ignores_removed_comments_without_rewriting_literals() {
+        let normalized = super::normalized;
+        assert_eq!(
+            normalized("/*ticdc-rs:feed*/ ALTER TABLE `x` ADD INDEX `n` (`n`)").unwrap(),
+            normalized(" ALTER TABLE `x` ADD INDEX `n` (`n`)").unwrap()
+        );
+        assert_ne!(
+            normalized("ALTER TABLE x SET COMMENT='a b'").unwrap(),
+            normalized("ALTER TABLE x SET COMMENT='ab'").unwrap()
+        );
+    }
+}

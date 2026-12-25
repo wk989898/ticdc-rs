@@ -12,7 +12,7 @@ pub(crate) mod security;
 mod simple_delivery;
 pub(crate) mod string_options;
 #[cfg(test)]
-include!("inline_tests.rs");
+pub(crate) use simple_delivery::simple_view_metadata;
 pub(crate) mod timeouts;
 pub(crate) mod topic_dimensions;
 mod topics;
@@ -49,8 +49,16 @@ use std::{
     time::Duration,
 };
 
+/// Native sink admission opens a broker client before constructing its encoder.
+/// This probe shares no SQL registry or durable delivery state with a worker.
 #[cfg(test)]
-include!("inline_tests_2.rs");
+pub(crate) async fn probe_native_metadata(
+    uri: &str,
+    replica: Option<&Value>,
+    legacy_errors: bool,
+) -> Result<()> {
+    probe_native_metadata_at(uri, replica, legacy_errors, None).await
+}
 pub(crate) async fn probe_native_metadata_at(
     uri: &str,
     replica: Option<&Value>,
@@ -1723,39 +1731,1870 @@ pub fn table_hash(db: &str, table: &str) -> u32 {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    #[test]
+    fn librdkafka_retransmission_lower_bound_handles_enqueue_bursts_and_resets() {
+        let mut tracker = MessageTransmissions::default();
+        assert_eq!(tracker.observe(7, 5), 0);
+        assert_eq!(tracker.observe(7, 9), 2);
+        assert_eq!(tracker.observe(11, 9), 0);
+        assert_eq!(tracker.observe(11, 13), 0);
+        assert_eq!(tracker.observe(11, 14), 1);
+        assert_eq!(tracker.observe(1, 2), 1);
+    }
+
+    #[test]
+    fn cached_kafka_transport_is_exact_to_effective_capture_binding() {
+        let spec =
+            Spec::parse("kafka://127.0.0.1:9092/events?kafka-version=2.6.0", vec![]).unwrap();
+        let transport = Transport {
+            requested: spec.clone(),
+            effective: spec.max_message_bytes,
+            clients: Arc::new(Mutex::new(Clients::open(&spec).unwrap())),
+        };
+        assert!(transport.matches(&spec));
+        let mut changed = spec.clone();
+        changed.runtime_client_id = Some(Arc::from("another-capture"));
+        assert!(!transport.matches(&changed));
+        changed = spec.clone();
+        changed.max_message_bytes += 1;
+        assert!(!transport.matches(&changed));
+        changed = spec.clone();
+        changed.brokers = "127.0.0.1:9093".into();
+        assert!(!transport.matches(&changed));
+    }
+
+    #[test]
+    fn open_packets_keep_mixed_table_frames_in_partition_order() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/sql-compaction-native.json"
+        ))
+        .unwrap();
+        let mut schema = fixture["table"].clone();
+        schema["name"] = serde_json::json!({"O":"a","L":"a"});
+        let a = Table::from_value(&schema, "test", "a").unwrap();
+        schema["name"] = serde_json::json!({"O":"b","L":"b"});
+        let b = Table::from_value(&schema, "test", "b").unwrap();
+        let values = [Value::from(1), Value::from(2), Value::from(3)];
+        let frames = [(&a, 10), (&b, 10), (&a, 20)]
+            .into_iter()
+            .map(|(table, ts)| Frame::row(table, ts, None, Some(&values), None, None).unwrap())
+            .collect();
+        let packets = crate::open::packets(frames, 1024 * 1024, 16).unwrap();
+        assert_eq!(packets.len(), 1);
+        let mut key = &packets[0].key[8..];
+        let mut headers = Vec::new();
+        while !key.is_empty() {
+            let len = u64::from_be_bytes(key[..8].try_into().unwrap()) as usize;
+            let header: Value = serde_json::from_slice(&key[8..8 + len]).unwrap();
+            headers.push((
+                header["tbl"].as_str().unwrap().to_owned(),
+                header["ts"].as_u64().unwrap(),
+            ));
+            key = &key[8 + len..];
+        }
+        assert_eq!(
+            headers,
+            [("a".into(), 10), ("b".into(), 10), ("a".into(), 20)]
+        );
+    }
+
+    #[test]
+    fn startup_retries_only_structured_transport_errors() {
+        for code in [
+            RDKafkaErrorCode::BrokerTransportFailure,
+            RDKafkaErrorCode::AllBrokersDown,
+            RDKafkaErrorCode::OperationTimedOut,
+            RDKafkaErrorCode::LeaderNotAvailable,
+            RDKafkaErrorCode::ReplicaNotAvailable,
+            RDKafkaErrorCode::NotController,
+        ] {
+            assert!(unavailable(
+                &anyhow::Error::new(KafkaError::MetadataFetch(code))
+                    .context("Kafka initialization")
+            ));
+        }
+        assert!(unavailable(
+            &KafkaError::AdminOp(RDKafkaErrorCode::RequestTimedOut).into()
+        ));
+        for code in [
+            RDKafkaErrorCode::TopicAuthorizationFailed,
+            RDKafkaErrorCode::UnknownTopicOrPartition,
+            RDKafkaErrorCode::InvalidTopic,
+        ] {
+            assert!(!unavailable(&KafkaError::MetadataFetch(code).into()));
+            assert!(!reconnectable(&KafkaError::MetadataFetch(code).into()));
+        }
+        let ambiguous = anyhow::Error::new(KafkaError::MessageProduction(
+            RDKafkaErrorCode::MessageTimedOut,
+        ))
+        .context("Kafka delivery was not acknowledged");
+        assert!(reconnectable(&ambiguous));
+        assert!(!unavailable(&ambiguous));
+        assert!(!unavailable(
+            &Fatal("Kafka partition count changed".into()).into()
+        ));
+        assert!(!unavailable(&anyhow::anyhow!("BrokerTransportFailure")));
+    }
+    #[test]
+    fn uri_rejects_unsupported_or_ambiguous_delivery_options() {
+        let good = Spec::parse(
+            "kafka://host1:9092,host2:9092/events?protocol=open-protocol&partition-num=3",
+            vec![],
+        )
+        .unwrap();
+        assert_eq!(good.brokers, "host1:9092,host2:9092");
+        // Native Go query binding takes the first partition value.
+        assert_eq!(
+            Spec::parse("kafka://host/a?partition-num=1&partition-num=2", vec![])
+                .unwrap()
+                .partitions,
+            Some(1)
+        );
+        for uri in [
+            "kafka://host/",
+            "kafka://host/a?partition-num=0",
+            "kafka://user:secret@host/a",
+            "kafka://host/__consumer_offsets",
+            "kafka://host/a?transactional-id=x",
+        ] {
+            assert!(Spec::parse(uri, vec![]).is_err(), "{uri}");
+        }
+        assert!(Spec::parse(
+            "kafka://host/default",
+            vec![Route {
+                matcher: vec!["db.*".into()],
+                topic: "{unknown}".into()
+            }]
+        )
+        .is_err());
+        assert_eq!(table_hash("test", "items"), 0xb942b399);
+    }
+    #[test]
+    fn codec_options_preserve_old_open_bindings_and_reject_protocol_mixes() {
+        let open = Spec::parse("kafka://host/events", vec![]).unwrap();
+        let saved = serde_json::to_value(&open).unwrap();
+        assert!(saved.get("canal").is_none());
+        assert_eq!(serde_json::from_value::<Spec>(saved).unwrap(), open);
+        let canal=Spec::parse("kafka://host/events?protocol=canal-json&enable-tidb-extension=true&content-compatible=true",vec![]).unwrap();
+        assert_eq!(
+            canal.canal,
+            Some(crate::canal::Config {
+                enable_tidb_extension: true,
+                content_compatible: true,
+                ..Default::default()
+            })
+        );
+        for uri in [
+            "kafka://host/events?enable-tidb-extension=true",
+            "kafka://host/events?protocol=canal-json&content-compatible=1",
+        ] {
+            assert!(Spec::parse(uri, vec![]).is_err(), "{uri}");
+        }
+    }
+}
 
 #[cfg(test)]
-mod admission_tests;
+mod admission_tests {
+    use super::*;
+    use tokio::io::AsyncReadExt;
+
+    #[tokio::test]
+    #[ignore = "requires KAFKA_ADMISSION_TEST_BROKERS with broker auto-creation disabled"]
+    async fn created_topic_waits_for_delayed_metadata_and_rejects_cluster_changes() -> Result<()> {
+        let brokers = std::env::var("KAFKA_ADMISSION_TEST_BROKERS")?;
+        let topic = format!("delayed_{}", uuid::Uuid::new_v4().simple());
+        let spec = Spec::parse(
+            &format!(
+                "kafka://{brokers}/{topic}?protocol=debezium&partition-num=1&kafka-version=2.4.1"
+            ),
+            vec![],
+        )?;
+        let clients = Clients::open(&spec)?;
+        let cluster = clients.cluster().await?;
+        assert_eq!(clients.topic_count(&topic, &cluster).await?, None);
+
+        // Keep metadata absent beyond the old two-second polling window.
+        let publish = async {
+            tokio::time::sleep(Duration::from_millis(2500)).await;
+            probe_native_options(&spec).await
+        };
+        let (metadata, ()) =
+            tokio::try_join!(clients.wait_for_created_topic(&topic, &cluster), publish)?;
+        assert_eq!(metadata.partitions, 1);
+        let error = clients
+            .wait_for_created_topic(&topic, "other-cluster")
+            .await
+            .err()
+            .unwrap();
+        assert!(error.is::<Fatal>());
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[ignore = "requires KAFKA_ADMISSION_TEST_BROKERS pointing to an owned Kafka with broker auto-creation disabled"]
+    async fn native_default_topic_is_visible_before_admission_returns() {
+        let brokers = std::env::var("KAFKA_ADMISSION_TEST_BROKERS").unwrap();
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        for (serial, version) in [None, Some("2.4.0")].into_iter().enumerate() {
+            let mut spec = Spec::parse(
+                &format!(
+                    "kafka://{brokers}/admission_{seed}_{serial}?protocol=debezium&partition-num=3"
+                ),
+                vec![],
+            )
+            .unwrap();
+            spec.version = version.map(str::to_owned);
+            spec.auto_create = false;
+            let clients = Clients::open(&spec).unwrap();
+            let cluster = clients.cluster().await.unwrap();
+            assert_eq!(
+                clients.topic_count(&spec.topic, &cluster).await.unwrap(),
+                None
+            );
+            let error = probe_native_options(&spec).await.unwrap_err();
+            assert!(error.to_string().contains("auto-create-topic=false"));
+            assert_eq!(
+                clients.topic_count(&spec.topic, &cluster).await.unwrap(),
+                None
+            );
+            spec.auto_create = true;
+            let before = spec.clone();
+            probe_native_options(&spec).await.unwrap();
+            assert_eq!(spec, before);
+            assert_eq!(
+                clients.topic_count(&spec.topic, &cluster).await.unwrap(),
+                Some(3)
+            );
+            probe_native_options(&spec).await.unwrap();
+            spec.partitions = Some(2);
+            probe_native_options(&spec).await.unwrap();
+            assert_eq!(
+                clients.topic_count(&spec.topic, &cluster).await.unwrap(),
+                Some(3)
+            );
+            spec.partitions = Some(4);
+            let error = probe_native_options(&spec).await.unwrap_err();
+            assert!(error.is::<retry::Error>());
+            assert_eq!(error.to_string(), "[CDC:ErrKafkaInvalidConfig]the number of partition (4) specified in sink-uri is more than that of actual topic (3)");
+            assert!(crate::retry::terminal(&error));
+            assert_eq!(
+                clients.topic_count(&spec.topic, &cluster).await.unwrap(),
+                Some(3)
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn native_metadata_admission_sends_kafka_wire_before_reporting_unavailable() {
+        for legacy in [false, true] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let peer = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let length = stream.read_u32().await.unwrap() as usize;
+                assert!((8..1 << 20).contains(&length));
+                let mut frame = vec![0; length];
+                stream.read_exact(&mut frame).await.unwrap();
+                assert!(matches!(i16::from_be_bytes([frame[0], frame[1]]), 3 | 18));
+            });
+            let error = probe_native_metadata(
+                &format!("kafka://{address}/events?protocol=avro"),
+                None,
+                legacy,
+            )
+            .await
+            .unwrap_err();
+            let code = if legacy {
+                "CDC:ErrKafkaNewProducer"
+            } else {
+                "CDC:ErrNewKafkaSink"
+            };
+            assert!(format!("{error:#}").contains(code));
+            tokio::time::timeout(Duration::from_secs(2), peer)
+                .await
+                .unwrap()
+                .unwrap();
+        }
+    }
+}
 
 #[cfg(test)]
-mod security_test;
+mod security_test {
+    use super::security::*;
+    use anyhow::Result;
+    use serde_json::Value;
+    use std::{fs, path::PathBuf, time::Duration};
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        sync::oneshot,
+    };
+    struct Fixture {
+        root: PathBuf,
+        value: Value,
+    }
+    impl Fixture {
+        fn new() -> Self {
+            let root = std::env::temp_dir().join(format!("kafka-tls-{}", uuid::Uuid::new_v4()));
+            fs::create_dir(&root).unwrap();
+            let value: Value =
+                serde_json::from_str(include_str!("../../../../tests/fixtures/tls-native.json"))
+                    .unwrap();
+            for (name, id) in value["identities"].as_object().unwrap() {
+                fs::write(
+                    root.join(format!("{name}.pem")),
+                    id["cert"].as_str().unwrap(),
+                )
+                .unwrap();
+                fs::write(
+                    root.join(format!("{name}-key.pem")),
+                    id["key"].as_str().unwrap(),
+                )
+                .unwrap();
+            }
+            Self { root, value }
+        }
+        fn path(&self, name: &str) -> String {
+            self.root.join(name).to_string_lossy().into_owned()
+        }
+        fn spec(&self, ca: &str, identity: &str, insecure: bool) -> Spec {
+            Spec {
+                enabled: true,
+                ca: self.path(&format!("{ca}.pem")),
+                cert: self.path(&format!("{identity}.pem")),
+                key: self.path(&format!("{identity}-key.pem")),
+                insecure,
+            }
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+    async fn broker(
+        fixture: &Fixture,
+        identity: &str,
+    ) -> (
+        std::net::SocketAddr,
+        oneshot::Sender<()>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        broker_stream(fixture, identity, false).await
+    }
+    async fn broker_stream(
+        fixture: &Fixture,
+        identity: &str,
+        disconnect: bool,
+    ) -> (
+        std::net::SocketAddr,
+        oneshot::Sender<()>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let server = crate::tls::Transport::new(
+            crate::tls::Spec {
+                ca: fixture.path("root.pem"),
+                cert: fixture.path(&format!("{identity}.pem")),
+                key: fixture.path(&format!("{identity}-key.pem")),
+                allowed: vec!["client".into()],
+                mtls: true,
+            },
+            false,
+        )
+        .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(server.server_config().unwrap().unwrap());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, mut stopped) = oneshot::channel();
+        let task = tokio::spawn(async move {
+            let mut tasks = tokio::task::JoinSet::new();
+            loop {
+                tokio::select! {
+                 _=&mut stopped=>break,
+                 socket=listener.accept()=>{let(socket,_)=socket.unwrap();let acceptor=acceptor.clone();tasks.spawn(async move {
+                  let Ok(mut stream)=acceptor.accept(socket).await else{return;};
+                  while let Ok(length)=stream.read_i32().await {
+                   if !(8..1<<20).contains(&length){break;}
+                   let mut request=vec![0;length as usize];if stream.read_exact(&mut request).await.is_err(){break;}
+                   let api=i16::from_be_bytes([request[0],request[1]]);assert_eq!(i16::from_be_bytes([request[2],request[3]]),0);
+                   if api==18 {
+                    let mut response=request[4..8].to_vec();response.extend(0i16.to_be_bytes());response.extend(4i32.to_be_bytes());for key in 0i16..4 {response.extend(key.to_be_bytes());response.extend(0i16.to_be_bytes());response.extend(0i16.to_be_bytes());}
+                    if stream.write_all(&(response.len()as i32).to_be_bytes()).await.is_err()||stream.write_all(&response).await.is_err(){break;}
+                    continue;
+                   }
+                   assert_eq!(api,3);
+                   // Native Metadata v0 response: one broker, no topics. Addresses in
+                   // encrypted metadata must be used by later requests with the same policy.
+                   let mut response=request[4..8].to_vec();response.extend(1i32.to_be_bytes());response.extend(1i32.to_be_bytes());response.extend(9i16.to_be_bytes());response.extend(b"127.0.0.1");response.extend(i32::from(address.port()).to_be_bytes());response.extend(0i32.to_be_bytes());
+                   if stream.write_all(&(response.len()as i32).to_be_bytes()).await.is_err()||stream.write_all(&response).await.is_err(){break;}
+                   if disconnect {break;}
+                  }
+                 });}
+                }
+            }
+            tasks.abort_all();
+            while tasks.join_next().await.is_some() {}
+        });
+        (address, stop, task)
+    }
+
+    #[tokio::test]
+    async fn automatic_kafka_tls_reloads_identity_on_the_same_client_after_disconnect() -> Result<()>
+    {
+        let fixture = Fixture::new();
+        let (address, stop, task) = broker_stream(&fixture, "server", true).await;
+        let mut spec = super::Spec::parse(&format!("kafka://{address}/events"), vec![])?;
+        spec.tls = Some(fixture.spec("root", "client", false));
+        let clients = super::Clients::open(&spec)?;
+        assert!(matches!(clients.as_ref(), super::Clients::Wire(_)));
+        assert!(spec.version.is_none());
+        async fn accepted(clients: &super::Clients) -> bool {
+            // The broker closes each metadata exchange. A cached socket can report
+            // EOF once; the next attempt must perform a fresh authenticated handshake.
+            for _ in 0..2 {
+                if matches!(
+                    tokio::time::timeout(Duration::from_secs(2), clients.cluster()).await,
+                    Ok(Ok(_))
+                ) {
+                    return true;
+                }
+            }
+            false
+        }
+        assert!(accepted(&clients).await);
+        let cert = fs::read(fixture.path("client.pem"))?;
+        let key = fs::read(fixture.path("client-key.pem"))?;
+        fs::copy(fixture.path("unknown.pem"), fixture.path("client.pem"))?;
+        fs::copy(
+            fixture.path("unknown-key.pem"),
+            fixture.path("client-key.pem"),
+        )?;
+        assert!(!accepted(&clients).await);
+        fs::write(fixture.path("client.pem"), &cert)?;
+        fs::write(fixture.path("client-key.pem"), &key)?;
+        assert!(accepted(&clients).await);
+        fs::write(fixture.path("client.pem"), "invalid PEM")?;
+        assert!(!accepted(&clients).await);
+        fs::write(fixture.path("client.pem"), cert)?;
+        assert!(accepted(&clients).await);
+        assert!(spec.version.is_none());
+        drop(clients);
+        let _ = stop.send(());
+        task.await?;
+        Ok(())
+    }
+    #[tokio::test]
+    async fn pinned_kafka_tls_verifies_certificates_and_only_bypasses_when_explicit() {
+        let fixture = Fixture::new();
+        let cases = [
+            ("server", "root", "client", false, true),
+            ("server", "foreign", "client", false, false),
+            ("server", "root", "unknown", false, false),
+            ("server", "root", "expired", false, false),
+            ("bad-host", "root", "client", false, false),
+            ("bad-host", "root", "client", true, true),
+            ("expired", "root", "client", false, false),
+            ("expired", "root", "client", true, true),
+            ("client-only", "root", "client", false, false),
+            ("client-only", "root", "client", true, true),
+        ];
+        for (server_id, ca, client_id, insecure, expected) in cases {
+            let (address, stop, task) = broker(&fixture, server_id).await;
+            let mut spec = super::Spec::parse(
+                &format!("kafka://{address}/events?kafka-version=0.9.0.1"),
+                vec![],
+            )
+            .unwrap();
+            spec.tls = Some(fixture.spec(ca, client_id, insecure));
+            let client = crate::kafka_wire::Client::new(&spec, "0.9.0.1").unwrap();
+            let result = tokio::time::timeout(Duration::from_secs(2), client.metadata(None)).await;
+            let accepted = matches!(result, Ok(Ok(_)));
+            drop(client);
+            let _ = stop.send(());
+            task.await.unwrap();
+            assert_eq!(
+                accepted, expected,
+                "{server_id}/{ca}/{client_id}/insecure={insecure}"
+            );
+        }
+    }
+    #[tokio::test]
+    async fn pinned_kafka_tls_reloads_identity_after_a_connection_is_replaced() -> Result<()> {
+        let fixture = Fixture::new();
+        let mut spec =
+            super::Spec::parse("kafka://127.0.0.1:1/events?kafka-version=0.9.0.1", vec![])?;
+        spec.tls = Some(fixture.spec("root", "client", false));
+        let transport = Transport::new(spec.tls.as_ref())?;
+        async fn request(transport: &Transport, fixture: &Fixture) -> bool {
+            let (address, stop, task) = broker(fixture, "server").await;
+            let result: Result<bool> = async {
+                let mut connection = transport.connect(&address.to_string()).await?;
+                let mut frame = vec![];
+                frame.extend(3i16.to_be_bytes());
+                frame.extend(0i16.to_be_bytes());
+                frame.extend(42i32.to_be_bytes());
+                frame.extend(0i16.to_be_bytes());
+                frame.extend((-1i32).to_be_bytes());
+                connection
+                    .write_all(&(frame.len() as i32).to_be_bytes())
+                    .await?;
+                connection.write_all(&frame).await?;
+                let length = connection.read_i32().await?;
+                anyhow::ensure!((4..1 << 20).contains(&length));
+                let mut response = vec![0; length as usize];
+                connection.read_exact(&mut response).await?;
+                Ok(response[..4] == 42i32.to_be_bytes())
+            }
+            .await;
+            let _ = stop.send(());
+            task.await.unwrap();
+            result.unwrap_or(false)
+        }
+        // A full metadata exchange proves both peers completed certificate auth.
+        async fn metadata(spec: &super::Spec, fixture: &Fixture) -> bool {
+            let (address, stop, task) = broker(fixture, "server").await;
+            let mut spec = spec.clone();
+            spec.brokers = address.to_string();
+            let client = crate::kafka_wire::Client::new(&spec, "0.9.0.1").unwrap();
+            let ok = client.metadata(None).await.is_ok();
+            drop(client);
+            let _ = stop.send(());
+            task.await.unwrap();
+            ok
+        }
+        assert!(metadata(&spec, &fixture).await);
+        // Retain the same resolver/config across new handshakes; unlike rebuilding a
+        // client, this catches accidental one-time identity loading.
+        assert!(request(&transport, &fixture).await);
+        fs::copy(fixture.path("unknown.pem"), fixture.path("client.pem"))?;
+        fs::copy(
+            fixture.path("unknown-key.pem"),
+            fixture.path("client-key.pem"),
+        )?;
+        assert!(!request(&transport, &fixture).await);
+        fs::write(
+            fixture.path("client.pem"),
+            fixture.value["identities"]["client"]["cert"]
+                .as_str()
+                .unwrap(),
+        )?;
+        fs::write(
+            fixture.path("client-key.pem"),
+            fixture.value["identities"]["client"]["key"]
+                .as_str()
+                .unwrap(),
+        )?;
+        assert!(request(&transport, &fixture).await);
+        assert!(metadata(&spec, &fixture).await);
+        Ok(())
+    }
+}
 
 #[cfg(test)]
-mod topic_subset_test;
+mod topic_subset_test {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires owned KAFKA_ADMISSION_TEST_BROKERS and KAFKA_SUBSET_TEST_SQL services"]
+    async fn native_subset_retains_physical_partition_and_feed_fences() -> Result<()> {
+        let brokers = std::env::var("KAFKA_ADMISSION_TEST_BROKERS")?;
+        let registry = sqlx::mysql::MySqlPoolOptions::new()
+            .max_connections(2)
+            .connect(&std::env::var("KAFKA_SUBSET_TEST_SQL")?)
+            .await?;
+        for ddl in [
+        "CREATE DATABASE IF NOT EXISTS tidb_cdc",
+        "CREATE TABLE IF NOT EXISTS tidb_cdc.kafka_feeds (feed VARBINARY(512) PRIMARY KEY, cluster_id VARCHAR(128) NOT NULL) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS tidb_cdc.kafka_topics (cluster_id VARBINARY(128), topic VARBINARY(249), feed VARBINARY(512) NOT NULL, partitions INT NOT NULL, PRIMARY KEY(cluster_id,topic)) ENGINE=InnoDB",
+    ] {
+        sqlx::query(ddl).execute(&registry).await?;
+    }
+        let admin: AdminClient<DefaultClientContext> = ClientConfig::new()
+            .set("bootstrap.servers", &brokers)
+            .create()?;
+        let mut cases = Vec::new();
+        for version in [None, Some("2.4.0")] {
+            let topic = format!("subset_{}", uuid::Uuid::new_v4().simple());
+            let feed = format!("feed_{topic}");
+            let mut spec = Spec::parse(
+                &format!("kafka://{brokers}/{topic}?protocol=debezium&partition-num=3"),
+                vec![],
+            )?;
+            spec.version = version.map(str::to_owned);
+            let clients = Clients::open(&spec)?;
+            let cluster = clients.cluster().await?;
+            assert_eq!(clients.ensure_topic(&spec, &topic, &cluster).await?, 3);
+            spec.partitions = Some(2);
+            probe_native_options(&spec).await?;
+            let kafka = Kafka::connect(spec.clone(), &feed, registry.clone()).await?;
+            assert_eq!(kafka.ensure_topic(&topic).await?, 2);
+            let physical: i32 = sqlx::query_scalar(
+                "SELECT partitions FROM tidb_cdc.kafka_topics WHERE cluster_id=? AND topic=?",
+            )
+            .bind(&cluster)
+            .bind(&topic)
+            .fetch_one(&registry)
+            .await?;
+            assert_eq!(physical, 3);
+            let error = match Kafka::connect(
+                spec.clone(),
+                &format!("other_{feed}"),
+                registry.clone(),
+            )
+            .await
+            {
+                Ok(_) => panic!("another feed reused the owned topic"),
+                Err(error) => error,
+            };
+            assert!(error.is::<Fatal>() && error.to_string().contains("belongs to another feed"));
+            for result in admin
+                .create_partitions(
+                    &[rdkafka::admin::NewPartitions::new(&topic, 5)],
+                    &AdminOptions::new().operation_timeout(Some(Duration::from_secs(5))),
+                )
+                .await?
+            {
+                result.map_err(|(_, code)| KafkaError::AdminOp(code))?;
+            }
+            for _ in 0..50 {
+                if clients.topic_count(&topic, &cluster).await? == Some(5) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            assert_eq!(clients.topic_count(&topic, &cluster).await?, Some(5));
+            let error = kafka.ensure_topic(&topic).await.unwrap_err();
+            assert!(
+                error.is::<Fatal>() && error.to_string().contains("changed partition count: 3->5")
+            );
+            spec.partitions = Some(6);
+            let error = probe_native_options(&spec).await.unwrap_err();
+            assert!(error.is::<retry::Error>());
+            assert_eq!(error.to_string(), "[CDC:ErrKafkaInvalidConfig]the number of partition (6) specified in sink-uri is more than that of actual topic (5)");
+            spec.partitions = None;
+            assert_eq!(clients.ensure_topic(&spec, &topic, &cluster).await?, 5);
+            let saved: i32 = sqlx::query_scalar(
+                "SELECT partitions FROM tidb_cdc.kafka_topics WHERE cluster_id=? AND topic=?",
+            )
+            .bind(&cluster)
+            .bind(&topic)
+            .fetch_one(&registry)
+            .await?;
+            assert_eq!(saved, 3);
+            cases.push(serde_json::json!({"version":version,"physical":physical,"selected":2,
+            "expanded":5,"saved_after_rejection":saved,"other_feed_rejected":true,"too_many_rejected":true}));
+        }
+        println!(
+            "KAFKA_SUBSET_RECEIPT {}",
+            serde_json::json!({"cases":cases})
+        );
+        registry.close().await;
+        Ok(())
+    }
+}
 
 #[cfg(test)]
-mod client_id_test;
-#[cfg(test)]
-mod default_client_id_test;
+mod client_id_test {
+    use super::*;
+    use serde_json::json;
+    use tokio::io::AsyncReadExt;
+
+    #[tokio::test]
+    async fn native_client_id_precedence_validation_and_persisted_bindings() {
+        let prepared = crate::replica_validation::prepare(
+        &json!({"sink_uri":"kafka://localhost/events", "replica_config":{"sink":{"protocol":"open-protocol","kafka_config":{"kafka_client_id":"file_ID.1"}}}}),
+        |_| async { Ok(()) },
+    ).await.unwrap();
+        for (query, expected) in [
+            ("", "file_ID.1"),
+            ("?kafka-client-id=", "file_ID.1"),
+            ("?kafka-client-id=uri-ID_2", "uri-ID_2"),
+            ("?kafka-client-id=first&kafka-client-id=second", "first"),
+            ("?kafka-client-id=&kafka-client-id=second", "file_ID.1"),
+            ("?kafka-client-id=%41%2E%5F%2D09", "A._-09"),
+        ] {
+            let uri = format!("kafka://localhost/events{query}");
+            crate::native_create::runtime_guard(&prepared.replica, &uri)
+                .await
+                .unwrap();
+            let crate::mq::Spec::Kafka(spec) =
+                crate::mq::Spec::native(&uri, &prepared.replica).unwrap()
+            else {
+                panic!("not Kafka");
+            };
+            let saved = serde_json::to_value(&spec).unwrap();
+            assert_eq!(saved["client_id"], expected, "{query}");
+            let restored: Spec = serde_json::from_value(saved.clone()).unwrap();
+            restored.validate().unwrap();
+            assert_eq!(serde_json::to_value(restored).unwrap(), saved);
+        }
+        let mut invalid_file = prepared.replica.clone();
+        invalid_file["sink"]["kafka_config"]["kafka_client_id"] = json!("bad/file");
+        let crate::mq::Spec::Kafka(valid) = crate::mq::Spec::native(
+            "kafka://localhost/events?kafka-client-id=uri-valid",
+            &invalid_file,
+        )
+        .unwrap() else {
+            panic!("not Kafka");
+        };
+        assert_eq!(
+            serde_json::to_value(valid).unwrap()["client_id"],
+            "uri-valid"
+        );
+        assert!(crate::mq::Spec::native(
+            "kafka://localhost/events?kafka-client-id=",
+            &invalid_file
+        )
+        .is_err());
+        for raw in [
+            "^invalid$",
+            "a+b",
+            "a%2Bb",
+            "%E4%B8%AD%E6%96%87",
+            "a%00b",
+            "a/b",
+            "%FF",
+        ] {
+            assert!(
+                Spec::parse(
+                    &format!("kafka://localhost/events?kafka-client-id={raw}"),
+                    vec![]
+                )
+                .is_err(),
+                "{raw}"
+            );
+        }
+        for suffix in ["", "?kafka-client-id="] {
+            let spec = Spec::parse(&format!("kafka://localhost/events{suffix}"), vec![]).unwrap();
+            let saved = serde_json::to_value(&spec).unwrap();
+            assert!(saved.get("client_id").is_none());
+            assert_eq!(serde_json::from_value::<Spec>(saved).unwrap(), spec);
+        }
+        let mut corrupt =
+            serde_json::to_value(Spec::parse("kafka://localhost/events", vec![]).unwrap()).unwrap();
+        corrupt["client_id"] = json!("bad/id");
+        assert!(serde_json::from_value::<Spec>(corrupt)
+            .unwrap()
+            .validate()
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn native_client_id_reaches_admission_and_automatic_producer_requests() {
+        let root = std::env::temp_dir().join(format!("client-id-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&root).unwrap();
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/tls-native.json"))
+                .unwrap();
+        for (name, identity) in fixture["identities"].as_object().unwrap() {
+            std::fs::write(
+                root.join(format!("{name}.pem")),
+                identity["cert"].as_str().unwrap(),
+            )
+            .unwrap();
+            std::fs::write(
+                root.join(format!("{name}-key.pem")),
+                identity["key"].as_str().unwrap(),
+            )
+            .unwrap();
+        }
+        let path = |name: &str| {
+            root.join(format!("{name}.pem"))
+                .to_string_lossy()
+                .into_owned()
+        };
+        let server = crate::tls::Transport::new(
+            crate::tls::Spec {
+                ca: path("root"),
+                cert: path("server"),
+                key: path("server-key"),
+                allowed: vec!["client".into()],
+                mtls: true,
+            },
+            false,
+        )
+        .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(server.server_config().unwrap().unwrap());
+        for (serial, (tls, version, producer)) in [
+            (false, None, false),
+            (false, Some("0.9.0.1"), false),
+            (true, None, false),
+            (true, Some("0.9.0.1"), false),
+            (false, None, true),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let expected = format!("client_ID-{serial}");
+            let accepted = acceptor.clone();
+            let observed = tokio::spawn(async move {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut stream: security::Connection = if tls {
+                    Box::new(accepted.accept(socket).await.unwrap())
+                } else {
+                    Box::new(socket)
+                };
+                let length = stream.read_i32().await.unwrap();
+                assert!((10..1 << 20).contains(&length));
+                let mut bytes = vec![0; length as usize];
+                stream.read_exact(&mut bytes).await.unwrap();
+                let size = i16::from_be_bytes(bytes[8..10].try_into().unwrap()) as usize;
+                assert!(10 + size <= bytes.len());
+                String::from_utf8(bytes[10..10 + size].to_vec()).unwrap()
+            });
+            let uri = format!(
+                "kafka://{address}/events?kafka-client-id={expected}{}",
+                version
+                    .map(|v| format!("&kafka-version={v}"))
+                    .unwrap_or_default()
+            );
+            let replica = if tls {
+                json!({"sink":{"kafka_config":{"enable_tls":true,"ca":path("root"),"cert":path("client"),"key":path("client-key")}}})
+            } else {
+                Value::Null
+            };
+            let result = tokio::time::timeout(Duration::from_secs(8), async {
+                if producer {
+                    let spec = Spec::parse(&uri, vec![]).unwrap();
+                    Clients::open(&spec).unwrap().cluster().await.map(|_| ())
+                } else {
+                    probe_native_metadata(&uri, Some(&replica), false).await
+                }
+            })
+            .await;
+            assert!(result.is_ok(), "metadata request did not terminate");
+            assert!(
+                result.unwrap().is_err(),
+                "capture peer returns no Kafka response"
+            );
+            assert_eq!(
+                observed.await.unwrap(),
+                expected,
+                "tls={tls},version={version:?},producer={producer}"
+            );
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
 
 #[cfg(test)]
-mod codec_config_tests;
+mod default_client_id_test {
+    use super::*;
+    use serde_json::json;
+    use tokio::io::AsyncReadExt;
+
+    #[test]
+    fn default_client_id_matches_complete_native_options_oracle() {
+        let rows: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-default-client-native.json"
+        ))
+        .unwrap();
+        assert_eq!(rows.len(), 39);
+        for row in rows {
+            let replica = json!({"sink":{"protocol":"open-protocol","kafka_config":{"kafka_client_id":row["file"]}}});
+            let uri = format!(
+                "kafka://localhost/events?{}",
+                row["query"].as_str().unwrap()
+            );
+            let spec = Spec::parse_native(&uri, &replica);
+            let identity = client_id::Identity {
+                keyspace: row["keyspace"].as_str().unwrap().into(),
+                name: row["name"].as_str().unwrap().into(),
+            };
+            let actual = spec.and_then(|spec| {
+                spec.for_capture(row["capture"].as_str().unwrap(), Some(&identity))
+            });
+            assert_eq!(actual.is_err(), row["error"].as_bool().unwrap(), "{row}");
+            if let Ok(actual) = actual {
+                assert_eq!(
+                    actual.client_id(),
+                    row["id"].as_str().unwrap(),
+                    "native generated identity {row}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn default_client_id_is_runtime_only_and_refreshes_after_binding_restore() {
+        let spec = Spec::parse_native(
+            "kafka://localhost/events",
+            &json!({"sink":{"protocol":"open-protocol"}}),
+        )
+        .unwrap();
+        let saved = serde_json::to_value(&spec).unwrap();
+        assert!(saved.get("client_id").is_none());
+        let identity = client_id::Identity::native("orders-1");
+        let first = spec.for_capture("capture-a:8300", Some(&identity)).unwrap();
+        assert_eq!(
+            first.client_id(),
+            "TiCDC_producer_capture-a_8300_default_orders-1",
+            "native generated identity"
+        );
+        assert_eq!(serde_json::to_value(&first).unwrap(), saved);
+        let restored: Spec = serde_json::from_value(saved.clone()).unwrap();
+        let second = restored
+            .for_capture("capture-b:8301", Some(&identity))
+            .unwrap();
+        assert_eq!(
+            second.client_id(),
+            "TiCDC_producer_capture-b_8301_default_orders-1"
+        );
+        assert_eq!(serde_json::to_value(&second).unwrap(), saved);
+        assert_ne!(first.client_id(), second.client_id());
+    }
+
+    #[test]
+    fn default_client_id_keeps_explicit_and_legacy_omitted_bindings_stable() {
+        let identity = client_id::Identity::native("orders-1");
+        let explicit = Spec::parse(
+            "kafka://localhost/events?kafka-client-id=explicit.ID_1",
+            vec![],
+        )
+        .unwrap();
+        let saved = serde_json::to_value(&explicit).unwrap();
+        for address in ["capture-a:8300", "中文", "[::1]:8300"] {
+            let effective = explicit.for_capture(address, Some(&identity)).unwrap();
+            assert_eq!(effective.client_id(), "explicit.ID_1");
+            assert_eq!(serde_json::to_value(effective).unwrap(), saved);
+        }
+        let legacy = Spec::parse("kafka://localhost/events", vec![]).unwrap();
+        let before = serde_json::to_value(&legacy).unwrap();
+        assert_eq!(
+            legacy
+                .for_capture("capture-a:8300", None)
+                .unwrap()
+                .client_id(),
+            "ticdc-rs"
+        );
+        assert_eq!(serde_json::to_value(legacy).unwrap(), before);
+    }
+
+    #[tokio::test]
+    async fn default_client_id_context_reaches_metadata_tls_and_automatic_producer() {
+        let root = std::env::temp_dir().join(format!("default-client-id-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&root).unwrap();
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/tls-native.json"))
+                .unwrap();
+        for (name, identity) in fixture["identities"].as_object().unwrap() {
+            std::fs::write(
+                root.join(format!("{name}.pem")),
+                identity["cert"].as_str().unwrap(),
+            )
+            .unwrap();
+            std::fs::write(
+                root.join(format!("{name}-key.pem")),
+                identity["key"].as_str().unwrap(),
+            )
+            .unwrap();
+        }
+        let path = |name: &str| {
+            root.join(format!("{name}.pem"))
+                .to_string_lossy()
+                .into_owned()
+        };
+        let server = crate::tls::Transport::new(
+            crate::tls::Spec {
+                ca: path("root"),
+                cert: path("server"),
+                key: path("server-key"),
+                allowed: vec!["client".into()],
+                mtls: true,
+            },
+            false,
+        )
+        .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(server.server_config().unwrap().unwrap());
+        for (tls, version, producer) in [
+            (false, None, false),
+            (false, Some("0.9.0.1"), false),
+            (true, None, false),
+            (true, Some("0.9.0.1"), false),
+            (false, None, true),
+        ] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let accepted = acceptor.clone();
+            let observed = tokio::spawn(async move {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut stream: security::Connection = if tls {
+                    Box::new(accepted.accept(socket).await.unwrap())
+                } else {
+                    Box::new(socket)
+                };
+                let length = stream.read_i32().await.unwrap();
+                assert!((10..1 << 20).contains(&length));
+                let mut bytes = vec![0; length as usize];
+                stream.read_exact(&mut bytes).await.unwrap();
+                let size = i16::from_be_bytes(bytes[8..10].try_into().unwrap()) as usize;
+                assert!(10 + size <= bytes.len());
+                String::from_utf8(bytes[10..10 + size].to_vec()).unwrap()
+            });
+            let uri = format!(
+                "kafka://{address}/events{}",
+                version
+                    .map(|v| format!("?kafka-version={v}"))
+                    .unwrap_or_default()
+            );
+            let replica = if tls {
+                json!({"sink":{"protocol":"open-protocol","kafka_config":{"enable_tls":true,"ca":path("root"),"cert":path("client"),"key":path("client-key")}}})
+            } else {
+                json!({"sink":{"protocol":"open-protocol"}})
+            };
+            let identity = client_id::Identity::native("orders-1");
+            let result = tokio::time::timeout(Duration::from_secs(8), async {
+                if producer {
+                    let spec = Spec::parse_native(&uri, &replica)
+                        .unwrap()
+                        .for_capture("capture-a:8300", Some(&identity))
+                        .unwrap();
+                    Clients::open(&spec).unwrap().cluster().await.map(|_| ())
+                } else {
+                    probe_native_metadata_at(
+                        &uri,
+                        Some(&replica),
+                        false,
+                        Some(("capture-a:8300", &identity)),
+                    )
+                    .await
+                }
+            })
+            .await;
+            assert!(result.is_ok(), "metadata request did not terminate");
+            assert!(
+                result.unwrap().is_err(),
+                "capture peer sends no Kafka response"
+            );
+            assert_eq!(
+                observed.await.unwrap(),
+                "TiCDC_producer_capture-a_8300_default_orders-1",
+                "native generated identity tls={tls},version={version:?},producer={producer}"
+            );
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
 
 #[cfg(test)]
-mod timeouts_binding_test;
+mod codec_config_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn native_file_and_uri_limits_reach_the_runtime_binding() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/codec-file-limit-api-witnesses.json"
+        ))
+        .unwrap();
+        let producer_fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-producer-codec-bind-boundary.json"
+        ))
+        .unwrap();
+        let producer_rows = producer_fixture["rows"].as_array().unwrap();
+        assert_eq!(producer_rows.len(), 36);
+        let mut producer_boundaries = 0;
+        for row in fixture["cases"].as_array().unwrap() {
+            let uri = row["uri"].as_str().unwrap();
+            let bound = crate::config_binding::bind(
+                &serde_json::to_vec(&json!({
+                    "sink_uri":uri,"replica_config":row["api_replica"]
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+            let prepared = crate::replica_validation::prepare(&bound, |_| async {
+                panic!("disabled consistency must not access storage")
+            })
+            .await
+            .unwrap();
+            let result = crate::mq::Spec::native(uri, &prepared.replica);
+            let expected_error = if row["apply_error"]["nil"] == false {
+                &row["apply_error"]
+            } else {
+                &row["validation_error"]
+            };
+            if expected_error["nil"] == false {
+                let error = result.err().expect("invalid codec limits must be rejected");
+                if let Some(producer) = producer_rows
+                    .iter()
+                    .find(|sample| sample["id"] == row["id"])
+                {
+                    // The full producer binds URL integers before the codec helper.
+                    // Replay the helper separately to retain every original codec assertion.
+                    assert_eq!(producer["uri"], row["uri"]);
+                    assert_eq!(producer["api_replica"], row["api_replica"]);
+                    assert_eq!(error.to_string(), producer["error"].as_str().unwrap());
+                    assert_eq!(producer["error_code"], "CDC:ErrKafkaInvalidConfig");
+                    let mut codec = crate::codec_config::Limits::default();
+                    let helper_error = codec
+                        .apply(
+                            &crate::go_uri::Uri::parse(uri).unwrap(),
+                            Some(&prepared.replica["sink"]["kafka_config"]),
+                        )
+                        .unwrap_err();
+                    assert_eq!(helper_error.code, expected_error["code"].as_str().unwrap());
+                    assert_eq!(
+                        helper_error.to_string(),
+                        expected_error["message"].as_str().unwrap()
+                    );
+                    producer_boundaries += 1;
+                } else {
+                    let error = error.downcast_ref::<crate::codec_config::Error>().unwrap();
+                    assert_eq!(error.code, expected_error["code"].as_str().unwrap());
+                }
+            } else {
+                let crate::mq::Spec::Kafka(spec) = result.unwrap() else {
+                    panic!("wrong sink")
+                };
+                assert_eq!(
+                    spec.max_message_bytes as u64,
+                    row["after"]["max_message_bytes"].as_u64().unwrap()
+                );
+                assert_eq!(
+                    spec.max_batch_size as u64,
+                    row["after"]["max_batch_size"].as_u64().unwrap()
+                );
+                crate::native_create::runtime_guard(&prepared.replica, uri)
+                    .await
+                    .unwrap();
+            }
+        }
+        assert_eq!(producer_boundaries, 36);
+        let mut replica = crate::config_binding::replica_defaults();
+        replica["sink"]["protocol"] = json!("open-protocol");
+        replica["sink"]["kafka_config"] = json!({"codec_config":{
+            "max_batch_size":10001,"enable_tidb_extension":true
+        }});
+        assert!(
+            crate::native_create::runtime_guard(&replica, "kafka://127.0.0.1:9092/topic")
+                .await
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn encoder_budget_and_librdkafka_transport_limits_remain_independent() {
+        for requested in [1, 255, 256, 100000001, 1_000_000_000, i64::MAX as usize] {
+            let spec = Spec::parse(
+                &format!(
+                "kafka://127.0.0.1:9092/topic?max-message-bytes={requested}&max-batch-size=10001"
+            ),
+                vec![],
+            )
+            .unwrap();
+            assert_eq!(spec.max_message_bytes, requested);
+            let producer: rdkafka::producer::BaseProducer = rdkafka::ClientConfig::new()
+                // No bootstrap servers: verify the real SDK's config range without
+                // opening a broker connection or sending any records.
+                .set("log_level", "0")
+                .set(
+                    "message.max.bytes",
+                    crate::codec_config::transport_max_bytes(requested).to_string(),
+                )
+                .create()
+                .unwrap();
+            drop(producer);
+        }
+        let schema: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/debezium-ddl-original-assertions.json"
+        ))
+        .unwrap();
+        let native = schema["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["kind"] == "codec_call")
+            .unwrap();
+        let table = Table::from_value(&native["table_info"], "test", "table2").unwrap();
+        let frame =
+            |id| crate::open::Frame::row(&table, 10, None, Some(&[json!(id)]), None, None).unwrap();
+        let error = crate::open::packets(vec![frame(1)], 1, 10001)
+            .err()
+            .expect("actual row exceeds one-byte codec budget");
+        assert!(error.is::<crate::large_message::TooLarge>());
+        let packets =
+            crate::open::packets(vec![frame(1), frame(2)], i64::MAX as usize, 10001).unwrap();
+        assert_eq!(packets.len(), 1);
+        assert!(!packets[0].key.is_empty() && !packets[0].value.is_empty());
+    }
+}
 
 #[cfg(test)]
-mod original_client_id_test;
+mod timeouts_binding_test {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn native_go_timeout_options_reach_binding_and_the_runtime_guard() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-timeout-original-assertions.json"
+        ))
+        .unwrap();
+        for row in fixture["supplemental_observations"].as_array().unwrap() {
+            let uri = row["uri"].as_str().unwrap();
+            let bound = crate::config_binding::bind(&serde_json::to_vec(&json!({
+            "sink_uri":uri,"replica_config":{"sink":{"protocol":"open-protocol","kafka_config":row["file"]}}
+        })).unwrap()).unwrap();
+            let prepared = crate::replica_validation::prepare(&bound, |_| async {
+                panic!("disabled consistency must not access storage")
+            })
+            .await
+            .unwrap();
+            match crate::mq::Spec::native(uri, &prepared.replica) {
+                Err(error) => {
+                    assert_eq!(row["error_nil"], false, "{row}");
+                    let error = error.downcast_ref::<timeouts::Error>().unwrap();
+                    assert_eq!(error.code(), row["error_code"].as_str().unwrap());
+                    assert_eq!(error.to_string(), row["error"].as_str().unwrap());
+                    let error = probe_native_metadata(uri, Some(&prepared.replica), false)
+                        .await
+                        .unwrap_err();
+                    assert_eq!(
+                        error.downcast_ref::<timeouts::Error>().unwrap().code(),
+                        "CDC:ErrKafkaInvalidConfig"
+                    );
+                }
+                Ok(crate::mq::Spec::Kafka(spec)) => {
+                    assert_eq!(row["error_nil"], true, "{row}");
+                    assert_eq!(
+                        serde_json::to_value(spec.timeouts.unwrap_or_default()).unwrap(),
+                        row["after"]
+                    );
+                    crate::native_create::runtime_guard(&prepared.replica, uri)
+                        .await
+                        .unwrap();
+                    let clients = Clients::open(&spec).unwrap();
+                    assert!(matches!(&*clients, Clients::Wire(_)));
+                }
+                Ok(_) => panic!("wrong sink"),
+            }
+        }
+        let plain = Spec::parse("kafka://host/topic", vec![]).unwrap();
+        let json = serde_json::to_value(&plain).unwrap();
+        assert!(json.get("timeouts").is_none());
+        assert_eq!(serde_json::from_value::<Spec>(json).unwrap(), plain);
+        let mut replica = crate::config_binding::replica_defaults();
+        replica["sink"]["kafka_config"] = json!({"dial_timeout":"1s","unknown_timeout":"1s"});
+        assert!(
+            crate::native_create::runtime_guard(&replica, "kafka://host/topic")
+                .await
+                .is_err()
+        );
+    }
+}
 
 #[cfg(test)]
-mod acks_test;
+mod original_client_id_test {
+    use crate::kafka::client_id::Identity;
+    use serde_json::Value;
+
+    #[test]
+    fn original_client_id_table_matches_pinned_go_root() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/original-kafka-client-id-table.json"
+        ))
+        .unwrap();
+        let rows = fixture["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 5);
+        for (index, row) in rows.iter().enumerate() {
+            let identity = Identity {
+                keyspace: "default".into(),
+                name: row["name"].as_str().unwrap().into(),
+            };
+            let actual = identity.resolve(
+                row["capture"].as_str().unwrap(),
+                row["configured_id"].as_str().unwrap(),
+            );
+            println!(
+                "ORIGINAL_KAFKA_CLIENT_ID {}",
+                serde_json::json!({
+                    "index": index,
+                    "input": row,
+                    "actual_error": actual.is_err(),
+                    "actual_id": actual.as_ref().ok(),
+                })
+            );
+            if row["error"].as_bool().unwrap() {
+                assert!(actual.is_err(), "{row}");
+            } else {
+                assert!(actual.is_ok(), "{row}: {actual:?}");
+                assert_eq!(actual.unwrap(), row["expected"].as_str().unwrap(), "{row}");
+            }
+        }
+    }
+}
 
 #[cfg(test)]
-mod topic_dimensions_test;
+mod acks_test {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn complete_required_acks_configuration_matches_actual_go() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-required-acks-native.json"
+        ))
+        .unwrap();
+        let rows: Vec<_> = fixture["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "config")
+            .collect();
+        assert_eq!(rows.len(), 125);
+        for row in rows {
+            let uri = format!(
+                "kafka://127.0.0.1:9092/events?kafka-version=0.9.0.1&{}",
+                row["query"].as_str().unwrap()
+            );
+            let config = json!({"sink":{"protocol":"open-protocol","kafka_config":{"required_acks":row["file_before"]}}});
+            let result = Spec::parse_native(&uri, &config);
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            let actual = result
+                .as_ref()
+                .ok()
+                .map(|spec| spec.required_acks.unwrap_or(acks::ALL));
+            assert_eq!(
+                result.is_ok(),
+                row["error_nil"].as_bool().unwrap(),
+                "{row}: {error}"
+            );
+            assert_eq!(error, row["error"].as_str().unwrap(), "{row}");
+            assert_eq!(json!(actual), row["producer_required_acks"], "{row}");
+            if let Ok(spec) = result {
+                let saved = serde_json::to_value(&spec).unwrap();
+                let restored: Spec = serde_json::from_value(saved.clone()).unwrap();
+                restored.validate().unwrap();
+                assert_eq!(restored, spec);
+                assert_eq!(serde_json::to_value(restored).unwrap(), saved);
+            }
+            println!(
+                "KAFKA_REQUIRED_ACKS_CONFIG {}",
+                json!({"index":row["index"],"query":row["query"],"file_before":row["file_before"],"error_nil":error.is_empty(),"error":error,"producer_required_acks":actual})
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn required_acks_and_auto_create_file_options_reach_native_admission() {
+        for ack in [-1, 0, 1] {
+            let uri = "kafka://localhost/events?protocol=open-protocol";
+            let replica = json!({"sink":{"protocol":"open-protocol","kafka_config":{"required_acks":ack,"auto_create_topic":false}}});
+            let bound = crate::config_binding::bind(
+                &serde_json::to_vec(&json!({"sink_uri":uri,"replica_config":replica})).unwrap(),
+            )
+            .unwrap();
+            let normalized = crate::replica_validation::prepare(&bound, |_| async { Ok(()) })
+                .await
+                .unwrap()
+                .replica;
+            crate::native_create::runtime_guard(&normalized, uri)
+                .await
+                .unwrap();
+            let spec = Spec::parse_native(uri, &normalized).unwrap();
+            assert_eq!(spec.required_acks, Some(ack));
+            assert!(!spec.auto_create);
+            assert!(matches!(*Clients::open(&spec).unwrap(), Clients::Wire(_)));
+        }
+        let original = Spec::parse("kafka://localhost/events", vec![]).unwrap();
+        let saved = serde_json::to_value(&original).unwrap();
+        assert!(saved.get("required_acks").is_none());
+        let mut restored: Spec = serde_json::from_value(saved).unwrap();
+        assert_eq!(restored.required_acks, None);
+        restored.required_acks = Some(2);
+        assert!(restored.validate().unwrap_err().is::<retry::Error>());
+    }
+
+    #[test]
+    fn existing_file_pointer_mutations_match_actual_go() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-required-acks-native.json"
+        ))
+        .unwrap();
+        let rows: Vec<_> = fixture["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "config")
+            .collect();
+        assert_eq!(rows.len(), 125);
+        for row in rows {
+            let uri = format!(
+                "kafka://127.0.0.1:9092/events?kafka-version=0.9.0.1&{}",
+                row["query"].as_str().unwrap()
+            );
+            let parsed = crate::go_uri::Uri::parse(&uri).unwrap();
+            let mut file = if row["file_before"].is_null() {
+                None
+            } else {
+                Some(json!({"required_acks":row["file_before"]}))
+            };
+            let result = (|| -> Result<i16> {
+                retry::configured(&parsed)?;
+                let bound = acks::Bound::bind(&parsed)?;
+                if let Some(file) = file.as_mut() {
+                    bound.apply_file_overrides(file);
+                }
+                client_id::configured(&uri, file.as_ref())?;
+                timeouts::Spec::configured(&parsed, file.as_ref())?;
+                Ok(bound.configured(file.as_ref())?.unwrap_or(acks::ALL))
+            })();
+            let after = file.as_ref().map(|file| file["required_acks"].clone());
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            assert_eq!(json!(after), row["file_after"], "{row}");
+            assert_eq!(result.is_ok(), row["error_nil"].as_bool().unwrap(), "{row}");
+            assert_eq!(error, row["error"].as_str().unwrap(), "{row}");
+            assert_eq!(json!(result.ok()), row["producer_required_acks"], "{row}");
+            println!(
+                "KAFKA_REQUIRED_ACKS_FILE_OVERRIDE {}",
+                json!({"index":row["index"],"file_after":after,"error":error})
+            );
+        }
+    }
+
+    #[test]
+    fn saved_nonzero_file_override_controls_later_zero_uri_update() {
+        for before in [None, Some(-1), Some(0), Some(1), Some(2)] {
+            let uri = "kafka://localhost/events?protocol=open-protocol&required-acks=1";
+            let mut replica = json!({"sink":{"protocol":"open-protocol","kafka_config":{"required_acks":before}}});
+            let initial = Spec::parse_native(uri, &replica).unwrap();
+            assert_eq!(initial.required_acks, Some(1));
+            acks::preserve_file_overrides(uri, &mut replica).unwrap();
+            let saved = serde_json::to_vec(&replica).unwrap();
+            let restored: Value = serde_json::from_slice(&saved).unwrap();
+            assert_eq!(
+                restored["sink"]["kafka_config"]["required_acks"],
+                json!(before.map(|_| 1))
+            );
+            let updated_uri = uri.replace("required-acks=1", "required-acks=0");
+            let updated = Spec::parse_native(&updated_uri, &restored).unwrap();
+            assert_eq!(
+                updated.required_acks,
+                Some(if before.is_some() { 1 } else { 0 })
+            );
+            assert_eq!(
+                Kafka::shared_topic_format(&initial).unwrap(),
+                Kafka::shared_topic_format(&updated).unwrap()
+            );
+            assert_eq!(saved, serde_json::to_vec(&restored).unwrap());
+        }
+    }
+}
 
 #[cfg(test)]
-mod complete_options_test;
+mod topic_dimensions_test {
+    use super::*;
+    use serde_json::json;
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-topic-dimensions-native.json"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn complete_topic_dimension_options_match_actual_go() {
+        let data = fixture();
+        let rows = data["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 210);
+        for row in rows {
+            let uri = format!(
+                "kafka://127.0.0.1:9092/events?{}",
+                row["query"].as_str().unwrap()
+            );
+            let config = json!({"sink":{"protocol":"open-protocol","kafka_config":{"partition_num":row["partition_before"],"replication_factor":row["replication_before"]}}});
+            let result = Spec::parse_native(&uri, &config);
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            assert_eq!(
+                result.is_ok(),
+                row["error_nil"].as_bool().unwrap(),
+                "{row}: {error}"
+            );
+            assert_eq!(error, row["error"].as_str().unwrap(), "{row}");
+            let options = result
+                .as_ref()
+                .ok()
+                .map(|spec| (spec.partitions.unwrap_or(0), spec.replication_factor));
+            if let Some((partition, replication)) = options {
+                assert_eq!(json!(partition), row["partition_num"], "{row}");
+                assert_eq!(json!(replication), row["replication_factor"], "{row}");
+                let spec = result.unwrap();
+                let saved = serde_json::to_value(&spec).unwrap();
+                let restored: Spec = serde_json::from_value(saved.clone()).unwrap();
+                restored.validate().unwrap();
+                assert_eq!(serde_json::to_value(restored).unwrap(), saved);
+            }
+            println!(
+                "KAFKA_TOPIC_DIMENSIONS_CONFIG {}",
+                json!({"index":row["index"],"error_nil":error.is_empty(),"error":error,"options":options})
+            );
+        }
+    }
+
+    #[test]
+    fn file_topic_dimensions_and_error_priority_match_actual_go() {
+        let data = fixture();
+        let rows = data["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 210);
+        for row in rows {
+            let uri = format!(
+                "kafka://127.0.0.1:9092/events?{}",
+                row["query"].as_str().unwrap()
+            );
+            let parsed = crate::go_uri::Uri::parse(&uri).unwrap();
+            let mut file = json!({"partition_num":row["partition_before"],"replication_factor":row["replication_before"]});
+            let result = (|| -> Result<topic_dimensions::Options> {
+                retry::configured(&parsed)?;
+                let acknowledgements = acks::Bound::bind(&parsed)?;
+                let bound = topic_dimensions::Bound::bind(&parsed)?;
+                bound.apply_file_overrides(&mut file);
+                acknowledgements.apply_file_overrides(&mut file);
+                let options = bound.configured(Some(&file))?;
+                client_id::configured(&uri, Some(&file))?;
+                timeouts::Spec::configured(&parsed, Some(&file))?;
+                acknowledgements.configured(Some(&file))?;
+                Ok(options)
+            })();
+            assert_eq!(file["partition_num"], row["partition_after"], "{row}");
+            assert_eq!(
+                file["replication_factor"], row["replication_after"],
+                "{row}"
+            );
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            assert_eq!(result.is_ok(), row["error_nil"].as_bool().unwrap(), "{row}");
+            assert_eq!(error, row["error"].as_str().unwrap(), "{row}");
+            if let Ok(options) = result {
+                assert_eq!(
+                    json!(options.partitions.unwrap_or(0)),
+                    row["derived_partition_num"]
+                );
+                assert_eq!(
+                    json!(options.replication_factor),
+                    row["derived_replication_factor"]
+                );
+            }
+            println!(
+                "KAFKA_TOPIC_DIMENSIONS_FILE {}",
+                json!({"index":row["index"],"partition_after":file["partition_num"],"replication_after":file["replication_factor"],"error":error})
+            );
+        }
+    }
+
+    #[test]
+    fn original_set_partition_num_assertions_match_go() {
+        let selected = topic_dimensions::selected(None, 2);
+        assert!(selected.is_ok());
+        assert_eq!(selected.unwrap(), 2);
+        let selected = topic_dimensions::selected(Some(1), 2);
+        assert!(selected.is_ok());
+        assert_eq!(selected.unwrap(), 1);
+        let selected = topic_dimensions::selected(Some(3), 2);
+        assert!(selected.is_err());
+        assert_eq!(selected.unwrap_err().to_string(),"[CDC:ErrKafkaInvalidConfig]the number of partition (3) specified in sink-uri is more than that of actual topic (2)");
+    }
+
+    #[tokio::test]
+    async fn file_topic_dimensions_survive_admission_and_later_zero_uri_updates() {
+        let uri="kafka://localhost/events?protocol=open-protocol&partition-num=4&replication-factor=3&required-acks=1";
+        let input = json!({"sink_uri":uri,"replica_config":{"sink":{"protocol":"open-protocol","kafka_config":{"partition_num":2,"replication_factor":1,"required_acks":-1}}}});
+        let bound = crate::config_binding::bind(&serde_json::to_vec(&input).unwrap()).unwrap();
+        let mut prepared = crate::replica_validation::prepare(&bound, |_| async { Ok(()) })
+            .await
+            .unwrap();
+        crate::native_create::runtime_guard(&prepared.replica, uri)
+            .await
+            .unwrap();
+        let initial = Spec::parse_native(uri, &prepared.replica).unwrap();
+        assert_eq!(
+            (
+                initial.partitions,
+                initial.replication_factor,
+                initial.required_acks
+            ),
+            (Some(4), 3, Some(1))
+        );
+        topic_dimensions::preserve_file_overrides(uri, &mut prepared.replica).unwrap();
+        let saved = serde_json::to_vec(&prepared.replica).unwrap();
+        let restored: Value = serde_json::from_slice(&saved).unwrap();
+        assert_eq!(restored["sink"]["kafka_config"]["partition_num"], 4);
+        assert_eq!(restored["sink"]["kafka_config"]["replication_factor"], 3);
+        assert_eq!(restored["sink"]["kafka_config"]["required_acks"], 1);
+        let updated_uri = uri
+            .replace("partition-num=4", "partition-num=0")
+            .replace("replication-factor=3", "replication-factor=0")
+            .replace("required-acks=1", "required-acks=0");
+        crate::native_create::runtime_guard(&restored, &updated_uri)
+            .await
+            .unwrap();
+        let updated = Spec::parse_native(&updated_uri, &restored).unwrap();
+        assert_eq!(updated, initial);
+        let mut invalid = restored.clone();
+        invalid["sink"]["kafka_config"]["partition_num"] = json!(0);
+        assert!(crate::native_create::runtime_guard(
+            &invalid,
+            "kafka://localhost/events?protocol=open-protocol"
+        )
+        .await
+        .unwrap_err()
+        .is::<retry::Error>());
+        let mut invalid = initial;
+        invalid.partitions = Some(0);
+        assert!(invalid.validate().unwrap_err().is::<retry::Error>());
+    }
+}
 
 #[cfg(test)]
-mod string_options_test;
+mod complete_options_test {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn original_complete_options_assertions_match_pinned_go() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/original-kafka-complete-options-native.json"
+        ))
+        .unwrap();
+        let rows = fixture["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 14);
+        for (index, row) in rows.iter().enumerate() {
+            assert_eq!(row["index"], json!(index));
+            let uri = row["uri"].as_str().unwrap();
+            assert!(crate::go_uri::Uri::parse(uri).is_ok(), "{row}");
+            let result = Spec::parse(uri, vec![]);
+            assert_eq!(result.is_ok(), row["error_nil"].as_bool().unwrap(), "{row}");
+            let mut options = Value::Null;
+            let error = match result {
+                Ok(spec) => {
+                    options = json!({
+                        "partitions":spec.partitions.unwrap_or(0),
+                        "replication_factor":spec.replication_factor,
+                        "version":spec.version.as_deref().unwrap_or("2.4.0"),
+                        "max_message_bytes":spec.max_message_bytes,
+                        "required_acks":spec.required_acks.unwrap_or(-1),
+                        "max_retry":spec.max_retry.unwrap_or(retry::DEFAULT),
+                        "brokers":spec.brokers.split(',').collect::<Vec<_>>(),
+                        "auto_create":spec.auto_create,
+                        "compression":spec.compression,
+                    });
+                    for key in [
+                        "partitions",
+                        "replication_factor",
+                        "version",
+                        "max_message_bytes",
+                        "required_acks",
+                        "max_retry",
+                        "brokers",
+                        "auto_create",
+                        "compression",
+                    ] {
+                        assert_eq!(options[key], row[key], "{index}: {key}: {row}");
+                    }
+                    if index == 0 {
+                        assert_eq!(spec.client_id, "unit-test");
+                        assert_eq!(spec.max_batch_size, 5);
+                    }
+                    String::new()
+                }
+                Err(error) => {
+                    let error = error.to_string();
+                    assert!(
+                        error.starts_with("[CDC:ErrKafkaInvalidConfig]"),
+                        "{row}: {error}"
+                    );
+                    match index {
+                        2 | 5 | 6 | 7 => assert!(error.contains("invalid syntax"), "{error}"),
+                        3 => assert!(error.contains("invalid replication-factor 0"), "{error}"),
+                        4 => assert!(error.contains("invalid replication-factor -1"), "{error}"),
+                        8 => assert!(error.contains("invalid partition num"), "{error}"),
+                        9 => assert!(error.contains("invalid required acks 3"), "{error}"),
+                        10 => {}
+                        _ => panic!("unexpected failing original case {index}: {error}"),
+                    }
+                    error
+                }
+            };
+            println!(
+                "ORIGINAL_KAFKA_COMPLETE_OPTIONS {}",
+                json!({"index":index,"uri":uri,"error":error,"options":options})
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod string_options_test {
+    use super::*;
+    use serde_json::json;
+
+    fn rows() -> Vec<Value> {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-string-options-native.json"
+        ))
+        .unwrap();
+        fixture["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "config")
+            .cloned()
+            .collect()
+    }
+
+    #[test]
+    fn merged_string_options_and_factory_errors_match_actual_go() {
+        let rows = rows();
+        assert_eq!(rows.len(), 432);
+        for row in rows {
+            let uri = format!(
+                "kafka://127.0.0.1:9092/events?{}",
+                row["query"].as_str().unwrap()
+            );
+            let config =
+                json!({"sink":{"protocol":"open-protocol","kafka_config":row["file_before"]}});
+            let result = Spec::parse_native(&uri, &config);
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            assert_eq!(error, row["runtime_error"], "{row}");
+            let mut effective = Value::Null;
+            if let Ok(spec) = result {
+                let version = if row["version_assigned"] == true {
+                    Some(row["version"].as_str().unwrap().to_owned())
+                } else {
+                    None
+                };
+                assert_eq!(spec.version, version, "{row}");
+                assert_eq!(
+                    json!(spec.compression as u8),
+                    row["compression_code"],
+                    "{row}"
+                );
+                let client = client_id::Identity::native("string-witness")
+                    .resolve(row["capture_addr"].as_str().unwrap(), &spec.client_id)
+                    .unwrap();
+                assert_eq!(json!(client), row["client_id"], "{row}");
+                assert_eq!(
+                    serde_json::to_value(spec.timeouts.unwrap_or_default()).unwrap(),
+                    row["timeouts"],
+                    "{row}"
+                );
+                let saved = serde_json::to_value(&spec).unwrap();
+                let restored: Spec = serde_json::from_value(saved.clone()).unwrap();
+                restored.validate().unwrap();
+                assert_eq!(restored, spec, "{row}");
+                effective = json!({"version":spec.version,"compression_code":spec.compression as u8,"client_id":client,"timeouts":spec.timeouts.unwrap_or_default()});
+            }
+            println!(
+                "KAFKA_STRING_CONFIG {}",
+                json!({"index":row["index"],"error":error,"effective":effective})
+            );
+        }
+    }
+
+    #[test]
+    fn existing_string_file_pointer_mutations_and_apply_error_priority_match_go() {
+        let rows = rows();
+        assert_eq!(rows.len(), 432);
+        for row in rows {
+            let uri = format!(
+                "kafka://127.0.0.1:9092/events?{}",
+                row["query"].as_str().unwrap()
+            );
+            let parsed = crate::go_uri::Uri::parse(&uri).unwrap();
+            let mut file = row["file_before"].clone();
+            let result = (|| -> Result<()> {
+                retry::configured(&parsed)?;
+                let acknowledgements = acks::Bound::bind(&parsed)?;
+                let dimensions = topic_dimensions::Bound::bind(&parsed)?;
+                string_options::apply_file_overrides(&parsed, &mut file);
+                dimensions.apply_file_overrides(&mut file);
+                acknowledgements.apply_file_overrides(&mut file);
+                dimensions.configured(Some(&file))?;
+                client_id::configured(&uri, Some(&file))?;
+                timeouts::Spec::configured(&parsed, Some(&file))?;
+                acknowledgements.configured(Some(&file))?;
+                Ok(())
+            })();
+            let error = result
+                .err()
+                .map(|error| error.to_string())
+                .unwrap_or_default();
+            assert_eq!(error, row["apply_error"], "{row}");
+            assert_eq!(file, row["file_after"], "{row}");
+            println!(
+                "KAFKA_STRING_FILE {}",
+                json!({"index":row["index"],"error":error,"file_after":file})
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn string_file_overrides_survive_native_admission_persistence_and_empty_uri_updates() {
+        let uri = "kafka://localhost/events?protocol=open-protocol&kafka-version=2.6.0&compression=gzip&kafka-client-id=uri-client&dial-timeout=4s&write-timeout=5s&read-timeout=6s";
+        let input = json!({"sink_uri":uri,"replica_config":{"sink":{"protocol":"open-protocol","kafka_config":{"kafka_version":"2.4.1","compression":" ZSTD ","kafka_client_id":"file-client","dial_timeout":"1s","write_timeout":"2s","read_timeout":"3s"}}}});
+        let bound = crate::config_binding::bind(&serde_json::to_vec(&input).unwrap()).unwrap();
+        let mut prepared = crate::replica_validation::prepare(&bound, |_| async { Ok(()) })
+            .await
+            .unwrap();
+        crate::native_create::runtime_guard(&prepared.replica, uri)
+            .await
+            .unwrap();
+        let initial = crate::mq::Spec::native(uri, &prepared.replica).unwrap();
+        string_options::preserve_file_overrides(uri, &mut prepared.replica).unwrap();
+        let restored: Value =
+            serde_json::from_slice(&serde_json::to_vec(&prepared.replica).unwrap()).unwrap();
+        for (field, expected) in [
+            ("kafka_version", "2.6.0"),
+            ("compression", "gzip"),
+            ("kafka_client_id", "uri-client"),
+            ("dial_timeout", "4s"),
+            ("write_timeout", "5s"),
+            ("read_timeout", "6s"),
+        ] {
+            assert_eq!(restored["sink"]["kafka_config"][field], expected, "{field}");
+        }
+        let empty = "kafka://localhost/events?protocol=open-protocol&kafka-version=&compression=&kafka-client-id=&dial-timeout=&write-timeout=&read-timeout=";
+        crate::native_create::runtime_guard(&restored, empty)
+            .await
+            .unwrap();
+        let updated = crate::mq::Spec::native(empty, &restored).unwrap();
+        assert_eq!(
+            serde_json::to_value(initial).unwrap(),
+            serde_json::to_value(updated).unwrap()
+        );
+        let mut nil = json!({"sink":{"kafka_config":{"kafka_version":null,"compression":null,"kafka_client_id":null,"dial_timeout":null,"write_timeout":null,"read_timeout":null}}});
+        let before = nil.clone();
+        string_options::preserve_file_overrides(uri, &mut nil).unwrap();
+        assert_eq!(nil, before);
+        println!(
+            "KAFKA_STRING_PERSISTENCE {}",
+            json!({"existing_fields":6,"restored_fields":6,"empty_update_retained":true,"nil_fields_created":false})
+        );
+    }
+}

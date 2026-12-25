@@ -1,7 +1,4 @@
 //! Native DDLs choose one source topic independently of their delivery barriers.
-#[cfg(test)]
-#[path = "ddl_route/pinned_original_router_tests.rs"]
-mod pinned_original_router_tests;
 use super::*;
 
 pub(super) fn partition_count(spec: &Spec, count: i32) -> i32 {
@@ -81,5 +78,153 @@ impl Kafka {
 }
 
 #[cfg(test)]
-#[path = "ddl_route/tests.rs"]
-mod tests;
+mod pinned_original_router_tests {
+    use super::*;
+    use crate::mq_route::pinned_original_router_tests::{fixture, items, new_router};
+
+    #[test]
+    fn original_ddl_headers_use_actual_kafka_routing_with_target_metadata() {
+        let fixture = fixture();
+        let mut router = None;
+        let mut default = String::new();
+        let mut count = 0;
+        for record in fixture["records"].as_array().unwrap().iter().filter(|r| {
+            r["root"] == "TestGetTopicForDDL"
+                || r["root"] == "TestTableRoutingDoesNotAffectDDLTopicMatching"
+        }) {
+            if record["kind"] == "operation_NewEventRouter" {
+                let (compiled, topic) = new_router(record);
+                router = Some(compiled);
+                default = topic;
+            } else if record["kind"] == "operation_EventRouter.GetTopicForDDL" {
+                let ddl = &items(record, "arguments")[1]["value"];
+                let event = &ddl["event"];
+                let source = (
+                    event["schema_name"].as_str().unwrap().into(),
+                    event["table_name"].as_str().unwrap().into(),
+                );
+                let previous = (
+                    event["extra_schema_name"].as_str().unwrap().into(),
+                    event["extra_table_name"].as_str().unwrap().into(),
+                );
+                let target = (
+                    ddl["target_schema"].as_str().unwrap().into(),
+                    ddl["target_table"].as_str().unwrap().into(),
+                );
+                let target_previous = (
+                    ddl["target_extra_schema"].as_str().unwrap().into(),
+                    ddl["target_extra_table"].as_str().unwrap().into(),
+                );
+                let metadata = crate::mq::DdlMetadata {
+                    info: &ddl["table_info"],
+                    previous_info: None,
+                    header: Some(&source),
+                    previous: Some(&previous),
+                    target_header: Some(&target),
+                    target_previous: Some(&target_previous),
+                };
+                assert_eq!(event["type"], 0); // preserve original omission, including routed rename
+                let actual = native_topic(
+                    router.as_ref().unwrap(),
+                    &default,
+                    &target,
+                    event["type"].as_u64().unwrap(),
+                    event["query"].as_str().unwrap(),
+                    Some(metadata),
+                )
+                .unwrap();
+                assert_eq!(
+                    actual,
+                    items(record, "returns")[0]["value"].as_str().unwrap()
+                );
+                count += 1;
+            }
+        }
+        assert_eq!(count, 7);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_ddl_topic_and_partition_dispatch_match_go_for_every_kafka_codec() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/mq-identity-native.json"
+        ))
+        .unwrap();
+        let replica = serde_json::json!({"sink":{"dispatchers":[
+            {"matcher":["OldDB.*"],"topic":"old_{schema}_{table}"},
+            {"matcher":["NewDB.*"],"topic":"new_{schema}_{table}"},
+            {"matcher":["PartDB.*"],"topic":"part_{schema}_{table}"}
+        ]}});
+        let router = crate::mq_route::Spec::from_replica(&replica)
+            .unwrap()
+            .unwrap()
+            .compile(false)
+            .unwrap();
+        let cases = fixture["routes"].as_array().unwrap();
+        assert_eq!(cases.len(), 40);
+        for case in cases {
+            let source = (
+                case["db"].as_str().unwrap().into(),
+                case["table"].as_str().unwrap().into(),
+            );
+            let previous = (
+                case["extra_db"].as_str().unwrap().into(),
+                case["extra_table"].as_str().unwrap().into(),
+            );
+            let metadata = crate::mq::DdlMetadata {
+                info: &Value::Null,
+                previous_info: None,
+                header: None,
+                previous: Some(&previous),
+                target_header: None,
+                target_previous: None,
+            };
+            assert_eq!(
+                native_topic(
+                    &router,
+                    "fallback",
+                    &source,
+                    case["kind"].as_u64().unwrap(),
+                    "",
+                    Some(metadata)
+                )
+                .unwrap(),
+                case["topic"].as_str().unwrap(),
+                "{case}"
+            );
+            let protocol = case["protocol"].as_str().unwrap();
+            let registry = if protocol == "avro" {
+                "&schema-registry=http%3A%2F%2Fregistry.invalid"
+            } else {
+                ""
+            };
+            let mut spec = Spec::parse(
+                &format!("kafka://host/fallback?protocol={protocol}{registry}"),
+                vec![],
+            )
+            .unwrap();
+            spec.native_router = crate::mq_route::Spec::from_replica(&replica).unwrap();
+            assert_eq!(
+                partition_count(&spec, 3),
+                if case["all_partitions"] == true { 3 } else { 1 }
+            );
+        }
+        let source = ("NewDB".into(), "new".into());
+        assert_eq!(
+            native_topic(
+                &router,
+                "fallback",
+                &source,
+                14,
+                "RENAME TABLE OldDB.old TO NewDB.new",
+                None
+            )
+            .unwrap(),
+            "old_OldDB_old"
+        );
+    }
+}

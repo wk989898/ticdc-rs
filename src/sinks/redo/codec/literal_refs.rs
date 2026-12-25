@@ -3,7 +3,13 @@ use super::*;
 
 const MIN_LITERAL_BYTES: usize = 1024;
 #[cfg(test)]
-include!("literal_refs/literal_refs_inline_tests.rs");
+thread_local! {
+    static RESTORED_LITERAL_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(test)]
+pub(super) fn restored_literal_bytes() -> usize {
+    RESTORED_LITERAL_BYTES.with(|bytes| bytes.replace(0))
+}
 
 pub(super) fn compact(table: &Table, native: &M, ext: &mut Extension) -> Result<()> {
     let Some(values) = ext.values.as_mut() else {

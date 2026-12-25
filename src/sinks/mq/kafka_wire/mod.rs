@@ -15,7 +15,7 @@ use std::{
     time::Duration,
 };
 #[cfg(test)]
-include!("inline_tests.rs");
+use tokio::net::TcpStream;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     sync::Mutex,
@@ -1265,24 +1265,2141 @@ pub(crate) fn check_cluster(metadata: &Metadata, expected: &str) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    use serde_json::Value;
+    fn hex(raw: &str) -> Vec<u8> {
+        (0..raw.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&raw[i..i + 2], 16).unwrap())
+            .collect()
+    }
+    fn cases() -> Vec<Value> {
+        serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-version-native.json"
+        ))
+        .unwrap()
+    }
+    async fn read_request(stream: &mut TcpStream) -> Vec<u8> {
+        let length = stream.read_i32().await.unwrap();
+        let mut request = vec![0; length as usize];
+        stream.read_exact(&mut request).await.unwrap();
+        request
+    }
+    async fn api_reply(stream: &mut TcpStream, min: i16, max: i16) {
+        let request = read_request(stream).await;
+        assert_eq!(&request[..4], &[0, 18, 0, 0]);
+        let mut response = Encoder::default();
+        response.0.extend(&request[4..8]);
+        response.i16(0);
+        response.i32(3);
+        for (key, low, high) in [(0, 0, 7), (3, min, max), (19, 0, 3)] {
+            response.i16(key);
+            response.i16(low);
+            response.i16(high);
+        }
+        stream.write_i32(response.0.len() as i32).await.unwrap();
+        stream.write_all(&response.0).await.unwrap();
+    }
+    fn body(raw: &[u8], flexible: bool, request: bool) -> &[u8] {
+        let mut input = Decoder {
+            data: raw,
+            flexible: false,
+        };
+        if request {
+            input.i16().unwrap();
+            input.i16().unwrap();
+        }
+        input.i32().unwrap();
+        if request {
+            assert_eq!(input.string().unwrap(), "ticdc-rs");
+        }
+        input.flexible = flexible;
+        input.tags().unwrap();
+        input.data
+    }
+    #[test]
+    fn native_version_selection_requests_message_crcs_and_responses_match() {
+        let spec = Spec::parse("kafka://localhost/events?partition-num=3", vec![]).unwrap();
+        let packet = Message {
+            key: vec![0, 1, 255],
+            value: vec![0, 4, 1, 7],
+            claim: None,
+            tombstone: false,
+            ..Default::default()
+        };
+        let samples = cases();
+        assert_eq!(samples.len(), 62);
+        for sample in samples {
+            let raw = sample["raw"].as_str().unwrap();
+            let parsed = Version::parse(raw);
+            assert_eq!(parsed.is_ok(), sample["valid"] == true, "{raw}");
+            let Ok(version) = parsed else { continue };
+            assert_eq!(
+                version.metadata(),
+                sample["metadata"].as_i64().unwrap() as i16,
+                "{raw}"
+            );
+            assert_eq!(
+                version.produce(),
+                sample["produce"].as_i64().unwrap() as i16,
+                "{raw}"
+            );
+            assert_eq!(
+                version.create(),
+                sample["create"].as_i64().unwrap() as i16,
+                "{raw}"
+            );
+            let Some(requests) = sample["requests"].as_object() else {
+                continue;
+            };
+            for (name, exchange) in requests {
+                let request = hex(exchange["request"].as_str().unwrap());
+                let response = hex(exchange["response"].as_str().unwrap());
+                let flexible = name.starts_with("metadata") && version.metadata() >= 9;
+                let native = body(&request, flexible, true);
+                let response = body(&response, flexible, false);
+                let ours = match name.as_str() {
+                    "produce" => {
+                        produce_response(response, version.produce(), "events", 1).unwrap();
+                        produce_request(
+                            version.produce(),
+                            "events",
+                            1,
+                            &packet,
+                            1767225600000,
+                            10000,
+                            crate::kafka::acks::ALL,
+                            Compression::None,
+                        )
+                        .unwrap()
+                    }
+                    "create" => {
+                        create_response(response, version.create(), "events").unwrap();
+                        create_request(version.create(), "events", &spec).unwrap()
+                    }
+                    _ => {
+                        let metadata = metadata_response(response, version.metadata()).unwrap();
+                        assert_eq!(metadata.count("events").unwrap(), Some(3));
+                        assert_eq!(metadata.count("missing").unwrap(), None);
+                        if version.metadata() >= 2 {
+                            assert_eq!(metadata.cluster, "fixture-cluster");
+                        }
+                        metadata_request(
+                            version.metadata(),
+                            if name == "metadata_events" {
+                                Some("events")
+                            } else {
+                                None
+                            },
+                        )
+                        .unwrap()
+                    }
+                };
+                assert_eq!(ours, native, "{raw} {name}");
+            }
+        }
+    }
+    #[test]
+    fn malformed_and_wrong_destination_responses_cannot_acknowledge_records() {
+        let sample = cases().into_iter().find(|s| s["raw"] == "2.4.1").unwrap();
+        for name in ["metadata_events", "produce", "create"] {
+            let response = hex(sample["requests"][name]["response"].as_str().unwrap());
+            let response = body(&response, name.starts_with("metadata"), false);
+            let decode = |bytes: &[u8]| match name {
+                "produce" => produce_response(bytes, 7, "events", 1),
+                "create" => create_response(bytes, 3, "events"),
+                _ => metadata_response(bytes, 9).map(|_| ()),
+            };
+            for end in 0..response.len() {
+                assert!(decode(&response[..end]).is_err(), "{name} {end}");
+            }
+            let mut extra = response.to_vec();
+            extra.push(0);
+            assert!(decode(&extra).is_err());
+        }
+        let response = hex(sample["requests"]["produce"]["response"].as_str().unwrap());
+        let response = body(&response, false, false);
+        assert!(produce_response(response, 7, "other", 1).is_err());
+        assert!(produce_response(response, 7, "events", 2).is_err());
+        let mut no_offset = response.to_vec();
+        no_offset[22..30].copy_from_slice(&(-1i64).to_be_bytes());
+        assert!(produce_response(&no_offset, 7, "events", 1).is_err());
+        let mut failed = response.to_vec();
+        failed[20..22].copy_from_slice(&7i16.to_be_bytes());
+        assert!(crate::kafka::unavailable(
+            &produce_response(&failed, 7, "events", 1).unwrap_err()
+        ));
+    }
+    #[tokio::test]
+    async fn wire_uses_the_pinned_version_reuses_connections_and_fails_over_bootstrap() {
+        let sample = cases().into_iter().find(|s| s["raw"] == "2.4.1").unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            api_reply(&mut stream, 0, 9).await;
+            for name in ["metadata_", "metadata_events"] {
+                let length = stream.read_i32().await.unwrap();
+                let mut request = vec![0; length as usize];
+                stream.read_exact(&mut request).await.unwrap();
+                assert_eq!(i16::from_be_bytes(request[0..2].try_into().unwrap()), 3);
+                assert_eq!(i16::from_be_bytes(request[2..4].try_into().unwrap()), 9);
+                let expected = hex(sample["requests"][name]["request"].as_str().unwrap());
+                assert_eq!(body(&request, true, true), body(&expected, true, true));
+                let mut response = hex(sample["requests"][name]["response"].as_str().unwrap());
+                response[..4].copy_from_slice(&request[4..8]);
+                stream.write_i32(response.len() as i32).await.unwrap();
+                stream.write_all(&response).await.unwrap();
+            }
+        });
+        let spec = Spec::parse(
+            &format!("kafka://127.0.0.1:1,{address}/events?kafka-version=2.4.1"),
+            vec![],
+        )
+        .unwrap();
+        let client = Client::new(&spec, "2.4.1").unwrap();
+        for topic in [None, Some("events")] {
+            let meta = client.metadata(topic).await.unwrap();
+            assert_eq!(meta.cluster, "fixture-cluster");
+        }
+        tokio::time::timeout(Duration::from_secs(2), server)
+            .await
+            .unwrap()
+            .unwrap();
+    }
+    #[tokio::test]
+    async fn explicit_produce_rejections_refresh_metadata_without_replaying_other_records() {
+        for codes in [vec![6i16, 5, 3, 0], vec![29], vec![7, 0], vec![6; 6]] {
+            let sample = cases().into_iter().find(|s| s["raw"] == "2.4.1").unwrap();
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let expected = codes.clone();
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                api_reply(&mut stream, 0, 9).await;
+                for code in &codes {
+                    let request = read_request(&mut stream).await;
+                    assert_eq!(i16::from_be_bytes(request[..2].try_into().unwrap()), 3);
+                    let mut metadata = hex(sample["requests"]["metadata_events"]["response"]
+                        .as_str()
+                        .unwrap());
+                    metadata[..4].copy_from_slice(&request[4..8]);
+                    let port = 9092i32.to_be_bytes();
+                    let offsets = metadata
+                        .windows(4)
+                        .enumerate()
+                        .filter_map(|(i, bytes)| (bytes == port).then_some(i))
+                        .collect::<Vec<_>>();
+                    assert_eq!(offsets.len(), 1);
+                    metadata[offsets[0]..offsets[0] + 4]
+                        .copy_from_slice(&i32::from(address.port()).to_be_bytes());
+                    stream.write_i32(metadata.len() as i32).await.unwrap();
+                    stream.write_all(&metadata).await.unwrap();
+                    let request = read_request(&mut stream).await;
+                    assert_eq!(i16::from_be_bytes(request[..2].try_into().unwrap()), 0);
+                    assert!(request.windows(9).any(|bytes| bytes == b"retry-key"));
+                    assert!(request.windows(11).any(|bytes| bytes == b"retry-value"));
+                    let mut response =
+                        hex(sample["requests"]["produce"]["response"].as_str().unwrap());
+                    response[..4].copy_from_slice(&request[4..8]);
+                    // The native fixture includes a four-byte correlation header.
+                    response[24..26].copy_from_slice(&code.to_be_bytes());
+                    stream.write_i32(response.len() as i32).await.unwrap();
+                    stream.write_all(&response).await.unwrap();
+                }
+                codes.len()
+            });
+            let spec = Spec::parse(&format!("kafka://{address}/events"), vec![]).unwrap();
+            let client = Client::new(&spec, "2.4.1").unwrap();
+            let packet = Message {
+                key: b"retry-key".to_vec(),
+                value: b"retry-value".to_vec(),
+                claim: None,
+                tombstone: false,
+                ..Default::default()
+            };
+            let result = client.send("events", 1, &packet, "fixture-cluster").await;
+            assert_eq!(result.is_ok(), expected.last() == Some(&0));
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(3), server)
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                expected.len()
+            );
+        }
+    }
+    #[tokio::test]
+    async fn advertised_api_ranges_are_capped_by_the_pin_and_incompatible_minima_are_refused() {
+        for incompatible in [false, true] {
+            let sample = cases().into_iter().find(|s| s["raw"] == "2.1.0").unwrap();
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                api_reply(
+                    &mut stream,
+                    if incompatible { 10 } else { 0 },
+                    if incompatible { 12 } else { 7 },
+                )
+                .await;
+                if !incompatible {
+                    let request = read_request(&mut stream).await;
+                    assert_eq!(&request[..4], &[0, 3, 0, 7]);
+                    let mut response = hex(sample["requests"]["metadata_events"]["response"]
+                        .as_str()
+                        .unwrap());
+                    response[..4].copy_from_slice(&request[4..8]);
+                    stream.write_i32(response.len() as i32).await.unwrap();
+                    stream.write_all(&response).await.unwrap();
+                }
+            });
+            let spec = Spec::parse(&format!("kafka://{address}/events"), vec![]).unwrap();
+            let client = Client::new(&spec, "2.4.1").unwrap();
+            let result = client.metadata(Some("events")).await;
+            if incompatible {
+                assert!(!crate::kafka::unavailable(&result.err().unwrap()));
+            } else {
+                assert_eq!(result.unwrap().cluster, "fixture-cluster");
+            }
+            server.await.unwrap();
+        }
+    }
+    #[tokio::test]
+    async fn a_well_formed_startup_metadata_response_without_brokers_is_retryable() {
+        let sample = cases().into_iter().find(|s| s["raw"] == "2.4.1").unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            api_reply(&mut stream, 0, 9).await;
+            let first = read_request(&mut stream).await;
+            let mut empty = Encoder::default();
+            empty.0.extend(&first[4..8]);
+            empty.i8(0);
+            empty.i32(0);
+            empty.array(0, true).unwrap();
+            empty.string("fixture-cluster", true).unwrap();
+            empty.i32(-1);
+            empty.array(0, true).unwrap();
+            empty.i32(0);
+            empty.i8(0);
+            stream.write_i32(empty.0.len() as i32).await.unwrap();
+            stream.write_all(&empty.0).await.unwrap();
+            let second = read_request(&mut stream).await;
+            let mut response = hex(sample["requests"]["metadata_events"]["response"]
+                .as_str()
+                .unwrap());
+            response[..4].copy_from_slice(&second[4..8]);
+            stream.write_i32(response.len() as i32).await.unwrap();
+            stream.write_all(&response).await.unwrap();
+        });
+        let spec = Spec::parse(&format!("kafka://{address}/events"), vec![]).unwrap();
+        let client = Client::new(&spec, "2.4.1").unwrap();
+        let error = client.metadata(Some("events")).await.err().unwrap();
+        assert!(crate::kafka::unavailable(&error));
+        assert!(!error.is::<Fatal>());
+        assert_eq!(
+            client.metadata(Some("events")).await.unwrap().cluster,
+            "fixture-cluster"
+        );
+        server.await.unwrap();
+    }
+    #[tokio::test]
+    async fn correlation_failures_and_timeouts_discard_inflight_connections() {
+        for wrong_correlation in [true, false] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let length = stream.read_i32().await.unwrap();
+                let mut request = vec![0; length as usize];
+                stream.read_exact(&mut request).await.unwrap();
+                if wrong_correlation {
+                    stream.write_i32(4).await.unwrap();
+                    stream.write_i32(123456).await.unwrap();
+                } else {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            });
+            let spec = Spec::parse(&format!("kafka://{address}/events"), vec![]).unwrap();
+            let client = Client::new(&spec, "2.0.0").unwrap();
+            let result = client
+                .request(
+                    &address.to_string(),
+                    3,
+                    6,
+                    metadata_request(6, None).unwrap(),
+                    Duration::from_millis(50),
+                )
+                .await;
+            assert!(result.is_err());
+            assert!(client.connections.lock().await.is_empty());
+            if !wrong_correlation {
+                assert!(crate::kafka::unavailable(&result.unwrap_err()));
+            }
+            server.await.unwrap();
+        }
+    }
+    #[test]
+    fn native_describe_configs_requests_responses_and_truncation() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-config-wire-native.json"
+        ))
+        .unwrap();
+        assert_eq!(cases.as_array().unwrap().len(), 24);
+        for case in cases.as_array().unwrap() {
+            let version = case["version"].as_i64().unwrap() as i16;
+            let kind = case["kind"].as_i64().unwrap() as i8;
+            let resource = case["name"].as_str().unwrap();
+            let name = case["key"].as_str().unwrap();
+            let request = hex(case["request"].as_str().unwrap());
+            assert_eq!(
+                config_request(version, kind, resource, name).unwrap(),
+                body(&request, false, true)
+            );
+            let response = hex(case["response"].as_str().unwrap());
+            let bytes = body(&response, false, false);
+            let result = config_response(bytes, version, kind, resource, name);
+            if case["code"] != 0 {
+                assert!(result.is_err());
+                continue;
+            }
+            assert_eq!(
+                result.unwrap(),
+                if case["missing"] == true {
+                    None
+                } else {
+                    Some("11534336".into())
+                }
+            );
+            for end in 0..bytes.len() {
+                assert!(
+                    config_response(&bytes[..end], version, kind, resource, name).is_err(),
+                    "v{version} truncation {end}"
+                );
+            }
+            let mut extra = bytes.to_vec();
+            extra.push(0);
+            assert!(config_response(&extra, version, kind, resource, name).is_err());
+            assert!(config_response(bytes, version, kind, "mismatched", name).is_err());
+        }
+        for (raw, expected) in [
+            ("0.8.2.0", 0),
+            ("0.11.0.0", 0),
+            ("1.0.0", 0),
+            ("1.1.0", 1),
+            ("2.0.0", 2),
+            ("3.4.0", 2),
+        ] {
+            assert_eq!(Version::parse(raw).unwrap().describe_configs(), expected);
+        }
+    }
+}
 
 #[cfg(test)]
-mod compression_tests;
+mod compression_tests {
+    use super::*;
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use serde_json::{json, Value};
+    use std::io::{Read, Write};
+
+    fn cases() -> Vec<Value> {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-compression-native.json"
+        ))
+        .unwrap();
+        fixture["cases"].as_array().unwrap().clone()
+    }
+    fn decompressed(method: Compression, bytes: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        match method {
+            Compression::None => out.extend(bytes),
+            Compression::Gzip => {
+                flate2::read::GzDecoder::new(bytes)
+                    .read_to_end(&mut out)
+                    .unwrap();
+            }
+            Compression::Snappy => {
+                if !bytes.starts_with(b"\x82SNAPPY\0") {
+                    return snap::raw::Decoder::new().decompress_vec(bytes).unwrap();
+                }
+                assert_eq!(&bytes[..16], b"\x82SNAPPY\0\0\0\0\x01\0\0\0\x01");
+                let mut bytes = &bytes[16..];
+                while !bytes.is_empty() {
+                    let n = u32::from_be_bytes(bytes[..4].try_into().unwrap()) as usize;
+                    out.extend(
+                        snap::raw::Decoder::new()
+                            .decompress_vec(&bytes[4..4 + n])
+                            .unwrap(),
+                    );
+                    bytes = &bytes[4 + n..];
+                }
+            }
+            Compression::Lz4 => {
+                lz4_flex::frame::FrameDecoder::new(bytes)
+                    .read_to_end(&mut out)
+                    .unwrap();
+            }
+            Compression::Zstd => {
+                out = zstd::stream::decode_all(bytes).unwrap();
+            }
+        };
+        out
+    }
+    fn plain_records(bytes: &[u8], method: Compression, modern: bool) -> Vec<u8> {
+        assert_eq!(
+            i32::from_be_bytes(bytes[8..12].try_into().unwrap()) as usize,
+            bytes.len() - 12
+        );
+        if modern {
+            assert_eq!(bytes[16], 2);
+            assert_eq!(
+                u32::from_be_bytes(bytes[17..21].try_into().unwrap()),
+                crc::Crc::<u32>::new(&crc::CRC_32_ISCSI).checksum(&bytes[21..])
+            );
+            assert_eq!(
+                u16::from_be_bytes(bytes[21..23].try_into().unwrap()),
+                method as u16
+            );
+            let mut out = bytes[..61].to_vec();
+            out[21..23].copy_from_slice(&0u16.to_be_bytes());
+            out.extend(decompressed(method, &bytes[61..]));
+            let length = i32::try_from(out.len() - 12).unwrap();
+            out[8..12].copy_from_slice(&length.to_be_bytes());
+            let crc = crc::Crc::<u32>::new(&crc::CRC_32_ISCSI).checksum(&out[21..]);
+            out[17..21].copy_from_slice(&crc.to_be_bytes());
+            out
+        } else {
+            assert_eq!(
+                u32::from_be_bytes(bytes[12..16].try_into().unwrap()),
+                crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(&bytes[16..])
+            );
+            assert_eq!(bytes[17], method as u8);
+            if method.is_none() {
+                return bytes.to_vec();
+            }
+            let offset = if bytes[16] == 1 { 26 } else { 18 };
+            assert_eq!(&bytes[offset..offset + 4], &(-1i32).to_be_bytes());
+            let n = u32::from_be_bytes(bytes[offset + 4..offset + 8].try_into().unwrap()) as usize;
+            assert_eq!(offset + 8 + n, bytes.len());
+            let raw = decompressed(method, &bytes[offset + 8..]);
+            plain_records(&raw, Compression::None, false)
+        }
+    }
+    fn sample(case: &Value) -> (i16, Compression, Message) {
+        (
+            case["produce"].as_i64().unwrap() as i16,
+            serde_json::from_value(case["codec"].clone()).unwrap(),
+            Message {
+                key: STANDARD.decode(case["key"].as_str().unwrap()).unwrap(),
+                value: STANDARD.decode(case["value"].as_str().unwrap()).unwrap(),
+                claim: None,
+                tombstone: false,
+                ..Default::default()
+            },
+        )
+    }
+    #[test]
+    fn pinned_sarama_compressed_sets_keep_headers_crcs_and_records() {
+        let cases = cases();
+        assert_eq!(cases.len(), 90);
+        for (serial, case) in cases.iter().enumerate() {
+            let (version, method, packet) = sample(case);
+            assert_eq!(
+                method.validate(case["version"].as_str()).is_ok(),
+                case["valid"] == true,
+                "version {serial}"
+            );
+            if case["valid"] != true {
+                continue;
+            }
+            let native = STANDARD.decode(case["records"].as_str().unwrap()).unwrap();
+            let ours = record_set(version, &packet, 1767225600000, method).unwrap();
+            let plain = record_set(version, &packet, 1767225600000, Compression::None).unwrap();
+            assert_eq!(
+                plain_records(&native, method, version >= 3),
+                plain,
+                "native {serial}"
+            );
+            assert_eq!(
+                plain_records(&ours, method, version >= 3),
+                plain,
+                "ours {serial}"
+            );
+        }
+    }
+    #[test]
+    fn pinned_sarama_null_values_remain_tombstones_for_every_wire_format() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-tombstone-native.json"
+        ))
+        .unwrap();
+        let cases = fixture["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 60);
+        for (serial, case) in cases.iter().enumerate().filter(|(_, c)| c["valid"] == true) {
+            let (version, method, mut packet) = sample(case);
+            packet.tombstone = true;
+            let native = STANDARD.decode(case["records"].as_str().unwrap()).unwrap();
+            let ours = record_set(version, &packet, 1767225600000, method).unwrap();
+            let plain = record_set(version, &packet, 1767225600000, Compression::None).unwrap();
+            assert_eq!(
+                plain_records(&native, method, version >= 3),
+                plain,
+                "native tombstone {serial}"
+            );
+            assert_eq!(
+                plain_records(&ours, method, version >= 3),
+                plain,
+                "Rust tombstone {serial}"
+            );
+            packet.tombstone = false;
+            assert_ne!(
+                record_set(version, &packet, 1767225600000, Compression::None).unwrap(),
+                plain,
+                "empty bytes are distinct from null {serial}"
+            );
+        }
+    }
+    #[test]
+    #[ignore = "requires the pinned Go helper via TEST_KAFKA_NATIVE_DECODER"]
+    fn pinned_native_fetch_decoder_reads_rust_compressed_bytes_and_rejects_bad_crcs() {
+        use std::process::{Command, Stdio};
+        let mut input = Vec::new();
+        let mut expected = Vec::new();
+        for case in cases().iter().filter(|c| c["valid"] == true) {
+            let (version, method, packet) = sample(case);
+            let records = record_set(version, &packet, 1767225600000, method).unwrap();
+            serde_json::to_writer(&mut input, &json!({"records":STANDARD.encode(&records)}))
+                .unwrap();
+            input.push(b'\n');
+            expected.push(json!({"codec":method.name(),"messages":[{"key":STANDARD.encode(&packet.key),"value":STANDARD.encode(&packet.value)}]}));
+            if version >= 3 && !method.is_none() {
+                let mut corrupt = records;
+                let last = corrupt.len() - 1;
+                corrupt[last] ^= 1;
+                serde_json::to_writer(&mut input, &json!({"records":STANDARD.encode(corrupt)}))
+                    .unwrap();
+                input.push(b'\n');
+                expected.push(Value::Null);
+            }
+        }
+        let mut child = Command::new(std::env::var("TEST_KAFKA_NATIVE_DECODER").unwrap())
+            .arg("--decode")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        let writing = std::thread::spawn(move || stdin.write_all(&input).unwrap());
+        let output = child.wait_with_output().unwrap();
+        writing.join().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let rows = String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .map(|s| serde_json::from_str::<Value>(s).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(rows.len(), expected.len());
+        for (serial, (actual, expected)) in rows.iter().zip(&expected).enumerate() {
+            if expected.is_null() {
+                assert!(actual["error"].is_string(), "bad CRC {serial}: {actual}")
+            } else {
+                assert_eq!(actual, expected, "decoded {serial}")
+            }
+        }
+    }
+}
 
 #[cfg(test)]
-mod client_id_test;
-#[cfg(test)]
-mod default_client_id_test;
+mod client_id_test {
+    use super::*;
+
+    #[tokio::test]
+    async fn configured_client_id_is_written_on_every_wire_request_and_reconnect() {
+        for version in [None, Some("0.9.0.1")] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let peer = tokio::spawn(async move {
+                for _ in 0..2 {
+                    let (mut stream, _) = listener.accept().await.unwrap();
+                    for api in [18, 3, 32, 19, 0] {
+                        let length = stream.read_i32().await.unwrap();
+                        assert!((10..1024).contains(&length));
+                        let mut bytes = vec![0; length as usize];
+                        stream.read_exact(&mut bytes).await.unwrap();
+                        assert_eq!(i16::from_be_bytes(bytes[..2].try_into().unwrap()), api);
+                        let size = i16::from_be_bytes(bytes[8..10].try_into().unwrap()) as usize;
+                        assert_eq!(&bytes[10..10 + size], b"wire.Client-ID_1");
+                        stream.write_i32(4).await.unwrap();
+                        stream.write_all(&bytes[4..8]).await.unwrap();
+                    }
+                }
+            });
+            let spec = Spec::parse(
+                &format!("kafka://{address}/events?kafka-client-id=wire.Client-ID_1"),
+                vec![],
+            )
+            .unwrap();
+            let client = match version {
+                Some(version) => Client::new(&spec, version),
+                None => Client::automatic(&spec),
+            }
+            .unwrap();
+            for _ in 0..2 {
+                for api in [18, 3, 32, 19, 0] {
+                    assert!(client
+                        .request(&address.to_string(), api, 0, vec![], Duration::from_secs(2))
+                        .await
+                        .unwrap()
+                        .is_empty());
+                }
+                client.connections.lock().await.clear();
+            }
+            peer.await.unwrap();
+        }
+    }
+}
 
 #[cfg(test)]
-mod socket_timeout_test;
+mod default_client_id_test {
+    use super::*;
+
+    #[tokio::test]
+    async fn default_client_id_wire_headers_follow_reconnect_and_the_current_capture() {
+        for version in [None, Some("0.9.0.1")] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let peer = tokio::spawn(async move {
+                let mut observed = vec![];
+                for _ in 0..3 {
+                    let (mut stream, _) = listener.accept().await.unwrap();
+                    for api in [18, 3, 32, 19, 0] {
+                        let length = stream.read_i32().await.unwrap();
+                        assert!((10..1024).contains(&length));
+                        let mut bytes = vec![0; length as usize];
+                        stream.read_exact(&mut bytes).await.unwrap();
+                        assert_eq!(i16::from_be_bytes(bytes[..2].try_into().unwrap()), api);
+                        let size = i16::from_be_bytes(bytes[8..10].try_into().unwrap()) as usize;
+                        observed.push(String::from_utf8(bytes[10..10 + size].to_vec()).unwrap());
+                        stream.write_i32(4).await.unwrap();
+                        stream.write_all(&bytes[4..8]).await.unwrap();
+                    }
+                }
+                observed
+            });
+            let raw = Spec::parse(&format!("kafka://{address}/events"), vec![]).unwrap();
+            let saved = serde_json::to_value(&raw).unwrap();
+            let identity = crate::kafka::client_id::Identity::native("orders-1");
+            for (capture, rounds) in [("capture-a:8300", 2), ("capture-b:8301", 1)] {
+                let restored: Spec = serde_json::from_value(saved.clone()).unwrap();
+                let spec = restored.for_capture(capture, Some(&identity)).unwrap();
+                let client = match version {
+                    Some(version) => Client::new(&spec, version),
+                    None => Client::automatic(&spec),
+                }
+                .unwrap();
+                for _ in 0..rounds {
+                    for api in [18, 3, 32, 19, 0] {
+                        assert!(client
+                            .request(&address.to_string(), api, 0, vec![], Duration::from_secs(2))
+                            .await
+                            .unwrap()
+                            .is_empty());
+                    }
+                    client.connections.lock().await.clear();
+                }
+            }
+            let expected = [
+                "TiCDC_producer_capture-a_8300_default_orders-1",
+                "TiCDC_producer_capture-a_8300_default_orders-1",
+                "TiCDC_producer_capture-b_8301_default_orders-1",
+            ]
+            .into_iter()
+            .flat_map(|id| std::iter::repeat_n(id.to_owned(), 5))
+            .collect::<Vec<_>>();
+            assert_eq!(
+                peer.await.unwrap(),
+                expected,
+                "native generated identity on every wire request"
+            );
+        }
+    }
+}
 
 #[cfg(test)]
-mod retry_test;
+mod socket_timeout_test {
+    use super::*;
+
+    fn options(read: i64, write: i64, dial: i64) -> Spec {
+        let mut spec = Spec::parse("kafka://127.0.0.1:1/topic", vec![]).unwrap();
+        spec.timeouts = Some(crate::kafka::timeouts::Spec {
+            dial_timeout: dial,
+            read_timeout: read,
+            write_timeout: write,
+        });
+        spec
+    }
+
+    fn timed_out(error: &anyhow::Error) {
+        assert!(matches!(
+            error.downcast_ref::<KafkaError>(),
+            Some(KafkaError::MetadataFetch(
+                RDKafkaErrorCode::OperationTimedOut
+            ))
+        ));
+    }
+
+    #[tokio::test]
+    async fn native_read_deadline_discards_partial_frames_and_connections() {
+        for partial_body in [false, true] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap().to_string();
+            let (release, hold) = tokio::sync::oneshot::channel::<()>();
+            let server = tokio::spawn(async move {
+                let (mut first, _) = listener.accept().await.unwrap();
+                let length = first.read_i32().await.unwrap();
+                let mut request = vec![0; length as usize];
+                first.read_exact(&mut request).await.unwrap();
+                first
+                    .write_all(&(if partial_body { 8i32 } else { 4i32 }).to_be_bytes())
+                    .await
+                    .unwrap();
+                if partial_body {
+                    first.write_all(&request[4..8]).await.unwrap();
+                    first.write_all(&[0, 1]).await.unwrap();
+                } else {
+                    first.write_all(&request[4..6]).await.unwrap();
+                }
+                // Keep the first response incomplete until the client has timed out
+                // and completed a new request on another connection.
+                let first = tokio::spawn(async move {
+                    let _ = hold.await;
+                    drop(first);
+                });
+                let (mut second, _) = listener.accept().await.unwrap();
+                let length = second.read_i32().await.unwrap();
+                let mut request = vec![0; length as usize];
+                second.read_exact(&mut request).await.unwrap();
+                second.write_all(&4i32.to_be_bytes()).await.unwrap();
+                second.write_all(&request[4..8]).await.unwrap();
+                first.await.unwrap();
+            });
+            let mut client =
+                Client::new(&options(30_000_000, 1_000_000_000, 1_000_000_000), "2.4.1").unwrap();
+            let error = tokio::time::timeout(
+                Duration::from_secs(2),
+                client.request(&address, 3, 0, vec![], Duration::from_secs(99)),
+            )
+            .await
+            .unwrap()
+            .unwrap_err();
+            timed_out(&error);
+            assert!(client.connections.lock().await.is_empty());
+            client.socket_timeouts.as_mut().unwrap().read_timeout = 1_000_000_000;
+            let reply = tokio::time::timeout(
+                Duration::from_secs(2),
+                client.request(&address, 3, 0, vec![], Duration::from_secs(99)),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert!(reply.is_empty());
+            release.send(()).unwrap();
+            server.await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn native_write_deadline_is_separate_from_the_read_deadline() {
+        let client =
+            Client::new(&options(10_000_000_000, 30_000_000, 1_000_000_000), "2.4.1").unwrap();
+        let (stream, peer) = tokio::io::duplex(32);
+        client.connections.lock().await.insert(
+            "owned-duplex".into(),
+            sasl::Connection::new(Box::new(stream)),
+        );
+        // Capacity guarantees this actual request write cannot complete while the
+        // peer remains unread. No large allocation or OS buffer assumption is used.
+        let error = tokio::time::timeout(
+            Duration::from_secs(2),
+            client.request("owned-duplex", 3, 0, vec![0; 256], Duration::from_secs(99)),
+        )
+        .await
+        .unwrap()
+        .unwrap_err();
+        timed_out(&error);
+        assert!(client.connections.lock().await.is_empty());
+        drop(peer);
+    }
+
+    #[tokio::test]
+    async fn waiting_for_one_broker_response_does_not_block_another_broker() {
+        use std::sync::Arc;
+
+        let client = Arc::new(
+            Client::new(
+                &options(10_000_000_000, 1_000_000_000, 1_000_000_000),
+                "2.4.1",
+            )
+            .unwrap(),
+        );
+        let (slow, mut slow_peer) = tokio::io::duplex(256);
+        let (fast, mut fast_peer) = tokio::io::duplex(256);
+        {
+            let mut connections = client.connections.lock().await;
+            connections.insert("slow".into(), sasl::Connection::new(Box::new(slow)));
+            connections.insert("fast".into(), sasl::Connection::new(Box::new(fast)));
+        }
+        let slow_client = client.clone();
+        let slow = tokio::spawn(async move {
+            slow_client
+                .request("slow", 3, 0, vec![], Duration::from_secs(5))
+                .await
+        });
+        let count = slow_peer.read_i32().await.unwrap();
+        let mut request = vec![0; count as usize];
+        slow_peer.read_exact(&mut request).await.unwrap();
+        let fast_reply = tokio::spawn(async move {
+            let count = fast_peer.read_i32().await.unwrap();
+            let mut request = vec![0; count as usize];
+            fast_peer.read_exact(&mut request).await.unwrap();
+            fast_peer.write_i32(4).await.unwrap();
+            fast_peer.write_all(&request[4..8]).await.unwrap();
+        });
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            client.request("fast", 3, 0, vec![], Duration::from_secs(5)),
+        )
+        .await
+        .expect("the slow broker must not hold the fast broker's connection slot")
+        .unwrap();
+        assert!(!slow.is_finished());
+        slow_peer.write_i32(4).await.unwrap();
+        slow_peer.write_all(&request[4..8]).await.unwrap();
+        slow.await.unwrap().unwrap();
+        fast_reply.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn native_tls_handshake_uses_the_read_deadline() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let (release, hold) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let _ = hold.await;
+            drop(stream);
+        });
+        let mut spec = Spec::parse(
+            &format!("kafka://{address}/topic?enable-tls=true&insecure-skip-verify=true"),
+            vec![],
+        )
+        .unwrap();
+        assert!(spec.tls.is_some());
+        spec.timeouts = Some(crate::kafka::timeouts::Spec {
+            dial_timeout: 10_000_000_000,
+            read_timeout: 30_000_000,
+            write_timeout: 10_000_000_000,
+        });
+        let client = Client::new(&spec, "2.4.1").unwrap();
+        let error = tokio::time::timeout(
+            Duration::from_secs(2),
+            client.request(&address, 3, 0, vec![], Duration::from_secs(99)),
+        )
+        .await
+        .unwrap()
+        .unwrap_err();
+        timed_out(&error);
+        assert!(client.connections.lock().await.is_empty());
+        release.send(()).unwrap();
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn native_read_timeout_restarts_between_response_header_and_body() {
+        for version in [0, 9] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap().to_string();
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let size = stream.read_i32().await.unwrap();
+                let mut request = vec![0; size as usize];
+                stream.read_exact(&mut request).await.unwrap();
+                if version == 0 {
+                    tokio::time::sleep(Duration::from_millis(90)).await;
+                }
+                stream
+                    .write_all(&(if version == 0 { 5i32 } else { 6i32 }).to_be_bytes())
+                    .await
+                    .unwrap();
+                stream.write_all(&request[4..8]).await.unwrap();
+                if version == 9 {
+                    // A flexible header is incomplete until its tagged-field count.
+                    // Starting the body clock after only eight bytes would time out.
+                    tokio::time::sleep(Duration::from_millis(90)).await;
+                    stream.write_all(&[0]).await.unwrap();
+                }
+                tokio::time::sleep(Duration::from_millis(90)).await;
+                stream.write_all(&[0x55]).await.unwrap();
+            });
+            let client =
+                Client::new(&options(150_000_000, 1_000_000_000, 1_000_000_000), "2.4.1").unwrap();
+            let reply = tokio::time::timeout(
+                Duration::from_secs(2),
+                client.request(&address, 3, version, vec![], Duration::from_secs(99)),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(reply, [0x55]);
+            server.await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn native_tls_handshake_may_outlive_the_tcp_dial_timeout() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/tls-native.json"))
+                .unwrap();
+        let server = &fixture["identities"]["server"];
+        let certificates = crate::tls::certificates(server["cert"].as_str().unwrap().as_bytes());
+        let key = rustls_pemfile::private_key(&mut std::io::Cursor::new(
+            server["key"].as_str().unwrap().as_bytes(),
+        ))
+        .unwrap()
+        .unwrap();
+        let config = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(certificates, key)
+        .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(config));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            let mut stream = acceptor.accept(stream).await.unwrap();
+            let size = stream.read_i32().await.unwrap();
+            let mut request = vec![0; size as usize];
+            stream.read_exact(&mut request).await.unwrap();
+            stream.write_all(&4i32.to_be_bytes()).await.unwrap();
+            stream.write_all(&request[4..8]).await.unwrap();
+            stream.flush().await.unwrap();
+        });
+        let mut spec = Spec::parse(
+            &format!("kafka://{address}/topic?enable-tls=true&insecure-skip-verify=true"),
+            vec![],
+        )
+        .unwrap();
+        assert!(spec.tls.is_some());
+        spec.timeouts = Some(crate::kafka::timeouts::Spec {
+            dial_timeout: 30_000_000,
+            read_timeout: 1_000_000_000,
+            write_timeout: 1_000_000_000,
+        });
+        let client = Client::new(&spec, "2.4.1").unwrap();
+        let reply = tokio::time::timeout(
+            Duration::from_secs(2),
+            client.request(&address, 3, 0, vec![], Duration::from_secs(99)),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(reply.is_empty());
+        server.await.unwrap();
+    }
+}
 
 #[cfg(test)]
-mod acks_test;
+mod retry_test {
+    use super::*;
+    use serde_json::{json, Value};
+    use std::sync::{atomic::AtomicUsize, Mutex as StdMutex};
+    use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle};
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-producer-retry-native.json"
+        ))
+        .unwrap()
+    }
+
+    fn packet(value: &str) -> Message {
+        Message {
+            key: b"retry-key".to_vec(),
+            value: value.as_bytes().to_vec(),
+            claim: None,
+            tombstone: false,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn original_max_retry_table_matches_pinned_go_root() {
+        let original: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/original-kafka-max-retry-table.json"
+        ))
+        .unwrap();
+        let rows = original["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 4);
+        for (index, row) in rows.iter().enumerate() {
+            let uri = row["sinkURI"].as_str().unwrap();
+            let parsed = crate::go_uri::Uri::parse(uri);
+            assert!(parsed.is_ok(), "{row}: {parsed:?}");
+            let spec = Spec::parse_native(uri, &json!({"sink": {"protocol":"open-protocol"}}));
+            assert!(spec.is_ok(), "{row}: {spec:?}");
+            let client = Client::new(&spec.unwrap(), "2.6.0");
+            assert!(client.is_ok(), "{row}");
+            let budget = client.unwrap().producer_max_retry;
+            assert_eq!(budget, row["expected"].as_u64().unwrap(), "{row}");
+            println!(
+                "ORIGINAL_KAFKA_MAX_RETRY {}",
+                json!({"index":index, "input":row, "actual":budget})
+            );
+        }
+    }
+
+    #[test]
+    fn producer_uri_boundaries_and_error_order_match_actual_go() {
+        let data = fixture();
+        let rows: Vec<_> = data["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "uri")
+            .collect();
+        assert_eq!(rows.len(), 30);
+        for row in rows {
+            let uri = format!(
+                "kafka://127.0.0.1:9092/events?{}",
+                row["query"].as_str().unwrap()
+            );
+            let result = Spec::parse_native(&uri, &json!({"sink":{"protocol":"open-protocol"}}));
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            let budget = result
+                .as_ref()
+                .ok()
+                .map(|spec| spec.max_retry.unwrap_or(crate::kafka::retry::DEFAULT));
+            assert_eq!(
+                result.is_ok(),
+                row["error_nil"].as_bool().unwrap(),
+                "{row}: {error}"
+            );
+            assert_eq!(error, row["error"].as_str().unwrap(), "{row}");
+            assert_eq!(json!(budget), row["producer_retry_max"], "{row}");
+            println!(
+                "KAFKA_RETRY_URI {}",
+                json!({"index":row["index"], "query":row["query"], "error":error, "error_nil":result.is_ok(), "producer_retry_max":budget})
+            );
+        }
+    }
+
+    #[derive(Clone, Debug)]
+    struct Produce {
+        partition: i32,
+        value: String,
+    }
+
+    struct Broker {
+        address: std::net::SocketAddr,
+        observed: Arc<StdMutex<Vec<Produce>>>,
+        metadata_requests: Arc<AtomicUsize>,
+        first: oneshot::Receiver<()>,
+        stop: oneshot::Sender<()>,
+        task: JoinHandle<()>,
+    }
+
+    impl Broker {
+        async fn start(failures: usize, code: i16, disconnect: bool) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let samples: Vec<Value> = serde_json::from_str(include_str!(
+                "../../../../tests/fixtures/kafka-version-native.json"
+            ))
+            .unwrap();
+            let sample = samples
+                .into_iter()
+                .find(|row| row["raw"] == "0.9.0.1")
+                .unwrap();
+            let hex = |s: &str| -> Vec<u8> {
+                (0..s.len())
+                    .step_by(2)
+                    .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+                    .collect()
+            };
+            let mut metadata = hex(sample["requests"]["metadata_events"]["response"]
+                .as_str()
+                .unwrap());
+            let offsets: Vec<_> = metadata
+                .windows(4)
+                .enumerate()
+                .filter_map(|(i, b)| (b == 9092i32.to_be_bytes()).then_some(i))
+                .collect();
+            assert_eq!(offsets.len(), 1);
+            metadata[offsets[0]..offsets[0] + 4]
+                .copy_from_slice(&i32::from(address.port()).to_be_bytes());
+            let response = hex(sample["requests"]["produce"]["response"].as_str().unwrap());
+            let observed = Arc::new(StdMutex::new(Vec::new()));
+            let history = observed.clone();
+            let metadata_requests = Arc::new(AtomicUsize::new(0));
+            let metadata_count = metadata_requests.clone();
+            let (stop, mut stopped) = oneshot::channel();
+            let (first_tx, first) = oneshot::channel();
+            let task = tokio::spawn(async move {
+                let mut first_tx = Some(first_tx);
+                loop {
+                    let mut stream = tokio::select! {
+                        _ = &mut stopped => return,
+                        socket = listener.accept() => socket.unwrap().0,
+                    };
+                    loop {
+                        let request = tokio::select! {
+                            _ = &mut stopped => return,
+                            request = async {
+                                let length = stream.read_i32().await?;
+                                assert!((8..=65536).contains(&length));
+                                let mut bytes = vec![0; length as usize];
+                                stream.read_exact(&mut bytes).await?;
+                                Ok::<_,std::io::Error>(bytes)
+                            } => match request { Ok(bytes) => bytes, Err(_) => break },
+                        };
+                        assert_eq!(i16::from_be_bytes(request[2..4].try_into().unwrap()), 0);
+                        let api = i16::from_be_bytes(request[..2].try_into().unwrap());
+                        let mut reply = if api == 3 {
+                            metadata_count.fetch_add(1, Ordering::Relaxed);
+                            metadata.clone()
+                        } else {
+                            assert_eq!(api, 0);
+                            let mut input = Decoder {
+                                data: &request[8..],
+                                flexible: false,
+                            };
+                            input.string().unwrap(); // client ID
+                            assert_eq!(input.i16().unwrap(), -1);
+                            input.i32().unwrap();
+                            assert_eq!(input.array().unwrap(), 1);
+                            assert_eq!(input.string().unwrap(), "events");
+                            assert_eq!(input.array().unwrap(), 1);
+                            let partition = input.i32().unwrap();
+                            let length = input.i32().unwrap() as usize;
+                            let mut record = Decoder {
+                                data: input.take(length).unwrap(),
+                                flexible: false,
+                            };
+                            record.i64().unwrap();
+                            record.i32().unwrap();
+                            record.i32().unwrap(); // CRC
+                            assert_eq!(record.i8().unwrap(), 0);
+                            assert_eq!(record.i8().unwrap(), 0);
+                            let key_size = record.i32().unwrap() as usize;
+                            assert_eq!(record.take(key_size).unwrap(), b"retry-key");
+                            let value_size = record.i32().unwrap() as usize;
+                            let value =
+                                String::from_utf8(record.take(value_size).unwrap().to_vec())
+                                    .unwrap();
+                            record.done().unwrap();
+                            input.done().unwrap();
+                            let attempt = {
+                                let mut rows = history.lock().unwrap();
+                                rows.push(Produce {
+                                    partition,
+                                    value: value.clone(),
+                                });
+                                rows.iter().filter(|row| row.value == value).count()
+                            };
+                            let rejected =
+                                (value == "retry-value" || value == "first") && attempt <= failures;
+                            if rejected && disconnect {
+                                if let Some(sender) = first_tx.take() {
+                                    let _ = sender.send(());
+                                }
+                                break;
+                            }
+                            let mut reply = response.clone();
+                            reply[20..24].copy_from_slice(&partition.to_be_bytes());
+                            reply[24..26]
+                                .copy_from_slice(&(if rejected { code } else { 0 }).to_be_bytes());
+                            reply
+                        };
+                        reply[..4].copy_from_slice(&request[4..8]);
+                        stream.write_i32(reply.len() as i32).await.unwrap();
+                        stream.write_all(&reply).await.unwrap();
+                        if api == 0 {
+                            if let Some(sender) = first_tx.take() {
+                                let _ = sender.send(());
+                            }
+                        }
+                    }
+                }
+            });
+            Self {
+                address,
+                observed,
+                metadata_requests,
+                first,
+                stop,
+                task,
+            }
+        }
+
+        async fn finish(self) -> Vec<Produce> {
+            let _ = self.stop.send(());
+            tokio::time::timeout(Duration::from_secs(2), self.task)
+                .await
+                .unwrap()
+                .unwrap();
+            Arc::try_unwrap(self.observed)
+                .unwrap()
+                .into_inner()
+                .unwrap()
+        }
+
+        fn client(&self, query: &str) -> Client {
+            let spec = Spec::parse(
+                &format!(
+                    "kafka://{}/events?kafka-version=0.9.0.1{query}",
+                    self.address
+                ),
+                vec![],
+            )
+            .unwrap();
+            Client::new(&spec, "0.9.0.1").unwrap()
+        }
+    }
+
+    #[tokio::test]
+    async fn checked_topic_metadata_is_reused_until_produce_requires_a_retry() {
+        let broker = Broker::start(1, 6, false).await;
+        let client = broker.client("&max-retry=1");
+        let metadata = client.metadata(Some("events")).await.unwrap();
+        for value in ["first-ok", "second-ok", "retry-value"] {
+            client
+                .send_with_metadata(
+                    "events",
+                    1,
+                    &packet(value),
+                    &metadata.cluster,
+                    metadata.count("events").unwrap(),
+                    Some(&metadata),
+                )
+                .await
+                .unwrap();
+            let count = if value == "retry-value" { 2 } else { 1 };
+            assert_eq!(broker.metadata_requests.load(Ordering::Relaxed), count);
+        }
+        assert_eq!(broker.finish().await.len(), 4);
+    }
+
+    #[tokio::test]
+    async fn no_ack_refresh_rejects_expanded_topic_before_produce() {
+        let broker = Broker::start(0, 0, false).await;
+        let client = broker.client("&required-acks=0");
+        let metadata = client.metadata(Some("events")).await.unwrap();
+        let actual = metadata.count("events").unwrap().unwrap();
+        assert!(actual > 1);
+        let error = client
+            .send_with_metadata(
+                "events",
+                0,
+                &packet("routed-before-expansion"),
+                &metadata.cluster,
+                Some(actual - 1),
+                Some(&metadata),
+            )
+            .await
+            .unwrap_err();
+        assert!(error.is::<Fatal>(), "{error:#}");
+        assert!(error.to_string().contains("changed partition count"));
+        assert_eq!(broker.metadata_requests.load(Ordering::Relaxed), 2);
+        assert!(broker.finish().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn producer_broker_errors_and_retry_budgets_match_actual_sarama_requests() {
+        let data = fixture();
+        let rows: Vec<_> = data["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "network")
+            .collect();
+        assert_eq!(rows.len(), 16);
+        let mut total = 0;
+        for row in rows {
+            let broker = Broker::start(
+                row["injected_failures"].as_u64().unwrap() as usize,
+                row["injected_code"].as_i64().unwrap() as i16,
+                false,
+            )
+            .await;
+            let client = broker.client(row["query"].as_str().unwrap());
+            assert_eq!(client.producer_max_retry, row["budget"].as_u64().unwrap());
+            // Kafka 0.9 has no broker-provided cluster ID; this is its stable fallback.
+            let cluster = client.metadata(Some("events")).await.unwrap().cluster;
+            let result = tokio::time::timeout(
+                Duration::from_secs(4),
+                client.send("events", 1, &packet("retry-value"), &cluster),
+            )
+            .await
+            .unwrap();
+            let code = result
+                .as_ref()
+                .err()
+                .map(|e| match e.downcast_ref::<KafkaError>() {
+                    Some(KafkaError::MetadataFetch(code)) => *code as i32,
+                    _ => panic!("unexpected error: {e:#}"),
+                })
+                .unwrap_or(0);
+            let history = broker.finish().await;
+            assert_eq!(
+                result.is_ok(),
+                row["success"].as_bool().unwrap(),
+                "{row}: {result:?}"
+            );
+            assert_eq!(code, row["error_code"].as_i64().unwrap() as i32, "{row}");
+            assert_eq!(
+                history.len(),
+                row["attempts"].as_u64().unwrap() as usize,
+                "{row}"
+            );
+            assert!(history
+                .iter()
+                .all(|p| p.partition == 1 && p.value == "retry-value"));
+            total += history.len();
+            println!(
+                "KAFKA_RETRY_NETWORK {}",
+                json!({"index":row["index"],"input":row,"attempts":history.len(),"success":result.is_ok(),"error_code":code})
+            );
+        }
+        assert_eq!(total, 50);
+    }
+
+    #[tokio::test]
+    async fn producer_lost_ack_retries_match_actual_sarama_disconnects() {
+        let data = fixture();
+        let rows: Vec<_> = data["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "disconnect")
+            .collect();
+        assert_eq!(rows.len(), 4);
+        let mut total = 0;
+        for row in rows {
+            let broker = Broker::start(
+                row["lost_successful_responses"].as_u64().unwrap() as usize,
+                0,
+                true,
+            )
+            .await;
+            let client = broker.client(row["query"].as_str().unwrap());
+            assert_eq!(client.producer_max_retry, row["budget"].as_u64().unwrap());
+            let cluster = client.metadata(Some("events")).await.unwrap().cluster;
+            let result = tokio::time::timeout(
+                Duration::from_secs(4),
+                client.send("events", 1, &packet("retry-value"), &cluster),
+            )
+            .await
+            .unwrap();
+            let history = broker.finish().await;
+            assert_eq!(
+                result.is_ok(),
+                row["success"].as_bool().unwrap(),
+                "{row}: {result:?}"
+            );
+            assert_eq!(
+                history.len(),
+                row["attempts"].as_u64().unwrap() as usize,
+                "{row}"
+            );
+            assert!(history
+                .iter()
+                .all(|p| p.partition == 1 && p.value == "retry-value"));
+            total += history.len();
+            println!(
+                "KAFKA_RETRY_DISCONNECT {}",
+                json!({"index":row["index"],"input":row,"attempts":history.len(),"success":result.is_ok()})
+            );
+        }
+        assert_eq!(total, 13);
+    }
+
+    #[tokio::test]
+    async fn same_partition_waits_for_retries_while_other_partition_progresses() {
+        let mut broker = Broker::start(2, 6, false).await;
+        let client = Arc::new(broker.client("&max-retry=2"));
+        let cluster = client.metadata(Some("events")).await.unwrap().cluster;
+        let send = |partition, value| {
+            let client = client.clone();
+            let cluster = cluster.clone();
+            tokio::spawn(async move {
+                client
+                    .send("events", partition, &packet(value), &cluster)
+                    .await
+            })
+        };
+        let first = send(1, "first");
+        tokio::time::timeout(Duration::from_secs(2), &mut broker.first)
+            .await
+            .unwrap()
+            .unwrap();
+        let second = send(1, "second");
+        let other = send(2, "other");
+        tokio::time::timeout(Duration::from_secs(2), async {
+            first.await.unwrap().unwrap();
+            second.await.unwrap().unwrap();
+            other.await.unwrap().unwrap();
+        })
+        .await
+        .unwrap();
+        let history = broker.finish().await;
+        let same: Vec<_> = history
+            .iter()
+            .filter(|p| p.partition == 1)
+            .map(|p| p.value.as_str())
+            .collect();
+        assert_eq!(same, ["first", "first", "first", "second"]);
+        assert_eq!(history.iter().filter(|p| p.partition == 2).count(), 1);
+        assert!(
+            history.iter().position(|p| p.value == "other").unwrap()
+                < history.iter().rposition(|p| p.value == "first").unwrap(),
+            "{history:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_retry_releases_partition_without_replaying_cancelled_record() {
+        let mut broker = Broker::start(8, 6, false).await;
+        let client = Arc::new(broker.client("&max-retry=7"));
+        let cluster = client.metadata(Some("events")).await.unwrap().cluster;
+        let writer = client.clone();
+        let expected = cluster.clone();
+        let first =
+            tokio::spawn(
+                async move { writer.send("events", 1, &packet("first"), &expected).await },
+            );
+        tokio::time::timeout(Duration::from_secs(2), &mut broker.first)
+            .await
+            .unwrap()
+            .unwrap();
+        first.abort();
+        assert!(first.await.unwrap_err().is_cancelled());
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            client.send("events", 1, &packet("second"), &cluster),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let history = broker.finish().await;
+        assert_eq!(
+            history.iter().map(|p| p.value.as_str()).collect::<Vec<_>>(),
+            ["first", "second"]
+        );
+    }
+}
 
 #[cfg(test)]
-mod version_selection_test;
+mod acks_test {
+    use super::*;
+    use serde_json::{json, Value};
+    use std::sync::Mutex as StdMutex;
+    use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle};
+
+    fn packet() -> Message {
+        Message {
+            key: vec![],
+            value: b"acks-witness".to_vec(),
+            claim: None,
+            tombstone: false,
+            ..Default::default()
+        }
+    }
+
+    #[derive(Clone, Debug)]
+    struct Produce {
+        partition: i32,
+        acks: i16,
+        value: String,
+    }
+
+    struct Broker {
+        address: std::net::SocketAddr,
+        connections: Arc<AtomicI32>,
+        observed: Arc<StdMutex<Vec<Produce>>>,
+        stop: oneshot::Sender<()>,
+        task: JoinHandle<()>,
+    }
+
+    impl Broker {
+        async fn start(failures: usize, code: i16, required_acks: i16) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let samples: Vec<Value> = serde_json::from_str(include_str!(
+                "../../../../tests/fixtures/kafka-version-native.json"
+            ))
+            .unwrap();
+            let sample = samples
+                .into_iter()
+                .find(|row| row["raw"] == "0.9.0.1")
+                .unwrap();
+            let hex = |s: &str| -> Vec<u8> {
+                (0..s.len())
+                    .step_by(2)
+                    .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+                    .collect()
+            };
+            let mut metadata = hex(sample["requests"]["metadata_events"]["response"]
+                .as_str()
+                .unwrap());
+            let offsets: Vec<_> = metadata
+                .windows(4)
+                .enumerate()
+                .filter_map(|(i, b)| (b == 9092i32.to_be_bytes()).then_some(i))
+                .collect();
+            assert_eq!(offsets.len(), 1);
+            metadata[offsets[0]..offsets[0] + 4]
+                .copy_from_slice(&i32::from(address.port()).to_be_bytes());
+            let response = hex(sample["requests"]["produce"]["response"].as_str().unwrap());
+            let observed = Arc::new(StdMutex::new(Vec::new()));
+            let history = observed.clone();
+            let connections = Arc::new(AtomicI32::new(0));
+            let connected = connections.clone();
+            let (stop, mut stopped) = oneshot::channel();
+            let task = tokio::spawn(async move {
+                loop {
+                    let mut stream = tokio::select! {
+                        _ = &mut stopped => return,
+                        socket = listener.accept() => socket.unwrap().0,
+                    };
+                    connected.fetch_add(1, Ordering::SeqCst);
+                    loop {
+                        let request = tokio::select! {
+                            _ = &mut stopped => return,
+                            request = async {
+                                let length = stream.read_i32().await?;
+                                assert!((8..=65536).contains(&length));
+                                let mut bytes = vec![0; length as usize];
+                                stream.read_exact(&mut bytes).await?;
+                                Ok::<_,std::io::Error>(bytes)
+                            } => match request { Ok(bytes) => bytes, Err(_) => break },
+                        };
+                        assert_eq!(i16::from_be_bytes(request[2..4].try_into().unwrap()), 0);
+                        let api = i16::from_be_bytes(request[..2].try_into().unwrap());
+                        let mut reply = if api == 3 {
+                            metadata.clone()
+                        } else {
+                            assert_eq!(api, 0);
+                            let mut input = Decoder {
+                                data: &request[8..],
+                                flexible: false,
+                            };
+                            input.string().unwrap(); // client ID
+                            let acks = input.i16().unwrap();
+                            assert_eq!(acks, required_acks);
+                            input.i32().unwrap();
+                            assert_eq!(input.array().unwrap(), 1);
+                            assert_eq!(input.string().unwrap(), "events");
+                            assert_eq!(input.array().unwrap(), 1);
+                            let partition = input.i32().unwrap();
+                            let length = input.i32().unwrap() as usize;
+                            let mut record = Decoder {
+                                data: input.take(length).unwrap(),
+                                flexible: false,
+                            };
+                            record.i64().unwrap();
+                            record.i32().unwrap();
+                            record.i32().unwrap(); // CRC
+                            assert_eq!(record.i8().unwrap(), 0);
+                            assert_eq!(record.i8().unwrap(), 0);
+                            // The actual Go producer leaves Key nil. Kafka encodes
+                            // a null key as -1, rather than an empty byte string.
+                            assert_eq!(record.i32().unwrap(), -1);
+                            let value_size = record.i32().unwrap() as usize;
+                            let value =
+                                String::from_utf8(record.take(value_size).unwrap().to_vec())
+                                    .unwrap();
+                            record.done().unwrap();
+                            input.done().unwrap();
+                            let attempt = {
+                                let mut rows = history.lock().unwrap();
+                                rows.push(Produce {
+                                    partition,
+                                    acks,
+                                    value: value.clone(),
+                                });
+                                rows.iter().filter(|row| row.value == value).count()
+                            };
+                            if acks == 0 {
+                                continue;
+                            }
+                            let rejected = attempt <= failures;
+                            let mut reply = response.clone();
+                            reply[20..24].copy_from_slice(&partition.to_be_bytes());
+                            reply[24..26]
+                                .copy_from_slice(&(if rejected { code } else { 0 }).to_be_bytes());
+                            reply
+                        };
+                        reply[..4].copy_from_slice(&request[4..8]);
+                        stream.write_i32(reply.len() as i32).await.unwrap();
+                        stream.write_all(&reply).await.unwrap();
+                    }
+                }
+            });
+            Self {
+                address,
+                connections,
+                observed,
+                stop,
+                task,
+            }
+        }
+
+        async fn finish(self) -> Vec<Produce> {
+            let _ = self.stop.send(());
+            tokio::time::timeout(Duration::from_secs(2), self.task)
+                .await
+                .unwrap()
+                .unwrap();
+            Arc::try_unwrap(self.observed)
+                .unwrap()
+                .into_inner()
+                .unwrap()
+        }
+
+        fn client(&self, query: &str) -> Client {
+            let spec = Spec::parse(
+                &format!(
+                    "kafka://{}/events?kafka-version=0.9.0.1{query}",
+                    self.address
+                ),
+                vec![],
+            )
+            .unwrap();
+            Client::new(&spec, "0.9.0.1").unwrap()
+        }
+    }
+
+    #[tokio::test]
+    async fn acknowledged_and_no_response_produce_match_actual_sarama() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-required-acks-native.json"
+        ))
+        .unwrap();
+        let rows: Vec<_> = fixture["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "network")
+            .collect();
+        assert_eq!(rows.len(), 8);
+        let mut total = 0;
+        let mut no_response = 0;
+        for row in rows {
+            let acks = row["acks"].as_i64().unwrap() as i16;
+            let broker = Broker::start(
+                row["failures"].as_u64().unwrap() as usize,
+                row["injected_code"].as_i64().unwrap() as i16,
+                acks,
+            )
+            .await;
+            let client = broker.client(row["query"].as_str().unwrap());
+            assert_eq!(client.required_acks, acks);
+            assert_eq!(client.producer_max_retry, row["budget"].as_u64().unwrap());
+            let cluster = client.metadata(Some("events")).await.unwrap().cluster;
+            let mut successes = 0;
+            for _ in 0..row["messages"].as_u64().unwrap() {
+                let result = tokio::time::timeout(
+                    Duration::from_secs(2),
+                    client.send("events", 0, &packet(), &cluster),
+                )
+                .await
+                .unwrap();
+                assert_eq!(
+                    result.is_ok(),
+                    row["success"].as_bool().unwrap(),
+                    "{row}: {result:?}"
+                );
+                if result.is_ok() {
+                    successes += 1;
+                } else {
+                    let error = result.unwrap_err();
+                    let Some(KafkaError::MetadataFetch(code)) = error.downcast_ref::<KafkaError>()
+                    else {
+                        panic!("unexpected producer error: {error:#}")
+                    };
+                    assert_eq!(*code as i32, row["injected_code"].as_i64().unwrap() as i32);
+                }
+            }
+            // This reply also fences the no-response writes, and detects a stale
+            // response or lost socket after two consecutive zero-ack records.
+            let after =
+                tokio::time::timeout(Duration::from_secs(2), client.metadata(Some("events")))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            assert_eq!(after.cluster, cluster);
+            assert_eq!(broker.connections.load(Ordering::SeqCst), 1);
+            let history = broker.finish().await;
+            assert_eq!(history.len(), row["attempts"].as_u64().unwrap() as usize);
+            assert_eq!(successes, row["successes"].as_u64().unwrap());
+            assert!(history
+                .iter()
+                .all(|p| p.partition == 0 && p.acks == acks && p.value == "acks-witness"));
+            let nil_responses = if acks == 0 { history.len() } else { 0 };
+            assert_eq!(
+                nil_responses,
+                row["nil_responses"].as_u64().unwrap() as usize
+            );
+            total += history.len();
+            no_response += nil_responses;
+            println!(
+                "KAFKA_REQUIRED_ACKS_NETWORK {}",
+                json!({"index":row["index"],"input":row,"attempts":history.len(),"successes":successes,"success":successes==row["messages"].as_u64().unwrap(),"nil_responses":nil_responses,"connections":1})
+            );
+        }
+        assert_eq!(total, 12);
+        assert_eq!(no_response, 4);
+    }
+
+    #[tokio::test]
+    async fn new_topic_replication_guard_obeys_acks_and_creation_boundaries() {
+        // Existing topics, disabled auto-create, and local/no-response producers do
+        // not query min ISR. Query failure/missing values preserve Go's fallback.
+        for (
+            index,
+            (
+                exists,
+                auto,
+                acks,
+                raw,
+                query_error,
+                expected_error,
+                expected_lookups,
+                expected_creates,
+            ),
+        ) in [
+            (
+                false,
+                true,
+                -1,
+                Some("2"),
+                false,
+                Some("CDC:ErrKafkaInvalidConfig"),
+                1,
+                0,
+            ),
+            (true, true, -1, Some("2"), false, None, 0, 0),
+            (
+                false,
+                false,
+                -1,
+                Some("2"),
+                false,
+                Some("auto-create-topic=false"),
+                0,
+                0,
+            ),
+            (false, true, 0, Some("2"), false, None, 0, 1),
+            (false, true, 1, Some("2"), false, None, 0, 1),
+            (false, true, -1, None, false, None, 1, 1),
+            (false, true, -1, Some("2"), true, None, 1, 1),
+            (
+                false,
+                true,
+                -1,
+                Some("bad"),
+                false,
+                Some("CDC:ErrKafkaAdminAPI"),
+                1,
+                0,
+            ),
+            (false, true, -1, Some("1"), false, None, 1, 1),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let requests = Arc::new(StdMutex::new(Vec::new()));
+            let history = requests.clone();
+            let (stop, mut stopped) = oneshot::channel();
+            let task = tokio::spawn(async move {
+                let mut present = exists;
+                loop {
+                    let mut stream = tokio::select! {_=&mut stopped=>return, socket=listener.accept()=>socket.unwrap().0};
+                    loop {
+                        let request = tokio::select! {
+                            _=&mut stopped=>return,
+                            request=async {
+                                let length=stream.read_i32().await?;
+                                assert!((8..=65536).contains(&length));
+                                let mut request=vec![0;length as usize];stream.read_exact(&mut request).await?;
+                                Ok::<_,std::io::Error>(request)
+                            }=>match request {Ok(request)=>request,Err(_)=>break}
+                        };
+                        let mut input = Decoder {
+                            data: &request,
+                            flexible: false,
+                        };
+                        let api = input.i16().unwrap();
+                        let version = input.i16().unwrap();
+                        let correlation = input.i32().unwrap();
+                        input.string().unwrap();
+                        let mut reply = Encoder::default();
+                        reply.i32(correlation);
+                        match api {
+                            18 => {
+                                assert_eq!(version, 0);
+                                reply.i16(0);
+                                reply.i32(7);
+                                for (key, max) in
+                                    [(0, 0), (1, 0), (2, 0), (3, 1), (18, 0), (19, 1), (32, 0)]
+                                {
+                                    reply.i16(key);
+                                    reply.i16(0);
+                                    reply.i16(max);
+                                }
+                            }
+                            3 => {
+                                assert_eq!(version, 1);
+                                reply.i32(1);
+                                reply.i32(1);
+                                reply.string("127.0.0.1", false).unwrap();
+                                reply.i32(i32::from(address.port()));
+                                reply.i16(-1);
+                                reply.i32(1);
+                                reply.i32(1);
+                                reply.i16(if present { 0 } else { 3 });
+                                reply.string("events", false).unwrap();
+                                reply.i8(0);
+                                reply.i32(if present { 1 } else { 0 });
+                                if present {
+                                    reply.i16(0);
+                                    reply.i32(0);
+                                    reply.i32(1);
+                                    reply.i32(1);
+                                    reply.i32(1);
+                                    reply.i32(1);
+                                    reply.i32(1);
+                                }
+                            }
+                            32 => {
+                                assert_eq!(version, 0);
+                                assert_eq!(input.array().unwrap(), 1);
+                                let kind = input.i8().unwrap();
+                                let resource = input.string().unwrap();
+                                assert_eq!(input.array().unwrap(), 1);
+                                let name = input.string().unwrap();
+                                input.done().unwrap();
+                                history.lock().unwrap().push(name.clone());
+                                let minimum = name == "min.insync.replicas";
+                                if minimum {
+                                    assert_eq!(kind, 4);
+                                    assert_eq!(resource, "1");
+                                }
+                                reply.i32(0);
+                                reply.i32(1);
+                                reply.i16(if minimum && query_error { 31 } else { 0 });
+                                reply.i16(-1);
+                                reply.i8(kind);
+                                reply.string(&resource, false).unwrap();
+                                let value = if minimum { raw } else { Some("1048588") };
+                                reply.i32(if value.is_some() { 1 } else { 0 });
+                                if let Some(value) = value {
+                                    reply.string(&name, false).unwrap();
+                                    reply.string(value, false).unwrap();
+                                    reply.i8(0);
+                                    reply.i8(0);
+                                    reply.i8(0);
+                                }
+                            }
+                            19 => {
+                                assert_eq!(version, 1);
+                                assert_eq!(input.array().unwrap(), 1);
+                                assert_eq!(input.string().unwrap(), "events");
+                                assert_eq!(input.i32().unwrap(), 1);
+                                assert_eq!(input.i16().unwrap(), 1);
+                                assert_eq!(input.array().unwrap(), 0);
+                                assert_eq!(input.array().unwrap(), 0);
+                                assert_eq!(input.i32().unwrap(), 5000);
+                                assert_eq!(input.i8().unwrap(), 0);
+                                input.done().unwrap();
+                                history.lock().unwrap().push("create".into());
+                                present = true;
+                                reply.i32(1);
+                                reply.string("events", false).unwrap();
+                                reply.i16(0);
+                                reply.i16(-1);
+                            }
+                            _ => panic!("unexpected API {api}"),
+                        }
+                        stream.write_i32(reply.0.len() as i32).await.unwrap();
+                        stream.write_all(&reply.0).await.unwrap();
+                    }
+                }
+            });
+            let spec=Spec::parse(&format!("kafka://{address}/events?kafka-version=0.10.2.1&partition-num=1&auto-create-topic={auto}&required-acks={acks}"),vec![]).unwrap();
+            let result = tokio::time::timeout(
+                Duration::from_secs(3),
+                crate::kafka::probe_native_options(&spec),
+            )
+            .await
+            .unwrap();
+            match expected_error {
+                Some(message) => assert!(format!("{:#}", result.unwrap_err()).contains(message)),
+                None => result.unwrap(),
+            }
+            let _ = stop.send(());
+            task.await.unwrap();
+            let history = requests.lock().unwrap();
+            assert_eq!(
+                history
+                    .iter()
+                    .filter(|key| key.as_str() == "min.insync.replicas")
+                    .count(),
+                expected_lookups
+            );
+            assert_eq!(
+                history
+                    .iter()
+                    .filter(|key| key.as_str() == "create")
+                    .count(),
+                expected_creates
+            );
+            if expected_lookups == 1 && expected_creates == 1 {
+                assert!(
+                    history
+                        .iter()
+                        .position(|key| key == "min.insync.replicas")
+                        .unwrap()
+                        < history.iter().position(|key| key == "create").unwrap()
+                );
+            }
+            println!(
+                "KAFKA_REPLICATION_ADMISSION {}",
+                json!({"index":index,"exists":exists,"auto_create":auto,"acks":acks,"lookup_count":expected_lookups,"create_count":expected_creates,"requests":*history})
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod version_selection_test {
+    use super::*;
+    use serde_json::{json, Value};
+
+    #[tokio::test]
+    async fn original_select_kafka_version_assertions_match_pinned_go() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-string-options-native.json"
+        ))
+        .unwrap();
+        let rows: Vec<_> = fixture["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "selection")
+            .collect();
+        assert_eq!(rows.len(), 5);
+        let automatic: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/kafka-auto-native.json"
+        ))
+        .unwrap();
+        for row in rows {
+            let assigned = row["assigned"].as_str().unwrap();
+            let server = if assigned.is_empty() && row["detected"] == "2.4.0" {
+                let frame = automatic["cases"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|case| {
+                        case["detected"] == "2.4.0"
+                            && case["assigned"] == ""
+                            && case["fallback"] != true
+                    })
+                    .unwrap();
+                let bytes = |raw: &str| {
+                    raw.as_bytes()
+                        .chunks_exact(2)
+                        .map(|pair| {
+                            u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let mut response = bytes(frame["response"].as_str().unwrap());
+                let expected = bytes(frame["request"].as_str().unwrap());
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let address = listener.local_addr().unwrap();
+                let task = tokio::spawn(async move {
+                    let (mut socket, _) = listener.accept().await.unwrap();
+                    let length = socket.read_i32().await.unwrap();
+                    let mut request = vec![0; length as usize];
+                    socket.read_exact(&mut request).await.unwrap();
+                    assert_eq!(&request[..4], &expected[..4]);
+                    assert_eq!(&request[8..], &expected[8..]);
+                    response[..4].copy_from_slice(&request[4..8]);
+                    socket.write_i32(response.len() as i32).await.unwrap();
+                    socket.write_all(&response).await.unwrap();
+                });
+                Some((address, task))
+            } else {
+                None
+            };
+            let address = server
+                .as_ref()
+                .map_or("127.0.0.1:1".into(), |(address, _)| address.to_string());
+            let spec = Spec::parse(&format!("kafka://{address}/events"), vec![]).unwrap();
+            let client = if assigned.is_empty() {
+                Client::automatic(&spec)
+            } else {
+                Client::new(&spec, assigned)
+            };
+            let error = client
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            assert_eq!(
+                client.is_ok(),
+                row["error_nil"].as_bool().unwrap(),
+                "{row}: {error}"
+            );
+            assert_eq!(error, row["error"], "{row}");
+            let selected = if let Ok(client) = client {
+                let selected = client.selected_version().await;
+                assert_eq!(
+                    selected,
+                    Version::parse(row["selected"].as_str().unwrap()).unwrap(),
+                    "{row}"
+                );
+                Some(selected.0)
+            } else {
+                assert!(client.err().unwrap().is::<crate::kafka::retry::Error>());
+                None
+            };
+            if let Some((_, task)) = server {
+                task.await.unwrap();
+            }
+            println!(
+                "KAFKA_VERSION_SELECTION {}",
+                json!({"index":row["index"],"error":error,"selected":selected})
+            );
+        }
+    }
+}

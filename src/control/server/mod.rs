@@ -4014,9 +4014,6 @@ fn failpoint_router() -> Router {
         .layer(axum::extract::DefaultBodyLimit::disable())
 }
 
-#[cfg(test)]
-include!("inline_tests.rs");
-
 async fn preflight_catalog(
     state: Observation,
     bound: &Value,
@@ -5477,25 +5474,2111 @@ impl Manifest {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    #[test]
+    fn native_duplicate_changefeed_error_keeps_the_rfc_message() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/unsafe-native.json"))
+                .unwrap();
+        let cases = fixture["duplicates"].as_array().unwrap();
+        assert_eq!(cases.len(), 3);
+        for case in cases {
+            assert_eq!(
+                PreflightError::already_exists(case["id"].as_str().unwrap())
+                    .0
+                    .unwrap(),
+                case["value"]
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn blocked_native_update_keeps_coordinator_available_and_reserves_the_feed() {
+        let (mut manager, _) = manager();
+        let directory = manager.directory.clone();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let downstream = format!("mysql://root@{}", listener.local_addr().unwrap());
+        let mut entry: Entry = serde_json::from_value(json!({
+            "id":"feed", "table":"test.t", "snapshot":false, "start_ts":10,
+            "batch_size":8, "state":"stopped"
+        }))
+        .unwrap();
+        entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
+            sink_uri: manager.base.downstream.clone(),
+            downstream: None,
+            replica: crate::config_binding::replica_defaults(),
+            created_at: String::new(),
+            gid: crate::native_create::Gid::new(),
+            epoch: None,
+            creator_version: None,
+        });
+        let original = entry.native.as_ref().unwrap().sink_uri.clone();
+        manager.manifest.feeds.insert("feed".into(), entry);
+        let state = Arc::new(Mutex::new(manager));
+        let request = tokio::spawn(update(
+            State(state.clone()),
+            Path("feed".into()),
+            Query(ApiQuery::default()),
+            Bytes::from(serde_json::to_vec(&json!({"sink_uri":downstream})).unwrap()),
+        ));
+        let (socket, _) = tokio::time::timeout(Duration::from_secs(2), listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let snapshot = tokio::time::timeout(Duration::from_secs(2), status(State(state.clone())))
+            .await
+            .expect("update held the coordinator lock during the SQL handshake");
+        assert_eq!(snapshot.0["is_owner"], true);
+        let error = pause(
+            State(state.clone()),
+            Path("feed".into()),
+            Query(ApiQuery::default()),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.0, StatusCode::CONFLICT);
+        assert!(!request.is_finished());
+        drop(socket);
+        assert!(tokio::time::timeout(Duration::from_secs(2), request)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_err());
+        let mut manager = state.lock().await;
+        assert_eq!(
+            manager.manifest.feeds["feed"]
+                .native
+                .as_ref()
+                .unwrap()
+                .sink_uri,
+            original
+        );
+        assert!(manager.reserve_lifecycle("feed").is_ok());
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn blocked_native_resume_keeps_coordinator_available_and_reserves_the_feed() {
+        let (mut manager, _) = manager();
+        let directory = manager.directory.clone();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let downstream = format!("mysql://root@{}", listener.local_addr().unwrap());
+        let mut entry: Entry = serde_json::from_value(json!({
+            "id":"feed", "table":"test.t", "snapshot":false, "start_ts":10,
+            "batch_size":8, "state":"stopped"
+        }))
+        .unwrap();
+        entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
+            sink_uri: downstream.clone(),
+            downstream: Some(downstream),
+            replica: crate::config_binding::replica_defaults(),
+            created_at: String::new(),
+            gid: crate::native_create::Gid::new(),
+            epoch: None,
+            creator_version: None,
+        });
+        manager.manifest.feeds.insert("feed".into(), entry);
+        let state = Arc::new(Mutex::new(manager));
+        let request = tokio::spawn(resume_native(
+            State(state.clone()),
+            Path("feed".into()),
+            Query(ApiQuery::default()),
+            Bytes::new(),
+        ));
+        let (socket, _) = tokio::time::timeout(Duration::from_secs(2), listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let snapshot = tokio::time::timeout(Duration::from_secs(2), status(State(state.clone())))
+            .await
+            .expect("resume held the coordinator lock during the SQL handshake");
+        assert!(snapshot.0["is_owner"].as_bool().unwrap());
+        let error = pause(
+            State(state.clone()),
+            Path("feed".into()),
+            Query(ApiQuery::default()),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.0, StatusCode::CONFLICT);
+        assert!(!request.is_finished());
+        drop(socket);
+        assert!(tokio::time::timeout(Duration::from_secs(2), request)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_err());
+        let manager = state.lock().await;
+        assert!(!manager.lifecycle_reserved("feed"));
+        assert_eq!(manager.manifest.feeds["feed"].state, "stopped");
+        fs::remove_dir_all(directory).unwrap();
+    }
+    #[test]
+    fn cli_persistent_flags_before_changefeed_action_keep_their_values() {
+        for input in [
+            vec!["--changefeed-id", "feed", "--keyspace", "default"],
+            vec!["-c", "feed", "-k", "default"],
+            vec!["-cfeed", "-kdefault"],
+            vec!["-c=feed", "-k=default"],
+        ] {
+            let mut args = vec!["cli", "--user", "alice", "changefeed"];
+            args.extend(input.clone());
+            args.extend(["pause", "--server", "http://127.0.0.1:8300"]);
+            let args = args.into_iter().map(str::to_owned).collect::<Vec<_>>();
+            let result = management_cli_args(&args).unwrap();
+            let expected = ["cli", "changefeed", "pause", "--user", "alice"]
+                .into_iter()
+                .chain(input)
+                .chain(["--server", "http://127.0.0.1:8300"])
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            assert_eq!(result, expected);
+        }
+        let invalid = ["cli", "capture", "--changefeed-id", "feed", "list"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        assert!(management_cli_args(&invalid).is_err());
+    }
+
+    #[test]
+    fn startup_sql_io_failures_retry_without_hiding_configuration_or_protocol_errors() {
+        for kind in [
+            std::io::ErrorKind::TimedOut,
+            std::io::ErrorKind::ConnectionReset,
+            std::io::ErrorKind::ConnectionRefused,
+            std::io::ErrorKind::UnexpectedEof,
+            std::io::ErrorKind::BrokenPipe,
+        ] {
+            assert!(super::startup_retryable(
+                &sqlx::Error::Io(kind.into()).into()
+            ));
+        }
+        assert!(!super::startup_retryable(
+            &sqlx::Error::Protocol("invalid packet".into()).into()
+        ));
+        assert!(!super::startup_retryable(&sqlx::Error::RowNotFound.into()));
+        assert!(!super::startup_retryable(
+            &sqlx::Error::Configuration("invalid DSN".into()).into()
+        ));
+        assert!(!super::startup_retryable(
+            &sqlx::Error::Io(std::io::Error::other(sqlx::mysql::ExecutionTimeout)).into()
+        ));
+        assert!(!super::startup_retryable(&anyhow::anyhow!(
+            "source cluster changed"
+        )));
+    }
+
+    #[tokio::test]
+    async fn startup_source_http_and_grpc_transport_errors_retry_but_http_status_and_invalid_rpc_do_not(
+    ) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0; 4];
+            socket.read_exact(&mut request).await.unwrap();
+            socket
+                .write_all(
+                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(2))
+            .build()
+            .unwrap();
+        let status = client
+            .get(&url)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap_err();
+        server.await.unwrap();
+        assert!(!super::startup_retryable(&status.into()));
+        let connection = client.get(&url).send().await.unwrap_err();
+        assert!(connection.is_connect());
+        assert!(super::startup_retryable(
+            &anyhow::Error::from(connection).context("source catalog request")
+        ));
+        for code in [tonic::Code::Unavailable, tonic::Code::DeadlineExceeded] {
+            assert!(super::startup_retryable(
+                &tonic::Status::new(code, "source temporarily unavailable").into()
+            ));
+        }
+        assert!(!super::startup_retryable(
+            &tonic::Status::invalid_argument("invalid source request").into()
+        ));
+    }
+    use super::*;
+
+    #[tokio::test]
+    async fn oversized_manifest_does_not_fence_existing_workers() {
+        let (mut manager, failed) = manager();
+        manager.persist(manager.manifest.clone()).await.unwrap();
+        let original = fs::read(manager.directory.join("changefeeds.json")).unwrap();
+        let channel = tonic::transport::Endpoint::from_static("http://127.0.0.1:1").connect_lazy();
+        manager.shared = Some(crate::presence::ManifestStore::pending_test_store(channel));
+        let (stop, stopped) = watch::channel(false);
+        manager.workers.insert(
+            "existing".into(),
+            Running {
+                stop,
+                task: tokio::spawn(std::future::pending()),
+                ready: watch::channel(true).1,
+                operation: None,
+            },
+        );
+        let mut next = manager.manifest.clone();
+        next.binding.downstream = "x".repeat(1 << 20);
+        let error = manager.persist(next).await.unwrap_err();
+        assert_eq!(ApiError::from(error).0, StatusCode::PAYLOAD_TOO_LARGE);
+        assert!(!manager.closing && !*failed.borrow() && !*stopped.borrow());
+        assert!(manager.workers["existing"].acknowledged());
+        assert_eq!(
+            fs::read(manager.directory.join("changefeeds.json")).unwrap(),
+            original
+        );
+        manager.workers.remove("existing").unwrap().task.abort();
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn feed_lists_keep_the_coordinator_available_during_downstream_failure() {
+        let (mut manager, _) = manager();
+        let directory = manager.directory.clone();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        manager.base.downstream = format!("mysql://root@{}", listener.local_addr().unwrap());
+        let legacy: Entry = serde_json::from_value(json!({
+            "id":"legacy", "table":"test.t", "snapshot":false, "start_ts":10, "batch_size":8, "state":"normal"
+        })).unwrap();
+        let mut native = legacy.clone();
+        native.id = "native".into();
+        native.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
+            sink_uri: manager.base.downstream.clone(),
+            downstream: Some(manager.base.downstream.clone()),
+            replica: crate::config_binding::replica_defaults(),
+            created_at: String::new(),
+            gid: crate::native_create::Gid::new(),
+            epoch: None,
+            creator_version: None,
+        });
+        manager.manifest.feeds.insert(legacy.id.clone(), legacy);
+        manager.manifest.feeds.insert(native.id.clone(), native);
+        let state = Arc::new(Mutex::new(manager));
+
+        // A native list uses coordinator checkpoints even though the SQL
+        // endpoint would stall before sending its first packet.
+        let summary = tokio::time::timeout(
+            Duration::from_secs(1),
+            list_native(State(state.clone()), Query(ApiQuery::default()), None),
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .0;
+        assert_eq!(summary["total"], 2);
+        assert_eq!(summary["items"][1]["checkpoint_tso"], 10);
+
+        let request = tokio::spawn(list(State(state.clone()), Query(ApiQuery::default())));
+        let (socket, _) = tokio::time::timeout(Duration::from_secs(1), listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let guard = tokio::time::timeout(Duration::from_secs(1), state.lock())
+            .await
+            .unwrap();
+        assert!(!request.is_finished());
+        drop(guard);
+        drop(socket);
+        let detail = request.await.unwrap().unwrap().0;
+        assert_eq!(detail["total"], 2);
+        assert_eq!(detail["items"][0]["id"], "legacy");
+        assert!(detail["items"][0]["query_error"].is_string());
+        assert_eq!(detail["items"][1]["checkpoint_tso"], 10);
+        drop(state);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn native_missing_delete_is_idempotent_and_retains_other_admission_checks() {
+        let (manager, _failure) = manager();
+        let directory = manager.directory.clone();
+        let state = Arc::new(Mutex::new(manager));
+        let response = remove(
+            State(state.clone()),
+            Path("missing-feed".into()),
+            Query(ApiQuery::default()),
+            "/api/v2/changefeeds/missing-feed".parse().unwrap(),
+        )
+        .await;
+        assert_eq!(response.ok().unwrap().0, json!({}));
+        let error = remove(
+            State(state.clone()),
+            Path("missing-feed".into()),
+            Query(ApiQuery::default()),
+            "/api/rust/changefeeds/missing-feed".parse().unwrap(),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(error.0, StatusCode::NOT_FOUND);
+        let invalid = remove(
+            State(state.clone()),
+            Path("bad/id".into()),
+            Query(ApiQuery::default()),
+            "/api/v2/changefeeds/bad/id".parse().unwrap(),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
+        state.lock().await.closing = true;
+        let stopped = remove(
+            State(state.clone()),
+            Path("missing-feed".into()),
+            Query(ApiQuery::default()),
+            "/api/v2/changefeeds/missing-feed".parse().unwrap(),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(stopped.0, StatusCode::SERVICE_UNAVAILABLE);
+        drop(state);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    pub(super) fn manager() -> (Manager, watch::Receiver<bool>) {
+        let directory = std::env::temp_dir().join(format!(
+            "ticdc-rs-control-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+        let lock = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join("controller.lock"))
+            .unwrap();
+        lock.try_lock().unwrap();
+        let (fatal, rx) = watch::channel(false);
+        let base = Config {
+            kafka_capture_addr: String::new(),
+            kafka_identity: None,
+            authority: None,
+            gc_revision: None,
+            gc_ttl: crate::source::gc_compat::TTL,
+            pd_binding: Default::default(),
+            keyspace: None,
+            tls: Default::default(),
+            upstream: "mysql://root@source:4000".into(),
+            downstream: "mysql://root@sink:4001".into(),
+            pd: "http://pd:2379".into(),
+            status: "http://source:10080".into(),
+            table: "test.items".into(),
+            snapshot: true,
+            checkpoint_override: false,
+            start_ts: None,
+            target_ts: 0,
+            error_stuck_duration: crate::retry::DEFAULT_LIMIT,
+            force_replicate: false,
+            txn_order_tables: None,
+            event_filter: Default::default(),
+            table_route: Default::default(),
+            syncpoint: None,
+            ordered_transactions: false,
+            sql_progress: None,
+            span_sinks: false,
+            balance_move_batch_size: 1024,
+            coordinator_check_balance_interval: Duration::from_secs(15),
+            coordinator_max_task_concurrency: 10,
+            region_split: None,
+            redo_table_scheduling: false,
+            redo_flush_interval: None,
+            redo_collector_batch_count: None,
+            allow_missing_targets: false,
+            output_raw_change_event: false,
+            bdr_mode: false,
+            collector_batch: None,
+            integrity: crate::integrity::Spec::default(),
+            mq: None,
+            sorter: crate::sorter::Spec::default(),
+            batch_size: 8,
+            sorter_dir: None,
+            encryption: None,
+            payload_cache: None,
+            node_store: None,
+            local_readers: Default::default(),
+        };
+        let binding = Binding {
+            kernel: crate::kernel::Kind::Classic,
+            upstream: base.upstream.clone(),
+            downstream: base.downstream.clone(),
+            pd: base.pd.clone(),
+            status: base.status.clone(),
+            cluster_id: 1,
+            cdc_cluster_id: "default".into(),
+        };
+        (
+            Manager {
+                coordinator_operations: coordinator_schedule::Operations::new(
+                    base.coordinator_max_task_concurrency,
+                )
+                .unwrap(),
+                next_basic_schedule: std::time::Instant::now(),
+                next_drain_schedule: std::time::Instant::now(),
+                capture_drain: None,
+                drain_session: None,
+                operation_cursor: None,
+                coordinator_balance: coordinator_schedule::Schedule::new(
+                    base.coordinator_check_balance_interval,
+                ),
+                base,
+                address: "127.0.0.1:8300".into(),
+                manifest: Manifest {
+                    sorter_txn: false,
+                    gc_keyspaces: BTreeSet::new(),
+                    scoped_identity_version: None,
+                    version: 1,
+                    controller_id: "controller-test".into(),
+                    binding,
+                    feeds: BTreeMap::new(),
+                },
+                shared: None,
+                native_records: BTreeMap::new(),
+                gc_updates: watch::channel(None).0,
+                directory,
+                _lock: lock,
+                workers: BTreeMap::new(),
+                lifecycle: BTreeMap::new(),
+                lifecycle_reservations: BTreeMap::new(),
+                recovery: recovery::Recovery::default(),
+                placements: BTreeMap::new(),
+                stats: BTreeMap::new(),
+                delivery: BTreeMap::new(),
+                published: BTreeMap::new(),
+                progress_retry: BTreeMap::new(),
+                finishing: BTreeSet::new(),
+                bootstraps: BTreeMap::new(),
+                closing: false,
+                fatal,
+            },
+            rx,
+        )
+    }
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn shared_sink_admission_releases_manager_and_rechecks_create_name() {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("sink-admission-{}", uuid::Uuid::new_v4());
+        let (mut manager, _failed) = manager();
+        let mut presence = crate::presence::Presence::register(
+            &endpoint,
+            &cluster,
+            &manager.address,
+            manager.fatal.clone(),
+        )
+        .await
+        .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        manager.base.authority = Some(presence.authority().unwrap());
+        let directory = manager.directory.clone();
+        let uri = format!("file://{}", directory.join("sink").display());
+        let replica = json!({"filter":{"rules":["test.*"]}});
+        let peer: Entry = serde_json::from_value(json!({
+            "id":"peer", "table":"", "filter":crate::native_create::filter(&replica).unwrap(),
+            "snapshot":false, "start_ts":10, "target_ts":0, "batch_size":8,
+            "state":"normal", "storage":crate::storage::Spec::native(&uri, &replica).unwrap()
+        }))
+        .unwrap();
+        manager.manifest.feeds.insert("peer".into(), peer.clone());
+        let state = Mutex::new(manager);
+        let mut pd = Pd::connect(&endpoint).await.unwrap();
+        let request = json!({"sink_uri":uri,"start_ts":10});
+        let gid = crate::native_create::Gid::new();
+        let (waiting, ()) = tokio::join!(
+            reserve_sink_admission(
+                &state,
+                state.lock().await,
+                &mut pd,
+                CreateAdmission {
+                    id: "contender",
+                    name: "contender",
+                    namespace: "default",
+                    gid: &gid,
+                    request: &request,
+                    replica: &replica,
+                },
+                10,
+            ),
+            async {
+                let mut manager = tokio::time::timeout(Duration::from_secs(2), state.lock())
+                    .await
+                    .expect("a pending sink group must leave the manager available");
+                let mut winner = peer;
+                winner.id = "contender".into();
+                manager.manifest.feeds.insert("contender".into(), winner);
+            },
+        );
+        let error = waiting.err().expect("duplicate changefeed admitted");
+        assert_eq!(
+            error.0.unwrap()["error_code"],
+            "CDC:ErrChangeFeedAlreadyExists"
+        );
+        presence.close().await;
+        drop(state);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn disconnected_pause_keeps_the_exact_inflight_worker_joinable() {
+        let (mut manager, _) = manager();
+        let (stop, _rx) = watch::channel(false);
+        let done = Arc::new(tokio::sync::Notify::new());
+        let operation = done.clone();
+        manager.workers.insert(
+            "test".into(),
+            Running {
+                stop,
+                ready: watch::channel(true).1,
+                operation: None,
+                task: tokio::spawn(async move {
+                    operation.notified().await;
+                    Ok(())
+                }),
+            },
+        );
+        // Simulate the HTTP handler being dropped while DDL is still running.
+        assert!(manager.workers["test"].acknowledged());
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), manager.stop("test"))
+                .await
+                .is_err()
+        );
+        assert!(manager.workers.contains_key("test"));
+        assert!(*manager.workers["test"].stop.borrow());
+        assert!(!manager.workers["test"].acknowledged());
+        done.notify_one();
+        manager.stop("test").await.unwrap();
+        assert!(manager.workers.is_empty());
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+    #[tokio::test]
+    async fn disconnected_mutations_keep_their_durable_state_when_workers_finish() {
+        let (mut manager, _) = manager();
+        for state in ["stopped", "removing"] {
+            let (stop, _) = watch::channel(true);
+            let task = tokio::spawn(async { Ok(()) });
+            while !task.is_finished() {
+                tokio::task::yield_now().await;
+            }
+            manager.manifest.feeds.insert(
+                state.into(),
+                Entry {
+                    mq_rebind: None,
+                    storage_scope_update: None,
+                    broker_scope_update: None,
+                    keyspace: None,
+                    native: None,
+                    checkpoint_override: None,
+                    resume: None,
+                    id: state.into(),
+                    table: format!("test.{state}"),
+                    filter: None,
+                    redo: None,
+                    generation: None,
+                    draining: false,
+                    snapshot: true,
+                    start_ts: None,
+                    target_ts: 0,
+                    kafka: None,
+                    pulsar: None,
+                    storage: None,
+                    sink_plugin: None,
+                    force_replicate: false,
+                    integrity: crate::integrity::Spec::default(),
+                    sorter: crate::sorter::Spec::default(),
+                    batch_size: 8,
+                    state: state.into(),
+                    error: None,
+                    last_error: None,
+                },
+            );
+            manager.workers.insert(
+                state.into(),
+                Running {
+                    stop,
+                    task,
+                    ready: watch::channel(true).1,
+                    operation: None,
+                },
+            );
+        }
+        manager.persist(manager.manifest.clone()).await.unwrap();
+        manager.reap().await.unwrap();
+        assert!(manager.workers.is_empty());
+        for state in ["stopped", "removing"] {
+            assert_eq!(manager.manifest.feeds[state].state, state);
+        }
+        let saved: Manifest =
+            serde_json::from_slice(&fs::read(manager.directory.join("changefeeds.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved.feeds["removing"].state, "removing");
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn finished_worker_persists_success_and_maintenance_does_not_relaunch_it() {
+        let (mut manager, _) = manager();
+        manager.manifest.feeds.insert(
+            "bounded".into(),
+            serde_json::from_value(json!({
+                "id":"bounded", "table":"test.t", "snapshot":false, "start_ts":10,
+                "target_ts":20, "batch_size":8, "state":"normal", "error":"old error"
+            }))
+            .unwrap(),
+        );
+        let (stop, _rx) = watch::channel(false);
+        let task = tokio::spawn(async { Err(crate::worker::Finished.into()) });
+        while !task.is_finished() {
+            tokio::task::yield_now().await;
+        }
+        manager.workers.insert(
+            "bounded".into(),
+            Running {
+                stop,
+                task,
+                ready: watch::channel(true).1,
+                operation: None,
+            },
+        );
+        manager.maintain().await.unwrap();
+        let state = Arc::new(Mutex::new(manager));
+        progress::round(&state).await.unwrap();
+        let mut manager = state.lock().await;
+        assert!(manager.workers.is_empty());
+        let saved: Manifest =
+            serde_json::from_slice(&fs::read(manager.directory.join("changefeeds.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved.feeds["bounded"].state, "finished");
+        assert_eq!(saved.feeds["bounded"].target_ts, 20);
+        assert!(saved.feeds["bounded"].error.is_none());
+        assert!(saved.feeds["bounded"].last_error.is_none());
+        manager.maintain().await.unwrap();
+        assert!(manager.workers.is_empty());
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+    #[tokio::test]
+    async fn cancelling_an_inflight_manifest_rpc_fences_the_controller() {
+        let (mut manager, failed) = manager();
+        manager.persist(manager.manifest.clone()).await.unwrap();
+        let original = fs::read(manager.directory.join("changefeeds.json")).unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (accepted, incoming) = tokio::sync::oneshot::channel();
+        // Accept the real transport but never acknowledge its HTTP/2 request.
+        let peer = tokio::spawn(async move {
+            let (_socket, _) = listener.accept().await.unwrap();
+            accepted.send(()).unwrap();
+            std::future::pending::<()>().await;
+        });
+        let channel = tonic::transport::Endpoint::from_shared(format!("http://{address}"))
+            .unwrap()
+            .connect_lazy();
+        manager.shared = Some(crate::presence::ManifestStore::pending_test_store(channel));
+        let mut next = manager.manifest.clone();
+        next.version = 2;
+        {
+            let operation = manager.persist(next);
+            tokio::pin!(operation);
+            tokio::select! {
+                result = &mut operation => panic!("RPC unexpectedly returned: {result:?}"),
+                result = incoming => result.unwrap(),
+            }
+            // Dropping the handler future must fence even before RPC timeout.
+        }
+        assert!(*failed.borrow());
+        assert_eq!(manager.manifest.version, 1);
+        assert_eq!(
+            fs::read(manager.directory.join("changefeeds.json")).unwrap(),
+            original
+        );
+        assert!(manager.persist(manager.manifest.clone()).await.is_err());
+        peer.abort();
+        let _ = peer.await;
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+    #[tokio::test]
+    async fn failed_manifest_write_stops_workers_and_never_publishes_new_state() {
+        let (mut manager, failed) = manager();
+        let (stop, rx) = watch::channel(false);
+        manager.workers.insert(
+            "test".into(),
+            Running {
+                stop,
+                ready: watch::channel(true).1,
+                operation: None,
+                task: tokio::spawn(async { std::future::pending().await }),
+            },
+        );
+        manager.persist(manager.manifest.clone()).await.unwrap();
+        let original = fs::read(manager.directory.join("changefeeds.json")).unwrap();
+        // A directory at the temporary file path forces a real write error.
+        fs::create_dir(manager.directory.join("changefeeds.tmp")).unwrap();
+        let mut next = manager.manifest.clone();
+        next.version = 2;
+        assert!(manager.persist(next).await.is_err());
+        assert!(*failed.borrow() && *rx.borrow() && manager.closing);
+        assert_eq!(manager.manifest.version, 1);
+        assert_eq!(
+            manager
+                .gc_updates
+                .borrow()
+                .as_ref()
+                .unwrap()
+                .manifest
+                .version,
+            1
+        );
+        assert_eq!(
+            fs::read(manager.directory.join("changefeeds.json")).unwrap(),
+            original
+        );
+        for (_, worker) in manager.workers {
+            worker.task.abort();
+        }
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+    #[tokio::test]
+    async fn only_the_build_feature_selects_transaction_dispatch_and_guards_restarts() {
+        let (mut manager, _) = manager();
+        for (uri, sink) in [
+            (
+                "mysql://root@sink:4001/",
+                json!({"transaction_atomicity":"ordered"}),
+            ),
+            (
+                "tidb://root@sink:4001/?transaction-atomicity=ordered&worker-count=8",
+                json!({}),
+            ),
+            (
+                "kafka://broker/topic",
+                json!({"transaction_atomicity":"ordered"}),
+            ),
+        ] {
+            let request = json!({"sink_uri":uri, "replica_config":{"sink":sink}});
+            assert!(
+                crate::replica_validation::prepare(&request, |_| async { Ok(()) })
+                    .await
+                    .is_err()
+            );
+        }
+        let entry: Entry = serde_json::from_value(json!({
+            "id":"sql", "table":"", "snapshot":false, "batch_size":8,
+            "state":"stopped", "error":null,
+            "native":{"sink_uri":"mysql://root@sink:4001/", "downstream":null,
+                "replica":{}, "created_at":"test", "gid":{"high":1,"low":1}}
+        }))
+        .unwrap();
+        for txn in [false, true] {
+            let config = maintainer::project_with_mode(manager.base.clone(), &entry, txn);
+            assert_eq!(config.ordered_transactions, txn);
+            assert_eq!(config.span_sinks, !txn);
+            assert!(!crate::sql_parallel::enabled(&config));
+        }
+        let manifest = &mut manager.manifest;
+        manifest.feeds.clear();
+        manifest.validate_sorter_mode(true).unwrap();
+        manifest.feeds.insert("sql".into(), entry);
+        for txn in [false, true] {
+            manifest.sorter_txn = txn;
+            manifest.validate_sorter_mode(txn).unwrap();
+            assert!(manifest.validate_sorter_mode(!txn).is_err());
+        }
+        manifest.sorter_txn = false;
+        let legacy = manifest
+            .feeds
+            .get_mut("sql")
+            .unwrap()
+            .native
+            .as_mut()
+            .unwrap();
+        legacy.ordered_transactions = true;
+        legacy.replica["sink"] = json!({"transaction_atomicity":"ordered"});
+        manifest.validate_sorter_mode(true).unwrap();
+        assert!(manifest.validate_sorter_mode(false).is_err());
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn validated_native_scheduler_reaches_storage_pulsar_and_existing_sink_execution() {
+        let (manager, _) = manager();
+        for uri in [
+            "mysql://root@sink:4001/",
+            "kafka://broker:9092/scheduler?protocol=open-protocol",
+            "pulsar://broker:6650/scheduler?protocol=canal-json",
+            "file:///tmp/native-storage-scheduler?protocol=canal-json&enable-tidb-extension=true",
+        ] {
+            for across in [false, true] {
+                let prepared = crate::replica_validation::prepare(
+                    &json!({"sink_uri":uri,"replica_config":{"scheduler":{
+                        "enable_table_across_nodes":across,"region_threshold":2
+                    }}}),
+                    |_| async { Ok(()) },
+                )
+                .await
+                .unwrap();
+                let ordered = crate::sql_sink::is_sql(uri) && cfg!(feature = "sorter-txn");
+                crate::native_create::assert_layout_admission(&prepared.replica, uri).await;
+                if ordered && across {
+                    continue;
+                }
+                let mut entry: Entry = serde_json::from_value(json!({
+                    "id":"scheduler", "table":"", "snapshot":false, "batch_size":8,
+                    "state":"stopped", "error":null,
+                    "native":{"sink_uri":uri,"downstream":null,
+                        "replica":prepared.replica,"created_at":"test",
+                        "gid":{"high":1,"low":1}}
+                }))
+                .unwrap();
+                let sql = crate::sql_sink::is_sql(uri);
+                if !sql {
+                    match crate::mq::Spec::native(uri, &entry.native.as_ref().unwrap().replica)
+                        .unwrap()
+                    {
+                        crate::mq::Spec::Kafka(spec) => entry.kafka = Some(spec),
+                        crate::mq::Spec::Pulsar(spec) => entry.pulsar = Some(spec),
+                        crate::mq::Spec::Storage(spec) => entry.storage = Some(spec),
+                        crate::mq::Spec::Plugin(spec) => entry.sink_plugin = Some(spec),
+                        crate::mq::Spec::Blackhole(_) => unreachable!(),
+                    }
+                }
+                let config = maintainer::project(manager.base.clone(), &entry);
+                assert_eq!(config.region_split.is_some(), across, "{uri}");
+                if let Some(split) = config.region_split {
+                    assert_eq!(split.threshold, 2, "{uri}");
+                    assert_eq!(split.per_span, 2, "{uri}");
+                }
+                assert_eq!(config.ordered_transactions, ordered, "{uri}");
+                assert_eq!(config.span_sinks, sql && !ordered, "{uri}");
+                assert_eq!(config.allow_missing_targets, sql && !across, "{uri}");
+                assert_eq!(config.mq.is_some(), !sql, "{uri}");
+                assert!(!config.redo_table_scheduling, "{uri}");
+            }
+        }
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+
+    #[test]
+    fn native_consistency_schedules_whole_tables_without_enabling_region_splitting() {
+        let (manager, _) = manager();
+        let defaults: Value =
+            serde_json::from_str(include_str!("../../config/preflight_config_defaults.json"))
+                .unwrap();
+        let defaults = defaults["replica_config"].clone();
+        let mut entry: Entry = serde_json::from_value(json!({
+            "id":"test", "table":"", "snapshot":false, "batch_size":8,
+            "state":"normal", "error":null,
+            "redo":{"level":"eventual","storage":"file:///tmp/native-whole-redo-test"},
+            "native":{"sink_uri":"mysql://root@sink:4001", "downstream":null,
+                "replica":defaults,"created_at":"test","gid":{"high":1,"low":1}}
+        }))
+        .unwrap();
+        for (key, value) in [
+            ("region_threshold", 20),
+            ("region_count_per_span", 100),
+            ("write_key_threshold", 10 * 1024 * 1024),
+        ] {
+            entry.native.as_mut().unwrap().replica["scheduler"][key] = json!(value);
+        }
+        for (across, interval) in [(false, None), (true, Some(750))] {
+            entry.native.as_mut().unwrap().replica["scheduler"]["enable_table_across_nodes"] =
+                json!(across);
+            entry.native.as_mut().unwrap().replica["scheduler"]["region_count_per_span"] =
+                json!(if across { 20 } else { 100 });
+            entry.native.as_mut().unwrap().replica["consistent"]["flush_interval"] =
+                json!(interval);
+            let config = maintainer::project_with_mode(manager.base.clone(), &entry, false);
+            assert!(config.redo_table_scheduling);
+            assert_eq!(
+                config.redo_flush_interval,
+                Some(Duration::from_millis(interval.unwrap_or(2000)))
+            );
+            assert!(!config.span_sinks);
+            assert_eq!(config.region_split.is_some(), across);
+            if let Some(split) = &config.region_split {
+                assert_eq!(split.threshold, 20);
+                assert_eq!(split.write_threshold, 10 * 1024 * 1024);
+            }
+        }
+        entry.redo = None;
+        for across in [false, true] {
+            entry.native.as_mut().unwrap().replica["scheduler"]["enable_table_across_nodes"] =
+                json!(across);
+            entry.native.as_mut().unwrap().replica["scheduler"]["region_count_per_span"] =
+                json!(if across { 20 } else { 100 });
+            let ordinary = maintainer::project_with_mode(manager.base.clone(), &entry, false);
+            assert!(!ordinary.redo_table_scheduling);
+            assert_eq!(ordinary.redo_flush_interval, None);
+            assert!(ordinary.span_sinks);
+            assert_eq!(ordinary.region_split.is_some(), across);
+            if let Some(split) = &ordinary.region_split {
+                assert_eq!(split.threshold, 20);
+                assert_eq!(split.write_threshold, 10 * 1024 * 1024);
+            }
+            assert_eq!(ordinary.allow_missing_targets, !across);
+        }
+        entry.native = None;
+        entry.redo = Some(crate::redo::managed::Consistent {
+            level: "eventual".into(),
+            storage: "file:///tmp/legacy-whole-redo-test".into(),
+            disk_quota_bytes: 1 << 30,
+            compression: Default::default(),
+            flush_concurrency: 1,
+            retention_seconds: None,
+        });
+        let legacy = maintainer::project_with_mode(manager.base.clone(), &entry, false);
+        assert!(!legacy.redo_table_scheduling && legacy.region_split.is_none());
+        assert_eq!(legacy.redo_flush_interval, None);
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+    #[test]
+    fn mutation_requests_accept_start_ts_and_reject_unknown_fields_and_checkpoint_overrides() {
+        assert!(serde_json::from_value::<Create>(
+            json!({"changefeed_id":"a","table":"test.a","start_ts":1})
+        )
+        .is_ok());
+        assert!(serde_json::from_value::<Resume>(json!({"overwrite_checkpoint_ts":1})).is_err());
+        assert!(serde_json::from_value::<Create>(
+            json!({"changefeed_id":"a","table":"test.a","snapshot":2})
+        )
+        .is_err());
+        for id in ["", "../../path", "a/b", "a:b", "中文"] {
+            assert!(validate_id(id).is_err());
+        }
+        assert!(validate_id("feed_A-1").is_ok());
+        assert_eq!(
+            endpoint("mysql://user:secret@127.0.0.1:4001/db").unwrap(),
+            "mysql://user@127.0.0.1:4001/db"
+        );
+    }
+    #[test]
+    fn default_client_id_native_projection_keeps_the_logical_feed_and_current_capture_separate() {
+        let (mut manager, _) = manager();
+        let defaults: Value =
+            serde_json::from_str(include_str!("../../config/preflight_config_defaults.json"))
+                .unwrap();
+        let spec = crate::kafka::Spec::parse("kafka://localhost/events", vec![]).unwrap();
+        let mut entry:Entry=serde_json::from_value(json!({
+            "id":"orders-1","table":"","snapshot":false,"start_ts":10,"batch_size":8,"state":"normal","error":null,
+            "kafka":spec,"native":{"sink_uri":"kafka://localhost/events","downstream":null,"replica":defaults["replica_config"],"created_at":"test","gid":{"high":1,"low":1}}
+        })).unwrap();
+        let saved = serde_json::to_value(&entry).unwrap();
+        for address in ["capture-a:8300", "capture-b:8301"] {
+            manager.base.kafka_capture_addr = address.into();
+            let config = maintainer::project(manager.base.clone(), &entry);
+            let identity = config
+                .kafka_identity
+                .as_ref()
+                .expect("native Kafka feed identity projected");
+            assert_eq!(identity.name, "orders-1");
+            assert_eq!(identity.keyspace, "default");
+            let runtime = config
+                .mq
+                .as_ref()
+                .unwrap()
+                .for_capture(&config.kafka_capture_addr, config.kafka_identity.as_ref())
+                .unwrap();
+            let crate::mq::Spec::Kafka(runtime) = runtime else {
+                panic!("Kafka")
+            };
+            assert_eq!(
+                runtime.client_id(),
+                format!(
+                    "TiCDC_producer_{}_default_orders-1",
+                    address.replace(':', "_")
+                ),
+                "native generated identity"
+            );
+            assert_eq!(
+                serde_json::to_value(config.mq.as_ref().unwrap()).unwrap(),
+                saved["kafka"]
+            );
+        }
+        assert_eq!(serde_json::to_value(&entry).unwrap(), saved);
+        entry.native = None;
+        let legacy = maintainer::project(manager.base.clone(), &entry);
+        assert!(legacy.kafka_identity.is_none());
+        fs::remove_dir_all(manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn debug_failpoint_api_matches_the_pinned_go_http_and_runtime_contract() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/failpoint-api-native.json"
+        ))
+        .unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, failpoint_router())
+                .with_graceful_shutdown(async {
+                    let _ = stopped.await;
+                })
+                .await
+                .unwrap();
+        });
+        let client = reqwest::Client::new();
+        let steps = fixture["steps"].as_array().unwrap();
+        assert_eq!(steps.len(), 51);
+        for step in steps {
+            let method = step["method"].as_str().unwrap();
+            if method == "EVAL" {
+                let value = crate::failpoints::value(step["name"].as_str().unwrap()).await;
+                if cfg!(feature = "failpoints") {
+                    let active = step["active"].as_bool().unwrap_or(false);
+                    assert_eq!(value.is_some(), active, "{step}");
+                    if let Some(value) = value {
+                        assert_eq!(value, step["value"], "{step}");
+                    }
+                } else {
+                    assert!(value.is_none());
+                }
+                continue;
+            }
+            let response = client
+                .request(
+                    reqwest::Method::from_bytes(method.as_bytes()).unwrap(),
+                    format!("http://{address}{}", step["path"].as_str().unwrap()),
+                )
+                .header("Content-Type", "application/json")
+                .body(step["body"].as_str().unwrap_or_default().to_owned())
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status().as_u16() as u64,
+                step["status"].as_u64().unwrap(),
+                "{step}"
+            );
+            let actual: Value = response.json().await.unwrap();
+            if step["status"].as_u64().unwrap() < 400 {
+                assert_eq!(actual, step["response"], "{step}");
+            } else {
+                // Go's JSON/parser diagnostics differ from serde's. Preserve the
+                // HTTP/RFC classification and provide an error instead of panicking.
+                assert!(!actual["error_msg"].as_str().unwrap().is_empty());
+                if let Some(code) = step["response"]["error_code"].as_str() {
+                    assert_eq!(actual["error_code"], code, "{step}");
+                }
+            }
+        }
+        stop.send(()).unwrap();
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn native_kafka_timeout_errors_keep_the_go_rfc_and_http_classification() {
+        let mut options = crate::kafka::timeouts::Spec::default();
+        let uri = crate::go_uri::Uri::parse("kafka://host/topic?dial-timeout=0s").unwrap();
+        let error = anyhow::Error::new(options.apply(&uri, None).unwrap_err());
+        let response = PreflightError::new(native_sink_error_code(&error), error).into_response();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let bytes = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["error_code"], "CDC:ErrKafkaInvalidConfig");
+        assert_eq!(
+            body["error_msg"],
+            "[CDC:ErrKafkaInvalidConfig]dial-timeout must be greater than zero"
+        );
+        let error = anyhow::Error::new(options.apply(&uri, None).unwrap_err());
+        let response = native_runtime_guard_error(error).into_response();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let bytes = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["error_code"], "CDC:ErrKafkaInvalidConfig");
+    }
+
+    #[tokio::test]
+    async fn native_kafka_retry_errors_keep_the_go_rfc_and_http_classification() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/kafka-producer-retry-native.json"
+        ))
+        .unwrap();
+        let mut compared = 0;
+        for row in fixture["rows"].as_array().unwrap().iter().filter(|row| {
+            row["kind"] == "uri"
+                && row["error_nil"] == false
+                && row["query"] != "kafka-client-id=bad%2Fid"
+        }) {
+            let uri = crate::go_uri::Uri::parse(&format!(
+                "kafka://host/topic?{}",
+                row["query"].as_str().unwrap()
+            ))
+            .unwrap();
+            for update in [false, true] {
+                let error = anyhow::Error::new(crate::kafka::retry::configured(&uri).unwrap_err());
+                let response = if update {
+                    native_runtime_guard_error(error).into_response()
+                } else {
+                    PreflightError::new(native_sink_error_code(&error), error).into_response()
+                };
+                assert_eq!(
+                    response.status(),
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "{row}"
+                );
+                let bytes = axum::body::to_bytes(response.into_body(), 4096)
+                    .await
+                    .unwrap();
+                let body: Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(body["error_code"], row["error_code"], "{row}");
+                assert_eq!(body["error_msg"], row["error"], "{row}");
+            }
+            compared += 1;
+        }
+        assert_eq!(compared, 16);
+        let response =
+            native_runtime_guard_error(anyhow::anyhow!("unsupported setting")).into_response();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let bytes = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["error_code"], "CDC:ErrRustUnsupportedFeature");
+    }
+
+    #[tokio::test]
+    async fn native_required_acks_errors_keep_actual_go_http_code_and_message() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/kafka-required-acks-native.json"
+        ))
+        .unwrap();
+        let rows: Vec<_> = fixture["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| {
+                row["kind"] == "config"
+                    && row["error_nil"] == false
+                    && !row["query"].as_str().unwrap().contains("kafka-client-id")
+            })
+            .collect();
+        assert_eq!(rows.len(), 75);
+        for row in rows {
+            for update in [false, true] {
+                let uri = format!(
+                    "kafka://127.0.0.1:9092/events?kafka-version=0.9.0.1&{}",
+                    row["query"].as_str().unwrap()
+                );
+                let replica = json!({"sink":{"protocol":"open-protocol","kafka_config":{"required_acks":row["file_before"]}}});
+                let error = crate::kafka::Spec::parse_native(&uri, &replica).unwrap_err();
+                let response = if update {
+                    native_runtime_guard_error(error).into_response()
+                } else {
+                    PreflightError::new(native_sink_error_code(&error), error).into_response()
+                };
+                assert_eq!(
+                    response.status(),
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "{row}"
+                );
+                let bytes = axum::body::to_bytes(response.into_body(), 4096)
+                    .await
+                    .unwrap();
+                let body: Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(body["error_code"], row["error_code"], "{row}");
+                assert_eq!(body["error_msg"], row["error"], "{row}");
+            }
+        }
+    }
+}
 
 #[cfg(test)]
-mod cli_keyspace_test;
+mod cli_keyspace_test {
+    use super::*;
+    use std::sync::Mutex;
+
+    async fn record(
+        axum::extract::State(records): axum::extract::State<Arc<Mutex<Vec<serde_json::Value>>>>,
+        request: axum::extract::Request,
+    ) -> impl axum::response::IntoResponse {
+        let (parts, body) = request.into_parts();
+        let bytes = axum::body::to_bytes(body, 1 << 20).await.unwrap();
+        let url = reqwest::Url::parse(&format!("http://wire{}", parts.uri)).unwrap();
+        let selectors: Vec<String> = url
+            .query_pairs()
+            .filter(|(key, _)| key == "keyspace")
+            .map(|(_, value)| value.into_owned())
+            .collect();
+        let body: Value = if bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes).unwrap()
+        };
+        records.lock().unwrap().push(json!({
+            "path":url.path(),"selectors":selectors,"body":body
+        }));
+        if url.path() == "/api/v2/tso" {
+            return (
+                axum::http::StatusCode::OK,
+                axum::Json(json!({"timestamp":1710000000000i64,"logic_time":0})),
+            );
+        }
+        if url.path() == "/api/v2/verify_table" {
+            return (
+                axum::http::StatusCode::OK,
+                axum::Json(json!({"ineligible_tables":[],"eligible_tables":[],"all_tables":[]})),
+            );
+        }
+        (
+            axum::http::StatusCode::BAD_REQUEST,
+            axum::Json(
+                json!({"error_code":"CDC:ErrAPIInvalidParam","error_msg":"wire-probe-only"}),
+            ),
+        )
+    }
+
+    #[tokio::test]
+    async fn actual_cli_keyspace_defaults_match_native_requests_and_preserve_rust_extensions() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/cli-keyspace-native.json"
+        ))
+        .unwrap();
+        assert_eq!(fixture["native_case_count"], 14);
+        let cases = fixture["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 16);
+        let records: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let app = axum::Router::new()
+            .fallback(record)
+            .with_state(records.clone());
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app)
+                .with_graceful_shutdown(async {
+                    let _ = stopped.await;
+                })
+                .await
+                .unwrap();
+        });
+        let mut differences = Vec::new();
+        for case in cases {
+            let args: Vec<String> = case["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| {
+                    if v == "@server" {
+                        endpoint.clone()
+                    } else {
+                        v.as_str().unwrap().into()
+                    }
+                })
+                .collect();
+            let result = super::command(&args).await;
+            let observed = std::mem::take(&mut *records.lock().unwrap());
+            let native_create = case["action"] == "create" && case["rust_extension"] != true;
+            let expected_requests = if native_create { 3 } else { 1 };
+            if result.is_ok() || observed.len() != expected_requests {
+                differences.push(json!({"case":case["label"],"error":result.err().map(|e|e.to_string()),"observed":observed}));
+                continue;
+            }
+            if native_create {
+                assert_eq!(observed[0]["path"], "/api/v2/tso");
+                assert_eq!(observed[0]["selectors"], json!([]));
+                assert_eq!(observed[1]["path"], "/api/v2/verify_table");
+                assert_eq!(observed[1]["selectors"], json!([case["expected_selector"]]));
+            }
+            let request = observed.last().unwrap();
+            let prefix = if case["rust_extension"] == true {
+                "/api/rust/"
+            } else {
+                "/api/v2/"
+            };
+            let correct = request["path"].as_str().unwrap().starts_with(prefix)
+                && request["selectors"] == json!([case["expected_selector"]]);
+            let body = &request["body"];
+            let body_correct = if case["action"] == "create" {
+                if case["rust_extension"] == true {
+                    body.get("keyspace").is_none()
+                } else {
+                    body.get("keyspace") == Some(&case["expected_selector"])
+                }
+            } else {
+                true
+            };
+            if !correct || !body_correct {
+                differences.push(json!({"case":case["label"],"expected_selector":case["expected_selector"],"observed":request}));
+            }
+        }
+        stop.send(()).unwrap();
+        tokio::time::timeout(Duration::from_secs(5), server)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            differences.is_empty(),
+            "{}",
+            serde_json::to_string_pretty(&differences).unwrap()
+        );
+    }
+}
 
 #[cfg(test)]
-mod scoped_gc_test;
+mod scoped_gc_test {
+    use super::*;
+
+    fn scope(name: &str, id: u32) -> crate::source::KeyspaceIdentity {
+        crate::source::KeyspaceIdentity {
+            name: name.into(),
+            id,
+        }
+    }
+    fn entry(id: &str, keyspace: Option<crate::source::KeyspaceIdentity>, point: u64) -> Entry {
+        serde_json::from_value(json!({"id":id,"keyspace":keyspace,"table":"test.items","snapshot":false,"start_ts":point,"resume":{"token":"test","ts":point,"schema":null},"batch_size":8,"state":"stopped","error":null})).unwrap()
+    }
+
+    #[test]
+    fn scoped_gc_persistence_keeps_legacy_json_and_projects_runtime_binding() {
+        let (manager, _) = super::tests::manager();
+        let classic = entry("classic", None, 100);
+        let old = serde_json::to_value(&classic).unwrap();
+        assert!(old.get("keyspace").is_none());
+        let restored: Entry = serde_json::from_value(old.clone()).unwrap();
+        assert!(restored.keyspace.is_none());
+        assert_eq!(serde_json::to_value(restored).unwrap(), old);
+        let mut base = manager.base.clone();
+        base.keyspace = Some(scope("SYSTEM", 0xfffffe));
+        let scoped = entry("scoped", Some(scope("zero", 0)), 100);
+        assert_eq!(
+            maintainer::project(base.clone(), &scoped).keyspace,
+            scoped.keyspace
+        );
+        assert!(maintainer::project(base, &classic).keyspace.is_none());
+        let value = serde_json::to_value(scoped).unwrap();
+        let restored: Entry = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(restored.keyspace, Some(scope("zero", 0)));
+        assert_eq!(serde_json::to_value(restored).unwrap(), value);
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn scoped_gc_persist_retains_cleanup_history_and_rejects_feed_rebinding() {
+        let (mut manager, _) = super::tests::manager();
+        let mut next = manager.manifest.clone();
+        let value = entry("a", Some(scope("keyspace1", 1)), 100);
+        let slot = value.storage_key();
+        next.feeds.insert(slot.clone(), value);
+        manager.persist(next).await.unwrap();
+        assert!(manager
+            .manifest
+            .gc_keyspaces
+            .contains(&scope("keyspace1", 1)));
+        let mut changed = manager.manifest.clone();
+        changed.feeds.get_mut(&slot).unwrap().keyspace = Some(scope("SYSTEM", 0xfffffe));
+        assert!(manager.persist(changed).await.is_err());
+        assert_eq!(
+            manager.manifest.feeds[&slot].keyspace,
+            Some(scope("keyspace1", 1))
+        );
+        let mut removed = manager.manifest.clone();
+        removed.feeds.clear();
+        removed.gc_keyspaces.clear();
+        manager.persist(removed).await.unwrap();
+        let disk: Manifest =
+            serde_json::from_slice(&fs::read(manager.directory.join("changefeeds.json")).unwrap())
+                .unwrap();
+        assert!(disk.feeds.is_empty() && disk.gc_keyspaces.contains(&scope("keyspace1", 1)));
+        let mut invalid = manager.manifest.clone();
+        invalid.feeds.insert(
+            "bad".into(),
+            entry("bad", Some(scope("keyspace1", u32::MAX)), 100),
+        );
+        assert!(manager.persist(invalid).await.is_err());
+        assert!(!*manager.fatal.borrow());
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn scoped_gc_coordinator_protects_each_scope_through_the_actual_round() {
+        let fixture = crate::source::scoped_gc_test::Fixture::new().await;
+        let (mut manager, _) = super::tests::manager();
+        manager.base.pd = fixture.url();
+        let pd = Pd::connect(&fixture.url()).await.unwrap();
+        manager.manifest.binding.cluster_id = pd.cluster_id;
+        let mut manifest = manager.manifest.clone();
+        manifest
+            .feeds
+            .insert("a".into(), entry("a", Some(scope("keyspace1", 1)), 101));
+        manifest
+            .feeds
+            .insert("b".into(), entry("b", Some(scope("SYSTEM", 0xfffffe)), 201));
+        let state = GcState {
+            manifest,
+            revision: None,
+        };
+        let mut publisher = gc::Publisher::default();
+        publisher
+            .round(&manager.base, &state, true, Duration::from_secs(60))
+            .await;
+        let points = fixture.protected_points();
+        for (id, feed, point) in [(1, "a", 100), (0xfffffe, "b", 200)] {
+            let key = format!(
+                "ticdc-rs:keyspace:{id}:{}:managed:{}:keyspace:{id}:{feed}",
+                pd.cluster_id, state.manifest.controller_id
+            );
+            assert!(
+                points
+                    .iter()
+                    .any(|(actual, service, value)| *actual == Some(id)
+                        && service == &key
+                        && *value == point),
+                "missing scoped protection: {points:?}"
+            );
+        }
+        assert!(
+            !points.iter().any(|(id, _, _)| id.is_none()),
+            "coordinator must not protect scoped feeds in Classic"
+        );
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn retained_native_flags_keep_recovered_classic_and_scoped_gc_protected() {
+        let fixture = crate::source::scoped_gc_test::Fixture::new().await;
+        let (mut manager, _) = super::tests::manager();
+        manager.base.pd = fixture.url();
+        manager.manifest.binding.cluster_id = Pd::connect(&fixture.url()).await.unwrap().cluster_id;
+        let mut manifest = manager.manifest.clone();
+        let mut expected = Vec::new();
+        for keyspace in [None, Some(scope("keyspace1", 1))] {
+            for monitor in [false, true] {
+                for check in [false, true] {
+                    let uri = "mysql://localhost/";
+                    let prepared = crate::replica_validation::prepare(
+                        &json!({"sink_uri":uri,"replica_config":{
+                        "enable_table_monitor":monitor,"check_gc_safe_point":check}}),
+                        |_| async { Ok(()) },
+                    )
+                    .await
+                    .unwrap();
+                    crate::native_create::runtime_guard(&prepared.replica, uri)
+                        .await
+                        .unwrap();
+                    let id = format!("flags-{}", expected.len());
+                    let point = 200 + expected.len() as u64;
+                    let mut feed = entry(&id, keyspace.clone(), point);
+                    feed.native = Some(crate::native_create::Feed {
+                        ordered_transactions: false,
+                        sink_uri: uri.into(),
+                        downstream: None,
+                        replica: prepared.replica,
+                        created_at: "2026-01-01T00:00:00Z".into(),
+                        gid: crate::native_create::Gid::new(),
+                        epoch: None,
+                        creator_version: None,
+                    });
+                    let service = match &keyspace {
+                        Some(scope) => format!(
+                            "ticdc-rs:keyspace:{}:{}:managed:{}:keyspace:{}:{id}",
+                            scope.id, manifest.binding.cluster_id, manifest.controller_id, scope.id
+                        ),
+                        None => format!(
+                            "ticdc-rs:{}:managed:{}:{id}",
+                            manifest.binding.cluster_id, manifest.controller_id
+                        ),
+                    };
+                    expected.push((keyspace.as_ref().map(|scope| scope.id), service, point - 1));
+                    manifest.feeds.insert(feed.storage_key(), feed);
+                }
+            }
+        }
+        manager.persist(manifest).await.unwrap();
+        let restored: Manifest =
+            serde_json::from_slice(&fs::read(manager.directory.join("changefeeds.json")).unwrap())
+                .unwrap();
+        for (slot, feed) in &restored.feeds {
+            let original = manager.manifest.feeds[slot].native.as_ref().unwrap();
+            assert_eq!(feed.native.as_ref().unwrap().replica, original.replica);
+        }
+        let state = GcState {
+            manifest: restored,
+            revision: None,
+        };
+        gc::Publisher::default()
+            .round(&manager.base, &state, true, Duration::from_secs(60))
+            .await;
+        let points = fixture.protected_points();
+        assert_eq!(expected.len(), 8);
+        assert_eq!(points.len(), expected.len());
+        for point in expected {
+            assert!(
+                points.contains(&point),
+                "missing GC protection: {point:?}; {points:?}"
+            );
+        }
+        fs::remove_dir_all(&manager.directory).unwrap();
+    }
+
+    async fn native_gc_state(endpoint: &str, cluster: u64, id: u32) -> crate::pdpb::GcState {
+        let channel = crate::tls::Transport::default()
+            .channel(endpoint)
+            .await
+            .unwrap();
+        let mut discovery = crate::pdpb::pd_client::PdClient::new(channel.clone());
+        let members = discovery
+            .get_members(crate::pdpb::GetMembersRequest::default())
+            .await
+            .unwrap()
+            .into_inner();
+        assert_eq!(members.header.unwrap().cluster_id, cluster);
+        let leader = members.leader.unwrap().client_urls[0].clone();
+        let mut client = tonic::client::Grpc::new(channel);
+        client.ready().await.unwrap();
+        let mut request = tonic::Request::new(crate::pdpb::GetGcStateRequest {
+            header: Some(crate::pdpb::RequestHeader {
+                cluster_id: cluster,
+            }),
+            keyspace_scope: Some(crate::pdpb::KeyspaceScope {
+                keyspace: Some(crate::pdpb::keyspace_scope::Keyspace::KeyspaceId(id)),
+            }),
+            exclude_gc_barriers: false,
+        });
+        request
+            .metadata_mut()
+            .insert("pd-forwarded-host", leader.parse().unwrap());
+        let response: tonic::Response<crate::pdpb::GetGcStateResponse> = client
+            .unary(
+                request,
+                tonic::codegen::http::uri::PathAndQuery::from_static("/pdpb.PD/GetGCState"),
+                tonic::codec::ProstCodec::default(),
+            )
+            .await
+            .unwrap();
+        let response = response.into_inner();
+        assert_eq!(response.header.unwrap().cluster_id, cluster);
+        let state = response.gc_state.unwrap();
+        assert!(
+            matches!(state.keyspace_scope.as_ref().unwrap().keyspace,Some(crate::pdpb::keyspace_scope::Keyspace::KeyspaceId(actual)) if actual==id)
+        );
+        assert!(state.is_keyspace_level_gc);
+        state
+    }
+    fn barrier_point(state: &crate::pdpb::GcState, service: &str) -> Option<u64> {
+        state
+            .gc_barriers
+            .iter()
+            .find(|b| b.barrier_id == service)
+            .map(|b| b.barrier_ts)
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the genuine owned NextGen PD/etcd/CSE stack"]
+    async fn native_coordinator_gc_groups_checkpoints_and_recovers_retired_scopes() {
+        tokio::time::timeout(Duration::from_secs(60),async {
+        let endpoint=std::env::var("TICDC_TEST_NEXTGEN_PD").unwrap();
+        let mut pd=Pd::connect(&endpoint).await.unwrap();
+        let user_pd=Pd::connect_keyspace(&endpoint,Default::default(),Some("keyspace1")).await.unwrap();
+        let system_pd=Pd::connect_keyspace(&endpoint,Default::default(),Some("SYSTEM")).await.unwrap();
+        let user=scope("keyspace1",user_pd.codec().id().unwrap());let system=scope("SYSTEM",system_pd.codec().id().unwrap());
+        let now=pd.tso().await.unwrap();let checkpoint=(now.0 as u64)<<18|now.1 as u64;
+        let tag=format!("coordinator-gc-x207-{}",uuid::Uuid::new_v4());
+        let (fatal,_)=watch::channel(false);
+        let mut presence=crate::presence::Presence::register(&endpoint,&tag,"127.0.0.1:1",fatal).await.unwrap();
+        assert!(presence.try_lead().await.unwrap());let authority=presence.authority().unwrap();
+        let (mut manager,_)=super::tests::manager();manager.base.pd=endpoint.clone();manager.base.authority=Some(authority.clone());
+        manager.manifest.binding.cluster_id=pd.cluster_id;manager.manifest.binding.cdc_cluster_id=tag.clone();
+        manager.shared=Some(authority.checkpoint_store("coordinator-gc-manifest"));
+        let mut first=manager.manifest.clone();let a=entry("a",Some(user.clone()),checkpoint);let user_slot=a.storage_key();first.feeds.insert(user_slot.clone(),a);
+        let b=entry("b",Some(system.clone()),checkpoint);let system_slot=b.storage_key();first.feeds.insert(system_slot.clone(),b);manager.persist(first).await.unwrap();
+        let state=GcState {manifest:manager.manifest.clone(),revision:Some(manager.shared.as_ref().unwrap().revision())};
+        assert!(state.revision.unwrap()>0);
+        let mut publisher=gc::Publisher::default();publisher.round(&manager.base,&state,true,Duration::from_secs(60)).await;
+        let service=crate::source::gc_compat::service(&tag,authority.etcd_cluster);
+        let user_service=format!("{service}:keyspace:{}",user.id);let system_service=format!("{service}:keyspace:{}",system.id);
+        assert_eq!(barrier_point(&native_gc_state(&endpoint,pd.cluster_id,user.id).await,&user_service),Some(checkpoint-1));
+        assert_eq!(barrier_point(&native_gc_state(&endpoint,pd.cluster_id,system.id).await,&system_service),Some(checkpoint-1));
+        let scoped=manager.config(&user_slot).source_pd().await.unwrap();assert_eq!(scoped.codec().id(),Some(user.id));
+        let mut wrong=manager.config(&user_slot);wrong.keyspace.as_mut().unwrap().id=system.id;
+        assert!(wrong.source_pd().await.is_err());
+        // An unprotectable checkpoint in one scope cannot prevent the other
+        // scope from publishing its own complete newer checkpoint.
+        let now=pd.tso().await.unwrap();let advanced=(now.0 as u64)<<18|now.1 as u64;assert!(advanced>checkpoint);
+        let mut failed=manager.manifest.clone();failed.feeds.get_mut(&user_slot).unwrap().resume.as_mut().unwrap().ts=1;
+        failed.feeds.get_mut(&system_slot).unwrap().resume.as_mut().unwrap().ts=advanced;manager.persist(failed).await.unwrap();
+        let state=GcState {manifest:manager.manifest.clone(),revision:Some(manager.shared.as_ref().unwrap().revision())};
+        publisher.round(&manager.base,&state,true,Duration::from_secs(60)).await;
+        assert_eq!(barrier_point(&native_gc_state(&endpoint,pd.cluster_id,user.id).await,&user_service),Some(checkpoint-1));
+        assert_eq!(barrier_point(&native_gc_state(&endpoint,pd.cluster_id,system.id).await,&system_service),Some(advanced-1));
+        // Persist removal without allowing the old publisher to observe it.
+        // A new publisher must find the retired scope from durable history.
+        let user_key=manager.key(&user_slot);
+        let mut user_source=manager.feed_pd(&user_slot).await.unwrap();user_source.release(&user_key).await.unwrap();
+        let mut removed=manager.manifest.clone();removed.feeds.remove(&user_slot);manager.persist(removed).await.unwrap();
+        let mut reopened=authority.checkpoint_store("coordinator-gc-manifest");
+        let restored:Manifest=serde_json::from_slice(&reopened.load().await.unwrap().unwrap()).unwrap();
+        assert!(restored.gc_keyspaces.contains(&user)&&restored.gc_keyspaces.contains(&system));
+        assert!(!restored.feeds.contains_key(&user_slot));
+        drop(publisher);
+        let mut recovered=gc::Publisher::default();let revision=reopened.revision();
+        recovered.round(&manager.base,&GcState{manifest:restored,revision:Some(revision)},true,Duration::from_secs(60)).await;
+        assert_eq!(barrier_point(&native_gc_state(&endpoint,pd.cluster_id,user.id).await,&user_service),None);
+        assert_eq!(barrier_point(&native_gc_state(&endpoint,pd.cluster_id,system.id).await,&system_service),Some(advanced-1));
+        let system_key=manager.key(&system_slot);manager.feed_pd(&system_slot).await.unwrap().release(&system_key).await.unwrap();
+        let mut empty=manager.manifest.clone();empty.feeds.clear();manager.persist(empty).await.unwrap();
+        recovered.round(&manager.base,&GcState{manifest:manager.manifest.clone(),revision:Some(manager.shared.as_ref().unwrap().revision())},true,Duration::from_secs(60)).await;
+        assert_eq!(barrier_point(&native_gc_state(&endpoint,pd.cluster_id,system.id).await,&system_service),None);
+        let directory=manager.directory.clone();drop(manager);fs::remove_dir_all(directory).unwrap();presence.close().await;
+        println!("NEXTGEN_COORDINATOR_GC user_id={} system_id={} checkpoint={} system_advanced={} incomplete_scope_retained=true persisted_cleanup_recovered=true revision_fenced=true runtime_binding_checked=true",user.id,system.id,checkpoint,advanced);
+    }).await.unwrap();
+    }
+}
 
 #[cfg(test)]
-mod gc_ttl_test;
+mod gc_ttl_test {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned Classic PD/etcd"]
+    async fn queued_gc_errors_do_not_block_a_healthy_feeds_native_lease_renewal() {
+        tokio::time::timeout(Duration::from_secs(60), async {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let mut pd = Pd::connect(&endpoint).await.unwrap();
+        let now = pd.tso().await.unwrap().0 as u64;
+        let old = ((now - 120_000) << 18) + 1;
+        let recent = (now << 18) + 1;
+        let tag = format!("gc-queue-{}", uuid::Uuid::new_v4());
+        let (fatal, _) = watch::channel(false);
+        let mut presence = crate::presence::Presence::register(&endpoint, &tag, "127.0.0.1:1", fatal).await.unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let authority = presence.authority().unwrap();
+        let (mut manager, _) = super::tests::manager();
+        manager.base.pd = endpoint.clone();
+        manager.base.gc_ttl = 60;
+        manager.base.authority = Some(authority.clone());
+        manager.manifest.binding.cluster_id = pd.cluster_id;
+        manager.manifest.binding.cdc_cluster_id = tag;
+        manager.shared = Some(authority.checkpoint_store("gc-error-queue-manifest"));
+        let mut next = manager.manifest.clone();
+        next.feeds.insert("ttl".into(), stopped(old));
+        let mut healthy = stopped(recent);
+        healthy.id = "healthy".into();
+        next.feeds.insert("healthy".into(), healthy);
+        manager.persist(next).await.unwrap();
+        let channel = tonic::transport::Endpoint::from_shared(endpoint.clone()).unwrap().connect().await.unwrap();
+        let response = crate::pdpb::pd_client::PdClient::new(channel)
+            .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
+                header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
+                service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: old - 1,
+                ..Default::default()
+            }).await.unwrap().into_inner();
+        let header = response.header.unwrap();
+        assert!(header.error.is_none(), "{header:?}");
+        let state = GcState { manifest: manager.manifest.clone(), revision: Some(manager.shared.as_ref().unwrap().revision()) };
+        let (_updates, updates) = watch::channel(Some(state));
+        let (reports, mut blocked_controller) = tokio::sync::mpsc::channel(1);
+        let tick = "ticdc-rs/coordinator/InjectUpdateGCTickerInterval";
+        crate::failpoints::enable(tick, "return(1)").await.unwrap();
+        let task = tokio::spawn(renew_paused_gc(manager.base.clone(), updates, reports));
+        let (_, first) = tokio::time::timeout(Duration::from_secs(10), blocked_controller.recv()).await.unwrap().unwrap();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].0, "ttl");
+        assert_eq!(running_error_code(&first[0].1), "CDC:ErrGCTTLExceeded");
+        let key = manager.key("healthy");
+        let expiry = |records: &Value| records["service_gc_safe_points"].as_array().unwrap().iter()
+            .find(|record| record["service_id"].as_str().unwrap().contains(&key))
+            .unwrap()["expired_at"].as_i64().unwrap();
+        let initial = expiry(&points(&endpoint).await);
+        let until = tokio::time::Instant::now() + Duration::from_secs(12);
+        loop {
+            let latest = expiry(&points(&endpoint).await);
+            if latest >= initial + 4 { break; }
+            assert!(!task.is_finished());
+            assert!(tokio::time::Instant::now() < until,
+                "healthy feed GC renewal stalled behind queued errors: initial_expiry={initial} latest_expiry={latest} queued={}", blocked_controller.len());
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        assert_eq!(blocked_controller.len(), 1);
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        crate::failpoints::disable(tick).await.unwrap();
+        for id in ["ttl", "healthy"] {
+            manager.feed_pd(id).await.unwrap().release(&manager.key(id)).await.unwrap();
+        }
+        let mut empty = manager.manifest.clone();
+        empty.feeds.clear();
+        manager.persist(empty).await.unwrap();
+        let empty = GcState { manifest: manager.manifest.clone(), revision: Some(manager.shared.as_ref().unwrap().revision()) };
+        gc::Publisher::default().round(&manager.base, &empty, true, Duration::from_secs(60)).await;
+        let directory = manager.directory.clone();
+        drop(manager);
+        fs::remove_dir_all(directory).unwrap();
+        presence.close().await;
+        println!("NATIVE_GC_ERROR_QUEUE_RENEWAL_COMPLETE queued=1 healthy_native_lease_keeps_renewing=true");
+    }).await.unwrap();
+    }
+
+    fn stopped(checkpoint: u64) -> Entry {
+        serde_json::from_value(json!({"id":"ttl","table":"test.items","snapshot":false,
+        "start_ts":checkpoint,"resume":{"token":"test","ts":checkpoint,"schema":null},
+        "batch_size":8,"state":"stopped","error":null}))
+        .unwrap()
+    }
+
+    #[test]
+    fn gc_failed_feeds_stop_protection_but_other_failures_keep_it() {
+        let mut entry = stopped(100);
+        assert!(entry.needs_gc());
+        for code in [
+            "CDC:ErrGCTTLExceeded",
+            "CDC:ErrSnapshotLostByGC",
+            "CDC:ErrStartTsBeforeGC",
+        ] {
+            entry.state = "failed".into();
+            entry.last_error = Some(RunningError {
+                time: String::new(),
+                addr: String::new(),
+                code: code.into(),
+                message: String::new(),
+            });
+            assert!(!entry.needs_gc());
+        }
+        entry.last_error.as_mut().unwrap().code = "CDC:ErrRustWorkerFailed".into();
+        assert!(entry.needs_gc());
+        entry.state = "finished".into();
+        assert!(!entry.needs_gc());
+        entry.state = "removing".into();
+        assert!(!entry.needs_gc());
+    }
+
+    async fn points(endpoint: &str) -> Value {
+        reqwest::Client::new()
+            .get(format!("{endpoint}/pd/api/v1/gc/safepoint"))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned Classic PD/etcd"]
+    async fn gc_ttl_reaches_native_leases_fails_stale_feed_and_releases_protection() {
+        tokio::time::timeout(Duration::from_secs(60), async {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let mut pd = Pd::connect(&endpoint).await.unwrap();
+        let now = pd.tso().await.unwrap().0;
+        let checkpoint = ((now as u64 - 120_000) << 18) + 1;
+        let tag = format!("gc-ttl-{}", uuid::Uuid::new_v4());
+        let (fatal, _) = watch::channel(false);
+        let mut presence = crate::presence::Presence::register(&endpoint, &tag, "127.0.0.1:1", fatal).await.unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let authority = presence.authority().unwrap();
+        let (mut manager, _) = super::tests::manager();
+        manager.base.pd = endpoint.clone();
+        manager.base.gc_ttl = 60;
+        manager.base.authority = Some(authority.clone());
+        manager.manifest.binding.cluster_id = pd.cluster_id;
+        manager.manifest.binding.cdc_cluster_id = tag.clone();
+        manager.shared = Some(authority.checkpoint_store("gc-ttl-manifest"));
+        let mut next = manager.manifest.clone();
+        next.feeds.insert("ttl".into(), stopped(checkpoint));
+        manager.persist(next).await.unwrap();
+        let state = GcState { manifest: manager.manifest.clone(), revision: Some(manager.shared.as_ref().unwrap().revision()) };
+        let external = format!("external-{tag}");
+        let channel = tonic::transport::Endpoint::from_shared(endpoint.clone()).unwrap()
+            .connect().await.unwrap();
+        let mut client = crate::pdpb::pd_client::PdClient::new(channel);
+        let response = client
+            .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
+                header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
+                service_id: external.as_bytes().to_vec(), ttl: 3600, safe_point: checkpoint - 2,
+                ..Default::default()
+            }).await.unwrap().into_inner();
+        let header = response.header.unwrap();
+        assert!(header.error.is_none(), "{header:?}");
+        // A fresh PD initializes gc_worker at zero forever. Model the real GC
+        // worker advancing past this old checkpoint; the separate external
+        // service remains the minimum until it is explicitly removed below.
+        let response = client.update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
+            header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
+            service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: checkpoint - 1,
+            ..Default::default()
+        }).await.unwrap().into_inner();
+        let header = response.header.unwrap();
+        assert!(header.error.is_none(), "{header:?}");
+        let mut publisher = gc::Publisher::default();
+        // Age alone cannot fail a feed if another service protects an older point.
+        assert!(publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await.is_empty());
+        let native = crate::source::gc_compat::service(&tag, authority.etcd_cluster);
+        let key = manager.key("ttl");
+        let records = points(&endpoint).await;
+        let services = records["service_gc_safe_points"].as_array().unwrap();
+        let own = services.iter().filter(|item| {
+            item["service_id"].as_str().is_some_and(|id| id == native || id.contains(&key))
+        }).collect::<Vec<_>>();
+        assert_eq!(own.len(), 2, "{records}");
+        let sampled = pd.tso().await.unwrap().0 / 1000;
+        for item in own {
+            assert_eq!(item["safe_point"].as_u64(), Some(checkpoint - 1));
+            let remaining = item["expired_at"].as_i64().unwrap() - sampled;
+            assert!((55..=60).contains(&remaining), "{item}");
+        }
+        // Failures from a superseded manifest cannot stop a current feed.
+        manager.fail_stale_gc(state.revision.map(|r| r + 1), vec![("ttl".into(), crate::source::gc_ttl::Exceeded(checkpoint).into())]).await.unwrap();
+        assert_eq!(manager.manifest.feeds["ttl"].state, "stopped");
+        pd.delete_service(&external).await.unwrap();
+        let failures = publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await;
+        assert_eq!(failures.len(), 1);
+        assert_eq!(running_error_code(&failures[0].1), "CDC:ErrGCTTLExceeded");
+        manager.fail_stale_gc(state.revision, failures).await.unwrap();
+        assert_eq!(manager.manifest.feeds["ttl"].state, "failed");
+        assert_eq!(manager.manifest.feeds["ttl"].last_error.as_ref().unwrap().code, "CDC:ErrGCTTLExceeded");
+        assert!(manager.manifest.feeds["ttl"].resume.is_none());
+        let failed = GcState { manifest: manager.manifest.clone(), revision: Some(manager.shared.as_ref().unwrap().revision()) };
+        assert!(publisher.round(&manager.base, &failed, true, Duration::from_secs(60)).await.is_empty());
+        let remaining = points(&endpoint).await;
+        assert!(!remaining["service_gc_safe_points"].as_array().unwrap().iter().any(|item| {
+            item["service_id"].as_str().is_some_and(|id| id == native || id.contains(&key))
+        }), "{remaining}");
+        let directory = manager.directory.clone();
+        drop(manager);
+        fs::remove_dir_all(directory).unwrap();
+        presence.close().await;
+        println!("NATIVE_GC_TTL_COMPLETE aggregate_ttl=60 private_ttl=60 external_protection_respected=true stale_revision_rejected=true state=failed code=CDC:ErrGCTTLExceeded protection_removed=true");
+    }).await.unwrap();
+    }
+}
 
 #[cfg(test)]
-mod full_uri_error_mask_tests;
+mod full_uri_error_mask_tests {
+    use super::*;
+    #[test]
+    fn native_error_descriptions_mask_query_credentials_and_invalid_uris_with_go_results() {
+        let input: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/full-uri-masking-native.json"
+        ))
+        .unwrap();
+        assert_eq!(input["original_sensitive"].as_array().unwrap().len(), 17);
+        assert_eq!(input["original_for_error"].as_array().unwrap().len(), 4);
+        for key in ["original_sensitive", "original_for_error"] {
+            for case in input[key].as_array().unwrap() {
+                let raw = case["uri"].as_str().unwrap();
+                let expected = case["masked"].as_str().unwrap();
+                let description = format!("[CDC:ErrSinkURIInvalid] source failure at {raw}");
+                assert_eq!(
+                    mask_description_uri(&description, raw),
+                    format!("[CDC:ErrSinkURIInvalid] source failure at {expected}")
+                );
+            }
+        }
+    }
+}
 
 #[cfg(test)]
-mod pinned_native_config_tests;
+mod pinned_native_config_tests {
+    //! Preserve complete original state and optional collector-field assertions.
+    use super::*;
+
+    fn original_rows(root: &str) -> Vec<Value> {
+        let data: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/original-config-assertion-operands.json"
+        ))
+        .unwrap();
+        assert_eq!(data["commit"], "07713a9579ca948514e5e208cb8aa81a2afc6790");
+        data["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["root"] == root)
+            .cloned()
+            .collect()
+    }
+
+    #[test]
+    fn pinned_go_feed_states_keep_every_original_resumability_decision() {
+        let rows = original_rows("TestFeedStateIsResumable");
+        let cases = [
+            ("stopped", true),
+            ("failed", true),
+            ("finished", true),
+            ("normal", false),
+            ("warning", false),
+            ("pending", false),
+            ("removed", false),
+            ("", false),
+        ];
+        assert_eq!(rows.len(), cases.len());
+        for (index, ((state, expected), row)) in cases.into_iter().zip(rows).enumerate() {
+            assert_eq!(row["sequence"], index + 1);
+            assert_eq!(row["helper"], "Equal");
+            let args = row["arguments"].as_array().unwrap();
+            assert_eq!(args.len(), 2);
+            for argument in args {
+                assert_eq!(argument["type"], "bool");
+                assert_eq!(argument["value"], expected);
+            }
+            assert_eq!(native_state_is_resumable(state), expected, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn pinned_go_changefeed_collector_projection_retains_nil_zero_and_values() {
+        let rows = original_rows("TestChangeFeedInfoToChangefeedConfigBatchFields");
+        assert_eq!(rows.len(), 6);
+        for (index, (count, bytes)) in [
+            (None, None),
+            (Some(0_u32), Some(0_u64)),
+            (Some(123), Some(456)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let replica = json!({"event_collector_batch_count":count,
+            "event_collector_batch_bytes":bytes});
+            let projected = crate::source::collector_batch::Spec::from_replica(&replica).unwrap();
+            let actual_count = projected.and_then(|spec| spec.count);
+            let actual_bytes = projected.and_then(|spec| spec.bytes);
+            assert_eq!(actual_count, count);
+            assert_eq!(actual_bytes, bytes);
+            for (offset, actual) in [json!(actual_count), json!(actual_bytes)]
+                .into_iter()
+                .enumerate()
+            {
+                let row = &rows[index * 2 + offset];
+                assert_eq!(row["sequence"], index * 2 + offset + 1);
+                assert_eq!(row["helper"], "Equal");
+                let args = row["arguments"].as_array().unwrap();
+                assert_eq!(args.len(), 2);
+                for argument in args {
+                    assert_eq!(argument["type"], "*int");
+                    assert_eq!(argument["value"], actual);
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn pinned_go_http_status_preserves_all_normalized_and_wrapped_error_cases() {
+        use axum::response::IntoResponse;
+        let rows: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/go-native-http-classification.json"
+        ))
+        .unwrap();
+        let rows = rows.as_array().unwrap();
+        assert_eq!(rows.len(), 744);
+        for row in rows {
+            let expected_body = json!({"error_code":row["code"],"error_msg":row["message"]});
+            let response = PreflightError::new(
+                row["code"].as_str().unwrap(),
+                row["message"].as_str().unwrap(),
+            )
+            .into_response();
+            assert_eq!(
+                u64::from(response.status().as_u16()),
+                row["status"].as_u64().unwrap(),
+                "{} / {}",
+                row["name"],
+                row["variant"]
+            );
+            let bytes = axum::body::to_bytes(response.into_body(), 1 << 20)
+                .await
+                .unwrap();
+            let body: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body, expected_body);
+        }
+    }
+}
 
 #[cfg(test)]
-include!("inline_tests_4.rs");
+mod kafka_verification_test {
+    use super::*;
 
-#[cfg(test)]
-mod kafka_verification_test;
+    #[tokio::test]
+    async fn native_sink_verification_wrappers_match_pinned_go() {
+        let rows: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/original-kafka-api-error-boundaries.json"
+        ))
+        .unwrap();
+        let rows = rows.as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        let uri = "kafka://127.0.0.1:9092/events?partition-num=3&required-acks=1";
+        for (index, endpoint) in ["raw-options", "create", "update", "runtime-guard"]
+            .into_iter()
+            .enumerate()
+        {
+            let error: anyhow::Error = crate::kafka::topic_dimensions::selected(Some(3), 2)
+                .unwrap_err()
+                .into();
+            let response = match endpoint {
+                "raw-options" => native_runtime_guard_error(error).into_response(),
+                "create" => native_sink_verification_error(uri, error).into_response(),
+                "update" => native_mq_sink_verification_error(uri, error).into_response(),
+                _ => native_mq_runtime_guard_error(uri, error).into_response(),
+            };
+            let expected = &rows[usize::from(index != 0)];
+            assert_eq!(
+                response.status().as_u16(),
+                expected["status"].as_u64().unwrap() as u16
+            );
+            let body: Value = serde_json::from_slice(
+                &axum::body::to_bytes(response.into_body(), 4096)
+                    .await
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(body, expected["body"], "{endpoint}");
+            println!(
+                "KAFKA_API_SINK_VERIFICATION {}",
+                json!({"endpoint":endpoint,"status":expected["status"],"body":body})
+            );
+        }
+
+        let masking: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/full-uri-masking-native.json"
+        ))
+        .unwrap();
+        for case in masking["original_for_error"].as_array().unwrap() {
+            let uri = case["uri"].as_str().unwrap();
+            let expected = case["masked"].as_str().unwrap();
+            let error: anyhow::Error = crate::kafka::topic_dimensions::selected(Some(3), 2)
+                .unwrap_err()
+                .into();
+            assert_eq!(
+                native_kafka_verification_message(uri, &error),
+                format!("[CDC:ErrSinkURIInvalid]sink uri invalid '{expected}': {error}")
+            );
+        }
+        let unsupported =
+            native_mq_runtime_guard_error(uri, anyhow::anyhow!("unsupported setting"))
+                .into_response();
+        assert_eq!(unsupported.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_slice(
+            &axum::body::to_bytes(unsupported.into_body(), 4096)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(body["error_code"], "CDC:ErrRustUnsupportedFeature");
+    }
+}

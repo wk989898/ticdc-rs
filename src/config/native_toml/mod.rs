@@ -294,7 +294,131 @@ fn scalar(value: &toml_edit::Value) -> Result<Value> {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    #[test]
+    fn paused_cli_overlay_retains_omitted_nested_values_and_replaces_explicit_ones() {
+        let old = replica("memory-quota=8388608\n[filter]\nrules=['app.*']\n[scheduler]\nenable-table-across-nodes=true\nregion-threshold=20\nregion-count-per-span=10\n").unwrap();
+        let next = update("enable-sync-point=true\nsync-point-interval='30.5s'\n[scheduler]\nregion-threshold=2\n", &old).unwrap();
+        assert_eq!(next["filter"], old["filter"]);
+        assert_eq!(next["memory_quota"], 8388608);
+        assert_eq!(next["scheduler"]["enable_table_across_nodes"], true);
+        assert_eq!(next["scheduler"]["region_threshold"], 2);
+        assert_eq!(next["scheduler"]["region_count_per_span"], 10);
+        assert_eq!(next["sync_point_interval"], 30_500_000_000u64);
+        assert_eq!(
+            update("enable-sync-point=false", &next).unwrap()["enable_sync_point"],
+            false
+        );
+    }
+    #[test]
+    fn upstream_toml_decoding_and_api_projection() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/replica-toml-native.json"
+        ))
+        .unwrap();
+        for case in cases.as_array().unwrap() {
+            let result = replica(case["toml"].as_str().unwrap());
+            if let Some(value) = case.get("value") {
+                assert_eq!(result.unwrap(), *value, "{}", case["toml"]);
+            } else {
+                assert!(result.is_err(), "{}", case["toml"]);
+            }
+        }
+    }
+
+    #[test]
+    fn creation_pause_is_typed_and_never_persisted_in_replica_config() {
+        let (config, paused) = create_options("pause = true\n[filter]\nrules = ['app.*']").unwrap();
+        assert!(paused);
+        assert!(config.get("pause").is_none());
+        assert!(!create_options("").unwrap().1);
+        assert!(!create_options("pause = false").unwrap().1);
+        assert!(create_options("pause = 'true'").is_err());
+        assert!(update("pause = true", &config).is_err());
+    }
+}
 
 #[cfg(test)]
-mod pinned_redo_io_tests;
+mod pinned_redo_io_tests {
+    use super::*;
+
+    struct TemporaryConfig(std::path::PathBuf);
+    impl Drop for TemporaryConfig {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn reference(name: &str) -> Value {
+        let rows: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/redo-io-options-native.json"
+        ))
+        .unwrap();
+        rows.into_iter().find(|row| row["name"] == name).unwrap()
+    }
+
+    #[tokio::test]
+    async fn original_cli_config_skips_consistent_storage_io_check() {
+        let temporary = TemporaryConfig(
+            std::env::temp_dir().join(format!("redo-cli-{}.toml", uuid::Uuid::new_v4())),
+        );
+        let path = &temporary.0;
+        let content = "[consistent]\nlevel = \"eventual\"\nstorage = \"s3:///test/prefix\"\n";
+        let written = std::fs::write(&path, content);
+        assert!(written.is_ok());
+        let result = complete_create(
+            replica(&std::fs::read_to_string(path).unwrap()).unwrap(),
+            "blackhole://",
+            "",
+        )
+        .await;
+        assert!(result.is_ok());
+        let adjusted = result.unwrap();
+        assert_eq!(adjusted["consistent"]["level"], "eventual");
+        assert_eq!(adjusted["consistent"]["storage"], "s3:///test/prefix");
+        let row = json!({"name":"cli-skip","success":true,"code":null,"enabled":false,
+                     "level":adjusted["consistent"]["level"],
+                     "storage":adjusted["consistent"]["storage"]});
+        let expected = reference("cli-skip");
+        for (key, value) in row.as_object().unwrap() {
+            assert_eq!(expected[key], *value, "{key}");
+        }
+        let serialized = adjusted.to_string();
+        assert!(!serialized.contains("EnableRedoIOCheck"));
+        assert!(!serialized.contains("enable_redo_io_check"));
+        assert!(!serialized.contains("enable-redo-io-check"));
+        println!("REDO_IO_WITNESS {}", row);
+    }
+
+    #[tokio::test]
+    async fn original_cli_config_still_validates_consistent_compression() {
+        let temporary = TemporaryConfig(
+            std::env::temp_dir().join(format!("redo-cli-{}.toml", uuid::Uuid::new_v4())),
+        );
+        let path = &temporary.0;
+        let content = "[consistent]\nlevel = \"eventual\"\nstorage = \"nfs:///ticdc-cli-should-not-io-check\"\ncompression = \"snappy\"\n";
+        let written = std::fs::write(&path, content);
+        assert!(written.is_ok());
+        let result = complete_create(
+            replica(&std::fs::read_to_string(path).unwrap()).unwrap(),
+            "blackhole://",
+            "",
+        )
+        .await;
+        assert!(result.is_err());
+        let error = result.unwrap_err();
+        assert!(error.to_string().contains("consistent.compression"));
+        let row = json!({"name":"cli-invalid-compression","success":false,
+                     "code":"CDC:ErrInvalidReplicaConfig"});
+        let expected = reference("cli-invalid-compression");
+        assert!(expected["error"]
+            .as_str()
+            .unwrap()
+            .contains("consistent.compression"));
+        for (key, value) in row.as_object().unwrap() {
+            assert_eq!(expected[key], *value, "{key}");
+        }
+        println!("REDO_IO_WITNESS {}", row);
+    }
+}

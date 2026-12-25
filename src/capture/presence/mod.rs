@@ -22,10 +22,6 @@ use tonic::transport::Channel;
 mod cohort;
 pub(crate) mod drain;
 mod lease_io;
-#[cfg(test)]
-mod session_ttl_tests;
-#[cfg(test)]
-mod failover_tests;
 
 const TTL: i64 = 10; // Native ServerConfig.CaptureSessionTTL default.
 const RPC: Duration = Duration::from_secs(2);
@@ -1473,7 +1469,17 @@ impl std::fmt::Display for ManifestCapacity {
 
 impl std::error::Error for ManifestCapacity {}
 #[cfg(test)]
-include!("inline_tests.rs");
+impl ManifestStore {
+    pub(crate) fn pending_test_store(channel: Channel) -> Self {
+        Self {
+            client: KvClient::new(channel),
+            checks: vec![],
+            etcd_cluster: 1,
+            key: b"pending-manifest-test".to_vec(),
+            revision: 0,
+        }
+    }
+}
 
 impl Presence {
     pub(crate) fn registration(&self) -> Authority {
@@ -1866,8 +1872,27 @@ impl Presence {
         revoke(&mut self.lease_client, self.lease).await;
     }
 }
+
 #[cfg(test)]
-include!("inline_tests_2.rs");
+impl Presence {
+    pub(crate) async fn register(
+        pd: &str,
+        cdc_cluster: &str,
+        address: &str,
+        failed: watch::Sender<bool>,
+    ) -> Result<Self> {
+        Self::register_with(pd, cdc_cluster, address, failed, Default::default()).await
+    }
+    pub(crate) async fn register_with(
+        pd: &str,
+        cdc_cluster: &str,
+        address: &str,
+        failed: watch::Sender<bool>,
+        tls: crate::tls::Transport,
+    ) -> Result<Self> {
+        Self::register_with_ttl(pd, cdc_cluster, address, failed, tls, TTL).await
+    }
+}
 
 impl Drop for Presence {
     fn drop(&mut self) {
@@ -1984,9 +2009,2025 @@ async fn keep_alive(
 }
 
 #[cfg(test)]
-mod resignation_tests;
+pub(crate) use assignment_tests::test_coordinator_assignment;
 
 #[cfg(test)]
-mod assignment_tests;
+mod session_ttl_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn capture_session_ttl_rejects_invalid_values_before_connecting() {
+        let (failed, _) = watch::channel(false);
+        let result = Presence::register_with_ttl(
+            "not-a-PD-endpoint",
+            "invalid-ttl",
+            "127.0.0.1:1",
+            failed,
+            Default::default(),
+            4,
+        )
+        .await;
+        assert!(result
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("at least 5 seconds"));
+    }
+
+    async fn granted_ttl(endpoint: &str, lease: i64) -> i64 {
+        let response: serde_json::Value = reqwest::Client::new()
+            .post(format!("{endpoint}/v3/lease/timetolive"))
+            .timeout(Duration::from_secs(3))
+            .json(&json!({"ID": lease.to_string()}))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        response["grantedTTL"].as_str().unwrap().parse().unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn capture_session_ttl_is_used_by_pd_without_changing_admission_ttl() {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("capture-ttl-{}", uuid::Uuid::new_v4());
+        let (failed, _) = watch::channel(false);
+        let mut custom = Presence::register_with_ttl(
+            &endpoint,
+            &cluster,
+            "127.0.0.1:1",
+            failed,
+            Default::default(),
+            20,
+        )
+        .await
+        .unwrap();
+        assert_eq!(granted_ttl(&endpoint, custom.lease).await, 20);
+        assert!(custom.try_lead().await.unwrap());
+        let authority = custom.authority().unwrap();
+        let mut admission = authority
+            .admission("capture-ttl", true)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(granted_ttl(&endpoint, admission.lease.unwrap()).await, 10);
+        let (failed, _) = watch::channel(false);
+        let mut default = Presence::register(&endpoint, &cluster, "127.0.0.1:2", failed)
+            .await
+            .unwrap();
+        assert_eq!(granted_ttl(&endpoint, default.lease).await, 10);
+        custom.registration().check().await.unwrap();
+        authority.check().await.unwrap();
+        admission.authority.check().await.unwrap();
+        admission.close().await;
+        default.close().await;
+        custom.close().await;
+        println!(
+        "NATIVE_CAPTURE_TTL_CONFIG_COMPLETE capture_ttl=20 default_capture_ttl=10 admission_ttl=10"
+    );
+    }
+}
+
 #[cfg(test)]
-pub(crate) use assignment_tests::test_coordinator_assignment;
+mod failover_tests {
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct Member {
+        url: String,
+        pid: u32,
+        start_ticks: u64,
+    }
+
+    fn signal(member: &Member, name: &str) {
+        let stat = std::fs::read_to_string(format!("/proc/{}/stat", member.pid)).unwrap();
+        let fields = stat
+            .rsplit_once(')')
+            .unwrap()
+            .1
+            .split_whitespace()
+            .collect::<Vec<_>>();
+        assert_eq!(
+            fields[19].parse::<u64>().unwrap(),
+            member.start_ticks,
+            "owned PD process changed"
+        );
+        assert!(std::process::Command::new("kill")
+            .args([name, &member.pid.to_string()])
+            .status()
+            .unwrap()
+            .success());
+    }
+
+    async fn records(endpoint: &str, prefix: &[u8]) -> Vec<crate::mvccpb::KeyValue> {
+        let channel = crate::tls::Transport::default()
+            .channel(endpoint)
+            .await
+            .unwrap();
+        KvClient::new(channel)
+            .range(RangeRequest {
+                key: prefix.to_vec(),
+                range_end: crate::discovery::prefix_end(prefix),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .into_inner()
+            .kvs
+    }
+
+    async fn timestamp(pd: &mut crate::source::Pd) {
+        // PD can reject a request while the selected member is shutting down.
+        // Check read availability within the existing PD RPC deadline; never let
+        // this test's recovery loop extend a caller's Region refresh operation.
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if pd.tso().await.is_ok() {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "requires three owned PD members, one foreign PD and exact process identities"]
+    async fn capture_and_admission_keep_their_leases_across_pd_member_loss_and_fence_after_deadline(
+    ) {
+        let members: Vec<Member> =
+            serde_json::from_str(&std::env::var("BLACKHOLE_TEST_PD_MEMBERS").unwrap()).unwrap();
+        assert_eq!(members.len(), 3);
+        let foreign = std::env::var("BLACKHOLE_TEST_FOREIGN_PD").unwrap();
+        let down = std::env::var("BLACKHOLE_TEST_DOWN_PD").unwrap();
+        let discovery = crate::source::Pd::connect(&members[0].url).await.unwrap();
+        let mut client = crate::pdpb::pd_client::PdClient::new(discovery.etcd_channel());
+        let response = client
+            .get_members(crate::pdpb::GetMembersRequest::default())
+            .await
+            .unwrap()
+            .into_inner();
+        let leader = response.leader.unwrap();
+        let target = members
+            .iter()
+            .find(|member| {
+                !leader.client_urls.iter().any(|url| {
+                    reqwest::Url::parse(url).unwrap() == reqwest::Url::parse(&member.url).unwrap()
+                })
+            })
+            .unwrap();
+        let endpoints = format!("{down},{},{foreign}", target.url);
+        let mut config = crate::worker::Config::from_env().unwrap();
+        config.pd = endpoints;
+        let mut pd = config.connect_pd().await.unwrap();
+        assert_eq!(pd.cluster_id, discovery.cluster_id);
+        let foreign_pd = crate::source::Pd::connect(&foreign).await.unwrap();
+        assert_ne!(pd.cluster_id, foreign_pd.cluster_id);
+        let cluster = format!("pd-failover-{}", uuid::Uuid::new_v4());
+        let prefix = format!("/tidb/cdc/{cluster}/");
+        assert!(records(&foreign, prefix.as_bytes()).await.is_empty());
+        let (fatal, failed) = watch::channel(false);
+        let mut presence = Presence::register_bound_with_ttl(
+            pd.connections.clone(),
+            &cluster,
+            "127.0.0.1:1",
+            fatal,
+            Default::default(),
+            20,
+        )
+        .await
+        .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let authority = presence.authority().unwrap();
+        let mut admission = authority
+            .admission("pd-failover", true)
+            .await
+            .unwrap()
+            .unwrap();
+        let lease = presence.lease;
+        let admission_lease = admission.lease.unwrap();
+        let revision = presence.epoch;
+        assert_eq!(
+            reqwest::Url::parse(&pd.connections.connected().unwrap()).unwrap(),
+            reqwest::Url::parse(&target.url).unwrap()
+        );
+        signal(target, "-TERM");
+        // More than the original capture TTL: the same native records must have
+        // been renewed through another member, without re-registering the capture.
+        let until = Instant::now() + Duration::from_secs(23);
+        while Instant::now() < until {
+            authority.check().await.unwrap();
+            admission.authority.check().await.unwrap();
+            timestamp(&mut pd).await;
+            let reopened = config.clone().connect_pd().await.unwrap();
+            assert_eq!(reopened.cluster_id, discovery.cluster_id);
+            assert!(!*failed.borrow());
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        assert_eq!(presence.lease, lease);
+        assert_eq!(admission.lease, Some(admission_lease));
+        assert_ne!(
+            reqwest::Url::parse(&pd.connections.connected().unwrap()).unwrap(),
+            reqwest::Url::parse(&target.url).unwrap()
+        );
+        let survivor = members
+            .iter()
+            .find(|member| member.pid != target.pid)
+            .unwrap();
+        let rows = records(&survivor.url, prefix.as_bytes()).await;
+        assert!(rows
+            .iter()
+            .any(|row| row.key.ends_with(presence.capture_id.as_bytes())
+                && row.lease == lease
+                && row.create_revision as u64 == revision));
+        assert!(records(&foreign, prefix.as_bytes()).await.is_empty());
+        config
+            .connect_pd()
+            .await
+            .unwrap()
+            .label_metadata()
+            .await
+            .unwrap();
+        let mut foreign_config = config.clone();
+        foreign_config.pd = foreign.clone();
+        assert!(foreign_config
+            .connect_pd()
+            .await
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("changed after source binding"));
+        let lost_at = Instant::now();
+        for member in members.iter().filter(|member| member.pid != target.pid) {
+            signal(member, "-STOP");
+        }
+        let mut capture_failed = failed.clone();
+        let mut admission_failed = admission.authority.subscribe();
+        tokio::time::timeout(Duration::from_secs(22), async {
+            tokio::join!(fenced(&mut capture_failed), fenced(&mut admission_failed));
+        })
+        .await
+        .unwrap();
+        assert!(lost_at.elapsed() <= Duration::from_secs(22));
+        for member in members.iter().filter(|member| member.pid != target.pid) {
+            signal(member, "-CONT");
+        }
+        // Successful connectivity cannot revive either of the fenced authorities.
+        let restored = Instant::now() + Duration::from_secs(20);
+        while pd.tso().await.is_err() {
+            assert!(Instant::now() < restored, "PD quorum did not recover");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(authority.check().await.is_err());
+        assert!(admission.authority.check().await.is_err());
+        assert!(*failed.borrow());
+        assert!(records(&foreign, prefix.as_bytes()).await.is_empty());
+        admission.close().await;
+        presence.close().await;
+        println!("NATIVE_PD_FAILOVER_COMPLETE unavailable_first_seed=true killed_active_follower=true same_capture_lease=true same_admission_lease=true renewed_beyond_capture_ttl=true foreign_cluster_unmodified=true deadline_fenced=true authority_never_revived=true");
+        println!("NATIVE_PD_SOURCE_BINDING_COMPLETE new_worker_clients_keep_source=true changed_seed_list_rejected=true metadata_HTTP_uses_bound_cluster=true");
+    }
+}
+
+#[cfg(test)]
+mod resignation_tests {
+    use super::*;
+
+    #[test]
+    fn keepalive_acknowledgements_preserve_distinct_fencing_causes() {
+        let response = || LeaseKeepAliveResponse {
+            header: Some(ResponseHeader {
+                cluster_id: 7,
+                ..Default::default()
+            }),
+            id: 9,
+            ttl: 10,
+        };
+        check_keepalive(response(), 9, 7).unwrap();
+        let mut expired = response();
+        expired.ttl = 0;
+        assert_eq!(
+            check_keepalive(expired, 9, 7).unwrap_err().to_string(),
+            "etcd lease expired"
+        );
+        let mut foreign = response();
+        foreign.ttl = 0;
+        assert!(check_keepalive(foreign, 9, 8)
+            .unwrap_err()
+            .to_string()
+            .contains("etcd cluster changed"));
+        assert!(check_keepalive(response(), 8, 7)
+            .unwrap_err()
+            .to_string()
+            .contains("lease identity changed"));
+        let mut missing = response();
+        missing.header = None;
+        assert!(check_keepalive(missing, 9, 7).is_err());
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn owner_candidate_loss_preserves_registration_and_never_revives_old_authority_on_real_etcd(
+    ) {
+        async fn erase(presence: &mut Presence, key: Vec<u8>) {
+            presence
+                .client
+                .txn(TxnRequest {
+                    success: vec![RequestOp {
+                        request: Some(Request::RequestDeleteRange(DeleteRangeRequest {
+                            key,
+                            ..Default::default()
+                        })),
+                    }],
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+        }
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("owner-loss-test-{}", uuid::Uuid::new_v4());
+        let (failed_a, failure_a) = watch::channel(false);
+        let (failed_b, failure_b) = watch::channel(false);
+        let mut a = Presence::register(&endpoint, &cluster, "127.0.0.1:1", failed_a)
+            .await
+            .unwrap();
+        let mut b = Presence::register(&endpoint, &cluster, "127.0.0.1:2", failed_b)
+            .await
+            .unwrap();
+        assert!(a.try_lead().await.unwrap());
+        assert!(!b.try_lead().await.unwrap());
+        let registration = a.registration();
+        let capture_epoch = registration.epoch;
+        let old = a.authority().unwrap();
+        let candidate = a.owner.clone();
+        erase(&mut a, candidate.clone()).await;
+        assert!(!a.candidate_current().await.unwrap());
+        assert!(old.check().await.is_err());
+        // Cross a real heartbeat interval after external candidate deletion.
+        // Capture registration and its original revision must remain usable.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        registration.check().await.unwrap();
+        assert!(!*failure_a.borrow());
+        a.resign().await.unwrap();
+        assert!(b.try_lead().await.unwrap());
+        assert!(!a.try_lead().await.unwrap());
+        assert_eq!(a.registration().epoch, capture_epoch);
+        b.resign().await.unwrap();
+        assert!(a.try_lead().await.unwrap());
+        let current = a.authority().unwrap();
+        assert!(current.coordinator_epoch > old.coordinator_epoch);
+        current.check().await.unwrap();
+        assert!(old.check().await.is_err());
+        registration.check().await.unwrap();
+
+        // Replacement must retire old authority without deleting or borrowing
+        // the foreign record. A new candidate is admitted only after removal.
+        a.client
+            .txn(TxnRequest {
+                success: vec![put(&candidate, b"foreign-candidate", 0)],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert!(!a.candidate_current().await.unwrap());
+        a.resign().await.unwrap();
+        assert!(!a.try_lead().await.unwrap());
+        assert!(current.check().await.is_err());
+        let foreign = a
+            .client
+            .range(RangeRequest {
+                key: candidate.clone(),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .into_inner()
+            .kvs;
+        assert_eq!(foreign.len(), 1);
+        assert_eq!(foreign[0].value, b"foreign-candidate");
+        assert_eq!(foreign[0].lease, 0);
+        assert!(!*failure_a.borrow() && !*failure_b.borrow());
+        registration.check().await.unwrap();
+        erase(&mut a, candidate).await;
+        assert!(a.try_lead().await.unwrap());
+        let newest = a.authority().unwrap();
+        newest.check().await.unwrap();
+        assert!(old.check().await.is_err());
+        assert!(current.check().await.is_err());
+
+        // Losing the capture record still fences every generation and service.
+        let capture = registration.checks[0].key.clone();
+        erase(&mut a, capture).await;
+        assert!(registration.check().await.is_err());
+        assert!(*failure_a.borrow());
+        assert!(newest.check().await.is_err());
+        b.close().await;
+        a.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn leases_survive_a_data_runtime_stall_and_still_fence_changed_keys_on_real_etcd() {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("lease-io-test-{}", uuid::Uuid::new_v4());
+        let (failed, failure) = watch::channel(false);
+        let mut presence = Presence::register(&endpoint, &cluster, "127.0.0.1:1", failed)
+            .await
+            .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let registration = presence.registration();
+        let root = presence.authority().unwrap();
+        let mut admission = root.admission("data-stall", true).await.unwrap().unwrap();
+        // This current-thread data runtime cannot poll transport or timers.
+        // The real PD lease must stay alive beyond its unchanged ten-second TTL.
+        std::thread::sleep(Duration::from_secs(TTL as u64 + 2));
+        assert!(!*failure.borrow());
+        registration.check().await.unwrap();
+        root.check().await.unwrap();
+        admission.authority.check().await.unwrap();
+        let key = admission.authority.checks.last().unwrap().key.clone();
+        presence
+            .client
+            .txn(TxnRequest {
+                success: vec![RequestOp {
+                    request: Some(Request::RequestDeleteRange(DeleteRangeRequest {
+                        key,
+                        ..Default::default()
+                    })),
+                }],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert!(admission.authority.check().await.is_err());
+        root.check().await.unwrap();
+        admission.close().await;
+        let capture = registration.checks[0].key.clone();
+        presence
+            .client
+            .txn(TxnRequest {
+                success: vec![RequestOp {
+                    request: Some(Request::RequestDeleteRange(DeleteRangeRequest {
+                        key: capture,
+                        ..Default::default()
+                    })),
+                }],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert!(registration.check().await.is_err());
+        assert!(root.check().await.is_err());
+        presence.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn resignation_preserves_capture_and_fences_old_coordinator_on_real_etcd() {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("resign-test-{}", uuid::Uuid::new_v4());
+        let (failed_a, failure_a) = watch::channel(false);
+        let (failed_b, failure_b) = watch::channel(false);
+        let mut a = Presence::register(&endpoint, &cluster, "127.0.0.1:1", failed_a)
+            .await
+            .unwrap();
+        let mut b = Presence::register(&endpoint, &cluster, "127.0.0.1:2", failed_b)
+            .await
+            .unwrap();
+        assert!(a.try_lead().await.unwrap());
+        assert!(!b.try_lead().await.unwrap());
+        let registration = a.registration();
+        let capture = registration.checks[0].key.clone();
+        let before = a
+            .client
+            .range(RangeRequest {
+                key: capture.clone(),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .into_inner()
+            .kvs;
+        assert_eq!(before.len(), 1);
+        let old = a.authority().unwrap();
+        // Batched routing reads retain exactly the sequential point-read
+        // preconditions, including absent hints. Post-read edits fence only
+        // that child operation, leaving the live parent usable.
+        let one = old
+            .assign("batch-one", b"one".to_vec(), &a.capture_id)
+            .await
+            .unwrap();
+        let two = old
+            .assign("batch-two", b"two".to_vec(), &a.capture_id)
+            .await
+            .unwrap();
+        let bindings = vec![
+            ("batch-one".into(), one.epoch),
+            ("batch-two".into(), two.epoch),
+            ("batch-absent".into(), 0),
+        ];
+        let bound = old.bind_assignments(&bindings).await.unwrap();
+        let revision_bound = old.bind_assignment_revisions(&bindings).await.unwrap();
+        assert_eq!(
+            revision_bound.checks.len(),
+            old.checks.len() + bindings.len()
+        );
+        revision_bound.check().await.unwrap();
+        assert_eq!(
+            old.assignments(
+                &bindings
+                    .iter()
+                    .map(|(name, _)| name.clone())
+                    .collect::<Vec<_>>()
+            )
+            .await
+            .unwrap(),
+            vec![
+                Some((b"one".to_vec(), one.epoch)),
+                Some((b"two".to_vec(), two.epoch)),
+                None
+            ]
+        );
+        let mut sequential = old.clone();
+        for (key, revision) in &bindings {
+            sequential = sequential.bind_assignment(key, *revision).await.unwrap();
+        }
+        assert_eq!(bound.checks, sequential.checks);
+        bound.check().await.unwrap();
+        old.assign("batch-two", b"changed".to_vec(), &a.capture_id)
+            .await
+            .unwrap();
+        assert!(bound.check().await.is_err());
+        assert!(revision_bound.check().await.is_err());
+        assert!(old
+            .bind_assignment_revisions(&bindings)
+            .await
+            .err()
+            .unwrap()
+            .is::<AssignmentChanged>());
+        assert!(sequential.check().await.is_err());
+        assert!(old.bind_assignments(&bindings).await.is_err());
+        old.check().await.unwrap();
+        let absent = old
+            .bind_assignments(&[("batch-absent".into(), 0)])
+            .await
+            .unwrap();
+        let revision_absent = old
+            .bind_assignment_revisions(&[("batch-absent".into(), 0)])
+            .await
+            .unwrap();
+        old.assign("batch-absent", b"move".to_vec(), &a.capture_id)
+            .await
+            .unwrap();
+        assert!(absent.check().await.is_err());
+        assert!(revision_absent.check().await.is_err());
+        old.check().await.unwrap();
+        let catalog_keys = (1..=64)
+            .map(|id| format!("catalog/placement/{id}"))
+            .collect::<Vec<_>>();
+        let published = a
+            .client
+            .txn(TxnRequest {
+                success: catalog_keys
+                    .iter()
+                    .map(|key| put(&old.assignment_key(key), b"target", 0))
+                    .collect(),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .into_inner();
+        let revision = published.header.unwrap().revision as u64;
+        assert!(published.succeeded);
+        let catalog_bindings = catalog_keys
+            .iter()
+            .map(|key| (key.clone(), revision))
+            .collect::<Vec<_>>();
+        let catalog_bound = old
+            .bind_assignment_revisions(&catalog_bindings)
+            .await
+            .unwrap();
+        catalog_bound.check().await.unwrap();
+        old.assign(&catalog_keys[63], b"moved".to_vec(), &a.capture_id)
+            .await
+            .unwrap();
+        assert!(catalog_bound.check().await.is_err());
+        old.check().await.unwrap();
+        // Cohorts share admission but preserve role and hint isolation. A
+        // single etcd write gives both new roles the same revision.
+        let layout = old
+            .assign("cohort-layout", b"layout".to_vec(), &a.capture_id)
+            .await
+            .unwrap();
+        let groups = vec![
+            (
+                old.clone(),
+                vec![
+                    ("cohort-layout".into(), layout.epoch),
+                    ("cohort-hint-a".into(), 0),
+                ],
+            ),
+            (
+                old.clone(),
+                vec![
+                    ("cohort-layout".into(), layout.epoch),
+                    ("cohort-hint-b".into(), 0),
+                ],
+            ),
+        ];
+        let bound = Authority::bind_assignment_groups(&groups).await.unwrap();
+        let members = vec![
+            (bound[0].clone(), "cohort-role-a".into(), b"a".to_vec()),
+            (bound[1].clone(), "cohort-role-b".into(), b"b".to_vec()),
+        ];
+        let assigned = Authority::assign_many(&members, &b.capture_id)
+            .await
+            .unwrap();
+        assert_eq!(assigned[0].epoch, assigned[1].epoch);
+        let receiver = b.registration();
+        let roles = vec![
+            (
+                "cohort-role-a".into(),
+                assigned[0].epoch,
+                a.capture_id.clone(),
+                old.coordinator_epoch,
+            ),
+            (
+                "cohort-role-b".into(),
+                assigned[1].epoch,
+                a.capture_id.clone(),
+                old.coordinator_epoch,
+            ),
+        ];
+        let accepted = receiver.assigned_many(&roles).await.unwrap();
+        let accepted = Authority::bind_assignment_groups(
+            &accepted
+                .into_iter()
+                .zip(groups.iter().map(|(_, bindings)| bindings.clone()))
+                .collect::<Vec<_>>(),
+        )
+        .await
+        .unwrap();
+        for child in &accepted {
+            child.check().await.unwrap();
+        }
+        let reused = Authority::assign_many(&members, &b.capture_id)
+            .await
+            .unwrap();
+        assert_eq!(
+            reused.iter().map(|c| c.epoch).collect::<Vec<_>>(),
+            assigned.iter().map(|c| c.epoch).collect::<Vec<_>>()
+        );
+        let mut changed = members.clone();
+        changed[1].2 = b"b-new".to_vec();
+        let current = Authority::assign_many(&changed, &b.capture_id)
+            .await
+            .unwrap();
+        assert_eq!(current[0].epoch, assigned[0].epoch);
+        assert!(current[1].epoch > assigned[1].epoch);
+        accepted[0].check().await.unwrap();
+        assert!(accepted[1].check().await.is_err());
+        assert!(receiver.assigned_many(&roles).await.is_err());
+        receiver.check().await.unwrap();
+        old.assign("cohort-hint-a", b"move".to_vec(), &a.capture_id)
+            .await
+            .unwrap();
+        assert!(current[0].check().await.is_err());
+        current[1].check().await.unwrap();
+        assert!(accepted[0].check().await.is_err());
+        old.check().await.unwrap();
+        // Exercise the complete real-etcd admission path at the progress bound,
+        // including existing hint values as well as role revisions and values.
+        let mut wide_hints = Vec::new();
+        for n in 0..MAX_AUTHORITY_COHORT {
+            let name = format!("cohort-wide-hint-{n}");
+            let saved = old
+                .assign(&name, b"stable".to_vec(), &a.capture_id)
+                .await
+                .unwrap();
+            wide_hints.push((name, saved.epoch));
+        }
+        let wide_groups = wide_hints
+            .iter()
+            .map(|hint| {
+                (
+                    old.clone(),
+                    vec![("cohort-layout".into(), layout.epoch), hint.clone()],
+                )
+            })
+            .collect::<Vec<_>>();
+        let wide_bound = Authority::bind_assignment_groups(&wide_groups)
+            .await
+            .unwrap();
+        let wide_members = wide_bound
+            .into_iter()
+            .enumerate()
+            .map(|(n, parent)| {
+                (
+                    parent,
+                    format!("cohort-wide-role-{n}"),
+                    n.to_string().into_bytes(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let wide_assigned = Authority::assign_many(&wide_members, &b.capture_id)
+            .await
+            .unwrap();
+        let wide_roles = wide_assigned
+            .iter()
+            .enumerate()
+            .map(|(n, child)| {
+                (
+                    format!("cohort-wide-role-{n}"),
+                    child.epoch,
+                    a.capture_id.clone(),
+                    old.coordinator_epoch,
+                )
+            })
+            .collect::<Vec<_>>();
+        let wide_accepted = receiver.assigned_many(&wide_roles).await.unwrap();
+        let wide_accepted = Authority::bind_assignment_groups(
+            &wide_accepted
+                .into_iter()
+                .zip(wide_groups.iter().map(|(_, bindings)| bindings.clone()))
+                .collect::<Vec<_>>(),
+        )
+        .await
+        .unwrap();
+        let wide_joined = Authority::intersect(&wide_accepted).await.unwrap();
+        assert!(wide_joined.checks.len() <= 120);
+        wide_joined.check().await.unwrap();
+        let reused_wide = Authority::assign_many(&wide_members, &b.capture_id)
+            .await
+            .unwrap();
+        assert_eq!(
+            reused_wide.iter().map(|c| c.epoch).collect::<Vec<_>>(),
+            wide_assigned.iter().map(|c| c.epoch).collect::<Vec<_>>()
+        );
+        let mut overflow = wide_groups.clone();
+        overflow.push(wide_groups[0].clone());
+        assert!(Authority::bind_assignment_groups(&overflow).await.is_err());
+        old.assign(
+            &wide_hints.last().unwrap().0,
+            b"moved".to_vec(),
+            &a.capture_id,
+        )
+        .await
+        .unwrap();
+        assert!(wide_joined.check().await.is_err());
+        assert!(wide_accepted.last().unwrap().check().await.is_err());
+        for child in &wide_accepted[..wide_accepted.len() - 1] {
+            child.check().await.unwrap();
+        }
+        old.check().await.unwrap();
+        println!(
+            "NATIVE_PROGRESS_COHORT_COMPLETE members={} compares={}",
+            MAX_AUTHORITY_COHORT,
+            wide_joined.checks.len()
+        );
+        let mut store = old.checkpoint_store("resignation-witness");
+        assert!(store.load().await.unwrap().is_none());
+        store.commit(b"before".to_vec()).await.unwrap();
+        let info_key =
+            format!("/tidb/cdc/{cluster}/default/changefeed/info/cas-witness").into_bytes();
+        let absent = store.read_record(info_key.clone()).await.unwrap();
+        assert!(absent.value.is_none());
+        store
+            .commit_records(b"before".to_vec(), vec![(absent, Some(b"target".to_vec()))])
+            .await
+            .unwrap();
+        let record = store.read_record(info_key.clone()).await.unwrap();
+        assert_eq!(record.value.as_deref(), Some(b"target".as_slice()));
+        assert_eq!(record.revision, store.revision() as i64);
+        // An external edit races a transaction whose manifest revision is
+        // still current. Neither part of that stale transaction may commit.
+        a.client
+            .txn(TxnRequest {
+                compare: vec![],
+                success: vec![put(&info_key, b"external", 0)],
+                failure: vec![],
+            })
+            .await
+            .unwrap();
+        assert!(store
+            .commit_records(
+                b"must-not-commit".to_vec(),
+                vec![(record, Some(b"must-not-overwrite".to_vec()))]
+            )
+            .await
+            .is_err());
+        assert_eq!(store.load().await.unwrap().unwrap(), b"before");
+        let external = store.read_record(info_key.clone()).await.unwrap();
+        assert_eq!(external.value.as_deref(), Some(b"external".as_slice()));
+        store
+            .commit_records(
+                b"before".to_vec(),
+                vec![(external, Some(b"target".to_vec()))],
+            )
+            .await
+            .unwrap();
+        let info_prefix = format!("/tidb/cdc/{cluster}/default/changefeed/info/").into_bytes();
+        let records = store.read_prefix(info_prefix, false).await.unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].key, info_key);
+        assert_eq!(records[0].value.as_deref(), Some(b"target".as_slice()));
+        let captures_prefix = format!("/tidb/cdc/{cluster}/__cdc_meta__/capture/").into_bytes();
+        assert_eq!(
+            store
+                .read_prefix(captures_prefix.clone(), true)
+                .await
+                .unwrap()
+                .len(),
+            2
+        );
+        assert!(store.read_prefix(captures_prefix, false).await.is_err());
+        let status_key =
+            format!("/tidb/cdc/{cluster}/default/changefeed/status/cas-witness").into_bytes();
+        a.client
+            .txn(TxnRequest {
+                success: vec![put(&status_key, b"checkpoint-100", 0)],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let saved_status = store.read_record(status_key.clone()).await.unwrap();
+        // A checkpoint race must reject both the new manifest and native info,
+        // even though ownership and the prior manifest revision still match.
+        a.client
+            .txn(TxnRequest {
+                success: vec![put(&status_key, b"checkpoint-101", 0)],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let saved_info = store.read_record(info_key.clone()).await.unwrap();
+        assert!(store
+            .commit_records(
+                b"wrong-baseline".to_vec(),
+                vec![
+                    (saved_info, Some(b"must-not-overwrite".to_vec())),
+                    (saved_status.clone(), saved_status.value.clone()),
+                ]
+            )
+            .await
+            .is_err());
+        assert_eq!(store.load().await.unwrap().unwrap(), b"before");
+        assert_eq!(
+            store
+                .read_record(info_key.clone())
+                .await
+                .unwrap()
+                .value
+                .as_deref(),
+            Some(b"target".as_slice())
+        );
+        let fresh_status = store.read_record(status_key.clone()).await.unwrap();
+        store
+            .commit_records(
+                b"before".to_vec(),
+                vec![(fresh_status.clone(), fresh_status.value.clone())],
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            store
+                .read_record(status_key)
+                .await
+                .unwrap()
+                .value
+                .as_deref(),
+            Some(b"checkpoint-101".as_slice())
+        );
+        a.resign().await.unwrap();
+        registration.check().await.unwrap();
+        assert!(old.check().await.is_err());
+        assert!(store.commit(b"stale".to_vec()).await.is_err());
+        assert!(store.read_record(info_key.clone()).await.is_err());
+        assert!(store
+            .read_prefix(
+                format!("/tidb/cdc/{cluster}/default/changefeed/info/").into_bytes(),
+                false
+            )
+            .await
+            .is_err());
+        assert_eq!(store.load().await.unwrap().unwrap(), b"before");
+        assert!(b.try_lead().await.unwrap());
+        let b_epoch = b.authority().unwrap().coordinator_epoch;
+        assert!(!a.try_lead().await.unwrap());
+        assert!(a.owner_epoch.unwrap() > b_epoch);
+        let after = a
+            .client
+            .range(RangeRequest {
+                key: capture.clone(),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .into_inner()
+            .kvs;
+        assert_eq!(before, after);
+        b.resign().await.unwrap();
+        assert!(a.try_lead().await.unwrap());
+        let current = a.authority().unwrap();
+        assert!(current.coordinator_epoch > old.coordinator_epoch);
+        let mut successor = current.checkpoint_store("resignation-witness");
+        assert_eq!(successor.load().await.unwrap().unwrap(), b"before");
+        successor.commit(b"after".to_vec()).await.unwrap();
+        assert!(store.commit(b"stale-again".to_vec()).await.is_err());
+        assert_eq!(successor.load().await.unwrap().unwrap(), b"after");
+        // Cross a heartbeat boundary with both captures and registration intact.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        registration.check().await.unwrap();
+        assert!(!*failure_a.borrow() && !*failure_b.borrow());
+        let final_capture = a
+            .client
+            .range(RangeRequest {
+                key: capture,
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .into_inner()
+            .kvs;
+        assert_eq!(before, final_capture);
+        let final_info = successor.read_record(info_key.clone()).await.unwrap();
+        assert_eq!(final_info.value.as_deref(), Some(b"target".as_slice()));
+        successor
+            .commit_records(b"after".to_vec(), vec![(final_info, None)])
+            .await
+            .unwrap();
+        assert!(successor
+            .read_record(info_key)
+            .await
+            .unwrap()
+            .value
+            .is_none());
+        successor.clear().await.unwrap();
+        a.close().await;
+        b.close().await;
+    }
+}
+
+#[cfg(test)]
+mod assignment_tests {
+    use super::*;
+    use crate::etcdserverpb::{
+        kv_server::{Kv, KvServer},
+        RangeResponse, TxnResponse,
+    };
+    use crate::mvccpb::KeyValue;
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    };
+    #[test]
+    fn ownership_revision_changes_do_not_mask_missing_or_foreign_cluster_headers() {
+        assert!(current_ownership(header(), false, 7)
+            .unwrap_err()
+            .is::<OwnershipChanged>());
+        assert!(current_ownership(header(), true, 7).is_ok());
+        assert!(!current_ownership(header(), false, 8)
+            .unwrap_err()
+            .is::<OwnershipChanged>());
+        assert!(!current_ownership(None, false, 7)
+            .unwrap_err()
+            .is::<OwnershipChanged>());
+    }
+    #[test]
+    fn routing_revision_changes_are_distinct_from_invalid_assignment_snapshots() {
+        use crate::etcdserverpb::{response_op::Response, ResponseOp};
+        let key = b"routing".to_vec();
+        let response = |record| ResponseOp {
+            response: Some(Response::ResponseRange(RangeResponse {
+                header: header(),
+                kvs: vec![record],
+            })),
+        };
+        let record = KeyValue {
+            key: key.clone(),
+            mod_revision: 11,
+            value: b"current".to_vec(),
+            ..Default::default()
+        };
+        let changed =
+            assignment_snapshot_checks(&[(key.clone(), 10)], vec![response(record.clone())])
+                .unwrap_err();
+        assert!(changed.is::<AssignmentChanged>());
+        for bad in [
+            KeyValue {
+                key: b"foreign".to_vec(),
+                ..record.clone()
+            },
+            KeyValue {
+                lease: 9,
+                ..record.clone()
+            },
+            KeyValue {
+                mod_revision: 0,
+                ..record
+            },
+        ] {
+            let error =
+                assignment_snapshot_checks(&[(key.clone(), 10)], vec![response(bad)]).unwrap_err();
+            assert!(!error.is::<AssignmentChanged>());
+        }
+    }
+    #[derive(Clone)]
+    struct State {
+        mode: u8,
+        entered: Arc<tokio::sync::Notify>,
+        invalid: Arc<AtomicBool>,
+        commits: Arc<Mutex<Vec<TxnRequest>>>,
+    }
+    fn header() -> Option<ResponseHeader> {
+        Some(ResponseHeader {
+            cluster_id: 7,
+            revision: 50,
+            ..Default::default()
+        })
+    }
+    #[tonic::async_trait]
+    impl Kv for State {
+        async fn range(
+            &self,
+            request: tonic::Request<RangeRequest>,
+        ) -> std::result::Result<tonic::Response<RangeResponse>, tonic::Status> {
+            let key = request.into_inner().key;
+            let kvs = if key.ends_with(b"/capture/worker") {
+                vec![KeyValue {
+                    key,
+                    create_revision: 9,
+                    mod_revision: 9,
+                    lease: 4,
+                    value: b"registered-worker".to_vec(),
+                    ..Default::default()
+                }]
+            } else if self.mode == 14 && key.starts_with(b"/tidb/ticdc-rs/test/maintainers/") {
+                vec![KeyValue {
+                    key,
+                    mod_revision: 50,
+                    value: b"existing-work".to_vec(),
+                    ..Default::default()
+                }]
+            } else if self.mode == 3
+                && key
+                    .windows(b"/admissions/".len())
+                    .any(|w| w == b"/admissions/")
+            {
+                vec![KeyValue {
+                    key,
+                    lease: 9,
+                    ..Default::default()
+                }]
+            } else {
+                vec![]
+            };
+            Ok(tonic::Response::new(RangeResponse {
+                header: header(),
+                kvs,
+            }))
+        }
+        async fn txn(
+            &self,
+            request: tonic::Request<TxnRequest>,
+        ) -> std::result::Result<tonic::Response<TxnResponse>, tonic::Status> {
+            let request = request.into_inner();
+            if matches!(self.mode, 12..=14) {
+                self.commits.lock().unwrap().push(request.clone());
+                if request
+                    .success
+                    .iter()
+                    .any(|op| matches!(op.request, Some(Request::RequestPut(_))))
+                {
+                    self.entered.notify_one();
+                    if self.mode == 12 {
+                        std::future::pending::<()>().await;
+                    }
+                    return Ok(tonic::Response::new(TxnResponse {
+                        header: header(),
+                        succeeded: false,
+                        responses: vec![],
+                    }));
+                }
+                let responses = request
+                    .success
+                    .iter()
+                    .map(|op| {
+                        let Some(Request::RequestRange(range)) = &op.request else {
+                            panic!("unexpected cohort request")
+                        };
+                        let kvs = if range.key.ends_with(b"/capture/worker") {
+                            vec![KeyValue {
+                                key: range.key.clone(),
+                                create_revision: 9,
+                                mod_revision: 9,
+                                lease: 4,
+                                value: b"registered-worker".to_vec(),
+                                ..Default::default()
+                            }]
+                        } else {
+                            vec![]
+                        };
+                        crate::etcdserverpb::ResponseOp {
+                            response: Some(
+                                crate::etcdserverpb::response_op::Response::ResponseRange(
+                                    RangeResponse {
+                                        header: header(),
+                                        kvs,
+                                    },
+                                ),
+                            ),
+                        }
+                    })
+                    .collect();
+                return Ok(tonic::Response::new(TxnResponse {
+                    header: header(),
+                    succeeded: true,
+                    responses,
+                }));
+            }
+            if self.mode >= 4 && !request.success.is_empty() {
+                self.commits.lock().unwrap().push(request.clone());
+                let responses = request
+                    .success
+                    .iter()
+                    .map(|op| {
+                        let Some(Request::RequestRange(range)) = &op.request else {
+                            panic!("assignment acceptance must be read only");
+                        };
+                        let owner = !range.range_end.is_empty();
+                        let mut key = range.key.clone();
+                        if owner {
+                            assert_eq!(
+                                (range.sort_order, range.sort_target, range.limit),
+                                (1, 2, 1)
+                            );
+                            key.extend_from_slice(b"/elected");
+                        }
+                        crate::etcdserverpb::ResponseOp {
+                            response: Some(
+                                crate::etcdserverpb::response_op::Response::ResponseRange(
+                                    RangeResponse {
+                                        header: header(),
+                                        kvs: vec![KeyValue {
+                                            key,
+                                            create_revision: if owner { 3 } else { 50 },
+                                            mod_revision: if self.mode == 7 && !owner {
+                                                49
+                                            } else {
+                                                50
+                                            },
+                                            lease: if owner || self.mode == 6 { 4 } else { 0 },
+                                            value: if range.keys_only {
+                                                Vec::new()
+                                            } else if owner {
+                                                if self.mode == 5 {
+                                                    b"other".to_vec()
+                                                } else {
+                                                    b"coordinator".to_vec()
+                                                }
+                                            } else {
+                                                b"work".to_vec()
+                                            },
+                                            ..Default::default()
+                                        }],
+                                    },
+                                ),
+                            ),
+                        }
+                    })
+                    .collect();
+                if self.mode == 8 {
+                    self.invalid.store(true, Ordering::SeqCst);
+                }
+                let mut header = header();
+                if self.mode == 9 {
+                    header.as_mut().unwrap().cluster_id = 8;
+                }
+                return Ok(tonic::Response::new(TxnResponse {
+                    header,
+                    succeeded: self.mode != 10,
+                    responses,
+                }));
+            }
+            if !request.success.is_empty() {
+                self.commits.lock().unwrap().push(request);
+                self.entered.notify_one();
+                if self.mode == 0 {
+                    std::future::pending::<()>().await;
+                }
+                return Ok(tonic::Response::new(TxnResponse {
+                    header: header(),
+                    succeeded: self.mode == 2,
+                    responses: vec![],
+                }));
+            }
+            Ok(tonic::Response::new(TxnResponse {
+                header: header(),
+                succeeded: request.compare.is_empty()
+                    || !self.invalid.load(Ordering::SeqCst)
+                    || (self.mode == 11
+                        && request.compare.iter().all(|check| {
+                            !check.key.starts_with(b"/tidb/ticdc-rs/test/maintainers/")
+                        })),
+                responses: vec![],
+            }))
+        }
+    }
+    struct Fixture {
+        authority: Authority,
+        state: State,
+        tasks: Vec<JoinHandle<()>>,
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            for task in &self.tasks {
+                task.abort();
+            }
+        }
+    }
+    async fn fixture(mode: u8) -> Fixture {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let state = State {
+            mode,
+            entered: Arc::default(),
+            invalid: Arc::default(),
+            commits: Arc::default(),
+        };
+        let (send, receive) = mpsc::channel(8);
+        let accept = tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                if send.send(Ok::<_, std::io::Error>(stream)).await.is_err() {
+                    break;
+                }
+            }
+        });
+        let service = state.clone();
+        let server = tokio::spawn(async move {
+            tonic::transport::Server::builder()
+                .add_service(KvServer::new(service))
+                .serve_with_incoming(ReceiverStream::new(receive))
+                .await
+                .unwrap();
+        });
+        let authority = Authority {
+            tls: Default::default(),
+            client: KvClient::connect(format!("http://{address}"))
+                .await
+                .unwrap(),
+            lease_client: LeaseClient::connect(format!("http://{address}"))
+                .await
+                .unwrap(),
+            checks: vec![],
+            etcd_cluster: 7,
+            epoch: 3,
+            coordinator_epoch: 3,
+            capture_id: "coordinator".into(),
+            local_capture_id: "coordinator".into(),
+            cdc_cluster: "test".into(),
+            failed: watch::channel(false).0,
+            ancestors: Vec::new(),
+        };
+        Fixture {
+            authority,
+            state,
+            tasks: vec![accept, server],
+        }
+    }
+    pub(crate) async fn test_coordinator_assignment(
+    ) -> (Authority, Authority, impl FnOnce(), impl Drop) {
+        let mut fixture = fixture(2).await;
+        fixture.authority.capture_id = "worker".into();
+        let coordinator = fixture.authority.clone();
+        let mut assignment = coordinator.child();
+        assignment
+            .checks
+            .push(compare(b"old-guard", 2, TargetUnion::ModRevision(10)));
+        let invalid = fixture.state.invalid.clone();
+        invalid.store(true, Ordering::SeqCst);
+        (
+            coordinator,
+            assignment,
+            move || invalid.store(false, Ordering::SeqCst),
+            fixture,
+        )
+    }
+    #[tokio::test]
+    async fn coordinator_placement_snapshot_uses_one_fenced_read() {
+        let mut fixture = fixture(4).await;
+        let authority = &mut fixture.authority;
+        authority
+            .checks
+            .push(compare(b"local-owner", 1, TargetUnion::CreateRevision(3)));
+        let feeds = ["layout".into(), "topology".into()];
+        let revisions = authority
+            .coordinator_assignments("coordinator", 3, &feeds, true)
+            .await
+            .unwrap();
+        assert_eq!(revisions, vec![Some((vec![], 50)); 2]);
+        {
+            let transactions = fixture.state.commits.lock().unwrap();
+            let [txn] = transactions.as_slice() else {
+                panic!("expected one guarded snapshot");
+            };
+            assert_eq!(txn.compare, authority.checks);
+            assert!(txn.failure.is_empty());
+            assert_eq!(txn.success.len(), 3);
+            for (index, op) in txn.success.iter().enumerate() {
+                let Some(Request::RequestRange(range)) = &op.request else {
+                    panic!("expected only range reads");
+                };
+                assert_eq!(range.keys_only, index != 0);
+            }
+        }
+        let records = authority
+            .coordinator_assignments("coordinator", 3, &feeds, false)
+            .await
+            .unwrap();
+        assert_eq!(records, vec![Some((b"work".to_vec(), 50)); 2]);
+    }
+
+    #[tokio::test]
+    async fn coordinator_placement_snapshot_fences_only_a_failed_local_compare() {
+        for (mode, fenced) in [(5, false), (6, false), (10, true)] {
+            let fixture = fixture(mode).await;
+            assert!(fixture
+                .authority
+                .coordinator_assignments("coordinator", 3, &["layout".into()], true)
+                .await
+                .is_err());
+            assert_eq!(*fixture.authority.failed.borrow(), fenced);
+        }
+    }
+
+    #[tokio::test]
+    async fn cohort_bindings_coread_common_keys_and_keep_sibling_failure_independent() {
+        let fixture = fixture(11).await;
+        let groups = vec![
+            (
+                fixture.authority.clone(),
+                vec![("layout".into(), 50), ("hint-a".into(), 50)],
+            ),
+            (
+                fixture.authority.clone(),
+                vec![("layout".into(), 50), ("hint-b".into(), 50)],
+            ),
+        ];
+        let children = Authority::bind_assignment_groups(&groups).await.unwrap();
+        {
+            let requests = fixture.state.commits.lock().unwrap();
+            assert_eq!(requests.len(), 1);
+            assert_eq!(requests[0].success.len(), 3);
+        }
+        assert!(children[0]
+            .checks
+            .iter()
+            .any(|c| c.key == fixture.authority.assignment_key("hint-a")));
+        assert!(!children[0]
+            .checks
+            .iter()
+            .any(|c| c.key == fixture.authority.assignment_key("hint-b")));
+        assert!(children[1]
+            .checks
+            .iter()
+            .any(|c| c.key == fixture.authority.assignment_key("hint-b")));
+        children[0].fail();
+        assert!(children[0].check().await.is_err());
+        children[1].check().await.unwrap();
+        fixture.authority.check().await.unwrap();
+        let mut conflicting = groups.clone();
+        conflicting[1].1[0].1 += 1;
+        assert!(Authority::bind_assignment_groups(&conflicting)
+            .await
+            .is_err());
+        let mut stale = groups.clone();
+        for (_, bindings) in &mut stale {
+            bindings[0].1 = 49;
+        }
+        let error = Authority::bind_assignment_groups(&stale)
+            .await
+            .err()
+            .unwrap();
+        assert!(error.is::<AssignmentChanged>());
+        fixture.authority.check().await.unwrap();
+        assert!(Authority::bind_assignment_groups(&[]).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn cohort_acceptance_checks_shared_owner_and_retains_only_each_own_role() {
+        let fixture = fixture(4).await;
+        let roles = vec![
+            ("role-a".into(), 50, "coordinator".into(), 3),
+            ("role-b".into(), 50, "coordinator".into(), 3),
+        ];
+        let children = fixture.authority.assigned_many(&roles).await.unwrap();
+        {
+            let requests = fixture.state.commits.lock().unwrap();
+            assert_eq!(requests.len(), 1);
+            assert_eq!(requests[0].success.len(), 3);
+        }
+        for (i, child) in children.iter().enumerate() {
+            assert!(child
+                .checks
+                .iter()
+                .any(|c| c.key == fixture.authority.assignment_key(&roles[i].0)));
+            assert!(!child
+                .checks
+                .iter()
+                .any(|c| c.key == fixture.authority.assignment_key(&roles[1 - i].0)));
+        }
+        children[0].fail();
+        children[1].check().await.unwrap();
+        fixture.authority.check().await.unwrap();
+        assert!(fixture
+            .authority
+            .assigned_many(&[roles[0].clone(), roles[0].clone()])
+            .await
+            .is_err());
+        for mode in [5, 6, 7, 8, 9, 10] {
+            let fixture = self::fixture(mode).await;
+            assert!(
+                fixture.authority.assigned_many(&roles).await.is_err(),
+                "mode {mode}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn uncertain_cohort_commit_fences_all_submitters_but_known_rejection_does_not() {
+        let fixture = fixture(12).await;
+        let members = vec![
+            (fixture.authority.child(), "a".into(), b"one".to_vec()),
+            (fixture.authority.child(), "b".into(), b"two".to_vec()),
+        ];
+        let submitted = members.clone();
+        let task = tokio::spawn(async move { Authority::assign_many(&submitted, "worker").await });
+        tokio::time::timeout(RPC, fixture.state.entered.notified())
+            .await
+            .unwrap();
+        task.abort();
+        assert!(task.await.err().unwrap().is_cancelled());
+        assert!(members.iter().all(|(a, _, _)| *a.failed.borrow()));
+        fixture.authority.check().await.unwrap();
+        let fixture = self::fixture(13).await;
+        let members = vec![
+            (fixture.authority.child(), "a".into(), b"one".to_vec()),
+            (fixture.authority.child(), "b".into(), b"two".to_vec()),
+        ];
+        let error = Authority::assign_many(&members, "worker")
+            .await
+            .err()
+            .unwrap();
+        assert!(error.is::<OwnershipChanged>());
+        assert!(members.iter().all(|(a, _, _)| !*a.failed.borrow()));
+        fixture.authority.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn routing_snapshot_uses_one_read_and_preserves_each_revision_value_and_absence() {
+        use crate::etcdserverpb::{response_op::Response, ResponseOp};
+        let mut fixture = fixture(11).await;
+        let registration = compare(b"registration", 4, TargetUnion::Lease(12));
+        fixture.authority.checks.push(registration.clone());
+        let bindings = vec![("layout".into(), 50), ("catalog".into(), 50)];
+        let bound = fixture.authority.bind_assignments(&bindings).await.unwrap();
+        {
+            let requests = fixture.state.commits.lock().unwrap();
+            assert_eq!(requests.len(), 1);
+            assert_eq!(requests[0].success.len(), bindings.len());
+            assert!(requests[0]
+                .success
+                .iter()
+                .all(|op| matches!(op.request, Some(Request::RequestRange(_)))));
+        }
+        assert_eq!(
+            fixture
+                .authority
+                .assignments(
+                    &bindings
+                        .iter()
+                        .map(|(name, _)| name.clone())
+                        .collect::<Vec<_>>()
+                )
+                .await
+                .unwrap(),
+            vec![Some((b"work".to_vec(), 50)), Some((b"work".to_vec(), 50))]
+        );
+        assert!(fixture.authority.assignments(&[]).await.is_err());
+        assert!(fixture
+            .authority
+            .assignments(&(0..129).map(|n| n.to_string()).collect::<Vec<_>>())
+            .await
+            .is_err());
+        assert!(bound.checks.contains(&registration));
+        for (feed, revision) in &bindings {
+            let key = fixture.authority.assignment_key(feed);
+            assert!(bound.checks.contains(&compare(
+                &key,
+                2,
+                TargetUnion::ModRevision(*revision as i64)
+            )));
+            assert!(bound
+                .checks
+                .contains(&compare(&key, 3, TargetUnion::Value(b"work".to_vec()))));
+        }
+        bound.check().await.unwrap();
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(bound.check().await.is_err());
+        fixture.authority.check().await.unwrap();
+
+        let key = b"present".to_vec();
+        let missing = b"missing".to_vec();
+        let record = KeyValue {
+            key: key.clone(),
+            value: b"value".to_vec(),
+            mod_revision: 10,
+            ..Default::default()
+        };
+        let response = |records| ResponseOp {
+            response: Some(Response::ResponseRange(RangeResponse {
+                header: header(),
+                kvs: records,
+            })),
+        };
+        let keys = [(key.clone(), 10), (missing.clone(), 0)];
+        let checks = assignment_snapshot_checks(
+            &keys,
+            vec![response(vec![record.clone()]), response(vec![])],
+        )
+        .unwrap();
+        assert_eq!(
+            checks,
+            vec![
+                compare(&key, 2, TargetUnion::ModRevision(10)),
+                compare(&key, 3, TargetUnion::Value(b"value".to_vec())),
+                compare(&missing, 2, TargetUnion::ModRevision(0))
+            ]
+        );
+        assert!(assignment_snapshot_checks(&keys, vec![response(vec![record.clone()])]).is_err());
+        assert!(assignment_snapshot_checks(
+            &[(key.clone(), 10)],
+            vec![ResponseOp { response: None }]
+        )
+        .is_err());
+        for bad in [
+            KeyValue {
+                key: missing.clone(),
+                ..record.clone()
+            },
+            KeyValue {
+                lease: 9,
+                ..record.clone()
+            },
+            KeyValue {
+                mod_revision: 0,
+                ..record.clone()
+            },
+            KeyValue {
+                mod_revision: 11,
+                ..record.clone()
+            },
+        ] {
+            assert!(
+                assignment_snapshot_checks(&[(key.clone(), 10)], vec![response(vec![bad])])
+                    .is_err()
+            );
+        }
+        assert!(assignment_snapshot_checks(
+            &[(key.clone(), 0)],
+            vec![response(vec![record.clone()])]
+        )
+        .is_err());
+        assert!(assignment_snapshot_checks(
+            &[(key.clone(), 10)],
+            vec![response(vec![record.clone(), record.clone()])]
+        )
+        .is_err());
+        assert!(assignment_snapshot_checks(
+            &[(key.clone(), 10), (key.clone(), 10)],
+            vec![response(vec![record.clone()]), response(vec![record])]
+        )
+        .is_err());
+        assert!(
+            assignment_snapshot_checks(&[(missing, u64::MAX)], vec![response(vec![])]).is_err()
+        );
+    }
+    #[tokio::test]
+    async fn catalog_revision_cohort_fences_mixed_hints_without_exhausting_etcd_compares() {
+        let mut fixture = fixture(11).await;
+        let barrier = compare(b"routing-barrier", 2, TargetUnion::ModRevision(9));
+        fixture.authority.checks.push(barrier.clone());
+        let bindings = (1..=64)
+            .map(|table| {
+                (
+                    format!("feed/placement/{table}"),
+                    if table % 2 == 0 { table } else { 0 },
+                )
+            })
+            .collect::<Vec<_>>();
+        let child = fixture
+            .authority
+            .bind_assignment_revisions(&bindings)
+            .await
+            .unwrap();
+        assert_eq!(child.checks.len(), 65);
+        assert!(child.checks.contains(&barrier));
+        for (key, revision) in &bindings {
+            assert!(child.checks.contains(&compare(
+                &fixture.authority.assignment_key(key),
+                2,
+                TargetUnion::ModRevision(*revision as i64)
+            )));
+        }
+        child.check().await.unwrap();
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(child.check().await.is_err());
+        assert!(fixture
+            .authority
+            .bind_assignment_revisions(&bindings)
+            .await
+            .err()
+            .unwrap()
+            .is::<AssignmentChanged>());
+        fixture.authority.check().await.unwrap();
+        assert!(!*fixture.authority.failed.borrow());
+        assert!(fixture
+            .authority
+            .bind_assignment_revisions(&[])
+            .await
+            .is_err());
+        assert!(fixture
+            .authority
+            .bind_assignment_revisions(&[("hint".into(), u64::MAX)])
+            .await
+            .is_err());
+        fixture.authority.checks.extend((0..56).map(|n| {
+            compare(
+                format!("ancestor{n}").as_bytes(),
+                2,
+                TargetUnion::ModRevision(1),
+            )
+        }));
+        assert!(fixture
+            .authority
+            .bind_assignment_revisions(&bindings)
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn an_explicit_hint_fences_the_absence_cohort_but_keeps_its_parent_and_barrier_live() {
+        let mut fixture = fixture(11).await;
+        let barrier = compare(b"routing-barrier", 2, TargetUnion::ModRevision(9));
+        fixture.authority.checks.push(barrier.clone());
+        let feeds = vec![
+            "7:managed:c:f/placement/1".into(),
+            "7:managed:c:f/placement/2".into(),
+        ];
+        let child = fixture
+            .authority
+            .bind_absent_assignments(&feeds)
+            .await
+            .unwrap();
+        assert!(child.checks.contains(&barrier));
+        for feed in &feeds {
+            assert!(child.checks.contains(&compare(
+                &fixture.authority.assignment_key(feed),
+                2,
+                TargetUnion::ModRevision(0)
+            )));
+        }
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(child.check().await.is_err());
+        assert!(fixture
+            .authority
+            .bind_absent_assignments(&feeds)
+            .await
+            .is_err());
+        assert!(!*fixture.authority.failed.borrow());
+        fixture.authority.check().await.unwrap();
+        let too_many = (0..65).map(|n| format!("hint{n}")).collect::<Vec<_>>();
+        assert!(fixture
+            .authority
+            .bind_absent_assignments(&too_many)
+            .await
+            .is_err());
+        fixture.authority.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn assignment_acceptance_coreads_owner_and_work_under_registration_and_rechecks_child() {
+        let mut fixture = fixture(4).await;
+        fixture.authority.local_capture_id = "worker".into();
+        let registration = compare(b"registration", 4, TargetUnion::Lease(12));
+        fixture.authority.checks.push(registration.clone());
+        let assigned = fixture
+            .authority
+            .assigned("7:managed:c:f", 50, "coordinator", 3)
+            .await
+            .unwrap();
+        {
+            let requests = fixture.state.commits.lock().unwrap();
+            assert_eq!(requests.len(), 1);
+            assert_eq!(requests[0].compare, vec![registration.clone()]);
+            assert_eq!(requests[0].success.len(), 2);
+            assert_eq!((assigned.epoch, assigned.coordinator_epoch), (50, 3));
+            assert_eq!(assigned.local_capture_id, "worker");
+            assert_eq!(assigned.capture_id, "coordinator");
+            assert!(assigned.checks.contains(&registration));
+            for value in [
+                TargetUnion::ModRevision(50),
+                TargetUnion::Value(b"work".to_vec()),
+                TargetUnion::CreateRevision(3),
+                TargetUnion::Lease(4),
+                TargetUnion::Value(b"coordinator".to_vec()),
+            ] {
+                assert!(assigned
+                    .checks
+                    .iter()
+                    .any(|c| c.target_union == Some(value.clone())));
+            }
+        }
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(assigned.check().await.is_err());
+        assert!(!*fixture.authority.failed.borrow());
+    }
+    #[tokio::test]
+    async fn assignment_acceptance_rejects_stale_owner_work_lease_postread_change_and_foreign_cluster(
+    ) {
+        // Mode8 changes the records after their atomic read, before the final
+        // child compare. Only an invalid registration/cluster fences the parent.
+        for mode in [5, 6, 7, 8, 9, 10] {
+            let fixture = fixture(mode).await;
+            assert!(
+                fixture
+                    .authority
+                    .assigned("7:managed:c:f", 50, "coordinator", 3)
+                    .await
+                    .is_err(),
+                "mode={mode}"
+            );
+            assert_eq!(
+                *fixture.authority.failed.borrow(),
+                matches!(mode, 9 | 10),
+                "mode={mode}"
+            );
+        }
+    }
+    #[tokio::test]
+    async fn cohort_intersection_retains_every_durable_and_local_failure_fence() {
+        let fixture = fixture(2).await;
+        let a = fixture
+            .authority
+            .bind_assignment("7:managed:c:f/a", 0)
+            .await
+            .unwrap();
+        let b = fixture
+            .authority
+            .bind_assignment("7:managed:c:f/b", 0)
+            .await
+            .unwrap();
+        let joined = Authority::intersect(&[a.clone(), b.clone(), a.clone()])
+            .await
+            .unwrap();
+        assert_eq!(joined.checks.len(), a.checks.len() + b.checks.len());
+        for check in a.checks.iter().chain(&b.checks) {
+            assert!(joined.checks.contains(check));
+        }
+        b.fail();
+        assert!(joined.check().await.is_err());
+        a.check().await.unwrap();
+        fixture.authority.check().await.unwrap();
+        let b = fixture
+            .authority
+            .bind_assignment("7:managed:c:f/b", 0)
+            .await
+            .unwrap();
+        let joined = Authority::intersect(&[a, b]).await.unwrap();
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(joined.check().await.is_err());
+        fixture.authority.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn full_progress_cohort_retains_every_member_and_rejects_overflow() {
+        let fixture = fixture(2).await;
+        let mut members = Vec::new();
+        for n in 0..MAX_AUTHORITY_COHORT {
+            members.push(
+                fixture
+                    .authority
+                    .bind_assignment(&format!("7:managed:c:f/range-{n}"), 0)
+                    .await
+                    .unwrap(),
+            );
+        }
+        let joined = Authority::intersect(&members).await.unwrap();
+        for member in &members {
+            for check in &member.checks {
+                assert!(joined.checks.contains(check));
+            }
+        }
+        let mut overflow = members.clone();
+        overflow.push(members[0].clone());
+        assert!(Authority::intersect(&overflow).await.is_err());
+        members.last().unwrap().fail();
+        assert!(joined.check().await.is_err());
+        members[0].check().await.unwrap();
+        fixture.authority.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn progress_cohort_acceptance_bindings_and_intersection_share_the_full_bound() {
+        let fixture = fixture(4).await;
+        let roles = (0..MAX_AUTHORITY_COHORT)
+            .map(|n| (format!("wide-role-{n}"), 50, "coordinator".into(), 3))
+            .collect::<Vec<_>>();
+        let accepted = fixture.authority.assigned_many(&roles).await.unwrap();
+        let groups = accepted
+            .into_iter()
+            .enumerate()
+            .map(|(n, child)| {
+                (
+                    child,
+                    vec![("wide-catalog".into(), 50), (format!("wide-hint-{n}"), 50)],
+                )
+            })
+            .collect::<Vec<_>>();
+        let bound = Authority::bind_assignment_groups(&groups).await.unwrap();
+        let joined = Authority::intersect(&bound).await.unwrap();
+        assert_eq!(bound.len(), MAX_AUTHORITY_COHORT);
+        for (n, child) in bound.iter().enumerate() {
+            let own = fixture.authority.assignment_key(&format!("wide-hint-{n}"));
+            assert!(child.checks.iter().any(|c| c.key == own));
+            for check in &child.checks {
+                assert!(joined.checks.contains(check));
+            }
+        }
+        let mut overflow = roles.clone();
+        overflow.push(roles[0].clone());
+        assert!(fixture.authority.assigned_many(&overflow).await.is_err());
+        bound.last().unwrap().fail();
+        assert!(joined.check().await.is_err());
+        for child in &bound[..bound.len() - 1] {
+            child.check().await.unwrap();
+        }
+        fixture.authority.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn cohort_intersection_rejects_conflicts_context_and_unbounded_compares() {
+        let fixture = fixture(2).await;
+        let a = fixture
+            .authority
+            .bind_assignment("7:managed:c:f/a", 0)
+            .await
+            .unwrap();
+        let mut conflict = a.child();
+        conflict.checks[0].target_union = Some(TargetUnion::Version(1));
+        assert!(Authority::intersect(&[a.clone(), conflict]).await.is_err());
+        let mut other = a.child();
+        other.coordinator_epoch += 1;
+        assert!(Authority::intersect(&[a.clone(), other]).await.is_err());
+        let mut large = a.child();
+        for n in 0..121 {
+            large.checks.push(compare(
+                format!("key{n}").as_bytes(),
+                0,
+                TargetUnion::Version(0),
+            ));
+        }
+        assert!(Authority::intersect(&[large]).await.is_err());
+        assert!(Authority::intersect(&[]).await.is_err());
+        a.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn a_busy_native_layout_gate_skips_background_admission_without_fencing_parent() {
+        let fixture = fixture(3).await;
+        let attempt = tokio::time::timeout(
+            Duration::from_secs(2),
+            fixture.authority.try_admit("source-spans"),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(attempt.is_none());
+        fixture.authority.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn a_changed_routing_hint_fences_only_its_child_operation() {
+        let fixture = fixture(2).await;
+        let child = fixture
+            .authority
+            .bind_assignment("7:managed:c:f/hint", 0)
+            .await
+            .unwrap();
+        child.check().await.unwrap();
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(child.check().await.is_err());
+        assert!(*child.failed.borrow());
+        assert!(!*fixture.authority.failed.borrow());
+        fixture.authority.check().await.unwrap();
+    }
+    #[tokio::test]
+    async fn a_fenced_parent_invalidates_every_derived_operation_even_if_etcd_still_matches() {
+        let fixture = fixture(2).await;
+        let child = fixture
+            .authority
+            .bind_assignment("7:managed:c:f/hint", 0)
+            .await
+            .unwrap();
+        let grandchild = child
+            .bind_assignment("7:managed:c:f/slot", 0)
+            .await
+            .unwrap();
+        grandchild.check().await.unwrap();
+        fixture.authority.fail();
+        assert!(grandchild.check().await.is_err());
+    }
+    #[tokio::test]
+    async fn cancelling_an_assignment_commit_fences_the_coordinator_with_an_uncertain_outcome() {
+        let fixture = fixture(0).await;
+        let authority = fixture.authority.clone();
+        let request = tokio::spawn(async move {
+            authority
+                .assign("7:managed:controller:feed", b"work".to_vec(), "worker")
+                .await
+        });
+        tokio::time::timeout(Duration::from_secs(1), fixture.state.entered.notified())
+            .await
+            .unwrap();
+        assert!(!*fixture.authority.failed.borrow());
+        request.abort();
+        let _ = request.await;
+        assert!(*fixture.authority.failed.borrow());
+        assert_eq!(fixture.state.commits.lock().unwrap().len(), 1);
+    }
+    #[tokio::test]
+    async fn a_declined_assignment_compare_has_a_known_outcome_and_keeps_the_coordinator_alive() {
+        let fixture = fixture(1).await;
+        let error = fixture
+            .authority
+            .assign("7:managed:controller:feed", b"work".to_vec(), "worker")
+            .await
+            .err()
+            .unwrap();
+        assert!(error.is::<OwnershipChanged>());
+        assert!(!*fixture.authority.failed.borrow());
+        let commits = fixture.state.commits.lock().unwrap();
+        let checks = &commits[0].compare;
+        assert!(checks
+            .iter()
+            .any(|c| c.target_union == Some(TargetUnion::CreateRevision(9))));
+        assert!(checks
+            .iter()
+            .any(|c| c.target_union == Some(TargetUnion::Lease(4))));
+        assert!(checks
+            .iter()
+            .any(|c| c.target_union == Some(TargetUnion::ModRevision(0))));
+    }
+    #[tokio::test]
+    async fn a_declined_assignment_at_the_current_revision_does_not_fence_the_coordinator() {
+        let fixture = fixture(14).await;
+        let error = fixture
+            .authority
+            .assign("7:managed:controller:feed", b"work".to_vec(), "worker")
+            .await
+            .err()
+            .unwrap();
+        assert!(error.is::<OwnershipChanged>(), "{error:#}");
+        assert!(!*fixture.authority.failed.borrow());
+        fixture.authority.check().await.unwrap();
+        let commits = fixture.state.commits.lock().unwrap();
+        assert!(commits
+            .iter()
+            .flat_map(|request| &request.compare)
+            .any(|check| check.target_union == Some(TargetUnion::ModRevision(50))));
+    }
+    #[tokio::test]
+    async fn feed_fencing_uses_the_assignment_revision_without_changing_coordinator_or_gc_identity()
+    {
+        let fixture = fixture(2).await;
+        let assigned = fixture
+            .authority
+            .assign("7:managed:controller:feed", b"work".to_vec(), "worker")
+            .await
+            .unwrap();
+        assert_eq!(assigned.epoch, 50);
+        assert_eq!(assigned.coordinator_epoch, 3);
+        assert_eq!(
+            crate::gc_scope::Scope::new(&assigned, Some(50))
+                .unwrap()
+                .fence
+                .owner,
+            3
+        );
+        assigned.check().await.unwrap();
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(assigned.check().await.is_err());
+        assert!(*assigned.failed.borrow());
+        assert!(!*fixture.authority.failed.borrow());
+        fixture.authority.check().await.unwrap();
+    }
+}

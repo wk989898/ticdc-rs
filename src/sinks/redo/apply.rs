@@ -21,12 +21,10 @@ use std::{
 };
 use tokio::sync::watch;
 mod batch;
-#[cfg(test)]
-#[path = "apply/pinned_mysql_writer_tests.rs"]
-mod pinned_mysql_writer_tests;
-#[cfg(test)]
-include!("apply/apply_inline_tests.rs");
 pub(super) use batch::Rows;
+#[cfg(test)]
+pub(crate) use pinned_mysql_writer_tests::execute_mysql_writer_native_event;
+
 /// A short, bounded proof cache. A root change or a one-second age forces
 /// target revalidation; source schema fingerprints keep DDL versions separate.
 pub(super) struct ValidationCache {
@@ -1387,13 +1385,1249 @@ pub async fn follow_monitored(
 }
 
 #[cfg(test)]
-#[path = "apply/route_test.rs"]
-mod route_test;
+mod pinned_mysql_writer_tests {
+    //! Original sink inputs through the native redo DDL executor and real routing.
+    use super::*;
+    use serde_json::json;
+    use sqlx::Row;
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/mysql-writer-original-native.json"
+        ))
+        .unwrap()
+    }
+    fn rules() -> crate::table_route::Spec {
+        crate::table_route::Spec::from_replica(&json!({"case_sensitive":true,"sink":{"dispatchers":[{"matcher":["source_db.*"],"target-schema":"target_db","target-table":"{table}_routed"}]}})).unwrap()
+    }
+    fn calls(native: &Value) -> Vec<&Value> {
+        native["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| {
+                row["root"] == "TestMysqlWriterExecDDLUsesRoutedSchemaName"
+                    && row["kind"] == "operation_Writer.execDDL"
+            })
+            .collect()
+    }
+    fn event(call: &Value) -> &Value {
+        &call["data"]["arguments"]["items"][1]["value"]
+    }
+
+    #[test]
+    fn original_routed_schema_and_table_queries_keep_native_targets() {
+        let native = fixture();
+        let calls = calls(&native);
+        assert_eq!(calls.len(), 2);
+        let router = rules().compile().unwrap();
+        // These are the two source SQL literals in the pinned original Go test.
+        for (call, source) in calls.iter().zip([
+            "CREATE DATABASE `source_db`",
+            "CREATE TABLE `source_db`.`source_table` (`id` INT PRIMARY KEY)",
+        ]) {
+            let value = event(call);
+            let input = &value["event"];
+            let target = router
+                .route(
+                    input["schema_name"].as_str().unwrap(),
+                    input["table_name"].as_str().unwrap(),
+                )
+                .unwrap();
+            assert_eq!(target.schema, value["target_schema"].as_str().unwrap());
+            assert_eq!(target.table, value["target_table"].as_str().unwrap());
+            assert_eq!(
+                router
+                    .rewrite_ddl(
+                        source,
+                        input["schema_name"].as_str().unwrap(),
+                        input["type"].as_u64().unwrap()
+                    )
+                    .unwrap(),
+                input["query"].as_str().unwrap()
+            );
+        }
+    }
+
+    /// The Go sink input already contains its routed query and target getters.
+    /// Preserve optional source metadata when present; do not synthesize missing metadata.
+    /// The native redo executor is also the production raw-DDL replay path.
+    pub(crate) async fn execute_mysql_writer_native_event(
+        down: &mut MySqlConnection,
+        value: &Value,
+        id: &str,
+    ) -> Result<()> {
+        let input = &value["event"];
+        let mut ext = Extension::default();
+        let mut table_id = 0;
+        if !value["table_info"].is_null() {
+            let info = &value["table_info"]["table_info"];
+            let mut table = Table::from_value(
+                info,
+                input["schema_name"].as_str().unwrap(),
+                input["table_name"].as_str().unwrap(),
+            )?;
+            table_id = table.id;
+            table.set_target(crate::table_route::Name::new(
+                value["target_schema"].as_str().unwrap(),
+                value["target_table"].as_str().unwrap(),
+            ))?;
+            ext.after.push(serde_json::from_str(&table.fingerprint)?);
+        }
+        let record = Record::ddl(
+            value["target_schema"].as_str().unwrap(),
+            value["target_table"].as_str().unwrap(),
+            table_id,
+            input["finished_ts"].as_u64().unwrap(),
+            input["type"].as_u64().unwrap(),
+            input["query"].as_str().unwrap(),
+            ext,
+        )?;
+        let record = Record::decode(&record.encode()?)?;
+        assert_eq!(
+            record
+                .value
+                .get("ddl")
+                .get("table-name")
+                .get("db-name")
+                .text()?,
+            value["target_schema"].as_str().unwrap()
+        );
+        execute_ddl(down, id, 0, &record, false).await
+    }
+    fn wire(path: &std::path::Path) -> Result<Vec<Value>> {
+        std::fs::read(path)?
+            .split(|byte| *byte == b'\n')
+            .filter(|line| !line.is_empty())
+            .map(|line| Ok(serde_json::from_slice(line)?))
+            .collect()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires owned MYSQL_WRITER_DDL_TARGET and WIRE"]
+    async fn original_routed_ddl_selects_actual_target_database_and_creates_only_target_objects(
+    ) -> Result<()> {
+        let uri = std::env::var("MYSQL_WRITER_DDL_TARGET")?;
+        let trace = std::path::PathBuf::from(std::env::var("MYSQL_WRITER_DDL_WIRE")?);
+        let mut down = crate::sql_sink::connect(&uri).await?;
+        crate::worker::metadata(&mut down).await?;
+        down.execute("DROP DATABASE IF EXISTS target_db").await?;
+        let absent: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='source_db'",
+        )
+        .fetch_one(&mut down)
+        .await?;
+        assert_eq!(absent, 0);
+        let native = fixture();
+        let calls = calls(&native);
+        assert_eq!(calls.len(), 2);
+        let mut observations = Vec::new();
+        for call in calls {
+            let value = event(call);
+            let input = &value["event"];
+            let first = wire(&trace)?.len();
+            execute_mysql_writer_native_event(&mut down, value, &uuid::Uuid::new_v4().to_string())
+                .await?;
+            let selected: Option<String> = sqlx::query_scalar("SELECT DATABASE()")
+                .fetch_one(&mut down)
+                .await?;
+            let commands = wire(&trace)?
+                .into_iter()
+                .skip(first)
+                .filter(|row| row["kind"] == "request" && row["command"] == 3)
+                .map(|row| row["sql"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>();
+            let query = input["query"].as_str().unwrap();
+            // Production may add its provenance comment; compare the executable SQL.
+            let executable = commands
+                .iter()
+                .map(|sql| {
+                    sql.strip_prefix("/*")
+                        .and_then(|body| body.split_once("*/"))
+                        .map_or(sql.as_str(), |(_, body)| body.trim_start())
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(executable.iter().filter(|sql| **sql == query).count(), 1);
+            let use_target = commands
+                .iter()
+                .filter(|sql| sql.as_str() == "USE `target_db`")
+                .count();
+            if input["type"] == 3 {
+                assert_eq!(selected.as_deref(), Some("target_db"));
+                assert_eq!(use_target, 1);
+                let columns = sqlx::query("SHOW COLUMNS FROM target_db.source_table_routed")
+                    .fetch_all(&mut down)
+                    .await?;
+                assert_eq!(columns.len(), 1);
+                assert_eq!(columns[0].try_get::<String, _>("Field")?, "id");
+                assert_eq!(
+                    String::from_utf8(columns[0].try_get::<Vec<u8>, _>("Key")?)?,
+                    "PRI"
+                );
+            } else {
+                assert_eq!(use_target, 0);
+            }
+            let source_objects: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='source_db'",
+            )
+            .fetch_one(&mut down)
+            .await?;
+            assert_eq!(source_objects, 0);
+            observations.push(json!({"root":call["root"],"site":call["site"],"sequence":call["sequence"],"query":query,"target_schema":value["target_schema"],"target_table":value["target_table"],"selected_database":selected,"use_target":use_target,"source_objects":source_objects,"commands":commands,"source_metadata_present":!value["table_info"].is_null()}));
+        }
+        println!(
+            "MYSQL_WRITER_NATIVE_ROUTED_DDL {}",
+            json!({"completed":true,"observations":observations,"missing_metadata_not_invented":true,"real_target_objects_verified":true})
+        );
+        Ok(())
+    }
+}
 
 #[cfg(test)]
-#[path = "apply/tests.rs"]
-mod tests;
+mod route_test {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn rules() -> crate::table_route::Spec {
+        crate::table_route::Spec::from_replica(&json!({"sink":{"dispatchers":[{"matcher":["*.*"],"target-schema":"{schema}_dst","target-table":"{table}_dst"}]}})).unwrap()
+    }
+    fn database(db: &str, kind: u64) -> Value {
+        json!({"type":kind,"schema_name":db,"binlog":{"DBInfo":{"id":42,"db_name":{"O":db,"L":db},"charset":"utf8mb4","collate":"utf8mb4_bin"}}})
+    }
+    fn view(db: &str, other: &str) -> Value {
+        json!({"type":21,"schema_name":db,"table_name":"v","sql_mode":0,
+        "query":"CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW v AS SELECT 1",
+        "binlog":{"TableInfo":{"id":43,"name":{"O":"v","L":"v"},"charset":"utf8mb4","view":{
+            "view_select":format!("SELECT a.id AS id,b.v AS v,'{db}.base literal' AS note FROM `{db}`.base AS a JOIN `{other}`.other AS b ON a.id=b.id"),
+            "view_algorithm":1,"view_security":1,"view_checkoption":1,"view_cols":[]}}}})
+    }
+    fn frame(job: &Value, rules: &crate::table_route::Spec, before: Vec<Value>) -> Record {
+        let ddl = crate::schema_ddl::prepare_routed(job, 100, rules).unwrap();
+        let record = Record::ddl(
+            ddl.table.target_db(),
+            ddl.table.target_name(),
+            0,
+            100,
+            job["type"].as_u64().unwrap(),
+            &ddl.query,
+            Extension {
+                job: Some(job.clone()),
+                table_route: rules.clone(),
+                before,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Record::decode(&record.encode().unwrap()).unwrap()
+    }
+
+    fn archive_table(db: &str, name: &str, id: i64, weak: bool) -> Table {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/sql-batch-native.json"
+        ))
+        .unwrap();
+        let mut schema = fixture["tables"][if weak { "weak" } else { "pk" }].clone();
+        schema["id"] = id.into();
+        schema["charset"] = "utf8mb4".into();
+        schema["collate"] = "utf8mb4_bin".into();
+        for column in schema["cols"].as_array_mut().unwrap() {
+            column["type"]["Charset"] = "binary".into();
+            column["type"]["Collate"] = "binary".into();
+        }
+        let mut table = Table::from_value_mode(&schema, db, name, weak).unwrap();
+        rules()
+            .compile()
+            .unwrap()
+            .project_table(&mut table)
+            .unwrap();
+        table
+    }
+    fn archive_row(table: &Table, ts: u64, values: &[i64], delete: bool) -> Record {
+        let values: Vec<String> = values.iter().map(ToString::to_string).collect();
+        Record::from_values(
+            table,
+            ts - 1,
+            ts,
+            table.id,
+            (!delete).then_some(values.as_slice()),
+            delete.then_some(values.as_slice()),
+            None,
+            None,
+            delete.then_some(values.clone()),
+        )
+        .unwrap()
+    }
+    fn archive_schema(table: &Table) -> Value {
+        serde_json::from_str(&table.fingerprint).unwrap()
+    }
+    fn archive_object(job: &Value, ts: u64) -> Record {
+        let ddl = crate::schema_ddl::prepare_routed(job, ts, &rules()).unwrap();
+        Record::ddl(
+            ddl.table.target_db(),
+            ddl.table.target_name(),
+            0,
+            ts,
+            job["type"].as_u64().unwrap(),
+            &ddl.query,
+            Extension {
+                job: Some(job.clone()),
+                table_route: rules(),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    }
+    fn archive_ddl(job: Value, ts: u64, before: &[&Table], after: &[&Table]) -> Record {
+        let kind = job["type"].as_u64().unwrap();
+        let query = rules()
+            .compile()
+            .unwrap()
+            .rewrite_ddl(
+                job["query"].as_str().unwrap(),
+                job["schema_name"].as_str().unwrap(),
+                kind,
+            )
+            .unwrap();
+        let table = after.first().or_else(|| before.first()).unwrap();
+        Record::ddl(
+            table.target_db(),
+            table.target_name(),
+            table.id,
+            ts,
+            kind,
+            &query,
+            Extension {
+                job: Some(job),
+                table_route: rules(),
+                before: before.iter().map(|t| archive_schema(t)).collect(),
+                after: after.iter().map(|t| archive_schema(t)).collect(),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires TABLE_ROUTE_TEST_TARGET and retained TABLE_ROUTE_TEST_DIRECTORY"]
+    async fn real_routed_archives_resume_after_ddl_before_checkpoint_without_source_names() {
+        use crate::redo::archive::Writer;
+        use std::{fs, path::PathBuf};
+        let uri = std::env::var("TABLE_ROUTE_TEST_TARGET").unwrap();
+        let directory = PathBuf::from(std::env::var("TABLE_ROUTE_TEST_DIRECTORY").unwrap());
+        fs::create_dir_all(&directory).unwrap();
+        for native_only in [false, true] {
+            let suffix = uuid::Uuid::new_v4().simple().to_string();
+            let source = format!("archive_src_{suffix}");
+            let target = format!("{source}_dst");
+            let base = archive_table(&source, "base", 41, false);
+            let weak = archive_table(&source, "weak", 51, true);
+            let renamed = archive_table(&source, "renamed", 41, false);
+            let weak_new = archive_table(&source, "weak_new", 51, true);
+            let truncated = archive_table(&source, "renamed", 42, false);
+            let source_info = |table: &Table| {
+                let mut schema: Value =
+                    serde_json::from_str(&table.source_table().unwrap().fingerprint).unwrap();
+                schema["name"] = json!({"O":table.name,"L":table.name});
+                schema
+            };
+            let rename = json!({"type":47,"table_id":41,"schema_name":source,
+            "query":format!("RENAME TABLE `{source}`.base TO `{source}`.renamed,`{source}`.weak TO `{source}`.weak_new"),
+            "involving_schema_info":[{"database":source,"table":"base"},{"database":source,"table":"renamed"},{"database":source,"table":"weak"},{"database":source,"table":"weak_new"}],
+            "binlog":{"MultipleTableInfos":[source_info(&renamed),source_info(&weak_new)]}});
+            let mut view_job = view(&source, &source);
+            view_job["binlog"]["TableInfo"]["view"]["view_select"] =
+                format!("SELECT b.id AS id,b.u AS u,b.v AS v FROM `{source}`.renamed AS b").into();
+            let mut drop_view = view_job.clone();
+            drop_view["type"] = 24.into();
+            let truncate = json!({"type":11,"table_id":41,"schema_name":source,"table_name":"renamed","query":format!("TRUNCATE TABLE `{source}`.renamed"),"binlog":{"TableInfo":source_info(&truncated)}});
+            let absent = |table: &Table| {
+                let mut absent = Table::absent_mode(&source, &table.name, table.force_replicate);
+                rules()
+                    .compile()
+                    .unwrap()
+                    .project_table(&mut absent)
+                    .unwrap();
+                absent
+            };
+            let removed = absent(&truncated);
+            let weak_removed = absent(&weak_new);
+            let drop_table = |table: &Table| json!({"type":4,"table_id":table.id,"schema_name":source,"table_name":table.name,"query":format!("DROP TABLE {}",table.qualified)});
+            let mut records = vec![archive_object(&database(&source, 1), 20)];
+            for table in [&base, &weak] {
+                records.push(
+                    Record::ddl(
+                        table.target_db(),
+                        table.target_name(),
+                        table.id,
+                        30,
+                        3,
+                        &table.create_sql(0).unwrap(),
+                        Extension {
+                            after: vec![archive_schema(table)],
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap(),
+                );
+            }
+            records.extend([
+                archive_row(&base, 40, &[1, 10, 100], false),
+                archive_row(&base, 40, &[2, 20, 200], false),
+                archive_row(&weak, 40, &[1, 10, 100], false),
+                archive_row(&weak, 40, &[1, 10, 100], false),
+                archive_ddl(rename.clone(), 50, &[&base, &weak], &[&renamed, &weak_new]),
+                archive_row(&renamed, 60, &[3, 30, 300], false),
+                archive_row(&weak_new, 60, &[1, 10, 100], true),
+                archive_object(&view_job, 70),
+                archive_ddl(truncate, 75, &[&renamed], &[&truncated]),
+                archive_row(&truncated, 76, &[9, 90, 900], false),
+                archive_object(&drop_view, 80),
+                archive_ddl(drop_table(&truncated), 90, &[&truncated], &[&removed]),
+                archive_ddl(drop_table(&weak_new), 90, &[&weak_new], &[&weak_removed]),
+                archive_object(&database(&source, 2), 100),
+            ]);
+            let meta = Meta::new(10, json!({"snapshot":false,"table_route":rules()})).unwrap();
+            let indexed = directory.join(format!("{suffix}-indexed"));
+            let mut writer = Writer::open(&indexed, Some(meta.clone()), 16 << 20)
+                .await
+                .unwrap();
+            writer.begin().await.unwrap();
+            for record in records {
+                writer.append(vec![record]).await.unwrap();
+            }
+            writer.commit(meta.capture.clone(), 110, 10).await.unwrap();
+            writer.close().await.unwrap();
+            let path = if native_only {
+                let path = directory.join(format!("{suffix}-native"));
+                fs::create_dir(&path).unwrap();
+                for entry in fs::read_dir(&indexed).unwrap() {
+                    let entry = entry.unwrap();
+                    let name = entry.file_name();
+                    let name = name.to_str().unwrap();
+                    if name.ends_with(".log") || name.ends_with(".meta") {
+                        fs::copy(entry.path(), path.join(name)).unwrap();
+                    }
+                }
+                assert!(!path.join("archive.sqlite").exists());
+                path
+            } else {
+                indexed
+            };
+            let location = Location::file(&path).unwrap();
+            let mut reader = Reader::open_location(&location).await.unwrap();
+            let restored_meta = reader.meta().await.unwrap();
+            let mut restored = reader.batch(50, 0, 64 << 10).await.unwrap();
+            assert_eq!(restored.len(), 1);
+            let (rename_seq, rename_record) = restored.remove(0);
+            let ext = rename_record.extension().unwrap().unwrap();
+            assert_eq!(ext.job.as_ref(), Some(&rename));
+            assert_eq!(ext.table_route, rules());
+            assert_eq!(ext.before[0]["id"], 41);
+            assert_eq!(ext.before[1]["id"], 51);
+            let renamed_meta = Table::from_value(&ext.after[0], "", "").unwrap();
+            assert_eq!(renamed_meta.db, source);
+            assert_eq!(renamed_meta.target_db(), target);
+            assert_eq!(renamed_meta.id, 41);
+            let truncated_row = reader.batch(76, 0, 64 << 10).await.unwrap();
+            assert_eq!(truncated_row.len(), 1);
+            assert_eq!(
+                truncated_row[0]
+                    .1
+                    .value
+                    .get("row")
+                    .get("row")
+                    .get("table")
+                    .get("tbl-id")
+                    .int()
+                    .unwrap(),
+                42
+            );
+            reader.close().await.unwrap();
+            let (_stop, receiver) = watch::channel(false);
+            let options = Options {
+                bytes: 64 << 10,
+                start: None,
+                disk_bytes: 16 << 20,
+            };
+            assert_eq!(
+                once(
+                    &location,
+                    &uri,
+                    options,
+                    Some(40),
+                    receiver.clone(),
+                    None,
+                    None
+                )
+                .await
+                .unwrap(),
+                40
+            );
+            let (mut down, checkpoint, _) =
+                connect_replay(&uri, &restored_meta, None, None, Some(&location), None)
+                    .await
+                    .unwrap();
+            assert_eq!(checkpoint, 40);
+            for table in [&base, &weak] {
+                let count: i64 = sqlx::query_scalar(
+                    format!("SELECT COUNT(*) FROM {}", table.target_qualified()).as_str(),
+                )
+                .fetch_one(&mut down)
+                .await
+                .unwrap();
+                assert_eq!(count, 2);
+            }
+            let barrier: u64 =
+                sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
+                    .bind(&restored_meta.id)
+                    .fetch_one(&mut down)
+                    .await
+                    .unwrap();
+            assert!(
+                barrier < checkpoint,
+                "ordinary replay advanced the SQL barrier"
+            );
+            let mut reader = Reader::open_location(&location).await.unwrap();
+            align_barrier(&mut down, &reader, &restored_meta.id, checkpoint)
+                .await
+                .unwrap();
+            reader.close().await.unwrap();
+            // A completed durable DDL intent with the old root checkpoint is the
+            // state left by process loss between implicit-commit SQL and ack.
+            ddl_record(
+                &mut down,
+                &restored_meta,
+                40,
+                50,
+                rename_seq,
+                &rename_record,
+            )
+            .await
+            .unwrap();
+            let pending: (u64, i64, i64) = sqlx::query_as(
+                "SELECT ts,seq,CAST(done AS SIGNED) FROM tidb_cdc.redo_pending WHERE id=?",
+            )
+            .bind(&restored_meta.id)
+            .fetch_one(&mut down)
+            .await
+            .unwrap();
+            assert_eq!(pending, (50, rename_seq, 1));
+            let checkpoint: u64 =
+                sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
+                    .bind(&restored_meta.id)
+                    .fetch_one(&mut down)
+                    .await
+                    .unwrap();
+            assert_eq!(checkpoint, 40);
+            fs::write(path.join("interrupted-rename.json"),serde_json::to_vec_pretty(&json!({"id":restored_meta.id,"checkpoint":checkpoint,"ts":50,"seq":rename_seq,"done":1})).unwrap()).unwrap();
+            down.close().await.unwrap();
+            for boundary in [70, 70, 79, 79] {
+                assert_eq!(
+                    once(
+                        &location,
+                        &uri,
+                        options,
+                        Some(boundary),
+                        receiver.clone(),
+                        None,
+                        None
+                    )
+                    .await
+                    .unwrap(),
+                    boundary
+                );
+                let mut down = crate::sql_sink::connect(&uri).await.unwrap();
+                let rows:Vec<(i64,i64,i64)>=sqlx::query_as(format!("SELECT CAST(id AS SIGNED),CAST(u AS SIGNED),CAST(v AS SIGNED) FROM {}.v_dst ORDER BY id",quote(&target)).as_str()).fetch_all(&mut down).await.unwrap();
+                assert_eq!(
+                    rows,
+                    if boundary == 70 {
+                        vec![(1, 10, 100), (2, 20, 200), (3, 30, 300)]
+                    } else {
+                        vec![(9, 90, 900)]
+                    }
+                );
+                let weak_count: i64 = sqlx::query_scalar(
+                    format!("SELECT COUNT(*) FROM {}", weak_new.target_qualified()).as_str(),
+                )
+                .fetch_one(&mut down)
+                .await
+                .unwrap();
+                assert_eq!(weak_count, 1);
+                let pending: i64 =
+                    sqlx::query_scalar("SELECT COUNT(*) FROM tidb_cdc.redo_pending WHERE id=?")
+                        .bind(&restored_meta.id)
+                        .fetch_one(&mut down)
+                        .await
+                        .unwrap();
+                assert_eq!(pending, 0);
+                down.close().await.unwrap();
+            }
+            let mut down = crate::sql_sink::connect(&uri).await.unwrap();
+            down.execute(
+                format!(
+                    "CREATE TABLE {}.sentinel(id INT PRIMARY KEY)",
+                    quote(&target)
+                )
+                .as_str(),
+            )
+            .await
+            .unwrap();
+            down.execute(format!("INSERT INTO {}.sentinel VALUES(99)", quote(&target)).as_str())
+                .await
+                .unwrap();
+            down.close().await.unwrap();
+            for _ in 0..2 {
+                assert_eq!(
+                    once(
+                        &location,
+                        &uri,
+                        options,
+                        Some(110),
+                        receiver.clone(),
+                        None,
+                        None
+                    )
+                    .await
+                    .unwrap(),
+                    110
+                );
+            }
+            let mut down = crate::sql_sink::connect(&uri).await.unwrap();
+            let kept: i32 =
+                sqlx::query_scalar(format!("SELECT id FROM {}.sentinel", quote(&target)).as_str())
+                    .fetch_one(&mut down)
+                    .await
+                    .unwrap();
+            assert_eq!(kept, 99);
+            let objects: Vec<String> = sqlx::query_scalar(
+            "SELECT CAST(TABLE_NAME AS CHAR) FROM information_schema.tables WHERE table_schema=?",
+        )
+        .bind(&target)
+        .fetch_all(&mut down)
+        .await
+        .unwrap();
+            assert_eq!(objects, ["sentinel"]);
+            let absent: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name=?",
+            )
+            .bind(&source)
+            .fetch_one(&mut down)
+            .await
+            .unwrap();
+            assert_eq!(absent, 0);
+            let members: Vec<String> = sqlx::query_scalar(
+                "SELECT CAST(table_name AS CHAR) FROM tidb_cdc.table_members WHERE feed=?",
+            )
+            .bind(feed(&restored_meta.id))
+            .fetch_all(&mut down)
+            .await
+            .unwrap();
+            assert_eq!(members.len(), 5);
+            assert!(members
+                .iter()
+                .all(|name| name.starts_with(&format!("{target}."))));
+            let result = json!({"source":source,"target":target,"archive":path,"id":restored_meta.id,"native_only":native_only,"final_checkpoint":110,"source_physical_ids":[41,42,51],"rename_root_checkpoint_before_recovery":40,"weak_rows_after_delete":1,"completed":true});
+            fs::write(
+                path.join("routing-replay-verification.json"),
+                serde_json::to_vec_pretty(&result).unwrap(),
+            )
+            .unwrap();
+            println!("TABLE_ROUTE_ARCHIVE_RECEIPT {result}");
+        }
+    }
+
+    #[test]
+    fn cold_object_frames_keep_source_metadata_and_validate_target_name_overlays() {
+        let rules = rules();
+        let job = view("source", "other");
+        let record = frame(
+            &job,
+            &rules,
+            vec![json!({"db_name":"source","table_name":"base","id":51})],
+        );
+        let ddl = record.value.get("ddl");
+        assert_eq!(
+            ddl.get("table-name").get("db-name").text().unwrap(),
+            "source_dst"
+        );
+        assert_eq!(
+            ddl.get("table-name").get("tbl-name").text().unwrap(),
+            "v_dst"
+        );
+        let names = ddl.get("ddl").get("blocked-table-names").array().unwrap();
+        assert_eq!(names.len(), 1);
+        assert_eq!(names[0].get("schema-name").text().unwrap(), "source_dst");
+        assert_eq!(names[0].get("table-name").text().unwrap(), "base_dst");
+        let ext = record.extension().unwrap().unwrap();
+        assert_eq!(ext.job.as_ref(), Some(&job));
+        assert_eq!(ext.before[0]["id"], 51);
+        assert_eq!(ext.table_route, rules);
+        let mut wrong = ext.before[0].clone();
+        wrong["ticdc_rs_target"] = json!({"schema":"wrong","table":"base_dst"});
+        assert!(ext.target_name(&wrong).is_err());
+        let legacy = Extension {
+            before: vec![
+                json!({"db_name":"s","table_name":"t","ticdc_rs_target":{"schema":"d","table":"r"}}),
+            ],
+            ..Default::default()
+        };
+        assert_eq!(
+            legacy.target_names().unwrap(),
+            [("d".into(), "r".into())].into()
+        );
+        assert!(serde_json::to_value(Extension::default())
+            .unwrap()
+            .get("table_route")
+            .is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "requires TABLE_ROUTE_TEST_TARGET real MySQL or TiDB"]
+    async fn real_routed_objects_survive_cold_frames_and_preserve_unselected_targets() {
+        use sqlx::Executor;
+        let uri = std::env::var("TABLE_ROUTE_TEST_TARGET").unwrap();
+        let rules = rules();
+        for cold in [false, true] {
+            let suffix = uuid::Uuid::new_v4().simple().to_string();
+            let db = format!("object_src_{suffix}");
+            let other = format!("object_other_{suffix}");
+            let target = format!("{db}_dst");
+            let other_target = format!("{other}_dst");
+            let id = uuid::Uuid::new_v4().to_string();
+            let mut down = crate::sql_sink::connect(&uri).await.unwrap();
+            crate::configure_session(&mut down).await.unwrap();
+            crate::worker::metadata(&mut down).await.unwrap();
+            for source in [&db, &other] {
+                let job = database(source, 1);
+                if cold {
+                    execute_ddl(&mut down, &id, 1, &frame(&job, &rules, vec![]), false)
+                        .await
+                        .unwrap();
+                } else {
+                    crate::schema_ddl::prepare_routed(&job, 100, &rules)
+                        .unwrap()
+                        .execute(&mut down, "object-test", false)
+                        .await
+                        .unwrap();
+                }
+            }
+            down.execute(
+                format!(
+                    "CREATE TABLE {}.base_dst (id INT PRIMARY KEY);",
+                    quote(&target)
+                )
+                .as_str(),
+            )
+            .await
+            .unwrap();
+            down.execute(
+                format!(
+                    "CREATE TABLE {}.other_dst (id INT PRIMARY KEY,v VARCHAR(40));",
+                    quote(&other_target)
+                )
+                .as_str(),
+            )
+            .await
+            .unwrap();
+            down.execute(format!("INSERT INTO {}.base_dst VALUES(7)", quote(&target)).as_str())
+                .await
+                .unwrap();
+            down.execute(
+                format!(
+                    "INSERT INTO {}.other_dst VALUES(7,'payload')",
+                    quote(&other_target)
+                )
+                .as_str(),
+            )
+            .await
+            .unwrap();
+            let job = view(&db, &other);
+            let original = job.clone();
+            for replay in [false, true] {
+                // A fresh connection and decoded native frame model independent
+                // cold DDL execution. Durable archive restart is tested separately.
+                down = crate::sql_sink::connect(&uri).await.unwrap();
+                crate::configure_session(&mut down).await.unwrap();
+                if cold {
+                    execute_ddl(&mut down, &id, 2, &frame(&job, &rules, vec![]), replay)
+                        .await
+                        .unwrap();
+                } else {
+                    crate::schema_ddl::prepare_routed(&job, 100, &rules)
+                        .unwrap()
+                        .execute(&mut down, "object-test", replay)
+                        .await
+                        .unwrap();
+                }
+                crate::view_ddl::validate_catalog(&mut down, &job, true, &rules)
+                    .await
+                    .unwrap();
+                let rows: Vec<(i32, String, String)> = sqlx::query_as(
+                    format!(
+                        "SELECT id,CAST(v AS CHAR),CAST(note AS CHAR) FROM {}.v_dst",
+                        quote(&target)
+                    )
+                    .as_str(),
+                )
+                .fetch_all(&mut down)
+                .await
+                .unwrap();
+                assert_eq!(rows, [(7, "payload".into(), format!("{db}.base literal"))]);
+                assert_eq!(job, original);
+            }
+            let alter = database(&db, 26);
+            if cold {
+                execute_ddl(&mut down, &id, 3, &frame(&alter, &rules, vec![]), false)
+                    .await
+                    .unwrap();
+            } else {
+                crate::schema_ddl::prepare_routed(&alter, 100, &rules)
+                    .unwrap()
+                    .execute(&mut down, "object-test", false)
+                    .await
+                    .unwrap();
+            }
+            if cold {
+                down.execute(
+                    format!(
+                        "CREATE TABLE {}.sentinel (id INT PRIMARY KEY)",
+                        quote(&target)
+                    )
+                    .as_str(),
+                )
+                .await
+                .unwrap();
+                down.execute(
+                    format!("INSERT INTO {}.sentinel VALUES(99)", quote(&target)).as_str(),
+                )
+                .await
+                .unwrap();
+            }
+            let drop = database(&db, 2);
+            if cold {
+                let before = vec![
+                    json!({"db_name":db,"table_name":"base","id":51}),
+                    json!({"db_name":db,"table_name":"v","view":job["binlog"]["TableInfo"]["view"]}),
+                ];
+                execute_ddl(&mut down, &id, 4, &frame(&drop, &rules, before), false)
+                    .await
+                    .unwrap();
+                let kept: i32 = sqlx::query_scalar(
+                    format!("SELECT id FROM {}.sentinel", quote(&target)).as_str(),
+                )
+                .fetch_one(&mut down)
+                .await
+                .unwrap();
+                assert_eq!(kept, 99);
+                let removed:i64=sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=? AND table_name IN ('base_dst','v_dst')").bind(&target).fetch_one(&mut down).await.unwrap();
+                assert_eq!(removed, 0);
+            } else {
+                crate::schema_ddl::prepare_routed(&drop, 100, &rules)
+                    .unwrap()
+                    .execute(&mut down, "object-test", false)
+                    .await
+                    .unwrap();
+            }
+            let absent: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name IN (?,?)",
+            )
+            .bind(&db)
+            .bind(&other)
+            .fetch_one(&mut down)
+            .await
+            .unwrap();
+            assert_eq!(absent, 0);
+            let other_rows: i64 = sqlx::query_scalar(
+                format!("SELECT COUNT(*) FROM {}.other_dst", quote(&other_target)).as_str(),
+            )
+            .fetch_one(&mut down)
+            .await
+            .unwrap();
+            assert_eq!(other_rows, 1);
+            println!("TABLE_ROUTE_OBJECT_RECEIPT {{\"source\":\"{db}\",\"target\":\"{target}\",\"cold\":{cold}}}");
+        }
+    }
+}
 
 #[cfg(test)]
-#[path = "apply/native_baseline_test.rs"]
-mod native_baseline_test;
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires isolated ADMISSION_TEST_TARGET real MySQL or TiDB"]
+    async fn offline_apply_waits_for_managed_session_and_excludes_other_appliers() -> Result<()> {
+        let url = std::env::var("ADMISSION_TEST_TARGET")?;
+        let meta = Meta::new(100, serde_json::json!({"owner": "1:managed:test"}))?;
+        let (previous, _) = connect(&url, &meta, None, None).await?;
+
+        // A disconnected capture's SQL session can outlive it during DDL.
+        let mut takeover = std::pin::pin!(connect(&url, &meta, None, None));
+        assert!(tokio::time::timeout(Duration::from_secs(2), &mut takeover)
+            .await
+            .is_err());
+        previous.close().await?;
+        let (current, checkpoint) = takeover.await?;
+        assert_eq!(checkpoint, meta.base);
+
+        let error = connect(&url, &meta, None, None).await.unwrap_err();
+        assert!(error.to_string().contains("another redo applier"));
+        current.close().await?;
+        Ok(())
+    }
+
+    #[test]
+    fn decoded_schema_cache_tracks_complete_metadata_and_bounds_retained_memory() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/sql-batch-native.json"
+        ))
+        .unwrap();
+        let mut schema = fixture["tables"]["pk"].clone();
+        schema["db_name"] = "cache_db".into();
+        schema["table_name"] = "items".into();
+        let mut cache = DecodedSchemas::default();
+        let first = cache.get(&schema).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&first, &cache.get(&schema).unwrap()));
+        let mut changed = schema.clone();
+        changed["cols"][1]["name"] = serde_json::json!({"O":"renamed","L":"renamed"});
+        let renamed = cache.get(&changed).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&first, &renamed));
+        assert_eq!(renamed.columns[1].name, "renamed");
+        changed["ticdc_rs_filtered_data"] = true.into();
+        let filtered = cache.get(&changed).unwrap();
+        assert!(filtered.filtered_data && !renamed.filtered_data);
+        changed["cols"][0]["state"] = 0.into();
+        assert!(cache.get(&changed).is_err());
+        assert!(std::sync::Arc::ptr_eq(&first, &cache.get(&schema).unwrap()));
+        for i in 0..100 {
+            let mut next = schema.clone();
+            next["table_name"] = format!("items_{i}").into();
+            cache.get(&next).unwrap();
+            assert!(cache.entries.len() <= 32 && cache.bytes <= DECODED_SCHEMA_BUDGET);
+        }
+        let mut oversized = schema.clone();
+        oversized["comment"] = "x".repeat(1 << 18).into();
+        let before = (cache.entries.len(), cache.bytes);
+        let large = cache.get(&oversized).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(
+            &large,
+            &cache.get(&oversized).unwrap()
+        ));
+        assert_eq!((cache.entries.len(), cache.bytes), before);
+        let wide: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/redo-wide-ycsb-schema.json"
+        ))
+        .unwrap();
+        let decoded = cache.get(&wide).unwrap();
+        assert_eq!(decoded.columns.len(), 101);
+        assert!(std::sync::Arc::ptr_eq(&decoded, &cache.get(&wide).unwrap()));
+        assert!(cache.bytes <= DECODED_SCHEMA_BUDGET);
+    }
+    #[test]
+    fn validation_proofs_expire_change_root_and_exclude_unversioned_schemas() {
+        let mut cache = ValidationCache::default();
+        let (mut schemas, since) = cache.begin("root-a");
+        schemas.insert("schema-v1".into());
+        schemas.insert("native:db.table".into());
+        cache.finish("root-a", schemas, since);
+        assert_eq!(cache.begin("root-a").0, HashSet::from(["schema-v1".into()]));
+        let (_, original_since) = cache.begin("root-a");
+        assert_eq!(original_since, since); // Reuse must not extend the proof.
+        assert!(cache.begin("root-b").0.is_empty());
+        cache.finish(
+            "root-b",
+            HashSet::from(["schema-v2".into()]),
+            Instant::now() - Duration::from_secs(2),
+        );
+        assert!(cache.begin("root-b").0.is_empty());
+        cache.finish(
+            "root-b",
+            (0..129).map(|n| format!("schema-{n}")).collect(),
+            Instant::now(),
+        );
+        assert!(cache.begin("root-b").0.is_empty());
+        cache.finish(
+            "root-b",
+            HashSet::from(["x".repeat((1 << 20) + 1)]),
+            Instant::now(),
+        );
+        assert!(cache.begin("root-b").0.is_empty());
+    }
+
+    use crate::ddl_audit::{Chunk, Row};
+    use serde_json::Value;
+
+    #[test]
+    fn native_redo_text_and_binary_have_distinct_sql_encodings() {
+        let bytes = M::Binary("中国".as_bytes().to_vec());
+        assert_eq!(
+            native_sql(&bytes, 254, 0, "gbk", chrono_tz::UTC).unwrap(),
+            "CONVERT(X'e4b8ade59bbd' USING utf8mb4)"
+        );
+        assert_eq!(
+            native_sql(&bytes, 252, 1, "binary", chrono_tz::UTC).unwrap(),
+            "X'e4b8ade59bbd'"
+        );
+        assert_eq!(
+            native_sql(&M::Nil, 254, 0, "gbk", chrono_tz::UTC).unwrap(),
+            "NULL"
+        );
+        assert_eq!(
+            native_sql(
+                &M::String("2001-09-09 09:46:40.123456".into()),
+                7,
+                0,
+                "binary",
+                crate::sql_timestamp::zone("Asia/Shanghai").unwrap()
+            )
+            .unwrap(),
+            "CONVERT_TZ('2001-09-09 09:46:40.123456','Asia/Shanghai','+00:00')"
+        );
+    }
+
+    #[test]
+    fn managed_session_identity_uses_the_manifest_generation_and_rejects_missing_binding() {
+        let state =
+            serde_json::json!({"cluster_id":7,"owner":"7:managed:controller:feed/redo/generation"});
+        let first = Meta::new(10, state.clone()).unwrap();
+        let second = Meta::new(10, state).unwrap();
+        assert_ne!(first.id, second.id);
+        assert_eq!(
+            session_feed(&first).unwrap(),
+            session_feed(&second).unwrap()
+        );
+        assert_eq!(source_cluster(&first).unwrap(), 7);
+        let unbound = Meta::new(10, serde_json::json!({"cluster_id":0,"owner":null})).unwrap();
+        assert!(session_feed(&unbound).is_err());
+        assert!(source_cluster(&unbound).is_err());
+    }
+
+    #[test]
+    fn exchange_needs_two_schemas_and_declared_ordinary_row_proofs() -> Result<()> {
+        let f: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/exchange-job.json"))?;
+        let exchange = crate::exchange::Exchange::from_job(&f["job"])?;
+        let before = f["before"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| Table::from_value(s, "", ""))
+            .collect::<Result<Vec<_>>>()?;
+        let after = before
+            .iter()
+            .map(|t| Ok(serde_json::from_str(&exchange.after(t)?.fingerprint)?))
+            .collect::<Result<Vec<Value>>>()?;
+        let ext = Extension {
+            before: before
+                .iter()
+                .map(|t| serde_json::from_str(&t.fingerprint))
+                .collect::<std::result::Result<_, _>>()?,
+            after,
+            job: Some(f["job"].clone()),
+            ..Default::default()
+        };
+        let record =
+            |ext| Record::ddl("exchange_probe", "nt", 115, 100, 42, &exchange.query(), ext);
+        assert!(declare_ddl(&record(Extension::default())?, &mut HashMap::new()).is_err());
+        assert!(declare_ddl(&record(ext.clone())?, &mut HashMap::new()).is_err());
+        let mut checks = HashMap::new();
+        declare_ddl(
+            &record(Extension {
+                ddl_totals: Some(vec![Some(2), Some(1)]),
+                ..ext
+            })?,
+            &mut checks,
+        )?;
+        assert_eq!(checks.len(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn ddl_proofs_require_declarations_and_preserve_native_none_frames() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/generated-tables.json"
+        ))
+        .unwrap();
+        let table = Table::from_value(&fixture["tables"][0]["table_info"], "db", "t").unwrap();
+        let schema: Value = serde_json::from_str(&table.fingerprint).unwrap();
+        let ext = Extension {
+            before: vec![schema.clone()],
+            after: vec![schema],
+            job: Some(serde_json::json!({"id":1})),
+            ..Default::default()
+        };
+        let record = |ext| {
+            Record::ddl(
+                "db",
+                "t",
+                table.id,
+                100,
+                60,
+                "ALTER TABLE t COMMENT='x'",
+                ext,
+            )
+            .unwrap()
+        };
+        let mut checks = HashMap::new();
+        let error = declare_ddl(&record(ext.clone()), &mut checks)
+            .err()
+            .unwrap();
+        assert!(error.is::<ddl::Fatal>());
+        assert!(checks.is_empty());
+        let legacy = record(Extension::default()).encode().unwrap();
+        assert!(!Record::decode(&legacy)
+            .unwrap()
+            .value
+            .get("_ticdc_rs")
+            .text()
+            .unwrap()
+            .contains("ddl_totals"));
+        declare_ddl(
+            &record(Extension {
+                ddl_totals: Some(vec![Some(1)]),
+                ..ext
+            }),
+            &mut checks,
+        )
+        .unwrap();
+        assert_eq!(checks[&table.fingerprint].total, 1);
+        let proof = Record::ddl_proof(
+            &table,
+            100,
+            Chunk {
+                rows: vec![Row {
+                    keys: Some(vec!["1".into()]),
+                    values: vec![(7, serde_json::json!({"json":1.0,"types":["DOUBLE"]}))],
+                    count: 1,
+                }],
+                total: Some(1),
+            },
+        )
+        .unwrap();
+        let mut bytes = Vec::new();
+        super::super::codec::write_frame(&mut bytes, &proof).unwrap();
+        let decoded = super::super::codec::read_frame(&mut bytes.as_slice())
+            .unwrap()
+            .unwrap();
+        assert_eq!(decoded.kind().unwrap(), 2);
+        assert_eq!(decoded.ts().unwrap(), 100);
+        assert_eq!(decoded.value.get("ddl").get("type").uint().unwrap(), 0);
+        let ext = decoded.extension().unwrap().unwrap();
+        assert_eq!(
+            proof_schema(&decoded, &ext).unwrap().fingerprint,
+            table.fingerprint
+        );
+        let chunk = ext.ddl_rows.unwrap();
+        assert_eq!(chunk.total, Some(1));
+        assert_eq!(chunk.rows[0].values[0].1["types"][0], "DOUBLE");
+        assert_eq!(chunk.rows[0].keys.as_ref().unwrap()[0], "1");
+    }
+}
+
+#[cfg(test)]
+mod native_baseline_test {
+    use super::*;
+    use crate::redo::native::tests::{sample_row, without_rust_extension};
+    use std::{fs, path::PathBuf};
+
+    const CHECKPOINT: u64 = 20;
+    const RESOLVED: u64 = 30;
+
+    struct Archive(PathBuf);
+    impl Drop for Archive {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn archive(records: &[Record]) -> Result<Archive> {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let path = std::env::temp_dir().join(format!("native-baseline-{id}"));
+        fs::create_dir(&path)?;
+        let archive = Archive(path);
+        fs::write(
+            archive.0.join(format!("capture_default_{id}_meta_x.meta")),
+            super::super::codec::meta(CHECKPOINT, RESOLVED)?,
+        )?;
+        for record in records {
+            let kind = if record.kind()? == 1 { "row" } else { "ddl" };
+            let mut file = fs::File::create(archive.0.join(format!(
+                "capture_default_{id}_{kind}_{}_x.log",
+                record.ts()?
+            )))?;
+            super::super::codec::write_frame(&mut file, record)?;
+        }
+        Ok(archive)
+    }
+
+    async fn apply(archive: &Archive, uri: &str) -> Result<u64> {
+        let location = Location::parse(&format!("file://{}", archive.0.display()))?;
+        let (_send, stop) = watch::channel(false);
+        once(
+            &location,
+            uri,
+            Options {
+                bytes: 1 << 20,
+                start: None,
+                disk_bytes: 64 << 20,
+            },
+            None,
+            stop,
+            None,
+            None,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    #[ignore = "requires REDO_NATIVE_BASELINE_TEST_TARGET real MySQL or TiDB"]
+    async fn native_checkpoint_ddl_is_idempotent_without_hiding_later_errors_or_swapping_partitions(
+    ) -> Result<()> {
+        let uri = std::env::var("REDO_NATIVE_BASELINE_TEST_TARGET")?;
+        let mut down = crate::sql_sink::connect(&uri).await?;
+        crate::configure_session(&mut down).await?;
+        let db = format!("redo_boundary_{}", uuid::Uuid::new_v4().simple());
+        let table = format!("{}.items", quote(&db));
+        let create = format!("CREATE TABLE {table}(id INT PRIMARY KEY, payload VARBINARY(64))");
+        let ddl = |ts, query| {
+            Record::ddl(&db, "items", 1, ts, 3, query, Extension::default())
+                .map(without_rust_extension)
+        };
+        down.execute(format!("CREATE DATABASE {}", quote(&db)).as_str())
+            .await?;
+        let result: Result<()> = async {
+        down.execute(create.as_str()).await?;
+        down.execute(format!("INSERT INTO {table} VALUES (1, 'old')").as_str()).await?;
+
+        let positive = archive(&[
+            ddl(CHECKPOINT, &create)?,
+            sample_row(&db, CHECKPOINT + 2, b"pending")?,
+        ])?;
+        ensure!(apply(&positive, &uri).await? == RESOLVED, "replay did not reach resolved");
+        let value: Vec<u8> = sqlx::query_scalar(&format!("SELECT payload FROM {table} WHERE id = 1"))
+            .fetch_one(&mut down).await?;
+        ensure!(value == b"pending", "pending row was not delivered");
+
+        let future = archive(&[ddl(CHECKPOINT + 1, &create)?])?;
+        let error = apply(&future, &uri).await.unwrap_err();
+        ensure!(format!("{error:#}").contains("1050"), "future duplicate CREATE was hidden: {error:#}");
+
+        let invalid = archive(&[ddl(CHECKPOINT, "THIS IS INVALID SQL")?])?;
+        ensure!(apply(&invalid, &uri).await.is_err(), "invalid checkpoint SQL was hidden");
+
+        down.execute(format!("CREATE TABLE {}.pt(id BIGINT PRIMARY KEY) PARTITION BY RANGE(id)(PARTITION p0 VALUES LESS THAN(MAXVALUE))", quote(&db)).as_str()).await?;
+        down.execute(format!("CREATE TABLE {}.nt(id BIGINT PRIMARY KEY)", quote(&db)).as_str()).await?;
+        down.execute(format!("INSERT INTO {}.pt VALUES(100)", quote(&db)).as_str()).await?;
+        down.execute(format!("INSERT INTO {}.nt VALUES(25)", quote(&db)).as_str()).await?;
+        let exchange = without_rust_extension(Record::ddl(&db, "pt", 1, CHECKPOINT, 42, &format!("ALTER TABLE {}.pt EXCHANGE PARTITION p0 WITH TABLE {}.nt", quote(&db), quote(&db)), Extension::default())?);
+        let exchange = archive(&[exchange])?;
+        ensure!(apply(&exchange, &uri).await? == RESOLVED, "native boundary exchange rejected");
+        let p: i64 = sqlx::query_scalar(&format!("SELECT id FROM {}.pt", quote(&db))).fetch_one(&mut down).await?;
+        let n: i64 = sqlx::query_scalar(&format!("SELECT id FROM {}.nt", quote(&db))).fetch_one(&mut down).await?;
+        ensure!((p,n) == (100,25), "checkpoint exchange was applied twice");
+        Ok(())
+    }.await;
+        down.execute(format!("DROP DATABASE {}", quote(&db)).as_str())
+            .await?;
+        result
+    }
+}

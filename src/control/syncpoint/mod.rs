@@ -4,8 +4,6 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Connection, Executor, MySqlConnection};
 use std::time::{Duration, Instant};
 mod admission;
-#[cfg(test)]
-mod pinned_mysql_writer_tests;
 mod pending;
 pub(crate) use pending::{load as pending, retire as retire_pending, Pending};
 
@@ -440,8 +438,461 @@ pub(crate) async fn before_checkpoint(
     control.syncpoint.written(ts, cleaned, spec);
     Ok(())
 }
-#[cfg(test)]
-mod tests;
 
 #[cfg(test)]
-mod pinned_go_error_tests;
+mod pinned_mysql_writer_tests {
+    //! Original three-point writer sequence through production syncpoint delivery.
+    use super::*;
+    use serde_json::{json, Value};
+    use sqlx::Row as _;
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/mysql-writer-original-native.json"
+        ))
+        .unwrap()
+    }
+    fn current_ts_reply(native: &Value, call: &Value, after: u64) -> Value {
+        let records = native["records"].as_array().unwrap();
+        let begin = records
+            .iter()
+            .find(|row| {
+                row["kind"] == "sqlmock_driver_begin"
+                    && row["test"] == call["test"]
+                    && row["sequence"].as_u64().unwrap() > after
+                    && row["sequence"].as_u64().unwrap() < call["sequence"].as_u64().unwrap()
+                    && row["data"]["operation"] == "QueryContext"
+                    && row["data"]["arguments"]["items"][1]["value"] == "select @@tidb_current_ts"
+            })
+            .unwrap();
+        let end = records
+            .iter()
+            .find(|row| {
+                row["kind"] == "sqlmock_driver_end"
+                    && row["data"]["id"] == begin["data"]["id"]
+                    && row["data"]["dsn"] == begin["data"]["dsn"]
+                    && row["data"]["operation"] == "QueryContext"
+            })
+            .unwrap();
+        let result = &end["data"]["returns"]["items"];
+        assert_eq!(result[1]["go_type"], "<nil>");
+        let sets = result[0]["value"]["sets"].as_array().unwrap();
+        assert_eq!(sets.len(), 1);
+        json!({"match":"select @@tidb_current_ts","columns":sets[0]["columns"],
+        "rows":sets[0]["rows"].as_array().unwrap().iter().map(|row|row["items"].as_array().unwrap().iter().map(|cell|cell["value"].clone()).collect::<Vec<_>>()).collect::<Vec<_>>()})
+    }
+    #[test]
+    fn original_syncpoint_event_sequence_preserves_native_receiver_state_and_tso_inputs() {
+        let native = fixture();
+        let mut previous = 0;
+        let mut points = Vec::new();
+        for call in native["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "operation_Writer.FlushSyncPointEvent")
+        {
+            let before = &call["data"]["arguments"]["items"][0]["value"];
+            let ts = call["data"]["arguments"]["items"][1]["value"]["commit_ts"]
+                .as_u64()
+                .unwrap();
+            let reply = current_ts_reply(&native, call, previous);
+            previous = call["sequence"].as_u64().unwrap();
+            assert_eq!(before["syncpoint_table_init"], !points.is_empty());
+            assert_eq!(before["ddl_ts_table_init"], !points.is_empty());
+            assert_eq!(call["data"]["after"]["value"]["syncpoint_table_init"], true);
+            assert_eq!(call["data"]["after"]["value"]["ddl_ts_table_init"], true);
+            points.push((ts, reply["rows"][0][0].as_u64().unwrap()));
+        }
+        assert_eq!(points, [(1, 0), (2, 2), (3, 3)]);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires owned MYSQL_WRITER_SYNC_TARGET, ADMIN, CONTROL and WIRE relay"]
+    async fn original_three_syncpoint_events_publish_real_mappings_and_completion_markers(
+    ) -> Result<()> {
+        let target = std::env::var("MYSQL_WRITER_SYNC_TARGET")?;
+        let admin_uri = std::env::var("MYSQL_WRITER_SYNC_ADMIN")?;
+        let arm = std::path::PathBuf::from(std::env::var("MYSQL_WRITER_SYNC_CONTROL")?);
+        let wire = std::path::PathBuf::from(std::env::var("MYSQL_WRITER_SYNC_WIRE")?);
+        let mut admin = crate::sql_sink::connect(&admin_uri).await?;
+        admin.execute("DROP DATABASE IF EXISTS tidb_cdc").await?;
+        let pool = crate::sql_control::open(&target).await?;
+        let native = fixture();
+        let mut state = State::default();
+        let mut previous = 0;
+        let mut observations = Vec::new();
+        for call in native["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "operation_Writer.FlushSyncPointEvent")
+        {
+            let args = &call["data"]["arguments"]["items"];
+            let before = &args[0]["value"];
+            let cfg = &before["config"]["exported"];
+            let spec = Spec {
+                interval_ns: 30_000_000_000,
+                retention_ns: cfg["SyncPointRetention"].as_u64().unwrap(),
+            };
+            if observations.is_empty() {
+                state.configure(Some(spec));
+                let started = call["data"]["started_at"]["unix_nano"]
+                    .as_str()
+                    .unwrap()
+                    .parse::<i128>()?;
+                let last = before["last_clean_syncpoint_time"]["unix_nano"]
+                    .as_str()
+                    .unwrap()
+                    .parse::<i128>()?;
+                state.last_clean =
+                    Some(Instant::now() - Duration::from_nanos(u64::try_from(started - last)?));
+            }
+            assert_eq!(
+                state.ready,
+                before["syncpoint_table_init"].as_bool().unwrap()
+            );
+            assert_eq!(
+                pool.ddl_ts_ready.load(std::sync::atomic::Ordering::Acquire),
+                before["ddl_ts_table_init"].as_bool().unwrap()
+            );
+            let ts = args[1]["value"]["commit_ts"].as_u64().unwrap();
+            let reply = current_ts_reply(&native, call, previous);
+            previous = call["sequence"].as_u64().unwrap();
+            let start = std::fs::read(&wire)?
+                .split(|b| *b == b'\n')
+                .filter(|line| !line.is_empty())
+                .count();
+            std::fs::write(
+                &arm,
+                json!({"mode":"mysql_writer_reference","responses":[reply.clone()]}).to_string(),
+            )?;
+            let clean = state.clean_due(spec);
+            let old_clean = state.last_clean;
+            let cleaned = Delivery {
+                pool: pool.clone(),
+                authority: None,
+                identity: crate::ddl_ts::Identity {
+                    cluster: "default".into(),
+                    changefeed: before["changefeed"].as_str().unwrap().into(),
+                },
+                feed: "native-mysql-writer-syncpoint".into(),
+                ts,
+                spec,
+                ready: state.ready,
+                clean,
+                publish_marker: cfg["EnableDDLTs"].as_bool().unwrap(),
+                pending: false,
+                event_feed: None,
+            }
+            .run()
+            .await?;
+            state.written(ts, cleaned, spec);
+            assert!(!cleaned);
+            assert_eq!(state.last_clean, old_clean);
+            assert_eq!(
+                state.ready,
+                call["data"]["after"]["value"]["syncpoint_table_init"]
+                    .as_bool()
+                    .unwrap()
+            );
+            assert_eq!(
+                pool.ddl_ts_ready.load(std::sync::atomic::Ordering::Acquire),
+                call["data"]["after"]["value"]["ddl_ts_table_init"]
+                    .as_bool()
+                    .unwrap()
+            );
+            let remaining: Value = serde_json::from_slice(&std::fs::read(&arm)?)?;
+            assert_eq!(remaining["responses"], json!([]));
+            std::fs::remove_file(&arm)?;
+            let marker:(String,bool,bool)=sqlx::query_as("SELECT ddl_ts,finished,is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE ticdc_cluster_id='default' AND changefeed='test/test' AND table_id=-1").fetch_one(&mut admin).await?;
+            assert_eq!(marker, (ts.to_string(), true, true));
+            let external: String =
+                sqlx::query_scalar("SELECT CAST(@@GLOBAL.tidb_external_ts AS CHAR)")
+                    .fetch_one(&mut admin)
+                    .await?;
+            assert_eq!(external, reply["rows"][0][0].as_u64().unwrap().to_string());
+            let commands = std::fs::read(&wire)?
+                .split(|b| *b == b'\n')
+                .filter(|line| !line.is_empty())
+                .skip(start)
+                .map(|line| serde_json::from_slice::<Value>(line).unwrap())
+                .filter(|row| row["kind"] == "request" && row["command"] == 3)
+                .map(|row| row["sql"].clone())
+                .collect::<Vec<_>>();
+            observations.push(json!({"sequence":call["sequence"],"commit_ts":ts,"secondary_ts":reply["rows"][0][0],"commands":commands,"marker":marker,"external_ts":external,"initialized":state.ready,"ddl_ts_ready":true,"last_clean_unchanged":true}));
+        }
+        let mut mappings = Vec::new();
+        for row in sqlx::query("SELECT primary_ts,secondary_ts FROM tidb_cdc.syncpoint_v1 WHERE ticdc_cluster_id='default' AND changefeed='test/test' ORDER BY CAST(primary_ts AS UNSIGNED)").fetch_all(&mut admin).await? {mappings.push((row.try_get::<String,_>(0)?,row.try_get::<String,_>(1)?));}
+        assert_eq!(
+            mappings,
+            [
+                ("1".into(), "0".into()),
+                ("2".into(), "2".into()),
+                ("3".into(), "3".into())
+            ]
+        );
+        assert_eq!(observations.len(), 3);
+        pool.close().await?;
+        admin.close().await?;
+        println!(
+            "MYSQL_WRITER_NATIVE_SYNC {}",
+            json!({"observations":observations,"mappings":mappings,"scope":"production syncpoint delivery and completion;native mocked TSO replies;real marker and global variable effects"})
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn retry_keeps_an_unfinished_point_while_a_cold_worker_uses_native_alignment() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/syncpoint-sequence-native.json"
+        ))
+        .unwrap();
+        let interval = 30_500_000_000;
+        let point = cases
+            .iter()
+            .find(|s| {
+                s["interval_ns"] == interval
+                    && s["start"] == 0
+                    && s["operation"] == "register"
+                    && s["skip"] == false
+            })
+            .unwrap()["emitted"][1]
+            .as_u64()
+            .unwrap();
+        let native = cases
+            .iter()
+            .find(|s| {
+                s["interval_ns"] == interval
+                    && s["start"] == point
+                    && s["operation"] == "register"
+                    && s["skip"] == false
+            })
+            .unwrap()["accepted"][0]
+            .as_u64()
+            .unwrap();
+        assert!(native > point);
+        let spec = Some(Spec {
+            interval_ns: interval,
+            retention_ns: 3_600_000_000_000,
+        });
+        let mut running = State {
+            spec,
+            next: Some(point),
+            ..State::default()
+        };
+        running.begin(point, false);
+        assert_eq!(running.frontier(u64::MAX), point);
+        let mut cold = State {
+            spec,
+            ..State::default()
+        };
+        cold.begin(point, false);
+        assert_eq!(cold.frontier(u64::MAX), native);
+        running.begin(point, true);
+        assert_eq!(running.frontier(u64::MAX), native);
+    }
+
+    #[test]
+    fn boundaries_match_native_oracle() {
+        let samples: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/syncpoint-boundary-native.json"
+        ))
+        .unwrap();
+        for s in samples {
+            assert_eq!(
+                super::boundary(
+                    s["start"].as_u64().unwrap(),
+                    s["interval_ns"].as_u64().unwrap(),
+                    s["skip"].as_bool().unwrap()
+                ),
+                s["next"].as_u64().unwrap(),
+                "{s}"
+            );
+        }
+    }
+
+    #[test]
+    fn sequences_match_native_requests_broker_and_collector() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/syncpoint-sequence-native.json"
+        ))
+        .unwrap();
+        assert_eq!(cases.len(), 388);
+        for case in cases {
+            let cursor = case["cursor"].as_u64().unwrap();
+            let interval = case["interval_ns"].as_u64().unwrap();
+            let skip = case["skip"].as_bool().unwrap()
+                && (case["operation"] == "register" || case["start"] == case["cursor"]);
+            assert_eq!(
+                boundary(cursor, interval, skip),
+                case["first"].as_u64().unwrap(),
+                "{case}"
+            );
+            let mut state = State::default();
+            state.configure(Some(Spec {
+                interval_ns: interval,
+                retention_ns: 3_600_000_000_000,
+            }));
+            state.begin(cursor, skip);
+            let accepted = case["accepted"].as_array().unwrap();
+            for (index, point) in accepted.iter().enumerate() {
+                let point = point.as_u64().unwrap();
+                assert_eq!(state.frontier(u64::MAX), point, "{case}");
+                state.next = Some(following(point, interval));
+                // Healthy catalog/span rebuilding keeps the running broker's
+                // phase. Fresh register/reset cases above use a fresh State.
+                state.begin(point + (1000 << 18), false);
+                let next = accepted.get(index + 1).unwrap_or(&case["next"]);
+                assert_eq!(state.next, next.as_u64(), "{case}");
+            }
+            assert_eq!(state.next, case["next"].as_u64(), "{case}");
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable TiDB and the owned relay via SYNCPOINT_TEST_TARGET"]
+    async fn real_native_retention_errors_and_mapping_reuse() {
+        let target = std::env::var("SYNCPOINT_TEST_TARGET").unwrap();
+        let admin_uri = std::env::var("SYNCPOINT_TEST_ADMIN").unwrap();
+        let arm = std::path::PathBuf::from(std::env::var("SYNCPOINT_CONTROL").unwrap());
+        let mut admin = crate::sql_sink::connect(&admin_uri).await.unwrap();
+        admin
+            .execute("SET GLOBAL tidb_enable_external_ts_read=ON")
+            .await
+            .unwrap();
+        let pool = crate::sql_pool::Pool::new(&target, 1, 1).unwrap();
+        let spec = Spec {
+            interval_ns: 30_000_000_000,
+            retention_ns: 3_600_000_000_000,
+        };
+        let identity = crate::ddl_ts::Identity {
+            cluster: "syncpoint-test".into(),
+            changefeed: "default/protocol".into(),
+        };
+        let delivery = |ts, clean| Delivery {
+            pool: pool.clone(),
+            authority: None,
+            identity: identity.clone(),
+            feed: "protocol".into(),
+            ts,
+            spec,
+            ready: false,
+            clean,
+            publish_marker: true,
+            pending: false,
+            event_feed: None,
+        };
+        let fault = |query: &str, code: u16| {
+            std::fs::write(
+                &arm,
+                serde_json::json!({"mode":"ddl_ts_errors","errors":[{"match":query,"code":code}]})
+                    .to_string(),
+            )
+            .unwrap();
+        };
+        let mut findings = Vec::new();
+        assert!(!delivery(100, false).run().await.unwrap());
+        let original: String = sqlx::query_scalar("SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 WHERE changefeed='default/protocol' AND primary_ts='100'").fetch_one(&mut admin).await.unwrap();
+        let marker: (String, bool, bool) = sqlx::query_as("SELECT ddl_ts,finished,is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE ticdc_cluster_id='syncpoint-test' AND changefeed='default/protocol' AND table_id=-1").fetch_one(&mut admin).await.unwrap();
+        assert_eq!(marker, ("100".into(), true, true));
+        findings.push("a single control connection writes the native completed marker while global external reads are enabled");
+
+        fault("set global tidb_external_ts", 9999);
+        assert!(!delivery(100, false).run().await.unwrap());
+        let same: String = sqlx::query_scalar("SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 WHERE changefeed='default/protocol' AND primary_ts='100'").fetch_one(&mut admin).await.unwrap();
+        assert_eq!(same, original);
+        let pending: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&arm).unwrap()).unwrap();
+        assert_eq!(pending["errors"].as_array().unwrap().len(), 1);
+        std::fs::write(&arm, "{}").unwrap();
+        findings.push("an existing durable mapping preserves its snapshot TSO without issuing a new external timestamp update");
+
+        admin.execute("INSERT INTO tidb_cdc.syncpoint_v1(ticdc_cluster_id,changefeed,primary_ts,secondary_ts,created_at) VALUES ('syncpoint-test','default/protocol','1','1',NOW()-INTERVAL 2 HOUR),('other-cluster','default/protocol','2','2',NOW()-INTERVAL 2 HOUR),('syncpoint-test','default/other','3','3',NOW()-INTERVAL 2 HOUR)").await.unwrap();
+        assert!(delivery(101, true).run().await.unwrap());
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT primary_ts FROM tidb_cdc.syncpoint_v1 ORDER BY CAST(primary_ts AS UNSIGNED)",
+        )
+        .fetch_all(&mut admin)
+        .await
+        .unwrap();
+        assert_eq!(rows, ["2", "3", "100", "101"]);
+        findings.push("retention removes only old rows of the exact cluster and changefeed, preserving other scopes and fresh mappings");
+
+        fault("set global tidb_external_ts", 1193);
+        assert!(!delivery(102, false).run().await.unwrap());
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tidb_cdc.syncpoint_v1 WHERE primary_ts='102'")
+                .fetch_one(&mut admin)
+                .await
+                .unwrap();
+        assert_eq!(count, 1);
+        findings
+            .push("unknown external timestamp variable 1193 is ignored and the mapping commits");
+
+        fault("set global tidb_external_ts", 1231);
+        let error = delivery(103, false).run().await.unwrap_err();
+        assert!(error.to_string().contains("1231"), "{error:#}");
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tidb_cdc.syncpoint_v1 WHERE primary_ts='103'")
+                .fetch_one(&mut admin)
+                .await
+                .unwrap();
+        assert_eq!(count, 0);
+        let marker: (String, bool, bool) = sqlx::query_as("SELECT ddl_ts,finished,is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE ticdc_cluster_id='syncpoint-test' AND changefeed='default/protocol' AND table_id=-1").fetch_one(&mut admin).await.unwrap();
+        assert_eq!(marker, ("103".into(), false, true));
+        findings.push("other external timestamp errors roll back the mapping and leave only the unfinished native pre-marker");
+
+        fault("DELETE IGNORE FROM tidb_cdc.syncpoint_v1", 9997);
+        assert!(!delivery(104, true).run().await.unwrap());
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tidb_cdc.syncpoint_v1 WHERE primary_ts='104'")
+                .fetch_one(&mut admin)
+                .await
+                .unwrap();
+        assert_eq!(count, 1);
+        let pending: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&arm).unwrap()).unwrap();
+        assert!(pending["errors"].as_array().unwrap().is_empty());
+        findings.push(
+            "a retention SQL error does not discard a valid mapping or report successful cleanup",
+        );
+        std::fs::write(&arm, "{}").unwrap();
+        admin
+            .execute("SET GLOBAL tidb_enable_external_ts_read=OFF")
+            .await
+            .unwrap();
+        pool.close().await.unwrap();
+        for finding in &findings {
+            println!("PASS: syncpoint protocol {finding}");
+        }
+        std::fs::write(
+            std::env::var("SYNCPOINT_PROOF").unwrap(),
+            serde_json::json!({"completed":true,"findings":findings}).to_string(),
+        )
+        .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod pinned_go_error_tests {
+    use super::*;
+    use crate::sql_writer::pinned_go_error_tests::{error, fixture};
+
+    #[tokio::test]
+    async fn pinned_go_syncpoint_ignore_exact_original_cases() {
+        let data = fixture();
+        for row in data["original_roots"]["TestIsSyncPointIgnoreError"]
+            .as_array()
+            .unwrap()
+        {
+            let error = error(row).await.unwrap().context("syncpoint execution");
+            let actual = error.downcast_ref::<sqlx::Error>().is_some_and(ignorable);
+            assert_eq!(actual, row["expected"].as_bool().unwrap(), "{row}");
+        }
+    }
+}

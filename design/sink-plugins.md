@@ -140,8 +140,8 @@ Source table, and `DOWNSTREAM` to the SQL registry. The usual Source environment
 
 ## Testing a production plugin
 
-- Test URI validation, including invalid options, and reopen the sink from a serialized binding. The registry
-  tests exercise all four event types with a restored extension binding. [Registry tests](../src/sinks/plugin/tests.rs)
+- Test URI validation, including invalid options, and reopen the sink from a serialized binding. The
+  [registry tests](../src/sinks/plugin/mod.rs#L334) exercise all four event types with a restored extension binding.
 - Test a live destination with a snapshot followed by DML and DDL. Stop and resume the feed at a known checkpoint and confirm that the destination handles replays correctly.
 - Inject a failed delivery or flush and verify that its resolved TSO cannot advance the checkpoint until the affected events are durable.
 

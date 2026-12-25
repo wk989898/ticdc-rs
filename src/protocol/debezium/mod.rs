@@ -250,16 +250,1094 @@ pub fn watermark(ts: u64, cfg: &Config, now: i64) -> Result<Option<Message>> {
 pub use ddl::ddl;
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    fn diff(a: &Value, b: &Value, path: &str) -> String {
+        if let (Some(a), Some(b)) = (a.as_object(), b.as_object()) {
+            for k in a.keys().chain(b.keys()) {
+                let x = a.get(k).unwrap_or(&Value::Null);
+                let y = b.get(k).unwrap_or(&Value::Null);
+                if x != y || a.contains_key(k) != b.contains_key(k) {
+                    return diff(x, y, &format!("{path}/{k}"));
+                }
+            }
+        }
+        if let (Some(a), Some(b)) = (a.as_array(), b.as_array()) {
+            if a.len() != b.len() {
+                return format!("{path} lengths {} != {}", a.len(), b.len());
+            }
+            for (i, (a, b)) in a.iter().zip(b).enumerate() {
+                if a != b {
+                    return diff(a, b, &format!("{path}/{i}"));
+                }
+            }
+        }
+        format!("{path}: {a:?} != {b:?}")
+    }
+
+    #[test]
+    fn native_all_types_schemas_old_values_controls_and_ddl_actions() {
+        verify_native(
+            include_str!("../../../tests/fixtures/debezium-native.json"),
+            336,
+            1024,
+        );
+    }
+
+    #[test]
+    fn native_defaults_widths_temporal_precision_and_generated_columns() {
+        verify_native(
+            include_str!("../../../tests/fixtures/debezium-edge-native.json"),
+            384,
+            0,
+        );
+    }
+
+    fn verify_native(text: &str, expected_cases: usize, expected_actions: usize) {
+        let fixture: Value = serde_json::from_str(text).unwrap();
+        let cases = fixture["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), expected_cases);
+        let ts = 470232271403876354;
+        let mut checked = 0;
+        for case in cases {
+            let cfg = Config {
+                extension: case["extension"].as_bool().unwrap(),
+                disable_schema: case["disable_schema"].as_bool().unwrap(),
+                old_value: case["old"].as_bool().unwrap(),
+                cluster_id: "cluster.alpha".into(),
+                ..Default::default()
+            };
+            let table = Table::from_value(&case["table_info"], "dbz.db", "items").unwrap();
+            let text = case["raw"].as_str().unwrap();
+            let raw = (0..text.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+                .collect::<Vec<_>>();
+            let mut key = table.prefix.clone();
+            key.extend((1u64 ^ (1 << 63)).to_be_bytes());
+            let values = table.wire_values(&key, &raw).unwrap();
+            for expected in case["messages"].as_array().unwrap() {
+                let kind = expected["kind"].as_str().unwrap();
+                let packet = match kind {
+                    "watermark" => watermark(ts, &cfg, 0).unwrap(),
+                    "table-ddl" => ddl(
+                        "dbz.db",
+                        "items",
+                        ts,
+                        17,
+                        "ALTER TABLE `dbz.db`.`items` COMMENT='native'",
+                        Some(&case["table_info"]),
+                        None,
+                        &cfg,
+                        0,
+                    )
+                    .unwrap(),
+                    "INSERT" | "UPDATE" | "DELETE" => Some(
+                        row_values(
+                            &table,
+                            ts,
+                            if kind != "DELETE" {
+                                Some(&values)
+                            } else {
+                                None
+                            },
+                            if kind != "INSERT" {
+                                Some(&values)
+                            } else {
+                                None
+                            },
+                            &cfg,
+                            None,
+                            0,
+                        )
+                        .unwrap(),
+                    ),
+                    _ => panic!("unknown native kind"),
+                };
+                if expected["omitted"] == true {
+                    assert!(packet.is_none());
+                    continue;
+                }
+                let packet = packet.unwrap();
+                assert!(!packet.tombstone);
+                let key: Value = serde_json::from_slice(&packet.key).unwrap();
+                let value: Value = serde_json::from_slice(&packet.value).unwrap();
+                assert!(
+                    key == expected["expected_key"],
+                    "key {} {kind} extension={} schema={} old={} {}",
+                    case["name"],
+                    cfg.extension,
+                    !cfg.disable_schema,
+                    cfg.old_value,
+                    diff(&key, &expected["expected_key"], "")
+                );
+                assert!(
+                    value == expected["expected_value"],
+                    "value {} {kind} extension={} schema={} old={} {}",
+                    case["name"],
+                    cfg.extension,
+                    !cfg.disable_schema,
+                    cfg.old_value,
+                    diff(&value, &expected["expected_value"], "")
+                );
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, expected_cases / 2 * 9);
+        assert_eq!(fixture["ddls"].as_array().unwrap().len(), expected_actions);
+        for expected in fixture["ddls"].as_array().unwrap() {
+            let cfg = Config {
+                extension: expected["extension"].as_bool().unwrap(),
+                disable_schema: expected["disable_schema"].as_bool().unwrap(),
+                cluster_id: "cluster.alpha".into(),
+                ..Default::default()
+            };
+            let kind = expected["kind"].as_str().unwrap().parse::<u64>().unwrap();
+            let actual = ddl(
+                "dbz.db",
+                "items",
+                ts,
+                kind,
+                "ALTER TABLE `dbz.db`.`items` MODIFY v BIGINT",
+                Some(&cases[0]["table_info"]),
+                Some(("previous", "olditems")),
+                &cfg,
+                0,
+            )
+            .unwrap();
+            if expected["omitted"] == true {
+                assert!(actual.is_none(), "DDL {kind}");
+                continue;
+            }
+            assert!(expected["error"].is_null());
+            let actual = actual.unwrap();
+            let key: Value = serde_json::from_slice(&actual.key).unwrap();
+            let value: Value = serde_json::from_slice(&actual.value).unwrap();
+            assert_eq!(key, expected["expected_key"], "DDL key {kind}");
+            assert!(
+                value == expected["expected_value"],
+                "DDL value {kind} {}",
+                diff(&value, &expected["expected_value"], "")
+            );
+            let native = STANDARD
+                .decode(expected["value"].as_str().unwrap())
+                .unwrap();
+            assert!(!native.is_empty());
+        }
+    }
+
+    #[test]
+    fn native_options_and_compression_cover_keys_values_and_controls() {
+        for kind in [1, 2, 26] {
+            assert_eq!(ddl_table_name("t", kind), "");
+        }
+        for kind in [3, 4, 14, 21, 24, 42] {
+            assert_eq!(ddl_table_name("t", kind), "t");
+        }
+        let mut replica = crate::config_binding::replica_defaults();
+        replica["sink"]["debezium_disable_schema"] = json!(true);
+        replica["sink"]["debezium"]["output_old_value"] = json!(false);
+        replica["sink"]["kafka_config"]["large_message_handle"] = json!({
+            "large_message_handle_option":"none", "large_message_handle_compression":"snappy"
+        });
+        let spec = crate::mq::Spec::native(
+        "kafka://broker/events?protocol=debezium&enable-tidb-extension=true&debezium-disable-schema=false",
+        &replica,
+    ).unwrap().with_cluster_id("custom-cluster");
+        let crate::mq::Spec::Kafka(spec) = spec else {
+            panic!("expected Kafka")
+        };
+        let cfg = spec.debezium.unwrap();
+        assert!(!cfg.disable_schema);
+        assert!(!cfg.old_value);
+        assert!(cfg.extension);
+        assert_eq!(cfg.cluster_id, "custom-cluster");
+        assert_eq!(cfg.compression, crate::large_message::Compression::Snappy);
+        for option in ["handle-key-only", "claim-check"] {
+            replica["sink"]["kafka_config"]["large_message_handle"]
+                ["large_message_handle_option"] = json!(option);
+            assert!(
+                crate::mq::Spec::native("kafka://broker/events?protocol=debezium", &replica)
+                    .is_err()
+            );
+        }
+        for uri in [
+            "kafka://broker/events?debezium-disable-schema=true",
+            "kafka://broker/events?protocol=debezium&only-output-updated-columns=true",
+        ] {
+            assert!(crate::kafka::Spec::parse(uri, vec![]).is_err());
+        }
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/debezium-native.json"))
+                .unwrap();
+        let case = &fixture["cases"][0];
+        let table = Table::from_value(&case["table_info"], "dbz.db", "items").unwrap();
+        let plain = Config {
+            extension: true,
+            ..Default::default()
+        };
+        let messages = |cfg: &Config| {
+            vec![
+                row_values(
+                    &table,
+                    470232271403876354,
+                    Some(&[json!(1), json!(2)]),
+                    None,
+                    cfg,
+                    None,
+                    0,
+                )
+                .unwrap(),
+                watermark(470232271403876354, cfg, 0).unwrap().unwrap(),
+                ddl(
+                    "dbz.db",
+                    "items",
+                    470232271403876354,
+                    4,
+                    "DROP TABLE `dbz.db`.`items`",
+                    Some(&case["table_info"]),
+                    None,
+                    cfg,
+                    0,
+                )
+                .unwrap()
+                .unwrap(),
+            ]
+        };
+        let decode = |method, bytes: &[u8]| match method {
+            crate::large_message::Compression::None => bytes.to_vec(),
+            crate::large_message::Compression::Snappy => {
+                snap::raw::Decoder::new().decompress_vec(bytes).unwrap()
+            }
+            crate::large_message::Compression::Lz4 => {
+                use std::io::Read;
+                let mut out = Vec::new();
+                lz4_flex::frame::FrameDecoder::new(bytes)
+                    .read_to_end(&mut out)
+                    .unwrap();
+                out
+            }
+        };
+        let expected = messages(&plain);
+        for compression in [
+            crate::large_message::Compression::None,
+            crate::large_message::Compression::Snappy,
+            crate::large_message::Compression::Lz4,
+        ] {
+            let cfg = Config {
+                compression,
+                ..plain.clone()
+            };
+            for (message, expected) in messages(&cfg).iter().zip(&expected) {
+                assert_eq!(decode(compression, &message.key), expected.key);
+                assert_eq!(decode(compression, &message.value), expected.value);
+                assert!(!message.tombstone);
+            }
+        }
+    }
+
+    #[test]
+    fn native_view_exchange_and_primary_index_order_schemas() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/debezium-ddl-native.json"
+        ))
+        .unwrap();
+        let cases = fixture["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 28);
+        compare_native_ddl_schemas(cases);
+    }
+
+    #[test]
+    fn native_explicit_and_implicit_primary_key_schemas() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/debezium-primary-native.json"
+        ))
+        .unwrap();
+        let cases = fixture["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 52);
+        compare_native_ddl_schemas(cases);
+    }
+
+    #[test]
+    fn native_zero_invalid_and_nullable_timestamp_defaults() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/debezium-timestamp-default-native.json"
+        ))
+        .unwrap();
+        let cases = fixture["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 40);
+        for case in cases {
+            let cfg = Config {
+                extension: case["extension"].as_bool().unwrap(),
+                ..Default::default()
+            };
+            let actual = case["columns"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|column| schema::field(column, &cfg).unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(json!(actual), case["expected_fields"], "{}", case["label"]);
+        }
+    }
+
+    #[test]
+    fn native_sql_null_temporal_ddl_defaults() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/debezium-timestamp-default-native.json"
+        ))
+        .unwrap();
+        let cases = fixture["ddl_cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 4);
+        for case in cases {
+            let cfg = Config {
+                extension: case["extension"].as_bool().unwrap(),
+                disable_schema: case["disable_schema"].as_bool().unwrap(),
+                cluster_id: "cluster.alpha".into(),
+                ..Default::default()
+            };
+            let packet = ddl(
+                "test",
+                "nullable_temporal",
+                470232271403876354,
+                3,
+                case["query"].as_str().unwrap(),
+                Some(&case["table_info"]),
+                None,
+                &cfg,
+                0,
+            )
+            .unwrap()
+            .unwrap();
+            let key: Value = serde_json::from_slice(&packet.key).unwrap();
+            let value: Value = serde_json::from_slice(&packet.value).unwrap();
+            assert_eq!(key, case["expected_key"]);
+            assert_eq!(value, case["expected_value"]);
+        }
+    }
+
+    fn compare_native_ddl_schemas(cases: &[Value]) {
+        for case in cases {
+            let cfg = Config {
+                extension: case["extension"].as_bool().unwrap(),
+                disable_schema: case["disable_schema"].as_bool().unwrap(),
+                cluster_id: "cluster.alpha".into(),
+                ..Default::default()
+            };
+            let actual = ddl(
+                case["db"].as_str().unwrap(),
+                case["table"].as_str().unwrap(),
+                470232271403876354,
+                case["kind"].as_u64().unwrap(),
+                case["query"].as_str().unwrap(),
+                Some(&case["table_info"]),
+                Some((
+                    case["previous_db"].as_str().unwrap(),
+                    case["previous_table"].as_str().unwrap(),
+                )),
+                &cfg,
+                0,
+            )
+            .unwrap()
+            .unwrap();
+            let key: Value = serde_json::from_slice(&actual.key).unwrap();
+            let value: Value = serde_json::from_slice(&actual.value).unwrap();
+            assert_eq!(key, case["expected_key"], "{}", case["label"]);
+            assert!(
+                value == case["expected_value"],
+                "{} {}",
+                case["label"],
+                diff(&value, &case["expected_value"], "")
+            );
+        }
+    }
+}
 
 #[cfg(test)]
-mod topic_name_tests;
+mod topic_name_tests {
+    use super::*;
+
+    // pkg/sink/codec/common/helper_test.go::TestSanitizeName: all four assertions.
+    #[test]
+    fn original_sanitize_name() {
+        assert_eq!(
+            sanitize("normalColumnName123", false),
+            "normalColumnName123"
+        );
+        assert_eq!(
+            sanitize("1ColumnNameStartWithNumber", false),
+            "_1ColumnNameStartWithNumber"
+        );
+        assert_eq!(sanitize("A.B", false), "A_B");
+        assert_eq!(sanitize("columnNameWith中文", false), "columnNameWith__");
+    }
+
+    // pkg/sink/codec/debezium/helper_test.go::TestGetSchemaTopicName.
+    #[test]
+    fn original_get_schema_topic_name() {
+        let table = Table::absent("1A.B", "columnNameWith中文");
+        assert_eq!(
+            topic_name(&table, &Config::default()),
+            "default._1A_B.columnNameWith__"
+        );
+    }
+
+    // Supplemental boundary corpus, emitted by the pinned Go production helpers.
+    #[test]
+    fn actual_go_name_and_topic_corpus() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/debezium-topic-names-native.json"
+        ))
+        .unwrap();
+        let rows = fixture.as_array().unwrap();
+        assert_eq!(rows.len(), 442);
+        for (i, row) in rows.iter().enumerate() {
+            let cfg = Config {
+                cluster_id: row["namespace"].as_str().unwrap().into(),
+                ..Default::default()
+            };
+            let table = Table::absent(
+                row["schema"].as_str().unwrap(),
+                row["table"].as_str().unwrap(),
+            );
+            assert_eq!(
+                topic_name(&table, &cfg),
+                row["qualified"].as_str().unwrap(),
+                "qualified row {i}"
+            );
+            if i < 441 {
+                let input = row[["namespace", "schema", "table"][i % 3]]
+                    .as_str()
+                    .unwrap();
+                assert_eq!(
+                    sanitize(input, false),
+                    row["name"].as_str().unwrap(),
+                    "name row {i}"
+                );
+                assert_eq!(
+                    sanitize(input, true),
+                    row["topic"].as_str().unwrap(),
+                    "topic row {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sanitized_names_reach_key_value_and_envelope_schemas() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/debezium-native.json"))
+                .unwrap();
+        let case = &fixture["cases"][0];
+        let table = Table::from_value(&case["table_info"], "schema-name", "topic-name").unwrap();
+        let text = case["raw"].as_str().unwrap();
+        let raw = (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect::<Vec<_>>();
+        let mut key = table.prefix.clone();
+        key.extend((1u64 ^ (1 << 63)).to_be_bytes());
+        let values = table.wire_values(&key, &raw).unwrap();
+        let cfg = Config {
+            cluster_id: "cluster-id".into(),
+            ..Default::default()
+        };
+        let packet = row_values(
+            &table,
+            470232271403876354,
+            Some(&values),
+            None,
+            &cfg,
+            None,
+            0,
+        )
+        .unwrap();
+        let key: Value = serde_json::from_slice(&packet.key).unwrap();
+        let value: Value = serde_json::from_slice(&packet.value).unwrap();
+        assert_eq!(
+            key["schema"]["name"],
+            "cluster_id.schema_name.topic_name.Key"
+        );
+        assert_eq!(
+            value["schema"]["name"],
+            "cluster_id.schema_name.topic_name.Envelope"
+        );
+        let row_fields = value["schema"]["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|field| matches!(field["field"].as_str(), Some("before" | "after")))
+            .collect::<Vec<_>>();
+        assert_eq!(row_fields.len(), 2);
+        for field in row_fields {
+            assert_eq!(field["name"], "cluster_id.schema_name.topic_name.Value");
+        }
+        assert_eq!(value["payload"]["source"]["name"], "cluster-id");
+        assert_eq!(value["payload"]["source"]["db"], "schema-name");
+        assert_eq!(value["payload"]["source"]["table"], "topic-name");
+    }
+}
 
 #[cfg(test)]
-mod original_codec_tests;
+mod original_codec_tests {
+    use super::*;
+
+    fn verify_original_codec(root: &str, assertions: usize, calls: usize, json_assertions: usize) {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/debezium-codec-original-assertions.json"
+        ))
+        .unwrap();
+        assert_eq!(fixture["original_assertions"], 39);
+        assert_eq!(fixture["codec_calls"], 15);
+        let rows = fixture["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["root"] == root)
+            .collect::<Vec<_>>();
+        assert_eq!(rows.len(), assertions + calls);
+        let first = rows.iter().find(|r| r["kind"] == "codec_call").unwrap();
+        let setup_rows = match root {
+            "TestCheckPointEvent" => vec![],
+            "TestEncodeInsert" => vec![first["after"].as_array()],
+            "TestEncodeUpdate" => vec![first["before"].as_array(), first["after"].as_array()],
+            "TestEncodeDelete" => vec![first["before"].as_array()],
+            _ => panic!("unknown original root"),
+        };
+        let setup_table = if root == "TestCheckPointEvent" {
+            None
+        } else {
+            Some(
+                Table::from_value(
+                    &first["table_info"],
+                    first["db"].as_str().unwrap(),
+                    first["table"].as_str().unwrap(),
+                )
+                .unwrap(),
+            )
+        };
+        let mut last: Option<(&Value, Result<Message>)> = None;
+        let (
+            mut checked,
+            mut encoded,
+            mut json_checked,
+            mut nil_checked,
+            mut present,
+            mut next_row,
+        ) = (0, 0, 0, 0, 0, 0);
+        for (i, row) in rows.iter().enumerate() {
+            assert_eq!(row["sequence"].as_u64().unwrap(), i as u64 + 1);
+            if row["kind"] == "codec_call" {
+                encoded += 1;
+                let native = &row["config"];
+                let mut cfg = Config {
+                    cluster_id: native["cluster_id"].as_str().unwrap().into(),
+                    disable_schema: native["disable_schema"].as_bool().unwrap(),
+                    old_value: native["old_value"].as_bool().unwrap(),
+                    extension: native["extension"].as_bool().unwrap(),
+                    ..Default::default()
+                };
+                let ts = row["ts"].as_u64().unwrap();
+                let now = native["now_ms"].as_i64().unwrap();
+                let result = if row["helper"] == "EncodeCheckpointEvent" {
+                    // The Go root calls the low-level serializer, bypassing its
+                    // BatchEncoder extension gate. Rust exposes the gated entry.
+                    // Check that gate, then enable it to test the same serializer.
+                    assert!(!cfg.extension);
+                    assert!(watermark(ts, &cfg, now).unwrap().is_none());
+                    cfg.extension = true;
+                    watermark(ts, &cfg, now)
+                        .map(|packet| packet.expect("enabled checkpoint packet"))
+                } else {
+                    (|| -> Result<Message> {
+                        let table = Table::from_value(
+                            &row["table_info"],
+                            row["db"].as_str().unwrap(),
+                            row["table"].as_str().unwrap(),
+                        )?;
+                        row_values(
+                            &table,
+                            ts,
+                            row["after"].as_array().map(Vec::as_slice),
+                            row["before"].as_array().map(Vec::as_slice),
+                            &cfg,
+                            None,
+                            now,
+                        )
+                    })()
+                };
+                last = Some((row, result));
+                continue;
+            }
+            checked += 1;
+            let helper = row["helper"].as_str().unwrap();
+            match helper {
+                "NotNil" | "True" => {
+                    // Go's fixture obtains chunk rows from its in-process TiDB.
+                    // Load that actual native schema and its retained row values.
+                    let ordinal = if helper == "NotNil" {
+                        &mut present
+                    } else {
+                        &mut next_row
+                    };
+                    let input = setup_rows[*ordinal].expect("original source row must exist");
+                    let table = setup_table
+                        .as_ref()
+                        .expect("original source table must exist");
+                    assert!(table.present());
+                    assert_eq!(input.len(), table.columns.len());
+                    assert!(!input.is_empty());
+                    *ordinal += 1;
+                }
+                "Nil" => {
+                    assert_eq!(row["nil"], true);
+                    let (_, packet) = last.as_ref().unwrap();
+                    assert!(
+                        packet.is_ok(),
+                        "original {root} codec error at {}: {:?}",
+                        row["site"],
+                        packet.as_ref().err()
+                    );
+                    nil_checked += 1;
+                }
+                "JSONEq" => {
+                    let site = row["site"].as_str().unwrap();
+                    assert_eq!(
+                        row["expected"],
+                        fixture["assertion_sites"][site]["expected_literal"]
+                    );
+                    let expected: Value =
+                        serde_json::from_str(row["expected"].as_str().unwrap()).unwrap();
+                    let native_actual: Value =
+                        serde_json::from_str(row["actual"].as_str().unwrap()).unwrap();
+                    assert_eq!(expected, native_actual);
+                    let (call, packet) = last.as_ref().unwrap();
+                    let packet = packet.as_ref().unwrap();
+                    let key = match call["helper"].as_str().unwrap() {
+                        "EncodeKey" => {
+                            assert_eq!(row["actual"], call["output"]);
+                            true
+                        }
+                        "EncodeValue" => {
+                            assert_eq!(row["actual"], call["output"]);
+                            false
+                        }
+                        "EncodeCheckpointEvent" => {
+                            if row["actual"] == call["key"] {
+                                true
+                            } else {
+                                assert_eq!(row["actual"], call["value"]);
+                                false
+                            }
+                        }
+                        _ => panic!("unknown native encoder call"),
+                    };
+                    let actual: Value =
+                        serde_json::from_slice(if key { &packet.key } else { &packet.value })
+                            .unwrap();
+                    assert_eq!(expected, actual, "original {root} JSON assertion {site}");
+                    json_checked += 1;
+                }
+                _ => panic!("unmapped original assertion {helper}"),
+            }
+        }
+        assert_eq!(
+            (checked, encoded, json_checked, nil_checked),
+            (assertions, calls, json_assertions, calls)
+        );
+        assert_eq!((present, next_row), (setup_rows.len(), setup_rows.len()));
+    }
+
+    #[test]
+    fn original_encode_insert() {
+        verify_original_codec("TestEncodeInsert", 10, 4, 4);
+    }
+
+    #[test]
+    fn original_encode_update() {
+        verify_original_codec("TestEncodeUpdate", 16, 6, 6);
+    }
+
+    #[test]
+    fn original_encode_delete() {
+        verify_original_codec("TestEncodeDelete", 10, 4, 4);
+    }
+
+    #[test]
+    fn original_checkpoint_event() {
+        verify_original_codec("TestCheckPointEvent", 3, 1, 2);
+    }
+}
 
 #[cfg(test)]
-mod original_ddl_tests;
+mod original_ddl_tests {
+    use super::*;
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/debezium-ddl-original-assertions.json"
+        ))
+        .unwrap()
+    }
+
+    fn encode(call: &Value, batch: bool) -> Result<Option<Message>> {
+        let cfg = Config {
+            cluster_id: call["config"]["cluster_id"].as_str().unwrap().into(),
+            disable_schema: call["config"]["disable_schema"].as_bool().unwrap(),
+            extension: call["config"]["extension"].as_bool().unwrap(),
+            old_value: call["config"]["old_value"].as_bool().unwrap(),
+            ..Default::default()
+        };
+        let previous = Some((
+            call["previous_db"].as_str().unwrap(),
+            call["previous_table"].as_str().unwrap(),
+        ));
+        let db = call["db"].as_str().unwrap();
+        let table = call["table"].as_str().unwrap();
+        let ts = call["ts"].as_u64().unwrap();
+        let kind = call["kind_code"].as_u64().unwrap();
+        let query = call["query"].as_str().unwrap();
+        let info = Some(&call["table_info"]);
+        let now = call["config"]["now_ms"].as_i64().unwrap();
+        if batch {
+            ddl(db, table, ts, kind, query, info, previous, &cfg, now)
+        } else {
+            super::ddl::encode_ddl(db, table, ts, kind, query, info, previous, &cfg, now).map(Some)
+        }
+    }
+
+    fn verify(
+        root: &str,
+        assertions: usize,
+        calls: usize,
+        json_count: usize,
+        contains_count: usize,
+    ) {
+        let fixture = fixture();
+        assert_eq!(fixture["original_assertions"], 16);
+        assert_eq!(fixture["codec_calls"], 5);
+        let rows: Vec<_> = fixture["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["root"] == root)
+            .collect();
+        assert_eq!(rows.len(), assertions + calls);
+        let setup = rows.iter().find(|row| row["kind"] == "codec_call").unwrap();
+        let mut last: Option<(&Value, Result<Option<Message>>)> = None;
+        let (mut checked, mut encoded, mut json_checked, mut contains_checked) = (0, 0, 0, 0);
+        for (index, row) in rows.iter().enumerate() {
+            assert_eq!(row["sequence"], index + 1);
+            if row["kind"] == "codec_call" {
+                let result = encode(row, false);
+                if row["error_nil"] == true {
+                    let packet = result.as_ref().unwrap().as_ref().unwrap();
+                    // Compare the complete observed Go output, including its exact
+                    // uint64 TSO. No JSON fields or integer values are normalized.
+                    for (output, data) in [("key", &packet.key), ("value", &packet.value)] {
+                        let expected: Value =
+                            serde_json::from_str(row[output].as_str().unwrap()).unwrap();
+                        let actual: Value = serde_json::from_slice(data).unwrap();
+                        assert_eq!(expected, actual, "{root} {output} at {}", row["site"]);
+                    }
+                }
+                last = Some((row, result));
+                encoded += 1;
+                continue;
+            }
+            checked += 1;
+            let site = row["site"].as_str().unwrap();
+            match row["helper"].as_str().unwrap() {
+                "NotNil" => {
+                    assert_eq!(row["not_nil"], true);
+                    let table = Table::from_value(
+                        &setup["table_info"],
+                        setup["origin_db"].as_str().unwrap(),
+                        setup["origin_table"].as_str().unwrap(),
+                    )
+                    .unwrap();
+                    assert!(table.present());
+                    assert!(!table.columns.is_empty());
+                }
+                "Nil" | "NoError" => {
+                    assert_eq!(row["nil"], true);
+                    assert!(last.as_ref().unwrap().1.is_ok(), "{root} {site}");
+                }
+                "ErrorIs" => {
+                    let (call, result) = last.as_ref().unwrap();
+                    let error = result.as_ref().err().expect("expected codec error");
+                    assert!(error.is::<super::ddl::UnsupportedDdlType>());
+                    assert_eq!(row["matched"], true);
+                    assert_eq!(row["code"], super::ddl::UnsupportedDdlType::CODE);
+                    assert_eq!(row["expected_code"], super::ddl::UnsupportedDdlType::CODE);
+                    assert_eq!(error.to_string(), call["error"].as_str().unwrap());
+                    assert_eq!(call["batch_omitted_without_error"], true);
+                    assert!(encode(call, true).unwrap().is_none());
+                }
+                "JSONEq" | "Contains" => {
+                    assert_eq!(
+                        row["expected"],
+                        fixture["assertion_sites"][site]["expected_literal"]
+                    );
+                    let (call, result) = last.as_ref().unwrap();
+                    let packet = result.as_ref().unwrap().as_ref().unwrap();
+                    let data = if row["actual"] == call["key"] {
+                        &packet.key
+                    } else {
+                        assert_eq!(row["actual"], call["value"]);
+                        &packet.value
+                    };
+                    if row["helper"] == "JSONEq" {
+                        let expected: Value =
+                            serde_json::from_str(row["expected"].as_str().unwrap()).unwrap();
+                        let actual: Value = serde_json::from_slice(data).unwrap();
+                        assert_eq!(expected, actual, "original {root} assertion {site}");
+                        json_checked += 1;
+                    } else {
+                        assert!(
+                            std::str::from_utf8(data)
+                                .unwrap()
+                                .contains(row["expected"].as_str().unwrap()),
+                            "original {root} assertion {site}"
+                        );
+                        contains_checked += 1;
+                    }
+                }
+                other => panic!("unmapped original assertion {other}"),
+            }
+        }
+        assert_eq!(
+            (checked, encoded, json_checked, contains_checked),
+            (assertions, calls, json_count, contains_count)
+        );
+    }
+
+    #[test]
+    fn original_ddl_event() {
+        verify("TestDDLEvent", 10, 4, 6, 0);
+    }
+
+    #[test]
+    fn original_table_route_ddl_rename_uses_target_names() {
+        verify("TestTableRouteDDLRenameUsesTargetNames", 6, 1, 0, 4);
+    }
+
+    #[test]
+    fn batch_skips_only_unsupported_ddl_errors() {
+        let cfg = Config::default();
+        for kind in [0, 255, 1024] {
+            let error =
+                super::ddl::encode_ddl("test", "table", 1, kind, "DDL", None, None, &cfg, 0)
+                    .err()
+                    .expect("expected codec error");
+            assert!(error.is::<super::ddl::UnsupportedDdlType>());
+            assert!(ddl("test", "table", 1, kind, "DDL", None, None, &cfg, 0)
+                .unwrap()
+                .is_none());
+        }
+        for kind in [3, 14] {
+            let error = ddl("test", "table", 1, kind, "DDL", None, None, &cfg, 0)
+                .err()
+                .expect("expected codec error");
+            assert!(!error.is::<super::ddl::UnsupportedDdlType>());
+            assert!(error.to_string().contains("lacks table metadata"));
+        }
+    }
+}
 
 #[cfg(test)]
-mod original_suite_tests;
+mod original_suite_tests {
+    use super::*;
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use std::io::{BufRead, BufReader};
+
+    fn original_records(root: &str) -> Vec<Value> {
+        let raw =
+            include_bytes!("../../../tests/fixtures/debezium-original-data-type-suites.jsonl.gz");
+        let records: Vec<Value> = BufReader::new(flate2::read::GzDecoder::new(raw.as_slice()))
+            .lines()
+            .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+            .filter(|row: &Value| row["root"] == root)
+            .collect();
+        assert_eq!(records.len(), 16);
+        for (index, record) in records.iter().enumerate() {
+            assert_eq!(record["sequence"], index + 1);
+            assert_eq!(record["test"], format!("{root}/TestDataTypes"));
+        }
+        records
+    }
+
+    fn operation<'a>(records: &'a [Value], kind: &str) -> &'a Value {
+        let mut found = records.iter().filter(|row| row["kind"] == kind);
+        let result = &found.next().unwrap()["data"];
+        assert!(
+            found.next().is_none(),
+            "duplicate original operation {kind}"
+        );
+        result
+    }
+
+    fn binary(raw: &Value) -> Vec<u8> {
+        STANDARD.decode(raw.as_str().unwrap()).unwrap()
+    }
+
+    fn original_json(raw: &[u8]) -> Value {
+        fn numbers(value: &mut Value) {
+            match value {
+                Value::Number(number) => *value = json!(number.as_f64().unwrap()),
+                Value::Array(values) => values.iter_mut().for_each(numbers),
+                Value::Object(values) => values.values_mut().for_each(numbers),
+                _ => {}
+            }
+        }
+        let mut value: Value = serde_json::from_slice(raw).unwrap();
+        numbers(&mut value);
+        // The Go filter checks membership in ignoredRecordPaths. Its bool value
+        // is unused, so schema is ignored for both suite configurations.
+        value.as_object_mut().unwrap().remove("schema");
+        let payload = value["payload"].as_object_mut().unwrap();
+        payload.remove("source");
+        payload.remove("ts_ms");
+        value
+    }
+
+    fn replay(root: &str, disable_schema: bool) {
+        let records = original_records(root);
+        let original_ddl =
+            include_str!("../../../tests/fixtures/debezium-original-datatype.ddl.sql");
+        let original_dml =
+            include_str!("../../../tests/fixtures/debezium-original-datatype.dml.sql");
+        let golden_value =
+            include_bytes!("../../../tests/fixtures/debezium-original-datatype.dbz.json");
+        let golden_key =
+            include_bytes!("../../../tests/fixtures/debezium-original-datatype.dbz.key.json");
+        // These compile-time reads preserve the original four successful file reads.
+        assert!(original_ddl.starts_with("CREATE TABLE foo("));
+        assert!(original_dml.starts_with("INSERT INTO foo VALUES ("));
+        let _: Value = serde_json::from_slice(golden_value).unwrap();
+        let _: Value = serde_json::from_slice(golden_key).unwrap();
+        let ctor = operation(&records, "new_row_encoder");
+        assert_eq!(ctor["time_zone"], "UTC");
+        assert_eq!(ctor["returned_non_nil"], true);
+        assert!(ctor["error"].is_null());
+        let native = &ctor["config"];
+        assert_eq!(native["DebeziumDisableSchema"], disable_schema);
+        assert_eq!(native["EnableTiDBExtension"], false);
+        let config = Config {
+            extension: native["EnableTiDBExtension"].as_bool().unwrap(),
+            disable_schema: native["DebeziumDisableSchema"].as_bool().unwrap(),
+            old_value: native["DebeziumOutputOldValue"].as_bool().unwrap(),
+            cluster_id: ctor["cluster_id"].as_str().unwrap().into(),
+            ..Default::default()
+        };
+        let append = operation(&records, "append_row");
+        assert!(append["error"].is_null());
+        let input = &append["input"];
+        assert_eq!(input["source_schema"], "test");
+        assert_eq!(input["source_table"], "foo");
+        assert!(input["before"].is_null());
+        assert_eq!(input["commit_ts"], 1);
+        let mut table = Table::from_value_mode(
+            &input["table_info"],
+            input["source_schema"].as_str().unwrap(),
+            input["source_table"].as_str().unwrap(),
+            true,
+        )
+        .unwrap();
+        table
+            .set_target(crate::table_route::Name::new(
+                input["target_schema"].as_str().unwrap(),
+                input["target_table"].as_str().unwrap(),
+            ))
+            .unwrap();
+        assert!(table.present());
+        let row = &input["after"];
+        assert_eq!(row["native_reencoded_same_chunk"], true);
+        assert_eq!(row["synthetic_key_is_not_physical_TiKV_capture"], true);
+        let mut lookup = vec![b't'];
+        lookup.extend_from_slice(&((table.id as u64) ^ (1 << 63)).to_be_bytes());
+        lookup.extend_from_slice(b"_r");
+        lookup.extend_from_slice(
+            &((row["handle"].as_i64().unwrap() as u64) ^ (1 << 63)).to_be_bytes(),
+        );
+        let values = table.wire_values(&lookup, &binary(&row["row_v2"])).unwrap();
+        assert_eq!(values.len(), row["columns"].as_array().unwrap().len());
+        let build = operation(&records, "build");
+        assert_eq!(build["encoder_id"], ctor["object_id"]);
+        assert_eq!(append["encoder_id"], ctor["object_id"]);
+        assert_eq!(build["messages"].as_array().unwrap().len(), 1);
+        let packet = &build["messages"][0];
+        let native_value: Value = serde_json::from_slice(&binary(&packet["value"])).unwrap();
+        let native_key: Value = serde_json::from_slice(&binary(&packet["key"])).unwrap();
+        let produced = row_values(
+            &table,
+            1,
+            Some(&values),
+            None,
+            &config,
+            None,
+            native_value["payload"]["ts_ms"].as_i64().unwrap(),
+        )
+        .unwrap();
+        // Full native packet comparisons supplement the narrower original golden
+        // comparator. In particular, the complete enabled schema is checked here.
+        assert_eq!(
+            serde_json::from_slice::<Value>(&produced.key).unwrap(),
+            native_key
+        );
+        assert_eq!(
+            serde_json::from_slice::<Value>(&produced.value).unwrap(),
+            native_value
+        );
+        assert_eq!(native_value.get("schema").is_none(), disable_schema);
+        let comparisons: Vec<_> = records
+            .iter()
+            .filter(|row| row["kind"] == "original_JSON_compare")
+            .collect();
+        assert_eq!(comparisons.len(), 2);
+        for ((comparison, golden), actual) in comparisons
+            .iter()
+            .zip([golden_value.as_slice(), golden_key.as_slice()])
+            .zip([produced.value.as_slice(), produced.key.as_slice()])
+        {
+            let comparison = &comparison["data"];
+            assert_eq!(binary(&comparison["expected"]), golden);
+            assert_eq!(comparison["disable_schema"], disable_schema);
+            assert_eq!(comparison["original_comparator_passed"], true);
+            assert_eq!(original_json(actual), original_json(golden));
+        }
+        let mut assertions = [0; 3];
+        for record in records.iter().filter(|row| row["kind"] == "assertion") {
+            let data = &record["data"];
+            assert_eq!(data["original_assertion_passed"], true);
+            match data["helper"].as_str().unwrap() {
+                "NotNil" => {
+                    assert!(table.present());
+                    assertions[0] += 1;
+                }
+                "Nil" => {
+                    assert!(data["arguments"][0].is_null());
+                    assertions[1] += 1;
+                }
+                "Len" => {
+                    assert_eq!(data["arguments"][1]["value"], 1);
+                    assertions[2] += 1;
+                }
+                helper => panic!("unmapped original assertion {helper}"),
+            }
+        }
+        assert_eq!(assertions, [1, 9, 1]);
+        println!("DEBEZIUM_ORIGINAL_SUITE {root};11 assertions;2 golden comparisons;{} native source columns;complete native key/value/schema", values.len());
+    }
+
+    #[test]
+    fn original_suite_enable_schema() {
+        replay("TestDebeziumSuiteEnableSchema", false);
+    }
+
+    #[test]
+    fn original_suite_disable_schema() {
+        replay("TestDebeziumSuiteDisableSchema", true);
+    }
+}

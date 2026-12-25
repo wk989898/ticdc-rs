@@ -31,8 +31,6 @@ use tokio_stream::{wrappers::ReceiverStream, Stream, StreamExt};
 
 mod cohort;
 mod ddl_batch;
-#[cfg(test)]
-mod dml_preparation_test;
 pub(crate) mod operators;
 mod progress_batch;
 mod recovery;
@@ -109,9 +107,6 @@ fn placement_index(table: i64, captures: usize) -> usize {
     let hash = u64::from_be_bytes(digest[..8].try_into().unwrap());
     (hash % captures as u64) as usize
 }
-
-#[cfg(test)]
-include!("inline_tests.rs");
 
 pub(crate) async fn target(authority: &Authority, feed: &str, table: i64) -> Result<(Target, u64)> {
     let captures = authority.captures().await?;
@@ -339,9 +334,6 @@ impl Operation {
             .collect())
     }
 }
-
-#[cfg(test)]
-include!("inline_tests_2.rs");
 
 // Every ordered data connection has its own numeric, recoverable SQL role.
 pub(crate) fn transaction_role(feed: &str, writer: u32, lane: u32) -> String {
@@ -656,9 +648,6 @@ fn catalog_window_ids(tables: &[Table]) -> Option<Vec<i64>> {
         && ids.windows(2).all(|p| p[0] < p[1]))
     .then_some(ids)
 }
-
-#[cfg(test)]
-include!("inline_tests_3.rs");
 
 fn table_hints(feed: &str, tables: &[i64]) -> Vec<String> {
     tables.iter().map(|id| hint(feed, *id)).collect()
@@ -3235,10 +3224,1735 @@ async fn list(State(service): State<Service>) -> Json<Value> {
 }
 
 #[cfg(test)]
-mod parallel_target_tests;
+mod dml_preparation_test {
+    use super::*;
+    use sha2::Digest;
+    use sqlx::Executor;
+
+    async fn headers_for(
+        config: &Config,
+        feed: &str,
+        catalog: &Catalog,
+        jobs: &Table,
+        ts: u64,
+        routes: &[crate::span_sink::Route],
+        control: &Control,
+    ) -> Result<Vec<Header>> {
+        let mut headers = Vec::new();
+        for route in routes {
+            let operation = Operation::Span {
+                route: route.clone(),
+                memory: 4096,
+                block: None,
+            };
+            let (assigned, _) = assign(
+                config,
+                feed,
+                route.table,
+                &operation,
+                control.replicating_ts,
+                &control.table_replicating_ts,
+                control.recovery.clone(),
+            )
+            .await?;
+            headers.push(Header {
+                ordered_digest: None,
+                feed: feed.into(),
+                revision: assigned.epoch,
+                checkpoint: ts - 1,
+                after: Some(ts - 1),
+                ts,
+                catalog: catalog.clone().into(),
+                jobs: serde_json::from_str(&jobs.fingerprint)?,
+                operation,
+            });
+        }
+        Ok(headers)
+    }
+
+    fn clone_headers(headers: &[Header]) -> Result<Vec<Header>> {
+        Ok(serde_json::from_slice(&serde_json::to_vec(headers)?)?)
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable real DML_PREP_TEST_PD/TARGET"]
+    async fn concurrent_dml_preparation_budget_and_real_delivery() -> Result<()> {
+        let commits = match std::env::var("DML_PREP_TEST_COMMITS").as_deref() {
+            Ok("2") => 2,
+            Ok("1") | Err(_) => 1,
+            Ok(_) => anyhow::bail!("DML_PREP_TEST_COMMITS must be 1 or 2"),
+        };
+        use std::sync::atomic::Ordering;
+        let target = std::env::var("DML_PREP_TEST_TARGET")?;
+        let scope = format!("dml_prepare_{}", uuid::Uuid::new_v4().simple());
+        let endpoint = std::env::var("DML_PREP_TEST_PD")?;
+        let (failed, failed_rx) = watch::channel(false);
+        let mut presence = crate::presence::Presence::register(
+            &endpoint,
+            &format!("ddl-metadata-{}", uuid::Uuid::new_v4().simple()),
+            "127.0.0.1:1",
+            failed.clone(),
+        )
+        .await?;
+        ensure!(presence.try_lead().await?, "test coordinator did not lead");
+        let root = presence.authority().context("missing metadata owner")?;
+        let source = crate::source::Pd::connect(&endpoint).await?.cluster_id;
+        let feed = format!(
+            "{source}:managed:{}:metadata",
+            uuid::Uuid::new_v4().simple()
+        );
+        let parent = root
+            .assign(&feed, b"maintainer".to_vec(), &root.capture_id)
+            .await?;
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/preflight-catalog.json"
+        ))?;
+        let table = Table::from_value(&fixture["tables"][0], &scope, "metadata")?;
+        let schema: Value = serde_json::from_str(&table.fingerprint)?;
+        let catalog: Catalog = serde_json::from_value(json!({"catalog_version":1,
+        "filter":{"rules":["*.*"],"case_sensitive":false},"next_key":2,
+        "tables":[{"key":1,"schema":schema}]}))?;
+        let mut job_schema = fixture["tables"][0].clone();
+        job_schema["id"] = json!(table.id + 1000);
+        let jobs = Table::from_value(&job_schema, "mysql", "tidb_ddl_job")?;
+        let mut bounds = table.spans()[0].clone();
+        let mut boundaries = vec![bounds.0.clone()];
+        for n in 1_u64..8 {
+            let mut key = table.prefix.clone();
+            key.extend_from_slice(&((n * 1000) ^ (1 << 63)).to_be_bytes());
+            boundaries.push(crate::codec::comparable(&key));
+        }
+        boundaries.push(std::mem::take(&mut bounds.1));
+        ensure!(
+            boundaries.windows(2).all(|pair| pair[0] < pair[1]),
+            "invalid test ranges"
+        );
+        let mut plan = crate::source::layout::Plan::default();
+        let replicas = boundaries
+            .windows(2)
+            .enumerate()
+            .map(|(n, pair)| crate::source::layout::Replica {
+                id: format!("part-{n}"),
+                capture: root.capture_id.clone(),
+                span: crate::source::Span {
+                    table_id: table.physical[0],
+                    start: pair[0].clone(),
+                    end: pair[1].clone(),
+                },
+            })
+            .collect::<Vec<_>>();
+        let layout = crate::source::layout::Layout {
+            physical: table.physical.clone(),
+            spans: replicas.clone(),
+        };
+        layout.validate(&table)?;
+        plan.tables.insert(table.id, layout);
+        let layout_key = crate::source::layout::key(&feed);
+        let layout_bytes = serde_json::to_vec(&plan)?;
+        let layout_revision = parent
+            .assign(&layout_key, layout_bytes.clone(), &root.capture_id)
+            .await?
+            .epoch;
+        let catalog_key = crate::span_sink::catalog_key(&feed);
+        let catalog_bytes = serde_json::to_vec(&catalog)?;
+        let catalog_revision = parent
+            .assign(
+                &catalog_key,
+                sha2::Sha256::digest(catalog_bytes).to_vec(),
+                &root.capture_id,
+            )
+            .await?
+            .epoch;
+        parent
+            .assign(&barrier(&feed), b"false".to_vec(), &root.capture_id)
+            .await?;
+        let routes = replicas
+            .into_iter()
+            .map(|replica| crate::span_sink::Route {
+                table: table.id,
+                replica: replica.id,
+                span: replica.span,
+                capture: replica.capture,
+                layout_revision,
+                catalog_revision,
+                hint_revision: None,
+            })
+            .collect::<Vec<_>>();
+        let mut config = Config::from_env()?;
+        config.authority = Some(parent.clone());
+        config.gc_revision = Some(parent.epoch);
+        config.pd = endpoint;
+        config.downstream = target.clone();
+        config.span_sinks = true;
+        config.mq = None;
+        let (stop, mut control) = Control::new(config.upstream.clone());
+        control.configure(&config);
+        let (stopped, stopped_rx) = watch::channel(false);
+        let directory =
+            std::env::temp_dir().join(format!("ddl-metadata-{}", uuid::Uuid::new_v4().simple()));
+        let service = Service::new(
+            config.clone(),
+            root.clone(),
+            source,
+            directory,
+            stopped_rx,
+            failed_rx,
+        );
+        let ts = 200;
+        let mut headers =
+            headers_for(&config, &feed, &catalog, &jobs, ts, &routes, &control).await?;
+        for header in &mut headers {
+            header.checkpoint = 100;
+            header.after = Some(100);
+        }
+        let epochs = headers.iter().map(|h| h.revision).collect::<BTreeSet<_>>();
+        ensure!(epochs.len() == 8, "DML metadata lost distinct epochs");
+        let mut baseline_samples = Vec::new();
+        let mut cohort_samples = Vec::new();
+        // Each sample contains 25 groups of the same eight live work records.
+        // The serial loop is between groups; all eight individual calls run concurrently.
+        for sample in 0..6 {
+            let order = if sample % 2 == 0 {
+                [false, true]
+            } else {
+                [true, false]
+            };
+            for cohort in order {
+                let started = std::time::Instant::now();
+                for _ in 0..25 {
+                    let members = if cohort {
+                        service
+                            .prepare_span_cohort(clone_headers(&headers)?)
+                            .await
+                            .context("prepare DML cohort")?
+                    } else {
+                        let mut tasks = tokio::task::JoinSet::new();
+                        for header in clone_headers(&headers)? {
+                            let service = service.clone();
+                            tasks.spawn(async move {
+                                service.prepare(header).await.context("prepare DML member")
+                            });
+                        }
+                        let mut members = Vec::new();
+                        while let Some(result) = tasks.join_next().await {
+                            members.push(result??);
+                        }
+                        members
+                    };
+                    ensure!(
+                        members.iter().map(|m| m.revision).collect::<BTreeSet<_>>() == epochs,
+                        "DML prepare changed independent assignments"
+                    );
+                }
+                let elapsed = started.elapsed().as_secs_f64();
+                if sample != 0 {
+                    if cohort {
+                        cohort_samples.push(elapsed);
+                    } else {
+                        baseline_samples.push(elapsed);
+                    }
+                }
+            }
+        }
+        let mut observer = crate::sql_sink::connect(&target).await?;
+        crate::worker::metadata(&mut observer).await?;
+        observer
+            .execute(format!("CREATE DATABASE {}", crate::codec::quote(&scope)).as_str())
+            .await?;
+        observer.execute(table.create_sql(0)?.as_str()).await?;
+        sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,100,?)")
+            .bind(&feed)
+            .bind(serde_json::to_string(&catalog)?)
+            .execute(&mut observer)
+            .await?;
+        let mut full_samples = Vec::new();
+        let mut expected = Vec::<i64>::new();
+        let mut duplicate_body = None;
+        let mut expected_raw_bytes = 0;
+        crate::sql_writer::RANGE_SIZE_SCANS.store(0, Ordering::Relaxed);
+        crate::sql_transport::RANGE_RAW_BYTES.store(0, Ordering::Relaxed);
+        for sample in 0_u64..6 {
+            let end = ts + (sample + 1) * commits - 1;
+            let mut tasks = tokio::task::JoinSet::new();
+            let started = std::time::Instant::now();
+            for (index, mut header) in clone_headers(&headers)?.into_iter().enumerate() {
+                header.ts = end;
+                let mut rows = Vec::new();
+                for ordinal in 0..commits {
+                    let handle = index as u64 * 1000 + sample * commits + ordinal + 1;
+                    expected.push(handle as i64);
+                    let mut key = table.prefix.clone();
+                    key.extend_from_slice(&(handle ^ (1 << 63)).to_be_bytes());
+                    let commit_ts = end - (commits - ordinal - 1);
+                    let row = crate::cdcpb::event::Row {
+                        key,
+                        value: vec![128, 0, 0, 0, 0, 0],
+                        start_ts: commit_ts - 1,
+                        commit_ts,
+                        r#type: crate::cdcpb::event::LogType::Committed as i32,
+                        op_type: 1,
+                        ..Default::default()
+                    };
+                    ensure!(
+                        table.decode(&row.value, table.handle(&row.key)?)?
+                            == vec![handle.to_string()],
+                        "bad fixture row"
+                    );
+                    expected_raw_bytes += 40 + row.key.len() as u64 + row.value.len() as u64;
+                    rows.push(row);
+                }
+                let entries = crate::cdcpb::event::Entries { entries: rows }.encode_to_vec();
+                let mut bytes = Vec::new();
+                for frame in [serde_json::to_vec(&header)?, entries, Vec::new()] {
+                    bytes.extend_from_slice(&(frame.len() as u32).to_be_bytes());
+                    bytes.extend(frame);
+                }
+                if sample == 5 && index == 0 {
+                    duplicate_body = Some(bytes.clone());
+                }
+                let service = service.clone();
+                tasks.spawn(async move {
+                    service
+                        .apply(Body::from(bytes))
+                        .await
+                        .context("apply nonempty DML")
+                });
+            }
+            let mut received = BTreeSet::new();
+            while let Some(result) = tasks.join_next().await {
+                let value = result??;
+                ensure!(
+                    value["checkpoint"] == end
+                        && value["rows"] == commits
+                        && value["bytes"].as_u64().is_some_and(|n| n > 0),
+                    "wrong nonempty DML acknowledgement"
+                );
+                received.insert(value["revision"].as_u64().context("missing DML revision")?);
+            }
+            let elapsed = started.elapsed().as_secs_f64();
+            ensure!(received == epochs, "DML acknowledgements changed epochs");
+            if sample != 0 {
+                full_samples.push(elapsed);
+            }
+            let actual: Vec<i64> = sqlx::query_scalar(&format!(
+                "SELECT id FROM {} ORDER BY id",
+                table.target_qualified()
+            ))
+            .fetch_all(&mut observer)
+            .await?;
+            expected.sort_unstable();
+            ensure!(actual == expected, "actual DML row values differ");
+            let spans: Vec<u64> = sqlx::query_scalar(
+                "SELECT ts FROM tidb_cdc.span_checkpoints WHERE feed=? ORDER BY span",
+            )
+            .bind(&feed)
+            .fetch_all(&mut observer)
+            .await?;
+            ensure!(spans == vec![end; 8], "DML span progress differs");
+            let checkpoint: u64 =
+                sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                    .bind(&feed)
+                    .fetch_one(&mut observer)
+                    .await?;
+            ensure!(
+                checkpoint == 100,
+                "range delivery advanced global checkpoint"
+            );
+        }
+        let sizing_scans = crate::sql_writer::RANGE_SIZE_SCANS.load(Ordering::Relaxed);
+        let raw_bytes = crate::sql_transport::RANGE_RAW_BYTES.load(Ordering::Relaxed);
+        ensure!(
+            raw_bytes == expected_raw_bytes,
+            "incorrect raw range bytes: {raw_bytes} instead of {expected_raw_bytes}"
+        );
+        let duplicate_point = "ticdc-rs/sql/MySQLDuplicateEntryError";
+        crate::failpoints::enable(duplicate_point, "1*return(true)").await?;
+        let replayed = service
+            .apply(Body::from(duplicate_body.context("missing replay body")?))
+            .await;
+        let injection_preserved = crate::failpoints::active(duplicate_point).await;
+        crate::failpoints::disable(duplicate_point).await?;
+        let replayed = replayed?;
+        ensure!(
+            replayed["checkpoint"] == ts + 6 * commits - 1 && injection_preserved,
+            "acknowledged span replay consumed a DML injection"
+        );
+        let replay_rows: Vec<i64> = sqlx::query_scalar(&format!(
+            "SELECT id FROM {} ORDER BY id",
+            table.target_qualified()
+        ))
+        .fetch_all(&mut observer)
+        .await?;
+        ensure!(
+            replay_rows == expected,
+            "span replay changed committed rows"
+        );
+        let members = service
+            .prepare_span_cohort(clone_headers(&headers)?)
+            .await
+            .context("prepare DML cohort")?;
+        let changed_role = members[1].role.clone();
+        parent
+            .assign(
+                &changed_role,
+                b"{\"replaced\":true}".to_vec(),
+                &root.capture_id,
+            )
+            .await?;
+        members[0].authority.check().await?;
+        ensure!(
+            members[1].authority.check().await.is_err(),
+            "stale DML sibling admitted"
+        );
+        ensure!(
+            service
+                .prepare_span_cohort(clone_headers(&headers)?)
+                .await
+                .is_err(),
+            "cohort reused stale observations"
+        );
+        service.prepare(clone_headers(&headers)?.remove(0)).await?;
+        let scope_for_output = scope.clone();
+        observer
+            .execute(format!("DROP DATABASE {}", crate::codec::quote(&scope)).as_str())
+            .await?;
+        observer.close().await?;
+        stopped.send_replace(true);
+        stop.send_replace(true);
+        service.wait_closed().await?;
+        presence.close().await;
+        println!(
+            "DML_PREP_BUDGET {}",
+            json!({"completed":true,"members":8,"measured_samples":5,
+        "groups_per_metadata_sample":25,"concurrent_prepare_seconds":baseline_samples,
+        "cohort_prepare_seconds":cohort_samples,"full_nonempty_group_seconds":full_samples,
+        "real_rows":expected.len(),"commits_per_request":commits,"standalone_sizing_scans":sizing_scans,
+        "raw_range_bytes":raw_bytes,"rows_exact":true,"acknowledged_replay_preserved_injection":true,"range_checkpoints_exact":true,"global_checkpoint_unchanged":true,
+        "independent_epochs":true,"stale_sibling_rejected":true,"healthy_sibling_live":true,"scope":scope_for_output,
+        "measurement_scope":"Fresh real etcd preparation in eight concurrent individual requests versus existing cohort helper; full baseline uses the real Service::apply with controlled committed rows and real SQL/PD. No candidate DML wire path or TiKV network producer."})
+        );
+        Ok(())
+    }
+}
 
 #[cfg(test)]
-mod tests;
+mod parallel_target_tests {
+    use super::*;
+    use crate::presence::Presence;
+    use tokio::sync::watch;
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn native_parallel_target_uses_drain_admission_and_reconfigures_stale_cache() {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("parallel-drain-test-{}", uuid::Uuid::new_v4());
+        let mut owner =
+            Presence::register(&endpoint, &cluster, "127.0.0.1:1", watch::channel(false).0)
+                .await
+                .unwrap();
+        let mut worker =
+            Presence::register(&endpoint, &cluster, "127.0.0.1:2", watch::channel(false).0)
+                .await
+                .unwrap();
+        assert!(owner.try_lead().await.unwrap());
+        let root = owner.authority().unwrap();
+        let mut config = Config::from_env().unwrap();
+        config.pd = endpoint;
+        let source = config.connect_pd().await.unwrap().cluster_id;
+        let feed = format!("{source}:managed:controller:parallel");
+        config.authority = Some(
+            root.assign(&feed, b"maintainer".to_vec(), &owner.capture_id)
+                .await
+                .unwrap(),
+        );
+        let hint_key = hint(&feed, 114);
+        let hinted = root
+            .assign(
+                &hint_key,
+                serde_json::to_vec(&Target {
+                    capture: worker.capture_id.clone(),
+                    address: "127.0.0.1:2".into(),
+                })
+                .unwrap(),
+                &worker.capture_id,
+            )
+            .await
+            .unwrap();
+        let select = schedulable_target(&root, source, &feed, 114).await.unwrap();
+        assert_eq!(select.0.capture, worker.capture_id);
+        assert_eq!(select.1, hinted.epoch);
+        let operation = |capture: &str| Operation::Parallel {
+            writer: 1,
+            commits: vec![10],
+            target: capture.into(),
+            cache: 1,
+            memory: 1 << 20,
+        };
+        let old = assign(
+            &config,
+            &feed,
+            114,
+            &operation(&worker.capture_id),
+            10,
+            &BTreeMap::new(),
+            Default::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(old.1.capture, worker.capture_id);
+        root.begin_drain(source, &worker.capture_id).await.unwrap();
+        let fresh = schedulable_target(&root, source, &feed, 114).await.unwrap();
+        assert_eq!(fresh.0.capture, owner.capture_id);
+        assert_eq!(fresh.1, hinted.epoch);
+        // Raw membership still observes the old hinted actor and another source
+        // still permits this capture. Neither lookup may become a global filter.
+        assert_eq!(
+            target(&root, &feed, 114).await.unwrap().0.capture,
+            worker.capture_id
+        );
+        assert_eq!(
+            schedulable_target(&root, source + 1, &feed, 114)
+                .await
+                .unwrap()
+                .0
+                .capture,
+            worker.capture_id
+        );
+        old.0.check().await.unwrap();
+        let stale = assign(
+            &config,
+            &feed,
+            114,
+            &operation(&worker.capture_id),
+            10,
+            &BTreeMap::new(),
+            Default::default(),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert!(
+            stale.is::<crate::source::remote::Reconfigure>(),
+            "{stale:#}"
+        );
+        old.0.check().await.unwrap();
+        config.authority.as_ref().unwrap().check().await.unwrap();
+        let next = assign(
+            &config,
+            &feed,
+            114,
+            &operation(&fresh.0.capture),
+            10,
+            &BTreeMap::new(),
+            Default::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(next.1.capture, owner.capture_id);
+        next.0.check().await.unwrap();
+        root.assign(
+            &hint_key,
+            serde_json::to_vec(&Target {
+                capture: owner.capture_id.clone(),
+                address: "127.0.0.1:1".into(),
+            })
+            .unwrap(),
+            &owner.capture_id,
+        )
+        .await
+        .unwrap();
+        assert!(
+            next.0.check().await.is_err(),
+            "later manual hint must fence the old selection"
+        );
+        root.check().await.unwrap();
+        // A retired maintainer must report its ownership loss, not hide it as a
+        // recoverable routing change.
+        root.assign(&feed, b"replacement".to_vec(), &owner.capture_id)
+            .await
+            .unwrap();
+        let retired = assign(
+            &config,
+            &feed,
+            114,
+            &operation(&worker.capture_id),
+            10,
+            &BTreeMap::new(),
+            Default::default(),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert!(!retired.is::<crate::source::remote::Reconfigure>());
+        worker.close().await;
+        owner.close().await;
+    }
+}
 
 #[cfg(test)]
-include!("inline_tests_5.rs");
+mod tests {
+    use super::*;
+    fn scoped_work(scope: Option<crate::source::KeyspaceIdentity>, feed: &str) -> Work {
+        serde_json::from_value(json!({"feed":feed,"parent":50,"keyspace":scope,
+            "coordinator":"owner","coordinator_epoch":20,"target":{"capture":"capture","address":"127.0.0.1:8300"},
+            "source":7,"downstream":"mysql://root@127.0.0.1:3306","upstream":"mysql://root@127.0.0.1:4000",
+            "sorter":crate::sorter::Spec::default(),"integrity":crate::integrity::Spec::default(),"checkpoint_override":false})).unwrap()
+    }
+    #[test]
+    fn native_collector_overrides_survive_dispatcher_wire_and_control_reconfiguration() {
+        let mut work = scoped_work(None, "7:managed:controller:batch");
+        let original = serde_json::to_value(&work).unwrap();
+        assert!(original.get("collector_batch").is_none());
+        for spec in [
+            crate::source::collector_batch::Spec {
+                count: Some(0),
+                bytes: Some(0),
+            },
+            crate::source::collector_batch::Spec {
+                count: Some(3),
+                bytes: None,
+            },
+            crate::source::collector_batch::Spec {
+                count: None,
+                bytes: Some(4096),
+            },
+        ] {
+            work.collector_batch = Some(spec);
+            let restored: Work =
+                serde_json::from_slice(&serde_json::to_vec(&work).unwrap()).unwrap();
+            restored.verify_scope().unwrap();
+            let mut config = Config::from_env().unwrap();
+            restored.configure(&mut config);
+            let (_, mut control) = crate::worker::Control::new(config.upstream.clone());
+            control.configure(&config);
+            assert_eq!(control.collector_batch, Some(spec));
+            let child = control.fork(&config, 1 << 20);
+            assert_eq!(child.collector_batch, Some(spec));
+            work.collector_batch = None;
+            work.configure(&mut config);
+            control.configure(&config);
+            assert_eq!(control.collector_batch, None);
+            assert_eq!(serde_json::to_value(&work).unwrap(), original);
+        }
+        work.collector_batch = Some(crate::source::collector_batch::Spec {
+            count: Some(8193),
+            bytes: None,
+        });
+        assert!(work.verify_scope().is_err());
+    }
+    #[test]
+    fn scoped_work_keeps_wire_identity_through_receiver_and_control_projection() {
+        for (name, id) in [("keyspace1", 1), ("SYSTEM", 16777214)] {
+            let scope = crate::source::KeyspaceIdentity {
+                name: name.into(),
+                id,
+            };
+            let work = scoped_work(
+                Some(scope.clone()),
+                &format!("7:managed:controller:keyspace:{id}:same"),
+            );
+            let work: Work = serde_json::from_slice(&serde_json::to_vec(&work).unwrap()).unwrap();
+            let mut config = Config::from_env().unwrap();
+            config.keyspace = Some(crate::source::KeyspaceIdentity {
+                name: "stale".into(),
+                id: 77,
+            });
+            work.configure(&mut config);
+            assert_eq!(config.keyspace, Some(scope.clone()));
+            let (_stop, mut control) = Control::new(config.upstream.clone());
+            control.configure(&config);
+            assert_eq!(control.source_binding.scope, Some(scope));
+            assert_eq!(
+                crate::ddl_ts::managed_changefeed(
+                    &work.feed,
+                    control.source_binding.scope.as_ref()
+                )
+                .unwrap(),
+                Some(format!("{name}/same"))
+            );
+        }
+        let work = scoped_work(None, "7:managed:controller:same");
+        assert!(serde_json::to_value(&work)
+            .unwrap()
+            .get("keyspace")
+            .is_none());
+        let mut config = Config::from_env().unwrap();
+        config.keyspace = Some(crate::source::KeyspaceIdentity {
+            name: "stale".into(),
+            id: 77,
+        });
+        work.configure(&mut config);
+        assert!(config.keyspace.is_none());
+    }
+    #[test]
+    fn scoped_work_rejects_missing_or_changed_scope_before_sink_preparation() {
+        let scope = crate::source::KeyspaceIdentity {
+            name: "keyspace1".into(),
+            id: 1,
+        };
+        scoped_work(Some(scope.clone()), "7:managed:controller:keyspace:1:same")
+            .verify_scope()
+            .unwrap();
+        scoped_work(None, "7:managed:controller:same")
+            .verify_scope()
+            .unwrap();
+        for work in [
+            scoped_work(None, "7:managed:controller:keyspace:1:same"),
+            scoped_work(Some(scope.clone()), "7:managed:controller:keyspace:2:same"),
+            scoped_work(Some(scope.clone()), "7:managed:controller:same"),
+            scoped_work(
+                Some(crate::source::KeyspaceIdentity {
+                    name: "../bad".into(),
+                    id: 1,
+                }),
+                "7:managed:controller:keyspace:1:same",
+            ),
+        ] {
+            assert!(work.verify_scope().is_err());
+        }
+    }
+    #[test]
+    fn routing_freeze_rejects_delayed_create_after_thaw_and_parent_failover() {
+        let frozen = RoutingFence {
+            parent: 10,
+            revision: 20,
+            frozen: true,
+        };
+        assert!(frozen
+            .check(10, 19)
+            .unwrap_err()
+            .is::<crate::presence::AssignmentChanged>());
+        assert!(frozen.check(10, 20).is_err());
+        // A delivery assignment already validated against a later canonical
+        // thaw can arrive before that bootstrap broadcast reaches this node.
+        frozen.check(10, 21).unwrap();
+        let thawed = RoutingFence {
+            parent: 10,
+            revision: 21,
+            frozen: false,
+        };
+        assert!(thawed.check(10, 20).is_err());
+        thawed.check(10, 21).unwrap();
+        let adopted = RoutingFence {
+            parent: 30,
+            revision: 40,
+            frozen: true,
+        };
+        assert!(adopted.check(10, 41).is_err());
+        assert!(adopted.check(30, 40).is_err());
+        adopted.check(30, 41).unwrap();
+        // A fresh parent can recreate a missing barrier at revision zero.
+        adopted.check(50, 0).unwrap();
+    }
+    #[test]
+    fn bootstrap_epochs_fence_old_control_without_retiring_an_unrelated_feed() {
+        let mut epochs = MaintainerEpochs::default();
+        epochs.accept("feed-a", 10).unwrap();
+        epochs.accept("feed-a", 10).unwrap();
+        epochs.accept("feed-a", 20).unwrap();
+        assert!(epochs
+            .check("feed-a", 19)
+            .unwrap_err()
+            .is::<crate::presence::AssignmentChanged>());
+        assert!(epochs.accept("feed-a", 19).is_err());
+        epochs.check("feed-a", 20).unwrap();
+        epochs.check("feed-b", 1).unwrap();
+        epochs.accept("feed-b", 1).unwrap();
+        assert!(epochs.accept("feed-b", 0).is_err());
+        assert!(epochs.accept("feed-b", u64::MAX).is_err());
+        epochs.check("feed-a", 20).unwrap();
+    }
+    fn input(
+        parts: Vec<Vec<u8>>,
+    ) -> impl Stream<Item = std::result::Result<Bytes, std::io::Error>> + Unpin {
+        tokio_stream::iter(parts.into_iter().map(|bytes| Ok(bytes.into())))
+    }
+    #[tokio::test]
+    async fn received_sorter_order_accepts_mixed_events_and_rejects_duplicates_and_reordering() {
+        use crate::cdcpb::event::Row;
+        let root = std::env::temp_dir().join(format!("ticdc-dispatcher-{}", uuid::Uuid::new_v4()));
+        let mut sender = crate::sorter::Store::open(
+            &root,
+            "sender",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await
+        .unwrap();
+        let mut receiver = crate::sorter::Store::open(
+            &root,
+            "receiver",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await
+        .unwrap();
+        if crate::sorter::SORTER_TXN {
+            sender.use_transaction_order().unwrap();
+            receiver.use_transaction_order().unwrap();
+        }
+        let row = |table: u64, key: u8, start, commit, kind| {
+            let mut record = b"t".to_vec();
+            record.extend_from_slice(&(table ^ (1 << 63)).to_be_bytes());
+            record.extend_from_slice(b"_r");
+            record.push(key);
+            Row {
+                key: record,
+                start_ts: start,
+                commit_ts: commit,
+                op_type: if kind == b'D' { 2 } else { 1 },
+                old_value: if kind == b'I' { vec![] } else { vec![1] },
+                value: if kind == b'D' { vec![] } else { vec![2] },
+                r#type: crate::cdcpb::event::LogType::Committed as i32,
+                ..Default::default()
+            }
+        };
+        // The actual sorter must put start TSO before event type, and D/U/I
+        // before record key. Insert in a deliberately different order.
+        for event in [
+            row(2, 0, 8, 20, b'I'),
+            row(1, 1, 10, 20, b'I'),
+            row(1, 2, 10, 20, b'U'),
+            row(1, 3, 10, 20, b'D'),
+            row(1, 7, 9, 20, b'I'),
+        ] {
+            sender.committed(&event).await.unwrap();
+        }
+        let rows = sender.batch(20, &[], None).await.unwrap();
+        assert_eq!(
+            rows.iter()
+                .map(|r| *r.key.last().unwrap())
+                .collect::<Vec<_>>(),
+            if crate::sorter::SORTER_TXN {
+                vec![0, 7, 3, 2, 1]
+            } else {
+                vec![7, 3, 2, 1, 0]
+            }
+        );
+        let mut after = (19, Vec::new());
+        // Keep the same cursor across frame boundaries, as the real receiver.
+        for frame in rows.chunks(2) {
+            for event in frame {
+                receive_order(event, &mut after).unwrap();
+                receiver.received(event).await.unwrap();
+            }
+        }
+        assert_eq!(receiver.transaction_size(20).await.unwrap().0, 5);
+        assert!(receive_order(&rows[4], &mut after).is_err());
+        assert!(receive_order(&rows[2], &mut after).is_err());
+        // A changed start TSO could sort after an earlier encoding of the
+        // same record. The receive store must reject that duplicate as well.
+        let changed = row(2, 0, 11, 20, b'I');
+        receive_order(&changed, &mut after).unwrap();
+        assert!(receiver.received(&changed).await.is_err());
+        let next = row(1, 0, 10, 21, b'D');
+        receive_order(&next, &mut after).unwrap();
+        receiver.received(&next).await.unwrap();
+        let mut reordered = (19, Vec::new());
+        receive_order(&rows[2], &mut reordered).unwrap();
+        assert!(receive_order(&rows[1], &mut reordered).is_err());
+        drop(sender);
+        drop(receiver);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test]
+    async fn ordered_window_groups_complete_cross_table_commits_in_commit_order() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("ticdc-dispatcher-{}", uuid::Uuid::new_v4()));
+        let mut store = crate::sorter::Store::open(
+            &root,
+            "ordered",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await?;
+        let catalog: Catalog = serde_json::from_value(json!({
+            "catalog_version":1,"filter":{"rules":["*.*"],"case_sensitive":false},
+            "next_key":1,"tables":[]
+        }))?;
+        let mut config = Config::from_env()?;
+        config.ordered_transactions = true;
+        // Reverse arrival and start order. Only commit order controls dispatch.
+        for (table, start_ts, commit_ts) in [(1u64, 5, 30), (2, 9, 20), (1, 9, 20)] {
+            let mut key = b"t".to_vec();
+            key.extend_from_slice(&(table ^ (1 << 63)).to_be_bytes());
+            key.extend_from_slice(b"_r1");
+            store
+                .committed(&crate::cdcpb::event::Row {
+                    key,
+                    start_ts,
+                    commit_ts,
+                    ..Default::default()
+                })
+                .await?;
+        }
+        assert_eq!(store.first(19).await?, None);
+        assert_eq!(store.first(40).await?, Some(20));
+        assert_eq!(
+            batch_end(&config, "feed", &catalog, None, 20, 40, &mut store).await?,
+            30
+        );
+        assert_eq!(store.ordered_end(20, 29, None)?, 20);
+        assert_eq!(store.next_stamp(20, 40).await?, Some(30));
+        let mut rows = store.batch(20, &[], None).await?;
+        assert_eq!(rows.len(), 2);
+        assert_ne!(rows[0].key, rows[1].key);
+        store.acknowledge(20).await?;
+        assert_eq!(store.first(40).await?, Some(30));
+        assert_eq!(
+            batch_end(&config, "feed", &catalog, None, 30, 40, &mut store).await?,
+            30
+        );
+        let mut conflicting = rows.pop().unwrap();
+        conflicting.commit_ts = 30;
+        store.committed(&conflicting).await?;
+        let error = batch_end(&config, "feed", &catalog, None, 30, 40, &mut store)
+            .await
+            .unwrap_err();
+        assert!(error.is::<crate::ddl::Fatal>());
+        assert_eq!(store.first(40).await?, Some(30));
+        drop(store);
+        std::fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn ordered_digest_requires_every_table_and_commit_even_with_a_valid_final_tso(
+    ) -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("ticdc-ordered-{}", uuid::Uuid::new_v4()));
+        let mut source = crate::sorter::Store::open(
+            &dir,
+            "source",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await?;
+        let mut receiver = crate::sorter::Store::open(
+            &dir,
+            "receiver",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await?;
+        let row = |table: u64, commit_ts: u64| {
+            let mut key = b"t".to_vec();
+            key.extend_from_slice(&(table ^ (1 << 63)).to_be_bytes());
+            key.extend_from_slice(b"_r1");
+            crate::cdcpb::event::Row {
+                key,
+                commit_ts,
+                start_ts: commit_ts - 1,
+                ..Default::default()
+            }
+        };
+        let job = row(99, 20);
+        let jobs = &job.key[..11];
+        let rows = [row(1, 20), row(2, 20), row(1, 30), row(3, 40)];
+        for event in rows.iter().rev() {
+            source.committed(event).await?;
+        }
+        // Control rows and data outside the request are not transmitted.
+        for extra in [job.clone(), row(1, 10), row(1, 41)] {
+            source.committed(&extra).await?;
+        }
+        let catalog: Catalog = serde_json::from_value(json!({
+            "catalog_version":1,"filter":{"rules":["*.*"],"case_sensitive":false},
+            "next_key":1,"tables":[]
+        }))?;
+        let header = Header {
+            feed: "feed".into(),
+            revision: 1,
+            checkpoint: 10,
+            after: None,
+            ts: 40,
+            catalog: catalog.into(),
+            jobs: Value::Null,
+            ordered_digest: Some(source.ordered_digest(10, 40, jobs)?),
+            operation: Operation::Transactions { writer: 0 },
+        };
+        let mut header: Header = serde_json::from_slice(&serde_json::to_vec(&header)?)?;
+        for i in [0, 3, 1, 2] {
+            receiver.received(&rows[i]).await?;
+            if i == 3 || i == 1 {
+                assert!(header.verify_ordered_rows(&mut receiver, jobs).is_err());
+            }
+        }
+        header.verify_ordered_rows(&mut receiver, jobs)?;
+        let mut changed = rows[2].clone();
+        changed.start_ts -= 1;
+        receiver.committed(&changed).await?;
+        assert!(header.verify_ordered_rows(&mut receiver, jobs).is_err());
+        header.ordered_digest = None;
+        assert!(header.verify_ordered_rows(&mut receiver, jobs).is_err());
+        drop((source, receiver));
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn ordered_windows_stop_at_ddl_count_and_byte_limits() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("ticdc-ordered-{}", uuid::Uuid::new_v4()));
+        let mut store = crate::sorter::Store::open(
+            &dir,
+            "ordered",
+            crate::sorter::Spec {
+                memory_quota_bytes: 1 << 20,
+                ..Default::default()
+            },
+            Arc::default(),
+        )
+        .await?;
+        let row = |id: u64, ts: u64| {
+            let mut key = b"t".to_vec();
+            key.extend_from_slice(&(id ^ (1 << 63)).to_be_bytes());
+            key.extend_from_slice(b"_r1");
+            crate::cdcpb::event::Row {
+                key,
+                commit_ts: ts,
+                start_ts: ts - 1,
+                ..Default::default()
+            }
+        };
+        let limit = crate::sorter::ORDERED_COMMITS as u64;
+        store.begin().await?;
+        for ts in 10..=10 + limit {
+            store.committed(&row(1, ts)).await?;
+        }
+        store.finish().await?;
+        assert_eq!(store.ordered_end(10, 10 + limit, None)?, 9 + limit);
+
+        let job = row(99, 12);
+        store.committed(&job).await?;
+        let jobs = Some(&job.key[..11]);
+        assert_eq!(store.ordered_end(10, 20, jobs)?, 11);
+        assert_eq!(store.ordered_end(12, 20, jobs)?, 12);
+
+        // The second table pushes this transaction over budget. Neither
+        // table can be included until the whole transaction leads a window.
+        let mut large = row(2, 15);
+        large.value = vec![42; store.spec.batch_bytes() + 1];
+        store.committed(&large).await?;
+        assert_eq!(store.ordered_end(13, 20, jobs)?, 14);
+        assert_eq!(store.ordered_end(15, 20, jobs)?, 15);
+        let mut conflict = row(2, 18);
+        conflict.start_ts -= 1;
+        store.committed(&conflict).await?;
+        assert_eq!(store.ordered_end(16, 20, jobs)?, 17);
+        assert!(store
+            .ordered_end(18, 20, jobs)
+            .unwrap_err()
+            .is::<crate::ddl::Fatal>());
+        drop(store);
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+    #[tokio::test]
+    async fn coalescing_stops_before_a_foreign_table_or_ddl_and_keeps_shared_timestamps_whole() {
+        let root = std::env::temp_dir().join(format!("ticdc-dispatcher-{}", uuid::Uuid::new_v4()));
+        let mut store = crate::sorter::Store::open(
+            &root,
+            "coalescing",
+            crate::sorter::Spec::default(),
+            Arc::default(),
+        )
+        .await
+        .unwrap();
+        let prefix = |id: u64| {
+            let mut key = b"t".to_vec();
+            key.extend_from_slice(&(id ^ (1 << 63)).to_be_bytes());
+            key.extend_from_slice(b"_r");
+            key
+        };
+        for (ts, id) in [(10u64, 1u64), (20, 1), (20, 2), (30, 99)] {
+            let mut key = prefix(id);
+            key.extend_from_slice(&ts.to_be_bytes());
+            store
+                .committed(&crate::cdcpb::event::Row {
+                    key,
+                    commit_ts: ts,
+                    start_ts: ts - 1,
+                    r#type: crate::cdcpb::event::LogType::Committed as i32,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            store.first_outside(10, 100, &[prefix(1)]).await.unwrap(),
+            Some(20)
+        );
+        assert_eq!(
+            store.first_outside(20, 100, &[prefix(1)]).await.unwrap(),
+            Some(20)
+        );
+        assert_eq!(
+            store
+                .first_outside(10, 100, &[prefix(1), prefix(2)])
+                .await
+                .unwrap(),
+            Some(30)
+        );
+        assert_eq!(
+            store.first_outside(10, 19, &[prefix(1)]).await.unwrap(),
+            None
+        );
+        assert_eq!(store.next_stamp(10, 100).await.unwrap(), Some(20));
+        assert_eq!(store.next_stamp(10, 19).await.unwrap(), None);
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/sql-compaction-native.json"
+        ))
+        .unwrap();
+        let mut first = Table::from_value(&fixture["table"], "test", "first").unwrap();
+        first.physical = vec![1];
+        let mut second = first.clone();
+        second.physical = vec![2];
+        assert_eq!(
+            crate::sql_compaction::batch_end(&[&first, &second], 10, 100, &mut store)
+                .await
+                .unwrap(),
+            29
+        );
+        assert_eq!(
+            crate::sql_compaction::batch_end(&[&first, &second], 30, 100, &mut store)
+                .await
+                .unwrap(),
+            30
+        );
+        assert_eq!(
+            crate::sql_compaction::batch_end(&[&first], 10, 100, &mut store)
+                .await
+                .unwrap(),
+            19
+        );
+        drop(store);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test]
+    async fn fragmented_and_coalesced_frames_require_a_terminal_frame_and_eof() {
+        let mut bytes = encode(b"header").unwrap().to_vec();
+        bytes.extend_from_slice(&encode(b"rows").unwrap());
+        bytes.extend_from_slice(&encode(&[]).unwrap());
+        let mut frames = Frames::new(input(bytes.chunks(3).map(|p| p.to_vec()).collect()));
+        assert_eq!(frames.next(20).await.unwrap().as_ref(), b"header");
+        assert_eq!(frames.next(20).await.unwrap().as_ref(), b"rows");
+        assert!(frames.next(20).await.unwrap().is_empty());
+        frames.finish().await.unwrap();
+    }
+    #[tokio::test]
+    async fn frame_limit_excludes_coalesced_rows_after_a_split_payload() {
+        let first = encode(b"header").unwrap();
+        let mut tail = first[first.len() - 1..].to_vec();
+        tail.extend_from_slice(&encode(&vec![7; 65536]).unwrap());
+        tail.extend_from_slice(&encode(&[]).unwrap());
+        let tail = Bytes::from(tail);
+        let rows = tail.slice(5..5 + 65536);
+        let parts = [first.slice(..first.len() - 1), Bytes::new(), tail];
+        let mut frames = Frames::new(tokio_stream::iter(parts.map(Ok::<_, std::io::Error>)));
+
+        assert_eq!(frames.next(6).await.unwrap().as_ref(), b"header");
+        let frame = frames.next(rows.len()).await.unwrap();
+        assert_eq!(frame, rows);
+        // The next frame should still point into the original HTTP chunk.
+        assert_eq!(frame.as_ptr(), rows.as_ptr());
+        assert!(frames.next(0).await.unwrap().is_empty());
+        frames.finish().await.unwrap();
+    }
+    #[tokio::test]
+    async fn complete_rows_without_terminal_or_a_truncated_payload_cannot_finish() {
+        let mut frames = Frames::new(input(vec![encode(b"rows").unwrap().to_vec()]));
+        assert_eq!(frames.next(20).await.unwrap().as_ref(), b"rows");
+        assert!(frames.next(20).await.is_err());
+        let mut frames = Frames::new(input(vec![vec![0, 0, 0, 5, 1, 2]]));
+        assert!(frames.next(20).await.is_err());
+        let mut frames = Frames::new(input(vec![vec![0, 0]]));
+        assert!(frames.next(20).await.is_err());
+    }
+    #[tokio::test]
+    async fn oversize_and_trailing_frames_are_rejected_before_acknowledgement() {
+        let mut frames = Frames::new(input(vec![vec![0, 0, 1, 0]]));
+        assert!(frames.next(255).await.is_err());
+        for parts in [vec![vec![0, 0, 0, 0, 1]], vec![vec![0, 0, 0, 0], vec![1]]] {
+            let mut frames = Frames::new(input(parts));
+            assert!(frames.next(20).await.unwrap().is_empty());
+            assert!(frames.finish().await.is_err());
+        }
+    }
+
+    #[test]
+    fn default_placement_spreads_regular_table_ids_across_captures() {
+        let targets = [114, 116, 118, 120]
+            .map(|table| placement_index(table, 2))
+            .into_iter()
+            .collect::<BTreeSet<_>>();
+        assert_eq!(targets.len(), 2);
+        for captures in [1, 2, 3, 4, 8] {
+            for stride in [1, 2, 16, 256] {
+                let mut counts = vec![0; captures];
+                for i in 0..1024 {
+                    counts[placement_index(100 + i * stride, captures)] += 1;
+                }
+                assert!(counts.iter().all(|count| *count > 0));
+                assert!(counts.iter().max().unwrap() - counts.iter().min().unwrap() < 128);
+            }
+        }
+        let captures = vec![
+            ("a".into(), "fresh-a".into()),
+            ("b".into(), "fresh-b".into()),
+        ];
+        let preferred = (
+            serde_json::to_vec(&Target {
+                capture: "b".into(),
+                address: "old-address".into(),
+            })
+            .unwrap(),
+            17,
+        );
+        let selected = select_target(&captures, 114, Some(&preferred)).unwrap();
+        assert_eq!(
+            (
+                selected.0.capture.as_str(),
+                selected.0.address.as_str(),
+                selected.1
+            ),
+            ("b", "fresh-b", 17)
+        );
+        let departed = (
+            serde_json::to_vec(&Target {
+                capture: "departed".into(),
+                address: "old-address".into(),
+            })
+            .unwrap(),
+            18,
+        );
+        let fallback = select_target(&captures, 114, Some(&departed)).unwrap();
+        let default = select_target(&captures, 114, None).unwrap();
+        assert_eq!(
+            (fallback.0.capture, fallback.0.address),
+            (default.0.capture, default.0.address)
+        );
+        assert_eq!(fallback.1, 18);
+        assert_eq!(default.1, 0);
+        assert!(select_target(&captures, 114, Some(&(b"invalid".to_vec(), 19))).is_err());
+        assert!(select_target(&[], 114, None).is_err());
+        assert!(select_target(&captures, 0, None).is_err());
+    }
+
+    #[test]
+    fn range_replication_starts_preserve_safe_mode_and_full_ddl_context() {
+        let route = crate::span_sink::Route {
+            table: 12,
+            replica: "partition-range".into(),
+            span: crate::source::Span {
+                table_id: 34,
+                start: vec![1],
+                end: vec![2],
+            },
+            capture: "capture".into(),
+            layout_revision: 7,
+            catalog_revision: 8,
+            hint_revision: None,
+        };
+        let rows = Operation::Span {
+            route: route.clone(),
+            memory: 4096,
+            block: None,
+        };
+        let mut starts = BTreeMap::from([(12, 100), (34, 200), (56, 300)]);
+        let own = rows.replication_starts(&starts);
+        let mut writer = crate::sql_writer::Writer::default();
+        for forced in [false, true] {
+            for commit in [89, 90, 99, 100, 101, 199, 200, 201] {
+                assert_eq!(
+                    writer.safe(forced, commit, own.get(&12).copied().unwrap_or(90)),
+                    writer.safe(forced, commit, starts.get(&12).copied().unwrap_or(90))
+                );
+            }
+        }
+        // A new table or another partition's timestamp cannot change this role's
+        // durable value or safe-mode boundary.
+        let serialized = serde_json::to_vec(&own).unwrap();
+        starts.extend((13..1013).filter(|id| *id != 12).map(|id| (id, 999)));
+        assert_eq!(
+            serialized,
+            serde_json::to_vec(&rows.replication_starts(&starts)).unwrap()
+        );
+        for block in [Some(false), Some(true)] {
+            let participant = Operation::Span {
+                route: route.clone(),
+                memory: 4096,
+                block,
+            };
+            assert_eq!(participant.replication_starts(&starts), starts);
+        }
+        for operation in [
+            Operation::Rows,
+            Operation::PulsarWindow {
+                tables: vec![12, 56],
+                placements: vec![],
+            },
+            Operation::KafkaWindow {
+                tables: vec![12, 56],
+                placements: vec![],
+            },
+            Operation::Parallel {
+                writer: 1,
+                commits: vec![100],
+                target: "capture".into(),
+                cache: 1,
+                memory: 4096,
+            },
+            Operation::Ddl {
+                job: json!({}),
+                witness: None,
+                replay: true,
+            },
+        ] {
+            assert_eq!(operation.replication_starts(&starts), starts);
+        }
+        starts.remove(&12);
+        let missing = rows.replication_starts(&starts);
+        assert!(missing.is_empty());
+        assert!(writer.safe(false, 89, missing.get(&12).copied().unwrap_or(90)));
+        assert!(!writer.safe(false, 90, missing.get(&12).copied().unwrap_or(90)));
+        writer.duplicate("replication-start-test");
+        assert!(writer.safe(false, 1000, missing.get(&12).copied().unwrap_or(90)));
+    }
+    #[test]
+    fn kafka_catalog_windows_keep_backend_and_legacy_wire_boundaries() {
+        let kafka = crate::mq::Spec::Kafka(
+            crate::kafka::Spec::parse("kafka://127.0.0.1:9092/windows", vec![]).unwrap(),
+        );
+        let pulsar = crate::mq::Spec::Pulsar(
+            crate::pulsar::Spec::parse(
+                "pulsar://127.0.0.1:6650/windows?protocol=canal-json",
+                vec![],
+            )
+            .unwrap(),
+        );
+        for (operation, kind, own, other) in [
+            (
+                Operation::KafkaWindow {
+                    tables: vec![12, 56],
+                    placements: vec![],
+                },
+                "kafka_window",
+                &kafka,
+                &pulsar,
+            ),
+            (
+                Operation::PulsarWindow {
+                    tables: vec![12, 56],
+                    placements: vec![],
+                },
+                "pulsar_window",
+                &pulsar,
+                &kafka,
+            ),
+        ] {
+            let wire = serde_json::to_vec(&operation).unwrap();
+            let decoded: Operation = serde_json::from_slice(&wire).unwrap();
+            assert!(decoded == operation);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&wire).unwrap()["kind"],
+                kind
+            );
+            assert_eq!(decoded.window_tables(), Some(&vec![12, 56]));
+            assert!(decoded.mq_rows() && decoded.window_sink(Some(own)));
+            assert!(!decoded.window_sink(Some(other)) && !decoded.window_sink(None));
+            assert_eq!(
+                decoded.replication_starts(&BTreeMap::from([(12, 100), (56, 200)])),
+                BTreeMap::from([(12, 100), (56, 200)])
+            );
+        }
+        assert!(Operation::Rows.window_tables().is_none());
+    }
+
+    #[test]
+    fn storage_catalog_windows_reject_foreign_backends_and_keep_full_replication_starts() {
+        let kafka = crate::mq::Spec::Kafka(
+            crate::kafka::Spec::parse("kafka://127.0.0.1:9092/windows", vec![]).unwrap(),
+        );
+        let pulsar = crate::mq::Spec::Pulsar(
+            crate::pulsar::Spec::parse(
+                "pulsar://127.0.0.1:6650/windows?protocol=canal-json",
+                vec![],
+            )
+            .unwrap(),
+        );
+        for protocol in ["csv", "canal-json"] {
+            let storage = crate::mq::Spec::Storage(
+                crate::storage::Spec::parse(&format!(
+                    "file:///tmp/storage-windows?protocol={protocol}"
+                ))
+                .unwrap(),
+            );
+            let operation = Operation::StorageWindow {
+                tables: vec![12, 56],
+                placements: vec![],
+            };
+            let wire = serde_json::to_vec(&operation).unwrap();
+            let restored: Operation = serde_json::from_slice(&wire).unwrap();
+            assert!(restored == operation);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&wire).unwrap()["kind"],
+                "storage_window"
+            );
+            assert_eq!(restored.window_tables(), Some(&vec![12, 56]));
+            assert!(restored.mq_rows() && restored.window_sink(Some(&storage)));
+            for foreign in [Some(&kafka), Some(&pulsar), None] {
+                assert!(!restored.window_sink(foreign));
+            }
+            for foreign in [
+                Operation::KafkaWindow {
+                    tables: vec![12, 56],
+                    placements: vec![],
+                },
+                Operation::PulsarWindow {
+                    tables: vec![12, 56],
+                    placements: vec![],
+                },
+            ] {
+                assert!(!foreign.window_sink(Some(&storage)));
+            }
+            let starts = BTreeMap::from([(12, 100), (56, 200)]);
+            assert_eq!(restored.replication_starts(&starts), starts);
+            assert_eq!(lane_key("feed", &restored), slot("feed"));
+        }
+    }
+
+    #[test]
+    fn storage_windows_bind_mixed_placements_and_reject_incomplete_or_stale_manifests() {
+        let operation = Operation::StorageWindow {
+            tables: vec![12, 56, 78],
+            placements: vec![17, 0, 29],
+        };
+        let wire = serde_json::to_vec(&operation).unwrap();
+        let restored: Operation = serde_json::from_slice(&wire).unwrap();
+        assert!(restored == operation);
+        let bindings = vec![
+            (hint("feed", 12), 17),
+            (hint("feed", 56), 0),
+            (hint("feed", 78), 29),
+        ];
+        for (primary, revision) in [(12, 17), (56, 0), (78, 29)] {
+            assert_eq!(
+                restored.window_bindings("feed", primary, revision).unwrap(),
+                bindings
+            );
+            assert!(restored
+                .window_bindings("feed", primary, revision + 1)
+                .is_err());
+        }
+        assert!(restored.window_bindings("feed", 99, 0).is_err());
+        for placements in [vec![17, 0], vec![17, 0, 29, 0], vec![17, u64::MAX, 29]] {
+            assert!(Operation::StorageWindow {
+                tables: vec![12, 56, 78],
+                placements
+            }
+            .window_bindings("feed", 12, 17)
+            .is_err());
+        }
+        let legacy: Operation =
+            serde_json::from_value(json!({"kind":"storage_window", "tables":[12,56]})).unwrap();
+        assert_eq!(
+            legacy.window_bindings("feed", 12, 0).unwrap(),
+            vec![(hint("feed", 12), 0), (hint("feed", 56), 0)]
+        );
+        assert!(legacy.window_bindings("feed", 12, 17).is_err());
+        for broker in [
+            Operation::KafkaWindow {
+                tables: vec![12, 56],
+                placements: vec![],
+            },
+            Operation::PulsarWindow {
+                tables: vec![12, 56],
+                placements: vec![],
+            },
+        ] {
+            assert!(broker.window_bindings("feed", 12, 17).is_err());
+            assert_eq!(
+                broker.window_bindings("feed", 56, 0).unwrap(),
+                legacy.window_bindings("feed", 56, 0).unwrap()
+            );
+        }
+        let largest = Operation::StorageWindow {
+            tables: (1..=64).collect(),
+            placements: (1..=64).collect(),
+        };
+        assert_eq!(largest.window_bindings("feed", 64, 64).unwrap().len(), 64);
+        assert_eq!(lane_key("feed", &largest), slot("feed"));
+    }
+
+    #[test]
+    fn broker_windows_pin_explicit_nonprimary_and_absent_placement_revisions() {
+        let tables = vec![12, 56, 78];
+        let placements = vec![17, 0, 29];
+        for operation in [
+            Operation::KafkaWindow {
+                tables: tables.clone(),
+                placements: placements.clone(),
+            },
+            Operation::PulsarWindow {
+                tables: tables.clone(),
+                placements: placements.clone(),
+            },
+            Operation::StorageWindow {
+                tables: tables.clone(),
+                placements: placements.clone(),
+            },
+        ] {
+            let wire = serde_json::to_vec(&operation).unwrap();
+            let restored: Operation = serde_json::from_slice(&wire).unwrap();
+            assert!(restored == operation);
+            let expected = vec![
+                (hint("feed", 12), 17),
+                (hint("feed", 56), 0),
+                (hint("feed", 78), 29),
+            ];
+            assert_eq!(restored.window_bindings("feed", 12, 17).unwrap(), expected);
+            assert_eq!(restored.window_bindings("feed", 56, 0).unwrap(), expected);
+            assert!(restored.window_bindings("feed", 78, 30).is_err());
+            let mut invalid = serde_json::to_value(&restored).unwrap();
+            invalid["placements"] = json!([17, 0]);
+            let invalid: Operation = serde_json::from_value(invalid).unwrap();
+            assert!(invalid.window_bindings("feed", 12, 17).is_err());
+            assert_eq!(lane_key("feed", &restored), slot("feed"));
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn native_mq_broker_window_nonprimary_moves_fence_the_entire_ordered_slot() {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("mq-broker-window-{}", uuid::Uuid::new_v4());
+        let (failed, _) = tokio::sync::watch::channel(false);
+        let mut presence =
+            crate::presence::Presence::register(&endpoint, &cluster, "127.0.0.1:1", failed)
+                .await
+                .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let root = presence.authority().unwrap();
+        for (kind, feed) in [("kafka", "window-kafka"), ("pulsar", "window-pulsar")] {
+            let parent = root
+                .assign(feed, b"maintainer".to_vec(), &root.capture_id)
+                .await
+                .unwrap();
+            let primary = root
+                .assign(&hint(feed, 12), b"primary".to_vec(), &root.capture_id)
+                .await
+                .unwrap()
+                .epoch;
+            let other = root
+                .assign(&hint(feed, 78), b"other".to_vec(), &root.capture_id)
+                .await
+                .unwrap()
+                .epoch;
+            let tables = vec![12, 56, 78];
+            let placements = vec![primary, 0, other];
+            let operation = match kind {
+                "kafka" => Operation::KafkaWindow { tables, placements },
+                _ => Operation::PulsarWindow { tables, placements },
+            };
+            let bindings = operation.window_bindings(feed, 12, primary).unwrap();
+            let bound = parent.bind_assignment_revisions(&bindings).await.unwrap();
+            bound.check().await.unwrap();
+            root.assign(&hint(feed, 78), b"other-moved".to_vec(), &root.capture_id)
+                .await
+                .unwrap();
+            assert!(bound.check().await.is_err());
+            assert!(parent.bind_assignment_revisions(&bindings).await.is_err());
+            parent.check().await.unwrap();
+            root.check().await.unwrap();
+            // Installing a previously absent hint also invalidates the complete
+            // window, even while its primary and all other placements remain valid.
+            let current = root.assignment(&hint(feed, 78)).await.unwrap().unwrap().1;
+            let observed = vec![
+                (hint(feed, 12), primary),
+                (hint(feed, 56), 0),
+                (hint(feed, 78), current),
+            ];
+            let bound = parent.bind_assignment_revisions(&observed).await.unwrap();
+            root.assign(&hint(feed, 56), b"new-placement".to_vec(), &root.capture_id)
+                .await
+                .unwrap();
+            assert!(bound.check().await.is_err());
+            parent.check().await.unwrap();
+        }
+        presence.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn native_wide_mq_window_pins_all_placements_with_atomic_move_barrier() {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
+        let cluster = format!("wide-mq-window-{}", uuid::Uuid::new_v4());
+        let (failed, _) = tokio::sync::watch::channel(false);
+        let mut presence =
+            crate::presence::Presence::register(&endpoint, &cluster, "127.0.0.1:1", failed)
+                .await
+                .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let root = presence.authority().unwrap();
+        let feed = "wide-ordered";
+        let parent = root
+            .assign(feed, b"maintainer".to_vec(), &root.capture_id)
+            .await
+            .unwrap();
+        let tables = (1..=192).collect::<Vec<i64>>();
+        let target = Target {
+            capture: root.capture_id.clone(),
+            address: "127.0.0.1:1".into(),
+        };
+        let placements = window_placements(&parent, feed, &tables).await.unwrap();
+        assert_eq!(placements, vec![0; 192]);
+        let operation = Operation::KafkaWindow {
+            tables: tables.clone(),
+            placements: vec![],
+        };
+        let bindings = operation.window_bindings(feed, 1, 0).unwrap();
+        let bound = parent
+            .bind_assignments(&[(barrier(feed), 0), (hint(feed, 1), 0)])
+            .await
+            .unwrap();
+        let admitted = bind_window_revisions(&bound, &bindings).await.unwrap();
+        admitted.check().await.unwrap();
+        let revision = publish_table_move(&root, feed, 192, &target).await.unwrap();
+        let observed = root.assignment(&hint(feed, 192)).await.unwrap().unwrap();
+        let gate = root.assignment(&barrier(feed)).await.unwrap().unwrap();
+        assert_eq!((observed.1, gate.1), (revision, revision));
+        assert_eq!(gate.0, b"true");
+        assert!(admitted.check().await.is_err());
+        parent.check().await.unwrap();
+        let cleared = root
+            .assign(&barrier(feed), b"false".to_vec(), &root.capture_id)
+            .await
+            .unwrap()
+            .epoch;
+        let bound = parent
+            .bind_assignments(&[(barrier(feed), cleared), (hint(feed, 1), 0)])
+            .await
+            .unwrap();
+        assert!(bind_window_revisions(&bound, &bindings).await.is_err());
+        let current = window_placements(&parent, feed, &tables).await.unwrap();
+        assert_eq!(current[191], revision);
+        assert_eq!(current.iter().filter(|r| **r != 0).count(), 1);
+        for operation in [
+            Operation::KafkaWindow {
+                tables: tables.clone(),
+                placements: current.clone(),
+            },
+            Operation::PulsarWindow {
+                tables: tables.clone(),
+                placements: current.clone(),
+            },
+            Operation::StorageWindow {
+                tables: tables.clone(),
+                placements: current.clone(),
+            },
+        ] {
+            let bindings = operation.window_bindings(feed, 1, 0).unwrap();
+            let admitted = bind_window_revisions(&bound, &bindings).await.unwrap();
+            admitted.check().await.unwrap();
+        }
+        parent.check().await.unwrap();
+        root.check().await.unwrap();
+        presence.close().await;
+        println!("WIDE_MQ_WINDOW_NATIVE 192 catalog_hint_revisions_verified=true atomic_nonprimary_hint_and_barrier=true stale_manifest_rejected=true");
+    }
+
+    #[test]
+    fn wide_mq_catalog_keeps_ordered_windows_with_bounded_unique_table_manifest() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/sql-compaction-native.json"
+        ))
+        .unwrap();
+        let base = Table::from_value(&fixture["table"], "test", "base").unwrap();
+        let mut tables = (1..=192)
+            .rev()
+            .map(|id| {
+                let mut table = base.clone();
+                table.id = id;
+                table.physical = vec![id];
+                table
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(catalog_window_ids(&tables), Some((1..=192).collect()));
+        tables.push(tables[0].clone());
+        assert!(catalog_window_ids(&tables).is_none());
+        tables.pop();
+        let mut negative = base.clone();
+        negative.id = -1;
+        tables.push(negative);
+        assert!(catalog_window_ids(&tables).is_none());
+        tables.pop();
+        for id in 193..=MAX_MQ_WINDOW_TABLES as i64 {
+            let mut table = base.clone();
+            table.id = id;
+            tables.push(table);
+        }
+        assert_eq!(
+            catalog_window_ids(&tables).unwrap().len(),
+            MAX_MQ_WINDOW_TABLES
+        );
+        let mut extra = base;
+        extra.id = MAX_MQ_WINDOW_TABLES as i64 + 1;
+        tables.push(extra);
+        assert!(catalog_window_ids(&tables).is_none());
+    }
+
+    #[tokio::test]
+    async fn remote_split_ddl_error_keeps_terminal_code_after_http_json() {
+        async fn fail() -> Response {
+            failure_response(
+                anyhow::Error::new(crate::span_sink::NotSplittable("`db`.`table`".into()))
+                    .context("dispatcher DDL execution"),
+            )
+        }
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        let server = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                axum::Router::new()
+                    .route("/rows", axum::routing::post(fail))
+                    .route("/ddl", axum::routing::post(fail)),
+            )
+            .with_graceful_shutdown(async {
+                let _ = stopped.await;
+            })
+            .await
+            .unwrap();
+        });
+        let client = reqwest::Client::new();
+        for path in ["rows", "ddl"] {
+            let response = client
+                .post(format!("http://{address}/{path}"))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status(), reqwest::StatusCode::SERVICE_UNAVAILABLE);
+            let value: Value = response.json().await.unwrap();
+            assert_eq!(value["fatal"], true);
+            assert_eq!(value["code"], "CDC:ErrChangefeedUnretryable");
+            let error = remote_error(&value).context("maintainer received dispatcher failure");
+            assert!(crate::retry::terminal(&error));
+            assert_eq!(
+                crate::server::running_error_code(&error),
+                "CDC:ErrChangefeedUnretryable"
+            );
+            assert!(format!("{error:#}").contains("[CDC:ErrTableAfterNotSplitable]"));
+            assert!(format!("{error:#}").contains("`db`.`table`"));
+            let next = failure_value(&error);
+            assert_eq!(next["fatal"], true);
+            assert_eq!(next["code"], value["code"]);
+        }
+        let legacy = remote_error(&json!({"fatal":true,"error":"legacy terminal error"}));
+        assert!(legacy.is::<crate::ddl::Fatal>() && crate::retry::terminal(&legacy));
+        let transient = remote_error(&failure_value(&anyhow::anyhow!(
+            "temporary source connection failure"
+        )));
+        assert!(!crate::retry::terminal(&transient));
+        stop.send(()).unwrap();
+        server.await.unwrap();
+    }
+}
