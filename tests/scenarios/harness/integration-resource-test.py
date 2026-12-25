@@ -115,6 +115,50 @@ class ClusterStartupTest(unittest.TestCase):
                 self.assertEqual(self.start(wrapper, implementation, nextgen, 3), (17, 2))
 
 
+class CaptureStopTest(unittest.TestCase):
+    def stop(self, mode):
+        script = SCRIPTS.parent / 'tests/integration_tests/_utils/kill_cdc_pid'
+        # Exercise both sides of the ps/kill race without signalling a real PID.
+        program = r"""
+            mode=$1
+            checks=0
+            exec 3>&1
+            ps() {
+                ((checks += 1))
+                [[ $mode != gone && ($checks == 1 || $mode == denied || $mode == stuck) ]]
+            }
+            kill() {
+                echo "signal $1" >&3
+                if [[ $mode == denied || $mode == race ]]; then
+                    echo "delivery failed" >&2
+                    return 1
+                fi
+            }
+            sleep() { :; }
+            source "$2" 123
+        """
+        return subprocess.run(['bash', '-c', program, 'test', mode, str(script)],
+                              capture_output=True, text=True, timeout=5)
+
+    def test_exited_capture_never_gets_an_extra_signal(self):
+        for mode, signals in [('gone', 0), ('during_wait', 1), ('race', 1)]:
+            with self.subTest(mode=mode):
+                result = self.stop(mode)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, '')
+                self.assertEqual(result.stdout.count('signal 123'), signals)
+                self.assertIn('process 123 already exit', result.stdout)
+
+    def test_live_capture_signal_failure_and_timeout_are_errors(self):
+        denied = self.stop('denied')
+        self.assertEqual(denied.returncode, 1)
+        self.assertIn('delivery failed', denied.stderr)
+        stuck = self.stop('stuck')
+        self.assertEqual(stuck.returncode, 1)
+        self.assertEqual(stuck.stdout.count('signal 123'), 60)
+        self.assertIn('timeout', stuck.stdout)
+
+
 class TiFlashReadinessTest(unittest.TestCase):
     def readiness(self, ready_on, alive=True):
         script = SCRIPTS.parent / 'tests/integration_tests/_utils/check_tiflash_ready'
