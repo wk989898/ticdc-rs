@@ -217,8 +217,8 @@ The maintainer divides each window into contiguous ranges of complete transactio
 It rotates through up to four dispatchers across schedulable captures, limited by
 `transaction-dispatcher-count`, `worker-count` and the sorter quotas. Each dispatcher needs at least 1 MiB of memory
 and disk budget. Table placement hints do not select these dispatchers. They receive
-and stage their ranges concurrently. When the whole window has distinct integer record
-keys, the maintainer can send a prepare marker listing all physical tables and the SQL
+and stage their ranges concurrently. When each integer record key belongs to just one
+range, the maintainer can send a prepare marker listing all physical tables and the SQL
 connection budget for each range. This allows uncommitted DML after digest verification.
 A range receives its terminal frame only after the preceding range acknowledges success.
 Commit permission requires both the terminal frame and EOF. A truncated stream cancels
@@ -262,9 +262,11 @@ the full validation path. No schema cache survives the window.
 With `sorter-txn`, eligible MySQL 8 windows check for unfinished DDL jobs and adoptions
 before parallel execution. Either condition requires serial validation and DDL refresh.
 When multi-statement execution is enabled, up to eight physical
-tables can share one metadata probe request. Reuse requires every metadata lock,
-a matching definition for each table and a complete response. The writer still
-checks ownership before committing each transaction.
+tables can share one metadata probe request. Parallel workers append a trigger
+count to the same request, after the metadata locks and definition checks. A worker
+can reuse the SQL text for the same set of tables. Every transaction must obtain
+fresh locks, matching definitions and a zero trigger count before issuing DML.
+The writer checks ownership again before committing each transaction.
 
 ### Concurrent ordered DML on MySQL 8
 
@@ -285,9 +287,12 @@ is also bounded by `worker-count`, available receiver memory (1 MiB per worker) 
 number of transactions. Only an explicit dispatcher count of 1 enables the wider schedule.
 
 When ranges can overlap, the maintainer tracks up to eight physical tables and at most
-65,536 keys, capped at one key per 2 KiB of sorter memory. A repeated key, unsupported
-encoding or exceeded limit disables overlap between ranges for this window. Within a
-range the receiver indexes every raw row by its physical table and integer handle. A transaction
+65,536 keys, capped at one key per 2 KiB of sorter memory. The maintainer records the
+earliest conflicting predecessor for each transaction and checks the proposed
+range boundaries. A repeated key crossing a boundary, unsupported encoding or an
+exceeded limit disables overlap between ranges for this window. Repeated keys
+within one range remain eligible for dependency scheduling. The receiver indexes
+every raw row by its physical table and integer handle. A transaction
 waits for the latest earlier transaction touching any of its keys to commit before starting
 DML. A primary key move covers both its old and new keys. The sorter stores the delivery
 decisions before concurrent readers start.
@@ -295,10 +300,14 @@ decisions before concurrent readers start.
 The dispatcher runs the primary worker inline and gives each additional worker its own
 Tokio task and fenced connection. A worker waits only for the commit that resolves its
 key dependencies, then for its immediate predecessor at the commit gate. Completed steps
-remain visible to late waiters. The workers share an immutable table index. A complete
-single-page transaction can also reuse the rows and filter decisions from planning for
-all DML phases. The receiver budgets up to one eighth of its sorter memory, capped at
-8 MiB per range, for these pages. Larger transactions and cache misses use paged reads.
+remain visible to late waiters. The workers share an immutable table index.
+A local receiver keeps decoded rows for a prefix of complete transactions.
+After digest verification it persists filtering decisions in groups of up to
+256 rows. SQL execution retains each original transaction boundary. The receiver
+budgets up to one eighth of its sorter memory, capped at 8 MiB per range, for
+rows and decisions. If a transaction exceeds the page or memory limit, the
+receiver discards its partial page and reads the entire remaining suffix from
+the pinned sorter. A remote receiver plans from its local copy of the events.
 
 This path requires multi-statement execution, transactional tables with a clustered integer
 primary key at the source, matching target schemas, case-sensitive table names and visibility

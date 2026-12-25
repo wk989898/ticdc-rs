@@ -771,10 +771,17 @@ impl State {
         self.transaction_statements.clear();
     }
     pub async fn finish_attempt(&mut self, down: &mut MySqlConnection) -> Result<()> {
+        // A successful text-only batch cannot release a prepared binding.
+        // Do not borrow and ping all idle sockets after each such COMMIT.
+        // Pool shutdown, range close and the next checkout still drain them.
+        let text_only =
+            self.active && self.needs_range_size() && self.transaction_statements.is_empty();
         self.transaction_statements.clear();
         down.flush_owned_statement_closes().await?;
-        if let Some(pool) = &self.pool {
-            pool.flush_idle().await?;
+        if !text_only {
+            if let Some(pool) = &self.pool {
+                pool.flush_idle().await?;
+            }
         }
         Ok(())
     }
@@ -923,15 +930,24 @@ impl State {
         }
         self.bytes = 0;
         let commands = std::mem::take(&mut self.queue);
-        let sql = commands
-            .iter()
-            .map(|c| c.literal.as_str())
-            .collect::<Vec<_>>()
-            .join(";");
         if self.spec.multi && !self.fallback {
             for command in &commands {
                 command.log_debug();
             }
+            let sql = if commands.len() == 1 {
+                commands.into_iter().next().unwrap().literal
+            } else {
+                let bytes =
+                    commands.iter().map(|c| c.literal.len()).sum::<usize>() + commands.len() - 1;
+                let mut sql = String::with_capacity(bytes);
+                for (i, command) in commands.into_iter().enumerate() {
+                    if i > 0 {
+                        sql.push(';');
+                    }
+                    sql.push_str(&command.literal);
+                }
+                sql
+            };
             down.set_execution_deadline(std::time::Instant::now() + self.spec.deadlines.dml());
             let result = sqlx::Executor::execute(&mut *down, sql.as_str()).await;
             if let Err(error) = crate::sql_timeout::finish(down, result) {

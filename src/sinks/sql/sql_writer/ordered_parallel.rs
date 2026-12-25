@@ -2,11 +2,38 @@
 //! InnoDB transactions on separate fenced sockets. Only the owner of the next
 //! source TSO can send COMMIT. Only completed ranges are acknowledged.
 use super::*;
-use crate::{sql_batch::ordered_validation::Window, worker::Config};
+use crate::{
+    sql_batch::ordered_validation::{Probe, Window},
+    worker::Config,
+};
 use futures_util::future::try_join_all;
 use sqlx::Executor;
 use std::collections::{BTreeSet, HashMap};
-use tokio::sync::watch;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::sync::{watch, Notify};
+
+// One transition per step. Only the successor and actual key dependents
+// need waking. Late waiters observe the same acknowledged prefix.
+#[derive(Default)]
+struct Completion {
+    done: AtomicBool,
+    ready: Notify,
+}
+
+impl Completion {
+    fn complete(&self) {
+        self.done.store(true, Ordering::Release);
+        self.ready.notify_waiters();
+    }
+
+    async fn wait(&self) {
+        // Subscribe before checking to cover a concurrent notify_waiters.
+        let notified = self.ready.notified();
+        if !self.done.load(Ordering::Acquire) {
+            notified.await;
+        }
+    }
+}
 
 struct Step {
     ts: u64,
@@ -15,7 +42,7 @@ struct Step {
     tables: BTreeSet<usize>,
     rows: usize,
     page: Option<sql_batch::PlannedPage>,
-    committed: watch::Sender<bool>,
+    committed: Completion,
 }
 
 pub(crate) struct Schedule {
@@ -23,6 +50,7 @@ pub(crate) struct Schedule {
     steps: Vec<Step>,
     last: HashMap<[u8; 19], usize>,
     limit: usize,
+    page_budget: usize,
     lanes: usize,
     permit: Option<watch::Receiver<bool>>,
     committing: std::sync::atomic::AtomicBool,
@@ -40,6 +68,7 @@ impl Schedule {
             steps: Vec::new(),
             last: HashMap::new(),
             // Charge at most 1/16 of the receiver budget at 128 bytes/key.
+            page_budget: (memory / 8).min(8 << 20) as usize,
             limit: (memory / 2048).min(65536) as usize,
         }
     }
@@ -61,7 +90,7 @@ impl Schedule {
                 tables: BTreeSet::new(),
                 rows: 0,
                 page: None,
-                committed: watch::channel(false).0,
+                committed: Completion::default(),
             });
         }
         let index = self.steps.len();
@@ -76,6 +105,37 @@ impl Schedule {
         step.tables.insert(table);
         if step.tables.len() > 8 {
             self.limit = 0;
+        }
+    }
+
+    // Local dispatch already decoded these rows from a pinned source. Retain
+    // only a prefix of complete small transactions. On overflow discard the
+    // partial page and let prepare read the entire suffix from that source.
+    pub(crate) fn keep_local(&mut self, row: cdcpb::event::Row) {
+        if self.limit == 0 {
+            return;
+        }
+        let step = self.steps.last_mut().unwrap();
+        if self.page_budget == 0 {
+            step.page = None;
+            return;
+        }
+        let page = step.page.get_or_insert_with(|| sql_batch::PlannedPage {
+            rows: Vec::new(),
+            plans: Vec::new(),
+        });
+        let capacity = page.rows.capacity();
+        let bytes = row.key.capacity() + row.value.capacity() + row.old_value.capacity();
+        page.rows.push(row);
+        let cost = bytes
+            + 64
+            + std::mem::size_of::<crate::delivery::Plan>()
+            + (page.rows.capacity() - capacity) * std::mem::size_of::<cdcpb::event::Row>();
+        if step.rows > 256 || cost > self.page_budget {
+            self.page_budget = 0;
+            step.page = None;
+        } else {
+            self.page_budget -= cost;
         }
     }
 
@@ -113,7 +173,7 @@ impl Schedule {
     fn confirmed_prefix(&self, start: u64) -> u64 {
         self.steps
             .iter()
-            .take_while(|step| *step.committed.borrow())
+            .take_while(|step| step.committed.done.load(Ordering::Acquire))
             .last()
             .map_or(start, |step| step.ts)
     }
@@ -208,6 +268,7 @@ async fn triggers(
 }
 
 struct Lane {
+    probe: Option<Probe>,
     control: Control,
     pd: Pd,
     reader: crate::pipeline::Pipeline,
@@ -230,15 +291,10 @@ struct Range {
 impl Schedule {
     // Wait only on the actual conflicting step or immediate predecessor.
     // Late subscribers also see its completion, even after its lane exits.
-    async fn wait(&self, prefix: usize) -> Result<()> {
+    async fn wait(&self, prefix: usize) {
         if prefix > 0 {
-            self.steps[prefix - 1]
-                .committed
-                .subscribe()
-                .wait_for(|done| *done)
-                .await?;
+            self.steps[prefix - 1].committed.wait().await;
         }
-        Ok(())
     }
 
     async fn prepare(
@@ -248,9 +304,66 @@ impl Schedule {
         control: &mut Control,
         pd: &mut Pd,
     ) -> Result<()> {
-        let mut remaining = (control.sorter.memory_quota_bytes / 8).min(8 << 20) as usize;
+        let mut remaining = self.page_budget;
         let pipeline = &mut batch.pipeline;
-        for step in &mut self.steps {
+        let cached = self.steps.partition_point(|step| step.page.is_some());
+        let (mut ready, paged) = self.steps.split_at_mut(cached);
+        // Plan multiple transactions in one bounded write batch. No SQL
+        // transaction is started until every decision has been persisted.
+        while !ready.is_empty() {
+            if control.stopped() {
+                return Err(Stopped.into());
+            }
+            control
+                .maintain(pd, &pipeline.feed, pipeline.checkpoint)
+                .await?;
+            let mut count = 0;
+            let width = ready
+                .iter()
+                .take_while(|s| {
+                    count += s.rows;
+                    count <= 256
+                })
+                .count();
+            ensure!(width > 0, "oversized retained transaction");
+            let (group, rest) = ready.split_at_mut(width);
+            let mut routed = Vec::with_capacity(count.min(256));
+            for step in group.iter() {
+                let page = step.page.as_ref().unwrap();
+                ensure!(page.rows.len() == step.rows, "partial retained transaction");
+                route(
+                    &mut routed,
+                    &page.rows,
+                    step,
+                    batch.tables,
+                    physical,
+                    batch.jobs,
+                    control,
+                )?;
+            }
+            let plans = control
+                .event_filter
+                .plan_page(
+                    &routed,
+                    &mut pipeline.store,
+                    &control.integrity,
+                    &control.upstream,
+                    control.output_raw_change_event,
+                )
+                .await?;
+            ensure!(
+                plans.len() == routed.len(),
+                "missing ordered delivery plans"
+            );
+            let mut plans = plans.as_slice();
+            for step in group {
+                let (own, tail) = plans.split_at(step.rows);
+                step.page.as_mut().unwrap().plans = own.to_vec();
+                plans = tail;
+            }
+            ready = rest;
+        }
+        for step in paged {
             let mut after = Vec::new();
             let mut pending = step.rows;
             while pending != 0 {
@@ -266,19 +379,15 @@ impl Schedule {
                     "incomplete transaction page"
                 );
                 let mut routed = Vec::with_capacity(rows.len());
-                for row in &rows {
-                    let index = Table::record_table_id(&row.key)
-                        .and_then(|id| physical.get(&id))
-                        .context("unknown scheduled table")?;
-                    ensure!(
-                        row.commit_ts == step.ts
-                            && step.tables.contains(index)
-                            && !row.key.starts_with(&batch.jobs.prefix)
-                            && control.recovery.accepts(row),
-                        "inconsistent scheduled row"
-                    );
-                    routed.push((batch.tables[*index], row));
-                }
+                route(
+                    &mut routed,
+                    &rows,
+                    step,
+                    batch.tables,
+                    physical,
+                    batch.jobs,
+                    control,
+                )?;
                 // Persist even skipped rows before any speculative DML so the
                 // original serial reconciliation can reuse the exact decisions.
                 let plans = control
@@ -317,6 +426,31 @@ impl Schedule {
     }
 }
 
+fn route<'a>(
+    routed: &mut Vec<(&'a Table, &'a cdcpb::event::Row)>,
+    rows: &'a [cdcpb::event::Row],
+    step: &Step,
+    tables: &[&'a Table],
+    physical: &HashMap<i64, usize>,
+    jobs: &Table,
+    control: &Control,
+) -> Result<()> {
+    for row in rows {
+        let index = Table::record_table_id(&row.key)
+            .and_then(|id| physical.get(&id))
+            .context("unknown scheduled table")?;
+        ensure!(
+            row.commit_ts == step.ts
+                && step.tables.contains(index)
+                && !row.key.starts_with(&jobs.prefix)
+                && control.recovery.accepts(row),
+            "inconsistent scheduled row"
+        );
+        routed.push((tables[*index], row));
+    }
+    Ok(())
+}
+
 impl Rows<'_> {
     pub(crate) async fn transact_scheduled(
         mut self,
@@ -337,6 +471,7 @@ impl Rows<'_> {
         // Serial validation and retries must never
         // bypass the predecessor, even if speculative execution failed.
         plan.authorize().await?;
+        drop(plan);
         self.transact_ordered(down, control, pd).await
     }
 
@@ -522,6 +657,7 @@ impl Rows<'_> {
             ));
             child.sql_tidb = Some(false);
             lanes.push(Lane {
+                probe: None,
                 reader: self.pipeline.reader(memory).await?,
                 pd: pd.clone(),
                 control: child,
@@ -598,7 +734,7 @@ impl Range {
         let mut synced = 0;
         lane.control.sql_transport.initialize(conn).await?;
         for i in (index..self.plan.steps.len()).step_by(self.width) {
-            self.plan.wait(self.plan.steps[i].depends).await?;
+            self.plan.wait(self.plan.steps[i].depends).await;
             let started = Instant::now();
             let result = self.execute_step(conn, &mut lane, &tables, i).await;
             crate::ticdc_metrics::sink::record_sql(
@@ -636,6 +772,7 @@ impl Range {
         index: usize,
     ) -> Result<u64> {
         let Lane {
+            probe,
             control,
             pd,
             reader,
@@ -656,22 +793,17 @@ impl Range {
             .as_ref()
             .context("missing SQL authority")?;
         let packet = control.sql_transport.max_packet().unwrap_or(0);
-        // Pin schemas while checking ownership. Neither operation writes data.
+        if probe.as_ref().is_none_or(|p| !p.covers(&step.tables)) {
+            *probe = Some(Probe::for_parallel(tables, &step.tables));
+        }
+        // Pin schemas and check the trigger set in one trip while checking
+        // ownership. Do not send any DML until both have succeeded.
         let pin = async {
             let mut tx = conn.begin().await?;
-            let locked = self
-                .window
-                .cached_tables(
-                    &mut tx,
-                    tables,
-                    &self.physical,
-                    step.tables.iter().map(|&i| tables[i].id),
-                    packet,
-                )
-                .await?;
             ensure!(
-                locked.len() == step.tables.len()
-                    && !triggers(&mut tx, tables, &step.tables).await?,
+                self.window
+                    .matches(&mut tx, probe.as_ref().unwrap(), packet)
+                    .await?,
                 "ordered DML target changed"
             );
             Ok::<_, anyhow::Error>(tx)
@@ -698,7 +830,7 @@ impl Range {
         if index == 0 {
             self.plan.authorize().await?;
         }
-        self.plan.wait(index).await?;
+        self.plan.wait(index).await;
         check_commit(control).await?;
         // Dropping the dispatcher also drops the JoinSet and this sender.
         self.owner
@@ -711,7 +843,7 @@ impl Range {
         self.plan
             .committing
             .store(false, std::sync::atomic::Ordering::Release);
-        step.committed.send_replace(true);
+        step.committed.complete();
         Ok(count)
     }
 }
@@ -727,15 +859,48 @@ mod tests {
         for i in 1..=3 {
             plan.observe(i, 0, &[i as u8; 19]);
         }
-        plan.wait(0).await?;
+        plan.wait(0).await;
         let mut waiting = Box::pin(plan.wait(2));
         assert!(waiting.as_mut().now_or_never().is_none());
-        plan.steps[0].committed.send_replace(true);
+        plan.steps[0].committed.complete();
         assert!(waiting.as_mut().now_or_never().is_none());
-        plan.steps[1].committed.send_replace(true);
-        waiting.await?;
-        plan.wait(1).await?;
+        plan.steps[1].committed.complete();
+        waiting.await;
+        plan.wait(1).await;
         Ok(())
+    }
+
+    #[test]
+    fn retained_pages_drop_the_whole_partial_commit_and_use_a_paged_suffix() {
+        let mut plan = Schedule::new(0, 1 << 20, 1);
+        for (ts, id, size) in [(1, 1, 20), (2, 2, 20), (2, 3, 1 << 18), (3, 4, 20)] {
+            let row = cdcpb::event::Row {
+                key: vec![id; 19],
+                value: vec![42; size],
+                commit_ts: ts,
+                ..Default::default()
+            };
+            plan.observe(ts, 0, &row.key);
+            plan.keep_local(row);
+        }
+        assert!(plan.parallel());
+        assert_eq!(plan.steps[0].page.as_ref().unwrap().rows.len(), 1);
+        assert_eq!(plan.steps[1].rows, 2);
+        assert!(plan.steps[1..].iter().all(|s| s.page.is_none()));
+    }
+
+    #[tokio::test]
+    async fn acknowledged_step_releases_all_dependents_including_late_waiters() {
+        use futures_util::FutureExt;
+        let done = Completion::default();
+        let mut first = Box::pin(done.wait());
+        let mut second = Box::pin(done.wait());
+        assert!(first.as_mut().now_or_never().is_none());
+        assert!(second.as_mut().now_or_never().is_none());
+        done.complete();
+        assert!(first.now_or_never().is_some());
+        assert!(second.now_or_never().is_some());
+        assert!(done.wait().now_or_never().is_some());
     }
 
     #[test]
@@ -745,10 +910,10 @@ mod tests {
             plan.observe(i * 10, 0, &[i as u8; 19]);
         }
         assert_eq!(plan.confirmed_prefix(5), 5);
-        plan.steps[0].committed.send_replace(true);
-        plan.steps[2].committed.send_replace(true);
+        plan.steps[0].committed.complete();
+        plan.steps[2].committed.complete();
         assert_eq!(plan.confirmed_prefix(5), 10);
-        plan.steps[1].committed.send_replace(true);
+        plan.steps[1].committed.complete();
         assert_eq!(plan.confirmed_prefix(5), 30);
     }
 

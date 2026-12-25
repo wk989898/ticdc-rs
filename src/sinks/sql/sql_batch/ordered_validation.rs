@@ -51,48 +51,118 @@ impl Window {
         if ids.is_empty() || !ids.iter().all(|id| self.definitions.contains_key(id)) {
             return Ok(HashSet::new());
         }
-        let mut sql = String::new();
-        for &id in &ids {
-            let name = tables[id].target_qualified();
-            sql.push_str(&format!(
-                "SELECT 1 FROM {name} LIMIT 0;SHOW CREATE TABLE {name};"
-            ));
-        }
-        if sql.len() as u64 + 1 >= max_packet {
-            return Ok(HashSet::new());
+        let probe = Probe::new(tables, ids, false);
+        Ok(if self.matches(down, &probe, max_packet).await? {
+            probe.ids.into_iter().collect()
+        } else {
+            HashSet::new()
+        })
+    }
+
+    pub(crate) async fn matches(
+        &self,
+        down: &mut MySqlConnection,
+        probe: &Probe,
+        max_packet: u64,
+    ) -> Result<bool> {
+        if !self.ddl_checked
+            || probe.ids.is_empty()
+            || probe.ids.len() > 8
+            || !probe.ids.iter().all(|id| self.definitions.contains_key(id))
+            || probe.sql.len() as u64 + 1 >= max_packet
+        {
+            return Ok(false);
         }
         // LIMIT 0 contributes no rows. Consume every SHOW result, including
         // any error at the end of the packet, before authorizing a cache hit.
-        let mut rows = down.fetch(sql.as_str());
-        let mut expected = ids.iter();
+        let mut rows = down.fetch(probe.sql.as_str());
+        let mut expected = probe.ids.iter();
+        let mut need_count = probe.check_triggers;
         let mut matched = true;
         loop {
             match rows.try_next().await {
                 Ok(Some(row)) => {
-                    if let Some(id) = expected.next().filter(|_| row.columns().len() == 2) {
+                    if let Some(id) = expected.next() {
+                        if row.columns().len() != 2 {
+                            matched = false;
+                            continue;
+                        }
                         let ddl: String = row.try_get(1)?;
                         let digest: [u8; 32] = Sha256::digest(ddl.as_bytes()).into();
                         matched &= self.definitions[id] == digest;
+                    } else if need_count && row.columns().len() == 1 {
+                        need_count = false;
+                        matched &= row.try_get::<i64, _>(0)? == 0;
                     } else {
                         matched = false;
                     }
                 }
                 Ok(None) => {
-                    return Ok(if matched && expected.next().is_none() {
-                        ids.into_iter().collect()
-                    } else {
-                        HashSet::new()
-                    });
+                    return Ok(matched && !need_count && expected.next().is_none());
                 }
                 Err(error) => {
                     let error = anyhow::Error::from(error);
                     if matches!(crate::sql_writer::number(&error), Some(1142 | 1143 | 1146)) {
-                        return Ok(HashSet::new());
+                        return Ok(false);
                     }
                     return Err(error);
                 }
             }
         }
+    }
+}
+
+// Cache the statement text only. Each transaction executes the complete
+// probe in its own session, taking metadata locks before reading triggers.
+pub(crate) struct Probe {
+    ids: Vec<usize>,
+    check_triggers: bool,
+    sql: String,
+}
+
+impl Probe {
+    fn new(tables: &[&Table], ids: Vec<usize>, check_triggers: bool) -> Self {
+        use std::fmt::Write;
+        let mut sql = String::new();
+        for &id in &ids {
+            let name = tables[id].target_qualified();
+            write!(
+                sql,
+                "SELECT 1 FROM {name} LIMIT 0;SHOW CREATE TABLE {name};"
+            )
+            .unwrap();
+        }
+        if check_triggers {
+            sql.push_str("SELECT COUNT(*) FROM information_schema.triggers WHERE (event_object_schema,event_object_table) IN (");
+            for (i, &id) in ids.iter().enumerate() {
+                if i != 0 {
+                    sql.push(',');
+                }
+                // Hex literals avoid any dependence on SQL mode or escaping
+                // of quotes/backslashes in database and table names.
+                write!(
+                    sql,
+                    "(_utf8mb4 X'{}',_utf8mb4 X'{}')",
+                    hex::encode(tables[id].target_db()),
+                    hex::encode(tables[id].target_name())
+                )
+                .unwrap();
+            }
+            sql.push(')');
+        }
+        Self {
+            ids,
+            check_triggers,
+            sql,
+        }
+    }
+
+    pub(crate) fn for_parallel(tables: &[&Table], ids: &std::collections::BTreeSet<usize>) -> Self {
+        Self::new(tables, ids.iter().copied().collect(), true)
+    }
+
+    pub(crate) fn covers(&self, ids: &std::collections::BTreeSet<usize>) -> bool {
+        self.check_triggers && self.ids.iter().eq(ids.iter())
     }
 }
 
@@ -159,6 +229,22 @@ mod tests {
     use super::*;
     use sqlx::Connection;
 
+    #[test]
+    fn parallel_probe_encodes_names_and_requires_the_same_tables() {
+        let table = Table::absent("a'b", r"t\中");
+        let ids = std::collections::BTreeSet::from([0]);
+        let probe = Probe::for_parallel(&[&table], &ids);
+        assert!(probe.covers(&ids));
+        assert!(!probe.covers(&std::collections::BTreeSet::from([1])));
+        assert!(probe
+            .sql
+            .ends_with("((_utf8mb4 X'612762',_utf8mb4 X'745ce4b8ad'))"));
+        assert!(
+            probe.sql.find("SHOW CREATE TABLE").unwrap()
+                < probe.sql.find("information_schema.triggers").unwrap()
+        );
+    }
+
     #[tokio::test]
     #[ignore = "requires a disposable MySQL 8 target via HISTORY_TEST_DOWNSTREAM"]
     async fn ordered_cached_tables_require_every_definition_under_lock() -> Result<()> {
@@ -191,6 +277,9 @@ mod tests {
             .await?
             .is_empty());
         window.ddl_checked = true;
+        let probe = Probe::for_parallel(&tables, &std::collections::BTreeSet::from([0, 1]));
+        assert!(!window.matches(&mut tx, &probe, 1).await?);
+        assert!(window.matches(&mut tx, &probe, 4096).await?);
         assert!(window
             .cached_tables(&mut tx, &tables, &physical, ids(), 1)
             .await?
@@ -209,6 +298,7 @@ mod tests {
             .cached_tables(&mut tx, &tables, &physical, ids(), 4096)
             .await?
             .is_empty());
+        assert!(!window.matches(&mut tx, &probe, 4096).await?);
         tx.rollback().await?;
         Ok(())
     }

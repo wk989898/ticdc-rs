@@ -303,6 +303,33 @@ pub(crate) const SORTER_TXN: bool = cfg!(feature = "sorter-txn");
 const RECORD_PREFIX_LEN: usize = 11;
 pub(crate) const ORDERED_COMMITS: usize = 256;
 
+/// A bounded proof of which range boundaries may run speculative DML.
+/// For each commit, the earliest conflicting predecessor suffices: any
+/// boundary crossed by a later predecessor is crossed by this one too.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct RangeKeys {
+    tables: BTreeSet<i64>,
+    dependencies: Vec<(u64, u64)>,
+}
+
+impl RangeKeys {
+    pub(crate) fn disjoint_tables(
+        self,
+        ends: impl IntoIterator<Item = u64>,
+    ) -> Option<BTreeSet<i64>> {
+        for end in ends {
+            if self
+                .dependencies
+                .iter()
+                .any(|&(previous, current)| previous <= end && end < current)
+            {
+                return None;
+            }
+        }
+        Some(self.tables)
+    }
+}
+
 pub(crate) fn order_key(row: &EventRow) -> Vec<u8> {
     events::order(SORTER_TXN, row)
 }
@@ -1305,7 +1332,7 @@ impl Store {
 
     /// Enumerate complete data commits inside an already validated ordered
     /// window. DDL control records never become dispatcher work.
-    /// Only a complete, bounded set of distinct integer record keys can
+    /// Only complete, bounded tracking of integer record keys can
     /// authorize overlap. The receiver still validates the target schemas.
     pub(crate) fn transaction_window(
         &mut self,
@@ -1313,7 +1340,7 @@ impl Store {
         end: u64,
         jobs: &[u8],
         check_overlap: bool,
-    ) -> Result<(Vec<u64>, Option<BTreeSet<i64>>)> {
+    ) -> Result<(Vec<u64>, Option<RangeKeys>)> {
         ensure!(
             self.transaction_order && checkpoint < end,
             "invalid transaction window"
@@ -1323,8 +1350,8 @@ impl Store {
             let bounds = Scan::new(self.transaction_order, checkpoint + 1, end);
             let mut stamps = Vec::new();
             let limit = (self.spec.memory_quota_bytes / 2048).min(65536) as usize;
-            let mut keys = HashSet::<[u8; 19]>::new();
-            let mut tables = check_overlap.then(BTreeSet::new);
+            let mut keys = std::collections::HashMap::<[u8; 19], u64>::new();
+            let mut tracked = check_overlap.then(RangeKeys::default);
             for entry in self.inputs.range(&self.db, &view, bounds)? {
                 let (event, _) = entry?;
                 let ts = event.ts;
@@ -1332,16 +1359,25 @@ impl Store {
                 if raw.starts_with(jobs) {
                     continue;
                 }
-                if let Some(ids) = &mut tables {
-                    let distinct =
-                        keys.len() < limit && raw.try_into().is_ok_and(|key| keys.insert(key));
-                    if let Some(id) = crate::codec::Table::record_table_id(raw) {
-                        ids.insert(id);
+                if let Some(index) = &mut tracked {
+                    let id = crate::codec::Table::record_table_id(raw)
+                        .context("invalid transaction record key")?;
+                    index.tables.insert(id);
+                    if let Ok(key) = <[u8; 19]>::try_from(raw) {
+                        if let Some(previous) = keys.insert(key, ts) {
+                            ensure!(previous != ts, "duplicate ordered record key");
+                            match index.dependencies.last_mut() {
+                                Some((earliest, current)) if *current == ts => {
+                                    *earliest = (*earliest).min(previous);
+                                }
+                                _ => index.dependencies.push((previous, ts)),
+                            }
+                        }
+                        if keys.len() > limit || index.tables.len() > 8 {
+                            tracked = None;
+                        }
                     } else {
-                        anyhow::bail!("invalid transaction record key");
-                    }
-                    if !distinct || ids.len() > 8 {
-                        tables = None;
+                        tracked = None;
                     }
                 }
                 if stamps.last() != Some(&ts) {
@@ -1352,7 +1388,7 @@ impl Store {
                     stamps.push(ts);
                 }
             }
-            Ok((stamps, tables))
+            Ok((stamps, tracked))
         })
     }
 

@@ -108,13 +108,23 @@ pub(super) async fn flush(
         return Ok(false);
     }
     ensure!(stamps.last() == Some(&ts), "incomplete transaction window");
-    let overlap = independent.filter(|_| stamps.len() > MAX_WRITERS as usize);
-    let writers = if overlap.is_some() {
+    // Check the actual split before authorizing overlap. Repeated keys
+    // inside a range are already serialized by its SQL dependency graph.
+    let candidates = if independent.is_some() && stamps.len() > MAX_WRITERS as usize {
         workers.min((budget / 2) as u32)
     } else {
         workers
     };
-    let ranges = ranges(&stamps, writers, &mut control.next_txn_writer);
+    let mut next = control.next_txn_writer;
+    let proposed = ranges(&stamps, candidates, &mut next);
+    let overlap =
+        independent.and_then(|keys| keys.disjoint_tables(proposed.iter().map(|&(_, end)| end)));
+    let ranges = if overlap.is_none() && candidates != workers {
+        ranges(&stamps, workers, &mut control.next_txn_writer)
+    } else {
+        control.next_txn_writer = next;
+        proposed
+    };
     let marker = match overlap {
         Some(tables) if ranges.len() > 1 => Some(
             Prepare {

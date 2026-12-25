@@ -2673,6 +2673,8 @@ impl Service {
                     stamps.insert(row.commit_ts);
                     if !local {
                         pending.push(&mut pipeline.store, row).await?;
+                    } else if let Some(plan) = &mut schedule {
+                        plan.keep_local(row);
                     }
                     count += 1;
                 }

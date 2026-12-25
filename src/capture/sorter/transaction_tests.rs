@@ -80,7 +80,7 @@ async fn transaction_pages_cross_commits_and_resume_inside_a_commit() -> Result<
     assert!(indexed.transaction_page(20, 22, &[]).await.is_err());
     let (stamps, independent) = ordered.transaction_window(20, 22, b"jobs", true)?;
     assert_eq!(stamps, [21, 22]);
-    assert!(independent.is_none());
+    assert!(independent.unwrap().disjoint_tables([21, 22]).is_none());
     assert_eq!(ordered.usage.rows, expected.len() as u64);
     assert!(ordered.usage.live < indexed.usage.live);
     assert_eq!(
@@ -137,7 +137,10 @@ async fn transaction_storage_finds_sparse_ddl_and_rejects_partial_retirement() -
         store.transaction_window(29, 31, prefix, false)?,
         (vec![30], None)
     );
-    assert_eq!(independent, Some(BTreeSet::from([1])));
+    assert_eq!(
+        independent.unwrap().disjoint_tables([30]),
+        Some(BTreeSet::from([1]))
+    );
     assert_eq!(store.ordered_end(30, 31, Some(prefix))?, 30);
     assert_eq!(store.prefix_stamps(29, 31, prefix).await?, vec![31]);
     let mut reader = store.reader(1 << 20).await?;
@@ -200,6 +203,8 @@ async fn window_keeps_all_stamps_when_dependency_tracking_exceeds_budget() -> Re
         store
             .transaction_window(20, 28, b"jobs", true)?
             .1
+            .unwrap()
+            .disjoint_tables([22, 24, 26, 28])
             .unwrap()
             .len(),
         8
@@ -682,4 +687,32 @@ fn span_candidates_keep_all_fragments_and_fall_back_for_control_keys() {
         Span::candidates(&ranges, b"control", |s| s.table_id),
         &ranges
     );
+}
+
+#[tokio::test]
+async fn repeated_keys_only_block_overlap_across_the_actual_range_boundary() -> Result<()> {
+    let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    let mut store = open(&root, "cuts").await?;
+    store.use_transaction_order()?;
+    store.begin().await?;
+    for (ts, key) in [
+        (10, 1),
+        (11, 2),
+        (12, 1),
+        (12, 2),
+        (13, 3),
+        (14, 4),
+        (15, 5),
+    ] {
+        store.committed(&record(1, ts, key)).await?;
+    }
+    store.finish().await?;
+    for (end, allowed) in [(10, false), (11, false), (12, true), (13, true)] {
+        let (stamps, index) = store.transaction_window(9, 15, b"jobs", true)?;
+        assert_eq!(stamps, [10, 11, 12, 13, 14, 15]);
+        assert_eq!(index.unwrap().disjoint_tables([end, 15]).is_some(), allowed);
+    }
+    drop(store);
+    fs::remove_dir_all(root)?;
+    Ok(())
 }

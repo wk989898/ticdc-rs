@@ -298,6 +298,12 @@ def check_dispatcher_overlap(server, ports):
         f"INSERT INTO {db}.b VALUES(18,78); INSERT INTO {db}.c VALUES(18,78)",
     ]
     sql.extend(f"INSERT INTO {db}.d VALUES({i},{60 + i})" for i in range(19, 27))
+    # A 17th transaction makes the ranges 4/4/4/5. T14 inserts id=24,
+    # so only the last dispatcher has a dependency. The same 16 sessions
+    # must stage even while the first two ranges are blocked.
+    repeated = not single and len(ports) > 1
+    if repeated:
+        sql.append(f"UPDATE {db}.d SET n=107 WHERE id=24")
     stamps = [commit(statement) for statement in sql]
     assert stamps == sorted(set(stamps))
     wait_for_backlog(stamps[-1], ports)
@@ -310,7 +316,8 @@ def check_dispatcher_overlap(server, ports):
                         if "transaction_writer" in item), key=lambda item: item["ts"])
         if len(items) != dispatchers or not all(i["state"] == "applying" for i in items):
             return False
-        assert [i["ts"] for i in items] == stamps[width - 1::width], items
+        ends = [stamps[i * len(stamps) // dispatchers - 1] for i in range(1, dispatchers + 1)]
+        assert [i["ts"] for i in items] == ends, items
         assert {i["transaction_writer"] for i in items} == set(range(dispatchers))
         assert len({i["capture"] for i in items}) == min(len(ports), dispatchers)
         if not all(i.get("transaction_lane_budget") == width for i in items):
@@ -357,7 +364,10 @@ def check_dispatcher_overlap(server, ports):
     unlock(second)
     caught_up()
     assert binlog_transactions(name, pos, "abcd") == [
-        set(part) for part in ("ab", "d", "b", "a", "c", "d", "c", "bc")] + [{"d"}] * 8
+        set(part) for part in ("ab", "d", "b", "a", "c", "d", "c", "bc")] + [{"d"}] * (9 if repeated else 8)
+    if repeated:
+        assert c.sql(f"SELECT n FROM {db}.d WHERE id=24", True) == "107"
+        print("PASS repeated key in the last range preserves cross-dispatcher overlap", flush=True)
     for table in "abcd":
         query = f"SELECT * FROM {db}.{table} ORDER BY id"
         assert c.sql(query) == c.sql(query, True), table
