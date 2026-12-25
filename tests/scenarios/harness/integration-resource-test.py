@@ -291,6 +291,38 @@ class ResourceArgumentsTest(unittest.TestCase):
                     build(destination)
 
 
+class TTLAttributesTest(unittest.TestCase):
+    def setUp(self):
+        root = SCRIPTS.parent / 'tests/integration_tests'
+        with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
+            workload = runpy.run_path(str(root / 'ddl_attributes/run.py'))
+        self.parse = workload['ttl_options']
+        self.expected = workload['expected_downstream_ttl']
+
+    def definition(self, interval, enabled='ON'):
+        return self.parse(f"CREATE TABLE t (...) /*T![ttl] TTL=`t` + INTERVAL 1 DAY */ "
+                          f"/*T![ttl] TTL_ENABLE='{enabled}' */ /*T![ttl] TTL_JOB_INTERVAL='{interval}' */")
+
+    def source(self, default):
+        return dict(ttl_t1=self.definition(default), ttl_t2=self.definition(default), ttl_t3=self.definition(default),
+                    ttl_t4=[], ttl_t5=self.definition('7h'))
+
+    def test_ttl_keeps_the_source_interval_but_disables_expiry(self):
+        for interval in ('1h', '24h'):
+            result = self.expected(self.source(interval))
+            for table in ('ttl_t1', 'ttl_t2', 'ttl_t3'):
+                self.assertEqual(result[table], self.definition(interval, 'OFF'))
+            self.assertEqual(result['ttl_t4'], [])
+            self.assertEqual(result['ttl_t5'], self.definition('7h', 'OFF'))
+
+    def test_ttl_rejects_missing_or_inconsistent_upstream_clauses(self):
+        for name, invalid in [('ttl_t1', []), ('ttl_t2', self.definition('1h')),
+                              ('ttl_t3', self.definition('24h', 'OFF')), ('ttl_t4', self.definition('24h')),
+                              ('ttl_t5', self.definition('24h'))]:
+            with self.subTest(name=name), self.assertRaises(AssertionError):
+                self.expected({**self.source('24h'), name: invalid})
+
+
 class PythonWorkloadTest(unittest.TestCase):
     def test_resume_boundary_uses_the_gc_worker_not_a_changefeed_lease(self):
         root = SCRIPTS.parent / 'tests/integration_tests'
