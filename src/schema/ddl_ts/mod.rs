@@ -1606,9 +1606,8 @@ mod startup_tests {
         let mut down = crate::sql_sink::connect(&uri).await.unwrap();
         crate::configure_session(&mut down).await.unwrap();
         crate::worker::metadata(&mut down).await.unwrap();
-        let mut pd = crate::source::Pd::connect(&std::env::var("MIXED_TEST_PD").unwrap())
-            .await
-            .unwrap();
+        let endpoint = std::env::var("MIXED_TEST_PD").unwrap();
+        let mut pd = crate::source::Pd::connect(&endpoint).await.unwrap();
         let mut findings = Vec::new();
         // Exact event timestamps and skip flags from the two native dispatcher
         // tests. The final case also checks the ordinary lower-bound behavior.
@@ -1663,7 +1662,11 @@ mod startup_tests {
                 .unwrap();
             let mut config = crate::worker::Config::from_env().unwrap();
             config.downstream = uri.clone();
+            config.pd = endpoint.clone();
             config.mq = None;
+            let mut progress = crate::worker::Standalone::for_test(&config, &feed)
+                .await
+                .unwrap();
             let (_stop, mut control) = Control::new(config.upstream.clone());
             control.configure(&config);
             control.safe_mode = true;
@@ -1725,10 +1728,13 @@ mod startup_tests {
                 .await
                 .unwrap();
             pipeline.store.finish().await.unwrap();
+            pipeline.resolve(&[1], start + 2);
+            let frontier = pipeline.frontier();
+            assert_eq!(frontier, start + 2);
             crate::delivery::flush(
                 &mut down,
                 &table,
-                start + 2,
+                frontier,
                 &mut pipeline,
                 &mut control,
                 &mut pd,
@@ -1743,13 +1749,18 @@ mod startup_tests {
             .await
             .unwrap();
             assert_eq!(ids, expected, "{name}");
+            // A successful delivery is acknowledged by the source loop, then
+            // persisted to the standalone store. Its SQL barrier stays put.
+            pipeline.acknowledge(frontier).await.unwrap();
+            progress.persist(pipeline.checkpoint, true).await.unwrap();
+            assert_eq!(progress.read_saved().await.unwrap(), start + 2);
             let checkpoint: u64 =
                 sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
                     .bind(&feed)
                     .fetch_one(&mut down)
                     .await
                     .unwrap();
-            assert_eq!(checkpoint, start + 2);
+            assert_eq!(checkpoint, start - 1);
             findings.push(json!({"name":name,"skip_dml":skip,"normalized_start":99,"normalized_events":offsets.iter().map(|t|99+t).collect::<Vec<_>>(),"accepted_ids":ids,"checkpoint_committed":true,"pre_init_commit_matching":offsets.contains(&2)}));
             drop(pipeline);
             drop(control);

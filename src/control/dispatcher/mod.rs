@@ -3381,6 +3381,7 @@ mod dml_preparation_test {
         let mut config = Config::from_env()?;
         config.authority = Some(parent.clone());
         config.gc_revision = Some(parent.epoch);
+        config.sql_progress = Some(crate::server::SqlProgress::for_test_feed(&feed));
         config.pd = endpoint;
         config.downstream = target.clone();
         config.span_sinks = true;
@@ -3468,6 +3469,7 @@ mod dml_preparation_test {
         let mut full_samples = Vec::new();
         let mut expected = Vec::<i64>::new();
         let mut duplicate_body = None;
+        let mut covered_body = None;
         let mut expected_raw_bytes = 0;
         crate::sql_writer::RANGE_SIZE_SCANS.store(0, Ordering::Relaxed);
         crate::sql_transport::RANGE_RAW_BYTES.store(0, Ordering::Relaxed);
@@ -3477,6 +3479,9 @@ mod dml_preparation_test {
             let started = std::time::Instant::now();
             for (index, mut header) in clone_headers(&headers)?.into_iter().enumerate() {
                 header.ts = end;
+                if sample > 0 {
+                    header.after = Some(end - commits);
+                }
                 let mut rows = Vec::new();
                 for ordinal in 0..commits {
                     let handle = index as u64 * 1000 + sample * commits + ordinal + 1;
@@ -3502,13 +3507,21 @@ mod dml_preparation_test {
                     rows.push(row);
                 }
                 let entries = crate::cdcpb::event::Entries { entries: rows }.encode_to_vec();
-                let mut bytes = Vec::new();
-                for frame in [serde_json::to_vec(&header)?, entries, Vec::new()] {
-                    bytes.extend_from_slice(&(frame.len() as u32).to_be_bytes());
-                    bytes.extend(frame);
-                }
+                let encode = |header: &Header| -> Result<Vec<u8>> {
+                    let mut bytes = Vec::new();
+                    for frame in [serde_json::to_vec(header)?.as_slice(), &entries, &[]] {
+                        bytes.extend_from_slice(&(frame.len() as u32).to_be_bytes());
+                        bytes.extend_from_slice(frame);
+                    }
+                    Ok(bytes)
+                };
+                let bytes = encode(&header)?;
                 if sample == 5 && index == 0 {
                     duplicate_body = Some(bytes.clone());
+                    // The same rows are invalid after their prefix was acknowledged.
+                    header.after = Some(end);
+                    header.ts = end + 1;
+                    covered_body = Some(encode(&header)?);
                 }
                 let service = service.clone();
                 tasks.spawn(async move {
@@ -3548,7 +3561,9 @@ mod dml_preparation_test {
             .bind(&feed)
             .fetch_all(&mut observer)
             .await?;
-            ensure!(spans == vec![end; 8], "DML span progress differs");
+            // Each revision acknowledged exactly `end` above. New deliveries
+            // must not create legacy SQL range cursors.
+            ensure!(spans.is_empty(), "post-flush DML wrote SQL range cursors");
             let checkpoint: u64 =
                 sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
                     .bind(&feed)
@@ -3567,15 +3582,30 @@ mod dml_preparation_test {
         );
         let duplicate_point = "ticdc-rs/sql/MySQLDuplicateEntryError";
         crate::failpoints::enable(duplicate_point, "1*return(true)").await?;
-        let replayed = service
-            .apply(Body::from(duplicate_body.context("missing replay body")?))
+        let covered = service
+            .apply(Body::from(covered_body.context("missing covered body")?))
             .await;
         let injection_preserved = crate::failpoints::active(duplicate_point).await;
         crate::failpoints::disable(duplicate_point).await?;
-        let replayed = replayed?;
         ensure!(
-            replayed["checkpoint"] == ts + 6 * commits - 1 && injection_preserved,
-            "acknowledged span replay consumed a DML injection"
+            covered
+                .unwrap_err()
+                .to_string()
+                .contains("invalid dispatcher row or order"),
+            "dispatcher accepted rows at or below its acknowledged prefix"
+        );
+        ensure!(
+            injection_preserved == cfg!(feature = "failpoints"),
+            "rejected span rows consumed a DML injection"
+        );
+        // A lost reply can instead cause a retry with the original prefix.
+        // It must acknowledge the same end and preserve the exact rows.
+        let replayed = service
+            .apply(Body::from(duplicate_body.context("missing replay body")?))
+            .await?;
+        ensure!(
+            replayed["checkpoint"] == ts + 6 * commits - 1 && replayed["rows"] == commits,
+            "span replay acknowledged a different prefix"
         );
         let replay_rows: Vec<i64> = sqlx::query_scalar(&format!(
             "SELECT id FROM {} ORDER BY id",
@@ -3627,7 +3657,7 @@ mod dml_preparation_test {
         "groups_per_metadata_sample":25,"concurrent_prepare_seconds":baseline_samples,
         "cohort_prepare_seconds":cohort_samples,"full_nonempty_group_seconds":full_samples,
         "real_rows":expected.len(),"commits_per_request":commits,"standalone_sizing_scans":sizing_scans,
-        "raw_range_bytes":raw_bytes,"rows_exact":true,"acknowledged_replay_preserved_injection":true,"range_checkpoints_exact":true,"global_checkpoint_unchanged":true,
+        "raw_range_bytes":raw_bytes,"rows_exact":true,"covered_rows_rejected":true,"acknowledged_replay_preserved_injection":injection_preserved,"range_checkpoints_exact":true,"global_checkpoint_unchanged":true,
         "independent_epochs":true,"stale_sibling_rejected":true,"healthy_sibling_live":true,"scope":scope_for_output,
         "measurement_scope":"Fresh real etcd preparation in eight concurrent individual requests versus existing cohort helper; full baseline uses the real Service::apply with controlled committed rows and real SQL/PD. No candidate DML wire path or TiKV network producer."})
         );

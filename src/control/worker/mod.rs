@@ -310,7 +310,7 @@ impl Config {
 /// operations. Dropping an in-flight MySQL DDL cannot prove that it stopped.
 mod standalone;
 pub(crate) use standalone::sink_identity;
-use standalone::Standalone;
+pub(crate) use standalone::Standalone;
 
 pub struct Control {
     pub(crate) standalone: Option<Box<Standalone>>,

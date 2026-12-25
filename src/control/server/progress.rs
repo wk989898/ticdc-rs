@@ -62,6 +62,43 @@ impl SqlProgress {
     }
 }
 
+#[cfg(test)]
+impl SqlProgress {
+    // Live fixtures run the real workers without a Manager. Give each feed
+    // one identity across restarts and publish only observed sink progress.
+    pub(crate) fn for_test_feed(feed: &str) -> Self {
+        Self {
+            identity: feed.to_owned(),
+            name: "rust".into(),
+        }
+    }
+
+    pub(crate) async fn publish_for_test(
+        &self,
+        authority: &crate::presence::Authority,
+        feed: &str,
+        observed: u64,
+    ) -> Result<()> {
+        let mut published = Published {
+            current: Record {
+                identity: self.identity.clone(),
+                checkpoint: 0,
+                last_synced: 0,
+            },
+            persisted: None,
+            store: Some(self.store(authority, feed)),
+            flush_at: Instant::now() - Duration::from_secs(1),
+            reload: true,
+        };
+        published.publish(observed, false, None).await?;
+        ensure!(
+            self.load(authority, feed).await? == observed,
+            "coordinator did not persist the observed checkpoint"
+        );
+        Ok(())
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct Published {
     current: Record,

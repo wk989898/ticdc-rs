@@ -6109,6 +6109,8 @@ pub(crate) mod tests {
                 let mut config = crate::worker::Config::from_env()?;
                 config.authority = Some(parent.clone());
                 config.gc_revision = None; // No desired or retired table actors in this empty catalog.
+                let progress = crate::server::SqlProgress::for_test_feed(&feed);
+                config.sql_progress = Some(progress.clone());
                 config.pd = endpoint.clone();
                 config.downstream = format!(
                     "{target}{}worker-count=1",
@@ -6145,8 +6147,12 @@ pub(crate) mod tests {
                 let pending=puller.receiver.try_recv().context("cached DDL consumed the ready source probe")?;
                 ensure!(pending.err().is_some_and(|e|e.to_string().contains(PROBE)),"ready source probe changed");
             }
-            let durable:u64=sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?").bind(&feed).fetch_one(&mut down).await?;
+            let reported = control.stats.sink_checkpoint_ts.load(std::sync::atomic::Ordering::Relaxed);
+            progress.publish_for_test(&root, &feed, reported).await?;
+            let durable = progress.load(&parent, &feed).await?;
             ensure!(durable==puller.pipeline.checkpoint && durable<ddl_ts,"durable root crossed unresolved DDL");
+            let barrier:u64=sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?").bind(&feed).fetch_one(&mut down).await?;
+            ensure!(barrier==checkpoint,"unapplied cached DDL moved the SQL barrier");
             let stamps=puller.pipeline.store.prefix_stamps(durable,complete,&jobs.prefix).await?;
             ensure!(stamps.contains(&ddl_ts),"cached DDL disappeared before catalog application");
             parent.check().await?;

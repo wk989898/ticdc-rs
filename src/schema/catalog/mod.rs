@@ -3466,8 +3466,101 @@ pub async fn status(down: &mut MySqlConnection, feed: &str) -> Result<Value> {
 mod route_test {
     use super::*;
 
+    struct RouteCapture {
+        presence: crate::presence::Presence,
+        stop: tokio::sync::watch::Sender<bool>,
+        service: crate::dispatcher::Service,
+        server: tokio::task::JoinHandle<std::io::Result<()>>,
+    }
+
+    impl RouteCapture {
+        async fn start(
+            config: &mut Config,
+            pd: &Pd,
+            cluster: &str,
+            feed: &str,
+            directory: &std::path::Path,
+        ) -> Result<Self> {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+            let address = listener.local_addr()?.to_string();
+            let (failed, failure) = tokio::sync::watch::channel(false);
+            let (stop, stopped) = tokio::sync::watch::channel(false);
+            let mut presence =
+                crate::presence::Presence::register(&config.pd, cluster, &address, failed).await?;
+            ensure!(
+                presence.try_lead().await?,
+                "first isolated capture did not become coordinator"
+            );
+            let authority = presence.authority()?;
+            let parent = authority
+                .assign(
+                    feed,
+                    b"{\"route_test\":true}".to_vec(),
+                    &authority.capture_id,
+                )
+                .await?;
+            config.gc_revision = Some(parent.epoch);
+            config.authority = Some(parent);
+            config.sql_progress = Some(crate::server::SqlProgress::for_test_feed(feed));
+            config.validate()?;
+            let event_service = crate::source::remote::Service::new(
+                config.clone(),
+                presence.registration(),
+                pd.clone(),
+                directory.join("coordinator"),
+                stopped.clone(),
+                failure.clone(),
+            )?;
+            let service = crate::dispatcher::Service::new(
+                config.clone(),
+                presence.registration(),
+                pd.cluster_id,
+                directory.join("coordinator"),
+                stopped.clone(),
+                failure,
+            );
+            let router = service.clone().router().merge(event_service.router());
+            let mut shutdown = stopped;
+            let server = tokio::spawn(async move {
+                axum::serve(listener, router)
+                    .with_graceful_shutdown(
+                        async move { crate::presence::fenced(&mut shutdown).await },
+                    )
+                    .await
+            });
+            Ok(Self {
+                presence,
+                stop,
+                service,
+                server,
+            })
+        }
+
+        async fn close(mut self, config: &Config, feed: &str, workers_stopped: bool) -> Result<()> {
+            self.stop.send_replace(true);
+            let pools =
+                tokio::time::timeout(Duration::from_secs(30), self.service.wait_closed()).await;
+            let server = tokio::time::timeout(Duration::from_secs(30), self.server).await;
+            // Stop every writer before releasing its GC protection. Prefix
+            // cleanup still needs this capture's live assignment in etcd.
+            let released = async {
+                pools??;
+                server???;
+                ensure!(
+                    workers_stopped,
+                    "shutdown unconfirmed; retain GC protection"
+                );
+                config.source_pd().await?.release_prefix(feed).await
+            }
+            .await;
+            self.presence.close().await;
+            released
+        }
+    }
+
     #[derive(Default)]
     struct LiveRuntime {
+        stats: Arc<crate::sorter::Stats>,
         stop: Option<tokio::sync::watch::Sender<bool>>,
         task: Option<tokio::task::JoinHandle<Result<()>>>,
     }
@@ -3477,6 +3570,7 @@ mod route_test {
             let runtime = Multi::open(config.clone(), spec.clone(), feed.into()).await?;
             let (stop, control) = Control::new(config.upstream.clone());
             self.stop = Some(stop);
+            self.stats = control.stats.clone();
             self.task = Some(tokio::spawn(runtime.run(control)));
             Ok(())
         }
@@ -3544,28 +3638,66 @@ mod route_test {
         let (physical, logical) = pd.tso().await?;
         Ok(((physical as u64) << 18) | (logical as u64))
     }
+    // DML advances the maintainer frontier. SQL metadata advances only at a
+    // barrier. Confirm actual sink progress in the coordinator's durable store.
     async fn live_frontier(
         runtime: &mut LiveRuntime,
-        down: &mut MySqlConnection,
+        config: &Config,
         feed: &str,
         ts: u64,
     ) -> Result<()> {
-        runtime
-            .wait(
-                down,
-                &format!(
-                    "SELECT CAST(ts>={ts} AS SIGNED) FROM tidb_cdc.checkpoints WHERE feed={}",
-                    crate::codec::sql_string(feed, 0)
-                ),
-                1,
-            )
-            .await
+        let observed = tokio::time::timeout(Duration::from_secs(60), async {
+            loop {
+                if runtime.task.as_ref().is_some_and(|task| task.is_finished()) {
+                    let result = runtime.task.take().context("missing runtime task")?.await?;
+                    anyhow::bail!("live catalog stopped before checkpoint {ts}: {result:?}");
+                }
+                let checkpoint = runtime
+                    .stats
+                    .sink_checkpoint_ts
+                    .load(std::sync::atomic::Ordering::Relaxed);
+                if checkpoint >= ts {
+                    return Ok::<_, anyhow::Error>(checkpoint);
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .with_context(|| format!("live catalog checkpoint did not reach {ts}"))??;
+        let progress = config
+            .sql_progress
+            .as_ref()
+            .context("missing managed progress")?;
+        let authority = config.authority.as_ref().context("missing maintainer")?;
+        progress.publish_for_test(authority, feed, observed).await
     }
 
-    #[tokio::test]
-    #[ignore = "requires TABLE_ROUTE_TEST_SOURCE/PD/STATUS/TARGET and retained TABLE_ROUTE_TEST_DIRECTORY"]
-    async fn real_routed_source_snapshot_restart_ddl_and_index_keep_source_identity() -> Result<()>
+    // The nested capture, dispatcher and DDL futures can overflow libtest's
+    // default stack in debug builds. Match the CLI worker stack for each
+    // runtime, including the isolated dispatcher processes.
+    fn run_route_test<F>(case: fn() -> F) -> Result<()>
+    where
+        F: std::future::Future<Output = Result<()>> + 'static,
     {
+        std::thread::Builder::new()
+            .stack_size(8 * 1024 * 1024)
+            .spawn(move || {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()?
+                    .block_on(case())
+            })?
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+
+    #[test]
+    #[ignore = "requires TABLE_ROUTE_TEST_SOURCE/PD/STATUS/TARGET and retained TABLE_ROUTE_TEST_DIRECTORY"]
+    fn real_routed_source_snapshot_restart_ddl_and_index_keep_source_identity() -> Result<()> {
+        run_route_test(source_snapshot_restart_case_body)
+    }
+
+    async fn source_snapshot_restart_case_body() -> Result<()> {
         use std::{fs, path::PathBuf};
         let source_uri = std::env::var("TABLE_ROUTE_TEST_SOURCE")?;
         let target_uri = std::env::var("TABLE_ROUTE_TEST_TARGET")?;
@@ -3583,7 +3715,7 @@ mod route_test {
         let mut up = crate::sql_sink::connect(&source_uri).await?;
         let mut down = crate::sql_sink::connect(&target_uri).await?;
         let mut pd = Pd::connect(&pd_uri).await?;
-        let feed = format!("{}:managed:live-routing-{suffix}", pd.cluster_id);
+        let feed = format!("{}:managed:live-routing:{suffix}", pd.cluster_id);
         let mut config = Config::from_env()?;
         config.upstream = source_uri.clone();
         config.downstream = target_uri.clone();
@@ -3595,8 +3727,6 @@ mod route_test {
         config.target_ts = 0;
         config.checkpoint_override = false;
         config.mq = None;
-        config.authority = None;
-        config.gc_revision = None;
         config.span_sinks = false;
         config.region_split = None;
         config.redo_table_scheduling = false;
@@ -3604,7 +3734,14 @@ mod route_test {
         config.table_route = crate::table_route::Spec::from_replica(
             &json!({"sink":{"dispatchers":[{"matcher":[format!("{source}.*"),format!("{extra}.*")],"target-schema":"{schema}_dst","target-table":"{table}_dst"}]}}),
         )?;
-        config.validate()?;
+        let capture = RouteCapture::start(
+            &mut config,
+            &pd,
+            &format!("route-{suffix}"),
+            &feed,
+            &directory,
+        )
+        .await?;
         let spec = Spec {
             rules: vec![format!("{source}.*"), format!("{extra}.*")],
             case_sensitive: true,
@@ -3630,7 +3767,7 @@ mod route_test {
         runtime.start(&config,&spec,&feed).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.v_dst WHERE id=1 AND u=10 AND v=100 AND other_v=1000",quote(&target)),1).await?;
         let baseline_tso=live_tso(&mut pd).await?;
-        live_frontier(&mut runtime,&mut down,&feed,baseline_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,baseline_tso).await?;
         runtime.stop().await?;
         let (initial_checkpoint,initial)=load(&mut down,&feed).await?;
         ensure!(initial.table_route==config.table_route,"initial runtime did not persist its immutable route rules");
@@ -3647,7 +3784,7 @@ mod route_test {
         runtime.start(&config,&spec,&feed).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.mv_dst WHERE (id=1 AND note=7 AND other_v=1000) OR (id=2 AND note=8 AND other_v=2000)",quote(&extra_target)),2).await?;
         let resumed_tso=live_tso(&mut pd).await?;
-        live_frontier(&mut runtime,&mut down,&feed,resumed_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,resumed_tso).await?;
         let (resumed_checkpoint,resumed)=load(&mut down,&feed).await?;
         ensure!(resumed_checkpoint>=initial_checkpoint&&resumed.table_route==config.table_route,"restart lost catalog progress or route binding");
         let moved=resumed.tables()?.into_iter().find(|t|t.db==extra&&t.name=="moved").context("renamed source member missing")?;
@@ -3663,16 +3800,18 @@ mod route_test {
         up.execute(format!("ALTER TABLE {}.moved ADD INDEX idx_u(u)",quote(&extra)).as_str()).await?;
         let indexed_tso=live_tso(&mut pd).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema={} AND table_name='moved_dst' AND index_name='idx_u'",crate::codec::sql_string(&extra_target,0)),1).await?;
-        live_frontier(&mut runtime,&mut down,&feed,indexed_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,indexed_tso).await?;
         runtime.stop().await?;
         // Validate the complete saved source catalog and target schemas again
         // on a new runtime, after downstream index execution has completed.
         runtime.start(&config,&spec,&feed).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.mv_dst WHERE id=9 AND note=9",quote(&extra_target)),1).await?;
         let final_tso=live_tso(&mut pd).await?;
-        live_frontier(&mut runtime,&mut down,&feed,final_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,final_tso).await?;
         runtime.stop().await?;
-        let (final_checkpoint,final_catalog)=load(&mut down,&feed).await?;
+        let (final_barrier,final_catalog)=load(&mut down,&feed).await?;
+        let final_checkpoint=config.recovery_checkpoint(&feed,final_barrier).await?;
+        ensure!(final_checkpoint>=final_tso,"reopening would lose the acknowledged checkpoint");
         let moved=final_catalog.tables()?.into_iter().find(|t|t.db==extra&&t.name=="moved").context("final source member missing")?;
         ensure!(moved.id==truncated_id&&moved.physical==[truncated_id]&&moved.target_db()==extra_target&&moved.target_name()=="moved_dst","TRUNCATE source identity/target binding was not durably restored");
         // Paused configuration replacement is supported. Opening the desired
@@ -3710,7 +3849,7 @@ mod route_test {
         up.execute(format!("DROP DATABASE {}",quote(&extra)).as_str()).await?;
         let dropped_tso=live_tso(&mut pd).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name IN ({},{})",crate::codec::sql_string(&target,0),crate::codec::sql_string(&extra_target,0)),0).await?;
-        live_frontier(&mut runtime,&mut down,&feed,dropped_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,dropped_tso).await?;
         runtime.stop().await?;
         let (dropped_checkpoint,dropped_catalog)=load(&mut down,&feed).await?;
         ensure!(dropped_catalog.views.is_empty()&&dropped_catalog.tables()?.iter().all(|t|!t.present()),"source DROP DATABASE retained live catalog members");
@@ -3719,19 +3858,7 @@ mod route_test {
         Ok(json!({"feed":feed,"source":[source,extra],"target":[target,extra_target],"initial_source_id":original_id,"other_source_id":other_id,"truncated_source_id":truncated_id,"initial_checkpoint":initial_checkpoint,"resumed_checkpoint":resumed_checkpoint,"post_index_checkpoint":final_checkpoint,"final_checkpoint":dropped_checkpoint,"completed":true,"restarts":3,"index":"idx_u","databases_dropped":true,"route_metadata_roundtrip":true,"route_roundtrip_checkpoint":restored_checkpoint,"replacement_namespace_not_created":true,"native_guard_relaxed":false}))
     }.await;
         let stopped = runtime.stop().await;
-        let released: Result<()> = if stopped.is_ok() {
-            async {
-                if let Ok((_, catalog)) = load(&mut down, &feed).await {
-                    for member in catalog.tables {
-                        pd.release(&child(&feed, member.key)).await?;
-                    }
-                }
-                pd.release(&feed).await
-            }
-            .await
-        } else {
-            anyhow::bail!("runtime stop is unconfirmed; retain owned GC protection and evidence in {}: {stopped:?}; test={result:?}",directory.display())
-        };
+        let released = capture.close(&config, &feed, stopped.is_ok()).await;
         let outcome = json!({"completed":result.is_ok()&&stopped.is_ok()&&released.is_ok(),"result":result.as_ref().ok(),"error":result.as_ref().err().map(|e|format!("{e:#}")),"runtime_stopped":stopped.is_ok(),"gc_released":released.is_ok()});
         fs::write(
             directory.join("verification.json"),
@@ -4038,9 +4165,13 @@ mod route_test {
 
     // These actors run the production dispatcher in separate test processes so a
     // suspended capture cannot help its successor clean up the old SQL session.
-    #[tokio::test]
+    #[test]
     #[ignore = "owned helper for real_routed_remote_dispatchers_migrate_and_fence_stale_sql"]
-    async fn routed_remote_dispatcher_actor() -> Result<()> {
+    fn routed_remote_dispatcher_actor() -> Result<()> {
+        run_route_test(remote_dispatcher_actor_body)
+    }
+
+    async fn remote_dispatcher_actor_body() -> Result<()> {
         use std::{fs, path::PathBuf};
         let directory = PathBuf::from(std::env::var("TABLE_ROUTE_ACTOR_DIRECTORY")?);
         fs::create_dir_all(&directory)?;
@@ -4432,12 +4563,10 @@ mod route_test {
     .context("blocked remote SQL ownership did not stabilize before migration")?
     }
 
-    #[tokio::test]
+    #[test]
     #[ignore = "requires TABLE_ROUTE_TEST_SOURCE/PD/STATUS/TARGET and retained TABLE_ROUTE_TEST_DIRECTORY"]
-    async fn real_routed_remote_dispatchers_migrate_and_fence_stale_sql() -> Result<()> {
-        // Keep this multi-actor case on the heap; its unboxed composition
-        // overflows the default libtest stack on the supported toolchain.
-        Box::pin(remote_dispatcher_migration_case_body()).await
+    fn real_routed_remote_dispatchers_migrate_and_fence_stale_sql() -> Result<()> {
+        run_route_test(remote_dispatcher_migration_case_body)
     }
 
     async fn remote_dispatcher_migration_case_body() -> Result<()> {
@@ -4478,50 +4607,8 @@ mod route_test {
         let mut pd = Pd::connect(&config.pd).await?;
         let source_id = pd.cluster_id;
         let feed = format!("{source_id}:managed:remote:{suffix}");
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-        let address = listener.local_addr()?.to_string();
-        let (failed, failure) = tokio::sync::watch::channel(false);
-        let (stop, stopped) = tokio::sync::watch::channel(false);
-        let mut presence =
-            crate::presence::Presence::register(&config.pd, &cluster, &address, failed).await?;
-        ensure!(
-            presence.try_lead().await?,
-            "first isolated capture did not become coordinator"
-        );
-        let authority = presence.authority()?;
-        let parent = authority
-            .assign(
-                &feed,
-                b"{\"route_test\":true}".to_vec(),
-                &authority.capture_id,
-            )
-            .await?;
-        config.gc_revision = Some(parent.epoch);
-        config.authority = Some(parent);
-        config.validate()?;
-        let event_service = crate::source::remote::Service::new(
-            config.clone(),
-            presence.registration(),
-            pd.clone(),
-            directory.join("coordinator"),
-            stopped.clone(),
-            failure.clone(),
-        )?;
-        let service = crate::dispatcher::Service::new(
-            config.clone(),
-            presence.registration(),
-            source_id,
-            directory.join("coordinator"),
-            stopped.clone(),
-            failure,
-        );
-        let router = service.clone().router().merge(event_service.router());
-        let mut shutdown = stopped;
-        let server = tokio::spawn(async move {
-            axum::serve(listener, router)
-                .with_graceful_shutdown(async move { crate::presence::fenced(&mut shutdown).await })
-                .await
-        });
+        let capture = RouteCapture::start(&mut config, &pd, &cluster, &feed, &directory).await?;
+        let authority = capture.presence.authority()?;
         let mut actors = Vec::new();
         let mut runtime = LiveRuntime::default();
         let mut blocker: Option<MySqlConnection> = None;
@@ -4547,7 +4634,7 @@ mod route_test {
         for query in [format!("CREATE TABLE {}.a(id BIGINT PRIMARY KEY,n BIGINT)",quote(&source)),format!("CREATE TABLE {}.b(id BIGINT PRIMARY KEY,n BIGINT)",quote(&extra)),format!("CREATE TABLE {}.weak(id BIGINT,n BIGINT)",quote(&extra)),format!("INSERT INTO {}.a VALUES(1,10)",quote(&source)),format!("INSERT INTO {}.b VALUES(1,100)",quote(&extra)),format!("CREATE VIEW {}.v AS SELECT a.id,a.n,b.n AS other_n FROM {}.a a JOIN {}.b b ON a.id=b.id",quote(&source),quote(&source),quote(&extra))]{up.execute(query.as_str()).await?;}
         let initial_id=live_source_id(&mut up,&source,"a").await?;let b_id=live_source_id(&mut up,&extra,"b").await?;
         runtime.start(&config,&spec,&feed).await?;runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.v_dst WHERE id=1 AND n=10 AND other_n=100",quote(&target)),1).await?;
-        let baseline=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,baseline).await?;
+        let baseline=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,baseline).await?;
         remote_move(&authority,&config,&feed,initial_id,&actors[0].info,source_id).await?;
         let mut lock=crate::sql_sink::connect(&config.downstream).await?;
         if processlist=="cluster_processlist"{lock.execute("SET tidb_txn_mode='pessimistic'").await?;}
@@ -4564,7 +4651,7 @@ mod route_test {
         remote_move(&authority,&config,&feed,initial_id,&actors[1].info,source_id).await?;
         let gone:i64=sqlx::query_scalar(&format!("SELECT COUNT(*) FROM information_schema.{processlist} WHERE ID={old_id}")).fetch_one(&mut down).await?;ensure!(gone==0,"move acknowledged before draining old Target SQL");
         blocker.as_mut().context("missing row blocker")?.execute("ROLLBACK").await?;blocker=None;
-        let moved_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,moved_tso).await?;
+        let moved_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,moved_tso).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.weak_dst WHERE id=7 AND n=70",quote(&extra_target)),2).await?;
         let mut lock=crate::sql_sink::connect(&config.downstream).await?;if processlist=="cluster_processlist"{lock.execute("SET tidb_txn_mode='pessimistic'").await?;}lock.execute("BEGIN").await?;lock.execute(format!("SELECT n FROM {}.a_dst WHERE id=1 FOR UPDATE",quote(&target)).as_str()).await?;blocker=Some(lock);
         up.execute(format!("BEGIN;UPDATE {}.a SET n=n+2 WHERE id=1;INSERT INTO {}.weak VALUES(8,80),(8,80);COMMIT",quote(&source),quote(&extra)).as_str()).await?;
@@ -4578,7 +4665,7 @@ mod route_test {
         // suspended. Only the successor can drain the server-side transaction.
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM information_schema.{processlist} WHERE ID={expired_id}"),0).await?;
         blocker.as_mut().context("missing row blocker")?.execute("ROLLBACK").await?;blocker=None;
-        let takeover_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,takeover_tso).await?;
+        let takeover_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,takeover_tso).await?;
         actors[1].signal("-CONT")?;actors[1].suspended=false;
         // The resumed process must detect expiry itself; a normal stop marker
         // could otherwise race with its registration failure notification.
@@ -4602,7 +4689,7 @@ mod route_test {
         let response=reqwest::Client::new().post(format!("http://{}/api/rust/dispatchers/apply",actors[0].info["address"].as_str().context("missing actor address")?)).body(body).send().await?;let status=response.status();let rejected:Value=response.json().await?;ensure!(status.as_u16()==503&&rejected["error"].as_str().is_some_and(|s|s.contains("assignment changed")),"stale routed header accepted: {status} {rejected}");
         for query in [format!("DROP VIEW {}.v",quote(&source)),format!("ALTER TABLE {}.a ADD COLUMN note INT DEFAULT 7",quote(&source)),format!("RENAME TABLE {}.a TO {}.moved,{}.b TO {}.other_new",quote(&source),quote(&extra),quote(&extra),quote(&extra)),format!("TRUNCATE TABLE {}.moved",quote(&extra)),format!("INSERT INTO {}.moved VALUES(9,90,9)",quote(&extra)),format!("INSERT INTO {}.other_new VALUES(9,900)",quote(&extra)),format!("DELETE FROM {}.weak WHERE id=7 LIMIT 1",quote(&extra)),format!("CREATE VIEW {}.mv AS SELECT a.id,a.n,a.note,b.n AS other_n FROM {}.moved a JOIN {}.other_new b ON a.id=b.id",quote(&extra),quote(&extra),quote(&extra)),format!("ALTER TABLE {}.moved ADD INDEX idx_n(n)",quote(&extra))]{up.execute(query.as_str()).await?;}
         let truncated_id=live_source_id(&mut up,&extra,"moved").await?;ensure!(truncated_id!=initial_id,"TRUNCATE kept original Source ID");
-        let ddl_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,ddl_tso).await?;
+        let ddl_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,ddl_tso).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.mv_dst WHERE id=9 AND n=90 AND note=9 AND other_n=900",quote(&extra_target)),1).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.weak_dst",quote(&extra_target)),3).await?;
         runtime.stop().await?;
@@ -4656,26 +4743,11 @@ mod route_test {
                 }
             }
         }
-        stop.send_replace(true);
-        let pools_closed =
-            tokio::time::timeout(Duration::from_secs(30), service.wait_closed()).await;
-        let http_closed = tokio::time::timeout(Duration::from_secs(30), server).await;
-        let gc_released = if runtime_stopped.is_ok() && actors_closed {
-            config.source_pd().await?.release_prefix(&feed).await
-        } else {
-            Err(anyhow::anyhow!(
-                "owned runtime shutdown unconfirmed; retain GC protection"
-            ))
-        };
-        presence.close().await;
-        let completed = result.is_ok()
-            && runtime_stopped.is_ok()
-            && actors_closed
-            && pools_closed.as_ref().is_ok_and(|r| r.is_ok())
-            && http_closed
-                .as_ref()
-                .is_ok_and(|r| r.as_ref().is_ok_and(|r| r.is_ok()))
-            && gc_released.is_ok();
+        let gc_released = capture
+            .close(&config, &feed, runtime_stopped.is_ok() && actors_closed)
+            .await;
+        let completed =
+            result.is_ok() && runtime_stopped.is_ok() && actors_closed && gc_released.is_ok();
         let outcome = json!({"completed":completed,"result":result.as_ref().ok(),"error":result.as_ref().err().map(|e|format!("{e:#}")),"runtime_stopped":runtime_stopped.is_ok(),"actors_closed":actors_closed,"actors":actor_results,"gc_released":gc_released.is_ok()});
         fs::write(
             directory.join("verification.json"),
@@ -7381,6 +7453,7 @@ mod participant_read_test {
         config.pd = endpoint.clone();
         config.authority = Some(ddl.clone());
         config.gc_revision = Some(parent.epoch);
+        config.sql_progress = Some(crate::server::SqlProgress::for_test_feed(&feed));
         config.span_sinks = true;
         config.mq = None;
         config.snapshot = false;
@@ -7540,11 +7613,20 @@ mod participant_read_test {
                 .bind(&feed)
                 .fetch_all(&mut observer)
                 .await?;
-                // Multi::flush publishes the root and retires its covered range
-                // cursors in the same SQL transaction. The root now owns that prefix.
+                // A completed DML flush reports progress to the maintainer.
+                // Only entering the DDL protocol advances the SQL barrier.
+                ensure!(
+                    flush_control
+                        .stats
+                        .sink_checkpoint_ts
+                        .load(Ordering::Relaxed)
+                        == ts - 1
+                        && load(&mut observer, &feed).await?.0 == prior,
+                    "DML did not publish its exact prefix or changed the SQL barrier"
+                );
                 ensure!(
                     persisted.is_empty(),
-                    "published root left covered range cursors: {persisted:?}"
+                    "post-flush delivery left range cursors: {persisted:?}"
                 );
                 let delivered: Vec<(i64, String)> = sqlx::query_as(&format!(
                     "SELECT id,v FROM {} ORDER BY id",
@@ -7559,7 +7641,7 @@ mod participant_read_test {
                         .bind(child(&feed, 1))
                         .fetch_one(&mut observer)
                         .await?;
-                ensure!(child_ts == ts - 1, "table prefix differs before DDL");
+                ensure!(child_ts == prior, "DML changed the table SQL barrier");
                 observer
                     .execute(format!("SELECT 'protocol-duplicate-start-{db}-{sample}'").as_str())
                     .await?;
@@ -7571,6 +7653,22 @@ mod participant_read_test {
                 observer
                     .execute(format!("SELECT 'protocol-duplicate-end-{db}-{sample}'").as_str())
                     .await?;
+                ensure!(
+                    flush_control
+                        .stats
+                        .sink_checkpoint_ts
+                        .load(Ordering::Relaxed)
+                        == ts - 1
+                        && load(&mut observer, &feed).await?.0 == prior,
+                    "duplicate DML flush changed published progress or the SQL barrier"
+                );
+                align_barrier(&mut worker.down, &feed, &catalog, ts - 1, Some(&parent)).await?;
+                let child_ts: u64 =
+                    sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                        .bind(child(&feed, 1))
+                        .fetch_one(&mut observer)
+                        .await?;
+                ensure!(child_ts == ts - 1, "table prefix differs before DDL");
                 let (root_ts, _) = load(&mut observer, &feed).await?;
                 ensure!(
                     root_ts == ts - 1 && input.checkpoint == ts - 1,
