@@ -448,10 +448,24 @@ class SyncpointReadinessTest(unittest.TestCase):
         with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
             workload = runpy.run_path(str(root / 'in_flight_syncpoint_during_scheduling/run.py'))
         self.wait = workload['wait_for_syncpoint']
+        self.check_merge = workload['check_merge_snapshot']
         self.case = workload['Case'].__new__(workload['Case'])
         self.query = MagicMock()
         self.enterContext(patch.dict(self.wait.__globals__, rows=self.query, connect=MagicMock()))
         self.sleep = self.enterContext(patch.object(time, 'sleep'))
+
+    def test_merge_snapshots_require_all_seed_rows_at_the_selected_timestamp(self):
+        expected = ((1, 1), (2, 2), (3, 3))
+        self.query.side_effect = [(), expected, (), (), (), ((1, 1), (2, 2), (3, 4))]
+        self.check_merge('UP', '123')
+        for timestamp in ('456', '789'):
+            with self.assertRaisesRegex(AssertionError, f'unexpected DOWN merge rows at {timestamp}'):
+                self.check_merge('DOWN', timestamp)
+        for index, timestamp in enumerate(('123', '456', '789')):
+            select_snapshot, read_rows = self.query.call_args_list[2 * index:2 * index + 2]
+            self.assertEqual(select_snapshot.args[1:], ('SET @@tidb_snapshot=%s', (timestamp,)))
+            self.assertIs(select_snapshot.args[0], read_rows.args[0])
+            self.assertIn('sp_move.t_merge', read_rows.args[1])
 
     def test_waits_for_the_table_then_reads_the_exact_mapping_once_published(self):
         self.query.side_effect = [(), ((1,),), (), ((1,),), (('456',),)]

@@ -7,8 +7,19 @@
 from pathlib import Path
 import time
 
+from cdc_api import Client
 from harness import Case
 from sql import connect, endpoint, rows
+
+
+def check_merge_snapshot(side, snapshot):
+    # Two identical empty snapshots would pass sync_diff without exercising
+    # the rows whose dispatcher is being merged.
+    with connect(*endpoint(side)) as connection:
+        rows(connection, "SET @@tidb_snapshot=%s", (str(snapshot),))
+        actual = rows(connection, "SELECT id, v FROM sp_move.t_merge ORDER BY id")
+    if actual != ((1, 1), (2, 2), (3, 3)):
+        raise AssertionError(f"unexpected {side} merge rows at {snapshot}: {actual}")
 
 
 def wait_for_syncpoint(case, changefeed_id, primary_ts):
@@ -112,11 +123,21 @@ def main():
             # Prepare a split table for merge test. It should be blocked by syncpoint together with other tables.
             case.sql(f"CREATE TABLE {db_name}.{merge_table_name} (id INT PRIMARY KEY, v INT);")
             case.sql(f"INSERT INTO {db_name}.{merge_table_name} VALUES (1, 1), (2, 2), (3, 3);")
+            seed_ts = int(case.timestamp())
             case.downstream_table(f"{db_name}.{merge_table_name}", "60")
             merge_table_id = case.call("get_table_id", db_name, merge_table_name, capture=True)
             case.sql(f"SPLIT TABLE {db_name}.{merge_table_name} BETWEEN (1) AND (100000) REGIONS 20;")
             case.call("split_table_with_retry", merge_table_id, changefeed_id, "10")
             case.call("query_dispatcher_count", "127.0.0.1:8300", changefeed_id, "3", "100", "ge")
+            # The first syncpoint is aligned to the checkpoint at resume.
+            # Seeing the table alone doesn't guarantee it includes the insert.
+            api = Client()
+            case.wait_for(
+                60,
+                lambda: int(api.request("GET", f"/changefeeds/{changefeed_id}")["checkpoint_ts"]) >= seed_ts,
+                interval=1,
+            )
+            print(f"merge seed ts: {seed_ts}", flush=True)
             # Restart node1 to enable failpoints:
             # - StopBalanceScheduler: keep the table on node1 until we explicitly move it.
             # - BlockOrWaitBeforeWrite: block syncpoint writing on the table-trigger dispatcher.
@@ -175,6 +196,8 @@ def main():
                 print("failed to extract syncpoint commitTs from logs", flush=True)
                 raise SystemExit(1)
             print(f"syncpoint_ts: {syncpoint_ts}", flush=True)
+            if int(syncpoint_ts) < seed_ts:
+                raise AssertionError(f"syncpoint {syncpoint_ts} precedes merge seed {seed_ts}")
             # Ensure the table-trigger dispatcher has received the maintainer action to start writing this syncpoint.
             case.wait_for(
                 60,
@@ -307,6 +330,8 @@ def main():
             case.server("--logsuffix", "0-2", "--addr", "127.0.0.1:8300")
             secondary_ts = wait_for_syncpoint(case, changefeed_id, syncpoint_ts)
             print(f"secondary_ts: {secondary_ts}", flush=True)
+            check_merge_snapshot("UP", syncpoint_ts)
+            check_merge_snapshot("DOWN", secondary_ts)
             deployConfig(syncpoint_ts, secondary_ts)
             case.compare("conf/diff_config.toml", "120")
             case.call("rm", "-f", f"{case.directory}/conf/diff_config.toml")
