@@ -112,7 +112,7 @@ enum Cell {
     #[serde(skip_serializing)]
     Avro(avro::Datum),
 }
-fn go_byte_string(mut bytes: &[u8]) -> Result<Box<serde_json::value::RawValue>> {
+fn json_byte_string(mut bytes: &[u8]) -> Result<Box<serde_json::value::RawValue>> {
     let mut out = String::from("\"");
     while !bytes.is_empty() {
         let (valid, bad) = match std::str::from_utf8(bytes) {
@@ -375,7 +375,7 @@ fn columns(
         if matches!(col.tp, 249..=252) && col.flag & 128 == 0 && !value.is_null() {
             let raw = STANDARD.decode(value.as_str().context("Simple BLOB wire value")?)?;
             if std::str::from_utf8(&raw).is_err() {
-                out.insert(col.name.clone(), Cell::Raw(go_byte_string(&raw)?));
+                out.insert(col.name.clone(), Cell::Raw(json_byte_string(&raw)?));
                 continue;
             }
         }
@@ -1094,7 +1094,7 @@ mod avro_tests {
     use super::*;
 
     #[test]
-    fn native_view_metadata_and_nil_events_match_go_simple_avro_bytes() {
+    fn native_view_metadata_and_nil_events_match_simple_avro_bytes() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/mq-view-metadata-native.json"
         ))
@@ -1212,7 +1212,7 @@ mod avro_tests {
         assert_eq!(checked, 7);
     }
 
-    /// Independent, schema-driven reader used only to compare Go and Rust bytes.
+    /// Independent, schema-driven reader used only to compare the encoded bytes against the reference.
     /// It deliberately does not share the production writer's branch constants.
     pub(super) fn read(bytes: &[u8]) -> Value {
         struct Reader<'a> {

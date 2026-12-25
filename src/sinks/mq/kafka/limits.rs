@@ -80,7 +80,7 @@ impl Clients {
 mod tests {
     use super::*;
     #[test]
-    fn pinned_go_topic_broker_fallback_and_overhead_boundaries() {
+    fn topic_broker_fallback_and_overhead_boundaries() {
         let cases: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/kafka-limits-native.json"
         ))

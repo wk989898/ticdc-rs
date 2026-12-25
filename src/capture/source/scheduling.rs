@@ -16,7 +16,7 @@ pub(super) struct Admission {
 impl Admission {
     pub(super) fn new(split: Option<&Split>) -> Self {
         Self {
-            // Go accepts any positive int. Counts beyond Tokio's semaphore
+            // TiCDC accepts any positive int. Counts beyond Tokio's semaphore
             // representation are effectively unbounded for a finite layout.
             limit: split.map(|s| {
                 s.tuning

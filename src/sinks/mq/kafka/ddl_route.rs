@@ -149,7 +149,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn native_ddl_topic_and_partition_dispatch_match_go_for_every_kafka_codec() {
+    fn ddl_dispatch_preserves_topic_and_partition_for_each_kafka_codec() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/mq-identity-native.json"
         ))

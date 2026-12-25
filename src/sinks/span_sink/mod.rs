@@ -853,10 +853,10 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pinned_go_rfc_tests {
+mod rfc_tests {
     use super::*;
     #[test]
-    fn pinned_go_not_splittable_rfc_survives_transport() {
+    fn not_splittable_rfc_survives_transport() {
         assert_eq!(NotSplittable::CODE, "CDC:ErrTableAfterNotSplitable");
         let error = anyhow::Error::new(NotSplittable("`db`.`table`".into()))
             .context("dispatcher DDL failure");

@@ -908,12 +908,11 @@ mod tests {
     async fn original_open_ack(root: &str, expected_rows: usize, expected_messages: usize) {
         use base64::{engine::general_purpose::STANDARD, Engine};
         use serde_json::{json, Value};
-        let observations =
-            include_str!("../../../../tests/fixtures/original-open-contract-go.jsonl")
-                .lines()
-                .map(|l| serde_json::from_str::<Value>(l).unwrap())
-                .filter(|r| r["root"] == root)
-                .collect::<Vec<_>>();
+        let observations = include_str!("../../../../tests/fixtures/original-open-contract.jsonl")
+            .lines()
+            .map(|l| serde_json::from_str::<Value>(l).unwrap())
+            .filter(|r| r["root"] == root)
+            .collect::<Vec<_>>();
         let inputs = observations
             .iter()
             .filter(|r| r["kind"] == "append")

@@ -29,7 +29,7 @@ pub(crate) fn native_key(key: &str) -> bool {
 }
 pub(crate) fn project(
     url: &mut reqwest::Url,
-    raw: &crate::go_uri::Uri,
+    raw: &crate::compat::uri::Uri,
     replica: &serde_json::Value,
 ) {
     if raw.get("worker-count").is_empty() {
@@ -80,7 +80,7 @@ impl Default for Spec {
 impl Spec {
     pub fn parse(uri: &str) -> Result<Self> {
         let deadlines = crate::sql_timeout::Spec::parse(uri)?;
-        let uri = crate::go_uri::Uri::parse(uri)?;
+        let uri = crate::compat::uri::Uri::parse(uri)?;
         fn boolean(raw: &[u8]) -> Result<bool> {
             match raw {
                 b"" | b"1" | b"t" | b"T" | b"TRUE" | b"true" | b"True" => Ok(true),
@@ -178,7 +178,7 @@ fn bytes(value: &str) -> Result<Vec<u8>> {
         .context("invalid SQL HEX argument")?;
     hex::decode(text).context("invalid SQL HEX argument")
 }
-// Go strings carry bytes but use a string parameter type, including invalid UTF-8.
+// Source strings carry bytes but use a string parameter type, including invalid UTF-8.
 struct DriverText(Vec<u8>);
 impl sqlx::Type<sqlx::MySql> for DriverText {
     fn type_info() -> sqlx::mysql::MySqlTypeInfo {
@@ -205,7 +205,7 @@ impl Parameters {
     }
     fn single_value(&mut self, column: &Column, value: &str) -> Result<String> {
         if column.tp == 245 {
-            // A full decoded JSON datum is a Go string. Retain the expression
+            // A full decoded JSON datum is a TiCDC string. Retain the expression
             // encoder for typed JSON patches rather than flattening those patches.
             if let Some(hex) = value
                 .strip_prefix("CAST(CONVERT(")
@@ -493,7 +493,7 @@ impl Command {
             };
             return Ok(format!("{prefix} ({assignments})"));
         }
-        // keys are supplied in source index order, while Go's whereSlice visits
+        // keys are supplied in source index order, while TiCDC's whereSlice visits
         // columns in schema order. Reorder the pairs, keeping each operand attached.
         let columns = table.dml_key_columns();
         ensure!(
@@ -982,7 +982,7 @@ impl State {
 }
 
 // Observe the arguments selected by the production SQL parameter binder.
-// Go's formatted JSON is text; the SQL binder carries that UTF-8 text inside
+// TiCDC's formatted JSON is text; the SQL binder carries that UTF-8 text inside
 // CONVERT(... USING utf8mb4) and CAST(... AS JSON). Preserve that distinction
 // from a SQL NULL and from arbitrary byte columns.
 #[cfg(test)]
@@ -1508,8 +1508,8 @@ mod pinned_mysql_writer_tests {
 }
 
 #[cfg(test)]
-mod pinned_go_builder_tests {
-    //! Observe real SQL transport commands at the original Go decoded-row boundary.
+mod builder_tests {
+    //! Observe real SQL transport commands at the original decoded-row boundary.
     //! This is a differential baseline; it does not claim original-root equivalence.
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
@@ -1653,7 +1653,7 @@ mod pinned_go_builder_tests {
     }
 
     #[test]
-    fn pinned_go_dml_target_routes_preserve_original_assertions() {
+    fn dml_target_routes_preserve_original_assertions() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/original-sql-builder-cases.json"
         ))
@@ -1729,15 +1729,15 @@ mod pinned_go_builder_tests {
         }
     }
     #[test]
-    fn pinned_go_test_build_insert_exact_original_assertions() {
+    fn build_insert() {
         assert_original_builder("TestBuildInsert", 2);
     }
     #[test]
-    fn pinned_go_test_build_delete_exact_original_assertions() {
+    fn build_delete() {
         assert_original_builder("TestBuildDelete", 5);
     }
     #[test]
-    fn pinned_go_test_build_update_exact_original_assertions() {
+    fn build_update() {
         assert_original_builder("TestBuildUpdate", 2);
     }
     #[test]
@@ -1761,9 +1761,9 @@ mod pinned_go_builder_tests {
 }
 
 #[cfg(test)]
-mod pinned_go_builder_live_tests {
-    //! Compare real literal and prepared production transports with the original Go effects.
-    use super::pinned_go_builder_tests::command;
+mod live_builder_tests {
+    //! Compare real literal and prepared production transports with the original effects.
+    use super::builder_tests::command;
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
     use serde_json::{json, Value};
@@ -1851,7 +1851,7 @@ mod pinned_go_builder_live_tests {
         let actual = snapshot(down, plan["select_sql"].as_str().context("row snapshot")?).await?;
         ensure!(
             json!(actual) == plan["go_before"],
-            "Go/Rust starting rows differ for {}:{}",
+            "Reference and actual starting rows differ for {}:{}",
             plan["root"],
             plan["sequence"]
         );
@@ -1860,12 +1860,12 @@ mod pinned_go_builder_live_tests {
 
     #[tokio::test]
     #[ignore = "requires disposable SQL_BUILDER_LIVE_TARGET and SQL_BUILDER_LIVE_PLAN"]
-    async fn original_sql_builders_match_go_effects_in_both_transports() -> Result<()> {
+    async fn original_sql_builders_match_effects_in_both_transports() -> Result<()> {
         let plan_path = std::env::var("SQL_BUILDER_LIVE_PLAN")?;
         let plan: Value = serde_json::from_slice(&std::fs::read(plan_path)?)?;
         ensure!(
             plan["completed"] == true,
-            "Go execution reference is incomplete"
+            "reference execution plan is incomplete"
         );
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/original-sql-builder-cases.json"
@@ -1873,7 +1873,9 @@ mod pinned_go_builder_live_tests {
         let cases = fixture["operations"]
             .as_array()
             .context("original operations")?;
-        let plans = plan["cases"].as_array().context("Go execution cases")?;
+        let plans = plan["cases"]
+            .as_array()
+            .context("reference execution cases")?;
         ensure!(
             cases.len() == 12 && plans.len() == 12,
             "incomplete original scope"
@@ -1890,7 +1892,7 @@ mod pinned_go_builder_live_tests {
         .await?;
         ensure!(
             plan["server_version"] == version && plan["cluster_id"] == cluster,
-            "Go/Rust SQL backend differs"
+            "Reference and actual SQL backend differs"
         );
         let mut observations = Vec::new();
         for cached in [false, true] {
@@ -1902,7 +1904,7 @@ mod pinned_go_builder_live_tests {
                 ensure!(
                     case["sql"] == expected["go_sql"]
                         && case["arguments"] == expected["go_arguments"],
-                    "original Go command changed"
+                    "original command changed"
                 );
                 reset(&mut down, expected).await?;
                 let (_, cmd) = command(case);
@@ -1953,7 +1955,7 @@ mod pinned_go_builder_live_tests {
         );
         ensure!(
             no_op_plan["go_affected_rows"] == 0,
-            "Go no-op UPDATE changed rows"
+            "reference no-op UPDATE changed rows"
         );
         let mut default_driver =
             MySqlConnection::connect(&std::env::var("SQL_BUILDER_LIVE_TARGET")?).await?;
@@ -2074,14 +2076,14 @@ mod pinned_go_builder_live_tests {
 
 #[cfg(test)]
 mod generated_predicate_tests {
-    //! Compare production predicate selection and KV decoding with the actual pinned Go builders.
+    //! Compare production predicate selection and KV decoding with the reference builders.
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
     use serde_json::{json, Value};
 
     fn fixture() -> Value {
         serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/generated-sql-builder-go-cases.json"
+            "../../../../tests/fixtures/generated-sql-builder-cases.json"
         ))
         .unwrap()
     }
@@ -2165,7 +2167,7 @@ mod generated_predicate_tests {
     }
 
     #[test]
-    fn generated_sql_predicates_match_actual_go_builders_and_kv_preimages() {
+    fn generated_sql_predicates_match_reference_builders_and_kv_preimages() {
         let fixture = fixture();
         let cases = fixture["cases"].as_array().unwrap();
         assert_eq!(cases.len(), 28);
@@ -2542,14 +2544,14 @@ mod generated_predicate_tests {
                 generated_live_snapshot(down, plan["select_sql"].as_str().context("select SQL")?)
                     .await?
             ) == plan["go_before"],
-            "Go/Rust generated starting rows differ"
+            "Reference and actual generated starting rows differ"
         );
         Ok(())
     }
 
     #[tokio::test]
-    #[ignore = "requires disposable GENERATED_SQL_LIVE_TARGET and actual Go GENERATED_SQL_LIVE_PLAN"]
-    async fn generated_sql_builders_match_go_database_effects_in_both_transports() -> Result<()> {
+    #[ignore = "requires disposable GENERATED_SQL_LIVE_TARGET and reference GENERATED_SQL_LIVE_PLAN"]
+    async fn generated_sql_builders_match_database_effects_in_both_transports() -> Result<()> {
         let plan: Value =
             serde_json::from_slice(&std::fs::read(std::env::var("GENERATED_SQL_LIVE_PLAN")?)?)?;
         ensure!(
@@ -2557,7 +2559,7 @@ mod generated_predicate_tests {
                 && plan["cases"]
                     .as_array()
                     .is_some_and(|rows| rows.len() == 24),
-            "incomplete generated Go plan"
+            "incomplete generated reference plan"
         );
         let mut down =
             crate::sql_sink::connect(&std::env::var("GENERATED_SQL_LIVE_TARGET")?).await?;
@@ -2578,7 +2580,7 @@ mod generated_predicate_tests {
             .await?;
         ensure!(
             plan["server_version"] == version && plan["cluster_id"] == cluster,
-            "generated Go/Rust backend differs"
+            "generated Reference and actual backend differs"
         );
         let fixture = fixture();
         let cases = fixture["cases"].as_array().unwrap();
@@ -2592,7 +2594,7 @@ mod generated_predicate_tests {
                             && case["kind"] == expected["kind"]
                             && case["safe_mode"] == expected["safe_mode"]
                     })
-                    .context("actual Go builder case")?;
+                    .context("reference builder case")?;
                 ensure!(
                     case["sql"] == expected["go_sql"]
                         && case["arguments"] == expected["go_arguments"],
@@ -2720,8 +2722,8 @@ mod generated_predicate_tests {
 }
 
 #[cfg(test)]
-mod pinned_go_batch_tests {
-    //! Execute pinned Go row-compaction and command assertions through production Rust code.
+mod batch_tests {
+    //! Execute reference row-compaction and command assertions through production Rust code.
     use super::*;
     use crate::sql_compaction::{self, Change, Event};
     use base64::{engine::general_purpose::STANDARD, Engine};
@@ -2729,7 +2731,7 @@ mod pinned_go_batch_tests {
 
     fn cases(root: &str) -> Vec<Value> {
         let rows: Vec<Value> = serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/batch-sql-original-go.json"
+            "../../../../tests/fixtures/batch-sql-original.json"
         ))
         .unwrap();
         assert_eq!(rows.len(), 37);
@@ -2775,7 +2777,7 @@ mod pinned_go_batch_tests {
                         let bytes = match arg["type"].as_str().unwrap() {
                             "string" => value.as_str().unwrap().as_bytes().to_vec(),
                             "[]uint8" => STANDARD.decode(value.as_str().unwrap()).unwrap(),
-                            other => panic!("unexpected Go batch argument type {other}"),
+                            other => panic!("unexpected reference batch argument type {other}"),
                         };
                         crate::codec::hex_literal(&bytes)
                     }
@@ -2947,7 +2949,7 @@ mod pinned_go_batch_tests {
         let mut expected = case["commands"].as_array().unwrap().clone();
         if case["operation"] == "safe" {
             // The original assertions explicitly admit permutations of complete
-            // INSERT tuples from Go map iteration. SQL phases remain ordered.
+            // INSERT tuples from map iteration. SQL phases remain ordered.
             let columns = table(&case["events"][0]).columns.len();
             canonicalize_safe_rows(&mut actual, columns);
             canonicalize_safe_rows(&mut expected, columns);
@@ -3014,7 +3016,7 @@ mod pinned_go_batch_tests {
             ["id", "j"]
         );
         // Rust keeps hidden index metadata in its schema fingerprint while its
-        // decoded rows contain visible columns. Go carries a third setup operand.
+        // decoded rows contain visible columns. TiCDC carries a third setup operand.
         let retained: Value = serde_json::from_str(&table.fingerprint).unwrap();
         assert_eq!(retained["cols"], case["events"][0]["table_info"]["cols"]);
         assert_eq!(

@@ -63,7 +63,7 @@ async fn metadata(
         .collect::<Vec<_>>())))
 }
 fn metadata_entry(key: &[u8], value: &[u8]) -> Value {
-    fn go_string(mut raw: &[u8]) -> String {
+    fn decode_lossy(mut raw: &[u8]) -> String {
         let mut result = String::new();
         loop {
             match std::str::from_utf8(raw) {
@@ -83,7 +83,7 @@ fn metadata_entry(key: &[u8], value: &[u8]) -> Value {
     }
     let mut fields = serde_json::Map::new();
     if !key.is_empty() {
-        fields.insert("key".into(), json!(go_string(key)));
+        fields.insert("key".into(), json!(decode_lossy(key)));
     }
     if !value.is_empty() {
         let text = if key
@@ -103,7 +103,7 @@ fn metadata_entry(key: &[u8], value: &[u8]) -> Value {
                 _ => "******".to_owned(),
             }
         } else {
-            go_string(value)
+            decode_lossy(value)
         };
         fields.insert("value".into(), json!(text));
     }

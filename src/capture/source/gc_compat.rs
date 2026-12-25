@@ -212,7 +212,7 @@ impl Aggregate {
 mod tests {
     use super::*;
     #[test]
-    fn native_service_names_ttl_and_delete_request_match_go() {
+    fn native_service_names_ttl_and_delete_request_match_reference() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/gc-service-native.json"
         ))

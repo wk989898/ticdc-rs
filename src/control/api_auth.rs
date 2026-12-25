@@ -72,7 +72,7 @@ pub(crate) fn node_protected(method: &Method, path: &str, kind: crate::kernel::K
     }
 }
 
-// Match Go Request.BasicAuth's padding and CR/LF handling. Keep username
+// Use standard Base64 padding and ignore CR/LF. Keep username
 // bytes for exact allowlist comparisons even for an invalid UTF-8 header.
 fn basic(raw: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     if raw.len() < 6 || !raw[..6].eq_ignore_ascii_case(b"Basic ") {

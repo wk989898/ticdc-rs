@@ -1863,7 +1863,7 @@ mod compression_tests {
         }
     }
     #[test]
-    #[ignore = "requires the pinned Go helper via TEST_KAFKA_NATIVE_DECODER"]
+    #[ignore = "requires the reference helper via TEST_KAFKA_NATIVE_DECODER"]
     fn pinned_native_fetch_decoder_reads_rust_compressed_bytes_and_rejects_bad_crcs() {
         use std::process::{Command, Stdio};
         let mut input = Vec::new();
@@ -2346,7 +2346,7 @@ mod retry_test {
     }
 
     #[test]
-    fn original_max_retry_table_matches_pinned_go_root() {
+    fn retry_limits_match_reference_cases() {
         let original: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/original-kafka-max-retry-table.json"
         ))
@@ -2355,7 +2355,7 @@ mod retry_test {
         assert_eq!(rows.len(), 4);
         for (index, row) in rows.iter().enumerate() {
             let uri = row["sinkURI"].as_str().unwrap();
-            let parsed = crate::go_uri::Uri::parse(uri);
+            let parsed = crate::compat::uri::Uri::parse(uri);
             assert!(parsed.is_ok(), "{row}: {parsed:?}");
             let spec = Spec::parse_native(uri, &json!({"sink": {"protocol":"open-protocol"}}));
             assert!(spec.is_ok(), "{row}: {spec:?}");
@@ -2371,7 +2371,7 @@ mod retry_test {
     }
 
     #[test]
-    fn producer_uri_boundaries_and_error_order_match_actual_go() {
+    fn producer_uri_boundaries_and_error_order_match_reference() {
         let data = fixture();
         let rows: Vec<_> = data["rows"]
             .as_array()
@@ -2927,7 +2927,7 @@ mod acks_test {
                             record.i32().unwrap(); // CRC
                             assert_eq!(record.i8().unwrap(), 0);
                             assert_eq!(record.i8().unwrap(), 0);
-                            // The actual Go producer leaves Key nil. Kafka encodes
+                            // The reference producer leaves Key nil. Kafka encodes
                             // a null key as -1, rather than an empty byte string.
                             assert_eq!(record.i32().unwrap(), -1);
                             let value_size = record.i32().unwrap() as usize;
@@ -3080,7 +3080,7 @@ mod acks_test {
     #[tokio::test]
     async fn new_topic_replication_guard_obeys_acks_and_creation_boundaries() {
         // Existing topics, disabled auto-create, and local/no-response producers do
-        // not query min ISR. Query failure/missing values preserve Go's fallback.
+        // not query min ISR. Query failure/missing values preserve TiCDC's fallback.
         for (
             index,
             (
@@ -3305,7 +3305,7 @@ mod version_selection_test {
     use serde_json::{json, Value};
 
     #[tokio::test]
-    async fn original_select_kafka_version_assertions_match_pinned_go() {
+    async fn kafka_version_selection_matches_reference_cases() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/kafka-string-options-native.json"
         ))

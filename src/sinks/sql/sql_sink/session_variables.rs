@@ -10,7 +10,7 @@ pub(crate) async fn check<'a>(
     let Some(row) = connection.fetch_optional(query.as_str()).await? else {
         return Ok("");
     };
-    // QueryRow.Scan in Go reads both columns even though the inherited value
+    // QueryRow.Scan reads both columns even though the inherited value
     // does not determine the CDC override. Preserve scan errors as errors.
     let _: String = row.try_get(0)?;
     let _: String = row.try_get(1)?;
@@ -157,7 +157,7 @@ mod tests {
                 crate::sql_sink::transaction_mode(&projected).unwrap(),
                 expected["TidbTxnMode"].as_str().unwrap()
             );
-            let explicit = crate::go_uri::Uri::parse(&projected).unwrap();
+            let explicit = crate::compat::uri::Uri::parse(&projected).unwrap();
             let zone = std::str::from_utf8(explicit.get("time-zone")).unwrap();
             assert_eq!(
                 if zone.is_empty() {

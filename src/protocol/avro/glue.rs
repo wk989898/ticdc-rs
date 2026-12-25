@@ -570,7 +570,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn glue_encoder_wraps_pinned_go_avro_payloads_with_registered_uuid_headers() {
+    async fn glue_encoder_wraps_avro_payloads_with_registered_uuid_headers() {
         use crate::mq::routing_tests::{fixture, table, values, TS};
         use base64::{engine::general_purpose::STANDARD, Engine};
         let harness = Harness::new().await;

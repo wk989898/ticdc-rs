@@ -28,7 +28,7 @@ fn validate(replication_factor: i32, raw: &[u8]) -> Result<()> {
             };
             return Err(Error(format!(
                 "strconv.Atoi: parsing {}: {reason}",
-                crate::replica_validation::go_quote::quote_bytes(raw)
+                crate::compat::escape::quote_bytes(raw)
             ))
             .into());
         }
@@ -73,7 +73,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn min_isr_configuration_results_match_actual_go() {
+    fn min_isr_configuration_results_match_reference() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/kafka-replication-config-native.json"
         ))

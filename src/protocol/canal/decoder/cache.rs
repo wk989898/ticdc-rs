@@ -558,7 +558,7 @@ mod original_contract_tests {
             assert!(!Arc::ptr_eq(&events[0].metadata, &events[1].metadata));
         }
         println!("CANAL_ORIGINAL_EVENT_CACHE {root};{row_packets} row packets;{ddl_packets} DDL packets;{rows} rows;{ddls} DDLs;{fields} exact native fields");
-        println!("CANAL_RUST_POST_FLUSH_PRESENCE {root};{row_packets} callbacks;original Go hooks were not invoked");
+        println!("CANAL_RUST_POST_FLUSH_PRESENCE {root};{row_packets} callbacks;original hooks were not invoked");
     }
 
     #[test]

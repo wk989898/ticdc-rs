@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Multi-valued indexes with real CDC, typed JSON proofs and native Go replay."""
+"""Multi-valued indexes with real CDC, typed JSON proofs and upstream replay."""
 import shared_sql_target as target
 target.start()
 from control_test import *

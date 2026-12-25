@@ -345,7 +345,7 @@ async fn change(
         {
             return Err(bad("[CDC:ErrRustUnsupportedFeature]range scheduling requires an active SQL or MQ changefeed with enable_table_across_nodes and without redo"));
         }
-        // Go ignores malformed mode strings and only selects redo for mode == 1.
+        // TiCDC ignores malformed mode strings and only selects redo for mode == 1.
         if q.mode.as_deref().and_then(|s| s.parse::<i64>().ok()) == Some(1) {
             return Ok(Json(json!({})));
         }

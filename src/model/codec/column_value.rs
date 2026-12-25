@@ -78,7 +78,7 @@ impl Column {
                 if !charset.is_empty() && charset != "binary" {
                     Ok(ColumnValue::Text(raw.to_vec()))
                 } else {
-                    // Vec::new is a present empty value, preserving Go EmptyBytes.
+                    // Vec::new is a present empty value, preserving TiCDC EmptyBytes.
                     Ok(ColumnValue::Bytes(raw.to_vec()))
                 }
             }

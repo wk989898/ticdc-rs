@@ -154,7 +154,7 @@ fn resolve_realm(config: &str, host: &str) -> Result<Option<Vec<u8>>> {
         }
         let mut parts = line.split('=');
         let domain =
-            crate::filter::go_lowercase(parts.next().unwrap_or_default().trim()).into_owned();
+            crate::filter::simple_lowercase(parts.next().unwrap_or_default().trim()).into_owned();
         let realm = parts
             .next()
             .context("invalid Kerberos domain_realm entry")?
@@ -235,7 +235,7 @@ mod tests {
         }
     }
     #[test]
-    fn tgs_rep_time_uses_start_or_auth_time_as_in_the_pinned_go_verifier() {
+    fn tgs_rep_time_uses_start_or_auth_time_as_in_the_verifier() {
         let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
         let allowed = Duration::from_secs(300);
         let stale = now - Duration::from_secs(301);
@@ -370,7 +370,7 @@ mod tests {
         }
     }
     #[test]
-    fn native_password_reply_keys_match_go_for_all_supported_enctypes_and_raw_bytes() {
+    fn password_reply_keys_match_vectors_for_all_supported_enctypes() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../../../tests/fixtures/original-kerberos-password-keys.json"
         ))
@@ -418,7 +418,7 @@ mod tests {
         .unwrap()
     }
     #[test]
-    fn original_go_principal_der_bytes_match_for_unicode_controls_and_literal_names() {
+    fn principal_der_bytes_match_for_unicode_controls_and_literal_names() {
         let fixture = oracle();
         for case in fixture["principal_cases"].as_array().unwrap() {
             let bytes = STANDARD.decode(case["name_b64"].as_str().unwrap()).unwrap();

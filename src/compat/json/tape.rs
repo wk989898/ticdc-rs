@@ -1,5 +1,5 @@
 //! Iterative JSON syntax tape: preserve duplicate members and number lexemes
-//! without a recursive value tree or recursive destruction at Go's depth limit.
+//! without a recursive value tree or recursive destruction at TiCDC's depth limit.
 use anyhow::{ensure, Result};
 use std::collections::BTreeMap;
 
@@ -141,7 +141,7 @@ impl Tape {
     }
     pub fn float(&self, index: usize) -> Result<f64> {
         let value = self.number(index).parse::<f64>()?;
-        ensure!(value.is_finite(), "Go JSON number overflows float64");
+        ensure!(value.is_finite(), "JSON number overflows float64");
         Ok(value)
     }
     pub fn validate_interface(&self, index: usize) -> Result<()> {
@@ -350,7 +350,7 @@ impl Parser<'_> {
         }
         if container {
             if self.stack.len() >= 10_000 {
-                return self.bad("exceeded Go JSON maximum nesting depth");
+                return self.bad("exceeded JSON maximum nesting depth");
             };
             self.stack.push(Frame {
                 node: id,

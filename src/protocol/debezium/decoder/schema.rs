@@ -22,7 +22,7 @@ pub(super) struct Schema {
     sql: OnceLock<[String; 3]>,
 }
 fn identifier(name: &str) -> Value {
-    json!({"O":name,"L":crate::filter::go_lowercase(name)})
+    json!({"O":name,"L":crate::filter::simple_lowercase(name)})
 }
 fn basic_type(raw: &str) -> u8 {
     // Unlike Canal mysqlType, Debezium tidb_type is not stripped of dimensions

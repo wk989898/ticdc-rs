@@ -1,7 +1,6 @@
-//! Go net/url.Parse and URL.Query semantics needed by native preflight. Decoded
+//! Parse sink URIs and query parameters for preflight checks. Decoded
 //! components stay as bytes: percent-encoded invalid UTF-8 must not be replaced
 //! before configuration or topic validation. No network connection is made.
-#[path = "masking.rs"]
 mod masking;
 pub(crate) use masking::{mask_public_sink, mask_sensitive_for_error};
 use std::{collections::BTreeMap, fmt, net::Ipv6Addr};
@@ -163,7 +162,7 @@ fn authority(text: &str) -> Result<(Option<User>, Vec<u8>)> {
     let Some((user, host)) = text.rsplit_once('@') else {
         return Ok((None, parse_host(text)?));
     };
-    // Go validates the host before userinfo; keep this order for callers' errors.
+    // TiCDC validates the host before userinfo; keep this order for callers' errors.
     let host = parse_host(host)?;
     if !user
         .bytes()
@@ -186,7 +185,7 @@ fn authority(text: &str) -> Result<(Option<User>, Vec<u8>)> {
 
 fn query(raw: &str) -> BTreeMap<Vec<u8>, Vec<Vec<u8>>> {
     let mut values = BTreeMap::<Vec<u8>, Vec<Vec<u8>>>::new();
-    // Pinned Go 1.25.12 default. URL.Query intentionally ignores ParseQuery's
+    // Reference parser default. URL.Query intentionally ignores ParseQuery's
     // error and retains the valid pairs unless the parameter count is exceeded.
     if raw.bytes().filter(|b| *b == b'&').count() + 1 > 10_000 {
         return values;
@@ -279,10 +278,9 @@ mod tests {
     use serde_json::{json, Value};
 
     #[test]
-    fn native_go_uri_parse_and_query_outcomes() {
+    fn uri_parse_and_query_outcomes() {
         let cases: Value =
-            serde_json::from_str(include_str!("../../../tests/fixtures/go-uri-native.json"))
-                .unwrap();
+            serde_json::from_str(include_str!("../../../tests/fixtures/uri-native.json")).unwrap();
         assert_eq!(cases.as_array().unwrap().len(), 1820);
         let mut failures = Vec::new();
         for case in cases.as_array().unwrap() {
@@ -319,7 +317,7 @@ mod tests {
                 .join("\n")
         );
         println!(
-            "matched {} native Go URI parsing outcomes",
+            "matched {} URI parsing outcomes",
             cases.as_array().unwrap().len()
         );
     }

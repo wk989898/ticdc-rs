@@ -233,7 +233,7 @@ pub fn decode_encryption_meta(input: &[u8]) -> Result<EncryptionMeta> {
                     Ok(())
                 })?;
                 // Last entry wins even when its value is absent. Remove absent
-                // values only after parsing the whole map, as in the Go client.
+                // values only after parsing the whole map, as in the upstream client.
                 data_keys.insert(id, key);
             }
             (5, Value::Bytes(bytes)) => {
@@ -305,7 +305,7 @@ mod tests {
     }
 
     #[test]
-    fn original_go_protobuf_metadata_preserves_values_presence_and_validation_order() {
+    fn protobuf_metadata_preserves_values_presence_and_validation_order() {
         let fixture: Value = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/original-encryption-meta-cases.json"

@@ -1,6 +1,6 @@
 //! Native string URL options merge through existing non-nil file pointers.
 use super::retry::Error;
-use crate::{go_uri::Uri, kafka_wire::Version};
+use crate::{compat::uri::Uri, kafka_wire::Version};
 use serde_json::Value;
 
 const FIELDS: [(&str, &str); 6] = [
@@ -23,7 +23,7 @@ pub(super) fn json_string(mut bytes: &[u8]) -> String {
             Err(error) => {
                 let valid = error.valid_up_to();
                 output.push_str(std::str::from_utf8(&bytes[..valid]).unwrap());
-                // Go's JSON encoder replaces each invalid byte, including
+                // TiCDC's JSON encoder replaces each invalid byte, including
                 // every byte of a truncated multibyte sequence.
                 output.push('\u{fffd}');
                 bytes = &bytes[valid + 1..];
@@ -71,7 +71,7 @@ pub(crate) fn parse_version(raw: &str) -> Result<Version, Error> {
         {
             format!(
                 "strconv.ParseUint: parsing {}: value out of range",
-                crate::replica_validation::go_quote::quote_bytes(part.as_bytes())
+                crate::compat::escape::quote_bytes(part.as_bytes())
             )
         } else {
             format!("invalid version `{raw}`")

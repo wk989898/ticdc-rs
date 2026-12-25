@@ -19,7 +19,7 @@ impl Compression {
         *self == Self::None
     }
     pub fn native(raw: &str) -> Self {
-        match crate::filter::go_lowercase(raw.trim()).as_ref() {
+        match crate::filter::simple_lowercase(raw.trim()).as_ref() {
             "none" => Self::None,
             "gzip" => Self::Gzip,
             "snappy" => Self::Snappy,
@@ -60,7 +60,7 @@ impl Compression {
                 encoder.write_all(&raw)?;
                 Ok(encoder.finish()?)
             }
-            // The pinned Sarama uses go-xerial-snappy.Encode, whose output
+            // Sarama uses the Xerial Snappy framing format, whose output
             // is a raw Snappy block. Its Decode accepts Xerial streams too.
             Self::Snappy => Ok(snap::raw::Encoder::new().compress_vec(&raw)?),
             Self::Lz4 => {

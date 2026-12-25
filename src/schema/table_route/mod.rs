@@ -121,8 +121,8 @@ impl Router {
                     .context("missing FK reference table")?;
                 let target = self.route(db, name)?;
                 if target.schema != db || target.table != name {
-                    key["ref_schema"] = serde_json::json!({"O":target.schema,"L":crate::filter::go_lowercase(&target.schema)});
-                    key["ref_table"] = serde_json::json!({"O":target.table,"L":crate::filter::go_lowercase(&target.table)});
+                    key["ref_schema"] = serde_json::json!({"O":target.schema,"L":crate::filter::simple_lowercase(&target.schema)});
+                    key["ref_table"] = serde_json::json!({"O":target.table,"L":crate::filter::simple_lowercase(&target.table)});
                 }
             }
         }
@@ -857,7 +857,7 @@ mod original_router_tests {
                             row["compiled_rules"].as_u64().unwrap()
                         );
                     } else {
-                        // The Go constructor returns an empty Router with its error.
+                        // The constructor returns an empty Router with its error.
                         // Rust returns no Router value on that path.
                         assert_eq!(row["compiled_rules"], 0);
                     }
@@ -892,7 +892,7 @@ mod original_router_tests {
                 }
                 "registry" => {
                     let id = row["registry"].as_u64().unwrap();
-                    // Registry is an owned, non-null Rust value; both Go indexes
+                    // Registry is an owned, non-null Rust value; both TiCDC indexes
                     // must still begin empty and every observed transition follows.
                     assert_eq!(row["non_nil"], true);
                     let registry = Registry::default();

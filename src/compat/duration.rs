@@ -1,5 +1,5 @@
-//! Go time.ParseDuration values and diagnostics, including raw query bytes.
-//! Algorithm follows the Go time package. See NOTICE.
+//! Parse signed durations directly from query bytes and report invalid units.
+//! See NOTICE for the parser attribution.
 use std::fmt;
 
 #[derive(Debug)]

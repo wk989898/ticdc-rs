@@ -390,7 +390,7 @@ mod tests {
         fs::remove_dir_all(&manager.directory).unwrap();
     }
     #[test]
-    fn scoped_feed_native_records_preserve_go_keyspace_path_and_embedded_identity() {
+    fn scoped_feed_native_records_preserve_keyspace_path_and_embedded_identity() {
         for (name, id) in [("keyspace1", 1), ("SYSTEM", 0xfffffe)] {
             let entry = native(entry("same", scope(name, id)));
             assert_eq!(

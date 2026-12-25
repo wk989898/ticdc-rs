@@ -14,7 +14,7 @@ fn words(digits: usize) -> usize {
 
 pub(super) fn parse(original: &str) -> Result<String> {
     // The native leading-space scan accepts only space/tab. Its trailing-space
-    // and exponent scans use Go strings.TrimSpace.
+    // and exponent scans use Source strings.TrimSpace.
     let original = original.trim_start_matches([' ', '\t']);
     let negative = original.starts_with('-');
     let text = original.strip_prefix(['+', '-']).unwrap_or(original);

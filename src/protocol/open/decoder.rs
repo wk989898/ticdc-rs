@@ -143,7 +143,7 @@ impl Decoder {
         partition_index: usize,
         tables: SharedTables,
     ) -> Result<Self> {
-        // Match the pinned Go constructor's allocator reset. A consumer group
+        // Match the reference constructor's allocator reset. A consumer group
         // constructs its decoder lanes before it starts processing records.
         ensure!(limit > 0, "Open message limit must be positive");
         tables
@@ -741,7 +741,7 @@ mod state_tests {
 
 #[cfg(test)]
 mod tests {
-    //! Original SQL/table/chunk/message observations from the pinned Go tests.
+    //! Original SQL/table/chunk/message observations from the reference tests.
     //! Native rowcodec bytes independently anchor binary JSON and binary strings.
     use super::*;
     use crate::{
@@ -753,7 +753,7 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     fn fixture() -> Vec<Value> {
-        include_str!("../../../tests/fixtures/original-open-native-types-go.jsonl")
+        include_str!("../../../tests/fixtures/original-open-native-types.jsonl")
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
             .collect()
@@ -897,7 +897,7 @@ mod tests {
                 assert_eq!(column.handle_key, column.flags & 2 != 0);
             }
             assert_eq!(decoder.has_next().unwrap(), None);
-            // Exercise the real producer from the same Go-native row and catalog,
+            // Exercise the real producer from the same native row and catalog,
             // then decode its output through the same consumer used by the CLI.
             let table = Table::from_value(
                 &row["table_info"],
@@ -1172,7 +1172,7 @@ mod tests {
         );
         assert!(unquote(r"\uD800").is_err());
         let quotation: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/go-routing-string-quotation.json"
+            "../../../tests/fixtures/routing-string-quotation.json"
         ))
         .unwrap();
         let table_row = fixture()

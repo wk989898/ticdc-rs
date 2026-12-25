@@ -259,7 +259,7 @@ pub(crate) fn is_sql(uri: &str) -> bool {
 }
 
 pub(crate) fn connection_uri(raw: &str) -> Result<String> {
-    let uri = crate::go_uri::Uri::parse(raw)?;
+    let uri = crate::compat::uri::Uri::parse(raw)?;
     ensure!(
         matches!(
             uri.scheme.as_str(),
@@ -464,7 +464,7 @@ mod original_uri_tests {
             ),
         ];
         for (index, (uri, expected)) in cases.into_iter().enumerate() {
-            let parsed = crate::go_uri::Uri::parse(uri).unwrap();
+            let parsed = crate::compat::uri::Uri::parse(uri).unwrap();
             assert_eq!(parsed.scheme, "mysql");
             let projected =
                 crate::sql_batch::project(uri, &json!({"sink":{"tidb_source_id":1}})).unwrap();
@@ -513,7 +513,7 @@ mod original_uri_tests {
         assert!(crate::sql_batch::project("mysql://127.0.0.1:3306/", &replica).is_ok());
         for (index, uri) in uris.into_iter().enumerate() {
             if !uri.is_empty() {
-                crate::go_uri::Uri::parse(uri).unwrap();
+                crate::compat::uri::Uri::parse(uri).unwrap();
             }
             let result = crate::sql_batch::project(uri, &replica);
             assert!(result.is_err(), "{uri}: {result:?}");
@@ -535,7 +535,7 @@ mod original_uri_tests {
             assert_eq!(crate::sql_timestamp::zone("Local").unwrap().name(), local);
             crate::sql_timestamp::initialize(case["server"].as_str().unwrap()).unwrap();
             let uri = case["uri"].as_str().unwrap();
-            crate::go_uri::Uri::parse(uri).unwrap();
+            crate::compat::uri::Uri::parse(uri).unwrap();
             let result = crate::sql_batch::project(uri, &json!({"sink":{"tidb_source_id":1}}))
                 .and_then(|projected| {
                     super::check_server_timezone(&projected)?;
@@ -569,7 +569,7 @@ mod original_uri_tests {
             );
             return;
         }
-        // Keep each OnceLock and process-local timezone independent, as in Go's two reference runs.
+        // Keep each OnceLock and process-local timezone independent, as in TiCDC's two reference runs.
         for local in ["Asia/Shanghai", "Etc/UTC"] {
             let cases = [
                 (
@@ -850,7 +850,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn native_socket_timeouts_keep_go_units_out_of_driver_options() {
+    fn native_socket_timeouts_keep_units_out_of_driver_options() {
         let uri = connection_uri("mysql://root@localhost/?read-timeout=300ms").unwrap();
         assert_eq!(
             crate::sql_timeout::Spec::parse(&uri).unwrap().read,
@@ -874,7 +874,7 @@ mod tests {
     }
 
     #[test]
-    fn base64_fallback_decoding_matches_go_padding_newlines_and_trailing_bits() {
+    fn base64_fallback_decoding_matches_padding_newlines_and_trailing_bits() {
         for (password, decoded) in [
             ("MTIzNDU2", "123456"),
             ("MTIz%0D%0ANDU2", "123456"),
@@ -966,7 +966,7 @@ mod native_tls_projection_tests {
     }
 
     #[tokio::test]
-    async fn native_sql_tls_projection_matches_complete_go_chain() {
+    async fn native_sql_tls_projection_matches_complete_chain() {
         use sha2::{Digest, Sha256};
         use x509_cert::der::{Decode, Encode};
         let directory =
@@ -1018,7 +1018,7 @@ mod native_tls_projection_tests {
                 .unwrap();
             let options: sqlx::mysql::MySqlConnectOptions =
                 super::driver_uri(&projected).unwrap().parse().unwrap();
-            let projected = crate::go_uri::Uri::parse(&projected).unwrap();
+            let projected = crate::compat::uri::Uri::parse(&projected).unwrap();
             let enabled = !projected.get("ssl-ca").is_empty();
             assert_eq!(
                 enabled,

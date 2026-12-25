@@ -1,5 +1,5 @@
 //! The MessagePack subset used by TiCDC redo v2. Float width and binary values
-//! are retained because the Go decoder distinguishes float32 and float64.
+//! are retained because the reference decoder distinguishes float32 and float64.
 use anyhow::{bail, ensure, Context, Result};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -10,7 +10,7 @@ pub enum Value {
     F32(f32),
     F64(f64),
     String(String),
-    // Go strings can contain arbitrary bytes while retaining a string tag.
+    // Source strings can contain arbitrary bytes while retaining a string tag.
     RawString(Vec<u8>),
     Binary(Vec<u8>),
     Array(Vec<Value>),
@@ -304,7 +304,7 @@ pub fn decode(raw: &[u8]) -> Result<Value> {
 mod tests {
     use super::*;
     #[test]
-    fn preserves_go_interface_types_and_rejects_truncated_or_hostile_inputs() {
+    fn preserves_interface_types_and_rejects_truncated_or_hostile_inputs() {
         let value = Value::map([(
             "values",
             Value::Array(vec![

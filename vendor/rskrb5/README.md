@@ -106,8 +106,8 @@ for candidate crates. Keep it current whenever a candidate or porting milestone
 changes.
 
 Track release parity against the pinned upstream target in
-[`docs/gokrb5-parity.md`](docs/gokrb5-parity.md). The machine-readable parity
-manifest is [`docs/gokrb5-parity.toml`](docs/gokrb5-parity.toml).
+[`docs/parity.md`](docs/parity.md). The machine-readable parity
+manifest is [`docs/parity.toml`](docs/parity.toml).
 
 Run the Axum Negotiate example with a service keytab:
 

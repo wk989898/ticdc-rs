@@ -126,7 +126,7 @@ pub(super) fn plan(
     for candidates in eligible.values_mut() {
         candidates.shuffle(&mut rand::rng());
     }
-    // Go only fills captures below floor(total / captures). The remainder may
+    // TiCDC only fills captures below floor(total / captures). The remainder may
     // stay on any capture; e.g. [4,2,2] on three captures needs no movement.
     let floor = assignments.len() / counts.len();
     let needed: usize = counts.values().map(|n| floor.saturating_sub(*n)).sum();

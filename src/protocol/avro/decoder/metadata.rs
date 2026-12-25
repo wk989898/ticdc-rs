@@ -22,7 +22,7 @@ pub(super) fn names(schema: &Value) -> Result<(String, String)> {
     ))
 }
 fn identifier(name: &str) -> Value {
-    json!({"O":name,"L":crate::filter::go_lowercase(name)})
+    json!({"O":name,"L":crate::filter::simple_lowercase(name)})
 }
 pub(super) fn holder(field: &Value) -> Result<&Value> {
     let kind = &field["type"];

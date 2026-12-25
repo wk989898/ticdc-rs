@@ -4584,7 +4584,7 @@ mod route_test {
                 .map(|error| error.to_string())
                 .unwrap_or_default();
             // Exact observed diagnostics include all target and source substrings
-            // asserted in the original Go root, as well as its error category.
+            // asserted in the original root, as well as its error category.
             assert_eq!(message, row["error"].as_str().unwrap(), "{row}");
             assert_eq!(serde_json::to_value(&catalog).unwrap(), before);
         }

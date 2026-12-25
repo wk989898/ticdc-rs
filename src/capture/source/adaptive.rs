@@ -1391,9 +1391,9 @@ mod tests {
         }));
     }
     #[test]
-    fn pinned_go_full_traffic_planner_preserves_exact_move_identity_and_balanced_noop() {
+    fn full_traffic_planner_preserves_exact_move_identity_and_balanced_noop() {
         use super::super::regions::Tuning;
-        // The pinned Go package init lowers the traffic gate from 1 MiB to
+        // The reference package init lowers the traffic gate from 1 MiB to
         // one byte. Scale rates and the write threshold together, retaining
         // the production Rust gate and the original ratios and move choice.
         let scale = 1024_u64 * 1024;

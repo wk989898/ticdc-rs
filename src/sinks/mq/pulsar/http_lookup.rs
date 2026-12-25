@@ -79,7 +79,7 @@ impl Lookup {
         if let Some(tls) = &spec.tls {
             builder = builder.use_preconfigured_tls(tls.client_config()?);
         }
-        // Go's HTTP lookup uses http.DefaultTransport, independently of the binary
+        // TiCDC's HTTP lookup uses http.DefaultTransport, independently of the binary
         // broker dial option. Its request timeout retains the signed HTTP semantics.
         builder = if spec.native_options.is_some() {
             builder.rustls_phase_timeouts(Duration::from_secs(30), Duration::from_secs(10))
@@ -108,7 +108,7 @@ impl Lookup {
         query: &[(&str, &str)],
     ) -> std::result::Result<T, ServiceDiscoveryError> {
         let mut url = self.base.clone();
-        // Go's HTTP client parses the endpoint, joins its decoded Path, then serializes
+        // TiCDC's HTTP client parses the endpoint, joins its decoded Path, then serializes
         // the resulting URL. A literal percent must therefore be escaped again here.
         let mut segments = Vec::new();
         for segment in path.split('/') {
@@ -170,7 +170,7 @@ impl Lookup {
                 Ok(response) => response,
                 Err(error) if error.is_connect() || error.is_request() || error.is_timeout() => {
                     let failure = transport_error(error.is_timeout());
-                    // The Go retry window starts after the initial URL error. It is
+                    // The upstream retry window starts after the initial URL error. It is
                     // checked before sleeping, while each retried request owns a full
                     // request timeout. A negative HTTP timeout has no retry window.
                     let started = *retry_started.get_or_insert_with(std::time::Instant::now);

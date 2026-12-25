@@ -121,7 +121,7 @@ fn adc_json() -> Result<Option<Value>> {
     let path = std::env::var_os("HOME")
         .map(|p| PathBuf::from(p).join(".config/gcloud/application_default_credentials.json"));
     if let Some(path) = path {
-        // The Go detector ignores errors reading the well-known file, but
+        // The upstream detector ignores errors reading the well-known file, but
         // propagates malformed JSON once a file was successfully read.
         if let Ok(bytes) = std::fs::read(path) {
             return Ok(Some(serde_json::from_slice(&bytes)?));

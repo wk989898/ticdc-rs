@@ -1,6 +1,6 @@
 //! Snappy block encoding matching klauspost/compress v1.18.5 S2 Better on AMD64.
 //! TiCDC applies message limits after compression, so encoder choices affect batching.
-//! Port of s2/encodeblock_amd64.s and encode_go.go. See NOTICE.
+//! Adapted from the upstream S2 block encoder. See NOTICE.
 
 /*
 Copyright (c) 2011 The Snappy-Go Authors. All rights reserved.

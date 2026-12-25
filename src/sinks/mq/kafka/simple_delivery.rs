@@ -276,7 +276,7 @@ mod view_metadata_tests {
     use super::*;
 
     #[test]
-    fn native_view_metadata_and_nil_events_match_go_simple_json() {
+    fn native_view_metadata_and_nil_events_match_simple_json() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/mq-view-metadata-native.json"
         ))

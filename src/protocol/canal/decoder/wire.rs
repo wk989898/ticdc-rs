@@ -41,8 +41,8 @@ impl<'de> Deserialize<'de> for Message {
     }
 }
 pub(super) fn strict(bytes: &[u8]) -> Result<Message> {
-    let (tape, used) =
-        crate::go_json::tape::Tape::parse(bytes, true).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let (tape, used) = crate::compat::json::tape::Tape::parse(bytes, true)
+        .map_err(|e| anyhow::anyhow!("{e:?}"))?;
     ensure!(
         bytes[used..]
             .iter()
@@ -142,7 +142,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn go_json_binding_and_buffer_stages_match_native_consumer() {
+    fn json_binding_and_buffer_stages_match_native_consumer() {
         let fixture = fixture();
         let (mut stages, mut conditions) = (0, 0);
         for case in fixture["cases"].as_array().unwrap() {

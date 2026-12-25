@@ -1,7 +1,8 @@
-//! Preserve Go strconv.Quote for routing error arguments.
+//! Quote text and byte strings for configuration diagnostics.
 use std::fmt::Write;
 
-include!("go_quote_printable.rs");
+mod printable;
+use printable::PRINTABLE_RANGES;
 
 fn push_rune(output: &mut String, value: char) {
     match value {
@@ -50,7 +51,7 @@ pub(crate) fn quote_bytes(mut bytes: &[u8]) -> String {
                 for value in std::str::from_utf8(&bytes[..valid]).unwrap().chars() {
                     push_rune(&mut output, value);
                 }
-                // Go consumes one byte for an invalid UTF-8 rune, including
+                // TiCDC consumes one byte for an invalid UTF-8 rune, including
                 // each byte of a truncated sequence.
                 write!(output, "\\x{:02x}", bytes[valid]).unwrap();
                 bytes = &bytes[valid + 1..];
@@ -61,6 +62,6 @@ pub(crate) fn quote_bytes(mut bytes: &[u8]) -> String {
     output
 }
 
-pub(super) fn quote(value: &str) -> String {
+pub(crate) fn quote(value: &str) -> String {
     quote_bytes(value.as_bytes())
 }

@@ -25,7 +25,7 @@ impl Spec {
                         .with_context(|| format!("{path} must be a boolean"))?
                 }
                 "ignore-ddl-commit-ts" => {
-                    // The pinned Go TOML decoder parses signed int64 and then
+                    // The reference TOML decoder parses signed int64 and then
                     // converts to uint64, including negative values.
                     self.ignore_ddl_commit_ts = value
                         .as_array()

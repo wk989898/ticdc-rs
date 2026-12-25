@@ -123,7 +123,7 @@ impl Authentication for TokenFile {
         let bytes = tokio::fs::read(&self.0).await.map_err(|error| {
             AuthenticationError::Custom(format!("read Pulsar token file: {error}"))
         })?;
-        // Match pulsar-client-go: trim spaces and line feeds without changing opaque token bytes.
+        // Trim spaces and line feeds but preserve opaque Pulsar token bytes.
         let non_padding = |byte: &u8| !matches!(*byte, b' ' | b'\n');
         let Some(first) = bytes.iter().position(non_padding) else {
             return Err(AuthenticationError::Custom(

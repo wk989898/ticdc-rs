@@ -1,10 +1,10 @@
-//! Native changefeed CLI JSON projections after decoding the API's Go types.
+//! Native changefeed CLI JSON projections after decoding the API's source types.
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
 
 fn check_error(value: &Value) -> Result<()> {
     if let Some(time) = value["error"]["time"].as_str() {
-        crate::go_time::check_marshal(time).map_err(anyhow::Error::msg)?;
+        crate::compat::time::check_marshal(time).map_err(anyhow::Error::msg)?;
     }
     Ok(())
 }

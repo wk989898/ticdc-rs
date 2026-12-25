@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn native_go_compressed_rows_and_control_messages() {
+    fn compressed_rows_and_control_messages() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/canal-large-native.json"
         ))
@@ -204,9 +204,9 @@ mod tests {
                     message.value.len() + RECORD_OVERHEAD <= max,
                     "case {number}"
                 );
-                let go_wire = STANDARD.decode(case["wire"].as_str().unwrap()).unwrap();
+                let reference_wire = STANDARD.decode(case["wire"].as_str().unwrap()).unwrap();
                 assert_eq!(
-                    decoded(&go_wire, method),
+                    decoded(&reference_wire, method),
                     case["expected"],
                     "native wire {number}"
                 );

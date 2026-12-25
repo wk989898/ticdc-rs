@@ -261,7 +261,7 @@ pub(crate) fn collector_batch(feed: &str, events: usize, bytes: u64, elapsed: Du
     if managed_name(feed).is_none() {
         return;
     }
-    // The Go dashboard aggregates these histograms over areas. Use one
+    // The upstream dashboard aggregates these histograms over areas. Use one
     // bounded capture area so deleted feeds leave no per-feed collectors.
     let labels = &["event-collector", "all"];
     METRICS

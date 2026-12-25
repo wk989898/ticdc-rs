@@ -19,7 +19,7 @@ pub(super) use database::{Database, View};
 pub(super) type Slice = Box<[u8]>;
 
 /// A capture shares one engine across all feeds. Keep its cache independent
-/// of changefeed flow control, as in TiCDC logservice/eventstore/pebble.go.
+/// of changefeed flow control, as in the TiCDC event store.
 #[derive(Clone, Copy)]
 enum Memory {
     Capture,

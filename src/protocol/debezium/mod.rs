@@ -33,7 +33,7 @@ impl Default for Config {
 }
 impl Config {
     pub fn apply_replica(&mut self, replica: &Value, uri: &str) -> Result<()> {
-        let parsed = crate::go_uri::Uri::parse(uri)?;
+        let parsed = crate::compat::uri::Uri::parse(uri)?;
         if !parsed
             .query
             .contains_key(b"debezium-disable-schema".as_slice())
@@ -658,7 +658,7 @@ mod tests {
 mod topic_name_tests {
     use super::*;
 
-    // pkg/sink/codec/common/helper_test.go::TestSanitizeName: all four assertions.
+    // All four upstream name sanitization cases.
     #[test]
     fn original_sanitize_name() {
         assert_eq!(
@@ -673,7 +673,7 @@ mod topic_name_tests {
         assert_eq!(sanitize("columnNameWith中文", false), "columnNameWith__");
     }
 
-    // pkg/sink/codec/debezium/helper_test.go::TestGetSchemaTopicName.
+    // Upstream schema topic naming cases.
     #[test]
     fn original_get_schema_topic_name() {
         let table = Table::absent("1A.B", "columnNameWith中文");
@@ -683,9 +683,9 @@ mod topic_name_tests {
         );
     }
 
-    // Supplemental boundary corpus, emitted by the pinned Go production helpers.
+    // Supplemental boundary corpus, emitted by the reference production helpers.
     #[test]
-    fn actual_go_name_and_topic_corpus() {
+    fn name_and_topic_corpus() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/debezium-topic-names-native.json"
         ))
@@ -841,7 +841,7 @@ mod original_codec_tests {
                 let ts = row["ts"].as_u64().unwrap();
                 let now = native["now_ms"].as_i64().unwrap();
                 let result = if row["helper"] == "EncodeCheckpointEvent" {
-                    // The Go root calls the low-level serializer, bypassing its
+                    // The upstream root calls the low-level serializer, bypassing its
                     // BatchEncoder extension gate. Rust exposes the gated entry.
                     // Check that gate, then enable it to test the same serializer.
                     assert!(!cfg.extension);
@@ -874,7 +874,7 @@ mod original_codec_tests {
             let helper = row["helper"].as_str().unwrap();
             match helper {
                 "NotNil" | "True" => {
-                    // Go's fixture obtains chunk rows from its in-process TiDB.
+                    // TiCDC's fixture obtains chunk rows from its in-process TiDB.
                     // Load that actual native schema and its retained row values.
                     let ordinal = if helper == "NotNil" {
                         &mut present
@@ -1033,7 +1033,7 @@ mod original_ddl_tests {
                 let result = encode(row, false);
                 if row["error_nil"] == true {
                     let packet = result.as_ref().unwrap().as_ref().unwrap();
-                    // Compare the complete observed Go output, including its exact
+                    // Compare the complete observed output, including its exact
                     // uint64 TSO. No JSON fields or integer values are normalized.
                     for (output, data) in [("key", &packet.key), ("value", &packet.value)] {
                         let expected: Value =
@@ -1193,7 +1193,7 @@ mod original_suite_tests {
         }
         let mut value: Value = serde_json::from_slice(raw).unwrap();
         numbers(&mut value);
-        // The Go filter checks membership in ignoredRecordPaths. Its bool value
+        // The upstream filter checks membership in ignoredRecordPaths. Its bool value
         // is unused, so schema is ignored for both suite configurations.
         value.as_object_mut().unwrap().remove("schema");
         let payload = value["payload"].as_object_mut().unwrap();

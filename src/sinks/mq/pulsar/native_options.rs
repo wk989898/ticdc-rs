@@ -84,7 +84,7 @@ impl Options {
                     value
                         .as_i64()
                         .with_context(|| format!("Pulsar {key} must be a signed integer"))
-                        // Go time.Duration multiplication wraps in int64.
+                        // Duration multiplication wraps at 64 bits.
                         .map(|value| value.wrapping_mul(unit))
                 })
                 .unwrap_or(Ok(default))
@@ -123,7 +123,7 @@ impl Options {
                 defaults.batching_max_publish_delay_ns,
                 1_000_000,
             )?,
-            compression: match crate::filter::go_lowercase(compression).as_ref() {
+            compression: match crate::filter::simple_lowercase(compression).as_ref() {
                 "lz4" => Compression::Lz4,
                 "zlib" => Compression::Zlib,
                 "zstd" => Compression::Zstd,
@@ -181,7 +181,7 @@ pub(super) struct Config {
 
 impl Config {
     pub(super) fn new(raw: &str, config: &Value) -> Result<Self> {
-        let uri = crate::go_uri::Uri::parse(raw).map_err(|error| {
+        let uri = crate::compat::uri::Uri::parse(raw).map_err(|error| {
             let mut message = error.to_string();
             if message == "invalid URL escape" {
                 if let Some(position) = raw.as_bytes().iter().enumerate().find_map(|(i, &byte)| {
@@ -195,15 +195,13 @@ impl Config {
                     let end = (position + 3).min(raw.len());
                     message = format!(
                         "invalid URL escape {}",
-                        crate::replica_validation::go_quote::quote_bytes(
-                            &raw.as_bytes()[position..end]
-                        )
+                        crate::compat::escape::quote_bytes(&raw.as_bytes()[position..end])
                     );
                 }
             }
             anyhow::anyhow!(
                 "parse {}: {message}",
-                crate::replica_validation::go_quote::quote_bytes(raw.as_bytes())
+                crate::compat::escape::quote_bytes(raw.as_bytes())
             )
         })?;
         ensure!(!uri.scheme.is_empty(), "scheme is empty");
@@ -295,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_test_pulsar_config_exact_original_assertions() {
+    fn pulsar_config() {
         let config = json!({"compression-type":"lz4", "connection-timeout":5,
         "operation-timeout":998, "send-timeout":123,
         "batching-max-messages":1000, "batching-max-publish-delay":10});
@@ -311,21 +309,21 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_test_get_broker_url_exact_original_assertion() {
+    fn get_broker_url() {
         let config = Config::new("pulsar://localhost:6650/test", &Value::Null).unwrap();
         assert_eq!(config.broker_url, "pulsar://localhost:6650");
     }
 
     #[test]
-    fn pinned_go_test_get_sink_uri_exact_original_assertion() {
+    fn get_sink_uri() {
         let uri = "pulsar://127.0.0.1:6650/persistent://tenant/namespace/test-topic?max-message-bytes=5000&compression=lz4";
         let config = Config::new(uri, &Value::Null).unwrap();
-        let expected = crate::go_uri::Uri::parse(uri).unwrap();
+        let expected = crate::compat::uri::Uri::parse(uri).unwrap();
         assert_eq!(config.sink_uri, expected.string());
     }
 
     #[test]
-    fn pinned_go_test_get_default_topic_name_exact_original_assertions() {
+    fn get_default_topic_name() {
         for (uri, topic) in [
             ("pulsar://localhost:6650/test", "test"),
             (
@@ -341,9 +339,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_test_new_pulsar_config_failure_exact_original_validation_order() {
+    async fn pulsar_config_reports_the_first_validation_error() {
         let uri = "pulsar+htp://127.0.0.1:6650/persistent://public/default/test?protocol=canal-json&pulsar-version=v2.10.0&enable-tidb-extension=true&authentication-token=eyJhbcGcixxxxxxxxxxxxxx";
-        crate::go_uri::Uri::parse(uri).unwrap();
+        crate::compat::uri::Uri::parse(uri).unwrap();
         let bound =
             json!({"sink_uri": uri, "replica_config": crate::config_binding::replica_defaults()});
         let prepared =
@@ -354,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    fn sdk_settings_keep_independent_timeouts_batching_and_go_default_rules() {
+    fn sdk_settings_keep_independent_timeouts_batching_and_default_rules() {
         let options = Options::from_config(&json!({"connection-timeout":2,"operation-timeout":3,
         "send-timeout":7,"batching-max-messages":1,"batching-max-publish-delay":23,"compression-type":"ZSTD"})).unwrap();
         assert_eq!(options.connection_timeout(), Duration::from_secs(2));
@@ -406,7 +404,7 @@ mod tests {
         let configured = spec.native_options.as_ref().unwrap();
         assert_eq!(configured.operation_timeout_ns, 2_000_000_000);
         assert_eq!(configured.send_timeout_ns, 7_000_000_000);
-        assert_eq!(configured.compression, Compression::Lz4); // URI values are not applied by the Go constructor.
+        assert_eq!(configured.compression, Compression::Lz4); // URI values are not applied by the constructor.
         let saved = serde_json::to_value(&spec).unwrap();
         let restored: crate::pulsar::Spec = serde_json::from_value(saved).unwrap();
         assert_eq!(restored, spec);

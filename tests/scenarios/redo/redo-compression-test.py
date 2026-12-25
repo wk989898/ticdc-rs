@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mixed LZ4/plain redo history, quota accounting, crash recovery and Go replay."""
+"""Mixed LZ4/plain redo history, quota accounting, crash recovery and upstream replay."""
 from control_test import *
 from s3_test import Storage
 import hashlib

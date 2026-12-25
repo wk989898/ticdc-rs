@@ -1,4 +1,4 @@
-//! Native changefeed CLI policy with the API calls of the pinned Go CLI.
+//! Native changefeed CLI policy with the API calls of the reference CLI.
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use reqwest::{Client as HttpClient, Method, Url};
 use serde_json::{json, Value};
@@ -479,9 +479,7 @@ fn debug_tables(tables: &Value) -> String {
         .iter()
         .map(|row| {
             let quote = |key: &str| {
-                crate::replica_validation::go_quote::quote_bytes(
-                    row[key].as_str().unwrap_or("").as_bytes(),
-                )
+                crate::compat::escape::quote_bytes(row[key].as_str().unwrap_or("").as_bytes())
             };
             format!(
                 "v2.TableName{{Schema:{}, Table:{}, TableID:{}, IsPartition:{}}}",
@@ -1052,8 +1050,8 @@ pub(super) async fn command(action: &str, supplied: BTreeMap<String, String>) ->
 
 #[cfg(test)]
 mod original_tests {
-    //! Replay the observed operations of the 18 unchanged upstream Go test roots.
-    //! Expected API operands come from instrumented GoMock calls, while requests
+    //! Replay the observed operations of the 18 unchanged upstream test roots.
+    //! Expected API operands come from instrumented mock calls, while requests
     //! and assertion operands below are produced by the Rust implementation.
     use super::*;
     use std::{

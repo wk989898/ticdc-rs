@@ -51,7 +51,7 @@ impl ValidationCache {
         (self.schemas.clone(), self.since)
     }
     pub fn finish(&mut self, root: &str, mut schemas: HashSet<String>, since: Instant) {
-        // Legacy Go records carry no schema fingerprint. Keep validating those
+        // Legacy TiCDC records carry no schema fingerprint. Keep validating those
         // at each transaction, as before, and bound memory for extended schemas.
         schemas.retain(|key| !key.starts_with("native:"));
         if schemas.len() > 128 || schemas.iter().map(String::len).sum::<usize>() > 1 << 20 {
@@ -406,7 +406,7 @@ pub(super) async fn row(
         chrono_tz::UTC
     };
     for (column, value) in descriptors.iter().zip(values) {
-        // Original Go preserves nil slots for invisible/omitted columns.
+        // Original preserves nil slots for invisible/omitted columns.
         if column.is_nil() {
             continue;
         }
@@ -1039,7 +1039,7 @@ async fn transaction(
                     continue;
                 }
                 ensure!(record.kind()? == 2, "unknown redo record kind");
-                // The Go applier skips non-idempotent EXCHANGE at this boundary.
+                // The upstream applier skips non-idempotent EXCHANGE at this boundary.
                 if at_native_checkpoint(replay.meta, ts)
                     && record.value.get("ddl").get("type").uint()? == 42
                 {
@@ -1421,7 +1421,7 @@ mod pinned_mysql_writer_tests {
         let calls = calls(&native);
         assert_eq!(calls.len(), 2);
         let router = rules().compile().unwrap();
-        // These are the two source SQL literals in the pinned original Go test.
+        // These are the two source SQL literals in the pinned original test.
         for (call, source) in calls.iter().zip([
             "CREATE DATABASE `source_db`",
             "CREATE TABLE `source_db`.`source_table` (`id` INT PRIMARY KEY)",
@@ -1449,7 +1449,7 @@ mod pinned_mysql_writer_tests {
         }
     }
 
-    /// The Go sink input already contains its routed query and target getters.
+    /// The upstream sink input already contains its routed query and target getters.
     /// Preserve optional source metadata when present; do not synthesize missing metadata.
     /// The native redo executor is also the production raw-DDL replay path.
     pub(crate) async fn execute_mysql_writer_native_event(

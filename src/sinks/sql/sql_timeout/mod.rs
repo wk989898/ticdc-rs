@@ -1,6 +1,6 @@
 //! Native duration configuration: idle socket limits and the DML child context
 //! are separate. In particular, zero disables I/O limits but leaves a 5s DML
-//! context, and signed duration addition uses Go's int64 wrapping semantics.
+//! context, and signed duration addition uses TiCDC's int64 wrapping semantics.
 use anyhow::{ensure, Context, Result};
 use sqlx::{mysql::MySqlConnectOptions, MySqlConnection};
 use std::time::Duration;
@@ -28,13 +28,13 @@ fn duration(text: &str) -> Result<i64> {
 }
 pub(crate) fn project(
     url: &mut reqwest::Url,
-    raw: &crate::go_uri::Uri,
+    raw: &crate::compat::uri::Uri,
     replica: &serde_json::Value,
 ) -> Result<()> {
     for (key, field) in OPTIONS {
         if raw.get(key).is_empty() {
             if let Some(value) = replica["sink"]["mysql_config"][field].as_str() {
-                // A configured empty string reaches ParseDSN in Go and fails;
+                // A configured empty string reaches ParseDSN and fails;
                 // it must not silently turn into the URI's default.
                 duration(value)?;
                 let pairs = url
@@ -68,7 +68,7 @@ impl Default for Spec {
 }
 impl Spec {
     pub fn parse(uri: &str) -> Result<Self> {
-        let uri = crate::go_uri::Uri::parse(uri)?;
+        let uri = crate::compat::uri::Uri::parse(uri)?;
         let mut value = Self::default();
         for (key, target) in [
             ("read-timeout", &mut value.read),

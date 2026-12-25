@@ -186,7 +186,7 @@ pub struct Partition {
 impl Partition {
     pub fn index(&self, count: usize, pulsar: bool) -> usize {
         if pulsar {
-            // The pinned Go Pulsar producer uses its default JavaStringHash.
+            // The reference Pulsar producer uses its default JavaStringHash.
             let hash = self
                 .key
                 .bytes()
@@ -208,7 +208,7 @@ impl Router {
     fn partition_rule(&self, db: &str, table: &str) -> (Option<&Rule>, PartitionKind) {
         let rule = self.rule(db, table);
         let name = rule.map(|r| r.partition.as_str()).unwrap_or("default");
-        let kind = match crate::filter::go_lowercase(name).as_ref() {
+        let kind = match crate::filter::simple_lowercase(name).as_ref() {
             "default" | "table" => PartitionKind::Table,
             "ts" => PartitionKind::Ts,
             "index-value" | "rowid" => PartitionKind::IndexValue,
@@ -325,7 +325,8 @@ impl Router {
                         .flatten()
                         .find(|v| {
                             v["idx_name"]["O"].as_str().is_some_and(|n| {
-                                crate::filter::go_lowercase(n) == crate::filter::go_lowercase(index)
+                                crate::filter::simple_lowercase(n)
+                                    == crate::filter::simple_lowercase(index)
                             })
                         })
                         .ok_or_else(|| {
@@ -362,8 +363,8 @@ impl Router {
                         .columns
                         .iter()
                         .position(|c| {
-                            crate::filter::go_lowercase(&c.name)
-                                == crate::filter::go_lowercase(name)
+                            crate::filter::simple_lowercase(&c.name)
+                                == crate::filter::simple_lowercase(name)
                                 && !c.virtual_generated()
                         })
                         .map(|i| (i, table.columns[i].name.clone()))
@@ -480,7 +481,7 @@ mod tests {
     }
 
     #[test]
-    fn native_go_partition_and_topic_corpus() {
+    fn partition_and_topic_corpus() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/mq-dispatch-native.json"
         ))
@@ -592,13 +593,13 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_static_topic_dispatcher() {
+    fn static_topic_dispatcher() {
         let router = spec("cdctest").compile(false).unwrap();
         assert_eq!(router.topic("db1", "tbl1", "events").unwrap(), "cdctest");
     }
 
     #[test]
-    fn pinned_go_dynamic_topic_for_schema() {
+    fn dynamic_topic_for_schema() {
         let router = spec("hello_{schema}_world").compile(false).unwrap();
         for (schema, table, expected) in [
             ("test1", "tb1", "hello_test1_world"),
@@ -611,7 +612,7 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_dynamic_topic_for_table() {
+    fn dynamic_topic_for_table() {
         let router = spec("{schema}_{table}").compile(false).unwrap();
         for (schema, table, expected) in [
             ("test1", "tb1", "test1_tb1"),
@@ -624,7 +625,7 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_schema_optional() {
+    fn schema_optional() {
         let router = spec("prefix_{table}").compile(false).unwrap();
         assert_eq!(
             router.topic("test", "table1", "events").unwrap(),
@@ -633,7 +634,7 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_table_optional() {
+    fn table_optional() {
         let router = spec("prefix_{schema}").compile(false).unwrap();
         assert_eq!(
             router.topic("test", "abc", "events").unwrap(),
@@ -642,7 +643,7 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_invalid_expression_class_and_context() {
+    fn invalid_expression_class_and_context() {
         let invalid = "%invalid{schema}";
         for avro in [false, true] {
             let error = spec(invalid).compile_for_codec(false, avro).err().unwrap();
@@ -656,7 +657,7 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_substitution_table() {
+    fn substitution_table() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/pinned-topic-dispatch.json"
         ))
@@ -687,7 +688,7 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_avro_codec_entry_validation() {
+    fn avro_codec_entry_validation() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/pinned-topic-dispatch.json"
         ))
@@ -735,7 +736,7 @@ mod pinned_topic_tests {
     }
 
     #[test]
-    fn pinned_go_pulsar_expression_rfc_and_substitution() {
+    fn pulsar_expression_rfc_and_substitution() {
         let fixture: Value = serde_json::from_str(r#"{"original_pulsar_cases":[{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://","name":"like a full topic ,no {schema}","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://{schema}","name":"like a full topic","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://public","name":"like a full topic ,no {schema}","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://public_test-table","name":"like a full topic ,no {schema}","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://public/_test-table","name":"like a full topic ,need '/' after 'test-table'","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of a <topic> and topic name must contain '{schema}'and simple topic name must not contain '/')","original":{"expression":"persistent_public/test__{table}","name":"like a full topic","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://{schema}_{table}","name":"like a full topic","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://{schema}/{table}/test/name","name":"like a full topic, but more '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"persistent://test/{table}/test/name/admin","name":"like a full topic, but more '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"non-persistent://public/test_{schema}_{table}","name":"like a full topic, but less '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":true,"is_pulsar_invalid_expression":true,"message":"[CDC:ErrPulsarTopicExprInvalid]invalid topic expression%!(EXTRA string=it should be in the format of <tenant>/<namespace>/<topic> or <topic> and topic name must contain '{schema}')","original":{"expression":"non-persistent://public/test {table}_123456aaaa","name":"like a full topic, but less '/' ","wantErr":"invalid topic expression"},"rfc_code":"CDC:ErrPulsarTopicExprInvalid","schema":"schema","table":"table"},{"error":false,"original":{"expectedTopic":"public","expression":"public","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"public"},{"error":false,"original":{"expectedTopic":"_xyz","expression":"_xyz","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"_xyz"},{"error":false,"original":{"expectedTopic":"123456","expression":"123456","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"123456"},{"error":false,"original":{"expectedTopic":"ABCD","expression":"ABCD","name":"simple topic ,no {schema}"},"schema":"schema","table":"table","topic":"ABCD"},{"error":false,"original":{"expectedTopic":"persistent:public_test-table","expression":"persistent:public_test-table","name":"like a full topic ,no {schema}"},"schema":"schema","table":"table","topic":"persistent:public_test-table"},{"error":false,"original":{"expectedTopic":"schema","expression":"{schema}","name":"simple topic"},"schema":"schema","table":"table","topic":"schema"},{"error":false,"original":{"expectedTopic":"AZ_schema","expression":"AZ_{schema}","name":"simple topic"},"schema":"schema","table":"table","topic":"AZ_schema"},{"error":false,"original":{"expectedTopic":"table_schema","expression":"{table}_{schema}","name":"simple topic"},"schema":"schema","table":"table","topic":"table_schema"},{"error":false,"original":{"expectedTopic":"123_schema_non-persistenttest__table)","expression":"123_{schema}_non-persistenttest__{table})","name":"simple topic"},"schema":"schema","table":"table","topic":"123_schema_non-persistenttest__table)"},{"error":false,"original":{"expectedTopic":"persistent_public_test_schema_table","expression":"persistent_public_test_{schema}_{table}","name":"simple topic"},"schema":"schema","table":"table","topic":"persistent_public_test_schema_table"},{"error":false,"original":{"expectedTopic":"persistentschema_table","expression":"persistent{schema}_{table}","name":"simple topic"},"schema":"schema","table":"table","topic":"persistentschema_table"},{"error":false,"original":{"expectedTopic":"persistent://public/default/schema_table","expression":"persistent://public/default/{schema}_{table}","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://public/default/schema_table"},{"error":false,"original":{"expectedTopic":"persistent://public/default/2342-schema_abc234","expression":"persistent://public/default/2342-{schema}_abc234","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://public/default/2342-schema_abc234"},{"error":false,"original":{"expectedTopic":"persistent://schema/schema/2342-schema_abc234","expression":"persistent://{schema}/{schema}/2342-{schema}_abc234","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://schema/schema/2342-schema_abc234"},{"error":false,"original":{"expectedTopic":"persistent://schema/dev/2342-schema_abc234","expression":"persistent://{schema}/dev/2342-{schema}_abc234","name":"full topic"},"schema":"schema","table":"table","topic":"persistent://schema/dev/2342-schema_abc234"},{"error":false,"original":{"expectedTopic":"non-persistent://public/default/test_schema_table_back_up","expression":"non-persistent://public/default/test_{schema}_{table}_back_up","name":"full topic"},"schema":"schema","table":"table","topic":"non-persistent://public/default/test_schema_table_back_up"},{"error":false,"original":{"expectedTopic":"123_schema_non-persistenttest__table","expression":"123_{schema}_non-persistenttest__{table}","name":"full topic"},"schema":"schema","table":"table","topic":"123_schema_non-persistenttest__table"}]}"#).unwrap();
         let cases = fixture["original_pulsar_cases"].as_array().unwrap();
         assert_eq!(cases.len(), 28);
@@ -771,7 +772,7 @@ mod pinned_topic_tests {
 #[cfg(test)]
 pub(crate) mod pinned_original_router_tests {
     //! Pinned v8.5.8 original operations and assertions, observed without changing
-    //! their Go bodies. Decoded TestKit chunks are not represented as TiKV rows.
+    //! their TiCDC bodies. Decoded TestKit chunks are not represented as TiKV rows.
     use super::*;
     use serde_json::json;
 
@@ -1301,7 +1302,7 @@ mod pinned_original_partition_tests {
                             );
                             let matches = error.downcast_ref::<DispatchError>().is_some();
                             assert!(matches, "unexpected Rust dispatcher failure: {error:#}");
-                            // Go's discarded zero index/key have no equivalent in
+                            // TiCDC's discarded zero index/key have no equivalent in
                             // Result::Err; preserve the actual Rust error instead.
                             witness(
                                 record,

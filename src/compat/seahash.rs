@@ -1,4 +1,4 @@
-//! The pinned Go SeaHash checksum, including its streaming and byte-order API.
+//! Streaming SeaHash checksum with stable byte ordering.
 //!
 //! This is a non-cryptographic hash. In particular, `sum` writes its argument to
 //! the current state; it does not append the checksum to an output prefix.
@@ -133,19 +133,19 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_example_sum() {
+    fn example_sum() {
         assert_eq!(hex(&sum(b"to be or not to be")), "75e54a6f823a991b");
     }
 
     #[test]
-    fn pinned_go_example_new() {
+    fn example_new() {
         let mut hasher = Hasher::new();
         assert_eq!(hasher.write(b"to be or not to be"), 18);
         assert_eq!(format!("{:x}", hasher.sum64()), "1b993a826f4ae575");
     }
 
     #[test]
-    fn pinned_go_example_sum64() {
+    fn example_sum64() {
         assert_eq!(
             format!("{:x}", sum64(b"to be or not to be")),
             "1b993a826f4ae575"
@@ -153,14 +153,14 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_hash_sizes() {
+    fn hash_sizes() {
         let hasher = Hasher::new();
         assert_eq!(hasher.size(), 8);
         assert_eq!(hasher.block_size(), 8);
     }
 
     #[test]
-    fn pinned_go_streaming_random_fragments() {
+    fn streaming_random_fragments() {
         let fixture = fixture();
         let input = fixture["random_input"].as_str().unwrap().as_bytes();
         let fragments = fixture["fragments"].as_array().unwrap();
@@ -184,7 +184,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_binary_boundaries_reset_and_sum_append() {
+    fn binary_boundaries_reset_and_sum_append() {
         let fixture = fixture();
         let vectors = fixture["vectors"].as_array().unwrap();
         assert_eq!(vectors.len(), 258);

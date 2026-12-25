@@ -33,7 +33,7 @@ impl Source {
         let ts = message.commit_ts()?;
         let keys = message.primary_keys.as_deref().unwrap_or_default();
         let mut conditions = BTreeMap::new();
-        // Go only evaluates getData inside the primary-key loop. In particular,
+        // TiCDC only evaluates getData inside the primary-key loop. In particular,
         // an empty row array is unused when no condition keys exist.
         if !keys.is_empty() {
             let current = wire::first(&message.data)?;
@@ -153,7 +153,7 @@ impl Source {
             }
             anyhow::bail!("Canal snapshot query returned no column metadata")
         };
-        // The pinned Go helper does not check Rows.Err after Next stops. A
+        // The reference helper does not check Rows.Err after Next stops. A
         // driver conversion error therefore leaves the previous whole row.
         let values = last.unwrap_or_else(|| vec![None; columns.len()]);
         let mut data = Data::new();
@@ -256,7 +256,7 @@ fn general_float(text: &str) -> String {
 }
 
 fn database_type((tp, flags, charset): (u8, u16, u16)) -> String {
-    // go-sql-driver/mysql retains only the low byte of the wire collation.
+    // The upstream MySQL driver retains only the low byte of the wire collation.
     let binary = (charset as u8) == 63;
     let text = match tp {
         0 | 246 => "DECIMAL",

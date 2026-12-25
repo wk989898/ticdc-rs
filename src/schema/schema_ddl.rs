@@ -95,7 +95,7 @@ pub(crate) fn prepare_routed(
         target["table_name"] = ddl.table.target_name().into();
         if job["type"] == 21 {
             let view = &mut target["binlog"]["TableInfo"];
-            view["name"] = serde_json::json!({"O":ddl.table.target_name(),"L":crate::filter::go_lowercase(ddl.table.target_name())});
+            view["name"] = serde_json::json!({"O":ddl.table.target_name(),"L":crate::filter::simple_lowercase(ddl.table.target_name())});
             // The stored SELECT has resolved source bindings. Use the dedicated
             // SELECT entry point; ordinary DDL still rejects routed DML.
             let select = view["view"]["view_select"]
@@ -109,7 +109,7 @@ pub(crate) fn prepare_routed(
                 router.rewrite_view_select(&select, &ddl.table.db)?.into();
         }
     } else if !target["binlog"]["DBInfo"].is_null() {
-        target["binlog"]["DBInfo"]["db_name"] = serde_json::json!({"O":ddl.table.target_db(),"L":crate::filter::go_lowercase(ddl.table.target_db())});
+        target["binlog"]["DBInfo"]["db_name"] = serde_json::json!({"O":ddl.table.target_db(),"L":crate::filter::simple_lowercase(ddl.table.target_db())});
     }
     // Rendering from the private metadata also handles TiDB's ALGORITHM and
     // DEFINER view headers without asking the generic DDL parser to parse them.
@@ -142,7 +142,7 @@ pub(crate) async fn bootstrap_names_query(
             let mut info: Value = serde_json::from_slice(&bytes)?;
             if info["db_name"]["O"] == source_db {
                 info["db_name"] =
-                    serde_json::json!({"O":target_db,"L":crate::filter::go_lowercase(target_db)});
+                    serde_json::json!({"O":target_db,"L":crate::filter::simple_lowercase(target_db)});
                 let ddl = prepare(&serde_json::json!({"type":1,"binlog":{"DBInfo":info}}), ts)?;
                 return Ok(Some(ddl.query.replacen(
                     "CREATE DATABASE ",

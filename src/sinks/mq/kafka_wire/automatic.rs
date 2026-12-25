@@ -102,7 +102,7 @@ mod tests {
             let mut request = vec![0; n as usize];
             stream.read_exact(&mut request).await.unwrap();
             assert_eq!(&request[..4], &[0, 18, 0, 0]);
-            // A dropped detection connection returns an error to native Go,
+            // A dropped detection connection returns an error to native TiCDC,
             // which then configures the next client with the 2.0 fallback.
             drop(stream);
             let (mut stream, _) = listener.accept().await.unwrap();

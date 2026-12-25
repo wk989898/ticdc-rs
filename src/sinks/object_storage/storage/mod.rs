@@ -2497,7 +2497,7 @@ mod tests {
     }
 
     mod header_file_tests {
-        //! Original Go codec bytes through the real native file publication backend.
+        //! Original codec bytes through the real native file publication backend.
         //! Schema versions are preloaded; SQL registration and KV mounting are outside this test.
         use super::*;
         use base64::{engine::general_purpose::STANDARD, Engine};
@@ -2524,7 +2524,7 @@ mod tests {
 
         fn batch_cases() -> Vec<Value> {
             let observations: Value = serde_json::from_str(include_str!(
-                "../../../../tests/fixtures/original-csv-header-go.json"
+                "../../../../tests/fixtures/original-csv-header.json"
             ))
             .unwrap();
             let cases = observations
@@ -2563,7 +2563,7 @@ mod tests {
                 row["source_table"].as_str().unwrap(),
             )
             .unwrap();
-            // Go's converter omits UpdateTS. Use its separately observed getter only
+            // TiCDC's converter omits UpdateTS. Use its separately observed getter only
             // for the registry cache; leave every original table metadata byte intact.
             sink.session.lock().await.versions.insert(
                 schema_identity(&table).unwrap(),
@@ -2618,7 +2618,7 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn original_batch_header_bytes_match_go_after_native_file_reopen() {
+        async fn original_batch_header_bytes_match_after_native_file_reopen() {
             for row in batch_cases() {
                 let directory = Directory::new();
                 let uri = reqwest::Url::from_directory_path(directory.path())

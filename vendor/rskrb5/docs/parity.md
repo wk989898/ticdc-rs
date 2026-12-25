@@ -2,7 +2,7 @@
 
 This document tracks feature parity against `github.com/jcmturner/gokrb5/v8`
 `v8.4.4`. The machine-readable source is
-[`gokrb5-parity.toml`](gokrb5-parity.toml); update both files when a parity
+[`parity.toml`](parity.toml); update both files when a parity
 area moves.
 
 The parity target is the pure Go `gokrb5` client/service feature set: keytab,

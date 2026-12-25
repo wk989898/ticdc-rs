@@ -1,5 +1,5 @@
-//! Classic client-go a2b634d170d9 lazy saved-point visibility, plus scoped
-//! client-go c8df6cb58d57 initialized transaction-safe-point visibility.
+//! Classic TiKV client a2b634d170d9 lazy saved-point visibility, plus scoped
+//! TiKV client c8df6cb58d57 initialized transaction-safe-point visibility.
 //! A metadata cache is separate from changefeed protection leases.
 use crate::etcdserverpb::{kv_client::KvClient, RangeRequest};
 use anyhow::{ensure, Context, Result};

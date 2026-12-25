@@ -59,7 +59,7 @@ async fn profile(Query(options): Query<Options>, headers: HeaderMap) -> Response
             .into_response();
     }
     // Match TiKV's Content-Type convention. The query parameter also works
-    // with clients such as go tool pprof that cannot set request headers.
+    // with clients such as pprof that cannot set request headers.
     let format = options.format.unwrap_or_else(|| {
         if headers
             .get(header::CONTENT_TYPE)

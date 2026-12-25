@@ -584,7 +584,7 @@ mod peer_test {
 
 #[cfg(test)]
 mod producer_tests {
-    //! Re-encode the original producer inputs, using the original Go parser's packets.
+    //! Re-encode the original producer inputs, using the original parser's packets.
     use super::*;
     use crate::{
         codec::Table,
@@ -663,7 +663,7 @@ mod producer_tests {
         match value {
             Value::Object(map) => {
                 // The original tests compare the decoded timestamp, whose native
-                // Simple consumer ignores the location label. The Go default is
+                // Simple consumer ignores the location label. The default is
                 // Local; the Rust producer carries the explicit server zone name.
                 if map.contains_key("location") && map.contains_key("value") {
                     map.remove("location");
@@ -911,7 +911,7 @@ mod producer_tests {
             &marker,
         );
         assert_eq!(calls.get(), 2);
-        // Go's mock accepts an empty pointer-based RowEvent. Rust's row API
+        // TiCDC's mock accepts an empty pointer-based RowEvent. Rust's row API
         // requires a borrowed table, so use one native input; the mock accepts
         // arbitrary arguments and the original assertion concerns the error.
         let fixture: Value = serde_json::from_str(include_str!(

@@ -1,6 +1,5 @@
-//! Text handling shared by consumers of Go encoding/json.
+//! JSON field matching and repair of malformed UTF-8.
 use std::borrow::Cow;
-#[path = "tape.rs"]
 pub(crate) mod tape;
 
 pub(crate) fn folded(name: &str) -> impl Iterator<Item = char> + '_ {
@@ -12,7 +11,7 @@ pub(crate) fn folded(name: &str) -> impl Iterator<Item = char> + '_ {
 }
 
 pub(crate) fn repair_json(raw: &[u8]) -> Cow<'_, [u8]> {
-    // Go's JSON decoder replaces each invalid UTF-8 byte, including truncated
+    // TiCDC's JSON decoder replaces each invalid UTF-8 byte, including truncated
     // multi-byte sequences, with U+FFFD. Preserve valid bytes without allocating.
     let utf8 = match std::str::from_utf8(raw) {
         Ok(_) => Cow::Borrowed(raw),

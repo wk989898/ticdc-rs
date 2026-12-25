@@ -84,7 +84,7 @@ fn normalize_aws_endpoint(endpoint: &str) -> String {
 fn normalize_gcp_endpoint(endpoint: &str) -> Vec<u8> {
     let endpoint = endpoint.trim();
     if endpoint.contains("://") {
-        if let Ok(parsed) = crate::go_uri::Uri::parse(endpoint) {
+        if let Ok(parsed) = crate::compat::uri::Uri::parse(endpoint) {
             if !parsed.host.is_empty() {
                 return parsed.host;
             }
@@ -289,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn endpoint_normalization_and_routing_keep_go_bytes_and_cache_inputs() {
+    fn endpoint_normalization_and_routing_keep_bytes_and_cache_inputs() {
         for (input, aws, gcp) in [
             ("", "", ""),
             ("  host:443\n", "https://host:443", "host:443"),

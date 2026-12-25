@@ -39,7 +39,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Go standard library duration parser
 ===================================
 
-Go time package, adapted in src/compat/go_duration.rs.
+Go time package, adapted in src/compat/duration.rs.
 
 Copyright 2009 The Go Authors.
 

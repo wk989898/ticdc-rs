@@ -148,7 +148,7 @@ mod tests {
         assert!(Spec::redo(Some(8193)).is_err());
     }
     #[test]
-    fn native_batch_limits_match_actual_go_dynamic_stream_batches() {
+    fn native_batch_limits_match_reference_dynamic_stream_batches() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/event-collector-batch-native.json"
         ))
@@ -175,7 +175,7 @@ mod tests {
                     bytes = 0;
                 }
                 batch.push(event.clone());
-                // This test uses the actual Go event sizes including its
+                // This test uses the reference event sizes including its
                 // measured wrapper, rather than Rust allocation sizes.
                 bytes += event["size"].as_u64().unwrap() + extra;
             }

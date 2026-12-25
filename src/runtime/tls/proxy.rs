@@ -1,4 +1,4 @@
-//! grpc-go selects an HTTPS proxy even for cleartext gRPC, then uses CONNECT.
+//! Use an HTTPS proxy and CONNECT even for cleartext gRPC.
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use std::{net::IpAddr, sync::OnceLock};
@@ -8,7 +8,7 @@ use tokio::{
 };
 use tonic::transport::Uri;
 
-struct Proxy(crate::go_uri::Uri);
+struct Proxy(crate::compat::uri::Uri);
 fn authority(value: &str) -> (&str, Option<&str>) {
     if let Some(rest) = value.strip_prefix('[') {
         if let Some((host, rest)) = rest.split_once(']') {
@@ -114,10 +114,10 @@ fn select(proxy: &str, no_proxy: &str, target: &str) -> Option<Proxy> {
     if proxy.is_empty() {
         return None;
     }
-    let parsed = crate::go_uri::Uri::parse(proxy);
+    let parsed = crate::compat::uri::Uri::parse(proxy);
     let parsed = match parsed {
         Ok(parsed) if !parsed.scheme.is_empty() && !parsed.host.is_empty() => parsed,
-        _ => crate::go_uri::Uri::parse(&format!("http://{proxy}")).ok()?,
+        _ => crate::compat::uri::Uri::parse(&format!("http://{proxy}")).ok()?,
     };
     (!bypass(target, no_proxy)).then_some(Proxy(parsed))
 }
@@ -153,7 +153,7 @@ async fn dial(
         let raw = std::str::from_utf8(&proxy.0.host).context("invalid gRPC proxy host")?;
         let (proxy_host, proxy_port) = authority(raw);
         ensure!(!proxy_host.is_empty(), "missing gRPC proxy host");
-        // grpc-go's DNS resolver defaults proxy endpoints to443 independently
+        // The DNS resolver defaults proxy endpoints to port 443 independently
         // of the proxy URL's scheme; the tunnel handshake itself is HTTP.
         let proxy_port = proxy_port
             .filter(|p| !p.is_empty())
@@ -249,7 +249,7 @@ mod tests {
         }
     }
     #[test]
-    fn proxy_selection_matches_sixty_native_go_environments() {
+    fn proxy_selection_matches_sixty_environments() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/grpc-proxy-native.json"
         ))

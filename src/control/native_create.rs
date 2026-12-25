@@ -167,7 +167,7 @@ fn validate_ordered(replica: &Value, uri: &str, redo: bool) -> Result<()> {
 // semantic option whose execution the current worker cannot yet provide.
 pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
     if crate::kafka::is_kafka(uri) {
-        let parsed = crate::go_uri::Uri::parse(uri)?;
+        let parsed = crate::compat::uri::Uri::parse(uri)?;
         crate::kafka::retry::configured(&parsed)?;
         crate::kafka::acks::Bound::bind(&parsed)?;
         crate::kafka::sasl::bind(&parsed)?;
@@ -451,11 +451,11 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     fields.remove(key);
                 }
                 crate::kafka::timeouts::Spec::configured(
-                    &crate::go_uri::Uri::parse(uri)?,
+                    &crate::compat::uri::Uri::parse(uri)?,
                     Some(value),
                 )?;
                 let acknowledgements =
-                    crate::kafka::acks::Bound::bind(&crate::go_uri::Uri::parse(uri)?)?;
+                    crate::kafka::acks::Bound::bind(&crate::compat::uri::Uri::parse(uri)?)?;
                 acknowledgements.auto_create(Some(value))?;
                 acknowledgements.configured(Some(value))?;
                 if let Some(codec) = fields
@@ -472,12 +472,12 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     }
                 }
                 let mut limits = crate::codec_config::Limits::default();
-                limits.apply(&crate::go_uri::Uri::parse(uri)?, Some(value))?;
+                limits.apply(&crate::compat::uri::Uri::parse(uri)?, Some(value))?;
                 limits.validate()?;
                 fields.remove("kafka_client_id");
                 crate::kafka::client_id::configured(uri, Some(value))?;
                 crate::kafka::sasl::Options::configured(
-                    &crate::go_uri::Uri::parse(uri)?,
+                    &crate::compat::uri::Uri::parse(uri)?,
                     Some(value),
                 )?
                 .runtime()?;
@@ -788,7 +788,7 @@ pub(crate) fn metadata_query(mut response: Value) -> Value {
 }
 
 pub(crate) fn mask(raw: &str) -> String {
-    crate::go_uri::mask_public_sink(raw).unwrap_or_default()
+    crate::compat::uri::mask_public_sink(raw).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -1598,7 +1598,7 @@ mod pinned_mask_sink_tests {
         serde_json::from_str(r####"[{"masked":"mysql://root:xxxxx@127.0.0.1:3306/?time-zone=Asia/Shanghai","original":true,"uri":"mysql://root:123456@127.0.0.1:3306/?time-zone=Asia/Shanghai"},{"masked":"kafka://127.0.0.1:9093/cdc?sasl-mechanism=SCRAM-SHA-256&sasl-password=xxxxx&sasl-user=ticdc","original":true,"uri":"kafka://127.0.0.1:9093/cdc?sasl-mechanism=SCRAM-SHA-256&sasl-user=ticdc&sasl-password=verysecure"},{"masked":"kafka://localhost/topic?a=first&sasl-password=xxxxx&z=last","original":false,"uri":"kafka://localhost/topic?z=last&sasl-password=secret&a=first"},{"masked":"kafka://localhost/topic?a=1&b=2&sasl-password=xxxxx","original":false,"uri":"kafka://localhost/topic?sasl-password=one&b=2&sasl-password=two&a=1"},{"masked":"kafka://localhost/topic?sasl-password=xxxxx&z=last","original":false,"uri":"kafka://localhost/topic?bad=%zz&sasl-password=secret&z=last"},{"masked":"kafka://localhost/topic?sasl-password=xxxxx&%FF=x","original":false,"uri":"kafka://localhost/topic?%FF=x&sasl-password=secret"},{"masked":"kafka://localhost/topic?sasl-password=xxxxx&x=%FF","original":false,"uri":"kafka://localhost/topic?x=%FF&sasl-password=secret"},{"masked":"kafka://localhost/topic?sasl-password=xxxxx&x=~%2A%21%27%28%29","original":false,"uri":"kafka://localhost/topic?x=~*%21%27%28%29&sasl-password=secret"},{"masked":"kafka://localhost/topic?b=two+words&sasl-password=xxxxx","original":false,"uri":"kafka://localhost/topic?sa%73l-password=secret&b=two%20words"},{"masked":"kafka://localhost/topic?sasl-password=xxxxx","original":false,"uri":"kafka://localhost/topic?%ZZ=bad&sasl-password=secret"},{"masked":"kafka://localhost/topic?a=one&a=two&sasl-password=xxxxx","original":false,"uri":"kafka://localhost/topic?a=one&a=two&sasl-password=secret"},{"masked":"kafka://localhost/topic?sasl-password=xxxxx&x=1","original":false,"uri":"kafka://localhost/topic?sasl-password&x=1"},{"masked":"kafka://localhost/topic?SASL-PASSWORD=secret&b=two%20words","original":false,"uri":"kafka://localhost/topic?SASL-PASSWORD=secret&b=two%20words"},{"masked":"kafka://localhost/topic?sasl-password=one;discard=two&z=last","original":false,"uri":"kafka://localhost/topic?sasl-password=one;discard=two&z=last"}]"####).unwrap()
     }
     #[test]
-    fn pinned_go_mask_sink_uri_exact_original_cases() {
+    fn mask_sink_uri() {
         let cases = cases();
         let original: Vec<_> = cases
             .iter()
@@ -1613,7 +1613,7 @@ mod pinned_mask_sink_tests {
         }
     }
     #[test]
-    fn mask_sink_query_canonicalization_matches_pinned_go_witnesses() {
+    fn sink_query_masking_preserves_canonical_order() {
         let cases = cases();
         let witnesses: Vec<_> = cases
             .iter()

@@ -1,13 +1,13 @@
-//! Native preflight config rules over the Go-bound API object. Storage checking
+//! Native preflight config rules over the decoded API object. Storage checking
 //! is supplied by the caller and awaited at its native position, before later
 //! sync-point/scheduler/integrity rules. The CLI explicitly skips redo storage
 //! I/O during local validation; API validation keeps the default check enabled.
-use crate::{config_binding, go_uri::Uri};
+use crate::{
+    compat::{escape, uri::Uri},
+    config_binding,
+};
 use serde_json::{json, Value};
 use std::{fmt, future::Future};
-
-#[path = "go_quote.rs"]
-pub(crate) mod go_quote;
 
 #[path = "sink_uri_parameters.rs"]
 mod sink_uri_parameters;
@@ -138,7 +138,7 @@ pub(crate) fn normalize(bound: &Value) -> Result<Value> {
 }
 
 pub(crate) fn protocol(name: &str) -> Option<&'static str> {
-    Some(match crate::filter::go_lowercase(name).as_ref() {
+    Some(match crate::filter::simple_lowercase(name).as_ref() {
         "default" | "open-protocol" => "open-protocol",
         "flat-avro" | "avro" => "avro",
         "canal" => "canal",
@@ -152,7 +152,7 @@ pub(crate) fn protocol(name: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
-fn go_bool(bytes: &[u8]) -> Result<bool> {
+fn parse_bool(bytes: &[u8]) -> Result<bool> {
     match bytes {
         b"1" | b"t" | b"T" | b"TRUE" | b"true" | b"True" => Ok(true),
         b"0" | b"f" | b"F" | b"FALSE" | b"false" | b"False" => Ok(false),
@@ -203,7 +203,7 @@ fn large_message(config: &mut Value, protocol: &str, uri: &Uri) -> Result<()> {
     let enabled = if uri.get("enable-tidb-extension").is_empty() {
         false
     } else {
-        go_bool(uri.get("enable-tidb-extension"))?
+        parse_bool(uri.get("enable-tidb-extension"))?
     };
     if text(&config["large_message_handle_compression"]).is_empty() {
         set(config, "large_message_handle_compression", "none");
@@ -320,7 +320,7 @@ fn validate_routing_expression(field: &str, expression: &str) -> Result<()> {
                 "CDC:ErrInvalidTableRoutingRule",
                 format!(
                     "{field} {} must contain only literal text, {{schema}}, and {{table}}",
-                    go_quote::quote(expression)
+                    escape::quote(expression)
                 ),
             ));
         };
@@ -641,7 +641,7 @@ where
         ));
     }
     if count > 8192 {
-        // Preserve the pinned Go FastGenByArgs formatting, including its
+        // Preserve the reference FastGenByArgs formatting, including its
         // unexpanded nested placeholder and extra argument suffix.
         return Err(Error::invalid(
             "invalid replica config, event-collector-batch-count must be set not larger than %d%!(EXTRA int=8192)",
@@ -664,7 +664,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn pinned_go_region_per_span_adjustment_preserves_exact_original_inputs() {
+    async fn region_per_span_adjustment_preserves_exact_original_inputs() {
         for (per_span, expected) in [(200, 100), (80, 80)] {
             let bound = config_binding::bind(json!({
                 "sink_uri":"kafka://localhost:9092/test",
@@ -777,7 +777,7 @@ mod tests {
 
 #[cfg(test)]
 mod pinned_batch_config_tests {
-    // Original assertions: TiCDC v8.5.8 pkg/config/replica_config_test.go.
+    // Replica configuration cases from TiCDC v8.5.8.
     use crate::{config_binding, replica_validation};
     use serde_json::{json, Value};
 
@@ -800,7 +800,7 @@ mod pinned_batch_config_tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_replica_batch_configuration_preserves_all_original_assertions() {
+    async fn replica_batch_configuration_preserves_all_original_assertions() {
         let input = fixture();
         assert_eq!(input["maximum_count"], 8192);
         let originals = input["cases"]
@@ -823,7 +823,7 @@ mod pinned_batch_config_tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_replica_batch_diagnostics_preserve_native_messages_and_precedence() {
+    async fn replica_batch_diagnostics_preserve_native_messages_and_precedence() {
         let input = fixture();
         let cases = input["cases"].as_array().unwrap();
         assert_eq!(cases.len(), 10);
@@ -867,7 +867,7 @@ mod pinned_sink_config_tests {
     }
 
     #[test]
-    fn pinned_go_csv_configuration_preserves_original_cases_and_errors() {
+    fn csv_configuration_preserves_original_cases_and_errors() {
         let data = fixture();
         assert_eq!(data["commit"], "07713a9579ca948514e5e208cb8aa81a2afc6790");
         let rows: Vec<_> = data["observations"]
@@ -886,7 +886,7 @@ mod pinned_sink_config_tests {
     }
 
     #[test]
-    fn pinned_go_large_message_configuration_preserves_original_calls_and_states() {
+    fn large_message_configuration_preserves_original_calls_and_states() {
         let data = fixture();
         let mut validations = 0;
         let mut getters = 0;
@@ -920,7 +920,7 @@ mod pinned_sink_config_tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_sink_config_errors_survive_native_binding_and_prepare() {
+    async fn sink_config_errors_survive_native_binding_and_prepare() {
         let data = fixture();
         let mut validations = 0;
         for row in data["observations"].as_array().unwrap() {
@@ -956,7 +956,7 @@ mod pinned_sink_config_tests {
 
 #[cfg(test)]
 mod pinned_sink_uri_tests {
-    //! Preserve observed native calls and URI precedence from the original Go tests.
+    //! Preserve observed native calls and URI precedence from the original tests.
     //! The transaction root includes validation and its following split getter.
     use super::*;
 
@@ -984,7 +984,7 @@ mod pinned_sink_uri_tests {
     }
 
     #[test]
-    fn pinned_go_sink_uri_preserves_protocol_precedence_and_native_errors() {
+    fn sink_uri_preserves_protocol_precedence_and_native_errors() {
         let data = fixture();
         assert_eq!(data["commit"], "07713a9579ca948514e5e208cb8aa81a2afc6790");
         let mut count = 0;
@@ -1003,7 +1003,7 @@ mod pinned_sink_uri_tests {
     }
 
     #[test]
-    fn pinned_go_transaction_validation_preserves_native_errors_and_state() {
+    fn transaction_validation_preserves_native_errors_and_state() {
         let data = fixture();
         let (mut adjustments, mut getters) = (0, 0);
         let mut previous_atomicity: Option<String> = None;
@@ -1056,7 +1056,7 @@ mod pinned_sink_uri_tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_sink_uri_diagnostics_survive_complete_native_binding() {
+    async fn sink_uri_diagnostics_survive_complete_native_binding() {
         let data = fixture();
         let mut count = 0;
         for row in data["observations"].as_array().unwrap() {
@@ -1095,7 +1095,7 @@ mod pinned_sink_compatibility_tests {
     use sink_uri_parameters::check_compatibility;
 
     #[test]
-    fn pinned_go_sink_update_compatibility_preserves_all_four_original_cases() {
+    fn sink_update_compatibility_preserves_all_four_original_cases() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/original-sink-update-bootstrap-cases.json"
         ))
@@ -1153,7 +1153,7 @@ mod pinned_sink_compatibility_tests {
     }
 
     #[test]
-    fn native_go_scalar_pointer_and_storage_path_edges_match_all_2466_cases() {
+    fn scalar_pointer_and_storage_path_edges_match_all_2466_cases() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/sink-compatibility-edge-native.json"
         ))
@@ -1179,7 +1179,7 @@ mod pinned_sink_compatibility_tests {
             let code = result.as_ref().err().and_then(|error| error.code);
             assert_eq!(code, row["code"].as_str(), "{}", row["name"]);
             if code == Some("CDC:ErrIncompatibleSinkConfig") {
-                // Go renders these two parameter maps in nondeterministic order.
+                // TiCDC renders these two parameter maps in nondeterministic order.
                 assert_eq!(
                     conflict_parameters(&error),
                     conflict_parameters(row["error"].as_str().unwrap()),
@@ -1241,7 +1241,7 @@ mod pinned_storage_scheduler_tests {
             .collect()
     }
 
-    // This is a field-name projection using the existing generated Go contract.
+    // This is a field-name projection using the existing generated TiCDC contract.
     // Validation and every adjustment still run in the production functions.
     fn project(value: &Value, schema: &Value) -> Value {
         if value.is_null() {
@@ -1255,7 +1255,10 @@ mod pinned_storage_scheduler_tests {
                     .iter()
                     .map(|(name, value)| {
                         let field = &schema["fields"][name];
-                        assert!(!field.is_null(), "unmapped Go configuration field {name}");
+                        assert!(
+                            !field.is_null(),
+                            "unmapped TiCDC configuration field {name}"
+                        );
                         (
                             field["json"].as_str().unwrap().to_owned(),
                             project(value, field),
@@ -1276,7 +1279,7 @@ mod pinned_storage_scheduler_tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_storage_index_width_repeats_full_validation() {
+    async fn storage_index_width_repeats_full_validation() {
         let native = fixture();
         let rows = observations(&native, "TestValidateAndAdjustStorageConfig");
         assert_eq!(rows.len(), 4);
@@ -1323,7 +1326,7 @@ mod pinned_storage_scheduler_tests {
     }
 
     #[test]
-    fn pinned_go_scheduler_default_preserves_present_false_value() {
+    fn scheduler_default_preserves_present_false_value() {
         let native = fixture();
         let rows = observations(
             &native,
@@ -1342,7 +1345,7 @@ mod pinned_storage_scheduler_tests {
     }
 
     #[test]
-    fn pinned_go_scheduler_adjustment_stage_preserves_all_original_calls() {
+    fn scheduler_adjustment_stage_preserves_all_original_calls() {
         let native = fixture();
         let schema: Value =
             serde_json::from_str(include_str!("../native_toml/native_toml_schema.json")).unwrap();
@@ -1369,7 +1372,7 @@ mod pinned_storage_scheduler_tests {
             );
             assert_eq!(value, project(&row["output"]["scheduler"], schema));
             if index == 5 {
-                // The raw nil pointer survives; GetOrZero in the Go assertion is false.
+                // The raw nil pointer survives; GetOrZero in the upstream assertion is false.
                 assert!(value["enable_splittable_check"].is_null());
             }
         }
@@ -1416,7 +1419,7 @@ mod pinned_routing_config_tests {
     }
 
     #[test]
-    fn pinned_go_table_route_preserves_every_original_result_and_field() {
+    fn table_route_preserves_every_original_result_and_field() {
         let cases = rows("TestValidateTableRoute");
         assert_eq!(cases.len(), 3);
         for row in cases {
@@ -1427,7 +1430,7 @@ mod pinned_routing_config_tests {
     }
 
     #[test]
-    fn pinned_go_routing_expression_accepts_every_original_literal_and_placeholder() {
+    fn routing_expression_accepts_every_original_literal_and_placeholder() {
         let cases = rows("TestValidateRoutingExpression");
         assert_eq!(cases.len(), 14);
         for row in cases {
@@ -1442,7 +1445,7 @@ mod pinned_routing_config_tests {
     }
 
     #[test]
-    fn pinned_go_routing_expression_rejects_every_original_invalid_expression_with_native_code() {
+    fn routing_expression_rejects_every_original_invalid_expression_with_native_code() {
         let cases = rows("TestValidateRoutingExpressionRejectsInvalidExpressions");
         assert_eq!(cases.len(), 11);
         for row in cases {
@@ -1457,7 +1460,7 @@ mod pinned_routing_config_tests {
     }
 
     #[test]
-    fn routing_error_arguments_preserve_actual_go_unicode_and_control_diagnostics() {
+    fn routing_error_arguments_preserve_reference_unicode_and_control_diagnostics() {
         let cases = rows("TestCodexRoutingQuotationSupplement");
         assert_eq!(cases.len(), 18);
         for row in cases {
@@ -1472,10 +1475,10 @@ mod pinned_routing_config_tests {
     }
 
     #[test]
-    fn routing_quoted_bytes_preserve_go_controls_unicode_and_invalid_utf8() {
+    fn routing_quoted_bytes_preserve_controls_unicode_and_invalid_utf8() {
         use base64::Engine;
         let quotation: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/go-routing-string-quotation.json"
+            "../../../tests/fixtures/routing-string-quotation.json"
         ))
         .unwrap();
         let cases = quotation["quote_cases"].as_array().unwrap();
@@ -1484,10 +1487,7 @@ mod pinned_routing_config_tests {
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(row["bytes"].as_str().unwrap())
                 .unwrap();
-            assert_eq!(
-                go_quote::quote_bytes(&bytes),
-                row["quoted"].as_str().unwrap()
-            );
+            assert_eq!(escape::quote_bytes(&bytes), row["quoted"].as_str().unwrap());
         }
     }
 
@@ -1509,7 +1509,7 @@ mod pinned_routing_config_tests {
 
 #[cfg(test)]
 mod pinned_partial_config_tests {
-    //! Exact partial ReplicaConfig inputs from the original Go full validation root.
+    //! Exact partial ReplicaConfig inputs from the original full validation root.
     use super::*;
 
     fn project_scheduler(value: &Value, schema: &Value) -> Value {
@@ -1663,7 +1663,7 @@ mod pinned_partial_config_tests {
 
 #[cfg(test)]
 mod pinned_redo_io_tests {
-    //! The pinned Go ReplicaConfig and redo storage-option assertions.
+    //! The reference ReplicaConfig and redo storage-option assertions.
     use super::*;
 
     fn reference(name: &str) -> Value {

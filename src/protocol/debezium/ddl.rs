@@ -287,7 +287,7 @@ impl UnsupportedDdlType {
 }
 impl std::fmt::Display for UnsupportedDdlType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // Preserve the pinned Go error's historical %%s formatting of ActionType.
+        // Preserve the reference error's historical %%s formatting of ActionType.
         write!(
             f,
             "[{}]unsupport ddl type %!s(uint8={}), query {}",
@@ -403,7 +403,7 @@ mod tests {
         assert_eq!(parsed[3]["type"]["Decimal"], 3);
         assert_eq!(
             parsed[3]["default"], "CURRENT_TIMESTAMP",
-            "original Go NOW default canonicalization"
+            "original NOW default canonicalization"
         );
         assert_eq!(parsed[4]["type"]["Flen"], 4);
         assert_eq!(parsed[4]["default"], "1970");
@@ -433,7 +433,7 @@ mod tests {
         assert_eq!(parsed[2]["type"]["Decimal"], 3);
         assert_eq!(
             parsed[2]["default"], "CURRENT_TIMESTAMP",
-            "original Go cloned NOW default canonicalization"
+            "original cloned NOW default canonicalization"
         );
         parsed[1]["type"]["Decimal"] = json!(6);
         assert_eq!(original, before);

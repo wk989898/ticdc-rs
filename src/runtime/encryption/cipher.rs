@@ -174,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn nist_blocks_partial_payloads_and_full_counter_carry_match_original_go() {
+    fn nist_vectors_cover_partial_blocks_and_full_counter_carry() {
         let observed = fixture();
         assert_eq!(observed.valid.len(), 43);
         assert_eq!(observed.block_size, IV_SIZE);

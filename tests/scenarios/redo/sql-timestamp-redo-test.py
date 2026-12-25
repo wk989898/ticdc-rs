@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Historical SQL DDL clocks in redo with Rust and unmodified Go recovery."""
+"""Historical SQL DDL clocks in redo with Rust and upstream recovery."""
 from control_test import *
 import hashlib
 import sqlite3

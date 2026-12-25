@@ -1044,13 +1044,13 @@ mod original_registry_tests {
             return;
         }
         assert_eq!(actual[0], 0);
-        let go_id = i32::from_be_bytes(expected[1..5].try_into().unwrap());
+        let reference_id = i32::from_be_bytes(expected[1..5].try_into().unwrap());
         let actual_id = i32::from_be_bytes(actual[1..5].try_into().unwrap());
         let expected_schema = cache
             .as_object()
             .unwrap()
             .values()
-            .find(|entry| entry["schema_id"]["confluent"].as_i64() == Some(i64::from(go_id)))
+            .find(|entry| entry["schema_id"]["confluent"].as_i64() == Some(i64::from(reference_id)))
             .unwrap()["codec"]["schema"]
             .as_str()
             .unwrap();
@@ -1293,14 +1293,14 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_schemas_and_exact_binary_records() {
+    fn schemas_and_exact_binary_records() {
         check_native_fixture(
             include_str!("../../../tests/fixtures/avro-registry-native.json"),
             672,
         );
     }
     #[test]
-    fn pinned_go_defaults_and_nullable_union_order() {
+    fn defaults_and_nullable_union_order() {
         check_native_fixture(
             include_str!("../../../tests/fixtures/avro-registry-defaults-native.json"),
             208,
@@ -1407,7 +1407,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_temporal_checksum_roundtrip_preserves_encoder_bytes() {
+    fn temporal_checksum_roundtrip_preserves_encoder_bytes() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/avro-registry-roundtrip-native.json"
         ))
@@ -1460,7 +1460,7 @@ mod tests {
                 native_rejected.push(case["name"].as_str().unwrap());
             }
         }
-        // These failures are reproduced entirely by the pinned Go encoder/decoder.
+        // These failures are reproduced entirely by the reference encoder/decoder.
         // Their source checksum must remain intact in the Rust encoder as well.
         assert_eq!(
             native_rejected,
@@ -1677,7 +1677,7 @@ mod tests {
             "http://replacement:8081"
         );
         updated["sink"]["schema_registry"] = current["sink"]["schema_registry"].clone();
-        // The Go CLI sets this flag after successful table verification and the
+        // The upstream CLI sets this flag after successful table verification and the
         // typed API sink includes these two nullable, non-omitempty fields.
         assert_eq!(updated["ignore_ineligible_table"], true);
         updated
@@ -1778,7 +1778,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn native_api_codec_integrity_projection_matches_complete_go_chain() {
+    async fn native_api_codec_integrity_projection_matches_complete_chain() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/native-codec-config.json"
         ))

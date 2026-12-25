@@ -289,7 +289,7 @@ impl super::Pd {
 mod tests {
     use super::*;
     #[test]
-    fn actual_go_gc_wire_projection_matches_modern_and_legacy_requests() {
+    fn gc_wire_projection_matches_modern_and_legacy_requests() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/keyspace-gc-native.json"
         ))
@@ -356,9 +356,9 @@ mod tests {
                 .step_by(2)
                 .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
                 .collect::<Vec<_>>();
-            // Field order is not part of the protobuf wire contract. Go's
+            // Field order is not part of the protobuf wire contract. TiCDC's
             // gogo generator emits the oneof last; Prost sorts by tag.
-            // Decode the actual Go bytes, preserving every projected field
+            // Decode the reference bytes, preserving every projected field
             // and oneof presence, before comparing canonical encodings.
             let expected = match row["kind"].as_str().unwrap() {
                 "get_state" | "list_barriers" => {

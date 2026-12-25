@@ -3,7 +3,7 @@ pub(crate) mod gssapi;
 pub(crate) mod oauth;
 pub(crate) mod scram;
 use super::retry::Error;
-use crate::go_uri::Uri;
+use crate::compat::uri::Uri;
 use base64::{
     engine::{
         general_purpose::{GeneralPurpose, GeneralPurposeConfig},
@@ -221,7 +221,7 @@ impl Options {
         assign(&mut self.password, "sasl-password")?;
         if let Some(value) = merged(uri, configured, "sasl-mechanism")?.filter(|v| !v.is_empty()) {
             let raw = super::string_options::json_string(&value);
-            self.mechanism = match crate::filter::go_lowercase(&raw).as_ref() {
+            self.mechanism = match crate::filter::simple_lowercase(&raw).as_ref() {
                 "plain" => "PLAIN",
                 "scram-sha-256" => "SCRAM-SHA-256",
                 "scram-sha-512" => "SCRAM-SHA-512",
@@ -235,7 +235,7 @@ impl Options {
             merged(uri, configured, "sasl-gssapi-auth-type")?.filter(|v| !v.is_empty())
         {
             let raw = super::string_options::json_string(&value);
-            self.gssapi.auth_type = match crate::filter::go_lowercase(&raw).as_ref() {
+            self.gssapi.auth_type = match crate::filter::simple_lowercase(&raw).as_ref() {
                 "user" => 1,
                 "keytab" => 2,
                 _ => return Err(Error::wrapped(format!("unknown {raw} auth type"))),
@@ -522,7 +522,7 @@ mod tests {
         })
     }
     #[test]
-    fn original_apply_sasl_assertions_match_pinned_go() {
+    fn sasl_options_match_reference_cases() {
         let fixture = fixture();
         let rows = fixture["rows"].as_array().unwrap();
         let rows = rows
@@ -562,7 +562,7 @@ mod tests {
         println!("SASL_OPTIONS_RECEIPT {}", json!({"rows":observations}));
     }
     #[test]
-    fn original_complete_sarama_sasl_factory_assertions_match_pinned_go() {
+    fn sasl_factory_matches_reference_settings() {
         let fixture = fixture();
         let rows = fixture["rows"]
             .as_array()

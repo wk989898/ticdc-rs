@@ -1,4 +1,4 @@
-//! Modern client-go c8df6cb58d57 transaction visibility loading. The etcd
+//! Modern TiKV client c8df6cb58d57 transaction visibility loading. The etcd
 //! compatibility source is chosen from authoritative keyspace GC/group config.
 use super::{check, gc, pdpb, PdClient};
 use crate::{etcdserverpb::kv_client::KvClient, keyspacepb::KeyspaceMeta};
@@ -234,7 +234,7 @@ mod tests {
     use prost::Message;
 
     #[test]
-    fn actual_go_gc_policy_and_member_projection_match() {
+    fn gc_policy_and_member_projection_match() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/keyspace-visibility-native.json"
         ))

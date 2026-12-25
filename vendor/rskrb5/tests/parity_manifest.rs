@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 #[test]
-fn gokrb5_parity_manifest_has_expected_target_and_areas() {
-    let manifest: toml::Table = include_str!("../docs/gokrb5-parity.toml")
+fn parity_manifest_has_expected_target_and_areas() {
+    let manifest: toml::Table = include_str!("../docs/parity.toml")
         .parse()
         .expect("gokrb5 parity manifest is valid TOML");
 

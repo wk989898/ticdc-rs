@@ -1,6 +1,6 @@
 //! TiDB BR S3 URI extraction used by native redo. Keep the original URI for
 //! archive identity; backend options follow ParseBackend, rather than URL forms.
-use crate::{filter::go_lowercase, go_uri::Uri};
+use crate::{compat::uri::Uri, filter::simple_lowercase};
 use anyhow::{ensure, Context, Result};
 use axum::http::{Method, Request};
 use object_store::{
@@ -54,7 +54,7 @@ impl Config {
             let Ok(key) = std::str::from_utf8(key) else {
                 continue;
             };
-            let key = go_lowercase(&key.replace('_', "-")).into_owned();
+            let key = simple_lowercase(&key.replace('_', "-")).into_owned();
             if !matches!(
                 key.as_str(),
                 "endpoint"

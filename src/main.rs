@@ -227,19 +227,9 @@ mod retry;
 #[path = "runtime/tls/mod.rs"]
 mod tls;
 
-// Compat.
-#[path = "compat/go_duration.rs"]
-mod go_duration;
-#[path = "compat/go_json/mod.rs"]
-mod go_json;
-#[path = "compat/go_time.rs"]
-mod go_time;
-#[path = "compat/go_uri/mod.rs"]
-mod go_uri;
-#[path = "compat/kernel.rs"]
-mod kernel;
-#[path = "compat/seahash.rs"]
-pub mod seahash;
+mod compat;
+use compat::kernel;
+pub use compat::seahash;
 
 pub mod google_kms {
     tonic::include_proto!("google.cloud.kms.v1");
@@ -369,7 +359,7 @@ mod compat_mounter_tests {
     }
 
     #[test]
-    fn pinned_go_done_jobs_receive_kv_timestamps_and_synced_jobs_are_ignored() {
+    fn done_jobs_receive_kv_timestamps_and_synced_jobs_are_ignored() {
         let reference = fixture();
         let setup: Value =
             serde_json::from_str(include_str!("../tests/fixtures/exchange-job.json")).unwrap();
@@ -457,7 +447,7 @@ mod compat_mounter_tests {
     }
 
     #[test]
-    fn pinned_go_chunk_appends_preserve_all_nine_checksum_and_row_index_assertions() {
+    fn chunk_appends_preserve_all_nine_checksum_and_row_index_assertions() {
         let reference = fixture();
         let case = &reference["chunk"];
         let table = Table::from_value(&case["table_info"], "test", "t").unwrap();

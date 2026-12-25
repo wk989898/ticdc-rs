@@ -20,7 +20,7 @@ impl Policy {
     }
 }
 pub(super) fn cutoff(checkpoint: u64, days: i64, zone: Tz) -> Result<String> {
-    // Native uses time.Duration(days)*24h, including Go's int64 arithmetic.
+    // Convert days to nanoseconds using wrapping 64-bit arithmetic.
     let ttl = days.wrapping_mul(86_400_000_000_000);
     let clock = DateTime::from_timestamp_millis((checkpoint >> 18) as i64)
         .context("cleanup checkpoint outside date range")?

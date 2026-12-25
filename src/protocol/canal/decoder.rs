@@ -1526,7 +1526,7 @@ mod original_scalar_tests {
                         assert_eq!(expected[0]["rows"], 1);
                         assert_eq!(expected[0]["callback_non_nil"], true);
                         assert_eq!(callbacks.load(Ordering::SeqCst), 0);
-                        // Supplemental Rust API check; the original Go type tests
+                        // Supplemental Rust API check; the original type tests
                         // left their no-op hooks unused.
                         actual.post_flush();
                         assert_eq!(callbacks.load(Ordering::SeqCst), 1);
@@ -1630,7 +1630,7 @@ mod original_scalar_tests {
                 expected_sessions
             }
         );
-        println!("CANAL_RUST_POST_FLUSH_PRESENCE {root};{packets} callbacks;original Go type hooks were not invoked");
+        println!("CANAL_RUST_POST_FLUSH_PRESENCE {root};{packets} callbacks;original type hooks were not invoked");
         println!("CANAL_ORIGINAL_SCALAR {root};{packets} complete packets;{rows} materialized rows;{fields} exact native fields");
     }
 
@@ -1978,9 +1978,7 @@ mod original_selection_tests {
             assert_eq!(input["table_info"]["pk_is_handle"], false);
             assert_eq!(native_row["synthetic_handle"], true);
         }
-        println!(
-            "CANAL_RUST_POST_FLUSH_PRESENCE {root};1 callback;original Go hook was not invoked"
-        );
+        println!("CANAL_RUST_POST_FLUSH_PRESENCE {root};1 callback;original hook was not invoked");
         println!("CANAL_ORIGINAL_SELECTION {root};1 complete packet;1 materialized row;{} exact native fields", actual.len());
     }
 
@@ -2265,7 +2263,7 @@ mod original_large_tests {
                     .unwrap(),
                 pending.bytes
             );
-            // The Go object itself was not retained. This is a fresh Rust publication.
+            // The upstream object itself was not retained. This is a fresh Rust publication.
         } else {
             assert!(message.packet.claim.is_none());
         }
@@ -2355,7 +2353,7 @@ mod original_large_tests {
                 let mut actual = stream_tests::scalar(&column.value, field.length);
                 let mut expected = expected["value"].clone();
                 if column.mysql_type == 16 {
-                    // Go BinaryLiteral.Compare ignores leading zero bytes.
+                    // Binary literal comparison ignores leading zero bytes.
                     actual.as_object_mut().unwrap().remove("native_literal_hex");
                     expected
                         .as_object_mut()
@@ -2382,9 +2380,7 @@ mod original_large_tests {
             drop(publisher);
             tokio::fs::remove_dir_all(directory).await.unwrap();
         }
-        println!(
-            "CANAL_RUST_POST_FLUSH_PRESENCE {root};1 callback;original Go hook was not invoked"
-        );
+        println!("CANAL_RUST_POST_FLUSH_PRESENCE {root};1 callback;original hook was not invoked");
         println!("CANAL_ORIGINAL_LARGE {root};1 complete reference packet;1 materialized row;{} exact native fields;fresh_Rust_claim_publication={claim}", actual.len());
     }
 
@@ -2619,7 +2615,7 @@ mod original_e2e_tests {
                         .remove("native_literal_hex");
                 } else if column.mysql_type == 254 && original["flags"].as_u64().unwrap() & 128 != 0
                 {
-                    // Go compares binary CHAR prefixes up to the shorter length.
+                    // TiCDC compares binary CHAR prefixes up to the shorter length.
                     let a = actual["hex"].as_str().unwrap();
                     let b = expected["hex"].as_str().unwrap();
                     let length = a.len().min(b.len());
@@ -2712,7 +2708,7 @@ mod original_e2e_tests {
                     } else {
                         None
                     };
-                    // The key-only root supplies an inert Go sql.DB and never
+                    // The key-only case supplies an unused database handle and never
                     // materializes or queries it. Only HasNext and packet maps follow.
                     if root == "TestNewCanalJSONMessageHandleKeyOnly4LargeMessage" {
                         assert_eq!(data["upstream_DB_nil"], false);

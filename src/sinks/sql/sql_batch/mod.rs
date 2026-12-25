@@ -50,7 +50,7 @@ impl Default for Spec {
 }
 impl Spec {
     pub fn parse(uri: &str) -> Result<Self> {
-        let uri = crate::go_uri::Uri::parse(uri)?;
+        let uri = crate::compat::uri::Uri::parse(uri)?;
         let mut spec = Self::default();
         for (key, target, cap, zero) in [
             ("max-txn-row", &mut spec.max_rows, 2048, false),
@@ -100,7 +100,7 @@ impl Spec {
 /// Native config merges replica fields first, then nonempty URI values.
 pub(crate) fn project(uri: &str, replica: &Value) -> Result<String> {
     let mut url = reqwest::Url::parse(&crate::sql_sink::connection_uri(uri)?)?;
-    let raw = crate::go_uri::Uri::parse(uri)?;
+    let raw = crate::compat::uri::Uri::parse(uri)?;
     if raw.get("safe-mode").is_empty() && replica["sink"]["safe_mode"] == true {
         url.query_pairs_mut().append_pair("safe-mode", "true");
     }

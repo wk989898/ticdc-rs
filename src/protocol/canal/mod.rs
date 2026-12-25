@@ -29,14 +29,14 @@ fn disabled(value: &bool) -> bool {
 
 impl Config {
     pub(crate) fn bind_output_row_key(&mut self, uri: &str) -> Result<()> {
-        let parsed = crate::go_uri::Uri::parse(uri)?;
+        let parsed = crate::compat::uri::Uri::parse(uri)?;
         self.output_row_key = match parsed.get("output-row-key") {
             b"" | b"0" | b"f" | b"F" | b"FALSE" | b"false" | b"False" => false,
             b"1" | b"t" | b"T" | b"TRUE" | b"true" | b"True" => true,
             bytes => {
                 return Err(crate::ddl::Fatal(format!(
                     "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing {}: invalid syntax",
-                    crate::replica_validation::go_quote::quote_bytes(bytes)
+                    crate::compat::escape::quote_bytes(bytes)
                 )).into());
             }
         };
@@ -720,7 +720,7 @@ mod encoder_options_tests {
 
 #[cfg(test)]
 mod original_metadata_tests {
-    //! Original Canal DDL, checkpoint, and routed-name contracts, using captured Go inputs.
+    //! Original Canal DDL, checkpoint, and routed-name contracts, using captured inputs.
     use super::{decoder, Config};
     use crate::{codec::Table, large_message::Compression, message::Message};
     use base64::{engine::general_purpose::STANDARD, Engine};

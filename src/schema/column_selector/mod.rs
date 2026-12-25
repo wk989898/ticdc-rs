@@ -217,7 +217,7 @@ mod tests {
     use crate::large_message::{Compression, Spec as Large};
 
     #[test]
-    fn pinned_go_selection_validation_and_both_codecs() {
+    fn selection_validation_and_both_codecs() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/column-selector-native.json"
         ))

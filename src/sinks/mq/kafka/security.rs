@@ -30,7 +30,7 @@ fn boolean(value: &str) -> Result<bool> {
 }
 impl Spec {
     pub(crate) fn parse(uri: &str, configured: Option<&Value>) -> Result<Option<Self>> {
-        let uri = crate::go_uri::Uri::parse(uri)?;
+        let uri = crate::compat::uri::Uri::parse(uri)?;
         let text = |key: &str| -> Result<Option<String>> {
             if let Some(value) = uri
                 .query
@@ -293,7 +293,7 @@ mod original_options_test {
     use serde_json::json;
 
     #[test]
-    fn original_apply_tls_assertions_match_pinned_go() {
+    fn tls_options_match_reference_cases() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/original-kafka-tls-options-native.json"
         ))
@@ -302,7 +302,7 @@ mod original_options_test {
         assert_eq!(rows.len(), 5);
         for row in rows {
             let uri = row["uri"].as_str().unwrap();
-            assert!(crate::go_uri::Uri::parse(uri).is_ok());
+            assert!(crate::compat::uri::Uri::parse(uri).is_ok());
             let result = Spec::parse(uri, None);
             let error = result
                 .as_ref()

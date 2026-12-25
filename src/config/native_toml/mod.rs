@@ -164,7 +164,7 @@ pub(crate) async fn complete_create(
     sink_uri: &str,
     schema_registry: &str,
 ) -> Result<Value> {
-    let uri = crate::go_uri::Uri::parse(sink_uri)?;
+    let uri = crate::compat::uri::Uri::parse(sink_uri)?;
     let mut replica = crate::replica_validation::validate_and_adjust_with_options(
         replica,
         uri,

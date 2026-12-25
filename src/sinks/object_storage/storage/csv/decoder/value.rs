@@ -7,7 +7,7 @@ mod float;
 mod integer;
 mod temporal;
 
-// Go StdEncoding requires padding but accepts nonzero unused trailing bits.
+// Require Base64 padding but allow nonzero unused trailing bits.
 const CSV_BASE64: GeneralPurpose = GeneralPurpose::new(
     &base64::alphabet::STANDARD,
     GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
@@ -203,7 +203,7 @@ mod collation_boundary_tests {
     fn streaming_enum_set_materialization_matches_native_collations_and_schema_order() {
         let mut counts = [0usize; 3];
         for line in
-            include_str!("../../../../../../tests/fixtures/csv-collation-native-go.jsonl").lines()
+            include_str!("../../../../../../tests/fixtures/csv-collation-native.jsonl").lines()
         {
             let r: Value = serde_json::from_str(line).unwrap();
             let tp = r[1].as_u64().unwrap();
@@ -236,8 +236,7 @@ mod collation_boundary_tests {
         let mut counts = [0usize; 3];
         let mut streamed = 0;
         for line in
-            include_str!("../../../../../../tests/fixtures/csv-collation-native-byte-go.jsonl")
-                .lines()
+            include_str!("../../../../../../tests/fixtures/csv-collation-native-byte.jsonl").lines()
         {
             let r: Value = serde_json::from_str(line).unwrap();
             let kind = r[1].as_str().unwrap();

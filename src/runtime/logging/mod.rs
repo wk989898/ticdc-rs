@@ -24,7 +24,7 @@ pub(crate) fn scenario_diagnostics() -> bool {
 }
 
 pub(crate) fn level(value: &str) -> Result<LevelFilter> {
-    Ok(match crate::filter::go_lowercase(value).as_ref() {
+    Ok(match crate::filter::simple_lowercase(value).as_ref() {
         "debug" => LevelFilter::Debug,
         "" | "info" => LevelFilter::Info,
         "warn" | "warning" => LevelFilter::Warn,

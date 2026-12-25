@@ -60,7 +60,7 @@ fn field(text: &str, min: u32, max: u32, names: &[&str]) -> Result<u64> {
     }
     Ok(mask)
 }
-// Go time.Date resolves gaps/folds from the offset at the nominal UTC date,
+// The timestamp parser resolves gaps/folds from the offset at the nominal UTC date,
 // then corrects that offset at the candidate instant.
 fn date(zone: Tz, y: i32, month: u32, day: u32, h: u32, m: u32, s: u32) -> Option<DateTime<Tz>> {
     let naive = NaiveDate::from_ymd_opt(y, month, day)?.and_hms_opt(h, m, s)?;

@@ -119,7 +119,7 @@ impl<'a> Update<'a> {
         uri: &str,
         protocol: &str,
     ) -> std::result::Result<(), ApiError> {
-        let parsed = crate::go_uri::Uri::parse(uri)
+        let parsed = crate::compat::uri::Uri::parse(uri)
             .map_err(|e| bad(format!("[CDC:ErrSinkURIInvalid]{e}")))?;
         let topic = String::from_utf8_lossy(&parsed.path)
             .trim_matches('/')
@@ -204,7 +204,7 @@ impl<'a> Update<'a> {
         let native = self.entry.native.as_ref().unwrap();
         if blackhole && sink.is_some_and(|uri| !uri.starts_with("blackhole://")) {
             if let Some(uri) = sink.filter(|uri| crate::storage::is_storage(uri)) {
-                let parsed = crate::go_uri::Uri::parse(uri)
+                let parsed = crate::compat::uri::Uri::parse(uri)
                     .map_err(|_| bad("[CDC:ErrSinkURIInvalid]invalid storage URI"))?;
                 if matches!(parsed.scheme.as_str(), "s3" | "gs" | "gcs") && parsed.host.is_empty() {
                     return Err(bad("[CDC:ErrSinkURIInvalid]missing storage bucket"));
@@ -440,7 +440,7 @@ fn validate_transaction_order_update(
     let ordered = ordered_transactions(old);
     let uri = sink
         .filter(|uri| crate::sql_sink::is_sql(uri))
-        .map(crate::go_uri::Uri::parse)
+        .map(crate::compat::uri::Uri::parse)
         .transpose()?;
     let level = uri.as_ref().map(|uri| uri.get("transaction-atomicity"));
     anyhow::ensure!(

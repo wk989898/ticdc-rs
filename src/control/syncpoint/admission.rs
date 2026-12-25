@@ -104,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn reset_phases_match_the_fixed_go_oracle() {
+    fn reset_phases_match_the_reference() {
         let samples: Vec<serde_json::Value> = serde_json::from_str(include_str!(
             "../../../tests/fixtures/syncpoint-reset-native.json"
         ))

@@ -175,7 +175,7 @@ impl Spec {
         uri.set_query(None);
         let mut seen = BTreeSet::new();
         for (key, value) in fields {
-            // Go URL.Query().Get uses the first occurrence.
+            // Repeated query parameters use the first value.
             if seen.insert(key.clone()) {
                 uri.query_pairs_mut().append_pair(&key, &value);
             }
@@ -482,7 +482,7 @@ fn topic_name(name: &str) -> Result<String> {
     Ok(full)
 }
 
-/// pulsar-client-go's default JavaStringHash hashes the UTF-8 bytes.
+/// Pulsar's default partition hash applies JavaStringHash to UTF-8 bytes.
 pub fn table_hash(key: &str) -> u32 {
     key.bytes()
         .fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)))
@@ -1558,7 +1558,7 @@ mod native_http_tests {
     }
 
     #[tokio::test]
-    async fn native_http_errors_and_per_request_retry_deadlines_match_go() {
+    async fn native_http_errors_and_per_request_retry_deadlines_match_reference() {
         use ::pulsar::error::ServiceDiscoveryError;
         use ::pulsar::message::proto::ServerError;
         for (status, code) in [
@@ -1600,10 +1600,10 @@ mod native_http_tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires the retained pinned Go SDK producer reference binary"]
-    async fn native_original_go_sdk_uses_the_same_http_discovery_paths() {
-        let program = std::env::var_os("TICDC_PINNED_GO_PULSAR_PRODUCER")
-            .expect("pinned Go reference binary");
+    #[ignore = "requires the reference Pulsar producer binary"]
+    async fn reference_sdk_uses_the_same_http_discovery_paths() {
+        let program =
+            std::env::var_os("TICDC_PINNED_GO_PULSAR_PRODUCER").expect("reference binary");
         for topic in [
             "persistent://public/default/native-options",
             "persistent://tenant/cluster/namespace/events",
@@ -1627,20 +1627,20 @@ mod native_http_tests {
             );
             let result: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(result["success"], true, "{result}");
-            let go = http.requests.lock().await.clone();
+            let reference = http.requests.lock().await.clone();
             http.requests.lock().await.clear();
             let spec = native_spec(&http, topic, json!({"batching_max_messages":1}));
             send(&spec).await.unwrap();
             let rust = http.requests.lock().await.clone();
-            for (path, _) in &go {
+            for (path, _) in &reference {
                 assert!(
                     rust.iter().any(|(actual, _)| actual == path),
-                    "Go {go:?}; Rust {rust:?}"
+                    "Reference {reference:?}; Rust {rust:?}"
                 );
             }
             println!(
                 "ORIGINAL_GO_HTTP {}",
-                json!({"topic":topic,"result":result,"go_requests":go,"rust_requests":rust})
+                json!({"topic":topic,"result":result,"go_requests":reference,"rust_requests":rust})
             );
         }
         // Each side uses the identical HTTP peer; the request deadline and retry window
@@ -1683,9 +1683,9 @@ mod native_http_tests {
                 "{name}: {}",
                 String::from_utf8_lossy(&output.stderr)
             );
-            let go: Value = serde_json::from_slice(&output.stdout).unwrap();
-            assert_eq!(go["success"], success, "{name}: {go}");
-            let go_requests = http.requests.lock().await.clone();
+            let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(reference["success"], success, "{name}: {reference}");
+            let reference_requests = http.requests.lock().await.clone();
             http.requests.lock().await.clear();
             let mut spec = native_spec(&http, topic, json!({"connection_timeout":-1}));
             spec.native_options.as_mut().unwrap().operation_timeout_ns = operation_ns;
@@ -1700,24 +1700,24 @@ mod native_http_tests {
             let elapsed = started.elapsed();
             assert_eq!(rust.is_ok(), success, "{name}: {rust:?}");
             let rust_requests = http.requests.lock().await.clone();
-            assert_eq!(go_requests.len(), if success { 1 } else { 2 });
-            assert_eq!(rust_requests.len(), go_requests.len());
-            assert!(go_requests.iter().chain(&rust_requests).all(|(path, _)| path == "/admin/v2/persistent/public/default/native-options/partitions?checkAllowAutoCreation=true"));
+            assert_eq!(reference_requests.len(), if success { 1 } else { 2 });
+            assert_eq!(rust_requests.len(), reference_requests.len());
+            assert!(reference_requests.iter().chain(&rust_requests).all(|(path, _)| path == "/admin/v2/persistent/public/default/native-options/partitions?checkAllowAutoCreation=true"));
             let minimum_ms = if success { 200 } else { 290 };
             assert!(
-                go["elapsed_ns"].as_u64().unwrap() >= minimum_ms * 1_000_000,
-                "{name}: {go}"
+                reference["elapsed_ns"].as_u64().unwrap() >= minimum_ms * 1_000_000,
+                "{name}: {reference}"
             );
             assert!(elapsed >= Duration::from_millis(minimum_ms));
             if success {
-                assert_eq!(go["partitions"].as_array().unwrap().len(), 2);
+                assert_eq!(reference["partitions"].as_array().unwrap().len(), 2);
                 assert_eq!(rust.unwrap(), 2);
             }
             println!(
                 "ORIGINAL_GO_TIMEOUT {}",
                 json!({
-                    "case":name,"go":go,"rust_success":success,"rust_elapsed_ns":elapsed.as_nanos(),
-                    "go_requests":go_requests,"rust_requests":rust_requests,"operation_timeout_ns":operation_ns
+                    "case":name,"go":reference,"rust_success":success,"rust_elapsed_ns":elapsed.as_nanos(),
+                    "go_requests":reference_requests,"rust_requests":rust_requests,"operation_timeout_ns":operation_ns
                 })
             );
         }
@@ -1759,16 +1759,19 @@ mod native_http_tests {
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        let go: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(go["success"], false, "{go}");
+        let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(reference["success"], false, "{reference}");
         assert!(
-            go["error"]
+            reference["error"]
                 .as_str()
                 .unwrap()
                 .contains("TLS handshake timeout"),
-            "{go}"
+            "{reference}"
         );
-        assert!(go["elapsed_ns"].as_u64().unwrap() >= 9_000_000_000, "{go}");
+        assert!(
+            reference["elapsed_ns"].as_u64().unwrap() >= 9_000_000_000,
+            "{reference}"
+        );
         assert_eq!(http.accepted.load(Ordering::SeqCst), 1);
         assert!(http.requests.lock().await.is_empty());
         let mut spec = native_spec(&http, topic, json!({"connection_timeout":1}));
@@ -1793,7 +1796,7 @@ mod native_http_tests {
         println!(
             "ORIGINAL_GO_HTTP_TLS_TIMEOUT {}",
             json!({
-                "case":"https_handshake_deadline", "go":go, "rust_success":false,
+                "case":"https_handshake_deadline", "go":reference, "rust_success":false,
                 "rust_elapsed_ns":elapsed.as_nanos(), "handshake_delay_ms":12000,
                 "go_connections":1, "rust_connections":1, "http_requests":0,
                 "binary_connection_timeout_ns":1_000_000_000, "operation_timeout_ns":-50_000_000,
@@ -1803,7 +1806,7 @@ mod native_http_tests {
     }
 
     #[tokio::test]
-    async fn native_http_negative_operation_and_connection_timeouts_preserve_go_semantics() {
+    async fn native_http_negative_operation_and_connection_timeouts_preserve_semantics() {
         let http = HttpPeer::start(
             "pulsar://127.0.0.1:1",
             2,
@@ -2354,10 +2357,10 @@ mod native_wire_tests {
         }
     }
 
-    // Explicit differential probe: the normal suite does not require a Go toolchain or binary.
+    // Explicit differential probe: the normal suite does not require an external producer.
     #[tokio::test]
-    #[ignore = "requires the retained pinned Go SDK producer reference binary"]
-    async fn native_original_go_sdk_matches_message_deadline_boundaries() {
+    #[ignore = "requires the reference Pulsar producer binary"]
+    async fn reference_sdk_matches_message_deadline_boundaries() {
         let program = std::env::var_os("TICDC_PINNED_GO_PULSAR_PRODUCER")
             .expect("set TICDC_PINNED_GO_PULSAR_PRODUCER to the retained reference binary");
         for (name, operation, send, batch, delay, drop_first, success, minimum) in [
@@ -2499,12 +2502,12 @@ mod native_wire_tests {
                 "{name}: {}",
                 String::from_utf8_lossy(&output.stderr)
             );
-            let go: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-            assert_eq!(go["success"], true, "{name}: {go}");
-            assert_eq!(go["partitions"].as_array().unwrap().len(), 1);
+            let reference: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(reference["success"], true, "{name}: {reference}");
+            assert_eq!(reference["partitions"].as_array().unwrap().len(), 1);
             assert!(
-                go["elapsed_ns"].as_u64().unwrap() >= handshake_ms * 1_000_000,
-                "{name}: {go}"
+                reference["elapsed_ns"].as_u64().unwrap() >= handshake_ms * 1_000_000,
+                "{name}: {reference}"
             );
             let mut spec =
                 Spec::parse_native(&format!("{}/{topic}", peer.uri), &serde_json::json!({}))
@@ -2527,7 +2530,7 @@ mod native_wire_tests {
             println!(
                 "ORIGINAL_GO_TIMEOUT {}",
                 serde_json::json!({
-                    "case":name,"go":go,"rust_partitions":rust,"rust_elapsed_ns":elapsed.as_nanos(),
+                    "case":name,"go":reference,"rust_partitions":rust,"rust_elapsed_ns":elapsed.as_nanos(),
                     "handshake_delay_ms":handshake_ms,"connection_timeout_ns":connection_ns,"operation_timeout_ns":operation_ns
                 })
             );
@@ -2653,7 +2656,7 @@ mod tests {
     }
 
     #[test]
-    fn native_pulsar_column_selection_matches_pinned_go_canal_messages() {
+    fn native_pulsar_column_selection_matches_canal_messages() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/column-selector-native.json"
         ))
@@ -2738,7 +2741,7 @@ mod tests {
         }
     }
     #[test]
-    fn go_partition_hash_and_topic_templates_are_stable() {
+    fn partition_hash_and_topic_templates_are_stable() {
         assert_eq!(table_hash("test.items"), 0x273de364);
         assert!(topic_name("tenant/ns/{schema}").is_err());
         assert!(Spec::parse(
@@ -2786,7 +2789,7 @@ mod tests {
     async fn native_dml_injection_is_once_only_and_never_polls_delivery() {
         use std::sync::atomic::{AtomicBool, Ordering};
         let point = "ticdc-rs/pulsar/PulsarSinkAsyncSendError";
-        // Go's injection ignores the return value, including false.
+        // TiCDC's injection ignores the return value, including false.
         crate::failpoints::enable(point, "1*return(false)")
             .await
             .unwrap();

@@ -1,4 +1,4 @@
-//! Transactional API v2 key boundaries from client-go a2b634d170d9.
+//! Transactional API v2 key boundaries from TiKV client a2b634d170d9.
 //! ID zero is valid for the codec; a NextGen admission policy may reject it.
 use anyhow::{ensure, Result};
 use std::borrow::Cow;
@@ -138,7 +138,7 @@ mod tests {
             .collect()
     }
     #[test]
-    fn actual_go_codec_keys_ranges_and_region_boundaries_match() {
+    fn codec_key_ranges_match_region_boundaries() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../tests/fixtures/keyspace-codec-native.json"
         ))

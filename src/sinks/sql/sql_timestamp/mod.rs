@@ -1,6 +1,6 @@
 //! SQL DDL evaluates CURRENT_TIMESTAMP in the source-derived session clock.
 //! Row delivery remains UTC; DDL temporarily uses the explicit or inherited
-//! target session zone. With an omitted zone, native Go still parses DATETIME
+//! target session zone. With an omitted zone, native TiCDC still parses DATETIME
 //! origin defaults in UTC, independently of that target session zone.
 use crate::{codec::Column, ddl::Ddl};
 use anyhow::{ensure, Context, Result};
@@ -97,8 +97,8 @@ fn datetime(text: &str) -> Option<NaiveDateTime> {
     (value.nanosecond() < 1_000_000_000).then_some(value)
 }
 
-// Go time.Date first looks up the offset at the wall clock interpreted as UTC,
-// then corrects it once at the candidate instant. This also preserves Go's
+// The timestamp parser first looks up the offset at the wall clock interpreted as UTC,
+// then corrects it once at the candidate instant. This also preserves TiCDC's
 // choices for ambiguous or nonexistent local times at DST transitions.
 fn unix_timestamp(text: &str, zone: Tz) -> Option<String> {
     let utc = local_datetime(text, zone)?;
@@ -139,7 +139,7 @@ pub(crate) fn native_timestamp_literal(text: &str, zone: Tz) -> Result<String> {
     if zone == chrono_tz::UTC || datetime(text).is_none() {
         return Ok(literal);
     }
-    // Use the target's own zone rules, as the Go sink does when it writes
+    // Use the target's own zone rules, as the upstream sink does when it writes
     // this local text in a named-zone SQL session. Preserve zero dates above.
     Ok(format!(
         "CONVERT_TZ({literal},{},'+00:00')",
@@ -261,7 +261,7 @@ fn defaults(statement: &mut Statement, mut visit: impl FnMut(&str, &mut Expr)) {
 }
 
 fn column<'a>(ddl: &'a Ddl, name: &str) -> Option<&'a Column> {
-    let lower = crate::filter::go_lowercase(name);
+    let lower = crate::filter::simple_lowercase(name);
     ddl.table
         .columns
         .iter()
@@ -358,11 +358,11 @@ fn origin_columns(query: &str, columns: &[OriginDefault], zone: Tz) -> Option<St
     let mut targets = BTreeSet::new();
     defaults(&mut statement, |name, expr| {
         if current(expr) {
-            targets.insert(crate::filter::go_lowercase(name).into_owned());
+            targets.insert(crate::filter::simple_lowercase(name).into_owned());
         }
     });
     for col in columns {
-        if !targets.contains(crate::filter::go_lowercase(&col.name).as_ref()) {
+        if !targets.contains(crate::filter::simple_lowercase(&col.name).as_ref()) {
             continue;
         }
         let Some(text) = col.value.as_deref().filter(|s| !s.is_empty()) else {
@@ -388,8 +388,8 @@ async fn injected(name: &str, query: &str) -> bool {
     };
     match value {
         serde_json::Value::Bool(value) => value,
-        serde_json::Value::String(value) => crate::filter::go_lowercase(query)
-            .contains(crate::filter::go_lowercase(&value).as_ref()),
+        serde_json::Value::String(value) => crate::filter::simple_lowercase(query)
+            .contains(crate::filter::simple_lowercase(&value).as_ref()),
         _ => true,
     }
 }
@@ -584,7 +584,7 @@ mod tests {
     }
 
     #[test]
-    fn origin_defaults_match_pinned_native_go_including_dst() {
+    fn origin_defaults_preserve_daylight_saving_transitions() {
         let samples: J = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/sql-timestamp-native.json"
         ))
@@ -641,13 +641,13 @@ mod tests {
 
     #[cfg(feature = "failpoints")]
     #[tokio::test]
-    async fn pinned_go_match_failpoint_value_preserves_all_eight_inputs() {
+    async fn match_failpoint_value_preserves_all_eight_inputs() {
         let query = "ALTER TABLE t ADD COLUMN c2 int";
         let name = format!("original-match-value-{}", uuid::Uuid::new_v4());
         let full_name = format!("ticdc-rs/sql/{name}");
         assert!(!injected(&name, query).await);
         let cases = [
-            // Go nil is represented by the native return() no-payload sentinel.
+            // A missing value is represented by the native return() no-payload sentinel.
             ("nil", "return()", json!({}), true),
             ("bool-true", "return(true)", json!(true), true),
             ("bool-false", "return(false)", json!(false), false),

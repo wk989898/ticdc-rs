@@ -245,7 +245,7 @@ mod tests {
             .collect()
     }
     #[test]
-    fn native_go_vectors_keep_float32_bits_and_exact_fixed_point_text() {
+    fn vectors_keep_float32_bits_and_exact_fixed_point_text() {
         let samples: Vec<Value> =
             serde_json::from_str(include_str!("../../tests/fixtures/vector-native.json")).unwrap();
         assert_eq!(samples.len(), 132);

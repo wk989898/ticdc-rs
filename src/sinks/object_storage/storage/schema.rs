@@ -1,5 +1,5 @@
 //! TiCDC v8.5.8 schema_*.json. The checksum deliberately excludes DDL fields
-//! and uses the Go checksum payload's Version=0, sorted columns and indentation.
+//! and uses the upstream checksum payload's Version=0, sorted columns and indentation.
 use crate::codec::Table;
 use anyhow::{ensure, Result};
 use serde::Serialize;
@@ -140,7 +140,7 @@ impl Schema {
                     .map(str::to_owned)
                     .collect();
                 let mut default = raw["default"].clone();
-                // Go decodes ColumnDefault's JSON numbers through float64.
+                // TiCDC decodes ColumnDefault's JSON numbers through float64.
                 if let Some(n) = default.as_f64().filter(|_| default.is_f64()) {
                     if n.fract() == 0.0 && n >= i64::MIN as f64 && n < i64::MAX as f64 {
                         default = Value::from(n as i64);
@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(schema.columns[4].precision.as_deref(), Some("30"));
     }
     #[test]
-    fn checksum_matches_official_go_with_ordering_html_and_js_escaping() {
+    fn checksum_preserves_field_order_and_html_and_script_escaping() {
         let column = |name: &str, tp: &str| Column {
             id: None,
             name: name.into(),

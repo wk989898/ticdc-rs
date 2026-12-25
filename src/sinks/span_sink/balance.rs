@@ -397,7 +397,7 @@ mod tests {
                 assert_eq!(layout.spans[0].span, whole(table, "a").spans[0].span);
             }
         }
-        // Go accepts every node at floor, even when the remainder is skewed.
+        // TiCDC accepts every node at floor, even when the remainder is skewed.
         let (tables, defaults) = fixture(&["a", "a", "a", "a", "b", "b", "c", "c"]);
         assert!(plan(&tables, &Plan::default(), &defaults, &nodes, 1024)
             .unwrap()

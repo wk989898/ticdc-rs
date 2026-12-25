@@ -78,7 +78,7 @@ pub fn unique_id() -> Result<String> {
 }
 pub fn storage(uri: &str) -> Result<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
-    let url = crate::go_uri::Uri::parse(&uri.replace('+', "%2B"))?;
+    let url = crate::compat::uri::Uri::parse(&uri.replace('+', "%2B"))?;
     ensure!(
         matches!(url.scheme.as_str(), "file" | "local" | "nfs"),
         "redo storage requires a file://, local:// or nfs:// URI"
@@ -329,7 +329,7 @@ impl Writer {
         fs::create_dir_all(root)?;
         ensure!(
             location.s3 || root.join("archive.sqlite").is_file() || !super::native::exists(root)?,
-            "native Go redo directories are read-only; choose a new capture directory"
+            "legacy redo directories are read-only; choose a new capture directory"
         );
         #[cfg(unix)]
         {
@@ -1105,7 +1105,7 @@ impl Writer {
                 .max(self.meta.floor());
             self.collect(until).await?;
         } else if self.native_gc && self.meta.checkpoint > self.meta.floor() {
-            // Native Go retains equality: a DDL at checkpoint may have been
+            // TiCDC retains equality: a DDL at checkpoint may have been
             // executed by the owner. Keep standalone retention semantics separate.
             if self
                 .native_gc_at
@@ -1408,7 +1408,7 @@ impl Reader {
         for (index, log) in logs.into_iter().enumerate() {
             let name = format!("native-{index}.log");
             let target = reader.root.join(&name);
-            // Copy into private reader storage before indexing. Go does not
+            // Copy into private reader storage before indexing. TiCDC does not
             // participate in Rust replay/GC locks and may rotate its own files.
             let (size, hash) = tokio::task::spawn_blocking(move || -> Result<_> {
                 let mut out = if log.path == target {
@@ -1452,7 +1452,7 @@ impl Reader {
             let mut file = File::open(reader.record_path(&name))?;
             loop {
                 // Keep at most 256 index entries and one decoded record in
-                // memory, even when an original Go segment is very large.
+                // memory, even when an original segment is very large.
                 let (next, rows, done) = tokio::task::spawn_blocking(move || -> Result<_> {
                     let mut rows = Vec::new();
                     let mut done = false;

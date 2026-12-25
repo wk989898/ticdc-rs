@@ -879,12 +879,12 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pinned_go_error_tests {
+mod error_tests {
     use super::*;
-    use crate::sql_writer::pinned_go_error_tests::{error, fixture};
+    use crate::sql_writer::error_tests::{error, fixture};
 
     #[tokio::test]
-    async fn pinned_go_syncpoint_ignore_exact_original_cases() {
+    async fn syncpoint_ignore() {
         let data = fixture();
         for row in data["original_roots"]["TestIsSyncPointIgnoreError"]
             .as_array()

@@ -1,6 +1,6 @@
-//! Native codec limits are positive signed Go ints, independently of the
+//! Native codec limits are positive signed integers, independently of the
 //! transport's request-buffer configuration and broker-adjusted message limit.
-use crate::go_uri::Uri;
+use crate::compat::uri::Uri;
 use serde_json::Value;
 use std::{fmt, num::IntErrorKind};
 
@@ -47,7 +47,7 @@ fn integer(bytes: &[u8]) -> Result<i64, Error> {
         code: "CDC:ErrSinkInvalidConfig",
         message: format!(
             "sink config invalid: strconv.ParseInt: parsing {}: {reason}",
-            crate::replica_validation::go_quote::quote_bytes(bytes)
+            crate::compat::escape::quote_bytes(bytes)
         ),
     })
 }
@@ -262,7 +262,7 @@ mod tests {
     }
 
     #[test]
-    fn actual_go_codec_limit_boundaries_and_query_binding() {
+    fn codec_limit_boundaries_and_query_binding() {
         let fixture = original();
         let rows = fixture["supplemental_observations"].as_array().unwrap();
         assert!(rows.len() >= 108);
@@ -275,7 +275,7 @@ mod tests {
             let result = match row["helper"].as_str().unwrap() {
                 "Apply" => limits.apply(&Uri::parse(row["uri"].as_str().unwrap()).unwrap(), None),
                 "Validate" => limits.validate(),
-                other => panic!("unmapped additional Go method {other}"),
+                other => panic!("unmapped additional TiCDC method {other}"),
             };
             assert_values(&limits, &row["after"]);
             assert_error(
@@ -288,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn actual_go_api_file_uri_and_producer_limit_precedence() {
+    fn api_file_uri_and_producer_limit_precedence() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/codec-file-limit-api-witnesses.json"
         ))
@@ -316,7 +316,7 @@ mod tests {
                     &error["code"],
                     &error["message"],
                 );
-                // The real Go sink helper replaces the requested byte limit with
+                // The real TiCDC sink helper replaces the requested byte limit with
                 // its supplied producer limit after applying file and URI values.
                 limits.max_message_bytes = row["producer_limit"].as_i64().unwrap();
             }

@@ -1,5 +1,5 @@
 //! Native Kafka socket timeouts retain nanoseconds and independent deadlines.
-use crate::go_uri::Uri;
+use crate::compat::uri::Uri;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{fmt, time::Duration};
@@ -62,7 +62,7 @@ impl Spec {
                 .or(file)
                 .filter(|v| !v.is_empty());
             if let Some(text) = text {
-                let nanos = crate::go_duration::parse(text)
+                let nanos = crate::compat::duration::parse(text)
                     .map_err(|error| Error(format!("kafka config invalid: {error}")))?;
                 if nanos <= 0 {
                     return Err(Error(format!("{key} must be greater than zero")));
@@ -169,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn actual_go_timeout_file_uri_boundaries_and_error_order() {
+    fn timeout_file_uri_boundaries_and_error_order() {
         let data = fixture();
         let rows = data["supplemental_observations"].as_array().unwrap();
         assert_eq!(rows.len(), 121);

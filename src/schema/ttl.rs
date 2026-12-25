@@ -157,7 +157,7 @@ mod tests {
     }
 
     #[test]
-    fn omitted_ttl_job_interval_matches_go_and_only_accepts_the_modern_default() {
+    fn omitted_ttl_job_interval_accepts_only_the_modern_default() {
         let mut schema = json!({"ttl_info":{"column":{"O":"t"},"interval_expr":"1","interval_time_unit":5,"enable":true,"job_interval":""}});
         let omitted = options(&schema, 0).unwrap();
         assert!(!omitted.contains("TTL_JOB_INTERVAL"));
@@ -165,7 +165,7 @@ mod tests {
             "../../tests/fixtures/ddl-attributes-native.json"
         ))
         .unwrap();
-        let go = native["queries"]
+        let reference = native["queries"]
             .as_array()
             .unwrap()
             .iter()
@@ -178,7 +178,7 @@ mod tests {
             .unwrap()["restored"]
             .as_str()
             .unwrap();
-        assert_eq!(clauses(&omitted).unwrap(), clauses(go).unwrap());
+        assert_eq!(clauses(&omitted).unwrap(), clauses(reference).unwrap());
         validate(&schema, "TiDB-v6.5.12", &omitted).unwrap();
         let modern = format!("{omitted} /*T![ttl] TTL_JOB_INTERVAL='1h' */");
         validate(&schema, "TiDB-v8.5.8", &modern).unwrap();

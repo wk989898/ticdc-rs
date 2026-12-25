@@ -1,7 +1,7 @@
 //! Table-dependent v8.5.8 preflight checks. The caller must first validate and
 //! adjust ReplicaConfig, select non-sequence tables at one TSO, and classify
 //! eligibility. This module does not validate the entire request or probe sinks.
-use crate::filter::{go_lowercase, ColumnFilter, Filter, Spec};
+use crate::filter::{simple_lowercase, ColumnFilter, Filter, Spec};
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
@@ -108,7 +108,7 @@ fn original(value: &Value) -> &str {
 fn lowercase_name(value: &Value) -> std::borrow::Cow<'_, str> {
     match value["L"].as_str() {
         Some(name) => std::borrow::Cow::Borrowed(name),
-        None => go_lowercase(original(value)),
+        None => simple_lowercase(original(value)),
     }
 }
 fn flags(column: &Value) -> u64 {
@@ -200,7 +200,7 @@ fn verify_partition(table: &Table<'_>, dispatch: Option<&Dispatch>) -> Result<()
     let invalid = |message| Error::new("partition", "ErrDispatcherFailed", message);
     match dispatch.partition.to_ascii_lowercase().as_str() {
         "index-value" | "rowid" if !dispatch.index.is_empty() => {
-            let name = go_lowercase(&dispatch.index);
+            let name = simple_lowercase(&dispatch.index);
             let index = table
                 .indices()
                 .iter()
@@ -222,7 +222,7 @@ fn verify_partition(table: &Table<'_>, dispatch: Option<&Dispatch>) -> Result<()
         }
         "columns" => {
             for column in &dispatch.columns {
-                let name = go_lowercase(column);
+                let name = simple_lowercase(column);
                 let found = table
                     .columns()
                     .iter()
@@ -533,7 +533,7 @@ mod pinned_topic_preflight_tests {
     use super::*;
 
     #[test]
-    fn pinned_go_topic_codec_table_preflight() {
+    fn topic_codec_table_preflight() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../tests/fixtures/pinned-topic-dispatch.json"
         ))

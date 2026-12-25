@@ -1,7 +1,7 @@
-//! JSON binding for the pinned Go API structs. The generated field
-//! contract records Go kinds, integer widths, pointer/null and omitempty rules.
+//! JSON binding for the pinned API structs. The generated field
+//! contract describes field types, integer widths, nullability and omission rules.
 //! Semantic ReplicaConfig validation and sink/storage probes are separate steps.
-use crate::go_json::{folded, repair_json};
+use crate::compat::json::{folded, repair_json};
 use serde::{
     de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor},
     Deserialize,
@@ -54,9 +54,9 @@ fn contract() -> &'static (Schema, Value) {
     CONTRACT.get_or_init(|| {
         (
             serde_json::from_str(include_str!("preflight_config_schema.json"))
-                .expect("embedded Go API field schema"),
+                .expect("embedded API field schema"),
             serde_json::from_str(include_str!("preflight_config_defaults.json"))
-                .expect("embedded Go API defaults"),
+                .expect("embedded API defaults"),
         )
     })
 }
@@ -94,7 +94,7 @@ impl Schema {
                     for value in object.values_mut() {
                         self.element
                             .as_ref()
-                            .expect("Go map element schema")
+                            .expect("map element schema")
                             .project(value);
                     }
                     return;
@@ -134,7 +134,7 @@ impl Schema {
     }
 }
 
-// All declared JSON tags are ASCII. Go's Unicode simple folding can additionally
+// All declared JSON tags are ASCII. TiCDC's Unicode simple folding can additionally
 // match long-s to S and Kelvin-sign to K; other non-ASCII runes cannot match them.
 
 type Slices = BTreeMap<Vec<String>, Vec<Value>>;
@@ -168,16 +168,16 @@ impl<'de> DeserializeSeed<'de> for Seed<'_, '_> {
                 return self.visit_unit();
             }
             let style = match self.schema.kind {
-                Kind::Time => crate::go_time::Style::Standard,
-                Kind::Walltime => crate::go_time::Style::Wall,
-                _ => crate::go_time::Style::Milliseconds,
+                Kind::Time => crate::compat::time::Style::Standard,
+                Kind::Walltime => crate::compat::time::Style::Wall,
+                _ => crate::compat::time::Style::Milliseconds,
             };
-            return crate::go_time::bind(raw.get(), style)
+            return crate::compat::time::bind(raw.get(), style)
                 .map(Value::from)
                 .map_err(de::Error::custom);
         }
         if matches!(self.schema.kind, Kind::Integer | Kind::Unsigned) {
-            // Preserve lexical integer syntax. In particular, Go int accepts
+            // Preserve lexical integer syntax. In particular, a signed integer accepts
             // -0 but rejects -0.0 and exponent notation; uint also rejects -0.
             let raw = Box::<serde_json::value::RawValue>::deserialize(decoder)?;
             if raw.get() == "null" {
@@ -203,7 +203,7 @@ impl<'de> DeserializeSeed<'de> for Seed<'_, '_> {
 impl Seed<'_, '_> {
     fn mismatch<E: de::Error>(&self) -> E {
         E::custom(format!(
-            "incompatible JSON value for Go {:?}",
+            "incompatible JSON value for {:?}",
             self.schema.kind
         ))
     }
@@ -227,7 +227,7 @@ impl Seed<'_, '_> {
     fn float<E: de::Error>(&self, number: f64) -> Result<Value, E> {
         match self.schema.kind {
             Kind::Duration => {
-                // Go/amd64 float64 -> int64 truncates fractions and returns
+                // The x86-64 float64 to int64 conversion truncates fractions and returns
                 // MIN_INT64 for either overflow direction, rather than saturating.
                 let ns = if !(-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0)
                     .contains(&number)
@@ -254,7 +254,7 @@ impl Seed<'_, '_> {
 impl<'de> Visitor<'de> for Seed<'_, '_> {
     type Value = Value;
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "Go {:?}", self.schema.kind)
+        write!(formatter, "{:?}", self.schema.kind)
     }
 
     fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
@@ -297,7 +297,7 @@ impl<'de> Visitor<'de> for Seed<'_, '_> {
                 Value::Object(values) => values,
                 _ => Map::new(),
             };
-            let schema = self.schema.element.as_ref().expect("Go map element schema");
+            let schema = self.schema.element.as_ref().expect("map element schema");
             while let Some(name) = entries.next_key::<String>()? {
                 let key: i64 = name.parse().map_err(de::Error::custom)?;
                 if self.schema.key_bits < 64
@@ -305,7 +305,7 @@ impl<'de> Visitor<'de> for Seed<'_, '_> {
                         ..(1i64 << (self.schema.key_bits - 1)))
                         .contains(&key)
                 {
-                    return Err(de::Error::custom("Go map key overflows integer type"));
+                    return Err(de::Error::custom("map key overflows integer type"));
                 }
                 let name = key.to_string();
                 let mut path = self.path.clone();
@@ -363,7 +363,7 @@ impl<'de> Visitor<'de> for Seed<'_, '_> {
                 None => {
                     let raw = entries.next_value::<&serde_json::value::RawValue>()?;
                     if !valid_depth(raw.get().as_bytes(), self.path.len() + 1) {
-                        return Err(de::Error::custom("exceeded Go JSON maximum nesting depth"));
+                        return Err(de::Error::custom("exceeded JSON maximum nesting depth"));
                     }
                 }
             }
@@ -375,11 +375,7 @@ impl<'de> Visitor<'de> for Seed<'_, '_> {
         if self.schema.kind != Kind::Array {
             return Err(self.mismatch());
         }
-        let schema = self
-            .schema
-            .element
-            .as_ref()
-            .expect("Go array element schema");
+        let schema = self.schema.element.as_ref().expect("array element schema");
         // encoding/json resets a slice's length while reusing its backing
         // storage. A null scalar therefore retains the old slot, including
         // slots beyond a length shortened by an earlier duplicate field.
@@ -421,7 +417,7 @@ impl<'de> Visitor<'de> for Seed<'_, '_> {
 }
 
 pub(crate) fn parse_duration(original: &str) -> Result<i64, &'static str> {
-    let invalid = "invalid Go duration";
+    let invalid = "invalid duration";
     let (negative, mut text) = match original.as_bytes().first() {
         Some(b'-') => (true, &original[1..]),
         Some(b'+') => (false, &original[1..]),
@@ -765,7 +761,7 @@ pub(crate) fn bind_cli(raw: &[u8], detail: bool) -> Result<Value, serde_json::Er
     static SCHEMAS: OnceLock<BTreeMap<String, Schema>> = OnceLock::new();
     let schemas = SCHEMAS.get_or_init(|| {
         serde_json::from_str(include_str!("cli_output_schema.json"))
-            .expect("pinned Go CLI API input schema")
+            .expect("reference CLI API input schema")
     });
     let schema = &schemas[if detail { "detail" } else { "list" }];
     bind_seed(raw, schema, &schema.zero(), true)

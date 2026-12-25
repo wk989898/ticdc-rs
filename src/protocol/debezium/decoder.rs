@@ -1,6 +1,6 @@
 //! Debezium envelopes with captured lazy DML payloads and native TiDB metadata.
 use super::Config;
-use crate::go_json::tape::Node;
+use crate::compat::json::tape::Node;
 use crate::open::decoder::Tables;
 pub use crate::open::decoder::{Blocked, DateTime, MessageType, RowKind, Scalar, SharedTables};
 use anyhow::{bail, ensure, Context, Result};
@@ -43,7 +43,7 @@ pub struct Column {
     pub flags: u64,
     pub handle_key: bool,
     pub value: Scalar,
-    /// Go's BinaryLiteral retains its byte width independently of FieldType.Flen.
+    /// TiCDC's BinaryLiteral retains its byte width independently of FieldType.Flen.
     pub bit_literal: Option<Vec<u8>>,
     /// Native value precision can differ from the synthetic column precision.
     pub time_fsp: Option<u8>,
@@ -464,7 +464,7 @@ mod native_tests {
         Ok(count)
     }
     #[test]
-    fn actual_go_types_metadata_lazy_results_and_rejection_stages() {
+    fn types_metadata_lazy_results_and_rejection_stages() {
         let cases = cases();
         assert_eq!(cases.len(), 959);
         let (mut accepted, mut rejected, mut fields) = (0, 0, 0);
@@ -673,7 +673,7 @@ mod native_tests {
     }
 
     #[test]
-    fn actual_go_bit_widths_and_raw_duration_storage() {
+    fn bit_widths_and_raw_duration_storage() {
         let mut raw = Vec::new();
         flate2::read::GzDecoder::new(
             include_bytes!("../../../tests/fixtures/debezium-decoder-bit-width-native.json.gz")

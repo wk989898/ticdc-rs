@@ -240,7 +240,7 @@ fn decode(record: &Record, expected: &Value) -> Result<Value> {
         persisted.is_object(),
         "native ChangeFeedInfo must be a JSON object"
     );
-    // Historical metadata may omit the embedded ID. As in the Go backend,
+    // Historical metadata may omit the embedded ID. As in the upstream backend,
     // the lookup key supplies it; an explicitly different ID is rejected.
     if persisted.get("id").is_none() {
         persisted["id"] = expected["id"].clone();
@@ -400,10 +400,9 @@ mod tests {
 
     #[test]
     fn persisted_native_info_matches_reference_config_and_project_version() {
-        let samples: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/native-metadata-go.json"
-        ))
-        .unwrap();
+        let samples: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/native-metadata.json"))
+                .unwrap();
         for sample in samples.as_array().unwrap() {
             let entry:Entry=serde_json::from_value(json!({
                 "id":"contract","native":{"sink_uri":"mysql://root@127.0.0.1:3306/","downstream":null,"replica":sample["api"],"created_at":"2026-11-03T00:00:00Z","gid":{"low":9,"high":10}},
@@ -424,9 +423,9 @@ mod tests {
     }
 
     #[test]
-    fn native_config_import_matches_pinned_go_to_api_converter() {
+    fn imported_config_matches_api_representation() {
         let samples: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/native-config-import-go.json"
+            "../../../tests/fixtures/native-config-import.json"
         ))
         .unwrap();
         for sample in samples.as_array().unwrap() {
@@ -441,10 +440,9 @@ mod tests {
 
     #[test]
     fn native_config_import_preserves_zero_values_and_accepts_nested_edits() {
-        let samples: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/native-metadata-go.json"
-        ))
-        .unwrap();
+        let samples: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/native-metadata.json"))
+                .unwrap();
         let expected = &samples[0]["info"];
         assert!(edits(&record(expected), expected).unwrap().is_none());
         let mut value = expected.clone();
@@ -483,10 +481,9 @@ mod tests {
 
     #[test]
     fn native_config_import_rejects_lossy_fields_types_and_identity_edits() {
-        let samples: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/native-metadata-go.json"
-        ))
-        .unwrap();
+        let samples: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/native-metadata.json"))
+                .unwrap();
         let expected = &samples[0]["info"];
         for (path, replacement) in [
             ("/config/unknown-field", json!(1)),

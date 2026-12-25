@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn native_lower_name_is_authoritative_and_unknown_names_fail() {
         let mut names = Names::default();
-        // Go's CIStr lower value has no contextual final sigma.
+        // TiCDC's CIStr lower value has no contextual final sigma.
         names.insert(&info(10, "ΟΣ", "οσ")).unwrap();
         assert_eq!(
             names.job(json!({"type":3,"schema_name":"οσ"})).unwrap()["schema_name"],

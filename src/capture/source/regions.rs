@@ -142,7 +142,7 @@ impl Split {
 }
 
 fn groups(total: usize, per_span: usize, requested: usize) -> Vec<usize> {
-    // The pinned Go stepper caps only when the integer quotient exceeds 1000.
+    // The reference stepper caps only when the integer quotient exceeds 1000.
     let count = if requested > 0 {
         requested
     } else if total / per_span > 1000 {
@@ -159,7 +159,7 @@ fn groups(total: usize, per_span: usize, requested: usize) -> Vec<usize> {
 mod tests {
     use super::*;
     #[test]
-    fn pinned_go_region_refresh_constructor_matches_zero_and_twice_default() {
+    fn region_refresh_constructor_matches_zero_and_twice_default() {
         for (configured, seconds) in [(0, 300), (600_000_000_000, 600)] {
             let tuning = Tuning {
                 region_count_refresh_interval: configured,
@@ -283,7 +283,7 @@ mod pinned_splittable_tests {
     use super::*;
 
     #[test]
-    fn pinned_go_splittable_uses_all_nine_original_table_definitions() {
+    fn splittable_uses_all_nine_original_table_definitions() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/original-event-metadata-cases.json"
         ))

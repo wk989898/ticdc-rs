@@ -1441,7 +1441,7 @@ impl Store {
     }
 
     /// Bound one ordered RPC without decoding payloads. A DDL timestamp must
-    /// go through catalog processing, even if it also has ordinary rows.
+    /// pass through catalog processing, even if it also has ordinary rows.
     /// A single oversized transaction still travels whole in paged frames.
     pub(crate) fn ordered_end(
         &mut self,

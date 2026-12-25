@@ -56,7 +56,7 @@ mod tests {
     }
 
     #[test]
-    fn initial_baseline_matches_pinned_go_eligibility_without_forcing_ignored_tables() {
+    fn initial_baseline_matches_eligibility_without_forcing_ignored_tables() {
         let fixture = fixture();
         for row in fixture["cases"].as_array().unwrap() {
             let info = &row["table_info"];

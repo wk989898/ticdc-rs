@@ -35,7 +35,7 @@ def schemas(id):
     for path in store.objects(uris[id]):
         if not re.search(r'/meta/schema_\d+_\d{10}\.json$',path):continue
         data=store.get(uris[id],path);value=json.loads(data)
-        # Independently use Python CRC32 over the Go ordered checksum fields.
+        # Independently use Python CRC32 over the checksum fields in wire order.
         payload=dict(Table=value['Table'],Schema=value['Schema'],Version=0,TableColumns=sorted(value['TableColumns'],key=lambda c:c['ColumnName']),TableColumnsTotal=value['TableColumnsTotal'])
         raw=json.dumps(payload,indent=4,ensure_ascii=False,separators=(',',': ')).replace('&','\\u0026').replace('<','\\u003c').replace('>','\\u003e').replace('\u2028','\\u2028').replace('\u2029','\\u2029').encode()
         assert zlib.crc32(raw)==int(path.rsplit('_',1)[1][:-5]),(path,payload)

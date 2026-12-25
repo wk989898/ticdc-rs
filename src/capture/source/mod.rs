@@ -922,7 +922,7 @@ where
         .keep_alive_timeout(Duration::from_secs(3))
         .keep_alive_while_idle(true);
     let channel = tls.connect_endpoint(endpoint).await?;
-    // Match the pinned Go logpuller transport and negotiate request-scoped
+    // Match the reference logpuller transport and negotiate request-scoped
     // resolved timestamps so delayed frames cannot affect a replacement feed.
     let mut client = ChangeDataClient::new(channel).max_decoding_message_size(1 << 28);
     // The HTTP/2 request body can outlive the response reader. End it explicitly

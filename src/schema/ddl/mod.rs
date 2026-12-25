@@ -2226,7 +2226,7 @@ mod pinned_mysql_writer_tests {
         let sqlparser::ast::Statement::AlterTable(alter) = statement else {
             panic!("native index input is not ALTER TABLE");
         };
-        // The Go helper captures post metadata and index IDs, rather than its job.
+        // The upstream helper captures post metadata and index IDs, rather than its job.
         // This adapter constructs a valid pre-schema and job frame for the Rust
         // constructor; the SQL and all post-column/index definitions stay native.
         let mut jobs = Vec::new();
@@ -2314,7 +2314,7 @@ mod pinned_mysql_writer_tests {
     }
 
     #[test]
-    fn native_current_timestamp_defaults_match_the_go_writer_session_value() {
+    fn native_current_timestamp_defaults_match_the_writer_session_value() {
         let native = fixture();
         let mut count = 0;
         for row in native["records"].as_array().unwrap().iter().filter(|row| {
@@ -2708,7 +2708,7 @@ mod tests {
     }
 
     #[test]
-    fn ignorable_ddl_errors_match_unmodified_native_go() {
+    fn ignorable_ddl_errors_match_reference() {
         let native: Vec<u16> = serde_json::from_str(include_str!(
             "../../../tests/fixtures/shared-sql-native.json"
         ))
@@ -3179,12 +3179,12 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pinned_go_error_tests {
+mod error_tests {
     use super::*;
-    use crate::sql_writer::pinned_go_error_tests::{error, fixture};
+    use crate::sql_writer::error_tests::{error, fixture};
 
     #[tokio::test]
-    async fn pinned_go_ignorable_mysql_ddl_exact_original_cases() {
+    async fn ignorable_mysql_ddl() {
         let data = fixture();
         for row in data["original_roots"]["TestIgnoreMysqlDDLError"]
             .as_array()
@@ -3203,7 +3203,7 @@ mod pinned_go_error_tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_retryable_ddl_exact_original_cases() {
+    async fn retryable_ddl() {
         let data = fixture();
         for row in data["original_roots"]["TestIsRetryableDDLError"]
             .as_array()
@@ -3221,7 +3221,7 @@ mod pinned_go_error_tests {
     }
 
     #[test]
-    fn pinned_go_ddl_numeric_witnesses() {
+    fn ddl_numeric_witnesses() {
         let data = fixture();
         let ignored: Vec<u16> = (0..=u16::MAX)
             .filter(|n| ignorable_number(*n, false))
@@ -3348,7 +3348,7 @@ mod pinned_event_metadata_tests {
             }
             let first = &changes[0].ddl;
             // Project source metadata from the actual plan used by sink delivery.
-            // Caller-owned JSON adapts Go's event representation; all decisions
+            // Caller-owned JSON adapts TiCDC's event representation; all decisions
             // about dependencies, names, IDs, and SQL come from production code.
             projected.push(json!({
             "kind":first.job["type"],"schema":first.table.db,"table":first.table.name,
@@ -3417,43 +3417,43 @@ mod pinned_event_metadata_tests {
     }
 
     #[test]
-    fn pinned_go_ddl_single_table_metadata() {
+    fn ddl_single_table_metadata() {
         check("TestDDL2EventFillsSingleTableMetadata", 4);
     }
 
     #[test]
-    fn pinned_go_ddl_add_index_metadata() {
+    fn ddl_add_index_metadata() {
         check("TestDDL2EventFillsAddIndexMetadata", 7);
     }
 
     #[test]
-    fn pinned_go_ddl_create_like_metadata() {
+    fn ddl_create_like_metadata() {
         check("TestDDL2EventFillsCreateTableLikeMetadata", 5);
     }
 
     #[test]
-    fn pinned_go_ddl_cross_schema_view_metadata() {
+    fn ddl_cross_schema_view_metadata() {
         check("TestDDL2EventNormalizesCrossSchemaCreateView", 1);
     }
 
     #[test]
-    fn pinned_go_ddl_single_rename_metadata() {
+    fn ddl_single_rename_metadata() {
         check("TestDDL2EventFillsRenameTableMetadata", 7);
     }
 
     #[test]
-    fn pinned_go_ddl_multiple_rename_metadata() {
+    fn ddl_multiple_rename_metadata() {
         check("TestDDL2EventFillsRenameTablesMetadata", 8);
     }
 
     #[test]
-    fn pinned_go_ddl_batch_create_metadata() {
+    fn ddl_batch_create_metadata() {
         check("TestBatchCreateTableDDLs2EventFillsMetadata", 9);
     }
 }
 
 #[cfg(test)]
-mod pinned_go_sql_tests {
+mod sql_tests {
     use super::*;
     use serde_json::Value;
     fn cases() -> Value {

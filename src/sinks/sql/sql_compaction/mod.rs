@@ -154,7 +154,7 @@ fn safe(rows: Vec<Change>) -> Result<Compacted> {
         insert(delete)?;
         insert(insert_row)?;
     }
-    // Go map order is unspecified. Stable hash order makes local replay and
+    // Map iteration order is unspecified. Stable hash order makes local replay and
     // traces reproducible without changing the selected rows or SQL phases.
     let mut last = last.into_iter().collect::<Vec<_>>();
     last.sort_unstable_by_key(|(hash, _)| *hash);
@@ -867,8 +867,8 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pinned_go_eligibility_tests {
-    //! Original Go eligibility and schema-index assertions, using observed Go inputs and results.
+mod eligibility_tests {
+    //! Original eligibility and schema-index assertions, using observed inputs and results.
     use super::{uniform, Change, Event};
     use crate::{
         codec::Table,
@@ -879,7 +879,7 @@ mod pinned_go_eligibility_tests {
 
     fn cases(operation: &str) -> Vec<Value> {
         let rows: Vec<Value> = serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/batch-eligibility-original-go.json"
+            "../../../../tests/fixtures/batch-eligibility-original.json"
         ))
         .unwrap();
         assert_eq!(rows.len(), 16);
@@ -913,7 +913,7 @@ mod pinned_go_eligibility_tests {
     }
 
     #[test]
-    fn original_mysql_should_gen_batch_sql_go_assertions() {
+    fn batch_eligibility_respects_table_keys_and_row_shape() {
         let cases = cases("should_batch");
         assert_eq!(cases.len(), 8);
         for case in cases {
@@ -938,7 +938,7 @@ mod pinned_go_eligibility_tests {
     }
 
     #[test]
-    fn original_mysql_all_row_in_same_safe_mode_go_assertions() {
+    fn safe_mode_must_be_uniform_across_rows() {
         let cases = cases("uniform");
         assert_eq!(cases.len(), 7);
         for case in cases {

@@ -2,8 +2,8 @@
 //! external backends initialize and inspect the existence of `test`. A missing
 //! object is allowed. External credential discovery and requests share 3 seconds.
 use crate::{
-    filter::go_lowercase,
-    go_uri::Uri,
+    compat::uri::Uri,
+    filter::simple_lowercase,
     replica_validation::{Error, StorageCheck},
 };
 use anyhow::{bail, ensure, Context, Result};
@@ -35,7 +35,7 @@ fn options(uri: &Uri) -> Options {
         .filter_map(|(key, values)| {
             let key = std::str::from_utf8(key).ok()?;
             Some((
-                go_lowercase(&key.replace('_', "-")).into_owned(),
+                simple_lowercase(&key.replace('_', "-")).into_owned(),
                 values.first()?.clone(),
             ))
         })
@@ -90,7 +90,7 @@ fn escape(bytes: &[u8], slash: bool) -> String {
 fn azure_blob_segment(bytes: &[u8]) -> String {
     let mut out = String::new();
     for byte in bytes {
-        // Go url.PathEscape's path-segment mode: '+' remains literal, while
+        // Escape a single path segment. Keep '+' literal, while
         // '/' is escaped even when it belongs to a virtual blob directory.
         if byte.is_ascii_alphanumeric() || b"-_.~$&+:=@".contains(byte) {
             out.push(*byte as char);

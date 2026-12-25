@@ -71,7 +71,7 @@ fn executable(comment: &str) -> Option<&str> {
                         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'$'))
             });
         if valid {
-            // tidb/features.go's accepted map; resource_group is declared but
+            // TiDB's list of accepted features. resource_group is declared but
             // is absent from that map in the pinned parser.
             return features
                 .0

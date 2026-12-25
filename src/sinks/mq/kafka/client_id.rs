@@ -3,7 +3,7 @@ use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 
 pub(crate) fn configured(uri: &str, configured: Option<&Value>) -> Result<String> {
-    let uri = crate::go_uri::Uri::parse(uri)?;
+    let uri = crate::compat::uri::Uri::parse(uri)?;
     let file = configured
         .and_then(|v| v.get("kafka_client_id"))
         .filter(|v| !v.is_null());
@@ -35,7 +35,7 @@ fn validate_bytes(id: &[u8]) -> Result<()> {
         id.iter()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(c)),
         "[CDC:ErrKafkaInvalidConfig]invalid kafka client ID {}",
-        crate::replica_validation::go_quote::quote_bytes(id)
+        crate::compat::escape::quote_bytes(id)
     );
     Ok(())
 }

@@ -5,7 +5,7 @@ use object_store::{aws::AwsCredential, CredentialProvider};
 use std::{fmt, sync::Arc, time::Duration};
 
 /// Both callers validate URI credential pairs before reaching this function.
-/// The pinned Go S3-specific credential option takes precedence over RoleARN.
+/// The reference S3-specific credential option takes precedence over RoleARN.
 pub(crate) async fn credentials(
     role_arn: &str,
     external_id: &str,
@@ -58,7 +58,7 @@ impl CredentialProvider for RoleCredentials {
     type Credential = AwsCredential;
 
     async fn get_credential(&self) -> object_store::Result<Arc<AwsCredential>> {
-        // Resolve on each signing request, as the pinned Go provider does.
+        // Resolve on each signing request, as the reference provider does.
         // No static snapshot or stale credential fallback survives a denial.
         let credential = self.provider.provide_credentials().await.map_err(|error| {
             object_store::Error::Generic {
@@ -492,7 +492,7 @@ mod tests {
             let environment = AwsEnvironment::new(&sts_server.endpoint);
             let raw = uri(&row["case"], &s3_server.endpoint);
             let result = crate::preflight_storage::check(crate::replica_validation::StorageCheck {
-                uri: crate::go_uri::Uri::parse(&raw).unwrap(),
+                uri: crate::compat::uri::Uri::parse(&raw).unwrap(),
                 raw_uri: raw,
             })
             .await;

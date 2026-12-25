@@ -1,6 +1,6 @@
 //! Immutable external messages, published before their Kafka references.
 mod reader;
-use crate::{go_uri::Uri, message::Message};
+use crate::{compat::uri::Uri, message::Message};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use object_store::{
@@ -42,7 +42,7 @@ fn destination(raw: &str) -> Result<Destination> {
         .filter_map(|(key, values)| {
             let key = String::from_utf8(key.clone()).ok()?;
             Some((
-                crate::filter::go_lowercase(&key.replace('_', "-")).into_owned(),
+                crate::filter::simple_lowercase(&key.replace('_', "-")).into_owned(),
                 values.first()?.clone(),
             ))
         })
@@ -431,7 +431,7 @@ mod tests {
         root
     }
     #[tokio::test]
-    async fn native_go_objects_raw_values_references_and_error_publication_order() {
+    async fn objects_raw_values_references_and_error_publication_order() {
         let data: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/canal-claim-native.json"
         ))

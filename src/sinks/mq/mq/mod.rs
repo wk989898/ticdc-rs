@@ -457,7 +457,7 @@ pub async fn replace_binding(
 
 #[cfg(test)]
 pub(crate) mod routing_tests {
-    //! Expectations are captured from routing.NewRouter and the actual Go encoders.
+    //! Expectations are captured from routing.NewRouter and the reference encoders.
     use crate::codec::Table;
     use serde_json::{json, Value};
 
@@ -488,7 +488,7 @@ pub(crate) mod routing_tests {
     }
 
     #[test]
-    fn native_mq_target_names_match_go_without_changing_source_topics_or_physical_identity() {
+    fn routing_preserves_source_topics_and_physical_identity() {
         let fixture = fixture();
         let table = table(&fixture);
         assert_eq!(
@@ -622,7 +622,7 @@ pub(crate) mod routing_tests {
         assert_eq!(checked, 12);
     }
 
-    // Go AST restore changes spacing, whereas the routing layer preserves source
+    // TiCDC AST restore changes spacing, whereas the routing layer preserves source
     // literals and comments. Compare SQL tokens, keeping every other field exact.
     fn sql_tokens(query: &str) -> String {
         use sqlparser::{
@@ -658,7 +658,7 @@ pub(crate) mod routing_tests {
         value
     }
     #[test]
-    fn native_mq_routed_ddl_headers_queries_and_bootstrap_match_go() {
+    fn native_mq_routed_ddl_headers_queries_and_bootstrap_match_reference() {
         let fixture = fixture();
         let table = table(&fixture);
         let canal = crate::canal::Config {
@@ -1033,7 +1033,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn native_kafka_protocol_precedence_matches_validated_go_config() {
+    fn native_kafka_protocol_precedence_matches_validated_config() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/mq-identity-native.json"
         ))

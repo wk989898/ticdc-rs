@@ -105,7 +105,7 @@ fn fallback(raw: &[u8]) -> bool {
     }
     let mut rest = &raw[first..];
     for _ in 0..2 {
-        // Go unicode.IsPunct over one byte, unlike datetime's ASCII symbol set.
+        // Check the Unicode punctuation category of a single byte.
         if !rest.first().is_some_and(|b| {
             matches!(
                 b,

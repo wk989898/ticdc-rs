@@ -70,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn checkpoint_catalogs_and_retirement_match_native_go_in_both_broker_modes() {
+    fn checkpoint_catalogs_and_retirement_match_in_both_broker_modes() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/mq-checkpoint-native-active-names.json"
         ))

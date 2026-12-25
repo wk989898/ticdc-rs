@@ -1,5 +1,4 @@
-//! Time decoding used by the pinned Go API/CLI JSON types. Go's custom time
-//! unmarshallers consume the raw JSON token (they do not unescape strings).
+//! Decode API and CLI timestamps directly from raw JSON tokens without unescaping strings.
 use chrono::NaiveDate;
 
 #[derive(Clone, Copy)]
@@ -10,7 +9,7 @@ pub(crate) enum Style {
 }
 
 pub(crate) fn bind(raw: &str, style: Style) -> Result<String, &'static str> {
-    let invalid = "invalid Go JSON timestamp";
+    let invalid = "invalid JSON timestamp";
     let text = raw
         .strip_prefix('"')
         .and_then(|text| text.strip_suffix('"'))
@@ -38,7 +37,7 @@ pub(crate) fn bind(raw: &str, style: Style) -> Result<String, &'static str> {
     } else {
         text[10..].strip_prefix('T').ok_or(invalid)?
     };
-    // Go's fallback layout parser also accepts a single-digit hour.
+    // TiCDC's fallback layout parser also accepts a single-digit hour.
     let (hour, tail) = rest.split_once(':').ok_or(invalid)?;
     if !(1..=2).contains(&hour.len()) || tail.len() < 5 || &tail[2..3] != ":" {
         return Err(invalid);
@@ -113,7 +112,7 @@ pub(crate) fn check_marshal(time: &str) -> Result<(), &'static str> {
     if !time.ends_with('Z') {
         let hour: u32 = time[time.len() - 5..time.len() - 3]
             .parse()
-            .map_err(|_| "invalid Go timestamp offset")?;
+            .map_err(|_| "invalid timestamp offset")?;
         if hour >= 24 {
             return Err("Time.MarshalJSON: timezone hour outside of range [0,23]");
         }

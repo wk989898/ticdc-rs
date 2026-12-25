@@ -452,7 +452,7 @@ mod tests {
         );
     }
     #[test]
-    fn original_go_status_url_observations_preserve_schemes_paths_and_slashes() {
+    fn status_url_observations_preserve_schemes_paths_and_slashes() {
         let fixture = fixture();
         let rows = fixture["observations"]["urls"].as_array().unwrap();
         assert_eq!(rows.len(), 12);
@@ -468,7 +468,7 @@ mod tests {
         }
     }
     #[tokio::test]
-    async fn original_go_store_routing_observations_preserve_skips_retry_order_and_last_error() {
+    async fn store_routing_observations_preserve_skips_retry_order_and_last_error() {
         let fixture = fixture();
         let rows = fixture["observations"]["routing"].as_array().unwrap();
         assert_eq!(rows.len(), 5);

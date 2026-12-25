@@ -135,8 +135,8 @@ pub fn decode(source: &Path, target: &Path) -> Result<()> {
     }
     result
 }
-/// Go's max-log-size is configurable. Bound each native record while decoding
-/// a large Go segment, instead of applying the Rust writer's segment limit.
+/// TiCDC's max-log-size is configurable. Bound each native record while decoding
+/// a large TiCDC segment, instead of applying the Rust writer's segment limit.
 pub fn decode_native(source: &Path, target: &Path) -> Result<()> {
     let result = (|| -> Result<()> {
         envelope_limits(source, i64::MAX as u64, i64::MAX as u64)?;
@@ -210,7 +210,7 @@ mod tests {
             .collect()
     }
     #[test]
-    fn upstream_go_streams_and_rust_frames_preserve_block_boundaries_and_bytes() {
+    fn upstream_streams_and_encoded_frames_preserve_block_boundaries_and_bytes() {
         let root = std::env::temp_dir().join(format!(
             "ticdc-rs-lz4-{}",
             super::super::archive::unique_id().unwrap()

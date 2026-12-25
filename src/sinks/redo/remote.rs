@@ -106,7 +106,7 @@ impl Location {
                     found.is_empty() && native.len() == 1,
                     "redo storage contains multiple archives; select an archive URI"
                 );
-                ensure!(!private, "native Go redo storage contains Rust publication objects; use its valid control manifest");
+                ensure!(!private, "legacy redo storage contains Rust publication objects; use its valid control manifest");
                 let parent = native.into_iter().next().unwrap();
                 if parent == client.prefix {
                     return Ok(self);
@@ -151,7 +151,7 @@ impl Location {
             .context("redo storage contains no initialized archive")
     }
     pub fn parse(uri: &str) -> Result<Self> {
-        let url = crate::go_uri::Uri::parse(&uri.replace('+', "%2B"))?;
+        let url = crate::compat::uri::Uri::parse(&uri.replace('+', "%2B"))?;
         if matches!(url.scheme.as_str(), "file" | "local" | "nfs") {
             return Ok(Self {
                 uri: uri.into(),
@@ -465,9 +465,16 @@ impl Client {
     }
     async fn native_objects(&self) -> Result<BTreeMap<String, ObjectMeta>> {
         let objects = self.objects().await?;
-        ensure!(objects.keys().all(|name| !name.split('/').any(|p| p == "_ticdc_rs")
-            && !name.rsplit('/').next().is_some_and(|n| n.starts_with("ticdc-rs_"))),
-            "native Go redo storage contains Rust publication objects; use its valid control manifest");
+        ensure!(
+            objects
+                .keys()
+                .all(|name| !name.split('/').any(|p| p == "_ticdc_rs")
+                    && !name
+                        .rsplit('/')
+                        .next()
+                        .is_some_and(|n| n.starts_with("ticdc-rs_"))),
+            "legacy redo storage contains Rust publication objects; use its valid control manifest"
+        );
         Ok(objects)
     }
     async fn native_get(&self, object: &ObjectMeta, max: u64) -> Result<object_store::GetResult> {
@@ -2215,7 +2222,7 @@ mod lease_tests {
 mod tests {
     use super::*;
     #[test]
-    fn local_aliases_follow_go_path_bytes_and_child_paths() {
+    fn local_aliases_follow_path_bytes_and_child_paths() {
         use std::os::unix::ffi::OsStrExt;
         let cases: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/redo-local-native.json"

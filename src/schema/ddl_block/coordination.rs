@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn physical_scope_and_span_geometry_match_executed_go_reference() {
+    fn physical_scope_and_span_geometry_match_reference() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/ddl-block-native.json"
         ))

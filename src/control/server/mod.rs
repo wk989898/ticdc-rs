@@ -582,7 +582,7 @@ fn pd_endpoint(urls: &str) -> Result<String> {
     Ok(endpoints.join(","))
 }
 fn mask_description_uri(description: &str, uri: &str) -> String {
-    description.replace(uri, &crate::go_uri::mask_sensitive_for_error(uri))
+    description.replace(uri, &crate::compat::uri::mask_sensitive_for_error(uri))
 }
 fn validate_id(id: &str) -> Result<()> {
     ensure!(
@@ -1634,7 +1634,7 @@ fn native_sink_error_code(error: &anyhow::Error) -> &'static str {
 fn native_kafka_verification_message(uri: &str, error: &anyhow::Error) -> String {
     format!(
         "[CDC:ErrSinkURIInvalid]sink uri invalid '{}': {error:#}",
-        crate::go_uri::mask_sensitive_for_error(uri)
+        crate::compat::uri::mask_sensitive_for_error(uri)
     )
 }
 fn native_sink_verification_error(uri: &str, error: anyhow::Error) -> PreflightError {
@@ -2069,7 +2069,7 @@ async fn create_native(
             "sink_uri is empty, cannot create a changefeed without sink_uri",
         ));
     }
-    let parsed = crate::go_uri::Uri::parse(&uri)
+    let parsed = crate::compat::uri::Uri::parse(&uri)
         .map_err(|_| PreflightError::new("CDC:ErrSinkURIInvalid", "invalid sink URI"))?;
     crate::sink_plugin::require_for_uri(&uri)
         .map_err(|error| PreflightError::new("CDC:ErrSinkURIInvalid", error))?;
@@ -2737,7 +2737,7 @@ async fn get_feed(
         .into_response()
     } else {
         // Explicitly retain the rich query format of Rust extension feeds.
-        // Native Go API responses have no such header and always use typed CLI
+        // Native API responses have no such header and always use typed CLI
         // decoding, including empty DTOs and unknown JSON fields.
         ([(RUST_OUTPUT_HEADER, "rust")], Json(info)).into_response()
     })
@@ -3369,7 +3369,7 @@ async fn resume_native_reserved(
             .map_err(resume_error)?;
     }
     if overwrite == 0 {
-        // PDConfig is bound for Go wire compatibility. Native v8.5.8 does not
+        // PDConfig is bound for TiCDC wire compatibility. Native v8.5.8 does not
         // use its fields to switch the upstream in ResumeChangefeed either.
         if entry.blackhole() {
             let authority = authority.as_ref().context("missing coordinator authority")?;
@@ -3866,7 +3866,7 @@ async fn set_redact_mode(input: Bytes) -> std::result::Result<Json<Value>, Prefl
     ))
 }
 
-// These two native preflight endpoints use RFC errors and full Go JSON binding,
+// These two native preflight endpoints use RFC errors and full JSON binding,
 // independently of the controller's persisted changefeed request contract.
 struct PreflightError(Option<Value>);
 impl PreflightError {
@@ -3980,7 +3980,7 @@ async fn disable_failpoint(
     RawQuery(query): RawQuery,
     input: Bytes,
 ) -> std::result::Result<Json<Value>, PreflightError> {
-    let uri = crate::go_uri::Uri::parse(&format!("/?{}", query.unwrap_or_default()))
+    let uri = crate::compat::uri::Uri::parse(&format!("/?{}", query.unwrap_or_default()))
         .map_err(|error| PreflightError::new("CDC:ErrAPIInvalidParam", error))?;
     let query_name = String::from_utf8_lossy(uri.get("name"));
     let mut name = query_name.trim();
@@ -4034,7 +4034,7 @@ async fn preflight_catalog(
         .as_u64()
         .is_some_and(|ts| ts >= i64::MAX as u64 && ts != u64::MAX)
     {
-        // client-go NewTiKVSnapshot's sanity check panics in this range;
+        // The TiKV client rejects snapshot timestamps in this range;
         // MaxUint64 is the explicit latest-version sentinel and is permitted.
         return Err(PreflightError(None));
     }
@@ -4979,7 +4979,7 @@ pub async fn command(args: &[String]) -> Result<()> {
         return move_table_command(action, &url, &mut options, &credentials, &tls).await;
     }
     let id = take("--changefeed-id", "");
-    // Native Go defaults pause/create to an empty keyspace. Rust extension
+    // TiCDC defaults pause/create to an empty keyspace. Rust extension
     // endpoints retain their existing default selector.
     let native_selector = (id.is_empty() || crate::native_create::valid_id(&id))
         && (action != "create" || !legacy_create);
@@ -6523,7 +6523,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn debug_failpoint_api_matches_the_pinned_go_http_and_runtime_contract() {
+    async fn debug_failpoint_api_matches_the_http_and_runtime_contract() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/failpoint-api-native.json"
         ))
@@ -6576,7 +6576,7 @@ mod tests {
             if step["status"].as_u64().unwrap() < 400 {
                 assert_eq!(actual, step["response"], "{step}");
             } else {
-                // Go's JSON/parser diagnostics differ from serde's. Preserve the
+                // TiCDC's JSON/parser diagnostics differ from serde's. Preserve the
                 // HTTP/RFC classification and provide an error instead of panicking.
                 assert!(!actual["error_msg"].as_str().unwrap().is_empty());
                 if let Some(code) = step["response"]["error_code"].as_str() {
@@ -6589,9 +6589,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn native_kafka_timeout_errors_keep_the_go_rfc_and_http_classification() {
+    async fn native_kafka_timeout_errors_keep_the_rfc_and_http_classification() {
         let mut options = crate::kafka::timeouts::Spec::default();
-        let uri = crate::go_uri::Uri::parse("kafka://host/topic?dial-timeout=0s").unwrap();
+        let uri = crate::compat::uri::Uri::parse("kafka://host/topic?dial-timeout=0s").unwrap();
         let error = anyhow::Error::new(options.apply(&uri, None).unwrap_err());
         let response = PreflightError::new(native_sink_error_code(&error), error).into_response();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
@@ -6615,7 +6615,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn native_kafka_retry_errors_keep_the_go_rfc_and_http_classification() {
+    async fn native_kafka_retry_errors_keep_the_rfc_and_http_classification() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/kafka-producer-retry-native.json"
         ))
@@ -6626,7 +6626,7 @@ mod tests {
                 && row["error_nil"] == false
                 && row["query"] != "kafka-client-id=bad%2Fid"
         }) {
-            let uri = crate::go_uri::Uri::parse(&format!(
+            let uri = crate::compat::uri::Uri::parse(&format!(
                 "kafka://host/topic?{}",
                 row["query"].as_str().unwrap()
             ))
@@ -6664,7 +6664,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn native_required_acks_errors_keep_actual_go_http_code_and_message() {
+    async fn native_required_acks_errors_keep_reference_http_code_and_message() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/kafka-required-acks-native.json"
         ))
@@ -7374,7 +7374,7 @@ mod gc_ttl_test {
 mod full_uri_error_mask_tests {
     use super::*;
     #[test]
-    fn native_error_descriptions_mask_query_credentials_and_invalid_uris_with_go_results() {
+    fn native_error_descriptions_mask_query_credentials_and_invalid_uris_with_results() {
         let input: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/full-uri-masking-native.json"
         ))
@@ -7416,7 +7416,7 @@ mod pinned_native_config_tests {
     }
 
     #[test]
-    fn pinned_go_feed_states_keep_every_original_resumability_decision() {
+    fn feed_states_keep_every_original_resumability_decision() {
         let rows = original_rows("TestFeedStateIsResumable");
         let cases = [
             ("stopped", true),
@@ -7443,7 +7443,7 @@ mod pinned_native_config_tests {
     }
 
     #[test]
-    fn pinned_go_changefeed_collector_projection_retains_nil_zero_and_values() {
+    fn changefeed_collector_projection_retains_nil_zero_and_values() {
         let rows = original_rows("TestChangeFeedInfoToChangefeedConfigBatchFields");
         assert_eq!(rows.len(), 6);
         for (index, (count, bytes)) in [
@@ -7479,10 +7479,10 @@ mod pinned_native_config_tests {
     }
 
     #[tokio::test]
-    async fn pinned_go_http_status_preserves_all_normalized_and_wrapped_error_cases() {
+    async fn http_status_preserves_all_normalized_and_wrapped_error_cases() {
         use axum::response::IntoResponse;
         let rows: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/go-native-http-classification.json"
+            "../../../tests/fixtures/native-http-classification.json"
         ))
         .unwrap();
         let rows = rows.as_array().unwrap();
@@ -7515,7 +7515,7 @@ mod kafka_verification_test {
     use super::*;
 
     #[tokio::test]
-    async fn native_sink_verification_wrappers_match_pinned_go() {
+    async fn native_sink_verification_wrappers_match_pinned_reference() {
         let rows: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/original-kafka-api-error-boundaries.json"
         ))

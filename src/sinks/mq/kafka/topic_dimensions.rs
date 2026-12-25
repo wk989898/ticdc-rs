@@ -1,6 +1,6 @@
 //! Native topic dimensions bind before client identity and socket options.
 use super::retry::{integer, Error};
-use crate::go_uri::Uri;
+use crate::compat::uri::Uri;
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, Default)]

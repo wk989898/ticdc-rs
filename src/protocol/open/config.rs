@@ -26,7 +26,7 @@ impl Config {
         *self == Self::default()
     }
     pub(crate) fn configured(uri: &str, replica: Option<&Value>) -> Result<Self> {
-        let parsed = crate::go_uri::Uri::parse(uri)?;
+        let parsed = crate::compat::uri::Uri::parse(uri)?;
         let sink = replica.map(|v| &v["sink"]).unwrap_or(&Value::Null);
         let file_updated = sink["only_output_updated_columns"]
             .as_bool()
@@ -41,7 +41,7 @@ impl Config {
                 b"1" | b"t" | b"T" | b"TRUE" | b"true" | b"True" => Ok(true),
                 bytes => Err(Fatal(format!(
                     "[CDC:ErrSinkInvalidConfig]sink config invalid: strconv.ParseBool: parsing {}: invalid syntax",
-                    crate::replica_validation::go_quote::quote_bytes(bytes)
+                    crate::compat::escape::quote_bytes(bytes)
                 ))),
             })
             .transpose()?;

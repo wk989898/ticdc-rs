@@ -315,7 +315,7 @@ fn wire_value(column: &crate::codec::Column, value: &Value) -> Result<Value> {
                 .as_str()
                 .context("Open binary column must be a string")?,
         )?;
-        let quoted = crate::replica_validation::go_quote::quote_bytes(&bytes);
+        let quoted = crate::compat::escape::quote_bytes(&bytes);
         return Ok(Value::String(quoted[1..quoted.len() - 1].to_owned()));
     }
     Ok(value.clone())
@@ -474,7 +474,7 @@ mod config_tests {
 
     fn table() -> Table {
         let original: Value =
-            include_str!("../../../tests/fixtures/original-open-native-types-go.jsonl")
+            include_str!("../../../tests/fixtures/original-open-native-types.jsonl")
                 .lines()
                 .map(|l| serde_json::from_str::<Value>(l).unwrap())
                 .find(|r| r["root"] == "TestIntegerTypes")
@@ -717,14 +717,14 @@ mod config_tests {
 
 #[cfg(test)]
 mod contract_tests {
-    //! Replays original Go calls against the production Open codec and consumer.
+    //! Replays original calls against the production Open codec and consumer.
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
     use decoder::{Decoder, Event, MessageType, RowChange, RowKind, Scalar, SharedTables};
     use std::collections::BTreeMap;
 
     fn records(root: &str) -> Vec<Value> {
-        include_str!("../../../tests/fixtures/original-open-contract-go.jsonl")
+        include_str!("../../../tests/fixtures/original-open-contract.jsonl")
             .lines()
             .map(|l| serde_json::from_str::<Value>(l).unwrap())
             .filter(|r| r["root"] == root)
@@ -811,7 +811,7 @@ mod contract_tests {
         if expected.is_null() {
             return Some(result.unwrap());
         }
-        let error = result.err().expect("original Go call rejected this input");
+        let error = result.err().expect("original call rejected this input");
         assert_eq!(
             error.is::<TooLarge>(),
             expected["message_too_large"].as_bool().unwrap()
@@ -836,12 +836,12 @@ mod contract_tests {
         assert_eq!(
             actual.key,
             bytes(&expected["key"]),
-            "exact original Go key bytes"
+            "exact original key bytes"
         );
         assert_eq!(
             actual.value,
             bytes(&expected["value"]),
-            "exact original Go value bytes"
+            "exact original value bytes"
         );
         assert_eq!(
             actual.key.len() + actual.value.len() + RECORD_OVERHEAD,
@@ -936,12 +936,12 @@ mod contract_tests {
             .map(Vec::as_slice)
             .unwrap_or_default();
         assert_eq!(actual.indices.len(), indices.len());
-        for (index, go) in actual.indices.iter().zip(indices) {
-            assert_eq!(index.id, go["id"].as_i64().unwrap());
-            assert_eq!(index.name, go["idx_name"]["O"].as_str().unwrap());
-            assert_eq!(index.primary, go["is_primary"].as_bool().unwrap());
-            assert_eq!(index.unique, go["is_unique"].as_bool().unwrap());
-            let cols = go["idx_cols"].as_array().unwrap();
+        for (index, reference) in actual.indices.iter().zip(indices) {
+            assert_eq!(index.id, reference["id"].as_i64().unwrap());
+            assert_eq!(index.name, reference["idx_name"]["O"].as_str().unwrap());
+            assert_eq!(index.primary, reference["is_primary"].as_bool().unwrap());
+            assert_eq!(index.unique, reference["is_unique"].as_bool().unwrap());
+            let cols = reference["idx_cols"].as_array().unwrap();
             assert_eq!(index.columns.len(), cols.len());
             for (a, b) in index.columns.iter().zip(cols) {
                 assert_eq!(a.name, b["name"]["O"].as_str().unwrap());
@@ -981,8 +981,8 @@ mod contract_tests {
             assert!(blocked.is_none())
         } else {
             let blocked = blocked.unwrap();
-            let go = &expected["blocked"];
-            let influence = match go["InfluenceType"].as_u64().unwrap() {
+            let reference = &expected["blocked"];
+            let influence = match reference["InfluenceType"].as_u64().unwrap() {
                 0 => decoder::Influence::All,
                 1 => decoder::Influence::Database,
                 2 => decoder::Influence::Normal,
@@ -991,7 +991,7 @@ mod contract_tests {
             assert_eq!(blocked.influence, influence);
             let mut actual = blocked.table_ids;
             actual.sort_unstable();
-            let mut expected = go["TableIDs"]
+            let mut expected = reference["TableIDs"]
                 .as_array()
                 .map(|v| v.iter().map(|v| v.as_i64().unwrap()).collect::<Vec<_>>())
                 .unwrap_or_default();
@@ -1025,8 +1025,8 @@ mod contract_tests {
         let mut last = None;
         let mut low_key = Vec::new();
         let mut low_value = Vec::new();
-        let mut go_key = Vec::new();
-        let mut go_value = Vec::new();
+        let mut reference_key = Vec::new();
+        let mut reference_value = Vec::new();
         let mut fields = 0;
         let mut builds = 0;
         let mut ddl_count = 0;
@@ -1201,13 +1201,13 @@ mod contract_tests {
                         assert_eq!(frame.key, bytes(&data["key"]));
                         assert_eq!(frame.value, bytes(&data["value"]));
                         assert_eq!(frame.length(), data["length"].as_u64().unwrap() as usize);
-                        go_key = bytes(&data["key"]);
-                        go_value = bytes(&data["value"]);
+                        reference_key = bytes(&data["key"]);
+                        reference_value = bytes(&data["value"]);
                         low_key = frame.key;
                         low_value = frame.value;
                     } else {
-                        go_key.clear();
-                        go_value.clear();
+                        reference_key.clear();
+                        reference_value.clear();
                         low_key.clear();
                         low_value.clear()
                     }
@@ -1257,10 +1257,10 @@ mod contract_tests {
                     {
                         let args = data["arguments"].as_array().unwrap();
                         let original = args[0]["value"].as_str().unwrap().as_bytes();
-                        let actual = if original == go_key.as_slice() {
+                        let actual = if original == reference_key.as_slice() {
                             &low_key
                         } else {
-                            assert_eq!(original, go_value.as_slice());
+                            assert_eq!(original, reference_value.as_slice());
                             &low_value
                         };
                         let text = std::str::from_utf8(actual).unwrap();
@@ -1270,7 +1270,7 @@ mod contract_tests {
                         );
                     }
                 }
-                other => panic!("unhandled original Go call {other}"),
+                other => panic!("unhandled original call {other}"),
             }
         }
         assert!(pending.is_empty());

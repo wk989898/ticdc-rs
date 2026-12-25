@@ -12,7 +12,7 @@ use std::{
 mod multi;
 pub(crate) use multi::{delete, insert, update, Strategy};
 
-/// Go compares an interface value to nil; values otherwise pass through untouched.
+/// Only an absent value needs conversion. Preserve all other values.
 pub(crate) trait Argument: Clone {
     fn is_null(&self) -> bool;
 }

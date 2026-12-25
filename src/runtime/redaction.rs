@@ -15,9 +15,9 @@ pub(crate) enum Mode {
 }
 impl Mode {
     pub fn parse(input: &str) -> Result<Option<Self>> {
-        // Go uses Unicode simple uppercase. Only dotless i and long s map
+        // TiCDC uses Unicode simple uppercase. Only dotless i and long s map
         // from non-ASCII code points into the ASCII mode keywords. Full
-        // Unicode uppercase would also expand ligatures, unlike Go.
+        // Unicode uppercase would also expand ligatures, unlike TiCDC.
         let normalized: String = input
             .trim()
             .chars()
@@ -194,10 +194,10 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pinned_go_tests {
+mod masking_tests {
     use super::*;
     #[test]
-    fn pinned_go_parse_redact_mode_exact_original_cases() {
+    fn parse_redact_mode() {
         for (input, wanted, fails) in [
             ("on", Some(Mode::On), false),
             ("ON", Some(Mode::On), false),
@@ -232,7 +232,7 @@ mod pinned_go_tests {
     }
 
     #[test]
-    fn pinned_go_redact_value_exact_original_cases() {
+    fn redact_value() {
         let value = "sensitive-data-123";
         assert_eq!(Mode::Off.value(value), value);
         assert_eq!(Mode::On.value(value), "?");
@@ -240,7 +240,7 @@ mod pinned_go_tests {
     }
 
     #[test]
-    fn pinned_go_embedded_markers_in_args_exact_original_cases() {
+    fn embedded_markers_in_args() {
         let args = ["normal", "has‹marker", "has›marker"];
         let result = Mode::Marker.args(args.into_iter().map(|value| Some(Cow::Borrowed(value))));
         assert!(result.contains("‹normal›"));
@@ -249,7 +249,7 @@ mod pinned_go_tests {
     }
 
     #[test]
-    fn pinned_go_redact_args_exact_original_cases() {
+    fn redact_args() {
         let nil: Option<Vec<Option<Cow<'_, str>>>> = None;
         assert_eq!(Mode::Off.args(nil.into_iter().flatten()), "()");
         assert_eq!(Mode::Off.args(Vec::<Option<Cow<'_, str>>>::new()), "()");
@@ -269,7 +269,7 @@ mod pinned_go_tests {
     }
 
     #[test]
-    fn pinned_go_embedded_marker_values_exact_original_cases() {
+    fn embedded_marker_values() {
         for (input, expected) in [
             ("before‹after", "‹before‹‹after›"),
             ("before›after", "‹before››after›"),
@@ -291,7 +291,7 @@ mod pinned_go_tests {
     }
 
     #[test]
-    fn pinned_go_unicode_simple_uppercase_modes() {
+    fn unicode_simple_uppercase_modes() {
         let fixture: serde_json::Value = serde_json::from_str(r#"{"mappings":[{"from":"ı","to":"I"},{"from":"ſ","to":"S"}],"cases":[{"input":"falſe","mode":"OFF","error":""},{"input":"diſable","mode":"OFF","error":""},{"input":"dıſabled","mode":"OFF","error":""},{"input":"oﬀ","mode":"","error":"invalid redact mode 'oﬀ': must be 'off', 'on', or 'marker'"},{"input":"OFF","mode":"OFF","error":""},{"input":"ON","mode":"ON","error":""},{"input":"marker","mode":"MARKER","error":""},{"input":"İn","mode":"","error":"invalid redact mode 'İn': must be 'off', 'on', or 'marker'"},{"input":"ſ","mode":"","error":"invalid redact mode 'ſ': must be 'off', 'on', or 'marker'"},{"input":"ı","mode":"","error":"invalid redact mode 'ı': must be 'off', 'on', or 'marker'"},{"input":"FALſE","mode":"OFF","error":""},{"input":"DıSABLE","mode":"OFF","error":""},{"input":"DIſABLE","mode":"OFF","error":""},{"input":"DıSABLED","mode":"OFF","error":""},{"input":"DIſABLED","mode":"OFF","error":""}]}"#).unwrap();
         assert_eq!(fixture["mappings"].as_array().unwrap().len(), 2);
         for row in fixture["cases"].as_array().unwrap() {

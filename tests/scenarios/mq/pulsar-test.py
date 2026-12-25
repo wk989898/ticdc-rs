@@ -32,7 +32,7 @@ def create(id='mq',**kwargs):
     return api('POST',body=dict(changefeed_id=id,sink_uri=uri(id),**kwargs),expected=201)
 def pause(id='mq'):api('POST','/'+id+'/pause')
 def resume(id='mq'):api('POST','/'+id+'/resume')
-def go_hash(text):
+def partition_hash(text):
     value=0
     for byte in text.encode():value=(value*31+byte)&0xffffffff
     return value
@@ -56,11 +56,11 @@ try:
     assert v['b'].encode('latin1')==binary and v['v'].encode('latin1')==bytes.fromhex('00ff275c')
     assert v['f']=='0.1' and v['tm']=='-12:34:56.123456' and v['g']=='8' and 'virt' not in v
     assert isinstance(json.loads(v['j'])['double'],float)
-    assert row['key']==db+'.a' and row['partition']==go_hash(row['key'])%3
+    assert row['key']==db+'.a' and row['partition']==partition_hash(row['key'])%3
     for p in range(3):assert any(r['partition']==p and r['m']['type']=='TIDB_WATERMARK' for r in records)
     assert info('mq')['kafka'] is None and info('mq')['pulsar']['topic']==topic('mq')
     assert sql(f"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{db}'",True)=='0'
-    check('snapshot delivers exact Canal-JSON, Latin-1 bytes, STORED values, Go-compatible table keys and all-partition watermarks without SQL shadow tables')
+    check('snapshot delivers exact Canal-JSON, Latin-1 bytes, STORED values, stable table keys and all-partition watermarks without SQL shadow tables')
     sql(f'UPDATE {db}.a SET n=9 WHERE id=1; DELETE FROM {db}.a WHERE id=1; INSERT INTO {db}.a(id,n) VALUES(2,12)')
     caught();records=dump(topic('mq'))
     assert any(r['m']['type']=='UPDATE' and r['m']['old'][0]['n']=='7' and r['m']['data'][0]['n']=='9' for r in records)
@@ -160,7 +160,7 @@ try:
     assert 0<len(partial)<1600,len(partial)
     server=launch();caught('large');records=dump(topic('large'));rows=[r for r in data(records) if r['m']['_tidb']['commitTs']==commit]
     assert {int(r['m']['data'][0]['id']) for r in rows}==set(range(1,1601))
-    actual=go_hash(db+'.large')%3;partition=[r for r in records if r['partition']==actual]
+    actual=partition_hash(db+'.large')%3;partition=[r for r in records if r['partition']==actual]
     frontier=next(i for i,r in enumerate(partition) if r['m']['type']=='TIDB_WATERMARK' and r['m']['_tidb']['watermarkTs']>=commit)
     assert {int(r['m']['data'][0]['id']) for r in partition[:frontier] if r['m']['type']=='INSERT' and r['m']['_tidb']['commitTs']==commit}==set(range(1,1601))
     assert info('large')['sorter_stats']['max_batch_bytes']<=262144+21000

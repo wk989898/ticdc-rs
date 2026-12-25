@@ -1,4 +1,4 @@
-//! Region lock cleanup following native TiCDC's ScanLock / client-go resolver.
+//! Region lock cleanup following native TiCDC's ScanLock / TiKV client resolver.
 //! Transaction status, rather than the caller's scan cutoff, decides whether
 //! each lock can be committed, rolled back, or must remain live.
 use super::Pd;
@@ -124,7 +124,7 @@ impl Resolver {
         Ok(client)
     }
     async fn now(&mut self) -> Result<u64> {
-        // Native client-go uses its two-second low-resolution oracle for lock
+        // Native TiKV client uses its two-second low-resolution oracle for lock
         // cleanup. Reuse only observed PD timestamps; elapsed local time must
         // never manufacture a timestamp that could expire a live primary.
         if let Some((timestamp, _)) = self

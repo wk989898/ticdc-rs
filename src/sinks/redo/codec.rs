@@ -1,5 +1,5 @@
 //! Native TiCDC v8.5.8 redo v2 records. The optional `_ticdc_rs` field carries
-//! full schema and exact SQL literals for Rust replay; Go decoders skip it.
+//! full schema and exact SQL literals for Rust replay; reference decoders skip it.
 use super::msgpack::{self, Value as M};
 mod literal_refs;
 use crate::{
@@ -118,7 +118,7 @@ pub struct Record {
     pub value: M,
 }
 impl Record {
-    /// Native Go stores TIMESTAMP text in the capture time zone. Rust's exact
+    /// TiCDC stores TIMESTAMP text in the capture time zone. Rust's exact
     /// row literals and schema extension remain UTC for independent replay.
     pub fn for_timezone(mut self, zone: chrono_tz::Tz) -> Result<Self> {
         if zone == chrono_tz::UTC {
@@ -276,7 +276,7 @@ impl Record {
         Self::row_with_table(Some(table), row, old_keys)
     }
     /// Native event producers may not yet have table metadata. Such an event
-    /// retains timestamps and a nil table. Go encodes nil slices as empty arrays.
+    /// retains timestamps and a nil table. TiCDC encodes nil slices as empty arrays.
     pub fn row_with_table(
         table: Option<&Table>,
         row: &Row,
@@ -683,7 +683,7 @@ fn origin_default(column: &Value) -> Result<M> {
     if column["type"]["Tp"] == 16 {
         if let Some(bits) = column["origin_default_bit"].as_str() {
             // TiDB stores BIT defaults separately because JSON text can lose
-            // the bytes of a Go string. Keep the MessagePack string type.
+            // the bytes of a TiCDC string. Keep the MessagePack string type.
             let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, bits)
                 .context("invalid native BIT origin default")?;
             return Ok(M::from_string_bytes(bytes));
@@ -1569,7 +1569,7 @@ mod pinned_redo_tests {
             let expression = assertion["expression"].as_str().unwrap();
             let stage = assertion["stage"].as_i64().unwrap();
             if stage < 0 {
-                // The original Go TestKit setup must have yielded actual metadata.
+                // The original TestKit setup must have yielded actual metadata.
                 assert!(!events[0]["table_info"].is_null());
                 if expression.starts_with("require.NotNil(t, job)") {
                     assert!(events[0]["table_info"]["id"].as_i64().unwrap() > 0);
@@ -1601,7 +1601,7 @@ mod pinned_redo_tests {
             };
             let name = json_name(name);
             let body = native.get("ddl");
-            // Go's event/table structs have different field names. The adapter below
+            // TiCDC's event/table structs have different field names. The adapter below
             // only reads actual encoded names, metadata and timestamps; it never
             // computes routing or manufactures production column values.
             let actual = if expression.starts_with("require.NoError(")
@@ -1643,7 +1643,7 @@ mod pinned_redo_tests {
                 }
             } else if expression.contains(".Columns") {
                 if assertion["kind"] == "require.Nil" {
-                    // Go's zero-valued slice marshals as an empty array. The generated
+                    // TiCDC's zero-valued slice marshals as an empty array. The generated
                     // decoder rejects MessagePack nil at this field.
                     json!(body
                         .get("columns")
@@ -1747,37 +1747,37 @@ mod pinned_redo_tests {
     }
 
     #[test]
-    fn pinned_go_redo_routed_names() {
+    fn redo_routed_names() {
         check("TestRedoUsesRoutedTableNames", 27);
     }
     #[test]
-    fn pinned_go_redo_unrouted_ddl() {
+    fn redo_unrouted_ddl() {
         check("TestRedoDDLEventToRedoLogWithoutRouting", 9);
     }
     #[test]
-    fn pinned_go_redo_nil_ddl_metadata() {
+    fn redo_nil_ddl_metadata() {
         check("TestDDLEventToRedoLogHandlesNilTableInfo", 10);
     }
     #[test]
-    fn pinned_go_redo_uninitialized_ddl_metadata() {
+    fn redo_uninitialized_ddl_metadata() {
         check("TestDDLEventToRedoLogHandlesUninitializedTableInfo", 8);
     }
     #[test]
-    fn pinned_go_redo_unrouted_row() {
+    fn redo_unrouted_row() {
         check("TestRedoRowEventToRedoLogWithoutRouting", 12);
     }
 
     #[test]
-    fn pinned_go_redo_column_metadata() {
+    fn redo_column_metadata() {
         check("TestRedoDDLEventRoundTripPreservesColumnMetadata", 25);
     }
     #[test]
-    fn pinned_go_redo_nil_row_metadata() {
+    fn redo_nil_row_metadata() {
         check("TestRedoRowEventToRedoLogHandlesNilTableInfo", 10);
     }
 
     #[test]
-    fn nil_go_redo_slices_require_empty_array_wire_values() {
+    fn nil_redo_slices_require_empty_array_wire_values() {
         let fixture = fixture();
         for root in [
             "TestDDLEventToRedoLogHandlesNilTableInfo",
@@ -1847,7 +1847,7 @@ mod bit_default_tests {
     }
 
     #[test]
-    fn native_go_bit_defaults_preserve_raw_strings() {
+    fn bit_defaults_preserve_raw_strings() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/bit-ddl-redo-default-cases.json"
         ))
@@ -1857,21 +1857,21 @@ mod bit_default_tests {
         let mut invalid_utf8 = 0;
         for case in cases {
             let bytes = unhex(case["origin_default_hex"].as_str().unwrap());
-            let mut go_bytes = vec![255, 255, 0, 2];
-            go_bytes.extend(unhex(case["msgpack_hex"].as_str().unwrap()));
-            let go_record = Record::decode(&go_bytes).unwrap();
-            let go_body = go_record.value.get("ddl").get("ddl");
-            let go_columns = go_body.get("columns").array().unwrap();
-            let go_value = go_columns[1].get("origin_default");
-            assert_eq!(go_value.string_bytes().unwrap(), bytes);
-            assert!(!matches!(go_value, M::Binary(_)));
+            let mut reference_bytes = vec![255, 255, 0, 2];
+            reference_bytes.extend(unhex(case["msgpack_hex"].as_str().unwrap()));
+            let reference_record = Record::decode(&reference_bytes).unwrap();
+            let reference_body = reference_record.value.get("ddl").get("ddl");
+            let reference_columns = reference_body.get("columns").array().unwrap();
+            let reference_value = reference_columns[1].get("origin_default");
+            assert_eq!(reference_value.string_bytes().unwrap(), bytes);
+            assert!(!matches!(reference_value, M::Binary(_)));
             if std::str::from_utf8(&bytes).is_err() {
                 invalid_utf8 += 1;
-                assert!(matches!(go_value, M::RawString(_)));
-                assert!(go_value.text().is_err());
+                assert!(matches!(reference_value, M::RawString(_)));
+                assert!(reference_value.text().is_err());
             }
-            // Re-encoding the original Go record keeps every native byte and tag.
-            assert_eq!(go_record.encode().unwrap(), go_bytes);
+            // Re-encoding the original record keeps every native byte and tag.
+            assert_eq!(reference_record.encode().unwrap(), reference_bytes);
             let event = &case["event"];
             let name = &case["table_name"];
             let mut schema = case["table_info"].clone();
@@ -1896,11 +1896,16 @@ mod bit_default_tests {
             let native = record.value.get("ddl");
             let body = native.get("ddl");
             for key in ["start-ts", "commit-ts", "query"] {
-                assert_eq!(body.get(key), go_body.get(key), "{} {key}", case["name"]);
+                assert_eq!(
+                    body.get(key),
+                    reference_body.get(key),
+                    "{} {key}",
+                    case["name"]
+                );
             }
             let columns = body.get("columns").array().unwrap();
-            assert_eq!(columns.len(), go_columns.len());
-            for (column, expected) in columns.iter().zip(go_columns) {
+            assert_eq!(columns.len(), reference_columns.len());
+            for (column, expected) in columns.iter().zip(reference_columns) {
                 for key in ["name", "type", "version", "origin_default"] {
                     assert_eq!(column.get(key), expected.get(key), "{} {key}", case["name"]);
                 }
@@ -1912,7 +1917,7 @@ mod bit_default_tests {
             for key in ["db-name", "tbl-name", "tbl-id", "is-partition"] {
                 assert_eq!(
                     native.get("table-name").get(key),
-                    go_record.value.get("ddl").get("table-name").get(key)
+                    reference_record.value.get("ddl").get("table-name").get(key)
                 );
             }
         }

@@ -26,7 +26,7 @@ def command(action, *options, env=offline, ok=True):
 
 def meta():
     # Read the same committed state as `redo meta`, without spawning a runtime
-    # for each polling attempt. Native meta is checked by the Go decoder test.
+    # for each polling attempt. Native meta is checked by the reference decoder test.
     with sqlite3.connect(archive/'archive.sqlite', timeout=1) as conn:
         row = conn.execute('SELECT json FROM state WHERE id=1').fetchone()
         if row is None:raise sqlite3.OperationalError('archive is not initialized')

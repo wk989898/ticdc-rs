@@ -311,7 +311,7 @@ mod enabled {
                 "pause" => actions.push_str("return(pause)"),
                 "sleep" => {
                     let nanos = match value {
-                        // Go time.Duration's integer multiplication wraps.
+                        // Duration multiplication wraps at 64 bits.
                         Value::Number(n) => n.as_i64().map(|n| n.wrapping_mul(1_000_000)),
                         Value::String(s) => crate::config_binding::parse_duration(&s).ok(),
                         _ => None,
@@ -527,7 +527,7 @@ mod enabled {
 
         #[cfg(feature = "failpoints")]
         #[tokio::test]
-        async fn counted_callback_terms_match_pinned_go_evaluations() {
+        async fn counted_callbacks_run_for_the_configured_evaluations() {
             let cases: Vec<Value> = serde_json::from_str(include_str!(
                 "../../tests/fixtures/failpoint-terms-native.json"
             ))

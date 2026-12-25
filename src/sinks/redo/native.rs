@@ -1,4 +1,4 @@
-//! Read the original Go local redo directory without a Rust publication index.
+//! Read the original local redo directory without a Rust publication index.
 use super::{archive::Meta, codec, msgpack};
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
@@ -186,7 +186,7 @@ pub(super) fn check_snapshot(before: &Meta, after: &Meta) -> Result<()> {
         before.id == after.id
             && before.checkpoint == after.checkpoint
             && before.resolved == after.resolved,
-        "native Go redo metadata changed during snapshot; stop the producer and retry"
+        "legacy redo metadata changed during snapshot; stop the producer and retry"
     );
     Ok(())
 }

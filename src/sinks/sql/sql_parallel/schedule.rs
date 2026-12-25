@@ -671,7 +671,7 @@ mod pinned_mysql_sink_tests {
         assert_eq!(graph.through(3), 3);
         control.sql_transport.close(&mut down).await?;
         down.close().await?;
-        // Supplemental real-server failure: the original Go large-event case has
+        // Supplemental real-server failure: the original large-event case has
         // no failure input. Do not count this as its separate DML-error root.
         admin.execute("DROP TABLE test.t").await?;
         let failed_feed = format!("{feed}-failure");
@@ -871,7 +871,7 @@ mod pinned_mysql_sink_tests {
 
     mod basic {
         //! Service witness for the two original successful outer-sink flows.
-        //! DDL notifications here adapt Rust future completion to the Go callback API;
+        //! DDL notifications here adapt Rust future completion to the upstream callback API;
         //! they do not claim that Ddl::apply has an internal callback hook.
         use super::*;
         use std::future::Future;
@@ -1198,7 +1198,7 @@ mod pinned_mysql_sink_tests {
         }
 
         mod production {
-            //! The actual production Ddl::apply future, using jobs observed in the Go roots.
+            //! The actual production Ddl::apply future, using jobs observed in the upstream roots.
             //! The raw type-zero events remain covered by the separate native witness.
             use super::*;
 
@@ -1387,7 +1387,7 @@ mod pinned_mysql_sink_tests {
                     assert_eq!(counter.load(Ordering::SeqCst), expected_completed);
                     // Fail the actual DDL submission after its durable intent, retaining
                     // the original job and query. This is an owned protocol fault, not
-                    // either original plain-Go-error root.
+                    // either original plain-error root.
                     let failed_feed = format!("{feed}-failure");
                     sqlx::query("INSERT INTO tidb_cdc.checkpoints VALUES(?,0,?)")
                         .bind(&failed_feed)
@@ -1473,7 +1473,7 @@ mod pinned_mysql_sink_tests {
         }
 
         mod dml_retry {
-            //! Sink-local retry policy at the SQLx driver boundary, with original Go input.
+            //! Sink-local retry policy at the SQLx driver boundary, with original input.
             use super::*;
 
             enum Effect {
@@ -1513,7 +1513,7 @@ mod pinned_mysql_sink_tests {
                         self.failures_left -= 1;
                         match self.effect {
                             // A generic error supplied by the driver uses SQLx's native
-                            // no-errno error channel. Keep the original Go message and
+                            // no-errno error channel. Keep the original message and
                             // payload; do not manufacture a MySQL number or socket event.
                             Effect::DriverPlain => {
                                 return Err(sqlx::Error::Protocol(self.message.clone()).into())

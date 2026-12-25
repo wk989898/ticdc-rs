@@ -8,7 +8,7 @@ use std::{
 };
 
 pub(super) fn location(raw: &str) -> Result<PathBuf> {
-    let uri = crate::go_uri::Uri::parse(raw)?;
+    let uri = crate::compat::uri::Uri::parse(raw)?;
     ensure!(
         matches!(uri.scheme.as_str(), "file" | "local")
             && uri.user.is_none()

@@ -380,7 +380,7 @@ mod original_tests {
                 "supplement_attach" => {
                     bindings += 1;
                     if data["label"] == "nil-message" {
-                        // Rust's owned message slice cannot contain Go's nil pointer.
+                        // Rust's owned message slice cannot contain a null pointer.
                         assert!(data["panic"].is_string() && data["messages_before"][0].is_null());
                         continue;
                     }

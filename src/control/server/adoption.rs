@@ -75,7 +75,7 @@ fn scoped_status(info: &Value, status: &Value) -> Result<()> {
         "native changefeed has an unfinished stop or removal"
     );
     // The SQL recovery path imports native DDL markers. Refuse a checkpoint
-    // where Go has explicitly recorded an unfinished table barrier.
+    // where TiCDC has explicitly recorded an unfinished table barrier.
     let barrier = unsigned(status, "min-table-barrier-ts")?;
     ensure!(
         barrier == 0 || barrier < unsigned(status, "checkpoint-ts")?,
@@ -529,7 +529,7 @@ mod tests {
         assert!(scoped_status(&info, &status).is_err());
     }
 
-    // Writes only into a private Docker fixture. Use the pinned Go encoder
+    // Writes only into a private Docker fixture. Use the reference encoder
     // fixture's completed configuration, with live scope/TSO and test tables.
     #[tokio::test]
     #[ignore = "requires disposable NextGen PD/etcd; invoked by the owned adoption scenario"]

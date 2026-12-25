@@ -323,7 +323,7 @@ async fn bootstrap(
         .into_iter()
         .enumerate()
     {
-        // Native Go's reader does not preserve order among equal-TSO DDLs.
+        // TiCDC's reader does not preserve order among equal-TSO DDLs.
         // Give each dependent view its own boundary after all base tables.
         let ts = state.baseline - state.catalog.views.len() as u64 + i as u64;
         let ddl = crate::schema_ddl::prepare_routed(view, ts, &state.catalog.table_route)?;

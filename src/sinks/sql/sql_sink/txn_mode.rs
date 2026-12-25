@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 const PROJECTED: &str = "__ticdc_rs_mysql_tidb-txn-mode";
 
 pub(crate) fn mode(uri: &str) -> Result<String> {
-    let uri = crate::go_uri::Uri::parse(uri)?;
+    let uri = crate::compat::uri::Uri::parse(uri)?;
     let raw = uri.get("tidb-txn-mode");
     if matches!(raw, b"optimistic" | b"pessimistic") {
         return Ok(std::str::from_utf8(raw)?.to_owned());
@@ -23,7 +23,7 @@ pub(crate) fn mode(uri: &str) -> Result<String> {
 
 pub(crate) fn project(
     url: &mut reqwest::Url,
-    raw: &crate::go_uri::Uri,
+    raw: &crate::compat::uri::Uri,
     replica: &serde_json::Value,
 ) -> Result<()> {
     let nested = &replica["sink"]["mysql_config"]["tidb_txn_mode"];
@@ -62,7 +62,7 @@ mod tests {
 
     fn fixture() -> Value {
         serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/sql-txn-mode-go-reference.json"
+            "../../../../tests/fixtures/sql-txn-mode-reference.json"
         ))
         .unwrap()
     }
@@ -76,7 +76,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_transaction_modes_preserve_uri_and_pointer_precedence() {
+    fn transaction_modes_preserve_uri_and_pointer_precedence() {
         let fixture = fixture();
         let cases = fixture["cases"].as_array().unwrap();
         assert_eq!(cases.len(), 55);
@@ -160,15 +160,17 @@ mod tests {
         let fixture = fixture();
         let mut observations = Vec::new();
         let mut negatives = Vec::new();
-        // Original Go cases cover defaults, both modes, invalid/empty URI,
+        // Original cases cover defaults, both modes, invalid/empty URI,
         // explicit empty/invalid pointers, duplicate order and non-UTF-8 URI.
         for index in [0, 1, 3, 4, 10, 14, 18, 19, 35, 38, 43, 48, 54] {
             let case = &fixture["cases"][index];
-            let original = crate::go_uri::Uri::parse(case["uri"].as_str().unwrap())?;
+            let original = crate::compat::uri::Uri::parse(case["uri"].as_str().unwrap())?;
             let mut url = reqwest::Url::parse(&target)?;
             url.set_query(Some(&original.raw_query));
             let projected = crate::sql_batch::project(url.as_str(), &replica(&case["nested"]))?;
-            let configured = case["mode"].as_str().context("Go transaction mode")?;
+            let configured = case["mode"]
+                .as_str()
+                .context("reference transaction mode")?;
             anyhow::ensure!(
                 mode(&projected)? == configured,
                 "live case projection differs"

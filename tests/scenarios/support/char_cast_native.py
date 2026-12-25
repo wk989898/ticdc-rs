@@ -1,4 +1,4 @@
-"""Shared CHAR-index fixture for the unmodified Go MQ/storage consumers."""
+"""Shared CHAR-index fixture for the upstream MQ/storage consumers."""
 from control_test import sql
 
 def create(db):

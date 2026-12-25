@@ -1,5 +1,5 @@
-// Generated from actual Go strconv.IsPrint; Unicode 15.0.0.
-const PRINTABLE_RANGES: &[(u32, u32)] = &[
+// Printable Unicode 15.0.0 ranges for escaping configuration values.
+pub(super) const PRINTABLE_RANGES: &[(u32, u32)] = &[
     (0x20, 0x7e),
     (0xa1, 0xac),
     (0xae, 0x377),

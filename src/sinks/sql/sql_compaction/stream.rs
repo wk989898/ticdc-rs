@@ -561,8 +561,8 @@ pub(crate) async fn stream(
 }
 
 #[cfg(test)]
-mod pinned_go_version_tests {
-    //! Pinned Go event identities through the actual sorter, DDL window and physical-table grouper.
+mod schema_version_tests {
+    //! Reference event identities through the actual sorter, DDL window and physical-table grouper.
     use super::*;
     use crate::sorter;
     use serde_json::{json, Value};
@@ -570,14 +570,14 @@ mod pinned_go_version_tests {
 
     fn cases() -> Vec<Value> {
         serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/batch-sql-original-go.json"
+            "../../../../tests/fixtures/batch-sql-original.json"
         ))
         .unwrap()
     }
 
     fn table(event: &Value) -> Table {
         let mut schema = event["table_info"].clone();
-        // The Go conversion omits UpdateTS. Restore the separately observed
+        // The conversion omits UpdateTS. Restore the separately observed
         // getter into the normal TiDB metadata field used by Rust snapshots.
         assert_eq!(schema["update_timestamp"], 0);
         schema["update_timestamp"] = event["update_ts"].clone();
@@ -605,12 +605,13 @@ mod pinned_go_version_tests {
 
     // These opaque records exercise ordering and membership only, not KV mounting.
     // start_ts tags the original event identity; commit TSO and record key are the
-    // observed Go inputs. DDL markers model the caller's schema-install boundary.
+    // observed inputs. DDL markers model the caller's schema-install boundary.
     async fn partition(events: &[Value]) -> BTreeMap<i64, Vec<(u64, Vec<usize>)>> {
-        let root = std::env::temp_dir().join(format!("ticdc-go-groups-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("ticdc-version-groups-{}", uuid::Uuid::new_v4()));
         let mut store = sorter::Store::open(
             &root,
-            "go-version-groups",
+            "schema-version-groups",
             sorter::Spec {
                 memory_quota_bytes: 1 << 20,
                 disk_quota_bytes: 8 << 20,

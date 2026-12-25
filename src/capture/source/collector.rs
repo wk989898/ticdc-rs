@@ -958,7 +958,7 @@ mod tests {
         }
     }
     #[tokio::test]
-    async fn native_batch_handoff_matches_go_limits_and_retains_all_allocations() {
+    async fn native_batch_handoff_matches_limits_and_retains_all_allocations() {
         use super::super::collector_batch::Limits;
         for (count, limit, sizes, expected) in [
             (3, 0, vec![32; 7], vec![3, 3, 1]),

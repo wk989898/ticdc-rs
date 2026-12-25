@@ -62,7 +62,7 @@ impl Schema {
 }
 
 fn identifier(name: &str) -> Value {
-    json!({"O":name,"L":crate::filter::go_lowercase(name)})
+    json!({"O":name,"L":crate::filter::simple_lowercase(name)})
 }
 
 fn basic_type(raw: &str) -> u8 {

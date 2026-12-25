@@ -1,5 +1,5 @@
 //! Native producer retry budgets follow the producer URL binder, not metadata retries.
-use crate::go_uri::Uri;
+use crate::compat::uri::Uri;
 use std::{fmt, num::IntErrorKind};
 
 pub(crate) const DEFAULT: u64 = 5;
@@ -42,7 +42,7 @@ pub(super) fn integer(bytes: &[u8], bits: u8) -> Result<i64, Error> {
     };
     Err(Error::wrapped(format!(
         "strconv.ParseInt: parsing {}: {reason}",
-        crate::replica_validation::go_quote::quote_bytes(bytes)
+        crate::compat::escape::quote_bytes(bytes)
     )))
 }
 

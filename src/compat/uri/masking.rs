@@ -1,4 +1,4 @@
-//! Go URL.String, URL.Redacted and query masking over the byte-preserving parser.
+//! Format and redact URIs while preserving percent-encoded bytes.
 use super::{decode, Mode, Uri};
 use std::collections::BTreeMap;
 
@@ -169,7 +169,7 @@ pub(crate) fn mask_public_sink(raw: &str) -> super::Result<String> {
 }
 
 fn sensitive_key(key: &[u8]) -> bool {
-    // Go simple lowercase maps only these two non-ASCII code points into
+    // Simple lowercase conversion maps only these two non-ASCII code points into
     // ASCII. Other non-ASCII characters separate the ASCII secret tokens.
     let lower = String::from_utf8_lossy(key)
         .chars()
@@ -236,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_uri_strings_and_masks_cover_complete_1849_case_corpus() {
+    fn uri_strings_and_masks_cover_complete_1849_case_corpus() {
         let input = cases();
         assert_eq!(
             input["lower_ascii_mappings"],
@@ -272,7 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_mask_sensitive_data_in_uri_exact_original_cases() {
+    fn mask_sensitive_data_in_uri() {
         let input = cases();
         let cases = input["original_sensitive"].as_array().unwrap();
         assert_eq!(cases.len(), 17);
@@ -285,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_go_mask_sensitive_data_for_error_exact_original_cases() {
+    fn mask_sensitive_data_for_error() {
         let input = cases();
         let cases = input["original_for_error"].as_array().unwrap();
         assert_eq!(cases.len(), 4);

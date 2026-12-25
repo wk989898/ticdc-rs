@@ -1133,7 +1133,7 @@ mod pinned_mysql_writer_live_tests {
                 control.sql_transport.flush(down).await?;
             }
             // The Rust owner publishes its progress atomically with user rows.
-            // This bookkeeping has no counterpart in the Go Flush input API.
+            // This bookkeeping has no counterpart in the upstream Flush input API.
             sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
                 .bind(self.end)
                 .bind(&self.feed)
@@ -1267,7 +1267,7 @@ mod pinned_mysql_writer_live_tests {
                 let message = failure["data"]["returns"]["items"][1]["value"]
                     .as_str()
                     .unwrap();
-                // The Go fixture raises a plain formatted error, not a typed
+                // The upstream fixture raises a plain formatted error, not a typed
                 // MySQLError. Use a non-1062 wire number and preserve that text.
                 std::fs::write(&arm,json!({"mode":"ddl_ts_errors","errors":[{"match":"INSERT INTO `test`.`t`","code":9997,"message":message}]}).to_string())?;
             }
@@ -1808,7 +1808,7 @@ mod pinned_mysql_writer_live_tests {
 }
 
 #[cfg(test)]
-mod pinned_go_writer_tests {
+mod writer_tests {
     use super::*;
     use serde_json::Value;
 
@@ -1846,8 +1846,8 @@ mod pinned_go_writer_tests {
         for row in rows {
             let before = state(row);
             assert!(!before["error_caused_safe_mode"].as_bool().unwrap());
-            // The Go root directly clears its mode flag between inputs. An inactive
-            // Rust window has no timestamp entry; an old inactive Go timestamp has
+            // The upstream root directly clears its mode flag between inputs. An inactive
+            // Rust window has no timestamp entry; an old inactive timestamp has
             // no effect on the next transition.
             writer.error_safe = false;
             writer.windows.0.lock().unwrap().remove(feed);
@@ -1884,7 +1884,7 @@ mod pinned_go_writer_tests {
             if actual {
                 accepted += 1;
                 let stamp = writer.windows.0.lock().unwrap()[feed];
-                // Go compares LastErrorTime with the time immediately before the
+                // TiCDC compares LastErrorTime with the time immediately before the
                 // operation. Compare each runtime's own clock, not absolute dates.
                 assert!(stamp >= started && stamp <= finished);
                 assert!(writer.observe_duplicate(feed, error.as_ref()));
@@ -2203,7 +2203,7 @@ mod injection_test {
 }
 
 #[cfg(test)]
-pub(crate) mod pinned_go_error_tests {
+pub(crate) mod error_tests {
     use super::*;
     use serde_json::Value;
     use tokio::io::AsyncWriteExt;
@@ -2268,12 +2268,12 @@ pub(crate) mod pinned_go_error_tests {
                 assert_eq!(database.code(), Some("HY000"));
                 error.into()
             }
-            other => panic!("unhandled actual Go error kind: {other}"),
+            other => panic!("unhandled reference error kind: {other}"),
         })
     }
 
     #[tokio::test]
-    async fn pinned_go_retryable_dml_exact_original_cases() {
+    async fn retryable_dml() {
         let data = fixture();
         for row in data["original_roots"]["TestIsRetryableDMLError"]
             .as_array()
@@ -2293,7 +2293,7 @@ pub(crate) mod pinned_go_error_tests {
     }
 
     #[test]
-    fn pinned_go_retryable_dml_numeric_and_message_witnesses() {
+    fn retryable_dml_numeric_and_message_witnesses() {
         let data = fixture();
         let actual: Vec<u16> = (0..=u16::MAX)
             .filter(|n| retryable_number(*n, ""))

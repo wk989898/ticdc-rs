@@ -85,7 +85,7 @@ pub(crate) async fn members(
         ))
         .await?
         .into_inner();
-    // Go decodes the complete capture list before selecting its owner.
+    // TiCDC decodes the complete capture list before selecting its owner.
     let captures = captures
         .kvs
         .into_iter()
@@ -105,7 +105,7 @@ pub(crate) fn validate_cli_pd(pd: &str, tls_enabled: bool) -> Result<()> {
         "{INVALID}Empty PD address. Please use --pd to specify PD cluster addresses"
     );
     for endpoint in pd.split(',') {
-        let uri = crate::go_uri::Uri::parse(endpoint)
+        let uri = crate::compat::uri::Uri::parse(endpoint)
             .map_err(|error| anyhow::anyhow!("{INVALID}parse PD endpoint: {error}"))?;
         ensure!(
             matches!(uri.scheme.as_str(), "http" | "https") && !uri.host.is_empty(),
@@ -448,7 +448,7 @@ mod cli_pd_test {
     }
 
     #[test]
-    fn native_pd_url_and_tls_policy_matches_go_oracle() {
+    fn native_pd_url_and_tls_policy_matches_reference() {
         let rows: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/pd-endpoint-native.json"
         ))

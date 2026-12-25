@@ -76,7 +76,7 @@ impl Reader {
     }
 }
 
-// Go encoding/json accepts []byte as padded base64, byte arrays, or null.
+// The JSON decoder accepts []byte as padded base64, byte arrays, or null.
 // A map visitor preserves duplicate-field order and validates the unused key.
 #[derive(Default)]
 struct Envelope(Vec<u8>);
@@ -158,7 +158,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wrapper_byte_slices_match_native_go_acceptance_and_values() {
+    fn wrapper_decodes_supported_byte_representations() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/canal-claim-consumer-native.json"
         ))
@@ -176,7 +176,7 @@ mod tests {
                 assert_eq!(json!(value.0), case["value"], "{case}");
             }
         }
-        println!("CANAL_CLAIM_WRAPPER 15 native Go byte-slice cases");
+        println!("CANAL_CLAIM_WRAPPER 15 byte-slice cases");
     }
 
     #[tokio::test]

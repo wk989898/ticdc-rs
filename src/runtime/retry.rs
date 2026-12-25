@@ -176,7 +176,7 @@ fn jitter(interval: Duration, draw: f64) -> Duration {
     let delta = 0.1 * interval;
     let minimum = interval - delta;
     let maximum = interval + delta;
-    // Keep the +1 from Go: the largest Float64 draw can round to one
+    // Keep the +1 from TiCDC: the largest Float64 draw can round to one
     // nanosecond above the nominal upper bound.
     Duration::from_nanos((minimum + draw * (maximum - minimum + 1.0)) as u64)
 }
@@ -187,7 +187,7 @@ pub(crate) fn code(error: &anyhow::Error) -> &'static str {
         crate::pulsar::warning_code(error).unwrap_or("CDC:ErrOwnerUnknown")
     }
 }
-const GO_UNRETRYABLE_RFC_CODES: &[&str] = &[
+const UNRETRYABLE_RFC_CODES: &[&str] = &[
     "CDC:ErrExpressionColumnNotFound",
     "CDC:ErrInvalidFilterExpression",
     "CDC:ErrSchemaSnapshotNotFound",
@@ -215,7 +215,7 @@ pub(crate) fn should_fail_changefeed(error: Option<&anyhow::Error>) -> bool {
     };
     let code = crate::server::running_error_code(error);
     let message = format!("{error:#}");
-    GO_UNRETRYABLE_RFC_CODES
+    UNRETRYABLE_RFC_CODES
         .iter()
         .any(|candidate| *candidate == code || message.contains(*candidate))
 }
@@ -451,7 +451,7 @@ mod tests {
         let _ = service.await;
     }
     #[test]
-    fn pinned_go_jitter_intervals_and_elapsed_boundaries_match() {
+    fn jitter_intervals_and_elapsed_boundaries_match() {
         let native: serde_json::Value = serde_json::from_str(include_str!(
             "../../tests/fixtures/retry-backoff-native.json"
         ))
@@ -577,7 +577,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod pinned_go_failure_tests {
+mod failure_tests {
     use super::*;
 
     fn original_root(name: &str) {
@@ -599,17 +599,17 @@ mod pinned_go_failure_tests {
     }
 
     #[test]
-    fn pinned_go_should_fail_changefeed_exact_original_cases() {
+    fn classifies_terminal_and_retryable_errors() {
         original_root("TestShouldFailChangefeed");
     }
 
     #[test]
-    fn pinned_go_should_fail_changefeed_wrapped_exact_original_cases() {
+    fn classifies_wrapped_errors_by_cause() {
         original_root("TestShouldFailChangefeedWithWrappedErrors");
     }
 
     #[test]
-    fn pinned_go_failure_detection_preserves_report_code_authority() {
+    fn failure_detection_preserves_report_code_authority() {
         let ordinary = anyhow::anyhow!("ordinary message containing CDC:ErrGCTTLExceeded");
         assert!(should_fail_changefeed(Some(&ordinary)));
         assert!(terminal(&ordinary));

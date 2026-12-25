@@ -89,7 +89,7 @@ pub(crate) fn response(
         "If the gap is large, such as a few minutes, it means that some regions in TiKV are unavailable. ",
         "Otherwise, if the gap is small and PD is online, it means the data syncing is incomplete, so please wait"
     );
-    // Native configuration accepts signed int64 intervals. Preserve Go's
+    // Native configuration accepts signed int64 intervals. Preserve TiCDC's
     // strict comparisons and overflow behavior, including negative intervals.
     let old = now_ms.wrapping_sub((last >> 18) as i64) > intervals.synced.wrapping_mul(1000);
     let fresh =
@@ -246,7 +246,7 @@ mod decision_test {
     use super::*;
 
     #[test]
-    fn native_synced_decision_matches_exact_go_thresholds_and_time_format() {
+    fn native_synced_decision_matches_exact_thresholds_and_time_format() {
         let cases: Vec<Value> = serde_json::from_str(include_str!(
             "../../../tests/fixtures/synced-status-native.json"
         ))

@@ -19,7 +19,7 @@ const CREATE: &str = "CREATE TABLE IF NOT EXISTS ddl_ts_v1
 	);";
 
 pub(crate) fn enabled(uri: &str) -> Result<bool> {
-    let uri = crate::go_uri::Uri::parse(uri)?;
+    let uri = crate::compat::uri::Uri::parse(uri)?;
     match uri.get("enable-ddl-ts") {
         b"" | b"1" | b"t" | b"T" | b"TRUE" | b"true" | b"True" => Ok(true),
         b"0" | b"f" | b"F" | b"FALSE" | b"false" | b"False" => Ok(false),
@@ -588,7 +588,7 @@ pub(crate) use startup::{Start, Startup};
 
 #[cfg(test)]
 mod pinned_mysql_writer_tests {
-    //! Bind comprehensive Go writer recovery cases to actual SQLx recovery calls.
+    //! Bind comprehensive TiCDC writer recovery cases to actual SQLx recovery calls.
     use super::*;
     use serde_json::{json, Value};
     use std::{collections::BTreeMap, path::Path};
@@ -645,7 +645,7 @@ mod pinned_mysql_writer_tests {
                 let error = returns.last().unwrap();
                 if error["go_type"] != "<nil>" {
                     assert!(matches!(operation, "QueryContext" | "ExecContext"));
-                    // Plain Go driver errors need a wire code on the real server.
+                    // Plain TiCDC driver errors need a wire code on the real server.
                     // Preserve native MySQL numbers; use an unrecognized number
                     // for plain errors so they follow the metadata fallback.
                     let code = error["native_json"]["Number"].as_u64().unwrap_or(9997);
@@ -1010,8 +1010,8 @@ mod pinned_mysql_sink_tests {
             let rows = case["native_rows"].as_array().unwrap();
             if remove {
                 assert!(rows.is_empty());
-                // Go supplied only a mocked affected-row count for cleanup. These
-                // real witness rows come from the original arguments, not a Go DB capture.
+                // TiCDC supplied only a mocked affected-row count for cleanup. These
+                // real witness rows come from the original arguments, not a TiCDC DB capture.
                 for (id, ts) in ids.iter().zip(&starts) {
                     admin.execute(format!("INSERT INTO tidb_cdc.ddl_ts_v1 VALUES ('default','test/test','{ts}',{id},0,0)").as_str()).await.unwrap();
                 }
@@ -1021,7 +1021,7 @@ mod pinned_mysql_sink_tests {
                     row[1],row[0],u8::from(row[2].as_bool().unwrap()),u8::from(row[3].as_bool().unwrap())).as_str()).await.unwrap();
                 }
             }
-            // Supplemental isolation witness; not an extra observed Go input.
+            // Supplemental isolation witness; not an extra observed input.
             admin
                 .execute(
                     "INSERT INTO tidb_cdc.ddl_ts_v1 VALUES ('default','other/feed','987',1,0,0)",

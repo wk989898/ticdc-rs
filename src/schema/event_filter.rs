@@ -91,7 +91,7 @@ impl Spec {
             }
             rules.push(Compiled {
                 names: names(self.case_sensitive)?,
-                // Pinned Go newExprFilterRule does not wrap CaseInsensitive.
+                // Reference newExprFilterRule does not wrap CaseInsensitive.
                 expressions: names(true)?,
                 query: if rule.ignore_sql.is_empty() {
                     None
@@ -133,7 +133,7 @@ impl Default for Engine {
         Spec::default().compile().expect("empty event filter")
     }
 }
-// pkg/filter/ddl.go at v8.5.8. Keep unknown ActionTypes unfiltered.
+// Match TiCDC v8.5.8 DDL filtering. Keep unknown ActionTypes unfiltered.
 fn ddl_type(kind: u64) -> Option<(&'static str, bool)> {
     let name = match kind {
         1 => "create database",
@@ -448,7 +448,7 @@ impl Engine {
                         (false, &rule.ignore_update_new_value_expr),
                     ],
                 };
-                // Go evaluates both sides of an UPDATE before ORing the result,
+                // TiCDC evaluates both sides of an UPDATE before ORing the result,
                 // then stops at the first matching rule.
                 for &(_, expression) in expressions.iter().filter(|(_, e)| !e.is_empty()) {
                     if !self.validated_expressions.contains(expression) {
@@ -802,10 +802,10 @@ mod sorter_tests {
 }
 
 #[cfg(test)]
-mod pinned_go_rfc_tests {
+mod rfc_tests {
     use super::*;
     #[test]
-    fn pinned_go_filter_expression_serialized_rfc() {
+    fn filter_expression_serialized_rfc() {
         let error = validate_expression("a >").unwrap_err();
         assert!(error
             .to_string()

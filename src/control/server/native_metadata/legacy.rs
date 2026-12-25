@@ -108,7 +108,7 @@ pub(crate) fn load(
         scheduler["max-traffic-percentage"] =
             defaults["scheduler"]["max-traffic-percentage"].clone();
     }
-    let uri = crate::go_uri::Uri::parse(
+    let uri = crate::compat::uri::Uri::parse(
         info["sink-uri"]
             .as_str()
             .context("missing native sink-uri")?,

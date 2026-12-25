@@ -1,7 +1,7 @@
 //! Match json.Decoder's read-ahead over bytes.Buffer, including Len gating and
 //! persistent scanner errors. Capacity is virtual; allocate only bytes read.
 use super::*;
-use crate::go_json::tape::{ScanError, Tape};
+use crate::compat::json::tape::{ScanError, Tape};
 
 #[derive(Default)]
 pub(crate) struct Stream {

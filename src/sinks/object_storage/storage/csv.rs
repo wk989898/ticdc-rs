@@ -223,7 +223,7 @@ impl Config {
 mod tests {
     use super::*;
     #[test]
-    fn native_target_route_csv_names_and_old_rows_match_go_bytes() {
+    fn routed_csv_preserves_target_names_and_previous_row_bytes() {
         use crate::mq::routing_tests::{fixture, table, values, TS};
         let fixture = fixture();
         let table = table(&fixture);
@@ -290,7 +290,7 @@ mod tests {
 
 #[cfg(test)]
 mod pinned_message_tests {
-    //! Literal assertion ports from v8.5.8 csv_message_test.go. These call the
+    //! CSV message cases from TiCDC v8.5.8. These call the
     //! production string/typed-row encoder; there is no second CSV implementation.
     use super::*;
     use serde_json::json;
@@ -326,7 +326,7 @@ mod pinned_message_tests {
         }
     }
 
-    // The Go message test starts after TiDB row conversion and assigns untyped
+    // The upstream message test starts after TiDB row conversion and assigns untyped
     // scalar columns directly. Supply equivalent public-column type metadata to
     // the Rust typed encoder. Forced keyless setup bypasses unrelated catalog
     // admission, just as constructing csvMessage does in the original test.
@@ -433,7 +433,7 @@ mod pinned_message_tests {
             };
             config.validate().unwrap();
             let table = table(case.table, &case.values);
-            // Go assigns operationUpdate directly without preColumns in the three
+            // TiCDC assigns operationUpdate directly without preColumns in the three
             // U cases. Rust selects U from two row images; old-value output is off
             // in every such original case, so the synthetic before image is unused.
             let (after, before) = match case.operation {
@@ -485,7 +485,7 @@ mod pinned_message_tests {
 
 #[cfg(test)]
 mod typed_native_kv_tests {
-    //! Original Go typed CSV cases start at their native rowcodec bytes. The
+    //! Original typed CSV cases start at their native rowcodec bytes. The
     //! fixture retains original partial metadata and a separate catalog bridge;
     //! synthetic table IDs and row keys are test setup, without SQL registration.
     use super::*;
@@ -494,7 +494,7 @@ mod typed_native_kv_tests {
 
     fn fixture() -> Vec<Value> {
         serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/original-csv-typed-kv-go.json"
+            "../../../../tests/fixtures/original-csv-typed-kv.json"
         ))
         .unwrap()
     }
@@ -525,7 +525,7 @@ mod typed_native_kv_tests {
     }
 
     #[test]
-    fn original_typed_columns_decode_go_kv_before_csv_conversion() {
+    fn original_typed_columns_decode_kv_before_csv_conversion() {
         let fixture = fixture();
         let groups = fixture.iter().filter(|row| row["kind"] == "row");
         let mut checked = 0;
@@ -537,15 +537,15 @@ mod typed_native_kv_tests {
                 ..Default::default()
             };
             config.validate().unwrap();
-            let go_record =
+            let reference_record =
                 String::from_utf8(STANDARD.decode(group["value"].as_str().unwrap()).unwrap())
                     .unwrap();
-            let go_fields = go_record
+            let reference_fields = reference_record
                 .strip_suffix('\n')
                 .unwrap()
                 .split('\t')
                 .collect::<Vec<_>>();
-            assert_eq!(go_fields.len(), 4 + values.len());
+            assert_eq!(reference_fields.len(), 4 + values.len());
             for original in fixture
                 .iter()
                 .filter(|row| row["kind"] == "column" && row["group"] == group["group"])
@@ -556,15 +556,15 @@ mod typed_native_kv_tests {
                     .field(column, &values[index], column.metadata())
                     .unwrap();
                 // Every original fixture value lacks a literal tab/newline.
-                // Use actual Go-produced scalar field bytes, including quoting,
+                // Use reference-produced scalar field bytes, including quoting,
                 // rather than recomputing expected escaping with Rust code.
                 if let Some(value) = original["expected"].as_str() {
                     assert!(!value.contains(['\t', '\r', '\n']));
                 }
-                let expected = go_fields[4 + index].to_owned();
+                let expected = reference_fields[4 + index].to_owned();
                 assert_eq!(
                     actual, expected,
-                    "group {} column {} ({}) decoded from native Go KV",
+                    "group {} column {} ({}) decoded from source KV",
                     group["group"], index, original["name"],
                 );
                 println!(
@@ -579,7 +579,7 @@ mod typed_native_kv_tests {
     }
 
     #[test]
-    fn original_row_groups_decode_go_kv_and_match_complete_csv_bytes() {
+    fn original_row_groups_decode_kv_and_match_complete_csv_bytes() {
         let fixture = fixture();
         let mut checked = 0;
         for group in fixture.iter().filter(|row| row["kind"] == "row") {
@@ -665,7 +665,7 @@ mod typed_native_kv_tests {
         };
         config.validate().unwrap();
         let actual = config.field(column, &wire, column.metadata()).unwrap();
-        assert_eq!(actual, expected, "original Go JSON object text in CSV");
+        assert_eq!(actual, expected, "original JSON object text in CSV");
         println!(
             "CSV_TYPED_JSON_OBJECT {}",
             json!({"column_index":index,"expected":expected,"actual":actual,"decoded_wire":wire})
@@ -675,7 +675,7 @@ mod typed_native_kv_tests {
 
 #[cfg(test)]
 mod typed_scalar_tests {
-    //! Match the original Go converter's values and dynamic scalar types.
+    //! Match the original converter's values and dynamic scalar types.
     use super::scalar::Scalar;
     use super::*;
     use serde_json::json;
@@ -684,7 +684,7 @@ mod typed_scalar_tests {
     #[test]
     fn original_converter_preserves_all_44_scalar_values_and_native_types() {
         let fixture: Vec<Value> = serde_json::from_str(include_str!(
-            "../../../../tests/fixtures/original-csv-typed-kv-go.json"
+            "../../../../tests/fixtures/original-csv-typed-kv.json"
         ))
         .unwrap();
         let mut checked = 0;

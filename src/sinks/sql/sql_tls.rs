@@ -16,7 +16,7 @@ pub(crate) struct Spec {
 }
 
 impl Spec {
-    fn merged(raw: &crate::go_uri::Uri, replica: &Value) -> Result<Self> {
+    fn merged(raw: &crate::compat::uri::Uri, replica: &Value) -> Result<Self> {
         let field = |name: &str, json: &str| -> Result<String> {
             let value = raw.get(name);
             if value.is_empty() {
@@ -36,13 +36,13 @@ impl Spec {
     }
 
     fn projected(uri: &str) -> Result<Self> {
-        Self::merged(&crate::go_uri::Uri::parse(uri)?, &Value::Null)
+        Self::merged(&crate::compat::uri::Uri::parse(uri)?, &Value::Null)
     }
 
     fn policy(&self) -> Result<Arc<Policy>> {
         let data = fs::read(&self.ca).context("read SQL sink TLS CA")?;
         let mut roots = rustls::RootCertStore::empty();
-        // Go AppendCertsFromPEM accepts the usable certificates in a bundle.
+        // Load every usable certificate in the PEM bundle.
         for cert in crate::tls::certificates(&data) {
             let _ = roots.add(cert);
         }
@@ -60,7 +60,7 @@ impl Spec {
 
 pub(crate) fn project(
     url: &mut reqwest::Url,
-    raw: &crate::go_uri::Uri,
+    raw: &crate::compat::uri::Uri,
     replica: &Value,
 ) -> Result<()> {
     let spec = Spec::merged(raw, replica)?;
@@ -178,7 +178,7 @@ impl MySqlRustlsSession for Session {
     fn check(&self) -> sqlx::Result<()> {
         // Rustls represents an unavailable identity as None. Reject its
         // recorded load failure even when the server permits anonymous TLS,
-        // matching Go GetClientCertificate's error result before MySQL auth.
+        // matching the client certificate failure before MySQL authentication.
         match self.error.lock().unwrap().take() {
             Some(error) => Err(sqlx::Error::Tls(error.into())),
             None => Ok(()),
@@ -192,7 +192,7 @@ mod mysql_tests {
     use sqlx::{ConnectOptions, Connection, Row};
 
     #[tokio::test]
-    #[ignore = "requires an owned MySQL TLS server, native Go observations and a TLS fixture controller"]
+    #[ignore = "requires an owned MySQL TLS server, reference observations and a TLS fixture controller"]
     async fn real_mysql_tls_matches_native_configuration_and_identity_rotation() {
         let plan: Value =
             serde_json::from_slice(&std::fs::read(std::env::var("SQL_TLS_PLAN").unwrap()).unwrap())
@@ -241,7 +241,7 @@ mod mysql_tests {
                     return Ok::<_, anyhow::Error>(retained.as_ref().unwrap().connect().await?);
                 }
                 if source_case {
-                    let parsed = crate::go_uri::Uri::parse(uri)?;
+                    let parsed = crate::compat::uri::Uri::parse(uri)?;
                     let tls = crate::tls::Transport::new(
                         crate::tls::Spec {
                             ca: std::str::from_utf8(parsed.get("ssl-ca"))?.into(),

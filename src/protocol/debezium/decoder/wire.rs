@@ -1,4 +1,4 @@
-use crate::go_json::tape::{Node, Tape};
+use crate::compat::json::tape::{Node, Tape};
 use anyhow::{bail, Context, Result};
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ pub(super) struct Document {
 }
 impl Document {
     pub fn parse(raw: &[u8]) -> Result<Self> {
-        let raw = crate::go_json::repair_json(raw);
+        let raw = crate::compat::json::repair_json(raw);
         // encoding/json.Decoder.Decode consumes one value; trailing values are
         // deliberately left unread by the original decoder.
         let (tape, _) = Tape::parse(&raw, true)
@@ -37,7 +37,7 @@ impl Document {
     }
     pub fn commit_ts(&self) -> Result<u64> {
         let text = number(&self.tape, self.source("commit_ts")?)?;
-        // Go logs an Int64 parsing error but still returns strconv's result:
+        // TiCDC logs an Int64 parsing error but still returns strconv's result:
         // zero for syntax errors, saturated int64 for range errors.
         Ok(match text.parse::<i64>() {
             Ok(value) => value,

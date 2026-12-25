@@ -76,7 +76,7 @@ pub(crate) async fn probe_native_metadata_at(
             "[CDC:ErrNewKafkaSink]Kafka metadata has no brokers",
         )
     };
-    let parsed = crate::go_uri::Uri::parse(uri)?;
+    let parsed = crate::compat::uri::Uri::parse(uri)?;
     retry::configured(&parsed)?;
     let acknowledgements = acks::Bound::bind(&parsed)?;
     sasl::bind(&parsed)?;
@@ -231,7 +231,7 @@ impl Spec {
 
     pub(crate) fn parse_native(uri: &str, replica: &Value) -> Result<Self> {
         let configured_protocol = replica["sink"]["protocol"].as_str().unwrap_or_default();
-        let parsed = crate::go_uri::Uri::parse(uri)?;
+        let parsed = crate::compat::uri::Uri::parse(uri)?;
         let value = parsed.get("protocol");
         let protocol = if value.is_empty() {
             configured_protocol
@@ -274,7 +274,7 @@ impl Spec {
             url.fragment().is_none(),
             "Kafka URI fragments are unsupported"
         );
-        let parsed = crate::go_uri::Uri::parse(uri)?;
+        let parsed = crate::compat::uri::Uri::parse(uri)?;
         let max_retry = retry::configured(&parsed)?;
         let acknowledgements = acks::Bound::bind(&parsed)?;
         sasl::bind(&parsed)?;
@@ -329,7 +329,7 @@ impl Spec {
         let mut debezium = crate::debezium::Config::default();
         let native_limits = if native_protocol.is_some() {
             let mut limits = crate::codec_config::Limits::default();
-            limits.apply(&crate::go_uri::Uri::parse(uri)?, configured)?;
+            limits.apply(&crate::compat::uri::Uri::parse(uri)?, configured)?;
             limits.validate()?;
             spec.max_message_bytes = usize::try_from(limits.max_message_bytes)?;
             spec.max_batch_size = usize::try_from(limits.max_batch_size)?;
@@ -1845,7 +1845,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(good.brokers, "host1:9092,host2:9092");
-        // Native Go query binding takes the first partition value.
+        // TiCDC query binding takes the first partition value.
         assert_eq!(
             Spec::parse("kafka://host/a?partition-num=1&partition-num=2", vec![])
                 .unwrap()
@@ -2835,7 +2835,7 @@ mod codec_config_tests {
                     let mut codec = crate::codec_config::Limits::default();
                     let helper_error = codec
                         .apply(
-                            &crate::go_uri::Uri::parse(uri).unwrap(),
+                            &crate::compat::uri::Uri::parse(uri).unwrap(),
                             Some(&prepared.replica["sink"]["kafka_config"]),
                         )
                         .unwrap_err();
@@ -2932,7 +2932,7 @@ mod timeouts_binding_test {
     use serde_json::json;
 
     #[tokio::test]
-    async fn native_go_timeout_options_reach_binding_and_the_runtime_guard() {
+    async fn timeout_options_reach_binding_and_the_runtime_guard() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/kafka-timeout-original-assertions.json"
         ))
@@ -2996,7 +2996,7 @@ mod original_client_id_test {
     use serde_json::Value;
 
     #[test]
-    fn original_client_id_table_matches_pinned_go_root() {
+    fn client_id_validation_matches_reference_cases() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/original-kafka-client-id-table.json"
         ))
@@ -3037,7 +3037,7 @@ mod acks_test {
     use serde_json::json;
 
     #[test]
-    fn complete_required_acks_configuration_matches_actual_go() {
+    fn complete_required_acks_configuration_matches_reference() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/kafka-required-acks-native.json"
         ))
@@ -3117,7 +3117,7 @@ mod acks_test {
     }
 
     #[test]
-    fn existing_file_pointer_mutations_match_actual_go() {
+    fn existing_file_pointer_mutations_match_reference() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/kafka-required-acks-native.json"
         ))
@@ -3134,7 +3134,7 @@ mod acks_test {
                 "kafka://127.0.0.1:9092/events?kafka-version=0.9.0.1&{}",
                 row["query"].as_str().unwrap()
             );
-            let parsed = crate::go_uri::Uri::parse(&uri).unwrap();
+            let parsed = crate::compat::uri::Uri::parse(&uri).unwrap();
             let mut file = if row["file_before"].is_null() {
                 None
             } else {
@@ -3209,7 +3209,7 @@ mod topic_dimensions_test {
     }
 
     #[test]
-    fn complete_topic_dimension_options_match_actual_go() {
+    fn complete_topic_dimension_options_match_reference() {
         let data = fixture();
         let rows = data["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 210);
@@ -3252,7 +3252,7 @@ mod topic_dimensions_test {
     }
 
     #[test]
-    fn file_topic_dimensions_and_error_priority_match_actual_go() {
+    fn file_topic_dimensions_and_error_priority_match_reference() {
         let data = fixture();
         let rows = data["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 210);
@@ -3261,7 +3261,7 @@ mod topic_dimensions_test {
                 "kafka://127.0.0.1:9092/events?{}",
                 row["query"].as_str().unwrap()
             );
-            let parsed = crate::go_uri::Uri::parse(&uri).unwrap();
+            let parsed = crate::compat::uri::Uri::parse(&uri).unwrap();
             let mut file = json!({"partition_num":row["partition_before"],"replication_factor":row["replication_before"]});
             let result = (|| -> Result<topic_dimensions::Options> {
                 retry::configured(&parsed)?;
@@ -3305,7 +3305,7 @@ mod topic_dimensions_test {
     }
 
     #[test]
-    fn original_set_partition_num_assertions_match_go() {
+    fn partition_count_matches_reference_cases() {
         let selected = topic_dimensions::selected(None, 2);
         assert!(selected.is_ok());
         assert_eq!(selected.unwrap(), 2);
@@ -3373,7 +3373,7 @@ mod complete_options_test {
     use serde_json::json;
 
     #[test]
-    fn original_complete_options_assertions_match_pinned_go() {
+    fn complete_options_match_reference_settings() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/original-kafka-complete-options-native.json"
         ))
@@ -3383,7 +3383,7 @@ mod complete_options_test {
         for (index, row) in rows.iter().enumerate() {
             assert_eq!(row["index"], json!(index));
             let uri = row["uri"].as_str().unwrap();
-            assert!(crate::go_uri::Uri::parse(uri).is_ok(), "{row}");
+            assert!(crate::compat::uri::Uri::parse(uri).is_ok(), "{row}");
             let result = Spec::parse(uri, vec![]);
             assert_eq!(result.is_ok(), row["error_nil"].as_bool().unwrap(), "{row}");
             let mut options = Value::Null;
@@ -3465,7 +3465,7 @@ mod string_options_test {
     }
 
     #[test]
-    fn merged_string_options_and_factory_errors_match_actual_go() {
+    fn merged_string_options_and_factory_errors_match_reference() {
         let rows = rows();
         assert_eq!(rows.len(), 432);
         for row in rows {
@@ -3518,7 +3518,7 @@ mod string_options_test {
     }
 
     #[test]
-    fn existing_string_file_pointer_mutations_and_apply_error_priority_match_go() {
+    fn existing_string_file_pointer_mutations_and_apply_error_priority_match_reference() {
         let rows = rows();
         assert_eq!(rows.len(), 432);
         for row in rows {
@@ -3526,7 +3526,7 @@ mod string_options_test {
                 "kafka://127.0.0.1:9092/events?{}",
                 row["query"].as_str().unwrap()
             );
-            let parsed = crate::go_uri::Uri::parse(&uri).unwrap();
+            let parsed = crate::compat::uri::Uri::parse(&uri).unwrap();
             let mut file = row["file_before"].clone();
             let result = (|| -> Result<()> {
                 retry::configured(&parsed)?;

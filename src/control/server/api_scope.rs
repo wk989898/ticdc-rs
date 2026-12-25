@@ -125,7 +125,7 @@ pub(super) async fn select(
     let Some(data) = data_required(method, uri.path()) else {
         return Ok(None);
     };
-    let parsed = crate::go_uri::Uri::parse(&format!("/?{}", uri.query().unwrap_or_default()))
+    let parsed = crate::compat::uri::Uri::parse(&format!("/?{}", uri.query().unwrap_or_default()))
         .map_err(|e| bad(format!("[CDC:ErrAPIInvalidParam]{e}")))?;
     let name = std::str::from_utf8(parsed.get("keyspace"))
         .map_err(|_| bad("[CDC:ErrAPIInvalidParam]invalid keyspace encoding"))?;
@@ -371,7 +371,7 @@ where
         state: &S,
     ) -> std::result::Result<Self, Self::Rejection> {
         let selected = parts.extensions.get::<Selected>().cloned();
-        // Scope uses Go's first query value. Do not let a duplicate selector
+        // Scope uses TiCDC's first query value. Do not let a duplicate selector
         // create a second, conflicting serde interpretation in the handler.
         if selected.is_some() {
             if let Some(query) = parts.uri.query() {

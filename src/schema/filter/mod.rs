@@ -21,15 +21,15 @@ struct Matcher {
 impl Matcher {
     fn matches(&self, name: &str) -> bool {
         if self.lowercase {
-            self.regex.is_match(&go_lowercase(name))
+            self.regex.is_match(&simple_lowercase(name))
         } else {
             self.regex.is_match(name)
         }
     }
 }
-// Go strings.ToLower maps characters independently. Rust str::to_lowercase
+// Match identifiers one character at a time. Rust str::to_lowercase
 // applies final-sigma context and expands U+0130, changing literal-name matches.
-pub(crate) fn go_lowercase(text: &str) -> Cow<'_, str> {
+pub(crate) fn simple_lowercase(text: &str) -> Cow<'_, str> {
     if text.is_ascii() && !text.bytes().any(|c| c.is_ascii_uppercase()) {
         return Cow::Borrowed(text);
     }
@@ -74,7 +74,9 @@ impl ColumnFilter {
             let (regex, literal, rest) = component(text)?;
             ensure!(rest.is_empty(), "trailing column filter tokens");
             let regex = match literal.as_ref() {
-                Some(name) => Regex::new(&format!("\\A{}\\z", regex::escape(&go_lowercase(name))))?,
+                Some(name) => {
+                    Regex::new(&format!("\\A{}\\z", regex::escape(&simple_lowercase(name))))?
+                }
                 None => RegexBuilder::new(&regex).case_insensitive(true).build()?,
             };
             rules.push((
@@ -112,7 +114,7 @@ impl Spec {
             }
             let (_, literal, rest) = component(text).ok()?;
             rest.strip_prefix('.')?;
-            schemas.insert(go_lowercase(&literal?).into_owned());
+            schemas.insert(simple_lowercase(&literal?).into_owned());
         }
         (!schemas.is_empty()).then_some(schemas)
     }
@@ -151,7 +153,7 @@ impl Spec {
                 let pattern = if lowercase {
                     literal
                         .as_ref()
-                        .map(|s| format!("\\A{}\\z", regex::escape(&go_lowercase(s))))
+                        .map(|s| format!("\\A{}\\z", regex::escape(&simple_lowercase(s))))
                 } else {
                     None
                 };
@@ -203,7 +205,7 @@ impl Filter {
 }
 fn system_schema(db: &str) -> bool {
     matches!(
-        go_lowercase(db).as_ref(),
+        simple_lowercase(db).as_ref(),
         "mysql"
             | "information_schema"
             | "performance_schema"
@@ -459,7 +461,7 @@ mod tests {
 
 #[cfg(test)]
 mod pinned_scope_tests {
-    //! Original Go filter calls and an independent system-schema decision matrix.
+    //! Original filter calls and an independent system-schema decision matrix.
     use super::*;
     use serde_json::Value;
 
@@ -478,7 +480,7 @@ mod pinned_scope_tests {
     }
 
     #[test]
-    fn pinned_go_default_custom_and_table_filters_preserve_original_calls() {
+    fn default_custom_and_table_filters_preserve_original_calls() {
         let data = fixture();
         assert_eq!(data["commit"], "07713a9579ca948514e5e208cb8aa81a2afc6790");
         let mut roots = std::collections::BTreeSet::new();
@@ -519,7 +521,7 @@ mod pinned_scope_tests {
     }
 
     #[test]
-    fn pinned_go_system_schemas_share_runtime_and_preflight_filter_policy() {
+    fn system_schemas_share_runtime_and_preflight_filter_policy() {
         let data = fixture();
         let mut count = 0;
         for row in data["observations"].as_array().unwrap() {

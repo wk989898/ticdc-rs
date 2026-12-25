@@ -200,7 +200,7 @@ impl<R: BufRead> Decoder<R> {
                 DecodeFailed("CSV header has fewer names than table columns".into())
             );
             for (field, column) in header[header.len() - columns.len()..].iter().zip(columns) {
-                let actual = crate::filter::go_lowercase(std::str::from_utf8(
+                let actual = crate::filter::simple_lowercase(std::str::from_utf8(
                     field.as_deref().context("null CSV header")?,
                 )?);
                 let original = column["name"]["O"]
@@ -209,7 +209,7 @@ impl<R: BufRead> Decoder<R> {
                 let expected = column["name"]["L"]
                     .as_str()
                     .map(str::to_owned)
-                    .unwrap_or_else(|| crate::filter::go_lowercase(original).into_owned());
+                    .unwrap_or_else(|| crate::filter::simple_lowercase(original).into_owned());
                 ensure!(
                     actual == expected,
                     DecodeFailed("check column name order failed".into())
@@ -280,7 +280,7 @@ pub(crate) mod tests {
     use std::io::{BufReader, Cursor};
 
     pub(crate) fn observations(root: &str) -> Vec<Value> {
-        include_str!("../../../../../tests/fixtures/original-csv-remaining-Go.jsonl")
+        include_str!("../../../../../tests/fixtures/original-csv-remaining.jsonl")
             .lines()
             .map(|line| serde_json::from_str::<Value>(line).unwrap())
             .filter(|row| row["root"] == root)
@@ -359,22 +359,22 @@ pub(crate) mod tests {
         assert_eq!(event.columns.len(), original.len());
         let bytes = bytes(&row["row_v2"]);
         let cells = crate::codec::decode_row(&bytes).unwrap();
-        for (column, go) in event.columns.iter().zip(original) {
-            assert_eq!(column.id, go["id"].as_i64().unwrap());
-            assert_eq!(column.name, go["name"].as_str().unwrap());
-            assert_eq!(column.mysql_type, go["type"].as_u64().unwrap());
-            assert_eq!(column.flags, go["flags"].as_u64().unwrap());
+        for (column, reference) in event.columns.iter().zip(original) {
+            assert_eq!(column.id, reference["id"].as_i64().unwrap());
+            assert_eq!(column.name, reference["name"].as_str().unwrap());
+            assert_eq!(column.mysql_type, reference["type"].as_u64().unwrap());
+            assert_eq!(column.flags, reference["flags"].as_u64().unwrap());
             match &column.value {
-                Scalar::Null => assert!(go["value"].is_null()),
-                Scalar::Signed(value) => assert_eq!(Some(*value), go["value"].as_i64()),
-                Scalar::Unsigned(value) => assert_eq!(Some(*value), go["value"].as_u64()),
+                Scalar::Null => assert!(reference["value"].is_null()),
+                Scalar::Signed(value) => assert_eq!(Some(*value), reference["value"].as_i64()),
+                Scalar::Unsigned(value) => assert_eq!(Some(*value), reference["value"].as_u64()),
                 Scalar::Bytes(value) | Scalar::Json(value) => {
                     assert_eq!(Some(value.as_slice()), cells[&(column.id as u64)])
                 }
                 Scalar::DateTime(value) => {
                     assert_eq!(
                         format!("{:04}-{:02}-{:02}", value.year, value.month, value.day),
-                        go["source_text"].as_str().unwrap()
+                        reference["source_text"].as_str().unwrap()
                     );
                     assert_eq!(
                         (value.hour, value.minute, value.second, value.micro),
@@ -520,11 +520,14 @@ pub(crate) mod tests {
                 "build" => {
                     let original = data["messages"].as_array().unwrap();
                     assert_eq!(original.len(), pending.len());
-                    for (value, go) in pending.drain(..).zip(original) {
-                        assert_eq!(value, bytes(&go["value"]));
-                        assert!(go["key"].is_null());
-                        assert_eq!(go["rows"], 1);
-                        assert_eq!(value.len() + 36, go["length"].as_u64().unwrap() as usize);
+                    for (value, reference) in pending.drain(..).zip(original) {
+                        assert_eq!(value, bytes(&reference["value"]));
+                        assert!(reference["key"].is_null());
+                        assert_eq!(reference["rows"], 1);
+                        assert_eq!(
+                            value.len() + 36,
+                            reference["length"].as_u64().unwrap() as usize
+                        );
                         packets += 1;
                     }
                 }
@@ -874,16 +877,16 @@ mod json_tests {
         let mut nonfinite = [[0usize; 3]; 2];
         let mut negative_zero = [0usize; 2];
         for line in
-            include_str!("../../../../../tests/fixtures/csv-float-native-matrix-go.jsonl").lines()
+            include_str!("../../../../../tests/fixtures/csv-float-native-matrix.jsonl").lines()
         {
-            let go: Value = serde_json::from_str(line).unwrap();
-            if go["kind"] != "scalar" {
+            let reference: Value = serde_json::from_str(line).unwrap();
+            if reference["kind"] != "scalar" {
                 continue;
             }
-            let input = go["input"].as_str().unwrap();
-            let tp = go["field_type"]["Tp"].as_u64().unwrap();
+            let input = reference["input"].as_str().unwrap();
+            let tp = reference["field_type"]["Tp"].as_u64().unwrap();
             let metadata = json!({"id":114,"name":{"O":"matrix","L":"matrix"},"cols":[
-                {"id":9,"name":{"O":"f","L":"f"},"type":go["field_type"]}
+                {"id":9,"name":{"O":"f","L":"f"},"type":reference["field_type"]}
             ]});
             let csv = format!(
                 "\"I\",\"matrix\",\"float_json_ref\",{},\"{}\"\n",
@@ -904,8 +907,8 @@ mod json_tests {
                 4096,
             );
             let error = result.as_ref().err().map(|e| format!("{e:#}"));
-            if go["conversion_completed"] == true {
-                result.unwrap_or_else(|e| panic!("{} input={input:?}: {e:#}", go["label"]));
+            if reference["conversion_completed"] == true {
+                result.unwrap_or_else(|e| panic!("{} input={input:?}: {e:#}", reference["label"]));
                 assert!(output.ends_with(b"\n"));
                 let row: Value = serde_json::from_slice(&output).unwrap();
                 assert_eq!(row["table_id"], 114);
@@ -920,9 +923,9 @@ mod json_tests {
                 assert_eq!(column["id"], 9);
                 assert_eq!(column["name"], "f");
                 assert_eq!(column["mysql_type"], tp);
-                assert_eq!(column["flags"], go["field_type"]["Flag"]);
+                assert_eq!(column["flags"], reference["field_type"]["Flag"]);
                 let index = (tp - 4) as usize;
-                let bits = go["float_bits"].as_u64().unwrap();
+                let bits = reference["float_bits"].as_u64().unwrap();
                 let number = if tp == 4 {
                     f64::from(f32::from_bits(bits as u32))
                 } else {
@@ -937,7 +940,7 @@ mod json_tests {
                     } else {
                         actual.to_bits()
                     };
-                    assert_eq!(actual_bits, bits, "{}", go["label"]);
+                    assert_eq!(actual_bits, bits, "{}", reference["label"]);
                     if number == 0.0 && number.is_sign_negative() {
                         negative_zero[index] += 1;
                     }
@@ -953,14 +956,14 @@ mod json_tests {
                         scalar["value"],
                         ["NaN", "+Inf", "-Inf"][category],
                         "{}",
-                        go["label"]
+                        reference["label"]
                     );
                     nonfinite[index][category] += 1;
                 }
                 converted += 1;
             } else {
-                assert!(result.is_err(), "{}", go["label"]);
-                assert!(output.is_empty(), "{}", go["label"]);
+                assert!(result.is_err(), "{}", reference["label"]);
+                assert!(output.is_empty(), "{}", reference["label"]);
                 assert!(error
                     .as_ref()
                     .unwrap()
@@ -969,7 +972,7 @@ mod json_tests {
             }
             println!(
                 "CSV_FLOAT_JSON_CASE {}",
-                json!({"label":go["label"],"type":tp,"output":String::from_utf8(output).unwrap(),"error":error})
+                json!({"label":reference["label"],"type":tp,"output":String::from_utf8(output).unwrap(),"error":error})
             );
         }
         assert_eq!((converted, rejected), (1521, 481));
@@ -1064,7 +1067,7 @@ mod scalar_boundary_tests {
     use std::io::{BufReader, Cursor};
 
     fn records() -> Vec<Value> {
-        include_str!("../../../../../tests/fixtures/csv-native-scalar-boundaries-go.jsonl")
+        include_str!("../../../../../tests/fixtures/csv-native-scalar-boundaries.jsonl")
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
             .collect()
@@ -1075,37 +1078,42 @@ mod scalar_boundary_tests {
             .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
             .collect()
     }
-    fn native_scalar(actual: &Scalar, go: &Value) {
+    fn native_scalar(actual: &Scalar, reference: &Value) {
         let raw = STANDARD
-            .decode(go["native_row_v2"].as_str().unwrap())
+            .decode(reference["native_row_v2"].as_str().unwrap())
             .unwrap();
         let cells = crate::codec::decode_row(&raw).unwrap();
         let cell = cells[&1].unwrap();
         match actual {
-            Scalar::Null => assert!(go["null"].as_bool().unwrap()),
-            Scalar::Signed(v) => assert_eq!(Some(*v), go["signed"].as_i64()),
-            Scalar::Unsigned(v) => assert_eq!(Some(*v), go["unsigned"].as_u64()),
+            Scalar::Null => assert!(reference["null"].as_bool().unwrap()),
+            Scalar::Signed(v) => assert_eq!(Some(*v), reference["signed"].as_i64()),
+            Scalar::Unsigned(v) => assert_eq!(Some(*v), reference["unsigned"].as_u64()),
             Scalar::Float32(v) => {
-                assert_eq!(Some(u64::from(v.to_bits())), go["float_bits"].as_u64())
+                assert_eq!(
+                    Some(u64::from(v.to_bits())),
+                    reference["float_bits"].as_u64()
+                )
             }
-            Scalar::Float64(v) => assert_eq!(Some(v.to_bits()), go["float_bits"].as_u64()),
+            Scalar::Float64(v) => assert_eq!(Some(v.to_bits()), reference["float_bits"].as_u64()),
             Scalar::Bytes(v) => {
-                assert_eq!(v, &decoded_hex(go["bytes_hex"].as_str().unwrap()));
+                assert_eq!(v, &decoded_hex(reference["bytes_hex"].as_str().unwrap()));
                 assert_eq!(v, cell);
             }
             Scalar::Json(v) | Scalar::Vector(v) => assert_eq!(v, cell),
             Scalar::Bit(v) => assert_eq!(
                 *v,
-                decoded_hex(go["bytes_hex"].as_str().unwrap())
+                decoded_hex(reference["bytes_hex"].as_str().unwrap())
                     .into_iter()
                     .fold(0u64, |n, b| (n << 8) | u64::from(b))
             ),
-            Scalar::Enum(v) | Scalar::Set(v) => assert_eq!(Some(*v), go["ordinal"].as_u64()),
-            Scalar::Decimal(v) => assert_eq!(v, go["native_text"].as_str().unwrap()),
-            Scalar::DurationMicros(v) => assert_eq!(Some(*v), go["duration_micros"].as_i64()),
+            Scalar::Enum(v) | Scalar::Set(v) => assert_eq!(Some(*v), reference["ordinal"].as_u64()),
+            Scalar::Decimal(v) => assert_eq!(v, reference["native_text"].as_str().unwrap()),
+            Scalar::DurationMicros(v) => {
+                assert_eq!(Some(*v), reference["duration_micros"].as_i64())
+            }
             Scalar::DateTime(v) => assert_eq!(
                 json!([v.year, v.month, v.day, v.hour, v.minute, v.second, v.micro]),
-                go["time_components"]
+                reference["time_components"]
             ),
         }
     }
@@ -1114,25 +1122,26 @@ mod scalar_boundary_tests {
     fn original_forward_scalars_match_native_reverse_calls_with_explicit_catalog_metadata() {
         let mut successes = 0;
         let mut errors = 0;
-        for go in records().into_iter().filter(|r| {
+        for reference in records().into_iter().filter(|r| {
             r["kind"] == "scalar" && r["label"].as_str().unwrap().starts_with("original-")
         }) {
-            let column = json!({"type":go["input_field_type"]});
+            let column = json!({"type":reference["input_field_type"]});
             let actual = value::scalar(
                 &column,
-                go["input"].as_str().map(str::as_bytes),
-                go["encoding"].as_str().unwrap(),
+                reference["input"].as_str().map(str::as_bytes),
+                reference["encoding"].as_str().unwrap(),
             );
-            if go["completed"] == true {
-                let actual = actual.unwrap_or_else(|error| panic!("{}: {error:#}", go["label"]));
-                native_scalar(&actual, &go);
+            if reference["completed"] == true {
+                let actual =
+                    actual.unwrap_or_else(|error| panic!("{}: {error:#}", reference["label"]));
+                native_scalar(&actual, &reference);
                 successes += 1;
             } else {
                 // The separate catalog bridge marks the four TEXT fields binary.
-                // These calls fail in native Go too; this is no claim that the
+                // These calls fail in native TiCDC too; this is no claim that the
                 // original producer test asserted a decoder round trip.
-                assert!(go["metadata"]["catalog_bridge_only"] == true);
-                assert!(actual.is_err(), "{}", go["label"]);
+                assert!(reference["metadata"]["catalog_bridge_only"] == true);
+                assert!(actual.is_err(), "{}", reference["label"]);
                 errors += 1;
             }
         }
@@ -1144,10 +1153,10 @@ mod scalar_boundary_tests {
     }
 
     #[test]
-    fn streaming_binary_columns_match_go_base64_tail_bits_hex_and_rejection_boundaries() {
+    fn streaming_binary_columns_match_base64_tail_bits_hex_and_rejection_boundaries() {
         let mut cases = 0;
         let mut successes = 0;
-        for go in records().into_iter().filter(|r| {
+        for reference in records().into_iter().filter(|r| {
             r["kind"] == "scalar"
                 && r["label"].as_str().is_some_and(|label| {
                     label.starts_with("micro-base64-") || label.starts_with("micro-hex-")
@@ -1155,7 +1164,7 @@ mod scalar_boundary_tests {
         }) {
             let config = Config {
                 include_commit_ts: true,
-                binary_encoding_method: go["encoding"].as_str().unwrap().into(),
+                binary_encoding_method: reference["encoding"].as_str().unwrap().into(),
                 ..Config::default()
             };
             let metadata = json!({"id":1,"name":{"O":"t","L":"t"},"cols":[
@@ -1163,7 +1172,7 @@ mod scalar_boundary_tests {
             ]});
             let raw = format!(
                 "\"I\",\"t\",\"s\",1,\"{}\"\n",
-                go["input"].as_str().unwrap()
+                reference["input"].as_str().unwrap()
             );
             let mut decoder = Decoder::new(
                 config,
@@ -1178,13 +1187,14 @@ mod scalar_boundary_tests {
             let message = decoder.next_message().unwrap();
             assert_eq!(message.record.commit_ts, 1);
             let actual = message.materialize();
-            if go["completed"] == true {
-                let event = actual.unwrap_or_else(|error| panic!("{}: {error:#}", go["label"]));
+            if reference["completed"] == true {
+                let event =
+                    actual.unwrap_or_else(|error| panic!("{}: {error:#}", reference["label"]));
                 assert_eq!(event.columns.len(), 1);
-                native_scalar(&event.columns[0].value, &go);
+                native_scalar(&event.columns[0].value, &reference);
                 successes += 1;
             } else {
-                assert!(actual.is_err(), "{}", go["label"]);
+                assert!(actual.is_err(), "{}", reference["label"]);
             }
             assert!(!decoder.has_next().unwrap());
             cases += 1;
@@ -1209,15 +1219,15 @@ mod decimal_boundary_tests {
         let mut rejected = 0;
         let mut rowcodec_rejections = 0;
         for line in
-            include_str!("../../../../../tests/fixtures/csv-decimal-native-matrix-go.jsonl").lines()
+            include_str!("../../../../../tests/fixtures/csv-decimal-native-matrix.jsonl").lines()
         {
-            let go: Value = serde_json::from_str(line).unwrap();
-            if go["kind"] != "scalar" {
+            let reference: Value = serde_json::from_str(line).unwrap();
+            if reference["kind"] != "scalar" {
                 continue;
             }
-            let input = go["input"].as_str().unwrap();
+            let input = reference["input"].as_str().unwrap();
             let metadata = json!({"id":1,"name":{"O":"matrix","L":"matrix"},"cols":[
-                {"id":1,"name":{"O":"d","L":"d"},"type":go["field_type"]}
+                {"id":1,"name":{"O":"d","L":"d"},"type":reference["field_type"]}
             ]});
             let config = Config {
                 include_commit_ts: true,
@@ -1236,19 +1246,20 @@ mod decimal_boundary_tests {
                 4096,
             )
             .unwrap();
-            assert!(decoder.has_next().unwrap(), "{}", go["label"]);
+            assert!(decoder.has_next().unwrap(), "{}", reference["label"]);
             let message = decoder.next_message().unwrap();
             assert_eq!(
                 message.record.columns,
                 [Some(input.as_bytes().to_vec())],
                 "{}",
-                go["label"]
+                reference["label"]
             );
             assert_eq!(message.record.commit_ts, 1);
             let result = message.materialize();
-            if go["conversion_completed"] == true {
-                let event = result
-                    .unwrap_or_else(|error| panic!("{} input={input:?}: {error:#}", go["label"]));
+            if reference["conversion_completed"] == true {
+                let event = result.unwrap_or_else(|error| {
+                    panic!("{} input={input:?}: {error:#}", reference["label"])
+                });
                 assert_eq!(event.table_info(), &metadata);
                 assert_eq!(
                     (event.schema.as_str(), event.table.as_str()),
@@ -1259,20 +1270,20 @@ mod decimal_boundary_tests {
                 assert_eq!(event.columns[0].mysql_type, 246);
                 assert_eq!(
                     event.columns[0].value,
-                    Scalar::Decimal(go["native_text"].as_str().unwrap().into()),
+                    Scalar::Decimal(reference["native_text"].as_str().unwrap().into()),
                     "{}",
-                    go["label"]
+                    reference["label"]
                 );
                 converted += 1;
-                if go["completed"] != true {
+                if reference["completed"] != true {
                     // TiCDC's conversion and native Chunk accept these values.
                     // A later rowcodec scale limit is a separate operation.
-                    assert_eq!(go["error_stage"], "rowcodec");
+                    assert_eq!(reference["error_stage"], "rowcodec");
                     rowcodec_rejections += 1;
                 }
             } else {
-                assert!(result.is_err(), "{} input={input:?}", go["label"]);
-                assert_eq!(go["error_stage"], "conversion");
+                assert!(result.is_err(), "{} input={input:?}", reference["label"]);
+                assert_eq!(reference["error_stage"], "conversion");
                 rejected += 1;
             }
             assert!(!decoder.has_next().unwrap());
@@ -1297,16 +1308,16 @@ mod float_boundary_tests {
         let mut rejected = 0;
         let mut per_type = [[0usize; 2]; 2];
         for line in
-            include_str!("../../../../../tests/fixtures/csv-float-native-matrix-go.jsonl").lines()
+            include_str!("../../../../../tests/fixtures/csv-float-native-matrix.jsonl").lines()
         {
-            let go: Value = serde_json::from_str(line).unwrap();
-            if go["kind"] != "scalar" {
+            let reference: Value = serde_json::from_str(line).unwrap();
+            if reference["kind"] != "scalar" {
                 continue;
             }
-            let input = go["input"].as_str().unwrap();
-            let tp = go["field_type"]["Tp"].as_u64().unwrap();
+            let input = reference["input"].as_str().unwrap();
+            let tp = reference["field_type"]["Tp"].as_u64().unwrap();
             let metadata = json!({"id":1,"name":{"O":"matrix","L":"matrix"},"cols":[
-                {"id":1,"name":{"O":"f","L":"f"},"type":go["field_type"]}
+                {"id":1,"name":{"O":"f","L":"f"},"type":reference["field_type"]}
             ]});
             let csv = format!(
                 "\"I\",\"matrix\",\"float_ref\",1,\"{}\"\n",
@@ -1324,19 +1335,20 @@ mod float_boundary_tests {
                 4096,
             )
             .unwrap();
-            assert!(decoder.has_next().unwrap(), "{}", go["label"]);
+            assert!(decoder.has_next().unwrap(), "{}", reference["label"]);
             let message = decoder.next_message().unwrap();
             assert_eq!(
                 message.record.columns,
                 [Some(input.as_bytes().to_vec())],
                 "{}",
-                go["label"]
+                reference["label"]
             );
             assert_eq!(message.record.commit_ts, 1);
             let result = message.materialize();
-            if go["conversion_completed"] == true {
-                let event = result
-                    .unwrap_or_else(|error| panic!("{} input={input:?}: {error:#}", go["label"]));
+            if reference["conversion_completed"] == true {
+                let event = result.unwrap_or_else(|error| {
+                    panic!("{} input={input:?}: {error:#}", reference["label"])
+                });
                 assert_eq!(event.table_info(), &metadata);
                 assert_eq!(
                     (event.schema.as_str(), event.table.as_str()),
@@ -1348,14 +1360,19 @@ mod float_boundary_tests {
                 let bits = match &event.columns[0].value {
                     Scalar::Float32(value) if tp == 4 => u64::from(value.to_bits()),
                     Scalar::Float64(value) if tp == 5 => value.to_bits(),
-                    other => panic!("{}: invalid native float {other:?}", go["label"]),
+                    other => panic!("{}: invalid native float {other:?}", reference["label"]),
                 };
-                assert_eq!(Some(bits), go["float_bits"].as_u64(), "{}", go["label"]);
+                assert_eq!(
+                    Some(bits),
+                    reference["float_bits"].as_u64(),
+                    "{}",
+                    reference["label"]
+                );
                 converted += 1;
                 per_type[(tp - 4) as usize][0] += 1;
             } else {
-                assert!(result.is_err(), "{} input={input:?}", go["label"]);
-                assert_eq!(go["error_stage"], "conversion");
+                assert!(result.is_err(), "{} input={input:?}", reference["label"]);
+                assert_eq!(reference["error_stage"], "conversion");
                 rejected += 1;
                 per_type[(tp - 4) as usize][1] += 1;
             }
@@ -1383,17 +1400,16 @@ mod temporal_boundary_tests {
         let mut per_type = [[0usize; 2]; 4];
         let mut dates_with_time = 0;
         // Rust lines splits physical LF/CRLF, preserving literal Unicode NEL in a
-        // JSON string. The independent Go reader verifies those records unchanged.
+        // JSON string. The independent TiCDC reader verifies those records unchanged.
         for line in
-            include_str!("../../../../../tests/fixtures/csv-temporal-native-matrices-go.jsonl")
-                .lines()
+            include_str!("../../../../../tests/fixtures/csv-temporal-native-matrices.jsonl").lines()
         {
-            let go: Value = serde_json::from_str(line).unwrap();
-            if go["kind"] != "scalar" {
+            let reference: Value = serde_json::from_str(line).unwrap();
+            if reference["kind"] != "scalar" {
                 continue;
             }
-            let input = go["input"].as_str().unwrap();
-            let tp = go["field_type"]["Tp"].as_u64().unwrap();
+            let input = reference["input"].as_str().unwrap();
+            let tp = reference["field_type"]["Tp"].as_u64().unwrap();
             let index = match tp {
                 7 => 0,
                 10 => 1,
@@ -1402,7 +1418,7 @@ mod temporal_boundary_tests {
                 _ => panic!("unexpected native type"),
             };
             let metadata = json!({"id":1,"name":{"O":"matrix","L":"matrix"},"cols":[
-                {"id":1,"name":{"O":"t","L":"t"},"type":go["field_type"]}
+                {"id":1,"name":{"O":"t","L":"t"},"type":reference["field_type"]}
             ]});
             let csv = format!(
                 "\"I\",\"matrix\",\"temporal_ref\",1,\"{}\"\n",
@@ -1420,19 +1436,20 @@ mod temporal_boundary_tests {
                 4096,
             )
             .unwrap();
-            assert!(decoder.has_next().unwrap(), "{}", go["label"]);
+            assert!(decoder.has_next().unwrap(), "{}", reference["label"]);
             let message = decoder.next_message().unwrap();
             assert_eq!(
                 message.record.columns,
                 [Some(input.as_bytes().to_vec())],
                 "{}",
-                go["label"]
+                reference["label"]
             );
             assert_eq!(message.record.commit_ts, 1);
             let result = message.materialize();
-            if go["conversion_completed"] == true {
-                let event = result
-                    .unwrap_or_else(|error| panic!("{} input={input:?}: {error:#}", go["label"]));
+            if reference["conversion_completed"] == true {
+                let event = result.unwrap_or_else(|error| {
+                    panic!("{} input={input:?}: {error:#}", reference["label"])
+                });
                 assert_eq!(event.table_info(), &metadata);
                 assert_eq!(
                     (event.schema.as_str(), event.table.as_str()),
@@ -1445,9 +1462,9 @@ mod temporal_boundary_tests {
                     Scalar::DateTime(v) if tp != 11 => {
                         assert_eq!(
                             json!([v.year, v.month, v.day, v.hour, v.minute, v.second, v.micro]),
-                            go["time_components"],
+                            reference["time_components"],
                             "{}",
-                            go["label"]
+                            reference["label"]
                         );
                         if tp == 10
                             && (v.hour != 0 || v.minute != 0 || v.second != 0 || v.micro != 0)
@@ -1457,20 +1474,20 @@ mod temporal_boundary_tests {
                     }
                     Scalar::DurationMicros(value) if tp == 11 => assert_eq!(
                         Some(*value),
-                        go["duration_micros"].as_i64(),
+                        reference["duration_micros"].as_i64(),
                         "{}",
-                        go["label"]
+                        reference["label"]
                     ),
                     other => panic!(
                         "{}: unexpected native temporal value {other:?}",
-                        go["label"]
+                        reference["label"]
                     ),
                 }
                 converted += 1;
                 per_type[index][0] += 1;
             } else {
-                assert!(result.is_err(), "{} input={input:?}", go["label"]);
-                assert_eq!(go["error_stage"], "conversion");
+                assert!(result.is_err(), "{} input={input:?}", reference["label"]);
+                assert_eq!(reference["error_stage"], "conversion");
                 rejected += 1;
                 per_type[index][1] += 1;
             }

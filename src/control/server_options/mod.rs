@@ -400,7 +400,7 @@ impl Options {
                     let text = item
                         .as_str()
                         .context("check-balance-interval must be a duration string")?;
-                    let nanos = crate::go_duration::parse(text.as_bytes())?;
+                    let nanos = crate::compat::duration::parse(text.as_bytes())?;
                     ensure!(
                         nanos > 1_000_000_000,
                         "check-balance-interval must be larger than 1s"
@@ -806,7 +806,7 @@ mod tests {
     }
 
     #[test]
-    fn debug_puller_binding_matches_pinned_go_types() {
+    fn debug_puller_options_preserve_declared_types() {
         let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
             "../../capture/source/puller_native_cases.json"
         ))
@@ -1057,7 +1057,7 @@ mod encryption_tests {
 
     #[test]
     fn original_server_config_exposes_encryption_at_root_and_leaves_debug_without_it() {
-        // Accessing this typed field checks the Go reflection "field exists" case;
+        // Accessing this typed field checks the upstream reflection "field exists" case;
         // actual TOML decoding checks the tag's root placement.
         let mut options = defaults();
         assert!(options.encryption.is_some());

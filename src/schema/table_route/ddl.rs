@@ -1,7 +1,7 @@
 //! Patch identifiers at parser source spans. Re-rendering a generic SQL AST
 //! would discard TiDB comments, partition clauses, literal spelling and modes.
 use super::{Error, Name, Result, Router};
-use crate::{codec::quote, filter::go_lowercase};
+use crate::{codec::quote, filter::simple_lowercase};
 use sqlparser::{
     ast::{
         AlterTableOperation, ColumnOption, CreateTableLikeKind, Expr, ObjectName, ObjectType,
@@ -137,7 +137,7 @@ impl Visitor for References {
                 } else {
                     cte.query.span().end
                 };
-                scope.push((go_lowercase(&cte.alias.name.value).into_owned(), start));
+                scope.push((simple_lowercase(&cte.alias.name.value).into_owned(), start));
             }
         }
         self.ctes.push(scope);
@@ -169,7 +169,7 @@ impl Visitor for References {
     fn pre_visit_relation(&mut self, relation: &ObjectName) -> ControlFlow<Error> {
         if let [name] = relation.0.as_slice() {
             if let Some(ident) = name.as_ident() {
-                let normalized = go_lowercase(&ident.value);
+                let normalized = simple_lowercase(&ident.value);
                 if self.ctes.iter().flatten().any(|(alias, start)| {
                     alias == normalized.as_ref() && ident.span.start >= *start
                 }) {
@@ -434,8 +434,8 @@ fn qualified(name: &Name) -> String {
 }
 fn normalized(name: &Name) -> (String, String) {
     (
-        go_lowercase(&name.schema).into_owned(),
-        go_lowercase(&name.table).into_owned(),
+        simple_lowercase(&name.schema).into_owned(),
+        simple_lowercase(&name.table).into_owned(),
     )
 }
 
