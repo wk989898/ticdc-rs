@@ -12,6 +12,9 @@ use tonic::transport::Channel;
 
 const PAGE: usize = 1024;
 const MAX_ROUTES: usize = 256;
+const WHOLE_REGION_THRESHOLD: u64 = 16;
+const MAX_LITE_KEYS: usize = 256;
+const MAX_LITE_KEY_BYTES: usize = 16 * 1024;
 type RegionRoute = (metapb::Region, metapb::Peer, String);
 pub(super) mod background;
 mod wire;
@@ -56,6 +59,43 @@ fn pessimistic(lock: &kv::LockInfo) -> bool {
 /// and pure locks can remain live across many repair intervals.
 fn blocks_progress(lock: &kv::LockInfo) -> bool {
     !matches!(lock.lock_type, 2 | 5 | 7 | 8)
+}
+
+enum ResolveTarget<'a> {
+    Scanned { following: &'a [kv::LockInfo] },
+    Exact(&'a [u8]),
+}
+
+// ResolveLockLite accepts several explicit keys of one final transaction.
+// The txn_size hint can be zero even for hundreds of consecutive prewrites.
+// Keep the request bounded and rebuild it on every route refresh after a split.
+fn classic_lite_keys(
+    lock: &kv::LockInfo,
+    following: &[kv::LockInfo],
+    region_end: &[u8],
+) -> Vec<Vec<u8>> {
+    let mut keys = vec![lock.key.clone()];
+    let ordinary =
+        |info: &kv::LockInfo| matches!(info.lock_type, 0 | 1 | 4) && !info.use_async_commit;
+    if !ordinary(lock) {
+        return keys;
+    }
+    let mut bytes = lock.key.len();
+    for next in following.iter().take(MAX_LITE_KEYS - 1) {
+        if next.lock_version != lock.lock_version
+            || next.primary_lock != lock.primary_lock
+            || next.txn_size >= WHOLE_REGION_THRESHOLD
+            || !ordinary(next)
+            || next.key <= *keys.last().unwrap()
+            || bytes + next.key.len() > MAX_LITE_KEY_BYTES
+            || (!region_end.is_empty() && codec::comparable(&next.key).as_slice() >= region_end)
+        {
+            break;
+        }
+        bytes += next.key.len();
+        keys.push(next.key.clone());
+    }
+    keys
 }
 
 fn progress_cursor(locks: &[kv::LockInfo], end: &[u8]) -> Option<Vec<u8>> {
@@ -221,13 +261,16 @@ impl Resolver {
             return Ok(response);
         }
     }
-    async fn resolve_key(
+    async fn resolve_keys(
         &mut self,
         lock: &kv::LockInfo,
-        key: &[u8],
+        target: ResolveTarget<'_>,
         commit: u64,
-        exact: bool,
-    ) -> Result<()> {
+    ) -> Result<usize> {
+        let key = match target {
+            ResolveTarget::Exact(key) => key,
+            ResolveTarget::Scanned { .. } => &lock.key,
+        };
         loop {
             let (region, peer, address) = self.locate(key).await?;
             let epoch = region
@@ -237,10 +280,21 @@ impl Resolver {
             let identity = (lock.lock_version, region.id, epoch.version, epoch.conf_ver);
             // An empty key list resolves the entire physical Region. A Region
             // can overlap another keyspace, so scoped cleanup stays explicit.
-            let whole_region = self.pd.codec().id().is_none() && !exact && lock.txn_size >= 16;
-            if whole_region && self.cleaned.contains(&identity) {
-                return Ok(());
-            }
+            let scope = self.pd.codec();
+            let keys = match target {
+                ResolveTarget::Scanned { following } if scope.id().is_none() => {
+                    if lock.txn_size >= WHOLE_REGION_THRESHOLD {
+                        if self.cleaned.contains(&identity) {
+                            return Ok(1);
+                        }
+                        vec![]
+                    } else {
+                        classic_lite_keys(lock, following, &region.end_key)
+                    }
+                }
+                _ => vec![scope.encode_key(key).into_owned()],
+            };
+            let explicit = keys.len();
             let mut response = self
                 .client(&address)
                 .await?
@@ -248,11 +302,7 @@ impl Resolver {
                     context: context(self.pd.codec(), &region, peer),
                     start_version: lock.lock_version,
                     commit_version: commit,
-                    keys: if whole_region {
-                        vec![]
-                    } else {
-                        vec![self.pd.codec().encode_key(key).into_owned()]
-                    },
+                    keys,
                 })
                 .await?
                 .into_inner();
@@ -267,10 +317,10 @@ impl Resolver {
                 "TiKV resolve lock error: {:?}",
                 response.error
             );
-            if whole_region {
+            if explicit == 0 {
                 self.cleaned.insert(identity);
             }
-            return Ok(());
+            return Ok(explicit.max(1));
         }
     }
     async fn rollback_pessimistic(&mut self, lock: &kv::LockInfo) -> Result<()> {
@@ -386,10 +436,12 @@ impl Resolver {
         );
         Ok(Some((commit, keys)))
     }
-    async fn resolve(&mut self, lock: &kv::LockInfo) -> Result<bool> {
+    // A live lock consumes one scan entry and resolves zero. Only a final
+    // status permits consuming more entries with the same transaction ID.
+    async fn resolve(&mut self, lock: &kv::LockInfo, following: &[kv::LockInfo]) -> Result<usize> {
+        let target = ResolveTarget::Scanned { following };
         if let Some(commit) = self.final_status.get(&lock.lock_version).copied() {
-            self.resolve_key(lock, &lock.key, commit, false).await?;
-            return Ok(false);
+            return self.resolve_keys(lock, target, commit).await;
         }
         let mut force = false;
         loop {
@@ -402,7 +454,7 @@ impl Resolver {
                     .is_some_and(|primary| primary.use_async_commit)
                 && expired(lock.lock_version, status.lock_ttl, now);
             if status.lock_ttl != 0 && !async_expired {
-                return Ok(true);
+                return Ok(0);
             }
             if async_expired {
                 let primary = status.lock_info.as_ref().unwrap();
@@ -411,17 +463,20 @@ impl Resolver {
                     continue;
                 };
                 for key in keys {
-                    self.resolve_key(lock, &key, commit, true).await?;
+                    self.resolve_keys(lock, ResolveTarget::Exact(&key), commit)
+                        .await?;
                 }
             } else if pessimistic(lock) {
                 self.rollback_pessimistic(lock).await?;
             } else {
-                self.resolve_key(lock, &lock.key, status.commit_version, false)
+                let resolved = self
+                    .resolve_keys(lock, target, status.commit_version)
                     .await?;
                 self.final_status
                     .insert(lock.lock_version, status.commit_version);
+                return Ok(resolved);
             }
-            return Ok(false);
+            return Ok(1);
         }
     }
     async fn scan(&mut self, region_id: u64, cutoff: u64, data_only: bool) -> Result<Resolution> {
@@ -483,16 +538,20 @@ impl Resolver {
             self.final_status.clear();
             self.cleaned.clear();
             let mut live = false;
-            for lock in &locks {
+            let mut remaining = locks.as_slice();
+            while let Some((lock, following)) = remaining.split_first() {
                 if data_only && !blocks_progress(lock) {
+                    remaining = following;
                     continue;
                 }
                 let resolve_started = std::time::Instant::now();
-                let pending = self.resolve(lock).await?;
-                crate::ticdc_metrics::pipeline::lock_resolve(!pending, resolve_started.elapsed());
-                counts.scanned += 1;
-                counts.resolved += u64::from(!pending);
-                live |= pending;
+                let resolved = self.resolve(lock, following).await?;
+                crate::ticdc_metrics::pipeline::lock_resolve(resolved, resolve_started.elapsed());
+                let consumed = resolved.max(1);
+                remaining = &remaining[consumed..];
+                counts.scanned += consumed as u64;
+                counts.resolved += resolved as u64;
+                live |= resolved == 0;
             }
             if data_only {
                 match progress_cursor(&locks, &end) {

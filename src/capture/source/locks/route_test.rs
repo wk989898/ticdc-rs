@@ -18,6 +18,9 @@ enum Mode {
     Commit,
     StatusLeader,
     ResolveSplit,
+    LiteRollback,
+    LiteSplit,
+    LiteMixed,
     PessimisticLeader,
     AsyncSplit,
     AsyncMerge,
@@ -340,6 +343,11 @@ impl tikv_server::Tikv for Rpc {
             }));
         }
         let mut response = match self.0.mode {
+            Mode::LiteRollback => kv::CheckTxnStatusResponse::default(),
+            Mode::LiteMixed if r.lock_ts != START => kv::CheckTxnStatusResponse {
+                lock_ttl: 60_000,
+                ..Default::default()
+            },
             Mode::Live | Mode::StatusLeader => kv::CheckTxnStatusResponse {
                 lock_ttl: 60_000,
                 ..Default::default()
@@ -468,7 +476,12 @@ impl tikv_server::Tikv for Rpc {
                 ..Default::default()
             }));
         }
-        if self.0.mode == Mode::ResolveSplit && !self.0.faulted.swap(true, Ordering::SeqCst) {
+        if matches!(self.0.mode, Mode::ResolveSplit | Mode::LiteSplit)
+            && !self.0.faulted.swap(true, Ordering::SeqCst)
+        {
+            if self.0.mode == Mode::LiteSplit {
+                assert_eq!(r.keys.len(), self.0.locks.len());
+            }
             self.0.split.store(true, Ordering::SeqCst);
             return Ok(Response::new(kv::ResolveLockResponse {
                 region_error: Some(self.0.stale(false).map_err(Status::failed_precondition)?),
@@ -476,7 +489,14 @@ impl tikv_server::Tikv for Rpc {
             }));
         }
         assert_eq!(r.start_version, START);
-        assert_eq!(r.commit_version, COMMIT);
+        if self.0.mode == Mode::LiteRollback {
+            assert_eq!(r.commit_version, 0);
+        } else {
+            assert_eq!(r.commit_version, COMMIT);
+        }
+        for key in &r.keys {
+            assert!(self.0.check(&r.context, key).unwrap().is_none());
+        }
         self.0.applied(r.context, r.keys, r.commit_version);
         Ok(Response::new(kv::ResolveLockResponse::default()))
     }
@@ -538,9 +558,16 @@ impl Fixture {
                     .encode_key(format!("key-{id:04}").as_bytes())
                     .into_owned(),
                 primary_lock: codec.encode_key(PRIMARY).into_owned(),
-                lock_version: START,
+                lock_version: if mode == Mode::LiteMixed && id == 2 {
+                    START + 1
+                } else {
+                    START
+                },
                 lock_ttl: ttl,
-                txn_size: 200,
+                txn_size: match mode {
+                    Mode::LiteRollback | Mode::LiteSplit | Mode::LiteMixed => 0,
+                    _ => 200,
+                },
                 lock_type: if mode == Mode::PessimisticLeader {
                     5
                 } else {
@@ -670,6 +697,104 @@ async fn split_during_whole_region_cleanup_resolves_both_new_epochs() {
         .iter()
         .all(|r| r.keys.is_empty() && r.commit == COMMIT));
 }
+#[tokio::test]
+async fn expired_prewrite_page_batches_bounded_explicit_rollbacks() {
+    let fixture = Fixture::new(Mode::LiteRollback, 1000).await;
+    let result = resolve_region(fixture.pd.clone(), 2, 20_000 << 18, true)
+        .await
+        .unwrap();
+    assert_eq!((result.scanned, result.resolved), (1000, 1000));
+    assert_eq!(fixture.state.statuses.lock().unwrap().len(), 1);
+    let applied = fixture.state.applied.lock().unwrap();
+    assert_eq!(applied.len(), 1000_usize.div_ceil(MAX_LITE_KEYS));
+    assert!(applied
+        .iter()
+        .all(|r| r.commit == 0 && (1..=MAX_LITE_KEYS).contains(&r.keys.len())));
+    assert!(applied
+        .iter()
+        .flat_map(|r| &r.keys)
+        .eq(fixture.state.locks.iter().map(|l| &l.key)));
+}
+
+#[tokio::test]
+async fn explicit_batches_follow_new_region_boundaries_on_split() {
+    let fixture = Fixture::new(Mode::LiteSplit, 4).await;
+    let result = fixture.run().await;
+    assert_eq!((result.scanned, result.resolved), (4, 4));
+    assert_eq!(fixture.state.statuses.lock().unwrap().len(), 1);
+    let applied = fixture.state.applied.lock().unwrap();
+    assert_eq!(
+        applied
+            .iter()
+            .map(|r| (r.region, r.version, r.keys.len()))
+            .collect::<Vec<_>>(),
+        [(3, 2, 1), (4, 2, 3)]
+    );
+    assert!(applied
+        .iter()
+        .flat_map(|r| &r.keys)
+        .eq(fixture.state.locks.iter().map(|l| &l.key)));
+}
+
+#[tokio::test]
+async fn explicit_batches_leave_interleaved_live_locks_untouched() {
+    let fixture = Fixture::new(Mode::LiteMixed, 5).await;
+    let result = fixture.run().await;
+    assert_eq!((result.scanned, result.resolved), (5, 4));
+    assert_eq!(fixture.state.statuses.lock().unwrap().len(), 2);
+    let applied = fixture.state.applied.lock().unwrap();
+    assert_eq!(applied.len(), 2);
+    for (batch, start) in applied.iter().zip([0, 3]) {
+        assert_eq!(batch.commit, COMMIT);
+        assert!(batch
+            .keys
+            .iter()
+            .eq(fixture.state.locks[start..start + 2].iter().map(|l| &l.key)));
+    }
+}
+
+#[test]
+fn lite_batches_stop_at_bytes_and_ineligible_locks() {
+    let first = kv::LockInfo {
+        key: vec![1],
+        ..Default::default()
+    };
+    let second = kv::LockInfo {
+        key: vec![2; MAX_LITE_KEY_BYTES - 1],
+        ..Default::default()
+    };
+    let third = kv::LockInfo {
+        key: vec![3],
+        ..Default::default()
+    };
+    let keys = classic_lite_keys(&first, &[second.clone(), third.clone()], b"");
+    assert_eq!(keys, [first.key.clone(), second.key]);
+    for barrier in [
+        kv::LockInfo {
+            primary_lock: vec![2],
+            ..third.clone()
+        },
+        kv::LockInfo {
+            txn_size: WHOLE_REGION_THRESHOLD,
+            ..third.clone()
+        },
+        kv::LockInfo {
+            lock_type: 8,
+            ..third.clone()
+        },
+        kv::LockInfo {
+            use_async_commit: true,
+            ..third.clone()
+        },
+        first.clone(),
+    ] {
+        assert_eq!(
+            classic_lite_keys(&first, &[barrier], b""),
+            [first.key.clone()]
+        );
+    }
+}
+
 #[tokio::test]
 async fn pessimistic_rollback_refreshes_the_failed_leader_and_keeps_for_update_ts() {
     let fixture = Fixture::new(Mode::PessimisticLeader, 1).await;
