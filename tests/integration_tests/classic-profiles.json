@@ -248,6 +248,7 @@
     "table_route",
     "table_route_conflict_detection",
     "tidb_mysql_test",
+    "tidb_shared_schema_guard",
     "tiflash",
     "unsplittable_tables",
     "update_changefeed_check_config",

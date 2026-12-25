@@ -2,6 +2,7 @@
 """Check native test configuration copies and rejection paths without services."""
 import contextlib
 import copy
+from datetime import datetime, timedelta, timezone
 import hashlib
 import io
 import json
@@ -21,6 +22,48 @@ SCRIPTS = Path(__file__).resolve().parents[3] / 'scripts'
 
 class Executed(Exception):
     pass
+
+
+class SharedSchemaGuardTest(unittest.TestCase):
+    def setUp(self):
+        self.guard = runpy.run_path(str(SCRIPTS.parent / 'tests/integration_tests/tidb_shared_schema_guard/run.py'))
+
+    def test_requires_the_selected_kernel_and_full_commit(self):
+        commit = 'a7' * 20
+        version = f'Git Commit Hash: {commit}\nKernel Type: Next Generation\n'
+        read = self.guard['build_commit']
+        self.assertEqual(read(version, 'Next Generation'), commit)
+        with self.assertRaisesRegex(ValueError, 'Classic'):
+            read(version, 'Classic')
+        with self.assertRaisesRegex(ValueError, 'commit hash'):
+            read(version.replace(commit, commit[:10]), 'Next Generation')
+
+    def test_only_the_first_missing_commit_starts_the_freshness_window(self):
+        check = self.guard['check_freshness']
+        now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        check({'status': 'identical'}, now)
+        comparison = {'status': 'ahead', 'commits': [
+            {'commit': {'committer': {'date': '2026-01-01T00:00:00Z'}}},
+            {'commit': {'committer': {'date': '2026-01-02T00:00:00Z'}}},
+        ]}
+        check(comparison, now)
+        with self.assertRaisesRegex(ValueError, 'outdated'):
+            check(comparison, now + timedelta(seconds=1))
+        with self.assertRaisesRegex(ValueError, 'diverged'):
+            check({'status': 'diverged'}, now)
+
+    def test_compares_field_sets_and_rejects_missing_structs(self):
+        check = self.guard['check_fields']
+        actual = {key: list(reversed(fields)) for key, fields in self.guard['EXPECTED'].items()}
+        check(actual)
+        prefix = self.guard['MODEL']
+        actual[prefix + 'IndexColumn'].remove('Length')
+        actual[prefix + 'IndexColumn'].append('NewField')
+        del actual[prefix + 'TableInfo']
+        with self.assertRaises(AssertionError) as failure:
+            check(actual)
+        for detail in ('Length', 'NewField', 'missing DWARF struct ' + prefix + 'TableInfo'):
+            self.assertIn(detail, str(failure.exception))
 
 
 class TiFlashConfigTest(unittest.TestCase):
