@@ -462,12 +462,620 @@ async fn confirm(
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    use sqlx::Connection;
+
+    #[tokio::test]
+    #[ignore = "requires owned SQL target and real PD via OWNER_RESIGN_TEST_TARGET/PD"]
+    async fn coordinator_resignation_fences_live_sql_and_stale_reconnects() {
+        let target = std::env::var("OWNER_RESIGN_TEST_TARGET").unwrap();
+        let pd = std::env::var("OWNER_RESIGN_TEST_PD").unwrap();
+        let cluster = format!("sql-resign-{}", uuid::Uuid::new_v4());
+        let (failed_a, failure_a) = tokio::sync::watch::channel(false);
+        let (failed_b, failure_b) = tokio::sync::watch::channel(false);
+        let mut a = crate::presence::Presence::register(&pd, &cluster, "127.0.0.1:1", failed_a)
+            .await
+            .unwrap();
+        let mut b = crate::presence::Presence::register(&pd, &cluster, "127.0.0.1:2", failed_b)
+            .await
+            .unwrap();
+        assert!(a.try_lead().await.unwrap());
+        assert!(!b.try_lead().await.unwrap());
+        let registration = a.registration();
+        let old = a.authority().unwrap();
+        let feed = format!("1:managed:{cluster}:fencing");
+        let mut first = crate::sql_sink::connect(&target).await.unwrap();
+        let first_id = claim_with_id(&mut first, Some(&old), &feed, None)
+            .await
+            .unwrap()
+            .unwrap();
+        a.resign().await.unwrap();
+        assert!(b.try_lead().await.unwrap());
+        assert!(!a.try_lead().await.unwrap());
+        let next = b.authority().unwrap();
+        let mut second = crate::sql_sink::connect(&target).await.unwrap();
+        let second_id = claim_with_id(&mut second, Some(&next), &feed, None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_ne!(first_id, second_id);
+        assert!(first.execute("SELECT 1").await.is_err());
+        let mut stale = crate::sql_sink::connect(&target).await.unwrap();
+        assert!(claim(&mut stale, Some(&old), &feed, None).await.is_err());
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>(
+                "SELECT session_id FROM tidb_cdc.worker_sessions WHERE feed=?"
+            )
+            .bind(&feed)
+            .fetch_one(&mut second)
+            .await
+            .unwrap(),
+            second_id
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i32>("SELECT 1")
+                .fetch_one(&mut second)
+                .await
+                .unwrap(),
+            1
+        );
+        b.resign().await.unwrap();
+        assert!(a.try_lead().await.unwrap());
+        let current = a.authority().unwrap();
+        assert!(current.epoch > next.epoch && next.epoch > old.epoch);
+        let mut third = crate::sql_sink::connect(&target).await.unwrap();
+        let third_id = claim_with_id(&mut third, Some(&current), &feed, None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(second.execute("SELECT 1").await.is_err());
+        assert!(claim(&mut stale, Some(&next), &feed, None).await.is_err());
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>(
+                "SELECT session_id FROM tidb_cdc.worker_sessions WHERE feed=?"
+            )
+            .bind(&feed)
+            .fetch_one(&mut third)
+            .await
+            .unwrap(),
+            third_id
+        );
+        registration.check().await.unwrap();
+        assert!(!*failure_a.borrow() && !*failure_b.borrow());
+        release(&mut third, &feed).await.unwrap();
+        sqlx::query("DELETE FROM tidb_cdc.worker_sessions WHERE feed=?")
+            .bind(&feed)
+            .execute(&mut third)
+            .await
+            .unwrap();
+        a.close().await;
+        b.close().await;
+        println!("PASS: real coordinator resignation kills old SQL holders and rejects stale reconnects without killing captures");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable SQL target and real PD via DDL_GATE_TEST_TARGET/PD"]
+    async fn current_parent_admits_after_a_newer_child_ddl_gate() {
+        let target = std::env::var("DDL_GATE_TEST_TARGET").unwrap();
+        let pd = std::env::var("DDL_GATE_TEST_PD").unwrap();
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let cluster = format!("ddl-gate-{id}");
+        let (failed, _) = tokio::sync::watch::channel(false);
+        let mut presence =
+            crate::presence::Presence::register(&pd, &cluster, "127.0.0.1:1", failed)
+                .await
+                .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let root = presence.authority().unwrap();
+        let source = crate::source::Pd::connect(&pd).await.unwrap().cluster_id;
+        let feed = format!("{source}:managed:{id}:gate");
+        let slot = crate::dispatcher::slot(&feed);
+        let parent = root
+            .assign(&feed, b"parent".to_vec(), &root.capture_id)
+            .await
+            .unwrap();
+        let child = parent
+            .assign(&slot, b"child".to_vec(), &root.capture_id)
+            .await
+            .unwrap();
+        assert!(child.epoch > parent.epoch);
+        let mut job = crate::sql_sink::connect(&target).await.unwrap();
+        let job_role = format!("{feed}/ddl/1/accepted");
+        claim(&mut job, Some(&child), &job_role, None)
+            .await
+            .unwrap();
+        let job_id: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+            .fetch_one(&mut job)
+            .await
+            .unwrap();
+        let mut down = crate::sql_sink::connect(&target).await.unwrap();
+        fence_ddl(&mut down, Some(&child), &feed, &[job_id])
+            .await
+            .unwrap();
+        parent.check().await.unwrap();
+        let gate = Role::DdlGate.key(&feed);
+        let previous: u64 =
+            sqlx::query_scalar("SELECT epoch FROM tidb_cdc.worker_sessions WHERE feed=?")
+                .bind(&gate)
+                .fetch_one(&mut down)
+                .await
+                .unwrap();
+        assert!(previous >= child.epoch);
+        // An exact, still-current parent must remain able to fence this shared
+        // gate without changing its feed assignment or killing accepted jobs.
+        fence_ddl(&mut down, Some(&parent), &feed, &[job_id])
+            .await
+            .unwrap();
+        parent.check().await.unwrap();
+        assert_eq!(
+            parent.assignment(&feed).await.unwrap().unwrap().1,
+            parent.epoch
+        );
+        assert!(used(&mut down, &name(&job_role)).await.unwrap().is_some());
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>("SELECT CONNECTION_ID()")
+                .fetch_one(&mut job)
+                .await
+                .unwrap(),
+            job_id
+        );
+        let current: u64 =
+            sqlx::query_scalar("SELECT epoch FROM tidb_cdc.worker_sessions WHERE feed=?")
+                .bind(&gate)
+                .fetch_one(&mut down)
+                .await
+                .unwrap();
+        assert!(current > previous);
+        parent
+            .assign(&slot, b"successor".to_vec(), &root.capture_id)
+            .await
+            .unwrap();
+        assert!(fence_ddl(&mut down, Some(&child), &feed, &[job_id])
+            .await
+            .is_err());
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>("SELECT epoch FROM tidb_cdc.worker_sessions WHERE feed=?")
+                .bind(&gate)
+                .fetch_one(&mut down)
+                .await
+                .unwrap(),
+            current
+        );
+        assert!(used(&mut down, &name(&job_role)).await.unwrap().is_some());
+        job.close().await.unwrap();
+        down.close().await.unwrap();
+        presence.close().await;
+        println!("PASS: current parent reenters shared DDL admission after a newer child; accepted job stays live and stale child is rejected");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable SQL target and real PD via DDL_GATE_TEST_TARGET/PD"]
+    async fn ddl_admission_serializes_live_holders_and_fences_a_lost_lease() {
+        let target = std::env::var("DDL_GATE_TEST_TARGET").unwrap();
+        let pd = std::env::var("DDL_GATE_TEST_PD").unwrap();
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let cluster = format!("ddl-lease-{id}");
+        let (failed, _) = tokio::sync::watch::channel(false);
+        let mut presence =
+            crate::presence::Presence::register(&pd, &cluster, "127.0.0.1:1", failed)
+                .await
+                .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let root = presence.authority().unwrap();
+        let source = crate::source::Pd::connect(&pd).await.unwrap().cluster_id;
+        let feed = format!("{source}:managed:{id}:lease");
+        let parent = root
+            .assign(&feed, b"parent".to_vec(), &root.capture_id)
+            .await
+            .unwrap();
+        let child = parent
+            .assign(
+                &crate::dispatcher::slot(&feed),
+                b"child".to_vec(),
+                &root.capture_id,
+            )
+            .await
+            .unwrap();
+        let mut first = crate::sql_sink::connect(&target).await.unwrap();
+        let mut first_gate = claim_ddl_gate(&mut first, Some(&child), &feed)
+            .await
+            .unwrap();
+        let first_epoch = first_gate.as_ref().unwrap().authority.epoch;
+        let waiting = tokio::spawn({
+            let target = target.clone();
+            let feed = feed.clone();
+            let parent = parent.clone();
+            async move {
+                let mut connection = crate::sql_sink::connect(&target).await.unwrap();
+                let gate = claim_ddl_gate(&mut connection, Some(&parent), &feed)
+                    .await
+                    .unwrap();
+                (connection, gate)
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        assert!(
+            !waiting.is_finished(),
+            "a valid holder must not be preempted"
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>("SELECT CAST(1 AS UNSIGNED)")
+                .fetch_one(&mut first)
+                .await
+                .unwrap(),
+            1
+        );
+        release_ddl_gate(&mut first, &feed, &mut first_gate)
+            .await
+            .unwrap();
+        let (mut second, mut second_gate) = tokio::time::timeout(Duration::from_secs(20), waiting)
+            .await
+            .unwrap()
+            .unwrap();
+        let second_epoch = second_gate.as_ref().unwrap().authority.epoch;
+        assert!(second_epoch > first_epoch);
+        // Revoke just the admission lease while leaving the old SQL session
+        // alive, as with a lost/expired lease before its client can clean up.
+        let retired = second_gate.as_ref().unwrap().authority.clone();
+        second_gate.as_mut().unwrap().close().await;
+        parent.check().await.unwrap();
+        child.check().await.unwrap();
+        assert!(used(&mut first, &name(&Role::DdlGate.key(&feed)))
+            .await
+            .unwrap()
+            .is_some());
+        let mut replacement = crate::sql_sink::connect(&target).await.unwrap();
+        let mut replacement_gate = tokio::time::timeout(
+            Duration::from_secs(20),
+            claim_ddl_gate(&mut replacement, Some(&parent), &feed),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(replacement_gate.as_ref().unwrap().authority.epoch > second_epoch);
+        assert!(sqlx::query("SELECT 1").execute(&mut second).await.is_err());
+        let mut late = crate::sql_sink::connect(&target).await.unwrap();
+        let late_role = format!("{feed}/ddl/2/late");
+        assert!(claim(&mut late, Some(&retired), &late_role, None)
+            .await
+            .is_err());
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>(
+                "SELECT CAST(COUNT(*) AS UNSIGNED) FROM tidb_cdc.worker_connections WHERE feed=?"
+            )
+            .bind(&late_role)
+            .fetch_one(&mut replacement)
+            .await
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>("SELECT CAST(1 AS UNSIGNED)")
+                .fetch_one(&mut replacement)
+                .await
+                .unwrap(),
+            1
+        );
+        release_ddl_gate(&mut replacement, &feed, &mut replacement_gate)
+            .await
+            .unwrap();
+        assert!(used(&mut first, &name(&Role::DdlGate.key(&feed)))
+            .await
+            .unwrap()
+            .is_none());
+        first.close().await.unwrap();
+        let _ = second.close().await;
+        late.close().await.unwrap();
+        replacement.close().await.unwrap();
+        presence.close().await;
+        println!("PASS: live DDL admissions serialize; loss of a lease drains its SQL holder and rejects late job registration without fencing the valid parent");
+    }
+}
 
 #[cfg(test)]
-#[path = "setup_test.rs"]
-mod setup_tests;
+mod setup_tests {
+    use super::*;
+    use sqlx::Connection;
+
+    #[tokio::test]
+    #[ignore = "requires disposable SQL and real PD via SQL_SETUP_TEST_TARGET/PD"]
+    async fn fresh_claim_setup_recovers_metadata_and_fences_old_transactions() {
+        crate::logging::init(None, log::LevelFilter::Debug).unwrap();
+        let target = std::env::var("SQL_SETUP_TEST_TARGET").unwrap();
+        let pd = std::env::var("SQL_SETUP_TEST_PD").unwrap();
+        let token = uuid::Uuid::new_v4().simple().to_string();
+        let (failed, _) = tokio::sync::watch::channel(false);
+        let mut presence = crate::presence::Presence::register(
+            &pd,
+            &format!("claim-setup-{token}"),
+            "127.0.0.1:1",
+            failed,
+        )
+        .await
+        .unwrap();
+        assert!(presence.try_lead().await.unwrap());
+        let root = presence.authority().unwrap();
+        let source = crate::source::Pd::connect(&pd).await.unwrap().cluster_id;
+        let feed = format!("{source}:managed:{token}:setup");
+        let parent = root
+            .assign(&feed, b"old".to_vec(), &root.capture_id)
+            .await
+            .unwrap();
+        let mut down = crate::sql_sink::connect(&target).await.unwrap();
+        crate::configure_session(&mut down).await.unwrap();
+        let id: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+            .fetch_one(&mut down)
+            .await
+            .unwrap();
+        let cold = format!("{feed}/cold");
+        claim(&mut down, Some(&parent), &cold, Some(source))
+            .await
+            .unwrap();
+        let registered: u64 =
+            sqlx::query_scalar("SELECT session_id FROM tidb_cdc.worker_connections WHERE feed=?")
+                .bind(&cold)
+                .fetch_one(&mut down)
+                .await
+                .unwrap();
+        assert_eq!(registered, id);
+        release(&mut down, &cold).await.unwrap();
+        crate::worker::metadata(&mut down).await.unwrap();
+        // No registered role is live during this intentional metadata removal.
+        // The next claim must recreate the missing table, even after warm claims.
+        down.execute("DROP TABLE tidb_cdc.worker_connections")
+            .await
+            .unwrap();
+        claim(&mut down, Some(&parent), &cold, Some(source))
+            .await
+            .unwrap();
+        release(&mut down, &cold).await.unwrap();
+        let db = format!("claim_setup_{token}");
+        down.execute(format!("CREATE DATABASE `{db}`").as_str())
+            .await
+            .unwrap();
+        down.execute(
+            format!("CREATE TABLE `{db}`.t(id INT PRIMARY KEY,n INT NOT NULL) ENGINE=InnoDB")
+                .as_str(),
+        )
+        .await
+        .unwrap();
+        let insert = format!("INSERT INTO `{db}`.t VALUES(?,?)");
+        let roles: Vec<String> = (0..4).map(|i| format!("{feed}/rows/{i}")).collect();
+        for role in &roles {
+            claim(&mut down, Some(&parent), role, Some(source))
+                .await
+                .unwrap();
+            release(&mut down, role).await.unwrap();
+        }
+        let iterations = 200;
+        log::info!("claim_setup phase=hot_begin iterations={iterations}");
+        let started = std::time::Instant::now();
+        for i in 0..iterations {
+            let role = &roles[i % roles.len()];
+            claim(&mut down, Some(&parent), role, Some(source))
+                .await
+                .unwrap();
+            let mut tx = down.begin().await.unwrap();
+            sqlx::query(&insert)
+                .bind(i as i64)
+                .bind(i as i64)
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+            parent.check().await.unwrap();
+            tx.commit().await.unwrap();
+            release(&mut down, role).await.unwrap();
+        }
+        let elapsed = started.elapsed().as_secs_f64();
+        log::info!("claim_setup phase=hot_end iterations={iterations}");
+        let actual: (i64, i64) = sqlx::query_as(&format!(
+            "SELECT COUNT(*),CAST(COALESCE(SUM(n),0) AS SIGNED) FROM `{db}`.t"
+        ))
+        .fetch_one(&mut down)
+        .await
+        .unwrap();
+        assert_eq!(actual, (200, 19900));
+        let remaining: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM tidb_cdc.worker_connections WHERE LEFT(feed,?)=?",
+        )
+        .bind(feed.len() as u64)
+        .bind(&feed)
+        .fetch_one(&mut down)
+        .await
+        .unwrap();
+        assert_eq!(remaining, 0);
+
+        let fence = format!("{feed}/fence");
+        claim(&mut down, Some(&parent), &fence, Some(source))
+            .await
+            .unwrap();
+        let mut tx = down.begin().await.unwrap();
+        sqlx::query(&insert)
+            .bind(1000)
+            .bind(1000)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let replacement = root
+            .assign(&feed, b"new".to_vec(), &root.capture_id)
+            .await
+            .unwrap();
+        let mut next = crate::sql_sink::connect(&target).await.unwrap();
+        let next_id: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
+            .fetch_one(&mut next)
+            .await
+            .unwrap();
+        assert_ne!(id, next_id);
+        claim(&mut next, Some(&replacement), &fence, Some(source))
+            .await
+            .unwrap();
+        assert!(tx.commit().await.is_err());
+        let remaining: i64 =
+            sqlx::query_scalar(&format!("SELECT COUNT(*) FROM `{db}`.t WHERE id=1000"))
+                .fetch_one(&mut next)
+                .await
+                .unwrap();
+        assert_eq!(remaining, 0);
+        let registered: u64 =
+            sqlx::query_scalar("SELECT session_id FROM tidb_cdc.worker_connections WHERE feed=?")
+                .bind(&fence)
+                .fetch_one(&mut next)
+                .await
+                .unwrap();
+        assert_eq!(registered, next_id);
+        let late = format!("{feed}/late");
+        assert!(claim(&mut next, Some(&parent), &late, Some(source))
+            .await
+            .is_err());
+        release(&mut next, &fence).await.unwrap();
+        let _ = down.close().await;
+        next.close().await.unwrap();
+        presence.close().await;
+        println!(
+            "CLAIM_SETUP_RESULT {}",
+            serde_json::json!({
+                "completed":true,"iterations":iterations,"elapsed_seconds":elapsed,"rows":actual.0,"sum":actual.1,
+                "cold_and_missing_metadata_recovered":true,"current_physical_ids_verified":true,
+                "takeover_rolled_back_old_transaction":true,"stale_authority_rejected":true,
+                "idle_role_records":0,"database":db
+            })
+        );
+    }
+}
 
 #[cfg(test)]
-#[path = "prepare_test.rs"]
-mod prepare_tests;
+mod prepare_tests {
+    use super::*;
+    use sqlx::Connection;
+
+    async fn identity(down: &mut MySqlConnection) -> Result<(u64, String)> {
+        Ok(sqlx::query_as("SELECT CONNECTION_ID(),VERSION()")
+            .fetch_one(down)
+            .await?)
+    }
+
+    async fn metadata_tables(down: &mut MySqlConnection) -> Result<()> {
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE TABLE_SCHEMA='tidb_cdc' AND TABLE_NAME IN ('worker_sessions','worker_connections')")
+        .fetch_one(down).await?;
+        ensure!(count == 2, "claim metadata tables were not recovered");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[ignore = "requires disposable SQL_PREPARE_TEST_TARGET real MySQL or TiDB"]
+    async fn fresh_prepare_recovers_metadata_and_keeps_physical_identity() -> Result<()> {
+        let url = std::env::var("SQL_PREPARE_TEST_TARGET")?;
+        let mut down = crate::sql_sink::connect(&url).await?;
+        let mut admin = crate::sql_sink::connect(&url).await?;
+        let expected = identity(&mut down).await?;
+        let db = format!("prepare_guard_{}", uuid::Uuid::new_v4().simple());
+        admin.execute(format!("CREATE DATABASE `{db}`;CREATE TABLE `{db}`.marker(id INT PRIMARY KEY);INSERT INTO `{db}`.marker VALUES(7)").as_str()).await?;
+        admin.execute("DROP DATABASE IF EXISTS tidb_cdc").await?;
+        ensure!(
+            prepare(&mut down).await? == expected,
+            "cold prepare identity changed"
+        );
+        metadata_tables(&mut admin).await?;
+
+        let mut timings = Vec::new();
+        for _ in 0..5 {
+            let start = std::time::Instant::now();
+            for _ in 0..100 {
+                ensure!(
+                    prepare(&mut down).await? == expected,
+                    "warm prepare identity changed"
+                );
+            }
+            timings.push(start.elapsed().as_secs_f64());
+        }
+        // Removing metadata from a separate connection invalidates any warm
+        // statement/server plan while the claimant's physical connection stays live.
+        for table in ["worker_sessions", "worker_connections"] {
+            admin
+                .execute(format!("DROP TABLE tidb_cdc.{table}").as_str())
+                .await?;
+            ensure!(
+                prepare(&mut down).await? == expected,
+                "missing-table recovery reused another identity"
+            );
+            metadata_tables(&mut admin).await?;
+        }
+        admin.execute("DROP DATABASE tidb_cdc").await?;
+        ensure!(
+            prepare(&mut down).await? == expected,
+            "missing-database recovery changed identity"
+        );
+        metadata_tables(&mut admin).await?;
+
+        // Exercise the actual server's cached-statement invalidation and consume
+        // its error before the production prepare path recovers the missing table.
+        down.execute("PREPARE metadata_probe FROM 'SELECT COUNT(*) FROM tidb_cdc.worker_sessions';EXECUTE metadata_probe").await?;
+        admin.execute("DROP TABLE tidb_cdc.worker_sessions").await?;
+        let error = down.execute("EXECUTE metadata_probe").await.unwrap_err();
+        let code = error
+            .as_database_error()
+            .and_then(|e| e.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>())
+            .map(|e| e.number());
+        if expected.1.contains("TiDB") {
+            ensure!(
+                code == Some(8113),
+                "unexpected TiDB cached-schema error: {error}"
+            );
+        }
+        ensure!(
+            prepare(&mut down).await? == expected,
+            "cached-schema failure did not recover"
+        );
+        metadata_tables(&mut admin).await?;
+        down.execute("DEALLOCATE PREPARE metadata_probe").await?;
+
+        let marker: i64 = sqlx::query_scalar(&format!("SELECT id FROM `{db}`.marker"))
+            .fetch_one(&mut admin)
+            .await?;
+        ensure!(
+            marker == 7,
+            "metadata recovery changed an unrelated namespace"
+        );
+        let mut other = crate::sql_sink::connect(&url).await?;
+        let next = identity(&mut other).await?;
+        ensure!(
+            next.0 != expected.0 && prepare(&mut other).await? == next,
+            "prepare reused a different physical connection's identity"
+        );
+        admin
+            .execute(
+                format!(
+                    "KILL {} {}",
+                    if expected.1.contains("TiDB") {
+                        "TIDB"
+                    } else {
+                        "CONNECTION"
+                    },
+                    expected.0
+                )
+                .as_str(),
+            )
+            .await?;
+        ensure!(
+            prepare(&mut down).await.is_err(),
+            "killed connection returned a cached successful identity"
+        );
+        ensure!(
+            prepare(&mut other).await? == next,
+            "independent connection lost its identity"
+        );
+        admin
+            .execute(format!("DROP DATABASE `{db}`").as_str())
+            .await?;
+        let _ = down.close().await;
+        other.close().await?;
+        admin.close().await?;
+        timings.sort_by(f64::total_cmp);
+        println!(
+            "SQL_PREPARE_RESULT {}",
+            serde_json::json!({"completed":true,"calls_per_sample":100,"samples":timings,"median_seconds_per_100":timings[2],"cold_recovered":true,"both_tables_recovered":true,"database_recovered":true,"cached_schema_error_code":code,"physical_identity_fresh":true,"unrelated_namespace_preserved":true,"killed_connection_rejected":true})
+        );
+        Ok(())
+    }
+}

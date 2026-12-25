@@ -1,7 +1,7 @@
 //! Table-dependent v8.5.8 preflight checks. The caller must first validate and
 //! adjust ReplicaConfig, select non-sequence tables at one TSO, and classify
 //! eligibility. This module does not validate the entire request or probe sinks.
-use crate::filter::{go_lowercase, ColumnFilter, Filter, Spec};
+use crate::filter::{simple_lowercase, ColumnFilter, Filter, Spec};
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
@@ -108,7 +108,7 @@ fn original(value: &Value) -> &str {
 fn lowercase_name(value: &Value) -> std::borrow::Cow<'_, str> {
     match value["L"].as_str() {
         Some(name) => std::borrow::Cow::Borrowed(name),
-        None => go_lowercase(original(value)),
+        None => simple_lowercase(original(value)),
     }
 }
 fn flags(column: &Value) -> u64 {
@@ -200,7 +200,7 @@ fn verify_partition(table: &Table<'_>, dispatch: Option<&Dispatch>) -> Result<()
     let invalid = |message| Error::new("partition", "ErrDispatcherFailed", message);
     match dispatch.partition.to_ascii_lowercase().as_str() {
         "index-value" | "rowid" if !dispatch.index.is_empty() => {
-            let name = go_lowercase(&dispatch.index);
+            let name = simple_lowercase(&dispatch.index);
             let index = table
                 .indices()
                 .iter()
@@ -222,7 +222,7 @@ fn verify_partition(table: &Table<'_>, dispatch: Option<&Dispatch>) -> Result<()
         }
         "columns" => {
             for column in &dispatch.columns {
-                let name = go_lowercase(column);
+                let name = simple_lowercase(column);
                 let found = table
                     .columns()
                     .iter()
@@ -451,9 +451,120 @@ pub(crate) fn verify(
 }
 
 #[cfg(test)]
-#[path = "table_verifier/tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_v858_table_validation_outcomes() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/preflight-catalog.json"))
+                .unwrap();
+        let native: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/verify-table-native.json"
+        ))
+        .unwrap();
+        let schema = fixture["schema"].as_str().unwrap();
+        let mut checked = 0;
+        for case in native.as_array().unwrap() {
+            let request = &case["request"];
+            let config: Config = serde_json::from_value(request["replica_config"].clone()).unwrap();
+            let catalog: crate::preflight::Request =
+                serde_json::from_value(request.clone()).unwrap();
+            let filter = catalog.filter().unwrap();
+            let tables: Vec<_> = array(&fixture["tables"])
+                .iter()
+                .filter(|t| {
+                    filter.matches_schema(schema)
+                        && filter.matches_rule(schema, original(&t["name"]))
+                        && t["sequence"].is_null()
+                })
+                .map(|info| Table {
+                    schema,
+                    info,
+                    eligible: crate::preflight::eligible(info),
+                })
+                .collect();
+            let uri = reqwest::Url::parse(request["sink_uri"].as_str().unwrap()).unwrap();
+            let protocol = uri
+                .query_pairs()
+                .find(|(key, _)| key == "protocol")
+                .map(|(_, value)| value.into_owned())
+                .unwrap_or_else(|| {
+                    request["replica_config"]["sink"]["protocol"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .into()
+                });
+            let result = verify(
+                &config,
+                uri.scheme(),
+                uri.path().trim_matches('/'),
+                &protocol,
+                &tables,
+            );
+            let stage = result.as_ref().map(|_| "valid").unwrap_or_else(|e| e.stage);
+            assert_eq!(
+                stage,
+                case["stage"].as_str().unwrap(),
+                "{}: {:?}",
+                case["name"],
+                result
+            );
+            if let Err(error) = result {
+                assert!(
+                    case["error"]
+                        .as_str()
+                        .unwrap()
+                        .contains(&format!("[CDC:{}]", error.code)),
+                    "{}: {}",
+                    case["name"],
+                    error
+                );
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 266);
+        println!("matched {checked} independently generated native table outcomes");
+    }
+}
 
 #[cfg(test)]
-#[path = "table_verifier/pinned_topic_preflight_tests.rs"]
-mod pinned_topic_preflight_tests;
+mod pinned_topic_preflight_tests {
+    use super::*;
+
+    #[test]
+    fn topic_codec_table_preflight() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/pinned-topic-dispatch.json"
+        ))
+        .unwrap();
+        let cases = fixture["codec_cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 26);
+        for case in cases {
+            let expression = case["expression"].as_str().unwrap();
+            let avro = case["avro"].as_bool().unwrap();
+            let config: Config = serde_json::from_value(serde_json::json!({
+                "sink": {"dispatchers": [{"matcher": ["unselected.*"], "topic": expression}]}
+            }))
+            .unwrap();
+            for scheme in ["kafka", "kafka+ssl"] {
+                let result = verify(
+                    &config,
+                    scheme,
+                    "events",
+                    if avro { "avro" } else { "open-protocol" },
+                    &[],
+                );
+                if case["error"] == true {
+                    let error = result.unwrap_err();
+                    assert_eq!(error.stage, "router", "{case}");
+                    assert_eq!(error.code, "ErrKafkaInvalidConfig", "{case}");
+                    let expected = case["message"].as_str().unwrap();
+                    assert_eq!(error.to_string(), expected, "{scheme}: {case}");
+                } else {
+                    result.unwrap();
+                }
+            }
+        }
+    }
+}

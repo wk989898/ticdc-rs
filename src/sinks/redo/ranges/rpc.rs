@@ -352,7 +352,7 @@ impl Service {
             authority,
             source,
             directory,
-            quota: sorter.disk_quota_bytes,
+            quota: sorter.replay_budget(),
             batch_memory: Arc::new(tokio::sync::Semaphore::new(memory)),
             batch_bytes: (memory / 2).min(64 << 10),
             actors,

@@ -66,6 +66,7 @@ pub(super) async fn get(
             .as_ref()
             .map_or(0, |stats| stats.last_synced_ts.load(Ordering::Relaxed)),
     );
+    let cached_last = cached_last.max(manager.coordinator_last_synced(&id));
     let source_resolved = stats
         .as_ref()
         .map_or(0, |stats| stats.source_resolved_ts.load(Ordering::Relaxed));
@@ -78,10 +79,8 @@ pub(super) async fn get(
     let redo = manager.redo(&id)?;
     let key = manager.key(&id);
     let downstream = entry.downstream(&manager.base.downstream).to_owned();
-    let coordinator_checkpoint = entry
-        .native
-        .as_ref()
-        .map(|_| manager.coordinator_checkpoint(&id));
+    let coordinator_checkpoint = (entry.native.is_some() || manager.base.authority.is_some())
+        .then(|| manager.coordinator_checkpoint(&id));
     drop(manager);
 
     let durable = tokio::time::timeout(Duration::from_secs(3), async {
@@ -140,6 +139,7 @@ pub(super) async fn get(
         }
     };
     let checkpoint = coordinator_checkpoint.unwrap_or(checkpoint);
+    let last = last.max(cached_last);
     if let Some(stats) = stats {
         stats.last_synced_ts.fetch_max(last, Ordering::Relaxed);
     }

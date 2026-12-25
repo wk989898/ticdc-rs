@@ -111,7 +111,7 @@ try:
     assert receipt['scalar_types']==dict(source='DATE\tDATETIME\tTIME\tDOUBLE\tUNSIGNED INTEGER',target=expected_target)
     assert sql(f'SELECT JSON_TYPE(doc) FROM {db}.primary_rows WHERE id BETWEEN 5 AND 7 ORDER BY id')=='DATE\nDATETIME\nTIME'
     assert sql(f'SELECT JSON_TYPE(doc) FROM {db}.primary_rows WHERE id BETWEEN 5 AND 7 ORDER BY id',True)=='STRING\nSTRING\nSTRING'
-    receipt['numeric_type_scope']='Native Go text serialization normalizes integral DOUBLE to INTEGER; Rust retains the source DOUBLE. Values and temporal strings match; exact numeric tag parity is not claimed.'
+    receipt['numeric_type_scope']='Upstream text serialization normalizes integral DOUBLE to INTEGER; Rust retains the source DOUBLE. Values and temporal strings match; exact numeric tag parity is not claimed.'
     check('native CDC projects nested DATE/DATETIME/TIME to strings and distinguishes SQL NULL from JSON null; actual numeric kinds are recorded')
     if is_mysql:
         for name,_,_ in temporal:

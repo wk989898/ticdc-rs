@@ -84,7 +84,7 @@ try:
     assert duplicates() == before+1, (before,duplicates(),run)
     observed = time.monotonic()
     proofs.append(dict(kind='real_target_duplicate', log=str(run/'server-0.log'), duplicate_log_count=duplicates()))
-    check('real errno 1062 rewinds the source batch; grouped UPDATE keeps the missing target row absent as native Go does')
+    check('real errno 1062 rewinds the source batch; grouped UPDATE keeps the missing target row absent as in TiCDC')
 
     sql(f'DELETE FROM {db}.t WHERE id=1',True)
     sql(f'UPDATE {db}.t SET v=13 WHERE id=1')

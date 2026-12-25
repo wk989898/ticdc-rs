@@ -2,8 +2,8 @@
 //! external backends initialize and inspect the existence of `test`. A missing
 //! object is allowed. External credential discovery and requests share 3 seconds.
 use crate::{
-    filter::go_lowercase,
-    go_uri::Uri,
+    compat::uri::Uri,
+    filter::simple_lowercase,
     replica_validation::{Error, StorageCheck},
 };
 use anyhow::{bail, ensure, Context, Result};
@@ -35,7 +35,7 @@ fn options(uri: &Uri) -> Options {
         .filter_map(|(key, values)| {
             let key = std::str::from_utf8(key).ok()?;
             Some((
-                go_lowercase(&key.replace('_', "-")).into_owned(),
+                simple_lowercase(&key.replace('_', "-")).into_owned(),
                 values.first()?.clone(),
             ))
         })
@@ -90,7 +90,7 @@ fn escape(bytes: &[u8], slash: bool) -> String {
 fn azure_blob_segment(bytes: &[u8]) -> String {
     let mut out = String::new();
     for byte in bytes {
-        // Go url.PathEscape's path-segment mode: '+' remains literal, while
+        // Escape a single path segment. Keep '+' literal, while
         // '/' is escaped even when it belongs to a virtual blob directory.
         if byte.is_ascii_alphanumeric() || b"-_.~$&+:=@".contains(byte) {
             out.push(*byte as char);
@@ -606,5 +606,74 @@ pub(crate) async fn check(check: StorageCheck) -> std::result::Result<(), Error>
 }
 
 #[cfg(test)]
-#[path = "preflight_storage/tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn native_local_probe_differs_from_external_file_existence_check() {
+        let root =
+            std::env::temp_dir().join(format!("ticdc-rs-preflight-{}", uuid::Uuid::new_v4()));
+        tokio::fs::create_dir_all(&root).await.unwrap();
+        let probe = root.join("file.test");
+        tokio::fs::write(&probe, b"keep for file backend")
+            .await
+            .unwrap();
+        let raw = format!("file://{}", root.display());
+        check(StorageCheck {
+            uri: Uri::parse(&raw).unwrap(),
+            raw_uri: raw,
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            tokio::fs::read(&probe).await.unwrap(),
+            b"keep for file backend"
+        );
+        let raw = format!("local://{}", root.display());
+        check(StorageCheck {
+            uri: Uri::parse(&raw).unwrap(),
+            raw_uri: raw,
+        })
+        .await
+        .unwrap();
+        assert!(!probe.exists());
+        tokio::fs::create_dir(&probe).await.unwrap();
+        let raw = format!("nfs://{}", root.display());
+        let error = check(StorageCheck {
+            uri: Uri::parse(&raw).unwrap(),
+            raw_uri: raw,
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(error.code, Some("CDC:ErrStorageInitialize"));
+        assert!(probe.is_dir());
+        let raw = "noop://owned-fixture".to_string();
+        check(StorageCheck {
+            uri: Uri::parse(&raw).unwrap(),
+            raw_uri: raw,
+        })
+        .await
+        .unwrap();
+        let external = root.join("new-external/deep");
+        let raw = format!("file://{}", external.display());
+        check(StorageCheck {
+            uri: Uri::parse(&raw).unwrap(),
+            raw_uri: raw,
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            std::fs::metadata(&external).unwrap().permissions().mode() & 0o777,
+            0o777
+        );
+        assert_eq!(
+            std::fs::metadata(external.parent().unwrap())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o777
+        );
+        tokio::fs::remove_dir_all(root).await.unwrap();
+    }
+}

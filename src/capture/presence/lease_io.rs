@@ -20,5 +20,40 @@ pub(super) fn handle() -> Result<&'static Handle> {
 }
 
 #[cfg(test)]
-#[path = "lease_io/tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn lease_network_and_deadline_progress_while_the_data_worker_is_blocked() {
+        let (started, ready) = tokio::sync::oneshot::channel();
+        let operation = handle().unwrap().spawn(async move {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut byte = [0];
+                stream.read_exact(&mut byte).await.unwrap();
+                started.send(()).unwrap();
+                tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+                stream.write_all(&byte).await.unwrap();
+            });
+            let mut client = tokio::net::TcpStream::connect(address).await.unwrap();
+            client.write_all(&[7]).await.unwrap();
+            let mut byte = [0];
+            tokio::time::timeout(
+                std::time::Duration::from_millis(150),
+                client.read_exact(&mut byte),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            server.await.unwrap();
+            byte[0]
+        });
+        ready.await.unwrap();
+        // Block this single-thread data runtime beyond the network deadline.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(operation.await.unwrap(), 7);
+    }
+}

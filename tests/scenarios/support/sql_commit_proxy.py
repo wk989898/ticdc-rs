@@ -90,7 +90,7 @@ async def main():
                         state['commit']=False;state['touched']=False
                         if os.environ.get('SQL_PROXY_TRACE')=='1':record(kind='server_error',connection=identity,server_id=state['server_id'],code=int.from_bytes(body[1:3],'little'),packet_hex=body.hex())
                     if os.environ.get('SQL_PROXY_TRACE') == '1' and header[3] == 1 and state['command'] in [3,23] and body and body[0] not in [0,251,255]:
-                        # Keep a result's packets in one write. The pinned Go
+                        # Keep a result's packets in one write. The upstream
                         # getSystemVar returns a borrowed row slice and reads
                         # EOF before using it; fragmented reads can overwrite
                         # that slice in the driver's reusable packet buffer.

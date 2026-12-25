@@ -1,6 +1,6 @@
 // Copyright 2015 PingCAP, Inc.
 // Licensed under the Apache License, Version 2.0. See LICENSE.
-// Adapted from TiDB types/time.go, core_time.go and fsp.go at dc0024f088cb.
+// Adapted from TiDB time, CoreTime and precision handling at dc0024f088cb.
 
 //! Native CSV temporal conversion in DefaultStmtNoWarningContext (UTC).
 type Result<T> = std::result::Result<T, &'static str>;
@@ -221,7 +221,7 @@ fn shifted(t: &mut [i64; 7], offset: i64) -> Result<()> {
             }
         }
     }
-    // FromGoTime packs the year into the native 14-bit CoreTime field.
+    // The timestamp converter packs the year into the native 14-bit CoreTime field.
     t[0] &= 16383;
     t[3] = seconds / 3600;
     t[4] = seconds / 60 % 60;

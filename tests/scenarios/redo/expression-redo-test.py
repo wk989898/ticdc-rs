@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Functional-index redo recovery and source-independent Rust/Go replay."""
+"""Functional-index redo recovery and source-independent replay by both Rust and upstream readers."""
 from force_test import *
 import sqlite3
 

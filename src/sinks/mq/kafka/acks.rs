@@ -1,6 +1,6 @@
 //! Producer URL binding precedes client identity, timeout and enum validation.
 use super::retry::{integer, Error};
-use crate::go_uri::Uri;
+use crate::compat::uri::Uri;
 use serde_json::Value;
 
 pub(crate) const ALL: i16 = -1;
@@ -17,7 +17,7 @@ pub(super) fn boolean(bytes: &[u8]) -> Result<bool, Error> {
         b"" | b"0" | b"f" | b"F" | b"FALSE" | b"false" | b"False" => Ok(false),
         _ => Err(Error::wrapped(format!(
             "strconv.ParseBool: parsing {}: invalid syntax",
-            crate::replica_validation::go_quote::quote_bytes(bytes)
+            crate::compat::escape::quote_bytes(bytes)
         ))),
     }
 }

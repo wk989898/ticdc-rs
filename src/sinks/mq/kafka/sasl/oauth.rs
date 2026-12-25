@@ -13,7 +13,7 @@ impl fmt::Display for EscapeError {
         write!(
             f,
             "invalid URL escape {}",
-            crate::replica_validation::go_quote::quote_bytes(self.0.as_bytes())
+            crate::compat::escape::quote_bytes(self.0.as_bytes())
         )
     }
 }
@@ -28,7 +28,7 @@ impl fmt::Display for ParseError {
         write!(
             f,
             "parse {}: {}",
-            crate::replica_validation::go_quote::quote_bytes(self.url.as_bytes()),
+            crate::compat::escape::quote_bytes(self.url.as_bytes()),
             self.source
         )
     }
@@ -55,7 +55,7 @@ impl Error for ConfigError {
     }
 }
 fn validate_url(url: &str) -> Result<()> {
-    if let Err(error) = crate::go_uri::Uri::parse(url) {
+    if let Err(error) = crate::compat::uri::Uri::parse(url) {
         let source: Box<dyn Error + Send + Sync> = if error.to_string() == "invalid URL escape" {
             let bytes = url.as_bytes();
             let index = bytes
@@ -83,7 +83,7 @@ fn validate_url(url: &str) -> Result<()> {
     Ok(())
 }
 
-/// Go's QueryEscape operates on bytes and leaves '~' unescaped.
+/// TiCDC's QueryEscape operates on bytes and leaves '~' unescaped.
 fn escape(value: &[u8]) -> String {
     let mut result = String::new();
     for byte in value {
@@ -217,7 +217,7 @@ impl Provider {
             }
         }
         let parsed = if is_form {
-            let uri = crate::go_uri::Uri::parse(&format!(
+            let uri = crate::compat::uri::Uri::parse(&format!(
                 "http://token/?{}",
                 String::from_utf8_lossy(&bytes)
             ))?;
@@ -292,7 +292,7 @@ fn retrieve_error(
         .and_then(Value::as_str)
         .filter(|v| !v.is_empty())
     {
-        let quote = |s: &str| crate::replica_validation::go_quote::quote_bytes(s.as_bytes());
+        let quote = |s: &str| crate::compat::escape::quote_bytes(s.as_bytes());
         let mut message = format!("oauth2: {}", quote(code));
         for field in ["error_description", "error_uri"] {
             if let Some(text) = value

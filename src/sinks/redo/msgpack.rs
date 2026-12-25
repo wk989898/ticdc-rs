@@ -1,5 +1,5 @@
 //! The MessagePack subset used by TiCDC redo v2. Float width and binary values
-//! are retained because the Go decoder distinguishes float32 and float64.
+//! are retained because the reference decoder distinguishes float32 and float64.
 use anyhow::{bail, ensure, Context, Result};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -10,7 +10,7 @@ pub enum Value {
     F32(f32),
     F64(f64),
     String(String),
-    // Go strings can contain arbitrary bytes while retaining a string tag.
+    // Source strings can contain arbitrary bytes while retaining a string tag.
     RawString(Vec<u8>),
     Binary(Vec<u8>),
     Array(Vec<Value>),
@@ -299,6 +299,39 @@ pub fn decode(raw: &[u8]) -> Result<Value> {
     ensure!(decoder.raw.is_empty(), "trailing MessagePack bytes");
     Ok(value)
 }
+
 #[cfg(test)]
-#[path = "msgpack/tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    #[test]
+    fn preserves_interface_types_and_rejects_truncated_or_hostile_inputs() {
+        let value = Value::map([(
+            "values",
+            Value::Array(vec![
+                Value::UInt(u64::MAX),
+                Value::Int(i64::MIN),
+                Value::F32(0.1),
+                Value::F64(5e-324),
+                Value::Binary(vec![0, 255, 39, 92]),
+                Value::Binary(vec![]),
+                Value::String("中文".into()),
+                Value::from_string_bytes(vec![0xff, 0x00, 0x80]),
+                Value::Nil,
+            ]),
+        )]);
+        let mut bytes = Vec::new();
+        value.encode(&mut bytes).unwrap();
+        assert_eq!(decode(&bytes).unwrap(), value);
+        for end in 0..bytes.len() {
+            assert!(decode(&bytes[..end]).is_err());
+        }
+        for raw in [
+            &[0xdd, 255, 255, 255, 255][..],
+            &[0xdb, 255, 255, 255, 255],
+            &[0xc1],
+            &[0xc0, 0xc0],
+        ] {
+            assert!(decode(raw).is_err());
+        }
+    }
+}

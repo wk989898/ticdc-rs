@@ -82,7 +82,7 @@ try:
     caught('scalar')
     for i,value in enumerate(scalars):assert sql(f'SELECT COUNT(*) FROM {sdb}.t{i}',True)==str(int(not value['ignored'])),(value,run)
     request('DELETE','changefeeds/scalar')
-    check('20 Go Datum oracles preserve integer-field semantics for NULL, strings, DECIMAL, float64 subnormals, JSON, booleans and temporal expressions')
+    check('20 reference Datum cases preserve integer-field semantics for NULL, strings, DECIMAL, float64 subnormals, JSON, booleans and temporal expressions')
     bits=db+'_bits';create('bits',bits,[dict(matcher=[bits+'.*'],ignore_insert_value_expr='b')]);sql(f"CREATE DATABASE {bits};CREATE TABLE {bits}.t(id INT PRIMARY KEY,b BIT(1));INSERT INTO {bits}.t VALUES(1,b'1'),(2,b'0')");caught('bits')
     assert sql(f'SELECT id,CAST(b AS UNSIGNED) FROM {bits}.t ORDER BY id',True)=='1\t1\n2\t0';request('DELETE','changefeeds/bits')
     check('a bare BIT column follows native Datum integer-slot semantics and preserves both bit-one and bit-zero rows')

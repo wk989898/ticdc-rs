@@ -815,7 +815,8 @@ fn feed_samples(manager: &Manager, now_ms: i64) -> Vec<FeedSample> {
                     stats.map(|stats| stats.max_batch_rows.load(Ordering::Relaxed) as f64),
                     stats.map(|stats| stats.max_batch_bytes.load(Ordering::Relaxed) as f64),
                     Some(entry.sorter.memory_quota_bytes as f64),
-                    Some(entry.sorter.disk_quota_bytes as f64),
+                    (entry.sorter.disk_quota_bytes != 0)
+                        .then_some(entry.sorter.disk_quota_bytes as f64),
                     stats.map(|stats| stats.source_subscriptions.load(Ordering::Relaxed) as f64),
                     stats.map(|stats| {
                         stats.collector_max_batch_frames.load(Ordering::Relaxed) as f64

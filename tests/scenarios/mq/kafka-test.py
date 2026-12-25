@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real TiKV -> Kafka integration. No synthetic CDC source and no Go TiCDC worker."""
+"""Real TiKV -> Kafka integration. Uses the Rust worker with a live CDC source."""
 from control_test import *
 import base64
 import struct

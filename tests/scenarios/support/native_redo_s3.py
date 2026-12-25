@@ -1,4 +1,4 @@
-"""A local read-only S3 transport used by the real legacy Go redo test."""
+"""A local read-only S3 transport used by the legacy redo compatibility test."""
 import http.client
 import http.server
 import threading

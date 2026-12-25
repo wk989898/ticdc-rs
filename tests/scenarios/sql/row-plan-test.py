@@ -114,7 +114,7 @@ try:
     assert sql(f'SELECT * FROM {db}.pk_non',True)=='1\t0',(sql(f'SELECT * FROM {db}.pk_non',True),run)
     assert sql(f'SELECT * FROM {db}.pk_expr',True)=='2\t1'
     assert sql(f'SELECT * FROM {db}.pk_ci',True)=='abc\t1'
-    check('SQL matches 123 Go value/type decisions and distinguishes physical clustered changes, nonclustered raw UPDATEs and restored common keys')
+    check('SQL matches 123 reference value/type decisions and distinguishes physical clustered changes, nonclustered raw UPDATEs and restored common keys')
     request('DELETE','changefeeds/main')
 
     endpoint=f'http://127.0.0.1:{19000+offset}'

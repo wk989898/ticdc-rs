@@ -43,8 +43,8 @@ pub(super) fn apply(value: &mut Value, uri: Option<&Uri>) -> Result<()> {
     ))
 }
 
-/// Compatibility for separately owned old and new configs, as decoded from Go
-/// pointer fields. The pinned Go helper has no production callers.
+/// Compatibility for separately owned old and new configs, as decoded from TiCDC
+/// pointer fields. The reference helper has no production callers.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn check_compatibility(
     value: &mut Value,
@@ -53,14 +53,17 @@ pub(super) fn check_compatibility(
 ) -> Result<()> {
     let uri = Uri::parse(sink_uri).map_err(|error| {
         let cause = match &error {
-            crate::go_uri::Error::InvalidEscape(bytes) => {
-                format!("invalid URL escape {}", go_quote::quote_bytes(bytes))
+            crate::compat::uri::Error::InvalidEscape(bytes) => {
+                format!("invalid URL escape {}", escape::quote_bytes(bytes))
             }
             _ => error.to_string(),
         };
         Error::rule(
             "CDC:ErrSinkURIInvalid",
-            format!("sink uri invalid '%s': parse {}: {cause}", go_quote::quote(sink_uri)),
+            format!(
+                "sink uri invalid '%s': parse {}: {cause}",
+                escape::quote(sink_uri)
+            ),
         )
     })?;
     let use_table_id =
@@ -68,12 +71,12 @@ pub(super) fn check_compatibility(
     let requested_path = if storage(&uri.scheme) {
         match uri.get("use-table-id-as-path") {
             b"" => None,
-            bytes => Some(go_bool(bytes).map_err(|_| {
+            bytes => Some(parse_bool(bytes).map_err(|_| {
                 Error::rule(
                     "CDC:ErrSinkURIInvalid",
                     format!(
                         "sink uri invalid '%s': strconv.ParseBool: parsing {}: invalid syntax",
-                        go_quote::quote(&String::from_utf8_lossy(bytes))
+                        escape::quote(&String::from_utf8_lossy(bytes))
                     ),
                 )
             })?),
@@ -95,7 +98,7 @@ pub(super) fn check_compatibility(
         Ok(())
     };
     // Non-nil string pointers in separately owned configs are distinct even
-    // when their contents are equal. The Go path flag compares pointed values.
+    // when their contents are equal. The upstream path flag compares pointed values.
     let config_changed = ["protocol", "transaction_atomicity", "ddl_dispatch_rule"]
         .iter()
         .any(|key| !value[*key].is_null() || !previous[*key].is_null())
@@ -115,5 +118,40 @@ pub(super) fn check_compatibility(
 }
 
 #[cfg(test)]
-#[path = "sink_uri_parameters/tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn original_sink_parameter_mutation_preserves_all_four_config_uri_conflicts() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/original-sink-update-bootstrap-cases.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            fixture["commit"],
+            "07713a9579ca948514e5e208cb8aa81a2afc6790"
+        );
+        let mut checked = 0;
+        for row in fixture["observations"].as_array().unwrap() {
+            if row["root"] != "TestApplyParameterBySinkURI" {
+                continue;
+            }
+            assert_eq!(row["kind"], "apply");
+            let uri = Uri::parse(row["sink_uri"].as_str().unwrap()).unwrap();
+            let mut value = row["input"].clone();
+            let result = apply(&mut value, Some(&uri));
+            assert_eq!(value, row["output"], "case {}", row["sequence"]);
+            if row["error"] == "" {
+                assert!(result.is_ok(), "{row}: {result:?}");
+            } else {
+                let error = result.unwrap_err();
+                assert_eq!(error.code, row["code"].as_str());
+                assert!(error
+                    .to_string()
+                    .contains("incompatible configuration in sink uri"));
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 4);
+    }
+}

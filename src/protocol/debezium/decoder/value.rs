@@ -1,5 +1,5 @@
 use super::{schema::Field, wire, Column, DateTime, Scalar};
-use crate::go_json::tape::{Node, Tape};
+use crate::compat::json::tape::{Node, Tape};
 use crate::storage::csv::decoder::value as native;
 use anyhow::{bail, ensure, Context, Result};
 use chrono::{Datelike, TimeZone, Timelike};

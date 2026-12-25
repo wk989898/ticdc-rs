@@ -34,6 +34,7 @@ pub struct Config {
     pub(crate) syncpoint: Option<crate::syncpoint::Spec>,
     pub(crate) txn_order_tables: Option<Arc<crate::filter::Filter>>,
     pub(crate) ordered_transactions: bool,
+    pub(crate) sql_progress: Option<crate::server::SqlProgress>,
     pub(crate) span_sinks: bool,
     pub(crate) balance_move_batch_size: usize,
     pub(crate) coordinator_check_balance_interval: Duration,
@@ -49,10 +50,23 @@ pub struct Config {
     pub sorter: crate::sorter::Spec,
     pub sorter_dir: Option<std::path::PathBuf>,
     pub(crate) encryption: Option<Arc<crate::encryption::sorter::Manager>>,
+    pub(crate) local_readers: crate::dispatcher::Readers,
+    pub(crate) node_store: Option<Arc<crate::sorter::Node>>,
     pub(crate) payload_cache: Option<Arc<crate::sorter::payloads::Cache>>,
 }
 
 impl Config {
+    pub(crate) fn post_flush_progress(&self) -> bool {
+        self.sql_progress.is_some()
+    }
+
+    pub(crate) async fn recovery_checkpoint(&self, feed: &str, sql: u64) -> Result<u64> {
+        match (&self.sql_progress, &self.authority) {
+            (Some(progress), Some(authority)) => Ok(sql.max(progress.load(authority, feed).await?)),
+            _ => Ok(sql),
+        }
+    }
+
     /// Discover SQL/status endpoints from the selected PD, keeping SQL login
     /// credentials supplied by the operator. Never keep endpoints from another
     /// source after an explicit --pd selection.
@@ -155,6 +169,10 @@ impl Config {
             .with_gc_scope(self.authority.as_ref(), self.gc_revision)
     }
     pub fn from_env() -> Result<Self> {
+        Self::from_env_with_sorter(crate::sorter::Spec::default())
+    }
+
+    pub(crate) fn from_env_with_sorter(defaults: crate::sorter::Spec) -> Result<Self> {
         let snapshot = crate::setting("SNAPSHOT", "1");
         ensure!(
             matches!(snapshot.as_str(), "0" | "1"),
@@ -189,6 +207,7 @@ impl Config {
             syncpoint: None,
             txn_order_tables: None,
             ordered_transactions: false,
+            sql_progress: None,
             span_sinks: false,
             balance_move_batch_size: 1024,
             coordinator_check_balance_interval: Duration::from_secs(15),
@@ -206,14 +225,22 @@ impl Config {
             },
             batch_size: crate::setting("SNAPSHOT_BATCH_SIZE", "256").parse()?,
             sorter: crate::sorter::Spec {
-                memory_quota_bytes: crate::setting("SORTER_MEMORY_QUOTA_BYTES", "67108864")
-                    .parse()?,
-                disk_quota_bytes: crate::setting("SORTER_DISK_QUOTA_BYTES", "10737418240")
-                    .parse()?,
+                memory_quota_bytes: crate::setting(
+                    "SORTER_MEMORY_QUOTA_BYTES",
+                    &defaults.memory_quota_bytes.to_string(),
+                )
+                .parse()?,
+                disk_quota_bytes: crate::setting(
+                    "SORTER_DISK_QUOTA_BYTES",
+                    &defaults.disk_quota_bytes.to_string(),
+                )
+                .parse()?,
             },
             sorter_dir: std::env::var_os("SORTER_DIR").map(Into::into),
             encryption: None,
             payload_cache: None,
+            local_readers: Default::default(),
+            node_store: None,
             mq: None,
         };
         if let Ok(uri) = std::env::var("SINK_URI") {
@@ -281,7 +308,13 @@ impl Config {
 
 /// Cancellation is observed only between committed snapshot batches and CDC
 /// operations. Dropping an in-flight MySQL DDL cannot prove that it stopped.
+mod standalone;
+pub(crate) use standalone::sink_identity;
+use standalone::Standalone;
+
 pub struct Control {
+    pub(crate) standalone: Option<Box<Standalone>>,
+    pub(crate) sql_floor: u64,
     pub(crate) default_balance: Option<source::default_balance::Gate>,
     pub(crate) tls: crate::tls::Transport,
     pub(crate) span_sinks: bool,
@@ -292,6 +325,7 @@ pub struct Control {
     pub(crate) syncpoint: crate::syncpoint::State,
     pub(crate) sql_control: Option<Arc<crate::sql_pool::Pool>>,
     pub(crate) ordered_client: Option<reqwest::Client>,
+    pub(crate) next_txn_writer: u32,
     pub(crate) authority: Option<crate::presence::Authority>,
     pub(crate) downstream: String,
     pub upstream: String,
@@ -320,10 +354,12 @@ pub struct Control {
     pub sorter: crate::sorter::Spec,
     pub sorter_dir: std::path::PathBuf,
     pub(crate) encryption: Option<Arc<crate::encryption::sorter::Manager>>,
+    pub(crate) node_store: Option<Arc<crate::sorter::Node>>,
     pub(crate) payload_cache: Option<Arc<crate::sorter::payloads::Cache>>,
     pub stats: Arc<crate::sorter::Stats>,
     pub(crate) retry_remote: Option<crate::retry::Remote>,
     pub(crate) ordered_transactions: bool,
+    pub(crate) sql_progress: Option<crate::server::SqlProgress>,
     pub(crate) source_collector: bool,
     pub(crate) collector_sql: bool,
     last_gc: std::time::Instant,
@@ -345,7 +381,10 @@ impl Control {
                 syncpoint: Default::default(),
                 sql_control: None,
                 ordered_client: None,
+                next_txn_writer: 0,
                 authority: None,
+                standalone: None,
+                sql_floor: 0,
                 downstream: String::new(),
                 upstream,
                 source_status: String::new(),
@@ -375,9 +414,11 @@ impl Control {
                 sorter_dir: ".ticdc-rs-sorter".into(),
                 encryption: None,
                 payload_cache: None,
+                node_store: None,
                 stats: Arc::default(),
                 retry_remote: None,
                 ordered_transactions: false,
+                sql_progress: None,
                 source_collector: true,
                 collector_sql: true,
                 last_gc: std::time::Instant::now(),
@@ -442,12 +483,14 @@ impl Control {
         self.bdr_mode = config.bdr_mode;
         self.collector_batch = config.collector_batch;
         self.ordered_transactions = config.ordered_transactions;
+        self.sql_progress = config.sql_progress.clone();
         self.collector_sql = config.mq.is_none();
         self.source_status = config.status.clone();
         self.integrity = config.integrity.clone();
         self.sorter = config.sorter.clone();
         self.encryption = config.encryption.clone();
         self.payload_cache = config.payload_cache.clone();
+        self.node_store = config.node_store.clone();
         self.sorter_dir = config
             .sorter_dir
             .clone()
@@ -501,6 +544,22 @@ impl Control {
         }
         Ok(())
     }
+    // Keep the replay interval alive even when Coordinator publication stalls.
+    async fn protect(&self, pd: &mut source::Pd, feed: &str, checkpoint: u64) -> Result<()> {
+        let point = match (&self.sql_progress, &self.authority) {
+            (Some(progress), Some(authority)) if self.sql_floor != 0 => {
+                let saved = Box::pin(progress.load(authority, feed)).await?;
+                saved.max(self.sql_floor).min(checkpoint)
+            }
+            _ => checkpoint,
+        };
+        let point = self
+            .standalone
+            .as_ref()
+            .map_or(point, |state| point.min(state.saved.max(self.sql_floor)));
+        pd.protect(feed, point).await
+    }
+
     pub async fn maintain(
         &mut self,
         pd: &mut source::Pd,
@@ -514,7 +573,7 @@ impl Control {
         // coordinator can renew GC from the current contiguous root; a child
         // may still hold a launch-time checkpoint that GC has since passed.
         if !self.sql_writer.child && self.last_gc.elapsed() >= Duration::from_secs(10) {
-            pd.protect(feed, checkpoint).await?;
+            self.protect(pd, feed, checkpoint).await?;
             self.last_gc = std::time::Instant::now();
         }
         Ok(())
@@ -637,8 +696,11 @@ impl Control {
                     if checkpoint == 0 {
                         return Ok(());
                     }
-                    match tokio::time::timeout(Duration::from_secs(3), pd.protect(feed, checkpoint))
-                        .await
+                    match tokio::time::timeout(
+                        Duration::from_secs(3),
+                        self.protect(pd, feed, checkpoint),
+                    )
+                    .await
                     {
                         Ok(Err(error))
                             if error.is::<crate::catalog::SnapshotLostByGc>()
@@ -754,9 +816,6 @@ impl Control {
     }
 }
 
-#[cfg(test)]
-mod retry_tests;
-
 #[derive(Debug)]
 pub struct Stopped;
 impl std::fmt::Display for Stopped {
@@ -776,6 +835,7 @@ impl std::fmt::Display for Finished {
 impl std::error::Error for Finished {}
 
 pub struct Worker {
+    standalone: Option<Box<Standalone>>,
     config: Config,
     pd: source::Pd,
     jobs: Table,
@@ -900,6 +960,9 @@ impl Worker {
             config.mq.is_none().then_some(cluster_id),
         )
         .await?;
+        if config.authority.is_none() {
+            standalone::claim(&mut down, &feed).await?;
+        }
         cancel_stale_ddl(&mut down, &feed, config.authority.as_ref()).await?;
         metadata(&mut down).await?;
         crate::mq::bind(&mut down, &feed, config.mq.as_ref()).await?;
@@ -1058,12 +1121,21 @@ impl Worker {
             .await?;
         }
         drop(up);
+        let sql = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+            .bind(&feed)
+            .fetch_one(&mut down)
+            .await?;
+        let standalone = if config.authority.is_none() {
+            Some(Box::new(Standalone::open(&mut down, &pd, &feed).await?))
+        } else {
+            None
+        };
+        let checkpoint = config.recovery_checkpoint(&feed, sql).await?;
         pd.protect(
             &feed,
-            sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-                .bind(&feed)
-                .fetch_one(&mut down)
-                .await?,
+            standalone
+                .as_ref()
+                .map_or(checkpoint, |state| state.saved.max(checkpoint)),
         )
         .await?;
         sqlx::query("INSERT IGNORE INTO tidb_cdc.schema_history SELECT feed,ts,schema_json FROM tidb_cdc.checkpoints c WHERE feed=? AND NOT EXISTS (SELECT 1 FROM tidb_cdc.schema_history h WHERE h.feed=c.feed)")
@@ -1077,6 +1149,7 @@ impl Worker {
             feed,
             cluster_id,
             mq,
+            standalone,
         })
     }
     pub async fn run(self, mut control: Control) -> Result<()> {
@@ -1088,10 +1161,12 @@ impl Worker {
             feed,
             cluster_id,
             mq,
+            standalone,
         } = self;
         control.configure(&config);
         control.bind_source(&pd)?;
         control.mq = mq;
+        control.standalone = standalone;
         let (db, name) = config.table.split_once('.').unwrap();
         let table_name = &config.table;
         let downstream = &config.downstream;
@@ -1115,6 +1190,11 @@ impl Worker {
                     let connected = config.source_pd().await?;
                     crate::retry::same_cluster(cluster_id, connected.cluster_id)?;
                     pd = connected;
+                    if control.standalone.is_some() {
+                        standalone::claim(&mut down, &feed).await?;
+                        control.standalone =
+                            Some(Box::new(Standalone::open(&mut down, &pd, &feed).await?));
+                    }
                     reconnect = false;
                 }
                 let row =
@@ -1122,7 +1202,13 @@ impl Worker {
                         .bind(&feed)
                         .fetch_one(&mut down)
                         .await?;
-                let checkpoint: u64 = row.try_get("ts")?;
+                let sql = row.try_get("ts")?;
+                let checkpoint = config.recovery_checkpoint(&feed, sql).await?;
+                let checkpoint = control
+                    .standalone
+                    .as_ref()
+                    .map_or(checkpoint, |state| state.saved.max(checkpoint));
+                control.sql_floor = checkpoint;
                 control
                     .recover_progress(&mut down, &feed, checkpoint)
                     .await?;
@@ -1177,15 +1263,27 @@ impl Worker {
                 .await
             }
             .await;
+            if control.stopped() || result.as_ref().is_err_and(|error| error.is::<Stopped>()) {
+                if let Some(state) = control.standalone.as_mut() {
+                    state
+                        .persist(
+                            control.stats.sink_checkpoint_ts.load(Ordering::Relaxed),
+                            true,
+                        )
+                        .await?;
+                }
+                return Ok(());
+            }
             match result {
                 Ok(()) => continue,
-                Err(e) if e.is::<Stopped>() => return Ok(()),
                 Err(e) if e.is::<Finished>() => return Err(e),
                 Err(e) if crate::retry::terminal(&e) => return Err(e),
                 Err(e) => {
                     log::warn!("retry from durable checkpoint: {e:#}");
                     // Reconnect even after an ambiguous COMMIT result, then reread
                     // the durable checkpoint rather than trusting local state.
+                    control.replicating_ts = 0;
+                    control.table_replicating_ts.clear();
                     let delay = control.retry_delay(e).await?;
                     let checkpoint = control
                         .stats
@@ -1406,5 +1504,332 @@ pub async fn cancel_stale_ddl(
     anyhow::bail!("previous worker's DDL is still running; refusing to overlap ownership")
 }
 
+pub(crate) async fn align_ddl(
+    down: &mut MySqlConnection,
+    feed: &str,
+    ts: u64,
+    control: &Control,
+) -> Result<()> {
+    let mut tx = crate::sql_sink::begin_metadata(down).await?;
+    let old: u64 =
+        sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE")
+            .bind(feed)
+            .fetch_one(&mut *tx)
+            .await?;
+    ensure!(old <= ts, "single-table DDL barrier regressed");
+    if old < ts {
+        sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
+            .bind(ts)
+            .bind(feed)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if let Some(authority) = &control.authority {
+        authority.check().await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 #[cfg(test)]
-mod metadata_tests;
+mod retry_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn topology_rebuild_preserves_real_backoff_checkpoint_and_remote_state() {
+        let (_stop, mut control) = Control::new(String::new());
+        control
+            .stats
+            .sink_checkpoint_ts
+            .store(123, Ordering::Relaxed);
+        control
+            .stats
+            .retry
+            .lock()
+            .unwrap()
+            .next(std::time::Instant::now(), 0.5)
+            .unwrap();
+        let warning = serde_json::json!({"code":"retained-real-error"});
+        *control.stats.warning.lock().unwrap() = warning.clone();
+        control.retry_remote = Some(
+            crate::retry::Remote::new(&Default::default(), "127.0.0.1:1", "feed".into(), 1)
+                .unwrap(),
+        );
+        let before = control
+            .stats
+            .retry
+            .lock()
+            .unwrap()
+            .remaining(std::time::Instant::now());
+        let attempt = tokio::time::timeout(
+            Duration::from_millis(250),
+            control
+                .retry_delay(source::remote::Reconfigure("event-service placement changed").into()),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(attempt.checkpoint, 123);
+        assert!(attempt.until <= tokio::time::Instant::now());
+        {
+            let retry = control.stats.retry.lock().unwrap();
+            assert!(retry.retrying());
+            let after = retry.remaining(std::time::Instant::now());
+            assert!(after <= before && after > before.saturating_sub(Duration::from_millis(250)));
+            assert!(retry.failure.is_none());
+        }
+        assert_eq!(*control.stats.warning.lock().unwrap(), warning);
+        let stopped =
+            anyhow::Error::new(Stopped).context(source::remote::Reconfigure("placement changed"));
+        assert!(control
+            .retry_delay(stopped)
+            .await
+            .err()
+            .unwrap()
+            .is::<Stopped>());
+    }
+
+    #[tokio::test]
+    async fn untyped_source_errors_still_use_the_native_failure_backoff() {
+        let (_stop, control) = Control::new(String::new());
+        let before = tokio::time::Instant::now();
+        let attempt = control
+            .retry_delay(anyhow::anyhow!(
+            "event-service placement changed; rebuild subscriptions from the acknowledged prefix"
+        ))
+            .await
+            .unwrap();
+        assert!(attempt.until >= before + Duration::from_secs(4));
+        assert!(control.stats.retry.lock().unwrap().retrying());
+    }
+}
+
+#[cfg(test)]
+mod metadata_tests {
+    use super::*;
+    use sqlx::Connection;
+
+    #[tokio::test]
+    #[ignore = "requires an owned disposable TiDB or MySQL database"]
+    async fn acknowledged_metadata_ddl_must_make_the_requested_table_visible() {
+        let uri = std::env::var("CONCURRENT_METADATA_TARGET").unwrap();
+        let mut connection = crate::sql_sink::connect(&uri).await.unwrap();
+        metadata(&mut connection).await.unwrap();
+        // Model the successful no-op returned to a member of a cancelled
+        // multi-create job. Existing tables must not be issued DDL again.
+        let error = crate::sql_metadata::ensure(
+            &mut connection,
+            &[
+                ("snapshots", "unexpected DDL on an existing table"),
+                (
+                    "missing_member",
+                    "SET @create_attempts = IFNULL(@create_attempts, 0) + 1",
+                ),
+            ],
+        )
+        .await
+        .unwrap_err();
+        assert!(error.to_string().contains("tidb_cdc.missing_member"));
+        let attempts: i64 = sqlx::query_scalar("SELECT CAST(@create_attempts AS SIGNED)")
+            .fetch_one(&mut connection)
+            .await
+            .unwrap();
+        assert_eq!(attempts, 3);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires an owned disposable TiDB or MySQL database"]
+    async fn concurrent_cold_metadata_initialization_and_hot_reopen() {
+        let uri = std::env::var("CONCURRENT_METADATA_TARGET").unwrap();
+        let mut admin = MySqlConnection::connect(&uri).await.unwrap();
+        for round in 0..12 {
+            sqlx::query("DROP DATABASE IF EXISTS tidb_cdc")
+                .execute(&mut admin)
+                .await
+                .unwrap();
+            let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(6));
+            let mut tasks = tokio::task::JoinSet::new();
+            for worker in 0..6 {
+                let uri = uri.clone();
+                let barrier = barrier.clone();
+                tasks.spawn(async move {
+                let mut connection = crate::sql_sink::connect(&uri).await.unwrap();
+                crate::configure_session(&mut connection).await.unwrap();
+                barrier.wait().await;
+                for reopen in 0..2 {
+                    if let Err(error) = metadata(&mut connection).await {
+                        let recheck: Result<Vec<String>, _> = sqlx::query_scalar(
+                            "SELECT CAST(DATA_TYPE AS CHAR) FROM information_schema.columns WHERE table_schema='tidb_cdc' AND table_name='snapshots' AND column_name='last_key'"
+                        ).fetch_all(&mut connection).await;
+                        let show = sqlx::query("SHOW COLUMNS FROM tidb_cdc.snapshots WHERE Field='last_key'")
+                            .fetch_all(&mut connection).await
+                            .map(|rows| rows.into_iter().map(|row| row.try_get::<Vec<u8>, _>("Type").unwrap()).collect::<Vec<_>>());
+                        panic!("metadata round={round} worker={worker} reopen={reopen}: {error:#}; recheck={recheck:?}; show={show:?}");
+                    }
+                    let cursor_type: Vec<u8> = sqlx::query(
+                        "SHOW COLUMNS FROM tidb_cdc.snapshots WHERE Field='last_key'"
+                    ).fetch_one(&mut connection).await.unwrap().try_get("Type").unwrap();
+                    assert_eq!(cursor_type, b"longtext".to_vec());
+                }
+            });
+            }
+            while let Some(result) = tasks.join_next().await {
+                result.unwrap();
+            }
+            let version: u32 = sqlx::query_scalar(
+                "SELECT version FROM tidb_cdc.metadata_versions WHERE name='table_members'",
+            )
+            .fetch_one(&mut admin)
+            .await
+            .unwrap();
+            assert_eq!(version, 1);
+            println!("CONCURRENT_METADATA_ROUND {round}");
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an owned disposable TiDB or MySQL database"]
+    async fn snapshot_cursor_migration_preserves_data_and_rejects_a_missing_column() {
+        let uri = std::env::var("CONCURRENT_METADATA_TARGET").unwrap();
+        let mut connection = crate::sql_sink::connect(&uri).await.unwrap();
+        sqlx::query("DROP DATABASE IF EXISTS tidb_cdc")
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        metadata(&mut connection).await.unwrap();
+        sqlx::query("ALTER TABLE tidb_cdc.snapshots MODIFY last_key VARCHAR(512)")
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        let cursor = br#"{"id":42,"cursor":"retained snapshot position"}"#.to_vec();
+        sqlx::query("INSERT INTO tidb_cdc.snapshots VALUES ('cursor-upgrade',123,?,TRUE,17)")
+            .bind(&cursor)
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        metadata(&mut connection).await.unwrap();
+        let row: (u64, Vec<u8>, bool, u64) = sqlx::query_as(
+        "SELECT ts,CAST(last_key AS BINARY),done,rows_copied FROM tidb_cdc.snapshots WHERE feed='cursor-upgrade'"
+    ).fetch_one(&mut connection).await.unwrap();
+        assert_eq!(row, (123, cursor, true, 17));
+        let row = sqlx::query("SHOW COLUMNS FROM tidb_cdc.snapshots WHERE Field='last_key'")
+            .fetch_one(&mut connection)
+            .await
+            .unwrap();
+        assert_eq!(
+            row.try_get::<Vec<u8>, _>("Type").unwrap(),
+            b"longtext".to_vec()
+        );
+        sqlx::query("ALTER TABLE tidb_cdc.snapshots DROP COLUMN last_key")
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        let error = metadata(&mut connection).await.unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<sqlx::Error>(),
+            Some(sqlx::Error::RowNotFound)
+        ));
+        assert!(error
+            .to_string()
+            .contains("read snapshot cursor column directly"));
+        assert!(
+            sqlx::query("SHOW COLUMNS FROM tidb_cdc.snapshots WHERE Field='last_key'")
+                .fetch_optional(&mut connection)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        sqlx::query("DROP DATABASE tidb_cdc")
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        println!("SNAPSHOT_CURSOR_MIGRATION_PRESERVED_AND_MISSING_COLUMN_REJECTED");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires an owned disposable TiDB or MySQL database"]
+    async fn concurrent_legacy_membership_import_keeps_removals_and_future_versions() {
+        let uri = std::env::var("CONCURRENT_METADATA_TARGET").unwrap();
+        let mut admin = crate::sql_sink::connect(&uri).await.unwrap();
+        sqlx::query("DROP DATABASE IF EXISTS tidb_cdc")
+            .execute(&mut admin)
+            .await
+            .unwrap();
+        metadata(&mut admin).await.unwrap();
+        sqlx::query(
+            "INSERT INTO tidb_cdc.table_owners VALUES ('legacy.a','feed-a'),('legacy.b','feed-b')",
+        )
+        .execute(&mut admin)
+        .await
+        .unwrap();
+        sqlx::query("DELETE FROM tidb_cdc.metadata_versions WHERE name='table_members'")
+            .execute(&mut admin)
+            .await
+            .unwrap();
+        let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(6));
+        let mut tasks = tokio::task::JoinSet::new();
+        for _ in 0..6 {
+            let uri = uri.clone();
+            let barrier = barrier.clone();
+            tasks.spawn(async move {
+                let mut connection = crate::sql_sink::connect(&uri).await.unwrap();
+                barrier.wait().await;
+                metadata(&mut connection).await.unwrap();
+            });
+        }
+        while let Some(result) = tasks.join_next().await {
+            result.unwrap();
+        }
+        let members: Vec<(Vec<u8>, Vec<u8>)> = sqlx::query_as(
+            "SELECT table_name,feed FROM tidb_cdc.table_members ORDER BY table_name",
+        )
+        .fetch_all(&mut admin)
+        .await
+        .unwrap();
+        assert_eq!(
+            members,
+            vec![
+                (b"legacy.a".to_vec(), b"feed-a".to_vec()),
+                (b"legacy.b".to_vec(), b"feed-b".to_vec())
+            ]
+        );
+        let version: u32 = sqlx::query_scalar(
+            "SELECT version FROM tidb_cdc.metadata_versions WHERE name='table_members'",
+        )
+        .fetch_one(&mut admin)
+        .await
+        .unwrap();
+        assert_eq!(version, 1);
+        sqlx::query("DELETE FROM tidb_cdc.table_members WHERE table_name='legacy.a'")
+            .execute(&mut admin)
+            .await
+            .unwrap();
+        metadata(&mut admin).await.unwrap();
+        let members: Vec<Vec<u8>> =
+            sqlx::query_scalar("SELECT table_name FROM tidb_cdc.table_members ORDER BY table_name")
+                .fetch_all(&mut admin)
+                .await
+                .unwrap();
+        assert_eq!(members, vec![b"legacy.b".to_vec()]);
+        sqlx::query("UPDATE tidb_cdc.metadata_versions SET version=2 WHERE name='table_members'")
+            .execute(&mut admin)
+            .await
+            .unwrap();
+        let error = metadata(&mut admin).await.unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("unsupported SQL table membership metadata version"));
+        let version: u32 = sqlx::query_scalar(
+            "SELECT version FROM tidb_cdc.metadata_versions WHERE name='table_members'",
+        )
+        .fetch_one(&mut admin)
+        .await
+        .unwrap();
+        assert_eq!(version, 2);
+        sqlx::query("DROP DATABASE tidb_cdc")
+            .execute(&mut admin)
+            .await
+            .unwrap();
+        println!("MEMBERSHIP_MIGRATION_IMPORTED_ONCE_REMOVALS_AND_FUTURE_VERSION_PRESERVED");
+    }
+}

@@ -15,9 +15,11 @@ Build on Linux with Rust 1.90 or newer, a C/C++ toolchain, CMake, pkg-config, an
 
 Use Rust 2021, four-space indentation, `snake_case` for modules and functions, and `UpperCamelCase` for types. Use rustfmt for changed Rust code and keep formatting edits scoped to the change.
 
+Name files, modules, helpers and tests for their behavior or data format. Keep shared compatibility code in `src/compat/`. Preserve upstream attribution in notices and keep recorded fixture data intact.
+
 ## Testing
 
-Put Rust unit tests alongside the code, typically in a module's `tests.rs`. Name tests for the behavior they verify. Shared fixtures live in `tests/fixtures/`.
+Put Rust unit tests at the end of the source file they exercise, usually in an inline `#[cfg(test)] mod tests { ... }`. Keep existing module names when scenarios select tests by their full path. Name tests for the behavior they verify. Shared fixtures live in `tests/fixtures/`.
 
 - `make test` runs the locked Cargo test suite. Use `make test TEST_ARGS=keyspace` to filter by test name.
 - `make verify-integration` validates test definitions. List focused scenarios with `python3 -B tests/scenarios/run.py --list`.

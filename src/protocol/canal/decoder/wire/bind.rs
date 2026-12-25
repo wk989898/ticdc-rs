@@ -1,5 +1,5 @@
 use super::*;
-use crate::go_json::{
+use crate::compat::json::{
     folded,
     tape::{Node, Tape},
 };
@@ -55,7 +55,7 @@ impl<T: Default + Clone> Slice<T> {
                 }
                 self.len = Some(values.len());
             }
-            _ => bail!("incompatible Go JSON slice"),
+            _ => bail!("incompatible JSON slice"),
         }
         Ok(())
     }
@@ -72,21 +72,21 @@ fn string(tape: &Tape, index: usize, previous: String) -> Result<String> {
     match &tape.nodes[index] {
         Node::Null => Ok(previous),
         Node::String(v) => Ok(v.clone()),
-        _ => bail!("incompatible Go JSON string"),
+        _ => bail!("incompatible JSON string"),
     }
 }
 fn boolean(tape: &Tape, index: usize, previous: bool) -> Result<bool> {
     match tape.nodes[index] {
         Node::Null => Ok(previous),
         Node::Bool(v) => Ok(v),
-        _ => bail!("incompatible Go JSON boolean"),
+        _ => bail!("incompatible JSON boolean"),
     }
 }
 fn unsigned(tape: &Tape, index: usize, previous: u64) -> Result<u64> {
     match tape.nodes[index] {
         Node::Null => Ok(previous),
         Node::Number(..) => Ok(tape.number(index).parse()?),
-        _ => bail!("incompatible Go JSON uint64"),
+        _ => bail!("incompatible JSON uint64"),
     }
 }
 fn signed(tape: &Tape, index: usize, bits: u32) -> Result<()> {
@@ -96,11 +96,11 @@ fn signed(tape: &Tape, index: usize, bits: u32) -> Result<()> {
             let n = tape.number(index).parse::<i64>()?;
             ensure!(
                 bits == 64 || i32::try_from(n).is_ok(),
-                "Go JSON integer overflow"
+                "JSON integer overflow"
             );
             Ok(())
         }
-        _ => bail!("incompatible Go JSON integer"),
+        _ => bail!("incompatible JSON integer"),
     }
 }
 fn map_strings(
@@ -116,7 +116,7 @@ fn map_strings(
                 map.insert(key.clone(), string(tape, *index, String::new())?);
             }
         }
-        _ => bail!("incompatible Go JSON map"),
+        _ => bail!("incompatible JSON map"),
     }
     Ok(())
 }
@@ -138,7 +138,7 @@ fn row(tape: &Arc<Tape>, index: usize, mut previous: Data) -> Result<Data> {
                 previous.insert(key.clone(), value);
             }
         }
-        _ => bail!("incompatible Go JSON row map"),
+        _ => bail!("incompatible JSON row map"),
     }
     Ok(previous)
 }
@@ -162,7 +162,7 @@ fn extension(tape: &Tape, index: usize, previous: &mut Option<Extension>) -> Res
                 }
             }
         }
-        _ => bail!("incompatible Go JSON TiDB extension"),
+        _ => bail!("incompatible JSON TiDB extension"),
     }
     Ok(())
 }
@@ -177,7 +177,7 @@ pub(super) fn message(tape: Tape, enabled: bool, initialize: bool) -> Result<Mes
     let values = match &tape.nodes[tape.root] {
         Node::Null => return Ok(message),
         Node::Object(values) => values,
-        _ => bail!("incompatible Go JSON message"),
+        _ => bail!("incompatible JSON message"),
     };
     let mut keys = Slice::<String>::default();
     let mut data = Slice::<Data>::default();
@@ -204,7 +204,7 @@ pub(super) fn message(tape: Tape, enabled: bool, initialize: bool) -> Result<Mes
                         signed(&tape, *index, 32)?;
                     }
                 }
-                _ => bail!("incompatible Go JSON sqlType map"),
+                _ => bail!("incompatible JSON sqlType map"),
             }
         } else if name(key, "pkNames") {
             keys.update(&tape, *index, |previous, index| {

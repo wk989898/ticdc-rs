@@ -59,7 +59,7 @@ def replace_selection(rules):
  assert transaction["succeeded"],transaction
  proofs.append(dict(stage="external_native_config_edit",key=path,revision=kvs[0]["mod_revision"],before=before,after=after))
  request("POST","/selection/resume",{})
- # Resume publishes intent and queues worker startup asynchronously, as in Go.
+ # Resume publishes intent and queues worker startup asynchronously.
  # Observe SQL selection adoption before requesting the next pause.
  wait(lambda:catalog()["filter"]["rules"]==rules,"resumed worker consumes imported selection")
  request("POST","/selection/pause")

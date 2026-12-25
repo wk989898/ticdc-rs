@@ -142,7 +142,7 @@ try:
         assert sql(f'SELECT n,extra FROM {db}.single', True) == '10\t7'
         check('single-table ALTER uses the same cancellable intent boundary and resumes with the retained row')
 
-        # return(false) still runs a Go Inject callback that ignores its value.
+        # return(false) still runs an injection callback that ignores its value.
         before_cp = int(metadata('main'))
         source_ts = int(sql(f'UPDATE {db}.catalog_a SET n=42 WHERE id=1;'
                             "SELECT JSON_EXTRACT(@@tidb_last_txn_info,'$.commit_ts')"))

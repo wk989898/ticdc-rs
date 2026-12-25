@@ -154,8 +154,8 @@ name = "crypto_rc4"
 path = "tests/crypto_rc4.rs"
 
 [[test]]
-name = "gokrb5_parity_manifest"
-path = "tests/gokrb5_parity_manifest.rs"
+name = "parity_manifest"
+path = "tests/parity_manifest.rs"
 
 [[test]]
 name = "gssapi"

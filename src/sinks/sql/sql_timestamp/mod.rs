@@ -1,6 +1,6 @@
 //! SQL DDL evaluates CURRENT_TIMESTAMP in the source-derived session clock.
 //! Row delivery remains UTC; DDL temporarily uses the explicit or inherited
-//! target session zone. With an omitted zone, native Go still parses DATETIME
+//! target session zone. With an omitted zone, native TiCDC still parses DATETIME
 //! origin defaults in UTC, independently of that target session zone.
 use crate::{codec::Column, ddl::Ddl};
 use anyhow::{ensure, Context, Result};
@@ -97,8 +97,8 @@ fn datetime(text: &str) -> Option<NaiveDateTime> {
     (value.nanosecond() < 1_000_000_000).then_some(value)
 }
 
-// Go time.Date first looks up the offset at the wall clock interpreted as UTC,
-// then corrects it once at the candidate instant. This also preserves Go's
+// The timestamp parser first looks up the offset at the wall clock interpreted as UTC,
+// then corrects it once at the candidate instant. This also preserves TiCDC's
 // choices for ambiguous or nonexistent local times at DST transitions.
 fn unix_timestamp(text: &str, zone: Tz) -> Option<String> {
     let utc = local_datetime(text, zone)?;
@@ -139,7 +139,7 @@ pub(crate) fn native_timestamp_literal(text: &str, zone: Tz) -> Result<String> {
     if zone == chrono_tz::UTC || datetime(text).is_none() {
         return Ok(literal);
     }
-    // Use the target's own zone rules, as the Go sink does when it writes
+    // Use the target's own zone rules, as the upstream sink does when it writes
     // this local text in a named-zone SQL session. Preserve zero dates above.
     Ok(format!(
         "CONVERT_TZ({literal},{},'+00:00')",
@@ -261,7 +261,7 @@ fn defaults(statement: &mut Statement, mut visit: impl FnMut(&str, &mut Expr)) {
 }
 
 fn column<'a>(ddl: &'a Ddl, name: &str) -> Option<&'a Column> {
-    let lower = crate::filter::go_lowercase(name);
+    let lower = crate::filter::simple_lowercase(name);
     ddl.table
         .columns
         .iter()
@@ -358,11 +358,11 @@ fn origin_columns(query: &str, columns: &[OriginDefault], zone: Tz) -> Option<St
     let mut targets = BTreeSet::new();
     defaults(&mut statement, |name, expr| {
         if current(expr) {
-            targets.insert(crate::filter::go_lowercase(name).into_owned());
+            targets.insert(crate::filter::simple_lowercase(name).into_owned());
         }
     });
     for col in columns {
-        if !targets.contains(crate::filter::go_lowercase(&col.name).as_ref()) {
+        if !targets.contains(crate::filter::simple_lowercase(&col.name).as_ref()) {
             continue;
         }
         let Some(text) = col.value.as_deref().filter(|s| !s.is_empty()) else {
@@ -388,8 +388,8 @@ async fn injected(name: &str, query: &str) -> bool {
     };
     match value {
         serde_json::Value::Bool(value) => value,
-        serde_json::Value::String(value) => crate::filter::go_lowercase(query)
-            .contains(crate::filter::go_lowercase(&value).as_ref()),
+        serde_json::Value::String(value) => crate::filter::simple_lowercase(query)
+            .contains(crate::filter::simple_lowercase(&value).as_ref()),
         _ => true,
     }
 }
@@ -567,4 +567,113 @@ impl Session {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    use serde_json::{json, Value as J};
+
+    fn ddl(schema: &J, query: &str) -> Ddl {
+        Ddl {
+            ts: 100,
+            job: json!({"type":5,"binlog":{"TableInfo":schema}}),
+            target_job: None,
+            table: crate::codec::Table::from_value_mode(schema, "test", "t", true).unwrap(),
+            query: query.into(),
+            sql_mode: 0,
+            renamed_from: None,
+        }
+    }
+
+    #[test]
+    fn origin_defaults_preserve_daylight_saving_transitions() {
+        let samples: J = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/sql-timestamp-native.json"
+        ))
+        .unwrap();
+        for sample in samples.as_array().unwrap() {
+            let query = sample["query"].as_str().unwrap();
+            let event = ddl(&sample["schema"], query);
+            assert_eq!(
+                origin(
+                    &event,
+                    zone(sample["zone"].as_str().unwrap().trim_matches('"')).unwrap()
+                ),
+                sample["timestamp"].as_str().map(str::to_owned),
+                "{sample}"
+            );
+        }
+    }
+
+    #[test]
+    fn named_zone_projects_only_timestamp_literals_and_keeps_raw_sql() {
+        let samples: J = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/sql-timestamp-native.json"
+        ))
+        .unwrap();
+        let mut schema = samples[1]["schema"].clone();
+        schema["cols"][0]["default"] = json!("2001-09-09 01:46:40.123456");
+        let mut other = schema["cols"][0].clone();
+        other["id"] = json!(2);
+        other["name"] = json!({"O":"d","L":"d"});
+        other["type"]["Tp"] = json!(12);
+        schema["cols"].as_array_mut().unwrap().push(other);
+        let query="ALTER TABLE `库`.`t`\n ADD COLUMN `c` TIMESTAMP(6) DEFAULT '2001-09-09 01:46:40.123456' COMMENT 'leave \\\\ untouched',\n ADD COLUMN `d` DATETIME(6) DEFAULT '2001-09-09 01:46:40.123456'";
+        let event = ddl(&schema, query);
+        let local = project_in_zone(&event, zone("Asia/Shanghai").unwrap()).unwrap();
+        assert_eq!(
+            local.query,
+            query.replacen(
+                "'2001-09-09 01:46:40.123456'",
+                "'2001-09-09 09:46:40.123456'",
+                1
+            )
+        );
+        assert_eq!(event.query, query);
+        assert_eq!(local.table.fingerprint, event.table.fingerprint);
+        let query="CREATE TABLE t(c TIMESTAMP(6) DEFAULT '2001-09-09 01:46:40.123456',id INT) PARTITION BY HASH(id) PARTITIONS 2";
+        let event = ddl(&schema, query);
+        assert_eq!(
+            project_in_zone(&event, zone("Asia/Shanghai").unwrap())
+                .unwrap()
+                .query,
+            query.replacen("01:46:40", "09:46:40", 1)
+        );
+    }
+
+    #[cfg(feature = "failpoints")]
+    #[tokio::test]
+    async fn match_failpoint_value_preserves_all_eight_inputs() {
+        let query = "ALTER TABLE t ADD COLUMN c2 int";
+        let name = format!("original-match-value-{}", uuid::Uuid::new_v4());
+        let full_name = format!("ticdc-rs/sql/{name}");
+        assert!(!injected(&name, query).await);
+        let cases = [
+            // A missing value is represented by the native return() no-payload sentinel.
+            ("nil", "return()", json!({}), true),
+            ("bool-true", "return(true)", json!(true), true),
+            ("bool-false", "return(false)", json!(false), false),
+            ("empty-string", r#"return("")"#, json!(""), true),
+            ("match-string", r#"return("c2")"#, json!("c2"), true),
+            ("match-string-case", r#"return("C2")"#, json!("C2"), true),
+            ("no-match", r#"return("d2")"#, json!("d2"), false),
+            ("unknown-type", "return(123)", json!(123), true),
+        ];
+        for (case, expression, expected_value, expected) in cases {
+            crate::failpoints::enable(&full_name, expression)
+                .await
+                .unwrap();
+            let value = crate::failpoints::value(&full_name).await;
+            let actual = injected(&name, query).await;
+            crate::failpoints::disable(&full_name).await.unwrap();
+            assert_eq!(value, Some(expected_value.clone()), "{case}: payload");
+            assert_eq!(actual, expected, "{case}: match");
+            assert!(!injected(&name, query).await, "{case}: disabled");
+            println!(
+                "ORIGINAL_FAILPOINT_CASE {}",
+                json!({
+                    "case": case, "expression": expression, "query": query,
+                    "native_value": expected_value, "expected": expected, "actual": actual
+                })
+            );
+        }
+    }
+}

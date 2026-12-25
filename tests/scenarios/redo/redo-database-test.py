@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Database DDL in real TiKV redo, offline recovery and the native Go applier."""
+"""Database DDL in real TiKV redo, offline recovery and the upstream applier."""
 from control_test import *
 import hashlib
 import sqlite3

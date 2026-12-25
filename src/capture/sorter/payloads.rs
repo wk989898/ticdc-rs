@@ -19,6 +19,7 @@ impl Drop for Root {
     }
 }
 pub(crate) struct Cache {
+    node: Option<Arc<Node>>,
     root: Arc<Root>,
     entries: Mutex<HashMap<Key, Weak<Slot>>>,
     memory_limit: u64,
@@ -52,6 +53,7 @@ impl Drop for Slot {
 }
 
 pub(super) struct Blob {
+    node: Option<Arc<Node>>,
     content: Content,
     pub bytes: u64,
     _slot: Arc<Slot>,
@@ -62,6 +64,9 @@ impl Drop for Blob {
         match &mut self.content {
             Content::File(path) => {
                 let _ = fs::remove_file(path);
+                if let Some(node) = &self.node {
+                    node.release_spill(self.bytes);
+                }
             }
             Content::Resident { bytes, used } => {
                 // Release the allocation before a concurrent producer can
@@ -100,6 +105,9 @@ impl Blob {
     }
 }
 impl Cache {
+    pub(crate) fn bind_node(&mut self, node: Arc<Node>) {
+        self.node = Some(node);
+    }
     pub(crate) fn open(root: &Path) -> Result<Arc<Self>> {
         fs::create_dir_all(root)?;
         #[cfg(unix)]
@@ -136,12 +144,14 @@ impl Cache {
         ));
         fs::create_dir(&path)?;
         Ok(Arc::new(Self {
+            node: None,
             root: Arc::new(Root { path, _lock: lock }),
             entries: Mutex::default(),
             memory_limit: 0,
             resident: Arc::default(),
         }))
     }
+    #[cfg(test)]
     pub(crate) fn with_memory(root: &Path, limit: u64) -> Result<Arc<Self>> {
         ensure!(
             limit <= 1 << 40,
@@ -229,9 +239,16 @@ impl Cache {
                     }
                 };
                 let allocated = allocated.max((bytes.len() as u64).div_ceil(4096) * 4096);
+                if let Some(node) = &self.node {
+                    if let Err(error) = node.charge_spill(allocated) {
+                        let _ = fs::remove_file(path);
+                        return Err(error);
+                    }
+                }
                 (Content::File(path), allocated)
             };
         let blob = Arc::new(Blob {
+            node: self.node.clone(),
             content,
             bytes: allocated,
             _slot: slot.clone(),
@@ -276,6 +293,9 @@ impl Drop for Reading<'_> {
         }
     }
 }
+// The digest ends here. Retirement can identify the reference without
+// copying the rest of the encoded row.
+pub(super) const REFERENCE_KEY_END: usize = 9 + 32;
 pub(super) fn is_reference(raw: &[u8]) -> bool {
     raw.starts_with(b"\xffSRC\x02")
 }
@@ -301,7 +321,7 @@ pub(super) fn logical_len(raw: &[u8]) -> Result<usize> {
 pub(super) fn key(raw: &[u8]) -> Result<Key> {
     logical_len(raw)?;
     ensure!(is_reference(raw), "source payload reference absent");
-    Ok(raw[9..41].try_into()?)
+    Ok(raw[9..REFERENCE_KEY_END].try_into()?)
 }
 pub(super) fn decode(raw: &[u8], pins: &Mutex<Pins>) -> Result<EventRow> {
     if !is_reference(raw) {

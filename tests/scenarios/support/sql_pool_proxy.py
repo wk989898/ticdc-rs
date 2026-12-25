@@ -92,7 +92,7 @@ async def main():
                 pending = bytearray()
                 while True:
                     # Forward the server's read batches unchanged. Splitting every
-                    # row and EOF into separate writes exposes go-sql-driver's
+                    # row and EOF into separate writes exposes the MySQL driver's
                     # getSystemVar buffer aliasing during maxAllowedPacket=0.
                     data = await remote.read(65536)
                     if not data:

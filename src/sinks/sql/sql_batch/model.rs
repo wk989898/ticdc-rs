@@ -205,31 +205,36 @@ pub(super) fn statement(
     })
 }
 
-#[test]
-fn cached_projection_tracks_schema_and_column_order() -> Result<()> {
-    use serde_json::json;
-    let mut schema = json!({"id":120,"pk_is_handle":true,"cols":[
-        {"id":1,"state":5,"name":{"O":"id"},"type":{"Tp":3,"Flag":3}},
-        {"id":2,"state":5,"name":{"O":"v"},"type":{"Tp":3,"Flag":1}}
-    ]});
-    let mut table = Table::from_value(&schema, "db", "items")?;
-    schema["cols"]
-        .as_array_mut()
-        .unwrap()
-        .insert(1, json!({"id":3,"hidden":true,"name":{"O":"expr"}}));
-    table.fingerprint = schema.to_string();
-    let first = table_info(&table)?;
-    assert_eq!(first.columns.len(), 2);
-    assert!(Arc::ptr_eq(&first, &table_info(&table.clone())?));
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    let mut changed = table.clone();
-    changed.columns.swap(0, 1);
-    assert_eq!(table_info(&changed)?.columns[0]["id"], 2);
-    changed.columns[0].name = "renamed".into();
-    assert!(table_info(&changed).is_err());
-    schema["cols"][2]["name"]["O"] = json!("renamed");
-    changed.fingerprint = schema.to_string();
-    assert_eq!(table_info(&changed)?.columns[0]["name"]["O"], "renamed");
-    assert_eq!(table_info(&table)?.columns[1]["name"]["O"], "v");
-    Ok(())
+    #[test]
+    fn cached_projection_tracks_schema_and_column_order() -> Result<()> {
+        use serde_json::json;
+        let mut schema = json!({"id":120,"pk_is_handle":true,"cols":[
+            {"id":1,"state":5,"name":{"O":"id"},"type":{"Tp":3,"Flag":3}},
+            {"id":2,"state":5,"name":{"O":"v"},"type":{"Tp":3,"Flag":1}}
+        ]});
+        let mut table = Table::from_value(&schema, "db", "items")?;
+        schema["cols"]
+            .as_array_mut()
+            .unwrap()
+            .insert(1, json!({"id":3,"hidden":true,"name":{"O":"expr"}}));
+        table.fingerprint = schema.to_string();
+        let first = table_info(&table)?;
+        assert_eq!(first.columns.len(), 2);
+        assert!(Arc::ptr_eq(&first, &table_info(&table.clone())?));
+
+        let mut changed = table.clone();
+        changed.columns.swap(0, 1);
+        assert_eq!(table_info(&changed)?.columns[0]["id"], 2);
+        changed.columns[0].name = "renamed".into();
+        assert!(table_info(&changed).is_err());
+        schema["cols"][2]["name"]["O"] = json!("renamed");
+        changed.fingerprint = schema.to_string();
+        assert_eq!(table_info(&changed)?.columns[0]["name"]["O"], "renamed");
+        assert_eq!(table_info(&table)?.columns[1]["name"]["O"], "v");
+        Ok(())
+    }
 }

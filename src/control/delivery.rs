@@ -1,7 +1,7 @@
 //! A cached source-row decision, shared by SQL, MQ and redo delivery.
 use crate::{cdcpb::event::Row, codec::Table, mq, mq_stream, pipeline, source, sql_batch, worker};
 use anyhow::{ensure, Result};
-use sqlx::{Connection, MySqlConnection};
+use sqlx::MySqlConnection;
 use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +80,9 @@ pub(crate) async fn flush(
     let old = pipeline.checkpoint;
     ensure!(ts >= old, "checkpoint cannot move backwards");
     if control.mq.is_none() {
+        if pipeline.store.next_stamp(old, ts).await?.is_none() {
+            return Ok(());
+        }
         let refs = [table];
         let mut batch = crate::sql_writer::Rows {
             children: None,
@@ -91,8 +94,15 @@ pub(crate) async fn flush(
             pipeline,
             catalog: None,
             snapshot: false,
-            catalog_check: crate::sql_writer::CatalogCheck::Local,
+            catalog_check: crate::sql_writer::CatalogCheck::PostFlush {
+                check_catalog: false,
+            },
         };
+        // The single-table API also reads windows spanning multiple commits.
+        // Preserve the same source transaction boundaries as catalog dispatch.
+        if control.ordered_transactions {
+            return batch.transact_ordered(down, control, pd).await;
+        }
         crate::sql_writer::transact(
             down,
             &mut batch,
@@ -108,33 +118,22 @@ pub(crate) async fn flush(
         .await?;
         return Ok(());
     }
-    let mut tx = down.begin().await?;
-    let actual: u64 =
-        sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE")
-            .bind(&feed)
-            .fetch_one(&mut *tx)
-            .await?;
-    ensure!(
-        actual == old,
-        "another process advanced this feed; reload checkpoint"
-    );
+    control.synced_ts = 0;
     mq_stream::stream(&[table], jobs, pipeline, old, ts, control, pd).await?;
     if let Some(mq) = &control.mq {
         let names = mq::checkpoint::names(&[table]);
         mq.resolved(ts, &names).await?;
     }
-    sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
-        .bind(ts)
-        .bind(&feed)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
+    control
+        .stats
+        .last_synced_ts
+        .fetch_max(control.synced_ts, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
 
 /// Scan the source transaction twice for SQL: every old key is removed before
 /// inserting any replacement, including when a key swap crosses batch/partition
-/// boundaries. The caller holds one SQL transaction and its checkpoint lock.
+/// boundaries. The caller holds one SQL transaction.
 pub(crate) async fn stream_rows(
     down: &mut MySqlConnection,
     tables: &[&Table],
@@ -161,5 +160,38 @@ pub(crate) async fn stream_rows(
 }
 
 #[cfg(test)]
-#[path = "delivery/tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    #[test]
+    fn deferred_insert_never_keeps_an_old_image_and_partial_plans_preserve_metadata() {
+        let row = Row {
+            start_ts: 10,
+            commit_ts: 20,
+            r#type: 3,
+            op_type: 1,
+            key: vec![1],
+            value: vec![2],
+            old_value: vec![3],
+            generation: 7,
+        };
+        for bits in [0, 1, 2, 4, 6] {
+            let plan = Plan::from_bits(bits).unwrap();
+            let parts = [plan.emitted(&row, false), plan.emitted(&row, true)];
+            assert_eq!(parts.iter().flatten().count() as u64, plan.count());
+            assert_eq!(plan.has_deferred(), parts[1].is_some());
+            for part in parts.iter().flatten() {
+                assert_eq!(
+                    (part.start_ts, part.commit_ts, part.r#type, part.generation),
+                    (10, 20, 3, 7)
+                );
+                assert_eq!(part.key, row.key);
+                if !plan.original() {
+                    assert!(part.value.is_empty() != part.old_value.is_empty());
+                }
+            }
+        }
+        for bits in [3, 5, 7, 255] {
+            assert!(Plan::from_bits(bits).is_err());
+        }
+    }
+}

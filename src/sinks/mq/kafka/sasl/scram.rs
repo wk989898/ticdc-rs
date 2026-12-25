@@ -175,7 +175,7 @@ impl Conversation {
             };
             anyhow::anyhow!(
                 "error parsing field 'i': strconv.Atoi: parsing {}: {reason}",
-                crate::replica_validation::go_quote::quote_bytes(raw_iterations.as_bytes())
+                crate::compat::escape::quote_bytes(raw_iterations.as_bytes())
             )
         })?;
         ensure!(

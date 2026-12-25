@@ -1,4 +1,4 @@
-//! Consumer-local synthetic IDs and DDL barriers, following the pinned Go
+//! Consumer-local synthetic IDs and DDL barriers, following the reference
 //! tableIDAllocator and codec/common.GetBlockedTables contracts.
 use super::Column;
 use anyhow::{bail, ensure, Context, Result};
@@ -48,8 +48,8 @@ pub struct Index {
 
 fn key(schema: &str, table: &str) -> (String, String) {
     (
-        crate::filter::go_lowercase(schema).into_owned(),
-        crate::filter::go_lowercase(table).into_owned(),
+        crate::filter::simple_lowercase(schema).into_owned(),
+        crate::filter::simple_lowercase(table).into_owned(),
     )
 }
 impl Tables {
@@ -91,7 +91,7 @@ impl Tables {
         action: u64,
         query: &str,
     ) -> Result<(Blocked, Option<(String, String)>)> {
-        // Go registers the header's target name before computing the barrier.
+        // TiCDC registers the header's target name before computing the barrier.
         self.track(schema, table)?;
         let mut old = None;
         let mut ids = self.blocked(schema, table);
