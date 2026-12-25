@@ -57,14 +57,18 @@ go build -o "$UPSTREAM_BIN_DIR/kafka_dump" ./tests/utils/kafka_dump
 Run `make integration SINK=mysql CASES=tidb_shared_schema_guard` once per kernel. Select
 the matching service bundle with `UPSTREAM_BIN_DIR` and add `INTEGRATION_ARGS=--nextgen`
 for Next Generation. Rebuild the test image with `make integration-prepare` to install
-`pyelftools` if the image predates this case.
+`git` and `pyelftools` if the image predates this case.
 
 The guard reads the five metadata structs from the bundled Linux `tidb-server` using DWARF.
 Use an unstripped build from a recent TiDB master checkout (`make server` or
-`make server NEXT_GEN=1`). The container needs access to the public GitHub compare API.
-The binary must match TiDB master or be missing commits for at most 24 hours, measured
-from the first missing commit. Older pinned release bundles can still run the replication
-cases. Review changes to the shared schema and decoder before updating the field lists.
+`make server NEXT_GEN=1`). The guard checks the public TiDB master ref with `git ls-remote`.
+If it cannot confirm an exact match, it uses the GitHub compare API and permits at most
+24 hours of lag, measured from the first missing commit. Review changes to the shared
+schema and decoder before updating the field lists.
+
+For replication tests with this TiDB build, pair it with a PD that implements
+`AdvanceTxnSafePoint` so TiDB can initialize the GC safe point for `FLASHBACK DATABASE`.
+Older pinned release bundles can still run the replication cases with their matching TiDB.
 
 ### Next Generation
 

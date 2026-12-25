@@ -46,6 +46,20 @@ def build_commit(version, kernel):
     return match[1]
 
 
+def compare_master(case, commit):
+    # Exact matches need no history and don't consume GitHub's shared API quota.
+    tip = case.result("timeout", "30", "git", "ls-remote", "--exit-code", "--heads",
+                      "https://github.com/pingcap/tidb.git", "refs/heads/master")
+    if tip.returncode == 0 and tip.stdout.split() == [commit, "refs/heads/master"]:
+        print("Verified exact TiDB master commit with git ls-remote", flush=True)
+        return {"status": "identical"}
+    return json.loads(case.call(
+        "curl", "-fsSL", "--retry", "3", "--max-time", "30",
+        f"https://api.github.com/repos/pingcap/tidb/compare/{commit}...master?per_page=1",
+        capture=True,
+    ))
+
+
 def check_freshness(comparison, now):
     # A quiet master stays valid regardless of the build's own timestamp.
     if comparison["status"] == "identical":
@@ -110,11 +124,7 @@ def main():
     version = case.call(binary, "-V", capture=True)
     commit = build_commit(version, kernel)
     print(f"Checking {kernel} TiDB at {commit}", flush=True)
-    comparison = json.loads(case.call(
-        "curl", "-fsSL", "--retry", "3", "--max-time", "30",
-        f"https://api.github.com/repos/pingcap/tidb/compare/{commit}...master?per_page=1",
-        capture=True,
-    ))
+    comparison = compare_master(case, commit)
     first = check_freshness(comparison, datetime.now(timezone.utc))
     print(f"TiDB comparison {comparison['status']}, first missing commit {first}", flush=True)
     actual = read_fields(binary)

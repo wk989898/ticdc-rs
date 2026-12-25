@@ -6,7 +6,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     libatomic1 libgcc-s1 libssl3t64 libstdc++6 unzip \
     && rm -rf /var/lib/apt/lists/*
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    openjdk-21-jre-headless protobuf-compiler python3-boto3 python3-certifi python3-grpcio python3-pip python3-confluent-kafka python3-lz4 python3-protobuf python3-sqlparse && rm -rf /var/lib/apt/lists/*
+    git openjdk-21-jre-headless protobuf-compiler python3-boto3 python3-certifi python3-grpcio python3-pip python3-confluent-kafka python3-lz4 python3-protobuf python3-sqlparse && rm -rf /var/lib/apt/lists/*
 RUN python3 -m pip install --no-deps --no-cache-dir --only-binary=:all: \
     --target=/usr/local/lib/python3.12/dist-packages pulsar-client==3.6.1 pyelftools==0.33
 WORKDIR /work

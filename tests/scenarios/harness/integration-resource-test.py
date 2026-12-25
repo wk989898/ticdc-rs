@@ -38,6 +38,21 @@ class SharedSchemaGuardTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'commit hash'):
             read(version.replace(commit, commit[:10]), 'Next Generation')
 
+    def test_only_an_exact_master_ref_can_skip_the_compare_api(self):
+        compare = self.guard['compare_master']
+        case = MagicMock()
+        commit = 'ab' * 20
+        tip = f'{commit}\trefs/heads/master\n'
+        case.result.return_value = SimpleNamespace(returncode=0, stdout=tip)
+        self.assertEqual(compare(case, commit), {'status': 'identical'})
+        case.call.assert_not_called()
+        case.call.return_value = '{"status":"diverged"}'
+        for code, output in [(0, tip.replace(commit, 'cd' * 20)), (0, tip + tip),
+                             (0, tip.replace('master', 'other')), (124, tip)]:
+            case.result.return_value = SimpleNamespace(returncode=code, stdout=output)
+            self.assertEqual(compare(case, commit), {'status': 'diverged'})
+            self.assertIn(f'/compare/{commit}...master?per_page=1', case.call.call_args.args[-1])
+
     def test_only_the_first_missing_commit_starts_the_freshness_window(self):
         check = self.guard['check_freshness']
         now = datetime(2026, 1, 2, tzinfo=timezone.utc)
