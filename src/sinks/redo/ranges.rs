@@ -1,5 +1,5 @@
-//! Native redo SQL ranges. Delete and insert receipts commit with user data;
-//! an acknowledged geometry remains evidence after split, merge or takeover.
+//! Native redo SQL ranges. The root joins all deletes before inserts and
+//! acknowledges the timestamp after all commits. Old receipts are read-only.
 pub(super) mod admission;
 mod input;
 mod rpc;
@@ -298,10 +298,7 @@ async fn apply_input(
             .context("redo replay owner absent")?,
         &meta.id,
     );
-    let id = shape.id()?;
-    let physical = shape.span.as_ref().map_or(0, |s| s.table_id);
-    let start = shape.span.as_ref().map_or(&[][..], |s| s.start.as_slice());
-    let end = shape.span.as_ref().map_or(&[][..], |s| s.end.as_slice());
+    ensure!(ts > root, "redo range is behind its acknowledged root");
     // Membership rows are shared by all ranges of a table. Register and
     // validate them before opening the data transaction, so a blocked range
     // cannot hold that shared metadata lock against independent ranges.
@@ -321,45 +318,9 @@ async fn apply_input(
         }
     }
     let mut tx = down.begin().await?;
-    let actual: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
-        .bind(&meta.id)
-        .fetch_one(&mut *tx)
-        .await?;
-    ensure!(actual >= root, "redo root checkpoint regressed");
-    if actual >= ts {
-        tx.commit().await?;
-        return Ok(0);
-    }
-    sqlx::query("INSERT IGNORE INTO tidb_cdc.redo_range_progress VALUES(?,?,?,?,?,?,?)")
-        .bind(&namespace)
-        .bind(&id)
-        .bind(physical)
-        .bind(start)
-        .bind(end)
-        .bind(actual)
-        .bind(actual)
-        .execute(&mut *tx)
-        .await?;
-    let saved:Receipt=sqlx::query_as("SELECT table_id,start_key,end_key,ts,deleted_ts FROM tidb_cdc.redo_range_progress WHERE feed=? AND span=? FOR UPDATE").bind(&namespace).bind(&id).fetch_one(&mut *tx).await?;
-    ensure!(
-        saved.0 == physical && saved.1 == start && saved.2 == end && saved.3 <= saved.4,
-        "redo range geometry or progress changed"
-    );
-    if match phase {
-        Phase::Delete => saved.4,
-        Phase::Insert => saved.3,
-    } >= ts
-    {
-        tx.commit().await?;
-        return Ok(0);
-    }
-    if phase == Phase::Insert {
-        ensure!(
-            saved.4 >= ts,
-            "redo inserts precede the complete delete phase"
-        );
-    }
-    let acknowledged = progress(&mut tx, &namespace).await?;
+    // Legacy receipts are immutable. Phase ordering is enforced by rows()
+    // joining every delete before dispatching any insert.
+    let acknowledged = earlier;
     input.rewind()?;
     let mut count = 0;
     while let Some(record) = input.next().await? {
@@ -376,17 +337,6 @@ async fn apply_input(
         count += 1;
     }
     batch.flush(&mut tx).await?;
-    let sql = if phase == Phase::Delete {
-        "UPDATE tidb_cdc.redo_range_progress SET deleted_ts=? WHERE feed=? AND span=?"
-    } else {
-        "UPDATE tidb_cdc.redo_range_progress SET ts=? WHERE feed=? AND span=?"
-    };
-    sqlx::query(sql)
-        .bind(ts)
-        .bind(&namespace)
-        .bind(&id)
-        .execute(&mut *tx)
-        .await?;
     if let Some(authority) = authority {
         authority.check().await?;
     }
@@ -394,10 +344,6 @@ async fn apply_input(
         // Observe the probe generation after preparing this transaction.
         // Admission's earlier proof cannot authorize a later precommit check.
         probes.alive(&mut tx, token, url).await?;
-    }
-    if phase == Phase::Insert && count != 0 {
-        crate::synced_status::record(&mut tx, &apply::feed(&meta.id), &format!("range/{id}"), ts)
-            .await?;
     }
     tx.commit().await?;
     Ok(count)
@@ -463,25 +409,6 @@ pub(super) async fn rows(
     if revision == 0 && progress(down, &namespace).await?.is_empty() {
         return Ok(false);
     }
-    // The marker commits before any assignment can start a range transaction.
-    // It also fences standalone replay if the very first range is still
-    // uncommitted when the coordinator dies. Its baseline covers no new rows.
-    sqlx::query(
-        "INSERT IGNORE INTO tidb_cdc.redo_range_progress VALUES(?,'enabled',0,X'',X'',?,?)",
-    )
-    .bind(&namespace)
-    .bind(root)
-    .bind(root)
-    .execute(&mut *down)
-    .await?;
-    sqlx::query(
-        "INSERT IGNORE INTO tidb_cdc.redo_range_progress VALUES(?,'admitted-v1',0,X'',X'',?,?)",
-    )
-    .bind(&namespace)
-    .bind(root)
-    .bind(root)
-    .execute(&mut *down)
-    .await?;
     if let Some(end) = end {
         let pending: Option<(u64, i64, i64)> = sqlx::query_as(
             "SELECT ts,seq,CAST(done AS SIGNED) FROM tidb_cdc.redo_pending WHERE id=?",

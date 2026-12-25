@@ -1,5 +1,4 @@
-//! Independent source commits use durable SQL receipts. The coordinator alone
-//! publishes a contiguous checkpoint, after every earlier dependency completes.
+//! The dependency graph publishes only contiguous post-COMMIT acknowledgements.
 use crate::{
     catalog::Catalog,
     codec::Table,
@@ -103,7 +102,9 @@ async fn local(
             pipeline,
             catalog: Some(catalog),
             snapshot: config.snapshot,
-            catalog_check: crate::sql_writer::CatalogCheck::Full,
+            catalog_check: crate::sql_writer::CatalogCheck::PostFlush {
+                check_catalog: true,
+            },
             children: Some(commits),
         };
         let result = crate::sql_writer::transact(
@@ -144,12 +145,14 @@ use schedule::Graph;
 #[path = "receipts_test.rs"]
 mod receipt_tests;
 
+#[cfg(test)]
 pub(crate) struct Progress<'a> {
     pub feed: &'a str,
     pub catalog: &'a Catalog,
     pub end: u64,
     pub active_spans: Option<&'a BTreeSet<String>>,
 }
+#[cfg(test)]
 #[async_trait::async_trait]
 impl crate::sql_writer::Batch for Progress<'_> {
     async fn prepare(&mut self, down: &mut MySqlConnection, control: &Control) -> Result<()> {
@@ -193,7 +196,11 @@ impl crate::sql_writer::Batch for Progress<'_> {
 }
 // Native startup can omit source commits already covered by table markers.
 // They have no graph nodes, but their receipts belong to the published prefix.
-async fn retire_receipts(down: &mut MySqlConnection, feed: &str, through: u64) -> Result<()> {
+pub(crate) async fn retire_receipts(
+    down: &mut MySqlConnection,
+    feed: &str,
+    through: u64,
+) -> Result<()> {
     let mut after = 0;
     loop {
         // Consistent reads and exact-key deletes avoid locking a later child's
@@ -252,24 +259,14 @@ async fn publish(
             *ts
         })
         .collect::<Vec<_>>();
-    crate::syncpoint::before_checkpoint(control, pd, feed, pipeline.checkpoint, through).await?;
-    let mut batch = Progress {
+    crate::catalog::before_ack(
+        down,
+        pd,
         feed,
         catalog,
-        end: through,
-        active_spans: None,
-    };
-    crate::sql_writer::transact(
-        down,
-        &mut batch,
-        crate::sql_writer::Session {
-            feed,
-            checkpoint: pipeline.checkpoint,
-            end: Some(through),
-            child_hash: None,
-        },
+        pipeline.checkpoint,
+        through,
         control,
-        pd,
     )
     .await?;
     pipeline.acknowledge(through).await?;
@@ -394,8 +391,7 @@ pub(crate) async fn pump(
             crate::sql_causality::Keys::new(t, t.id as u64).map(|keys| keys.order_table(ordered))
         })
         .collect::<Result<Vec<_>>>()?;
-    // Every entry is discarded when this pump returns. Outstanding SQL receipts
-    // survive errors and are independently reconciled when source rows replay.
+    // On failure the next pump replays from the last confirmed contiguous prefix.
     puller.pipeline.store.reset_heads().await?;
     let mut graph = Graph::new(workers, control.sql_batch.max_rows);
     let mut tasks = JoinSet::<Result<(Vec<u64>, u32)>>::new();

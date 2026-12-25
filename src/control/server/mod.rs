@@ -53,6 +53,7 @@ mod observation;
 pub(crate) mod write_lease;
 use observation::InfoTarget;
 mod progress;
+pub(crate) use progress::SqlProgress;
 mod recovery;
 mod redo_spans;
 mod replay_spans;
@@ -459,7 +460,11 @@ async fn execute(
                                 Err(error) => return Err(error.into()),
                             };
                             if let Some(cp) = cp {
-                                pd.protect(&id_owned, cp).await?;
+                                pd.protect(
+                                    &id_owned,
+                                    config.recovery_checkpoint(&id_owned, cp).await?,
+                                )
+                                .await?;
                             }
                         }
                         Ok::<_, anyhow::Error>(())
@@ -1263,6 +1268,8 @@ impl Manager {
         info["target_ts"] = json!(feed.target_ts);
         if feed.native.is_some() {
             info["last_error"] = json!(feed.last_error);
+        }
+        if feed.native.is_some() || self.base.authority.is_some() {
             info["coordinator_checkpoint_tso"] = json!(self.coordinator_checkpoint(id));
         }
         if let Some(ts) = feed.start_ts {
@@ -2762,58 +2769,24 @@ async fn feed_status(
     Query(q): Query<ApiQuery>,
 ) -> std::result::Result<Json<Value>, ApiError> {
     query(&q)?;
-    let (feed, downstream, info, target) = {
+    let (feed, info, target) = {
         let manager = state.lock().await;
         let id = manager.api_id(&q, &id)?;
         exists(&manager, &id)?;
-        let feed = &manager.manifest.feeds[&id];
         (
-            feed.clone(),
-            feed.downstream(&manager.base.downstream).to_owned(),
+            manager.manifest.feeds[&id].clone(),
             manager.base_info(&id),
             manager.info_target(&id)?,
         )
     };
     let info = target.read(info).await?;
-    let checkpoint = if feed.redo.is_some() {
-        // Query the SQL commit witness, even if delivery's in-memory status
-        // was lost on restart or the archive has advanced further.
-        if let Some(archive) = info["archive_id"].as_str() {
-            let lookup = tokio::time::timeout(Duration::from_secs(3), async {
-                let _permit = observation::STATUS_QUERIES.acquire().await?;
-                let mut down = connect_feed(&downstream).await?;
-                Ok::<_, anyhow::Error>(
-                    sqlx::query_scalar::<_, u64>("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
-                        .bind(archive)
-                        .fetch_optional(&mut down)
-                        .await,
-                )
-            })
-            .await
-            .context("redo checkpoint query timed out")??;
-            match lookup {
-                Ok(ts) => ts.unwrap_or(0),
-                Err(sqlx::Error::Database(error))
-                    if error
-                        .try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>()
-                        .is_some_and(|error| matches!(error.number(), 1049 | 1146)) =>
-                {
-                    0
-                }
-                Err(error) => return Err(anyhow::Error::from(error).into()),
-            }
+    let checkpoint = info["checkpoint_tso"].as_u64().unwrap_or_else(|| {
+        if feed.native.is_some() {
+            feed.start_ts.unwrap_or(0)
         } else {
             0
         }
-    } else {
-        info["checkpoint_tso"].as_u64().unwrap_or_else(|| {
-            if feed.native.is_some() {
-                feed.start_ts.unwrap_or(0)
-            } else {
-                0
-            }
-        })
-    };
+    });
     let checkpoint = crate::synced_status::published(&info, checkpoint);
     // v8.5.8 exposes checkpoint_ts as resolved_ts here, rather than reporting
     // an in-memory puller watermark as durable sink progress.
@@ -3409,6 +3382,7 @@ async fn resume_native_reserved(
                     .await
                     .map_err(anyhow::Error::from)?;
             if let Some(cp) = cp {
+                let cp = config.recovery_checkpoint(&key, cp).await?;
                 pd.protect(&key, cp)
                     .await
                     .map_err(resume_error)?;

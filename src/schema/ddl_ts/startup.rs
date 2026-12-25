@@ -18,6 +18,9 @@ pub(crate) struct Startup {
     pub range_blocks: BTreeMap<String, super::merge::Block>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub span_boundaries: Vec<crate::span_sink::Boundary>,
+    /// Older writers could commit individual source transactions ahead of the root.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legacy_commits: bool,
     pub positions: BTreeMap<i64, Start>,
     #[serde(default)]
     pub historical_intents: BTreeSet<u64>,
@@ -44,6 +47,7 @@ impl Startup {
         if config.mq.is_some() {
             return Ok(Self::default());
         }
+        let mut legacy_commits = false;
         let span_boundaries = if config.authority.is_some() {
             let pool = control.control_pool().await?;
             let mut session = crate::sql_control::Session::open(
@@ -53,6 +57,9 @@ impl Startup {
                 format!("{feed}/span-startup"),
             )
             .await?;
+            legacy_commits = sqlx::query_scalar::<_, i64>(
+                "SELECT EXISTS(SELECT 1 FROM tidb_cdc.dml_commits WHERE feed=? AND ts>? AND done=1)",
+            ).bind(feed).bind(checkpoint).fetch_one(&mut *session).await? != 0;
             let result = crate::span_sink::boundaries(&mut session, feed, checkpoint).await?;
             session.finish().await?;
             result
@@ -68,6 +75,7 @@ impl Startup {
         else {
             return Ok(Self {
                 span_boundaries,
+                legacy_commits,
                 ..Self::default()
             });
         };
@@ -159,6 +167,7 @@ impl Startup {
         };
         let mut result = Self {
             span_boundaries,
+            legacy_commits,
             pending_syncpoint,
             ..Self::default()
         };
@@ -451,6 +460,7 @@ impl Startup {
     pub fn subset(&self, tables: &[&Table]) -> Self {
         Self {
             ranges: self.ranges.clone(),
+            legacy_commits: self.legacy_commits,
             range_blocks: self.range_blocks.clone(),
             span_boundaries: crate::span_sink::retained_for(&self.span_boundaries, tables),
             positions: self

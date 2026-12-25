@@ -1026,6 +1026,12 @@ pub async fn replicate(
         // next() yields an idle frontier, so lease renewal never cancels a
         // received CDC frame partway through its sorter transaction.
         control.publish_checkpoint(puller.pipeline.checkpoint);
+        if let Some(state) = control.standalone.as_mut() {
+            let ts = puller.pipeline.checkpoint;
+            state
+                .persist(ts, control.target_ts != 0 && ts >= control.target_ts)
+                .await?;
+        }
         control.check_finished(puller.pipeline.checkpoint)?;
         control
             .maintain(pd, feed, puller.pipeline.checkpoint)
@@ -1078,6 +1084,7 @@ pub async fn replicate(
             if let Some(ddl) = change {
                 crate::delivery::flush(down, table, ts - 1, &mut puller.pipeline, control, pd, jobs).await?;
                 puller.pipeline.acknowledge(ts - 1).await?;
+                crate::worker::align_ddl(down, feed, ts - 1, control).await?;
                 let previous = (
                     table.physical.clone(),
                     table.qualified.clone(),
@@ -1095,6 +1102,7 @@ pub async fn replicate(
                     )
                     .await?;
                 puller.pipeline.acknowledge(ts).await?;
+                control.sql_floor = ts;
                 control.recovery.prune(ts);
                 if previous
                     != (
@@ -1755,6 +1763,9 @@ impl Puller {
                 control.payload_cache.clone(),
             )
             .await?;
+            if cfg!(feature = "sorter-txn") && control.ordered_transactions {
+                pipeline.store.use_transaction_order()?;
+            }
             if let Some(manager) = &control.encryption {
                 pipeline.store.enable_encryption(manager, pd).await?;
             }

@@ -49,23 +49,30 @@ async fn settle(
     let Some((checkpoint, through)) = drain_frontier(checkpoint, through)? else {
         return Ok(());
     };
+    let confirmed = config.recovery_checkpoint(feed, checkpoint).await?;
+    if confirmed >= through {
+        return Ok(());
+    }
     config.target_ts = through;
     let engine = Engine::open(config.clone(), filter, feed.to_owned(), None).await?;
     let (_stop, control) = Control::new(config.upstream.clone());
+    let stats = control.stats.clone();
     match engine.run(control, None).await {
         Ok(()) => {}
         Err(error) if error.is::<crate::worker::Finished>() => {}
         Err(error) => return Err(error),
     }
-    let mut down = connect_feed(&config.downstream).await?;
-    let actual: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-        .bind(feed)
-        .fetch_one(&mut down)
-        .await?;
+    let actual = stats
+        .sink_checkpoint_ts
+        .load(std::sync::atomic::Ordering::Relaxed);
     ensure!(
         actual >= through,
         "selection drain did not cover acknowledged SQL progress"
     );
+    let mut down = lifecycle::connect_mutating(&config, feed, cluster).await?;
+    let (_, catalog) = crate::catalog::load(&mut down, feed).await?;
+    crate::catalog::align_barrier(&mut down, feed, &catalog, actual, config.authority.as_ref())
+        .await?;
     log::info!("selection update drained changefeed={id} checkpoint={checkpoint} through={actual}");
     Ok(())
 }

@@ -1,5 +1,5 @@
-//! SQL writer lifetime and whole-transaction retries. A retry never acknowledges
-//! source rows, and an uncertain COMMIT is resolved from the SQL checkpoint.
+//! SQL writer lifetime and whole-transaction retries. DML reports progress
+//! after COMMIT. DDL and exact syncpoints use durable SQL barriers.
 use crate::{
     audit, cdcpb, codec::Table, configure_session, ddl, sql_batch, sql_transport,
     source::Pd,
@@ -18,7 +18,9 @@ const MAX_TRIES: usize = 8;
 const MYSQL_RANDOM_ERROR: &str = "ticdc-rs/sql/MySQLSinkTxnRandomError";
 const MYSQL_DUPLICATE_ERROR: &str =
     "ticdc-rs/sql/MySQLDuplicateEntryError";
+mod ordered_parallel;
 mod receipts;
+pub(crate) use ordered_parallel::Schedule;
 #[cfg(test)]
 mod pinned_mysql_writer_live_tests;
 #[cfg(test)]
@@ -134,7 +136,7 @@ fn retryable(error: &anyhow::Error) -> bool {
         Some(sqlx::Error::Database(database)) => database
             .try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>()
             .is_some_and(|database| retryable_number(database.number(), database.message())),
-        // Socket errors keep the existing reconnect/receipt reconciliation path.
+        // An ambiguous COMMIT is replayed in safe mode after reconnect.
         Some(_) => true,
         None => false,
     }
@@ -166,12 +168,8 @@ pub(crate) trait Batch: Send {
     /// already committed range. Failed attempts never publish completion.
     fn post_flush(&mut self) {}
 
-    async fn lock_root(
-        &mut self,
-        down: &mut MySqlConnection,
-        session: &Session<'_>,
-    ) -> Result<u64> {
-        lock_checkpoint(down, session.feed).await
+    fn post_flush_progress(&self) -> bool {
+        false
     }
 
     fn independent(&self) -> bool {
@@ -205,19 +203,8 @@ pub(crate) struct Session<'a> {
     pub checkpoint: u64,
     /// None denotes a DDL intent, whose pending row supplies idempotency.
     pub end: Option<u64>,
-    /// A source commit executed by a parallel writer. Its receipt commits
-    /// with the data; only the coordinator may publish the root checkpoint.
+    /// Parallel commit manifest hash, used only to read pre-upgrade receipts.
     pub child_hash: Option<[u8; 32]>,
-}
-
-pub(crate) async fn pending_commits(
-    down: &mut MySqlConnection,
-    feed: &str,
-    root: u64,
-    hash: [u8; 32],
-    commits: &[u64],
-) -> Result<Vec<u64>> {
-    receipts::pending(down, feed, root, hash, commits, false).await
 }
 
 async fn reconnect(
@@ -258,6 +245,17 @@ async fn lock_checkpoint(down: &mut MySqlConnection, feed: &str) -> Result<u64> 
     )
 }
 
+async fn check_commit(control: &Control) -> Result<()> {
+    if control.stopped() {
+        return Err(Stopped.into());
+    }
+    if let Some(authority) = &control.authority {
+        crate::server::write_lease::wait(&mut control.stop_receiver()).await?;
+        authority.check().await?;
+    }
+    Ok(())
+}
+
 async fn attempt(
     down: &mut MySqlConnection,
     batch: &mut dyn Batch,
@@ -271,73 +269,66 @@ async fn attempt(
     // TiDB can expose current DDL status with information_schema pinned to an
     // older transaction snapshot. Check accepted jobs before BEGIN and check
     // the durable checkpoint again while committing the actual batch.
-    let prepare_root = session.child_hash.is_none() && (independent || session.end.is_some());
-    if prepare_root {
-        let actual: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-            .bind(session.feed)
-            .fetch_one(&mut *down)
-            .await?;
-        if session.end.is_some_and(|end| actual >= end) {
-            return Ok(0);
-        }
-        if !independent {
-            ensure!(
-                actual == session.checkpoint,
-                "SQL checkpoint changed while preparing batch"
-            );
-        }
-        if reconnected {
-            batch.reconnected(down, control).await?;
-        }
-        batch.prepare(down, control).await?;
-    }
+    let prepare_root = independent || session.end.is_some();
     if let Some(hash) = session.child_hash {
         let commits = batch.children().to_vec();
         ensure!(
             !commits.is_empty()
                 && commits.windows(2).all(|w| w[0] < w[1])
-                && commits.last() == session.end.as_ref(),
+                && commits.last() <= session.end.as_ref(),
             "invalid parallel commit manifest"
         );
-        let actual: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-            .bind(session.feed)
-            .fetch_one(&mut *down)
-            .await?;
-        let pending = receipts::pending(down, session.feed, actual, hash, &commits, false).await?;
-        if pending.is_empty() {
-            return Ok(0);
+        if control.recovery.legacy_commits {
+            let pending =
+                receipts::pending(down, session.feed, session.checkpoint, hash, &commits).await?;
+            if pending.is_empty() {
+                control.synced_ts = 0;
+                return Ok(0);
+            }
+            batch.retain_children(pending);
         }
-        batch.retain_children(pending);
-        // Validation can update accepted-DDL metadata. Finish it before user
-        // row locks, so one blocked child cannot hold the root's metadata lock.
+    }
+    let post_flush = batch.post_flush_progress();
+    if prepare_root {
+        if !post_flush {
+            let actual: u64 =
+                sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                    .bind(session.feed)
+                    .fetch_one(&mut *down)
+                    .await?;
+            if session.end.is_some_and(|end| actual >= end) {
+                return Ok(0);
+            }
+            if !independent {
+                ensure!(
+                    actual == session.checkpoint,
+                    "SQL checkpoint changed while preparing batch"
+                );
+            }
+        }
         if reconnected {
             batch.reconnected(down, control).await?;
         }
         batch.prepare(down, control).await?;
     }
-    // Independent spans reload the shared catalog after locking their range.
-    // TiDB optimistic transactions ignore READ COMMITTED and retain an older
-    // snapshot. Ordinary serial/parallel DML keeps its configured mode.
     let mut tx = if independent {
         crate::sql_sink::begin_metadata(down).await?
     } else {
         down.begin().await?
     };
-    let mut children = Vec::new();
     let result = async {
-        let actual: u64 = if session.child_hash.is_some() || independent {
+        let actual = if post_flush {
+            session.checkpoint
+        } else if independent {
             sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-                .bind(session.feed).fetch_one(&mut *tx).await?
+                .bind(session.feed)
+                .fetch_one(&mut *tx)
+                .await?
         } else {
-            batch.lock_root(&mut tx, session).await?
+            lock_checkpoint(&mut tx, session.feed).await?
         };
         if session.end.is_some_and(|end| actual >= end) { return Ok(0); }
-        if let Some(hash) = session.child_hash {
-            ensure!(actual >= session.checkpoint, "parallel root checkpoint regressed");
-            children = receipts::pending(&mut tx, session.feed, actual, hash, batch.children(), true).await?;
-            if children.is_empty() { return Ok(0); }
-            batch.retain_children(children.clone());
-        } else if independent {
+        if independent {
             ensure!(actual >= session.checkpoint, "span root checkpoint regressed");
         } else {
             ensure!(actual == session.checkpoint, "SQL checkpoint changed while retrying batch");
@@ -370,15 +361,10 @@ async fn attempt(
         }
         control.synced_ts = 0;
         let rows = batch.execute(&mut tx, control, pd).await?;
-        crate::synced_status::record(&mut tx, session.feed, control.sql_writer.role.as_deref().unwrap_or("serial"), control.synced_ts).await?;
-        if session.child_hash.is_some() {
-            receipts::finish(&mut tx, session.feed, &children).await?;
+        if !post_flush {
+            crate::synced_status::record(&mut tx, session.feed, control.sql_writer.role.as_deref().unwrap_or("serial"), control.synced_ts).await?;
         }
-        if control.stopped() { return Err(Stopped.into()); }
-        if let Some(authority) = &control.authority {
-            crate::server::write_lease::wait(&mut control.stop_receiver()).await?;
-            authority.check().await?;
-        }
+        check_commit(control).await?;
         Ok(rows)
     }.await;
     match result {
@@ -387,6 +373,12 @@ async fn attempt(
             if let Err(error) = control.sql_transport.finish_attempt(down).await {
                 down.abort();
                 log::warn!("SQL statement cleanup after COMMIT failed: {error:#}");
+            }
+            if post_flush && committed.is_err() {
+                // A lost COMMIT reply may hide a successful transaction. Reclaim
+                // the old socket and replay the same batch in safe mode.
+                down.abort();
+                control.sql_writer.error_safe = true;
             }
             committed?;
             control
@@ -421,7 +413,9 @@ pub(crate) async fn transact(
         control.sql_transport.initialize(down).await?;
     }
     control.sql_transport.start_batch();
-    control.sql_writer.child = session.child_hash.is_some() || batch.independent();
+    control.sql_writer.child = session.child_hash.is_some()
+        || batch.independent()
+        || (batch.post_flush_progress() && control.sql_writer.role.is_some());
     control.sql_writer.begin(session.feed);
     let max_tries = control.sql_writer.max_tries.max(1);
     let result = async {
@@ -464,7 +458,7 @@ pub(crate) async fn transact(
                 }
                 Err(error) => {
                     attempt_count += 1;
-                    if !sink_retryable(&error) || attempt_count >= max_tries { return Err(error); }
+                    if (control.standalone.is_some() && number(&error).is_none()) || !sink_retryable(&error) || attempt_count >= max_tries { return Err(error); }
                     log::warn!("execute DMLs with error, retry later; feed={} attempt={attempt_count} error={error:#}", session.feed);
                     let delay = backoff(attempt_count);
                     tokio::select! { _=control.cancelled()=>return Err(Stopped.into()), _=tokio::time::sleep(delay)=>{} }
@@ -479,14 +473,10 @@ pub(crate) async fn transact(
 }
 
 pub(crate) enum CatalogCheck {
-    Local,
-    Full,
-    // The digest belongs to this immutable request only. Every transaction
-    // rechecks it while locking the same row as the durable checkpoint.
-    Ordered {
-        digest: Option<String>,
-        keys: Vec<String>,
-        cleanup: bool,
+    Syncpoint,
+    /// The maintainer acknowledges the contiguous prefix to the Coordinator.
+    PostFlush {
+        check_catalog: bool,
     },
 }
 
@@ -504,8 +494,7 @@ pub(crate) struct Rows<'a> {
 }
 impl Rows<'_> {
     /// Share the connection and prepared statements, never a SQL transaction,
-    /// across an ordered delivery window. A retry reconciles just its current
-    /// commit. The source can recover a partial window from the root checkpoint.
+    /// across an ordered delivery window. Unacknowledged windows can replay.
     pub(crate) async fn transact_ordered(
         mut self,
         down: &mut MySqlConnection,
@@ -516,26 +505,41 @@ impl Rows<'_> {
             self.children.is_none(),
             "ordered rows cannot be parallel children"
         );
-        if matches!(self.catalog_check, CatalogCheck::Full) {
-            let catalog = self.catalog.context("missing ordered dispatcher catalog")?;
-            self.catalog_check = CatalogCheck::Ordered {
-                digest: None,
-                keys: crate::catalog::checkpoint_keys(self.feed, catalog),
-                cleanup: true,
-            };
-        }
         let upper = self.end;
+        let syncpoint = matches!(self.catalog_check, CatalogCheck::Syncpoint);
         let mut synced = 0;
         let mut window = None;
         let mut first = true;
         while self.checkpoint < upper {
-            // An empty resolved interval still needs its durable checkpoint.
-            self.end = self
+            self.end = match self
                 .pipeline
                 .store
                 .next_stamp(self.checkpoint, upper)
                 .await?
-                .unwrap_or(upper);
+            {
+                Some(ts) => ts,
+                None if !syncpoint => break,
+                None => upper,
+            };
+            // A window ending at a syncpoint can contain earlier DML.
+            // Only the last transaction needs the exact SQL predecessor.
+            if syncpoint {
+                self.catalog_check = if self.end == upper {
+                    crate::catalog::align_barrier(
+                        down,
+                        self.feed,
+                        self.catalog.context("missing syncpoint catalog")?,
+                        self.checkpoint,
+                        control.authority.as_ref(),
+                    )
+                    .await?;
+                    CatalogCheck::Syncpoint
+                } else {
+                    CatalogCheck::PostFlush {
+                        check_catalog: false,
+                    }
+                };
+            }
             let session = Session {
                 feed: self.feed,
                 checkpoint: self.checkpoint,
@@ -551,7 +555,16 @@ impl Rows<'_> {
                     && down.server_version_text().starts_with("8.")
                     && !sql_batch::tidb(down, control).await
                 {
-                    window = Some(sql_batch::ordered_validation::Window::default());
+                    let mut cache = sql_batch::ordered_validation::Window::default();
+                    // The maintainer cannot send DDL until this window returns.
+                    // Keep pinning target definitions in every transaction.
+                    if self.post_flush_progress()
+                        && control.recovery.positions.is_empty()
+                        && !crate::ddl_job::has_pending(down, self.feed).await?
+                    {
+                        cache.ddl_checked = true;
+                    }
+                    window = Some(cache);
                 }
             }
             control.sql_writer.ordered_schemas = window.take();
@@ -566,7 +579,7 @@ impl Rows<'_> {
     }
 
     pub(crate) fn confirm_catalog(&self, stored: &str) -> Result<()> {
-        if !matches!(self.catalog_check, CatalogCheck::Local) {
+        if !matches!(self.catalog_check, CatalogCheck::Syncpoint) {
             ensure!(
                 serde_json::from_str::<serde_json::Value>(stored)?
                     == serde_json::to_value(self.catalog.unwrap())?,
@@ -574,6 +587,19 @@ impl Rows<'_> {
             );
         }
         Ok(())
+    }
+
+    async fn check_dispatch_catalog(&self, down: &mut MySqlConnection) -> Result<()> {
+        let (floor, schema): (u64, String) =
+            sqlx::query_as("SELECT ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
+                .bind(self.feed)
+                .fetch_one(down)
+                .await?;
+        ensure!(
+            floor <= self.checkpoint,
+            "dispatcher is behind a SQL barrier"
+        );
+        self.confirm_catalog(&schema)
     }
 
     async fn validate_recovery(&self, down: &mut MySqlConnection, control: &Control) -> Result<()> {
@@ -612,56 +638,8 @@ impl Rows<'_> {
 }
 #[async_trait::async_trait]
 impl Batch for Rows<'_> {
-    async fn lock_root(
-        &mut self,
-        down: &mut MySqlConnection,
-        session: &Session<'_>,
-    ) -> Result<u64> {
-        let CatalogCheck::Ordered {
-            digest: previous, ..
-        } = &self.catalog_check
-        else {
-            return lock_checkpoint(down, session.feed).await;
-        };
-        // Compare the database's own bytes, independent of JSON key ordering
-        // or whitespace. On a miss, retain semantic JSON comparison under
-        // the lock. A NULL SHA2 result always forces full validation.
-        // An ordered dispatcher has no concurrent span writers. The maintainer
-        // owns exact syncpoint boundaries. Probe for recovery state on every
-        // commit so an existing receipt still retires with its checkpoint.
-        let (actual, digest, pending): (u64, Option<String>, i64) = sqlx::query_as(
-            "SELECT ts,SHA2(schema_json,256), \
-             EXISTS(SELECT 1 FROM tidb_cdc.pending_syncpoints WHERE feed=?) OR \
-             EXISTS(SELECT 1 FROM tidb_cdc.span_checkpoints WHERE feed=?) \
-             FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE",
-        )
-        .bind(session.feed)
-        .bind(session.feed)
-        .bind(session.feed)
-        .fetch_one(&mut *down)
-        .await?;
-        if actual != session.checkpoint {
-            return Ok(actual);
-        }
-        if digest.is_none() || *previous != digest {
-            let stored: String = sqlx::query_scalar(
-                "SELECT schema_json FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE",
-            )
-            .bind(session.feed)
-            .fetch_one(down)
-            .await?;
-            self.confirm_catalog(&stored)?;
-        }
-        if let CatalogCheck::Ordered {
-            digest: saved,
-            cleanup,
-            ..
-        } = &mut self.catalog_check
-        {
-            *saved = digest;
-            *cleanup = pending != 0;
-        }
-        Ok(actual)
+    fn post_flush_progress(&self) -> bool {
+        matches!(self.catalog_check, CatalogCheck::PostFlush { .. })
     }
 
     fn children(&self) -> &[u64] {
@@ -671,13 +649,35 @@ impl Batch for Rows<'_> {
         self.pipeline.store.select(pending);
     }
     async fn prepare(&mut self, down: &mut MySqlConnection, control: &Control) -> Result<()> {
+        if matches!(
+            self.catalog_check,
+            CatalogCheck::PostFlush {
+                check_catalog: true
+            }
+        ) {
+            self.check_dispatch_catalog(down).await?;
+            self.catalog_check = CatalogCheck::PostFlush {
+                check_catalog: false,
+            };
+        }
         self.validate_recovery(down, control).await?;
-        if control.mq.is_none() {
+        if control.mq.is_none()
+            && !control
+                .sql_writer
+                .ordered_schemas
+                .as_ref()
+                .is_some_and(|cache| cache.ddl_checked)
+        {
             crate::ddl_job::refresh(down, self.feed, u64::MAX, None, self.tables, control).await?;
         }
         Ok(())
     }
     async fn reconnected(&mut self, down: &mut MySqlConnection, control: &Control) -> Result<()> {
+        if self.post_flush_progress() && self.catalog.is_some() {
+            self.catalog_check = CatalogCheck::PostFlush {
+                check_catalog: true,
+            };
+        }
         if let Some(catalog) = self.catalog {
             catalog
                 .validate_target(down, self.feed, control, self.snapshot, self.checkpoint)
@@ -726,20 +726,21 @@ impl Batch for Rows<'_> {
         control: &mut Control,
         pd: &mut Pd,
     ) -> Result<u64> {
-        if matches!(self.catalog_check, CatalogCheck::Full) {
-            let schema: String =
-                sqlx::query_scalar("SELECT schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
-                    .bind(self.feed)
-                    .fetch_one(&mut *tx)
-                    .await?;
-            self.confirm_catalog(&schema)?;
+        let count = self.execute_dml(tx, control, pd).await?;
+        if self.children.is_none() && control.syncpoint.due(self.end) {
+            let catalog = self.catalog.context("missing syncpoint catalog")?;
+            crate::catalog::progress(tx, self.feed, catalog, self.end).await?;
+            control
+                .syncpoint
+                .record_after_dml(tx, self.feed, self.end)
+                .await?;
         }
-        self.execute_data(tx, control, pd).await
+        Ok(count)
     }
 }
 
 impl Rows<'_> {
-    pub(crate) async fn execute_data(
+    async fn execute_dml(
         &mut self,
         tx: &mut MySqlConnection,
         control: &mut Control,
@@ -757,33 +758,6 @@ impl Rows<'_> {
         )
         .await?;
         control.sql_transport.flush(tx).await?;
-        if self.children.is_some() {
-            return Ok(count);
-        }
-        if let Some(catalog) = self.catalog {
-            if let CatalogCheck::Ordered {
-                keys,
-                cleanup: false,
-                ..
-            } = &self.catalog_check
-            {
-                crate::catalog::update_checkpoints(tx, keys, self.end).await?;
-            } else {
-                crate::catalog::progress(tx, self.feed, catalog, self.end).await?;
-            }
-            if control.mq.is_none() {
-                control
-                    .syncpoint
-                    .record_after_dml(tx, self.feed, self.end)
-                    .await?;
-            }
-        } else {
-            sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
-                .bind(self.end)
-                .bind(self.feed)
-                .execute(tx)
-                .await?;
-        }
         Ok(count)
     }
 }

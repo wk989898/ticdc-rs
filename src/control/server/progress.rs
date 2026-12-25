@@ -9,6 +9,57 @@ use std::time::Instant;
 struct Record {
     identity: String,
     checkpoint: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    last_synced: u64,
+}
+
+fn is_zero(ts: &u64) -> bool {
+    *ts == 0
+}
+
+/// The maintainer reads exactly the Coordinator's record. Recreating a feed
+/// changes the key and an explicit resume/reset changes the record identity.
+#[derive(Clone)]
+pub(crate) struct SqlProgress {
+    identity: String,
+    name: String,
+}
+
+impl SqlProgress {
+    pub(super) fn new(entry: &Entry) -> Self {
+        Self {
+            identity: identity(entry),
+            name: entry
+                .native
+                .as_ref()
+                .map(|native| format!("{:016x}{:016x}", native.gid.high, native.gid.low))
+                .unwrap_or_else(|| "rust".into()),
+        }
+    }
+
+    fn store(
+        &self,
+        authority: &crate::presence::Authority,
+        feed: &str,
+    ) -> crate::presence::ManifestStore {
+        authority.checkpoint_store(&format!("{feed}/coordinator/{}", self.name))
+    }
+
+    pub(crate) async fn load(
+        &self,
+        authority: &crate::presence::Authority,
+        feed: &str,
+    ) -> Result<u64> {
+        let Some(bytes) = self.store(authority, feed).load().await? else {
+            return Ok(0);
+        };
+        let saved: Record = serde_json::from_slice(&bytes)?;
+        Ok(if saved.identity == self.identity {
+            saved.checkpoint
+        } else {
+            0
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -51,6 +102,7 @@ impl Published {
                     .filter(|saved| saved.identity == self.current.identity)
                 {
                     self.current.checkpoint = self.current.checkpoint.max(saved.checkpoint);
+                    self.current.last_synced = self.current.last_synced.max(saved.last_synced);
                 }
             }
             self.reload = false;
@@ -112,7 +164,7 @@ pub(super) async fn round(state: &Shared) -> Result<()> {
             })
             .filter_map(|(id, entry)| {
                 let identity = identity(entry);
-                let value = manager
+                let mut value = manager
                     .published
                     .get(id)
                     .filter(|value| value.current.identity == identity)
@@ -121,22 +173,38 @@ pub(super) async fn round(state: &Shared) -> Result<()> {
                         current: Record {
                             identity,
                             checkpoint: seed(entry),
+                            last_synced: 0,
                         },
                         persisted: None,
                         store: manager.progress_store(id),
                         flush_at: Instant::now() - Duration::from_secs(1),
                         reload: true,
                     });
-                let observed = manager
+                let delivery = manager
                     .placements
                     .get(id)
                     .and_then(|placement| placement.delivery())
-                    .or_else(|| manager.delivery.get(id).map(|delivery| delivery.snapshot()))
+                    .or_else(|| manager.delivery.get(id).map(|delivery| delivery.snapshot()));
+                let observed = delivery
+                    .as_ref()
                     .and_then(|value| value["checkpoint_tso"].as_u64())
                     .unwrap_or(0)
                     .max(manager.stats.get(id).map_or(seed(entry), |stats| {
                         stats.sink_checkpoint_ts.load(Ordering::Relaxed)
                     }));
+                let last = delivery
+                    .as_ref()
+                    .and_then(|value| value["last_synced_tso"].as_u64())
+                    .unwrap_or(0)
+                    .max(
+                        manager
+                            .stats
+                            .get(id)
+                            .map_or(0, |stats| stats.last_synced_ts.load(Ordering::Relaxed)),
+                    );
+                if last <= observed {
+                    value.current.last_synced = value.current.last_synced.max(last);
+                }
                 (value.reload
                     || value.persisted.as_ref() != Some(&value.current)
                     || observed > value.current.checkpoint)
@@ -198,16 +266,20 @@ impl Manager {
             .map_or_else(|| seed(entry), |saved| saved.checkpoint.max(seed(entry)))
     }
 
+    pub(super) fn coordinator_last_synced(&self, id: &str) -> u64 {
+        self.published
+            .get(id)
+            .and_then(|p| p.persisted.as_ref())
+            .filter(|saved| saved.identity == identity(&self.manifest.feeds[id]))
+            .map_or(0, |saved| saved.last_synced)
+    }
+
     pub(super) fn progress_store(&self, id: &str) -> Option<crate::presence::ManifestStore> {
-        let entry = &self.manifest.feeds[id];
-        let name = entry
-            .native
+        let progress = SqlProgress::new(&self.manifest.feeds[id]);
+        self.base
+            .authority
             .as_ref()
-            .map(|native| format!("{:016x}{:016x}", native.gid.high, native.gid.low))
-            .unwrap_or_else(|| "rust".into());
-        self.base.authority.as_ref().map(|authority| {
-            authority.checkpoint_store(&format!("{}/coordinator/{name}", self.key(id)))
-        })
+            .map(|authority| progress.store(authority, &self.key(id)))
     }
 
     async fn finish_published_progress(&mut self) -> Result<()> {

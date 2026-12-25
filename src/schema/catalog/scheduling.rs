@@ -234,7 +234,10 @@ impl Task {
             let (checkpoint, _) = load(&mut connection, &self.feed).await?;
             let catalog = physical_catalog(&mut connection, &self.feed, checkpoint).await?;
             down = Some(connection);
-            (checkpoint, catalog)
+            (
+                config.recovery_checkpoint(&self.feed, checkpoint).await?,
+                catalog,
+            )
         };
         catalog.table_route = Default::default();
         let mut pd = config.connect_pd().await?;
@@ -282,10 +285,12 @@ impl Task {
                     .await?;
                 if scheduled.elapsed() >= Duration::from_millis(500) {
                     sink_checkpoint = if let Some(down) = &mut down {
-                        sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-                            .bind(&self.feed)
-                            .fetch_one(down)
-                            .await?
+                        let barrier =
+                            sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                                .bind(&self.feed)
+                                .fetch_one(down)
+                                .await?;
+                        config.recovery_checkpoint(&self.feed, barrier).await?
                     } else {
                         published_meta = self.published().await?;
                         let meta = published_meta

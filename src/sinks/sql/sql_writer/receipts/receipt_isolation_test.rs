@@ -21,15 +21,20 @@ async fn acknowledged_receipts_remain_independent_of_a_blocked_replay_flush() ->
         .await?;
     let commits = (1..=64).collect::<Vec<u64>>();
     let mut blocked = first.begin().await?;
+    sqlx::query("INSERT INTO tidb_cdc.dml_commits VALUES(?,1,?,0)")
+        .bind(&feed)
+        .bind(hash.as_slice())
+        .execute(&mut *blocked)
+        .await?;
     assert_eq!(
-        pending(&mut blocked, &feed, 0, hash, &commits, true).await?,
+        pending(&mut blocked, &feed, 0, hash, &commits).await?,
         commits
     );
     let mut independent = second.begin().await?;
     let started = std::time::Instant::now();
     let result = tokio::time::timeout(
         std::time::Duration::from_secs(3),
-        pending(&mut independent, &feed, 0, hash, &[1000, 1001], true),
+        pending(&mut independent, &feed, 0, hash, &[1000, 1001]),
     )
     .await;
     // Release the first transaction before propagating a timeout. The strict
@@ -38,7 +43,6 @@ async fn acknowledged_receipts_remain_independent_of_a_blocked_replay_flush() ->
     let outcome = result.map_err(anyhow::Error::from).and_then(|r| r);
     if let Ok(stamps) = &outcome {
         assert_eq!(stamps, &[1001]);
-        finish(&mut independent, &feed, stamps).await?;
         independent.commit().await?;
     } else {
         independent.rollback().await?;
@@ -53,7 +57,7 @@ async fn acknowledged_receipts_remain_independent_of_a_blocked_replay_flush() ->
             .bind(&feed)
             .fetch_all(&mut witness)
             .await?;
-    assert_eq!(rows, [(1000, true), (1001, true)]);
+    assert_eq!(rows, [(1000, true)]);
     for connection in [&mut first, &mut second, &mut witness] {
         let isolation: String = sqlx::query_scalar("SELECT @@SESSION.transaction_isolation")
             .fetch_one(connection)

@@ -324,17 +324,6 @@ pub(in crate::redo) async fn run(
     for (_, file) in spool.groups.values_mut() {
         file.flush()?;
     }
-    // Use precisely the existing range-admission markers before any actor can
-    // commit. Standalone takeover must drain even an unacknowledged window.
-    for marker in ["enabled", "admitted-v1"] {
-        sqlx::query("INSERT IGNORE INTO tidb_cdc.redo_range_progress VALUES(?,?,0,X'',X'',?,?)")
-            .bind(&namespace)
-            .bind(marker)
-            .bind(root)
-            .bind(root)
-            .execute(&mut *down)
-            .await?;
-    }
     if let Some(authority) = authority {
         let captures = authority.captures().await?;
         ensure!(!captures.is_empty(), "redo replay has no live capture");
@@ -421,8 +410,8 @@ pub(in crate::redo) async fn run(
     if let Some(authority) = authority {
         authority.check().await?;
     }
-    // Committed group receipts make an old-protocol retry safe even when one
-    // peer returned404 after another group atomically committed its window.
+    // A partial window remains unacknowledged. The normal replay path
+    // reapplies it using the same idempotent row operations.
     if !fallback {
         log::info!("redo SQL window acknowledged: first={first} end={last} timestamps={count} groups={} rows={row_count}",groups.len());
     }
@@ -443,7 +432,7 @@ pub(super) async fn apply_file(
     downstream: &str,
     budget: usize,
 ) -> Result<u64> {
-    let last = validate(root, members)?;
+    validate(root, members)?;
     ensure!(
         shape.span.is_some(),
         "redo windows require source-key geometry"
@@ -494,53 +483,15 @@ pub(super) async fn apply_file(
     cursor.finish()?;
     drop(cursor);
     offsets.push((begin, file.stream_position()?));
-    let physical = shape.span.as_ref().map_or(0, |span| span.table_id);
-    let start = shape
-        .span
-        .as_ref()
-        .map_or(&[][..], |span| span.start.as_slice());
-    let end = shape
-        .span
-        .as_ref()
-        .map_or(&[][..], |span| span.end.as_slice());
     let mut tx = down.begin().await?;
-    let actual: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
-        .bind(&meta.id)
-        .fetch_one(&mut *tx)
-        .await?;
-    ensure!(actual >= root, "redo root checkpoint regressed");
-    if actual >= last {
-        tx.commit().await?;
-        return Ok(0);
-    }
-    let id = shape.id()?;
-    sqlx::query("INSERT IGNORE INTO tidb_cdc.redo_range_progress VALUES(?,?,?,?,?,?,?)")
-        .bind(&namespace)
-        .bind(&id)
-        .bind(physical)
-        .bind(start)
-        .bind(end)
-        .bind(actual)
-        .bind(actual)
-        .execute(&mut *tx)
-        .await?;
-    let saved:Receipt = sqlx::query_as("SELECT table_id,start_key,end_key,ts,deleted_ts FROM tidb_cdc.redo_range_progress WHERE feed=? AND span=? FOR UPDATE").bind(&namespace).bind(&id).fetch_one(&mut *tx).await?;
-    ensure!(
-        saved.0 == physical && saved.1 == start && saved.2 == end && saved.3 <= saved.4,
-        "redo range geometry or progress changed"
-    );
-    let acknowledged = progress(&mut tx, &namespace).await?;
+    let acknowledged = earlier;
     let mut count = 0;
-    let mut synced_ts = 0;
     if insert_only {
         // These members already share one atomic transaction and schema.
         // Keep source order while filling the existing bounded insert batch
         // across timestamps; its row, byte and packet limits still apply.
         let mut batch = apply::Rows::new(downstream, budget, false)?;
         for (member, (begin, end)) in members.iter().zip(offsets) {
-            if member.ts <= actual {
-                continue;
-            }
             file.seek(SeekFrom::Start(begin))?;
             while file.stream_position()? < end {
                 let bytes = next_packet(&mut file)?.context("truncated redo window spool")?;
@@ -554,16 +505,12 @@ pub(super) async fn apply_file(
                         .write(&mut tx, &record, validated, &apply::feed(&meta.id))
                         .await?;
                     count += 1;
-                    synced_ts = synced_ts.max(record.ts()?);
                 }
             }
         }
         batch.flush(&mut tx).await?;
     } else {
         for (member, (begin, end)) in members.iter().zip(offsets) {
-            if member.ts <= actual {
-                continue;
-            }
             for phase in [Phase::Delete, Phase::Insert] {
                 let mut batch = apply::Rows::new(downstream, budget, phase == Phase::Delete)?;
                 file.seek(SeekFrom::Start(begin))?;
@@ -580,7 +527,6 @@ pub(super) async fn apply_file(
                             .await?;
                         if phase == Phase::Insert {
                             count += 1;
-                            synced_ts = synced_ts.max(record.ts()?);
                         }
                     }
                 }
@@ -588,15 +534,6 @@ pub(super) async fn apply_file(
             }
         }
     }
-    sqlx::query(
-        "UPDATE tidb_cdc.redo_range_progress SET ts=?,deleted_ts=? WHERE feed=? AND span=?",
-    )
-    .bind(saved.3.max(last))
-    .bind(saved.4.max(last))
-    .bind(&namespace)
-    .bind(&id)
-    .execute(&mut *tx)
-    .await?;
     if let Some(authority) = authority {
         authority.check().await?;
     }
@@ -605,13 +542,6 @@ pub(super) async fn apply_file(
         // Admission's earlier proof cannot authorize a later precommit check.
         probes.alive(&mut tx, token, url).await?;
     }
-    crate::synced_status::record(
-        &mut tx,
-        &apply::feed(&meta.id),
-        &format!("range/{id}"),
-        synced_ts,
-    )
-    .await?;
     tx.commit().await?;
     Ok(count)
 }

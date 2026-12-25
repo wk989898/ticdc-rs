@@ -400,8 +400,35 @@ pub(crate) async fn stream_selected(
     selected: Option<&std::collections::HashMap<i64, bool>>,
     size_range: bool,
 ) -> Result<u64> {
-    use std::collections::{HashMap, HashSet};
     let physical = Table::record_table_index(tables.iter().copied());
+    stream_planned(
+        down, tables, jobs, pipeline, ts, control, pd, selected, size_range, &physical, None,
+    )
+    .await
+}
+
+/// A complete single-commit page with one immutable decision per raw row.
+/// Only the ordered writer can supply this after persisting all decisions.
+pub(crate) struct PlannedPage {
+    pub rows: Vec<crate::cdcpb::event::Row>,
+    pub plans: Vec<crate::delivery::Plan>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn stream_planned(
+    down: &mut sqlx::MySqlConnection,
+    tables: &[&Table],
+    jobs: &Table,
+    pipeline: &mut crate::pipeline::Pipeline,
+    ts: u64,
+    control: &mut crate::worker::Control,
+    pd: &mut crate::source::Pd,
+    selected: Option<&std::collections::HashMap<i64, bool>>,
+    size_range: bool,
+    physical: &std::collections::HashMap<i64, usize>,
+    page: Option<&PlannedPage>,
+) -> Result<u64> {
+    use std::collections::{HashMap, HashSet};
     let table_index = |row: &crate::cdcpb::event::Row| -> Result<(usize, i64)> {
         let id = Table::record_table_id(&row.key).context("invalid record key")?;
         Ok((
@@ -423,14 +450,20 @@ pub(crate) async fn stream_selected(
         control
             .maintain(pd, &pipeline.feed, pipeline.checkpoint)
             .await?;
-        let rows = pipeline.store.batch(ts, &after, None).await?;
+        let fetched;
+        let rows = if let Some(page) = page {
+            &page.rows
+        } else {
+            fetched = pipeline.store.batch(ts, &after, None).await?;
+            &fetched
+        };
         if rows.is_empty() {
             break;
         }
         after = rows.last().unwrap().key.clone();
         let mut routed = Vec::with_capacity(rows.len());
         let mut ids = Vec::with_capacity(rows.len());
-        for row in &rows {
+        for row in rows {
             if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(row) {
                 continue;
             }
@@ -441,17 +474,27 @@ pub(crate) async fn stream_selected(
             ids.push(id);
             routed.push((tables[i], row));
         }
-        let plans = control
-            .event_filter
-            .plan_page(
-                &routed,
-                &mut pipeline.store,
-                &control.integrity,
-                &control.upstream,
-                control.output_raw_change_event,
-            )
-            .await?;
-        for ((id, (_, row)), plan) in ids.into_iter().zip(routed).zip(plans) {
+        let planned;
+        let plans = if let Some(page) = page {
+            ensure!(
+                routed.len() == rows.len() && page.plans.len() == rows.len(),
+                "incomplete ordered delivery page"
+            );
+            &page.plans
+        } else {
+            planned = control
+                .event_filter
+                .plan_page(
+                    &routed,
+                    &mut pipeline.store,
+                    &control.integrity,
+                    &control.upstream,
+                    control.output_raw_change_event,
+                )
+                .await?;
+            &planned
+        };
+        for ((id, (_, row)), &plan) in ids.into_iter().zip(routed).zip(plans) {
             if !plan.is_empty() {
                 control.synced_ts = control.synced_ts.max(row.commit_ts);
                 let bytes = crate::sql_writer::raw_kv_size(row);
@@ -459,6 +502,9 @@ pub(crate) async fn stream_selected(
                 size = size.saturating_add(bytes);
                 plans_by_table.entry(id).or_default().observe(row, plan);
             }
+        }
+        if page.is_some() {
+            break;
         }
     }
     if size_range {
@@ -533,12 +579,21 @@ pub(crate) async fn stream_selected(
             control
                 .maintain(pd, &pipeline.feed, pipeline.checkpoint)
                 .await?;
-            let rows = pipeline.store.batch(ts, &after, None).await?;
+            let fetched;
+            let rows = if let Some(page) = page {
+                if !after.is_empty() {
+                    break;
+                }
+                &page.rows
+            } else {
+                fetched = pipeline.store.batch(ts, &after, None).await?;
+                &fetched
+            };
             if rows.is_empty() {
                 break;
             }
             after = rows.last().unwrap().key.clone();
-            for row in &rows {
+            for (offset, row) in rows.iter().enumerate() {
                 if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(row) {
                     continue;
                 }
@@ -547,13 +602,17 @@ pub(crate) async fn stream_selected(
                     continue;
                 }
                 let table = tables[i];
-                let plan = crate::delivery::Plan::from_bits(
-                    pipeline
-                        .store
-                        .delivery_plan(row)
-                        .await?
-                        .context("missing SQL delivery plan")?,
-                )?;
+                let plan = if let Some(page) = page {
+                    page.plans[offset]
+                } else {
+                    crate::delivery::Plan::from_bits(
+                        pipeline
+                            .store
+                            .delivery_plan(row)
+                            .await?
+                            .context("missing SQL delivery plan")?,
+                    )?
+                };
                 if plan.is_empty() {
                     continue;
                 }
@@ -567,6 +626,22 @@ pub(crate) async fn stream_selected(
                         )
                         .await?;
                     delayed = true;
+                    if control.sql_transport.needs_range_size() {
+                        if let Some(window) = &control.sql_writer.ordered_schemas {
+                            validated = window
+                                .cached_tables(
+                                    down,
+                                    tables,
+                                    physical,
+                                    modes.keys().copied(),
+                                    control.sql_transport.max_packet().unwrap_or(0),
+                                )
+                                .await
+                                .map_err(|e| {
+                                    crate::ddl::validation_error("DML target schema", e)
+                                })?;
+                        }
+                    }
                 }
                 if (control.checkpoint_override || control.allow_missing_targets)
                     && !control.deferred_tables.contains(&table.qualified)

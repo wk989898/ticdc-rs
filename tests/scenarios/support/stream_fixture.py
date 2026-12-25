@@ -1,6 +1,9 @@
 """Fixture lifecycle for the local single-table Rust CDC integration tests."""
 
+import base64
 import difflib
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -9,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
+import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -143,6 +148,31 @@ class StreamFixture:
     def where_feed(self):
         return f"WHERE SUBSTRING_INDEX(CAST(feed AS CHAR),':',-1)='{self.logical}'"
 
+    def checkpoint(self, from_snapshot=True):
+        # Match standalone::Standalone::open. The SQL timestamp can remain
+        # at the last schema barrier for the entire incremental test.
+        row = self.down(
+            "SELECT CAST(c.feed AS CHAR), c.ts, s.ts, i.token FROM tidb_cdc.checkpoints c "
+            "LEFT JOIN tidb_cdc.snapshots s USING(feed) CROSS JOIN tidb_cdc.sink_identity i "
+            + self.where_feed() + (" AND s.done=1" if from_snapshot else ""),
+            check=False,
+        )
+        if not row:
+            return 0
+        feed, barrier, baseline, token = row.split("\t")
+        identity = [feed, list(uuid.UUID(token).bytes), None if baseline == "NULL" else int(baseline)]
+        encoded = json.dumps(identity, separators=(",", ":"), ensure_ascii=False).encode()
+        key = "/tidb/ticdc-rs/standalone/" + hashlib.sha256(encoded).hexdigest()
+        request = urllib.request.Request(
+            self.env["PD"] + "/v3/kv/range",
+            data=json.dumps({"key": base64.b64encode(key.encode()).decode()}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            records = json.load(response).get("kvs", [])
+        saved = int(base64.b64decode(records[0]["value"])) if records else 0
+        return max(int(barrier), saved)
+
     def observe_partial_snapshot(self, maximum):
         for _ in range(1000):
             self.alive()
@@ -173,14 +203,7 @@ class StreamFixture:
         for _ in range(attempts):
             self.alive()
             if barrier:
-                statement = (
-                    "SELECT c.ts FROM tidb_cdc.checkpoints c JOIN tidb_cdc.snapshots s USING(feed) "
-                    f"{self.where_feed()} AND s.done=1"
-                    if from_snapshot
-                    else f"SELECT ts FROM tidb_cdc.checkpoints {self.where_feed()}"
-                )
-                checkpoint = self.down(statement, check=False)
-                if not checkpoint.isdecimal() or int(checkpoint) < target:
+                if self.checkpoint(from_snapshot) < target:
                     time.sleep(interval)
                     continue
             expected = self.sql(query, downstream=False).stdout

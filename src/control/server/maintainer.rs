@@ -812,8 +812,9 @@ impl Service {
         let _creation = self.drain.enter(work.binding.cluster_id)?;
         authority.check().await?;
         tasks.remove(&request.feed);
-        let mut config = project(self.base.clone(), &work.entry);
+        let mut config = self.base.clone();
         config.authority = Some(authority.clone());
+        let mut config = project(config, &work.entry);
         config.gc_revision = Some(request.revision);
         use sha2::{Digest, Sha256};
         let directory = self
@@ -1206,6 +1207,9 @@ pub(super) fn project(mut config: Config, entry: &Entry) -> Config {
     config.integrity = entry.integrity.clone();
     config.batch_size = entry.batch_size;
     config.mq = entry.mq();
+    config.sql_progress =
+        (config.authority.is_some() && entry.redo.is_none() && !entry.blackhole())
+            .then(|| super::progress::SqlProgress::new(entry));
     config.sorter = entry.sorter.clone();
     config
 }

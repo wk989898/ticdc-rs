@@ -209,6 +209,9 @@ pub struct Store {
     selection: Option<Arc<Vec<u64>>>,
     cursor: Option<(u64, Vec<u8>, Vec<u8>)>,
     read_only: bool,
+    // Every committed-row index in this layout starts with the commit TSO.
+    // There is no independent per-span retirement frontier.
+    transaction_order: bool,
     reuse_delivery_page: bool,
     delivery_page: Option<DeliveryPage>,
     event_store_compression: Option<event_store_options::Spec>,
@@ -247,6 +250,18 @@ pub(crate) fn order_key(row: &EventRow) -> Vec<u8> {
     key
 }
 impl Store {
+    pub(crate) fn use_transaction_order(&mut self) -> Result<()> {
+        ensure!(
+            !self.read_only
+                && self.tx.is_none()
+                && self.usage.written == 0
+                && Arc::strong_count(&self._files) == 1,
+            "transaction ordering requires a fresh sorter"
+        );
+        self.transaction_order = true;
+        Ok(())
+    }
+
     pub(crate) fn track_event_store(&self) {
         self._files.event_store_usage.get_or_init(Default::default);
     }
@@ -588,6 +603,7 @@ impl Store {
             selection: None,
             cursor: None,
             read_only: false,
+            transaction_order: false,
             reuse_delivery_page: false,
             delivery_page: None,
             event_store_compression: None,
@@ -620,6 +636,7 @@ impl Store {
             selection: None,
             cursor: None,
             read_only: true,
+            transaction_order: self.transaction_order,
             reuse_delivery_page: false,
             delivery_page: None,
             event_store_compression: self.event_store_compression,
@@ -802,10 +819,7 @@ impl Store {
             }
             _ => false,
         };
-        let span = storage::key(
-            Index::Span,
-            &[&crate::codec::comparable(&row.key), &ts.to_be_bytes()],
-        );
+        let transaction_order = self.transaction_order;
         self.mutate(|db, tx, budget| {
             if let Some(old_order) = old_order.filter(|old_order| *old_order != order) {
                 db.remove(tx, Self::row_key(Index::Order, ts, old_order))?;
@@ -822,7 +836,9 @@ impl Store {
                 budget,
             )?;
             if old_meta.is_none() {
-                db.put(tx, span, Vec::new(), budget)?;
+                if !transaction_order {
+                    db.put(tx, Self::span_key(ts, &row.key), Vec::new(), budget)?;
+                }
                 tx.usage.rows += 1;
             }
             tx.usage.bytes = tx.usage.bytes.saturating_sub(old_size) + size;
@@ -1015,6 +1031,13 @@ impl Store {
         }
     }
 
+    fn span_key(ts: u64, key: &[u8]) -> Vec<u8> {
+        storage::key(
+            Index::Span,
+            &[&crate::codec::comparable(key), &ts.to_be_bytes()],
+        )
+    }
+
     fn span_bounds(start: &[u8], end: &[u8]) -> std::ops::Range<Vec<u8>> {
         storage::key(Index::Span, &[start])..storage::key(Index::Span, &[end])
     }
@@ -1053,19 +1076,20 @@ impl Store {
             let span_bounds = Self::span_bounds(start, end);
             // Sparse spans, especially DDL amid busy DML, are cheaper to
             // answer from the key index without visiting the time index.
-            let mut probe = self.db.range(&mut view, span_bounds.clone())?;
-            let mut sampled = BTreeSet::new();
-            for _ in 0..SPAN_PROBE_ROWS {
-                let Some(entry) = probe.next() else {
-                    return Ok(sampled.into_iter().take(limit).collect());
-                };
-                let (key, _) = entry?;
-                let ts = Self::span_stamp(&key)?;
-                if ts >= lower && ts <= upper && selected(ts) {
-                    sampled.insert(ts);
+            if !self.transaction_order {
+                let mut probe = self.db.range(&mut view, span_bounds.clone())?;
+                let mut sampled = BTreeSet::new();
+                for _ in 0..SPAN_PROBE_ROWS {
+                    let Some(entry) = probe.next() else {
+                        return Ok(sampled.into_iter().take(limit).collect());
+                    };
+                    let (key, _) = entry?;
+                    let ts = Self::span_stamp(&key)?;
+                    if ts >= lower && ts <= upper && selected(ts) {
+                        sampled.insert(ts);
+                    }
                 }
             }
-            drop(probe);
 
             let mut stamps = Vec::new();
             // Seek from the previous page's TSO. Dense ranges can fill the page
@@ -1075,7 +1099,14 @@ impl Store {
                 &mut view,
                 Self::timestamp_bounds(Index::Metadata, lower, upper),
             )?;
-            for _ in 0..TIME_SCAN_LIMIT {
+            // DDL lookahead and source handoff still need prefix/range probes
+            // in the transaction layout. Stream metadata to the upper bound.
+            let scan_limit = if self.transaction_order {
+                usize::MAX
+            } else {
+                TIME_SCAN_LIMIT
+            };
+            for _ in 0..scan_limit {
                 let Some(entry) = entries.next() else {
                     return Ok(stamps);
                 };
@@ -1128,6 +1159,11 @@ impl Store {
             Some(_) => return Ok(false),
             None => 0,
         };
+        if self.transaction_order {
+            return Ok(!self
+                .matching_stamps(after, upper, &span.start, &span.end, None, 1)?
+                .is_empty());
+        }
         let selected = |ts| {
             self.selection
                 .as_ref()
@@ -1218,6 +1254,59 @@ impl Store {
             Some(prefix),
             128,
         )
+    }
+
+    /// Enumerate complete data commits inside an already validated ordered
+    /// window. DDL control records never become dispatcher work.
+    /// Only a complete, bounded set of distinct integer record keys can
+    /// authorize overlap. The receiver still validates the target schemas.
+    pub(crate) fn transaction_window(
+        &mut self,
+        checkpoint: u64,
+        end: u64,
+        jobs: &[u8],
+        check_overlap: bool,
+    ) -> Result<(Vec<u64>, Option<BTreeSet<i64>>)> {
+        ensure!(
+            self.transaction_order && checkpoint < end,
+            "invalid transaction window"
+        );
+        storage::blocking(|| {
+            let view = self.db.view(self.tx.as_mut())?;
+            let bounds = Self::timestamp_bounds(Index::Metadata, checkpoint + 1, end);
+            let mut stamps = Vec::new();
+            let limit = (self.spec.memory_quota_bytes / 2048).min(65536) as usize;
+            let mut keys = HashSet::<[u8; 19]>::new();
+            let mut tables = check_overlap.then(BTreeSet::new);
+            for entry in self.db.range(&view, bounds)? {
+                let (key, _) = entry?;
+                let ts = storage::time(&key)?;
+                let raw = key.get(9..).context("short transaction metadata key")?;
+                if raw.starts_with(jobs) {
+                    continue;
+                }
+                if let Some(ids) = &mut tables {
+                    let distinct =
+                        keys.len() < limit && raw.try_into().is_ok_and(|key| keys.insert(key));
+                    if let Some(id) = crate::codec::Table::record_table_id(raw) {
+                        ids.insert(id);
+                    } else {
+                        anyhow::bail!("invalid transaction record key");
+                    }
+                    if !distinct || ids.len() > 8 {
+                        tables = None;
+                    }
+                }
+                if stamps.last() != Some(&ts) {
+                    ensure!(
+                        stamps.len() < ORDERED_COMMITS,
+                        "oversized transaction window"
+                    );
+                    stamps.push(ts);
+                }
+            }
+            Ok((stamps, tables))
+        })
     }
 
     /// Fingerprint the rows in (checkpoint, end] independently of the paged
@@ -1376,7 +1465,7 @@ impl Store {
         after: &[u8],
         prefix: Option<&[u8]>,
     ) -> Result<Vec<EventRow>> {
-        self.batch_range(ts, after, prefix, None).await
+        self.batch_range(ts, ts, after, prefix, None).await
     }
 
     pub(crate) async fn batch_span(
@@ -1385,18 +1474,34 @@ impl Store {
         after: &[u8],
         span: &crate::source::Span,
     ) -> Result<Vec<EventRow>> {
-        self.batch_range(ts, after, None, Some(span)).await
+        self.batch_range(ts, ts, after, None, Some(span)).await
+    }
+
+    /// A frame may cross commit boundaries. The receiver still checks each
+    /// (commit TSO, start TSO) and commits each source transaction separately.
+    pub(crate) async fn transaction_page(
+        &mut self,
+        ts: u64,
+        upper: u64,
+        after: &[u8],
+    ) -> Result<Vec<EventRow>> {
+        ensure!(
+            self.transaction_order && self.selection.is_none() && ts <= upper,
+            "invalid transaction sorter window"
+        );
+        self.batch_range(ts, upper, after, None, None).await
     }
 
     async fn batch_range(
         &mut self,
         ts: u64,
+        upper: u64,
         after: &[u8],
         prefix: Option<&[u8]>,
         span: Option<&crate::source::Span>,
     ) -> Result<Vec<EventRow>> {
         let started = Instant::now();
-        let result = self.read_batch(ts, after, prefix, span).await;
+        let result = self.read_batch(ts, upper, after, prefix, span).await;
         if let Ok((_, bytes)) = &result {
             if self._files.event_store_usage.get().is_some() {
                 let metrics = &*crate::ticdc_metrics::CAPTURE;
@@ -1418,12 +1523,13 @@ impl Store {
     async fn read_batch(
         &mut self,
         ts: u64,
+        upper: u64,
         after: &[u8],
         prefix: Option<&[u8]>,
         span: Option<&crate::source::Span>,
     ) -> Result<(Vec<EventRow>, usize)> {
         self.delivery_page = None;
-        let reuse = self.can_reuse_delivery_page();
+        let reuse = ts == upper && self.can_reuse_delivery_page();
         let files = self._files.clone();
         let _reading = payloads::Reading::new(&files.pins);
         ensure!(
@@ -1438,7 +1544,7 @@ impl Store {
                 "invalid record prefix"
             );
         }
-        let mut bounds = Self::timestamp_bounds(Index::Order, ts, ts);
+        let mut bounds = Self::timestamp_bounds(Index::Order, ts, upper);
         if !after.is_empty() {
             let order = match self
                 .cursor
@@ -1478,7 +1584,7 @@ impl Store {
             let mut entries = Vec::new();
             let mut bytes = 0usize;
             for pair in self.db.range(&mut view, bounds)? {
-                let (_, value) = pair?;
+                let (index, value) = pair?;
                 let key = &value[8..];
                 if prefix.is_some_and(|prefix| !key.starts_with(prefix)) {
                     continue;
@@ -1493,7 +1599,12 @@ impl Store {
                 if !entries.is_empty() && bytes.saturating_add(size) > budget {
                     break;
                 }
-                entries.push((key.to_vec(), size));
+                let commit = if ts == upper {
+                    ts
+                } else {
+                    storage::time(&index)?
+                };
+                entries.push((commit, key.to_vec(), size));
                 bytes += size;
                 if entries.len() == 256 || bytes >= budget {
                     break;
@@ -1503,7 +1614,7 @@ impl Store {
                 page = None;
             }
             let mut selected = Vec::with_capacity(entries.len());
-            for (key, size) in entries {
+            for (ts, key, size) in entries {
                 let raw = self
                     .db
                     .get(&mut view, &Self::row_key(Index::Pending, ts, &key))?
@@ -1547,7 +1658,7 @@ impl Store {
         }
         if let Some(row) = rows.last() {
             self.stats.batch(rows.len(), bytes);
-            self.cursor = Some((ts, row.key.clone(), order_key(row)));
+            self.cursor = Some((row.commit_ts, row.key.clone(), order_key(row)));
             self.delivery_page = page;
         }
         Ok((rows, bytes))
@@ -1573,6 +1684,7 @@ impl Store {
         });
         #[cfg(feature = "sorter-btree")]
         let _ = contiguous;
+        let transaction_order = self.transaction_order;
         self.mutate(|db, tx, _| {
             let remove_row_entry = |tx: &mut storage::Transaction, key: Vec<u8>, size: Option<usize>| {
                 #[cfg(not(feature = "sorter-btree"))]
@@ -1617,14 +1729,9 @@ impl Store {
                     8 + key.len(),
                 )?;
                 remove_row_entry(tx, Self::row_key(Index::Delivery, ts, &key), None)?;
-                db.remove_known(
-                    tx,
-                    storage::key(
-                        Index::Span,
-                        &[&crate::codec::comparable(&key), &ts.to_be_bytes()],
-                    ),
-                    0,
-                )?;
+                if !transaction_order {
+                    db.remove_known(tx, Self::span_key(ts, &key), 0)?;
+                }
                 tx.usage.rows -= 1;
                 tx.usage.bytes -= timestamp(&meta[..8])?;
             }
@@ -1680,6 +1787,10 @@ impl Store {
         let started = Instant::now();
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         self.delivery_page = None;
+        ensure!(
+            !self.transaction_order,
+            "cannot retire a partial transaction by span"
+        );
         let mut retired_rows = 0;
         let mut bounds = Self::span_bounds(&span.start, &span.end);
         loop {
@@ -1897,3 +2008,6 @@ mod resident_budget_test;
 
 #[cfg(test)]
 mod presence_tests;
+
+#[cfg(test)]
+mod transaction_tests;

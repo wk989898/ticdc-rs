@@ -13,12 +13,15 @@ include!("inline_tests.rs");
 #[path = "native_writer_observer.rs"]
 pub(crate) mod native_writer_observer;
 
+pub(crate) const MAX_TRANSACTION_DISPATCHERS: u32 = 4;
+
 const OPTIONS: [(&str, &str); 2] = [
     ("multi-stmt-enable", "enable_multi_statement"),
     ("cache-prep-stmts", "enable_cache_prepared_statement"),
 ];
 pub(crate) fn option(key: &str) -> bool {
-    key == "worker-count" || OPTIONS.iter().any(|(k, _)| *k == key)
+    matches!(key, "worker-count" | "transaction-dispatcher-count")
+        || OPTIONS.iter().any(|(k, _)| *k == key)
 }
 pub(crate) fn native_key(key: &str) -> bool {
     key == "worker_count" || OPTIONS.iter().any(|(_, k)| *k == key)
@@ -59,6 +62,7 @@ pub(crate) struct Spec {
     pub multi: bool,
     pub cache: bool,
     pub(crate) workers: Option<u64>,
+    pub(crate) transaction_dispatchers: u32,
     deadlines: crate::sql_timeout::Spec,
 }
 impl Default for Spec {
@@ -67,6 +71,7 @@ impl Default for Spec {
             multi: true,
             cache: true,
             workers: None,
+            transaction_dispatchers: MAX_TRANSACTION_DISPATCHERS,
             deadlines: crate::sql_timeout::Spec::default(),
         }
     }
@@ -96,7 +101,25 @@ impl Spec {
             ensure!(value > 0, "invalid SQL worker-count");
             Some(value.min(1024) as u64)
         };
+        let transaction_dispatchers = match uri.get("transaction-dispatcher-count") {
+            b"" => MAX_TRANSACTION_DISPATCHERS,
+            value => {
+                ensure!(
+                    cfg!(feature = "sorter-txn"),
+                    "transaction-dispatcher-count requires sorter-txn"
+                );
+                let count = std::str::from_utf8(value)?
+                    .parse::<u32>()
+                    .context("invalid transaction-dispatcher-count")?;
+                ensure!(
+                    (1..=MAX_TRANSACTION_DISPATCHERS).contains(&count),
+                    "transaction-dispatcher-count must be between 1 and {MAX_TRANSACTION_DISPATCHERS}"
+                );
+                count
+            }
+        };
         Ok(Self {
+            transaction_dispatchers,
             multi: boolean(uri.get("multi-stmt-enable"))?,
             cache: boolean(uri.get("cache-prep-stmts"))?,
             workers,
@@ -691,6 +714,9 @@ pub(crate) struct State {
     shared_pool: bool,
 }
 impl State {
+    pub(crate) fn transaction_dispatchers(&self) -> u32 {
+        self.spec.transaction_dispatchers
+    }
     pub(crate) fn pool(&self) -> Option<std::sync::Arc<crate::sql_pool::Pool>> {
         self.pool.clone()
     }

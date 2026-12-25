@@ -10,6 +10,7 @@ async fn coordinator_exposes_only_confirmed_progress_for_the_current_incarnation
     let saved = Record {
         identity: identity(&entry),
         checkpoint: 200,
+        last_synced: 175,
     };
     manager.manifest.feeds.insert("test".into(), entry);
     manager.published.insert(
@@ -28,6 +29,7 @@ async fn coordinator_exposes_only_confirmed_progress_for_the_current_incarnation
 
     let state = Arc::new(Mutex::new(manager));
     assert_eq!(state.lock().await.coordinator_checkpoint("test"), 200);
+    assert_eq!(state.lock().await.coordinator_last_synced("test"), 175);
     round(&state).await.unwrap();
     assert_eq!(state.lock().await.coordinator_checkpoint("test"), 300);
 
@@ -40,6 +42,7 @@ async fn coordinator_exposes_only_confirmed_progress_for_the_current_incarnation
             entry.generation = Some(token.into());
             manager.persist(next).await.unwrap();
             assert_eq!(manager.coordinator_checkpoint("test"), 150);
+            assert_eq!(manager.coordinator_last_synced("test"), 0);
             assert!(!manager.stats.contains_key("test"));
         }
         round(&state).await.unwrap();
@@ -90,6 +93,7 @@ async fn coordinator_progress_isolates_a_stalled_and_failed_feed() {
             current: Record {
                 identity: identity(&manager.manifest.feeds["a"]),
                 checkpoint: 100,
+                last_synced: 0,
             },
             persisted: None,
             store: Some(crate::presence::ManifestStore::pending_test_store(channel)),
@@ -121,4 +125,13 @@ async fn coordinator_progress_isolates_a_stalled_and_failed_feed() {
     assert!(manager.progress_retry.contains_key("a"));
     assert_eq!(manager.manifest.feeds["b"].state, "finished");
     fs::remove_dir_all(&manager.directory).unwrap();
+}
+
+#[test]
+fn coordinator_reads_legacy_progress_without_creating_event_evidence() {
+    let bytes = br#"{"identity":"previous","checkpoint":123}"#;
+    let saved: Record = serde_json::from_slice(bytes).unwrap();
+    assert_eq!(saved.checkpoint, 123);
+    assert_eq!(saved.last_synced, 0);
+    assert_eq!(serde_json::to_vec(&saved).unwrap(), bytes);
 }

@@ -47,9 +47,9 @@ reachable PD endpoint. `server --pd` overrides `PD`. The capture must also be ab
 by TiKV. When you pass `--pd`, the server can discover TiDB endpoints for that PD cluster while using the SQL
 credentials from `UPSTREAM`. Use URL encoding for special characters in URI credentials.
 
-Set `DOWNSTREAM` to the SQL target for Rust snapshot requests and the metadata registry. A incremental
-incremental SQL changefeed chooses its target with `--sink-uri`. Kafka, Pulsar, and data-storage changefeeds use
-`DOWNSTREAM` for their SQL progress registry. The source SQL account needs table, metadata, and snapshot reads. The
+Set `DOWNSTREAM` to the SQL target for Rust snapshot requests and the metadata registry. An incremental
+SQL changefeed chooses its target with `--sink-uri`. Kafka, Pulsar, and data-storage changefeeds use
+`DOWNSTREAM` for sink bindings and schema metadata. The source SQL account needs table, metadata, and snapshot reads. The
 target or registry account needs the DDL and DML permissions required by the feed and access to its metadata schema
 `tidb_cdc`.
 
@@ -304,6 +304,52 @@ intended recovery point. [Redo CLI](../src/sinks/redo/mod.rs) ·
 | `--disk-quota-bytes` | Redo capture archive log budget. Local cache, temporary decode files, and metadata can add disk usage. |
 
 To build with only the redb sorter, run `cargo build --locked --release --no-default-features --features sorter-btree`.
+For [ordered SQL transactions](architecture.md#ordered-sql-transactions), build every capture with
+`--features sorter-txn` to store and dispatch by commit TSO.
+Use ROW binlogging on MySQL. STATEMENT can reject sink metadata writes with error 1665.
+On eligible MySQL 8 targets this mode overlaps independent DML while committing one
+transaction at a time in global TSO order. Set `worker-count=1` for serial execution.
+For a sufficiently large window of distinct keys and enough sorter memory, the default
+MySQL `worker-count=16` allows four transaction dispatchers with up to four SQL connections
+each. With `worker-count=8`, each of four dispatchers gets up to two connections.
+For a single dispatcher with the same total budget, set `transaction-dispatcher-count=1`
+in the ordered SQL sink URI. For example, compare these settings on the same build
+with `sorter-txn` enabled on every capture.
+
+```text
+mysql://user@host:3306/?transaction-atomicity=ordered&worker-count=16&transaction-dispatcher-count=1
+mysql://user@host:3306/?transaction-atomicity=ordered&worker-count=16&transaction-dispatcher-count=4
+```
+
+The dispatcher count accepts 1 through 4. The default is 4. Only 1 enables up to 16
+connections in a single dispatcher. Counts 2 through 4 cap each dispatcher at four
+connections. Both configurations keep one ordered commit per source transaction.
+
+For all managed feeds, monitor `checkpoint_ts` through `/api/v2/changefeeds/{id}`.
+The Coordinator persists acknowledged progress in etcd. The rows in `tidb_cdc.checkpoints`
+can stay at the last schema or syncpoint barrier during ordinary DML. Keep etcd progress
+and the destination data together when recovering the feed. After a crash the tail
+since the last durable checkpoint can replay in safe mode. Use stable row keys and
+account for duplicate downstream binlog events. Upgrade all captures together.
+New writers leave legacy `dml_commits`, `span_checkpoints` and `redo_range_progress`
+rows unchanged during DML. Older binaries cannot recover the new progress from SQL alone.
+
+Standalone single-table capture stores progress in the upstream PD etcd under
+`/tidb/ticdc-rs/standalone/`. Preserve the downstream `tidb_cdc.sink_identity` together
+with the restored data. Online redo uses the archive manifest. The static
+`tidb_cdc.redo_targets` binding allows offline replay on the same SQL server to inherit
+the confirmed archive prefix after GC. Neither identity table stores a TSO.
+Offline `redo apply` needs
+a writable local archive directory or S3 cache for its `.replay-<archive>-<target>` file.
+Keep this file with the corresponding target. Losing the cursor can cause replay
+or require a new baseline if the archive has already reclaimed the needed history.
+
+Inspect `/api/rust/dispatchers` on each capture. The `transaction_writer` field identifies
+the dispatcher. When present, `transaction_lane_budget` gives the upper bound for this
+request, including pool, memory and transaction count limits. Check active transactions
+in MySQL to measure actual concurrency.
+See [concurrent ordered DML](architecture.md#concurrent-ordered-dml-on-mysql-8)
+for the eligibility checks and recovery behavior.
 Each new sorter session rebuilds its local cache from the changefeed checkpoint, including after a backend switch.
 
 The sorter uses an isolated directory per active feed. The default `sorter-lsm` feature uses RocksDB, which

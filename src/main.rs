@@ -330,7 +330,7 @@ async fn run() -> Result<()> {
             result?;
             let _ = stop.send(true);
             task.await??;
-            log::info!("stopped; downstream checkpoint is durable (GC protection expires after 1 hour)");
+            log::info!("stopped; resume from persisted progress (GC protection expires after 1 hour)");
         }
     }
     Ok(())

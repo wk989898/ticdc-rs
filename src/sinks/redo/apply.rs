@@ -1,5 +1,6 @@
-//! Source-independent, bounded redo replay. The target checkpoint and a whole
-//! source transaction commit together. DDL has a durable per-record intent.
+//! Acknowledge replay after COMMIT. Only DDL and exact syncpoints need a
+//! SQL barrier. Managed capture persists the prefix in the archive manifest.
+mod cursor;
 use super::{
     archive::{self, Meta, Reader},
     codec::{Extension, Record},
@@ -93,12 +94,25 @@ pub(super) fn session_feed(meta: &Meta) -> Result<&str> {
         .filter(|owner| owner.contains(":managed:"))
         .context("managed redo has no controller feed identity")
 }
+#[cfg(test)]
 async fn connect(
     url: &str,
     meta: &Meta,
     start: Option<u64>,
     authority: Option<&crate::presence::Authority>,
 ) -> Result<(MySqlConnection, u64)> {
+    let (down, checkpoint, _) = connect_replay(url, meta, start, authority, None, None).await?;
+    Ok((down, checkpoint))
+}
+
+async fn connect_replay(
+    url: &str,
+    meta: &Meta,
+    start: Option<u64>,
+    authority: Option<&crate::presence::Authority>,
+    offline: Option<&Location>,
+    online: Option<u64>,
+) -> Result<(MySqlConnection, u64, Option<cursor::Cursor>)> {
     let mut down = crate::sql_sink::connect(url).await?;
     crate::configure_session(&mut down).await?;
     if let Some(authority) = authority {
@@ -133,15 +147,7 @@ async fn connect(
     if let Some(owner) = owner {
         super::ranges::admission::start(&mut down, &meta.id).await?;
         if authority.is_none() {
-            let ranges: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM tidb_cdc.redo_range_progress WHERE feed=?",
-            )
-            .bind(super::ranges::feed(owner, &meta.id))
-            .fetch_one(&mut down)
-            .await?;
-            if ranges != 0 {
-                super::ranges::admission::offline(&mut down, &meta.id, owner).await?;
-            }
+            super::ranges::admission::offline(&mut down, &meta.id, owner).await?;
         }
     }
     for statement in ["CREATE TABLE IF NOT EXISTS tidb_cdc.redo_checkpoints(id VARBINARY(128) PRIMARY KEY,ts BIGINT UNSIGNED NOT NULL) ENGINE=InnoDB","CREATE TABLE IF NOT EXISTS tidb_cdc.redo_pending(id VARBINARY(128) PRIMARY KEY,ts BIGINT UNSIGNED NOT NULL,seq BIGINT NOT NULL,done BOOLEAN NOT NULL) ENGINE=InnoDB"] {sqlx::query(statement).execute(&mut down).await?;}
@@ -150,7 +156,35 @@ async fn connect(
             .bind(&meta.id)
             .fetch_optional(&mut down)
             .await?;
-    let checkpoint = saved.unwrap_or(start.unwrap_or(meta.base));
+    // The archive checkpoint describes one online destination. An offline
+    // restore on another SQL server must not inherit it, even if both servers
+    // previously opened the same archive or have identical connection URLs.
+    let target = worker::sink_identity(&mut down).await?;
+    sqlx::query("CREATE TABLE IF NOT EXISTS tidb_cdc.redo_targets (id VARBINARY(128) PRIMARY KEY,token VARCHAR(36) NOT NULL) ENGINE=InnoDB")
+        .execute(&mut down).await?;
+    let binding: Option<String> =
+        sqlx::query_scalar("SELECT token FROM tidb_cdc.redo_targets WHERE id=?")
+            .bind(&meta.id)
+            .fetch_optional(&mut down)
+            .await?;
+    let bound = binding.as_deref().map(uuid::Uuid::parse_str).transpose()? == Some(target);
+    let cursor = match offline {
+        Some(location) => Some(cursor::Cursor::open(location, meta, target).await?),
+        None => None,
+    };
+    let mut confirmed = cursor.as_ref().map_or(0, |cursor| cursor.saved);
+    if bound {
+        confirmed = confirmed.max(meta.checkpoint).max(online.unwrap_or(0));
+    }
+    let checkpoint = saved.map_or(start.unwrap_or(meta.base), |sql| sql.max(confirmed));
+    if online.is_some() && !bound {
+        // On upgrade, the previous implementation stored every COMMIT in
+        // SQL. Require that proof before adopting an existing manifest.
+        ensure!(
+            binding.is_none() && checkpoint >= meta.checkpoint,
+            "online redo target does not cover the archive checkpoint"
+        );
+    }
     ensure!(
         checkpoint >= meta.floor() && checkpoint <= meta.resolved,
         "target checkpoint is outside the retained redo range"
@@ -174,6 +208,13 @@ async fn connect(
             .execute(&mut down)
             .await?;
     }
+    if online.is_some() && !bound {
+        sqlx::query("INSERT INTO tidb_cdc.redo_targets VALUES(?,?)")
+            .bind(&meta.id)
+            .bind(target.to_string())
+            .execute(&mut down)
+            .await?;
+    }
     // A process may die after the checkpoint commits but before witness
     // cleanup. No pending intent means all this archive's witnesses are old.
     let pending: Option<u64> =
@@ -191,7 +232,7 @@ async fn connect(
                 .await?;
         }
     }
-    Ok((down, checkpoint))
+    Ok((down, checkpoint, cursor))
 }
 const DECODED_SCHEMA_BUDGET: usize = 4 << 20;
 #[derive(Default)]
@@ -732,11 +773,12 @@ async fn ddl_record(
         .await?;
     Ok(())
 }
-async fn advance(
+// A DDL intent can already exist on recovery. Never clear it when
+// materializing the preceding prefix.
+async fn align_barrier(
     down: &mut MySqlConnection,
     reader: &Reader,
     id: &str,
-    old: u64,
     ts: u64,
 ) -> Result<()> {
     let mut tx = down.begin().await?;
@@ -745,16 +787,14 @@ async fn advance(
             .bind(id)
             .fetch_one(&mut *tx)
             .await?;
-    ensure!(actual == old, "redo target checkpoint changed");
-    sqlx::query("UPDATE tidb_cdc.redo_checkpoints SET ts=? WHERE id=?")
-        .bind(ts)
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("DELETE FROM tidb_cdc.redo_pending WHERE id=?")
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
+    ensure!(actual <= ts, "redo target barrier changed");
+    if actual < ts {
+        sqlx::query("UPDATE tidb_cdc.redo_checkpoints SET ts=? WHERE id=?")
+            .bind(ts)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
     reader.check()?;
     tx.commit().await?;
     Ok(())
@@ -827,7 +867,6 @@ async fn apply_rows(
     end: Option<i64>,
     validated: &mut HashSet<String>,
 ) -> Result<()> {
-    let mut delivered = false;
     for delete in [true, false] {
         let mut batch = Rows::new(downstream, bytes / 32, delete)?;
         let mut after = 0;
@@ -846,13 +885,9 @@ async fn apply_rows(
                 }
                 ensure!(record.kind()? == 1, "redo row prefix contains DDL");
                 batch.write(down, &record, validated, &feed(id)).await?;
-                delivered |= !delete;
             }
         }
         batch.flush(down).await?;
-    }
-    if delivered {
-        crate::synced_status::record(down, &feed(id), "serial", ts).await?;
     }
     Ok(())
 }
@@ -967,6 +1002,7 @@ async fn transaction(
         false
     };
     if kind == 2 || boundary.is_some() {
+        align_barrier(down, reader, id, old).await?;
         if let Some(end) = boundary {
             stage_mixed_rows(
                 reader,
@@ -1107,15 +1143,9 @@ async fn transaction(
     } else {
         ensure!(kind == 1, "unknown redo record kind");
         if prepared {
-            return advance(down, reader, id, old, ts).await;
+            return Ok(());
         }
         let mut tx = down.begin().await?;
-        let actual: u64 =
-            sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=? FOR UPDATE")
-                .bind(id)
-                .fetch_one(&mut *tx)
-                .await?;
-        ensure!(actual == old, "redo target checkpoint changed");
         apply_rows(
             reader,
             &mut tx,
@@ -1128,11 +1158,6 @@ async fn transaction(
             validated,
         )
         .await?;
-        sqlx::query("UPDATE tidb_cdc.redo_checkpoints SET ts=? WHERE id=?")
-            .bind(ts)
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
         reader.check()?;
         tx.commit().await?;
     }
@@ -1198,7 +1223,9 @@ async fn once_scheduled(
         meta.capture["snapshot"] != true || meta.capture["snapshot_done"] == true,
         "redo initial snapshot is incomplete; wait for capture to finish its baseline or use --follow"
     );
-    let (mut down, mut checkpoint) = connect(url, &meta, options.start, authority).await?;
+    let online = progress.map(|p| meta.checkpoint.max(*p.borrow()));
+    let offline = online.is_none().then_some(location);
+    let (mut down, mut checkpoint, mut cursor) = connect_replay(url, &meta, options.start, authority, offline, online).await?;
     if let Some(observer) = observer {
         observer.acknowledged(checkpoint,crate::synced_status::last(&mut down,&feed(&meta.id)).await?);
     }
@@ -1215,18 +1242,19 @@ async fn once_scheduled(
             super::scheduler::adaptive_replay(&meta,authority,&mut down,url,checkpoint,adaptive).await?;
         }
         if let Some(point)=syncpoint.as_mut().filter(|p|p.next<=checkpoint && p.next<=end) {
+            align_barrier(&mut down,&reader,&meta.id,checkpoint).await?;
             point.write(&mut down,&meta.id,checkpoint,stop.clone()).await?;
             reader.acknowledge(checkpoint).await?;
             if let Some(progress)=progress { let _=progress.send(checkpoint); }
         }
         if checkpoint>=end { break; }
         let limit=syncpoint.as_ref().map_or(end,|p|end.min(p.next));
-        if let Some(ts) = reader.first(checkpoint, limit).await? {
+        let event = reader.first(checkpoint, limit).await?;
+        if let Some(ts) = event {
             let (mut validated, validated_at) = validation_cache.begin("");
             if let Some(last) = super::ranges::window::run(
                 &mut reader,&mut down,&meta,checkpoint,ts,limit,options,&stop,authority,url,&mut validated,
             ).await? {
-                advance(&mut down,&reader,&meta.id,checkpoint,last).await?;
                 checkpoint=last;
             } else {
             transaction(
@@ -1244,13 +1272,18 @@ async fn once_scheduled(
             validation_cache.finish("", validated, validated_at);
         } else {
             reader.check()?;
-            advance(&mut down,&reader,&meta.id,checkpoint,limit).await?;
             checkpoint=limit;
         }
-        // The SQL cursor acknowledges DML. Publish it to capture/GC only after
-        // the exact mapping at this barrier has committed and been reported.
+        // Publish only after all row COMMITs and any exact mapping.
         if let Some(point)=syncpoint.as_mut().filter(|p|p.next==checkpoint) {
+            align_barrier(&mut down,&reader,&meta.id,checkpoint).await?;
             point.write(&mut down,&meta.id,checkpoint,stop.clone()).await?;
+        }
+        if let Some(cursor) = &mut cursor {
+            cursor.persist(checkpoint, checkpoint == end).await?;
+        }
+        if let Some(observer) = observer {
+            observer.acknowledged(checkpoint, event.map_or(0, |_| checkpoint));
         }
         reader.acknowledge(checkpoint).await?;
         if let Some(progress)=progress { let _=progress.send(checkpoint); }

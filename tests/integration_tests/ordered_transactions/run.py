@@ -114,7 +114,14 @@ def exercise(case, up, down, first, second):
     assert t1 < t2 < t3 < t4
     client.request("POST", FEED + "/resume", {})
     batch = blocked(down, captures, "b", t4, 4)
-    assert batch["capture"] == workers[0]["id"] and set(batch["tables"]) == set(ids.values()), batch
+    # The transaction sorter places writer zero by capture ID. The table
+    # sorter uses the capture selected by the first physical table.
+    if "transaction_writer" in batch:
+        assert batch["transaction_writer"] == 0, batch
+        expected = min(node["id"] for node in captures)
+    else:
+        expected = workers[0]["id"]
+    assert batch["capture"] == expected and set(batch["tables"]) == set(ids.values()), batch
 
     def snapshot():
         # Read all four tables and the SQL checkpoint at the same snapshot.
@@ -125,9 +132,9 @@ def exercise(case, up, down, first, second):
     assert initial[:4] == (0, 0, 0, 0) and initial[4] < t1, initial
     first.rollback()
     assert blocked(down, captures, "c", t4, 4)["session_id"] == batch["session_id"]
-    assert snapshot() == (1, 1, 0, 0, t1)
+    assert snapshot() == (1, 1, 0, 0, initial[4])
 
-    # The executor stays alive while the Owner loses the in-flight batch.
+    # Lose the Owner while the ordered window is still in flight.
     status = client.request("GET", "/status")
     assert status["is_owner"], status
     os.kill(status["pid"], signal.SIGKILL)
@@ -140,24 +147,26 @@ def exercise(case, up, down, first, second):
 
     client = wait_for("new Owner", elected)
     wait_for("expired Owner lease", lambda: len(client.request("GET", "/captures")["items"]) == 2)
-    suffix = blocked(down, workers, "c", t4, 3)
-    assert suffix["checkpoint"] == t1 and set(suffix["tables"]) == {ids["c"], ids["d"]}, suffix
-    assert snapshot() == (1, 1, 0, 0, t1)
+    # T1 reached COMMIT, but the dispatcher could not acknowledge the
+    # window while T2 was blocked. A new owner must replay the whole window.
+    suffix = blocked(down, workers, "c", t4, 4)
+    assert suffix["checkpoint"] < t1 and set(suffix["tables"]) == set(ids.values()), suffix
+    assert snapshot() == (1, 1, 0, 0, initial[4])
 
     # Reuse the two locks to observe each intermediate commit before T4
     # overwrites both values. A final table comparison alone would miss this.
     lock(first, "d")
     second.rollback()
-    assert blocked(down, workers, "d", t4, 3)["session_id"] == suffix["session_id"]
-    assert snapshot() == (1, 1, 2, 0, t2)
+    assert blocked(down, workers, "d", t4, 4)["session_id"] == suffix["session_id"]
+    assert snapshot() == (1, 1, 2, 0, initial[4])
     lock(second, "c")
     first.rollback()
-    assert blocked(down, workers, "c", t4, 3)["session_id"] == suffix["session_id"]
-    assert snapshot() == (1, 1, 2, 3, t3)
+    assert blocked(down, workers, "c", t4, 4)["session_id"] == suffix["session_id"]
+    assert snapshot() == (1, 1, 2, 3, initial[4])
     second.rollback()
     caught_up(client, t4)
     final = snapshot()
-    assert final[:4] == (1, 1, 4, 4) and final[4] >= t4, final
+    assert final[:4] == (1, 1, 4, 4) and final[4] == initial[4], final
 
     # A and B continue to advance while C and D are idle. Record visibility
     # latency without tying correctness to a particular TiKV min-ts interval.
@@ -167,9 +176,9 @@ def exercise(case, up, down, first, second):
 
         def visible():
             row = snapshot()
-            expected = n if row[4] >= ts else previous
-            assert row[:4] == (expected, expected, 4, 4), row
-            return row[4] >= ts
+            assert row[4] == initial[4], row
+            assert row[:4] in ((previous, previous, 4, 4), (n, n, 4, 4)), row
+            return row[0] == n
 
         wait_for(f"atomic visibility of {ts}", visible, interval=0.01)
         print(f"Ordered commit {ts} visible after {(time.monotonic() - start) * 1000:.1f} ms", flush=True)

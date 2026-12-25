@@ -371,6 +371,7 @@
             table_route: Default::default(),
             syncpoint: None,
             ordered_transactions: false,
+            sql_progress: None,
             span_sinks: false,
             balance_move_batch_size: 1024,
             coordinator_check_balance_interval: Duration::from_secs(15),

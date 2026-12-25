@@ -1,5 +1,4 @@
-//! A bounded delivery stream. Table placement chooses the executing capture;
-//! one dispatcher delivers an ordered group and commits its durable frontier.
+//! Bounded delivery streams with fenced table, range and transaction dispatchers.
 use crate::{
     catalog::Catalog,
     codec::Table,
@@ -39,6 +38,7 @@ pub(crate) mod removal;
 mod routing;
 pub(crate) mod schema;
 pub(crate) mod topology;
+mod transactions;
 pub(crate) use progress_batch::{empty_spans, progress_catalog, MAX_PROGRESS_BATCH};
 pub(crate) use routing::{finish_move, wait_routing};
 
@@ -208,6 +208,9 @@ enum Operation {
     Rows,
     // Distinct wire type: a legacy Rows receiver would merge the commits.
     Ordered,
+    Transactions {
+        writer: u32,
+    },
     PulsarWindow {
         tables: Vec<i64>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -244,6 +247,10 @@ enum Operation {
     },
 }
 impl Operation {
+    fn ordered(&self) -> bool {
+        matches!(self, Self::Ordered | Self::Transactions { .. })
+    }
+
     fn permits_span_sink(&self, sink: Option<&crate::mq::Spec>, downstream: &str) -> bool {
         let Self::Span { block, .. } = self else { return false };
         match sink {
@@ -335,10 +342,19 @@ impl Operation {
 #[cfg(test)]
 include!("inline_tests_2.rs");
 
+// Every ordered data connection has its own numeric, recoverable SQL role.
+pub(crate) fn transaction_role(feed: &str, writer: u32, lane: u32) -> String {
+    let writer = writer + lane * transactions::MAX_WRITERS;
+    lane_key(feed, &Operation::Transactions { writer })
+}
+
 fn lane_key(feed: &str, operation: &Operation) -> String {
     match operation {
         Operation::Span { route, .. } => format!("{}/span/{}", slot(feed), route.id()),
-        Operation::Parallel { writer, .. } => format!("{}/parallel/{writer}", slot(feed)),
+        // Both kinds of worker use the existing per-writer recovery fence.
+        Operation::Parallel { writer, .. } | Operation::Transactions { writer } => {
+            format!("{}/parallel/{writer}", slot(feed))
+        }
         _ => slot(feed),
     }
 }
@@ -350,6 +366,8 @@ struct Work {
     keyspace: Option<crate::source::KeyspaceIdentity>,
     #[serde(default)]
     span_sinks: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    post_flush_progress: bool,
     #[serde(default)]
     region_split: Option<crate::source::regions::Split>,
     #[serde(default)]
@@ -817,6 +835,9 @@ pub(crate) async fn flush(
     if parent.epoch == parent.coordinator_epoch {
         return Ok(false);
     }
+    if cfg!(feature = "sorter-txn") && config.ordered_transactions {
+        return transactions::flush(config, feed, catalog, jobs, ts, pipeline, control).await;
+    }
     let tables = catalog.tables()?;
     let mut after = Vec::new();
     let mut point = pipeline.store.first(ts).await?.unwrap_or(ts);
@@ -875,6 +896,7 @@ pub(crate) async fn flush(
         None,
         control,
         client.as_ref(),
+        None,
     )
     .await?;
     Ok(true)
@@ -928,6 +950,7 @@ pub(crate) async fn ddl(
         None,
         control,
         None,
+        None,
     )
     .await?;
     Ok(Some(serde_json::from_value(value["catalog"].clone())?))
@@ -966,6 +989,7 @@ fn make_work(
     let work = Work {
         keyspace: config.keyspace.clone(),
         span_sinks: config.span_sinks,
+        post_flush_progress: config.post_flush_progress(),
         region_split: config.region_split.clone(),
         recovery,
         feed: feed.into(),
@@ -1008,7 +1032,12 @@ async fn assign(
         .authority
         .as_ref()
         .context("dispatcher has no parent")?;
-    let (target, hint_revision) = if let Operation::Span { route, .. } = operation {
+    let (target, hint_revision) = if let Operation::Transactions { writer } = operation {
+        let captures = parent
+            .schedulable_captures(config.source_pd().await?.cluster_id)
+            .await?;
+        (transactions::target(captures, *writer)?, 0)
+    } else if let Operation::Span { route, .. } = operation {
         let address = parent
             .captures()
             .await?
@@ -1098,7 +1127,7 @@ async fn assign(
         if let Some(revision) = route.hint_revision {
             bindings.push((hint(feed, primary), revision));
         }
-    } else {
+    } else if !matches!(operation, Operation::Transactions { .. }) {
         bindings.push((hint(feed, primary), hint_revision));
     }
     let mut bound = match parent.bind_assignments(&bindings).await {
@@ -1156,6 +1185,7 @@ async fn assign(
             operation,
             Operation::Parallel { .. }
                 | Operation::Ordered
+                | Operation::Transactions { .. }
                 | Operation::Span { .. }
                 | Operation::PulsarWindow { .. }
                 | Operation::KafkaWindow { .. }
@@ -1168,7 +1198,7 @@ async fn assign(
     )?;
     let role = lane_key(feed, operation);
     let bytes = serde_json::to_vec(&work)?;
-    if matches!(operation, Operation::Span { .. } | Operation::Ordered) {
+    if matches!(operation, Operation::Span { .. }) || operation.ordered() {
         if let Some((saved, revision)) = parent.assignment(&role).await? {
             if saved == bytes {
                 let assigned = bound
@@ -1185,7 +1215,13 @@ async fn assign(
             }
         }
     }
-    let assigned = bound.assign(&role, bytes, &target.capture).await?;
+    let assigned = if matches!(operation, Operation::Transactions { .. }) {
+        bound
+            .assign_schedulable(work.source, &role, bytes, &target.capture)
+            .await?
+    } else {
+        bound.assign(&role, bytes, &target.capture).await?
+    };
     Ok((assigned, target))
 }
 
@@ -1319,6 +1355,7 @@ pub(crate) async fn span(
         Some(after),
         control,
         client,
+        None,
     )
     .await?;
     Ok(result["bytes"].as_u64().unwrap_or(0))
@@ -1463,6 +1500,7 @@ pub(crate) async fn parallel(
         None,
         control,
         Some(client),
+        None,
     )
     .await?;
     Ok(())
@@ -1489,6 +1527,7 @@ async fn dispatch(
     after: Option<u64>,
     control: &mut Control,
     client: Option<&reqwest::Client>,
+    predecessor: Option<transactions::Handoff>,
 ) -> Result<Value> {
     let stage = match &operation {
         Operation::Ddl { .. } => "dispatcher_ddl",
@@ -1496,7 +1535,18 @@ async fn dispatch(
     };
     let started = std::time::Instant::now();
     let result = dispatch_bound(
-        config, feed, catalog, jobs, ts, pipeline, primary, operation, after, control, client,
+        config,
+        feed,
+        catalog,
+        jobs,
+        ts,
+        pipeline,
+        primary,
+        operation,
+        after,
+        control,
+        client,
+        predecessor,
     )
     .await;
     let result = reconfigured(config, result).await;
@@ -1543,6 +1593,7 @@ async fn dispatch_bound(
     after: Option<u64>,
     control: &mut Control,
     client: Option<&reqwest::Client>,
+    mut predecessor: Option<transactions::Handoff>,
 ) -> Result<Value> {
     let (assigned, target) = assign(
         config,
@@ -1554,7 +1605,7 @@ async fn dispatch_bound(
         control.recovery.clone(),
     )
     .await?;
-    let ordered_digest = if matches!(operation, Operation::Ordered) {
+    let ordered_digest = if operation.ordered() {
         let source = pipeline
             .as_deref_mut()
             .context("ordered dispatcher has no pipeline")?;
@@ -1604,8 +1655,14 @@ async fn dispatch_bound(
                     Operation::Span { route, .. } => Some(&route.span),
                     _ => None,
                 };
+                let transaction_order = matches!(header.operation, Operation::Transactions { .. });
                 let mut span_points = std::collections::VecDeque::new();
-                let mut point = if let Some(span) = span {
+                let mut point = if transaction_order {
+                    header
+                        .checkpoint
+                        .checked_add(1)
+                        .filter(|first| *first <= ts)
+                } else if let Some(span) = span {
                     span_points = pipeline
                         .store
                         .span_stamps(header.after, ts, span)
@@ -1621,7 +1678,12 @@ async fn dispatch_bound(
                     if control.stopped() {
                         return Err(crate::worker::Stopped.into());
                     }
-                    let mut rows = if let Some(span) = span {
+                    let mut rows = if transaction_order {
+                        let rows = pipeline.store.transaction_page(current, ts, &after).await?;
+                        let Some(last) = rows.last() else { break };
+                        point = Some(last.commit_ts);
+                        rows
+                    } else if let Some(span) = span {
                         pipeline.store.batch_span(current, &after, span).await?
                     } else {
                         pipeline.store.batch(current, &after, None).await?
@@ -1658,6 +1720,16 @@ async fn dispatch_bound(
                             &crate::cdcpb::event::Entries { entries: rows }.encode_to_vec(),
                         )?))
                         .await?;
+                }
+            }
+            if let Some(handoff) = predecessor.take() {
+                if let Some(marker) = handoff.marker {
+                    sender.send(Ok(marker)).await?;
+                }
+                // A failed predecessor never sends the zero-length commit permit.
+                if let Some(wait) = handoff.wait {
+                    wait.await
+                        .context("previous transaction dispatcher did not acknowledge")?;
                 }
             }
             sender.send(Ok(encode(&[])?)).await?;
@@ -1722,15 +1794,13 @@ async fn dispatch_bound(
         if let Err(error) = &result {
             if error.is::<crate::messaging::LostReply>()
                 && retries < 2
-                && (matches!(
+                && matches!(
                     &header.operation,
-                    Operation::Span { .. } | Operation::Ddl { .. }
-                ) || (config.mq.is_some() && header.operation.mq_rows()))
+                    Operation::Ddl { .. } | Operation::Span { block: Some(_), .. }
+                )
             {
-                // Replay the same fenced header and retained source prefix. Span
-                // writes reconcile durable commit receipts; completed DDL and MQ
-                // rows return their persisted catalog/checkpoint without publishing
-                // MQ data again. Other operations retain their recovery path.
+                // Only DDL has a durable intent. A lost DML reply requires a
+                // fresh writer fence and safe-mode replay from confirmed progress.
                 assigned.check().await?;
                 retries += 1;
                 log::info!("retry dispatcher acknowledgement feed={feed} revision={} checkpoint={ts} attempt={retries}", assigned.epoch);
@@ -2095,6 +2165,16 @@ impl Service {
     }
     fn validate_work(&self, header: &Header, work: &Work) -> Result<()> {
         work.verify_scope()?;
+        // DDL participants are dispatched by the DDL writer. They carry
+        // the barrier token instead of a DML progress assignment.
+        ensure!(
+            work.post_flush_progress
+                || matches!(
+                    header.operation,
+                    Operation::Ddl { .. } | Operation::Span { block: Some(_), .. }
+                ),
+            "dispatcher requires a maintainer with post-flush progress"
+        );
         ensure!(
             header.ts > header.checkpoint && header.checkpoint > 0,
             "invalid dispatcher frontier"
@@ -2117,7 +2197,7 @@ impl Service {
                 && work.target.capture == self.registration.capture_id
                 && work.parent > work.coordinator_epoch
                 && work.operation == header.operation
-                && header.ordered_digest.is_some() == matches!(header.operation, Operation::Ordered),
+                && header.ordered_digest.is_some() == header.operation.ordered(),
             "invalid dispatcher assignment"
         );
         self.maintainer_epochs
@@ -2163,7 +2243,7 @@ impl Service {
                 hint_revision,
             )?);
         }
-        if matches!(header.operation, Operation::Ordered) {
+        if header.operation.ordered() {
             let (primary, hint_revision, barrier_revision) = work
                 .routing
                 .context("ordered dispatcher has no routing fence")?;
@@ -2171,14 +2251,26 @@ impl Service {
                 work.mq.is_none()
                     && !work.span_sinks
                     && work.parent_dispatcher.is_none()
-                    && crate::sql_sink::is_sql(&work.downstream)
-                    && tables.iter().any(|t| t.id == primary && t.present()),
+                    && crate::sql_sink::is_sql(&work.downstream),
                 "invalid ordered SQL assignment"
             );
-            bindings.extend([
-                (barrier(&header.feed), barrier_revision),
-                (hint(&header.feed, primary), hint_revision),
-            ]);
+            bindings.push((barrier(&header.feed), barrier_revision));
+            if let Operation::Transactions { writer } = header.operation {
+                let transport = crate::sql_transport::Spec::parse(&work.downstream)?;
+                ensure!(
+                    cfg!(feature = "sorter-txn")
+                        && writer < transport.transaction_dispatchers
+                        && primary == 0
+                        && hint_revision == 0,
+                    "invalid transaction dispatcher"
+                );
+            } else {
+                ensure!(
+                    tables.iter().any(|t| t.id == primary && t.present()),
+                    "invalid ordered SQL table"
+                );
+                bindings.push((hint(&header.feed, primary), hint_revision));
+            }
         }
         if matches!(header.operation, Operation::Parallel { .. }) {
             if let Operation::Parallel {
@@ -2283,9 +2375,7 @@ impl Service {
                     .any(|table| table.physical.iter().any(|id| jobs.physical.contains(id))),
             "invalid dispatcher DDL span"
         );
-        // One feed already has one ordered SQL slot. Reuse its sorter namespace
-        // after the prior request has dropped it, rather than leaving a lock
-        // file and directory for every assignment revision.
+        // Reuse a stable scratch namespace per dispatcher across revisions.
         let namespace = match &header.operation {
             Operation::Parallel { cache, .. } => format!("{}/cache/{cache}", slot(&header.feed)),
             _ => role.clone(),
@@ -2393,6 +2483,10 @@ impl Service {
             id: id.clone(),
         };
         self.sessions.lock().unwrap().insert(id.clone(),json!({"feed":header.feed,"revision":revision,"checkpoint":header.checkpoint,"ts":header.ts,"rows":0,"state":"receiving","capture":work.target.capture,"pulsar_window":matches!(&header.operation,Operation::PulsarWindow { .. }),"kafka_window":matches!(&header.operation,Operation::KafkaWindow { .. }),"storage_window":matches!(&header.operation,Operation::StorageWindow { .. }),"storage_explicit_placements":match &header.operation { Operation::StorageWindow { placements, .. } => placements.iter().filter(|revision| **revision > 0).count(), _ => 0 },"MQ_explicit_placements":match &header.operation { Operation::StorageWindow { placements, .. } | Operation::KafkaWindow { placements, .. } | Operation::PulsarWindow { placements, .. } => placements.iter().filter(|revision| **revision > 0).count(), _ => 0 }}));
+        if let Operation::Transactions { writer } = header.operation {
+            self.sessions.lock().unwrap().get_mut(&id).unwrap()["transaction_writer"] =
+                json!(writer);
+        }
         let run = async {
             let first = frames.next(MAX_FRAME).await?;
             if first.is_empty() && matches!(header.operation, Operation::Span { block: None, .. }) {
@@ -2400,8 +2494,7 @@ impl Service {
                 slow::event(&role, revision, slow::Event::Resolved(header.ts)).await;
                 authority.check().await?;
                 // An empty resolved prefix can skip opening a sorter and writing rows.
-                // Keep the fenced Actor since the root
-                // still publishes the global checkpoint in its SQL transaction.
+                // The maintainer includes this acknowledgement in the minimum across lanes.
                 return Ok(json!({"revision":revision,"checkpoint":header.ts,"rows":0,"bytes":0}));
             }
             if let Operation::Span {
@@ -2496,10 +2589,10 @@ impl Service {
                 }
                 return Ok(json!({"revision":revision,"checkpoint":header.ts,"rows":0}));
             }
-            let ordered = matches!(header.operation, Operation::Ordered);
+            let ordered = header.operation.ordered();
             let cached = if ordered {
                 self.sql_pools
-                    .take_ordered(&header.feed, work.parent)
+                    .take_ordered(&header.feed, work.parent, &role)
                     .filter(|p| p.store.spec == config.sorter && p.checkpoint <= header.checkpoint)
             } else {
                 None
@@ -2525,6 +2618,9 @@ impl Service {
                     control.stats.clone(),
                 )
                 .await?;
+                if matches!(header.operation, Operation::Transactions { .. }) {
+                    pipeline.store.use_transaction_order()?;
+                }
                 if let Some(manager) = &config.encryption {
                     pipeline.store.enable_encryption(manager, &config.source_pd().await?).await?;
                 }
@@ -2534,10 +2630,19 @@ impl Service {
             if let Some(memory) = memory {
                 pipeline.store.memory_budget(memory).await?;
             }
+            let mut prepare = None;
             let mut next = Some(first);
             let mut after = (header.checkpoint, Vec::new());
             let mut count = 0;
             let mut traffic_bytes = 0_u64;
+            let mut schedule = match header.operation {
+                Operation::Transactions { writer } => Some(crate::sql_writer::Schedule::new(
+                    writer,
+                    config.sorter.memory_quota_bytes,
+                    control.sql_transport.transaction_dispatchers(),
+                )),
+                _ => None,
+            };
             let mut stamps = BTreeSet::new();
             let mut start_ts = 0;
             let mut touched = BTreeSet::new();
@@ -2550,6 +2655,12 @@ impl Service {
                 };
                 if bytes.is_empty() {
                     break;
+                }
+                if schedule.is_some() {
+                    prepare = transactions::Prepare::parse(&bytes)?;
+                    if prepare.is_some() {
+                        break;
+                    }
                 }
                 let batch = crate::cdcpb::event::Entries::decode(bytes)?;
                 ensure!(!batch.entries.is_empty(), "empty dispatcher row batch");
@@ -2589,6 +2700,9 @@ impl Service {
                     let index = Table::record_table_id(&row.key)
                         .and_then(|id| physical.get(&id))
                         .context("invalid dispatcher row or order")?;
+                    if let Some(plan) = &mut schedule {
+                        plan.observe(row.commit_ts, *index, &row.key);
+                    }
                     touched.insert(tables[*index].id);
                     traffic_bytes = traffic_bytes.saturating_add(row.encoded_len() as u64);
                     stamps.insert(row.commit_ts);
@@ -2596,7 +2710,9 @@ impl Service {
                     count += 1;
                 }
             }
-            frames.finish().await?;
+            if prepare.is_none() {
+                frames.finish().await?;
+            }
             pending.flush(&mut pipeline.store).await?;
             if ordered {
                 ensure!(
@@ -2734,15 +2850,16 @@ impl Service {
             let mut pd = config.source_pd().await?;
             control.bind_source(&pd)?;
             let pd_ready_at = started.elapsed();
-            if let Operation::Span { route, .. } = &header.operation {
+            if let Operation::Span { .. } = &header.operation {
                 if let Some(actor) = &span_actor {
                     set_actor_state(actor, "applying");
                 }
                 use sha2::Digest;
                 let hash = sha2::Sha256::digest(serde_json::to_vec(&header.catalog)?).into();
                 let refs = tables.iter().map(Arc::as_ref).collect::<Vec<_>>();
-                let rows = crate::sql_writer::Rows {
-                    children: Some(&[]),
+                let commits = stamps.iter().copied().collect::<Vec<_>>();
+                let mut batch = crate::sql_writer::Rows {
+                    children: Some(&commits),
                     feed: &header.feed,
                     checkpoint: header.checkpoint,
                     end: header.ts,
@@ -2751,15 +2868,9 @@ impl Service {
                     pipeline: &mut pipeline,
                     catalog: Some(&header.catalog),
                     snapshot: config.snapshot,
-                    catalog_check: crate::sql_writer::CatalogCheck::Full,
-                };
-                let mut batch = crate::span_sink::Rows {
-                    rows,
-                    id: route.id(),
-                    span: route.span.clone(),
-                    after: header.after.unwrap_or(header.checkpoint),
-                    hash,
-                    commits: stamps.iter().copied().collect(),
+                    catalog_check: crate::sql_writer::CatalogCheck::PostFlush {
+                        check_catalog: true,
+                    },
                 };
                 crate::sql_writer::transact(
                     &mut down,
@@ -2768,26 +2879,12 @@ impl Service {
                         feed: &header.feed,
                         checkpoint: header.checkpoint,
                         end: Some(header.ts),
-                        child_hash: None,
+                        child_hash: Some(hash),
                     },
                     &mut control,
                     &mut pd,
                 )
                 .await?;
-                if control.synced_ts == 0 {
-                    control.synced_ts = sqlx::query_scalar::<_, u64>(
-                        "SELECT ts FROM tidb_cdc.synced_status WHERE feed=? AND writer=?",
-                    )
-                    .bind(&header.feed)
-                    .bind(&role)
-                    .fetch_optional(&mut down)
-                    .await?
-                    .unwrap_or(0);
-                    ensure!(
-                        control.synced_ts <= header.ts,
-                        "dispatcher durable event evidence exceeds acknowledged boundary"
-                    );
-                }
                 pipeline.store.acknowledge(header.ts).await?;
                 authority.check().await?;
                 control.sql_transport.close(&mut down).await?;
@@ -2893,9 +2990,51 @@ impl Service {
                     pipeline: &mut pipeline,
                     catalog: Some(&header.catalog),
                     snapshot: config.snapshot,
-                    catalog_check: crate::sql_writer::CatalogCheck::Full,
+                    catalog_check: crate::sql_writer::CatalogCheck::PostFlush {
+                        check_catalog: true,
+                    },
                 };
-                if ordered {
+                if let Some(mut schedule) = schedule {
+                    let permit = if let Some(prepare) = prepare {
+                        ensure!(
+                            control.sql_transport.transaction_dispatchers() > 1,
+                            "unexpected cross-dispatcher prepare marker"
+                        );
+                        let (release, wait) = watch::channel(false);
+                        schedule.stage(prepare.lanes, &prepare.tables, &physical, wait)?;
+                        Some(release)
+                    } else {
+                        None
+                    };
+                    let capacity = shared_pool
+                        .as_ref()
+                        .context("missing transaction pool")?
+                        .capacity();
+                    let budget = schedule.width(capacity, config.sorter.memory_quota_bytes);
+                    self.sessions.lock().unwrap().get_mut(&id).unwrap()
+                        ["transaction_lane_budget"] = json!(budget);
+                    // Poll the body while SQL runs so a truncated stream cancels
+                    // outstanding DML, including a transaction blocked on a lock.
+                    let authorize = async {
+                        if let Some(release) = permit {
+                            frames.next(0).await?;
+                            frames.finish().await?;
+                            release.send_replace(true);
+                        }
+                        Ok::<_, anyhow::Error>(())
+                    };
+                    tokio::try_join!(
+                        authorize,
+                        batch.transact_scheduled(
+                            &mut down,
+                            &mut control,
+                            &mut pd,
+                            &config,
+                            schedule,
+                            tables.clone()
+                        )
+                    )?;
+                } else if ordered {
                     batch
                         .transact_ordered(&mut down, &mut control, &mut pd)
                         .await?;
@@ -2927,7 +3066,8 @@ impl Service {
                     // Only a fully committed, retired window is reusable.
                     // Cancellation or any error above drops its private sorter.
                     pipeline.checkpoint = header.ts;
-                    self.sql_pools.put_ordered(work.parent, Box::new(pipeline));
+                    self.sql_pools
+                        .put_ordered(work.parent, role.clone(), Box::new(pipeline));
                 } else if let Some(pool) = shared_pool {
                     crate::sql_session::release(&mut down, &role).await?;
                     pool.put(down, data_slot.unwrap()).await?;
@@ -2938,50 +3078,22 @@ impl Service {
                     json!({"revision":revision,"checkpoint":header.ts,"rows":count,"last_synced_tso":control.synced_ts}),
                 );
             }
-            let mut tx = down.begin().await?;
-            let (checkpoint, schema): (u64, String) = sqlx::query_as(
-                "SELECT ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE",
-            )
-            .bind(&header.feed)
-            .fetch_one(&mut *tx)
-            .await?;
+            let (checkpoint, schema): (u64, String) =
+                sqlx::query_as("SELECT ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
+                    .bind(&header.feed)
+                    .fetch_one(&mut down)
+                    .await?;
             let locked_at = started.elapsed();
             ensure!(
                 serde_json::from_str::<Value>(&schema)? == serde_json::to_value(&header.catalog)?,
                 "dispatcher catalog changed"
             );
-            // A window may have waited for this row while a table move changed
-            // its routing fence. Reject it before any broker publication.
-            authority.check().await?;
-            if checkpoint == header.ts && header.operation.mq_rows() {
-                // prepare() checked this exact operation and assignment. Its
-                // role lane and the catalog row lock serialize a retry with the
-                // original completion; its MQ receipts preceded this checkpoint.
-                let last: Option<u64> = sqlx::query_scalar(
-                    "SELECT ts FROM tidb_cdc.synced_status WHERE feed=? AND writer=?",
-                )
-                .bind(&header.feed)
-                .bind(&role)
-                .fetch_optional(&mut *tx)
-                .await?;
-                let last = last.unwrap_or(0);
-                ensure!(
-                    last <= header.ts,
-                    "MQ event evidence exceeds its acknowledged boundary"
-                );
-                authority.check().await?;
-                tx.commit().await?;
-                pipeline.store.acknowledge(header.ts).await?;
-                down.close().await?;
-                log::info!("dispatcher MQ acknowledgement recovered feed={} revision={revision} checkpoint={} last_synced_tso={last}", header.feed, header.ts);
-                return Ok(
-                    json!({"revision":revision,"checkpoint":header.ts,"rows":count,"last_synced_tso":last}),
-                );
-            }
             ensure!(
-                checkpoint == header.checkpoint,
-                "catalog checkpoint changed concurrently"
+                checkpoint <= header.checkpoint,
+                "dispatcher is behind a schema barrier"
             );
+            authority.check().await?;
+            control.sql_writer.child = true;
             crate::mq_stream::stream(
                 &tables.iter().map(Arc::as_ref).collect::<Vec<_>>(),
                 &jobs,
@@ -3001,10 +3113,7 @@ impl Service {
                 mq.resolved(header.ts, &names).await?;
             }
             let resolved_at = started.elapsed();
-            crate::catalog::progress(&mut tx, &header.feed, &header.catalog, header.ts).await?;
-            crate::synced_status::record(&mut tx, &header.feed, &role, control.synced_ts).await?;
             authority.check().await?;
-            tx.commit().await?;
             log::info!("dispatcher committed feed={} revision={revision} checkpoint={} rows={count} session={connection}",header.feed,header.ts);
             let committed_at = started.elapsed();
             down.close().await?;

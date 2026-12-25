@@ -191,6 +191,21 @@ async fn new_meta(down: &mut MySqlConnection) -> Meta {
         .unwrap();
     meta
 }
+async fn legacy_receipt(down: &mut MySqlConnection, meta: &Meta, shape: &Shape, ts: u64) {
+    let span = shape.span.as_ref().unwrap();
+    sqlx::query("INSERT INTO tidb_cdc.redo_range_progress VALUES(?,?,?,?,?,?,?)")
+        .bind(feed(meta.capture["owner"].as_str().unwrap(), &meta.id))
+        .bind(shape.id().unwrap())
+        .bind(span.table_id)
+        .bind(&span.start)
+        .bind(&span.end)
+        .bind(ts)
+        .bind(ts)
+        .execute(down)
+        .await
+        .unwrap();
+}
+
 async fn root(down: &mut MySqlConnection, meta: &Meta) -> u64 {
     sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
         .bind(&meta.id)
@@ -462,7 +477,7 @@ async fn window_preparation_stops_at_ddl_limits_and_cross_shape_source_transacti
 
 #[tokio::test]
 #[ignore = "requires REDO_WINDOW_TEST_TARGET and retained REDO_WINDOW_TEST_DIRECTORY"]
-async fn multitable_timestamps_keep_table_order_and_bound_groups_without_cross_range_replay() {
+async fn multitable_timestamps_keep_table_order_and_respect_legacy_receipts() {
     let uri = std::env::var("REDO_WINDOW_TEST_TARGET").unwrap();
     let directory = PathBuf::from(std::env::var("REDO_WINDOW_TEST_DIRECTORY").unwrap());
     fs::create_dir_all(&directory).unwrap();
@@ -513,13 +528,19 @@ async fn multitable_timestamps_keep_table_order_and_bound_groups_without_cross_r
             record(&b, 40, handle, Some([8, 80, 800]), Some([7, 70, 700])),
         ]);
     }
+    let weak_shape = root_shape(records.last().unwrap()).unwrap();
     records.sort_by_key(|record| record.ts().unwrap());
     let mut reader = archive(&directory, "multi-table", &meta, records, None, 40).await;
     let target = format!(
         "{uri}{}max-txn-row=6",
         if uri.contains('?') { "&" } else { "?" }
     );
-    for _ in 0..2 {
+    for attempt in 0..2 {
+        if attempt == 1 {
+            // An upgraded feed can already have a receipt for the keyless
+            // table. Only the keyed table should be reapplied in this case.
+            legacy_receipt(&mut down, &meta, &weak_shape, 40).await;
+        }
         assert_eq!(
             run(
                 &mut reader,
@@ -668,7 +689,7 @@ async fn multitable_timestamps_keep_table_order_and_bound_groups_without_cross_r
 
 #[tokio::test]
 #[ignore = "requires REDO_WINDOW_TEST_TARGET and retained REDO_WINDOW_TEST_DIRECTORY"]
-async fn ordered_window_commits_pk_cycles_and_weak_rows_atomically_and_reuses_receipts() {
+async fn ordered_window_replays_keyed_rows_and_honors_legacy_receipts() {
     let uri = std::env::var("REDO_WINDOW_TEST_TARGET").unwrap();
     let directory = PathBuf::from(std::env::var("REDO_WINDOW_TEST_DIRECTORY").unwrap());
     fs::create_dir_all(&directory).unwrap();
@@ -757,8 +778,17 @@ async fn ordered_window_commits_pk_cycles_and_weak_rows_atomically_and_reuses_re
         )
         .await
         .unwrap(),
-        0
+        5
     );
+    let replayed: Vec<(i64, i64, i64)> = sqlx::query_as(&format!(
+        "SELECT id,u,v FROM {} ORDER BY id",
+        items.qualified
+    ))
+    .fetch_all(&mut down)
+    .await
+    .unwrap();
+    assert_eq!(replayed, actual);
+    legacy_receipt(&mut down, &meta, &shape, 40).await;
     let old = directory.join("old-protocol.frames");
     write(&old, &records[..1]);
     for phase in [Phase::Delete, Phase::Insert] {
@@ -797,7 +827,7 @@ async fn ordered_window_commits_pk_cycles_and_weak_rows_atomically_and_reuses_re
         Member { ts: 30, rows: 1 },
         Member { ts: 40, rows: 1 },
     ];
-    for expected in [3, 0] {
+    for expected in [3, 3] {
         assert_eq!(
             apply_file(
                 &mut down,
@@ -876,6 +906,25 @@ async fn ordered_window_commits_pk_cycles_and_weak_rows_atomically_and_reuses_re
             .await
             .unwrap();
     assert_eq!(actual, vec![(5, 50, 500), (5, 50, 500)]);
+    let old: (u64, u64) = sqlx::query_as(
+        "SELECT ts,deleted_ts FROM tidb_cdc.redo_range_progress WHERE feed=? AND span=?",
+    )
+    .bind(&namespace)
+    .bind(shape.id().unwrap())
+    .fetch_one(&mut down)
+    .await
+    .unwrap();
+    assert_eq!(old, (10, 20), "replay modified a legacy receipt");
+    // Simulate a pre-upgrade target that already committed the complete
+    // window. Replaying the same keyless rows would change multiplicity.
+    sqlx::query(
+        "UPDATE tidb_cdc.redo_range_progress SET ts=30,deleted_ts=30 WHERE feed=? AND span=?",
+    )
+    .bind(&namespace)
+    .bind(shape.id().unwrap())
+    .execute(&mut down)
+    .await
+    .unwrap();
     assert_eq!(
         apply_file(
             &mut down,
@@ -956,7 +1005,7 @@ async fn ordered_window_commits_pk_cycles_and_weak_rows_atomically_and_reuses_re
 
 #[tokio::test]
 #[ignore = "requires REDO_WINDOW_TEST_TARGET and retained REDO_WINDOW_TEST_DIRECTORY"]
-async fn local_range_replay_uses_index_quota_and_preserves_phase_receipts() {
+async fn local_range_replay_uses_index_quota_without_new_phase_receipts() {
     let uri = std::env::var("REDO_WINDOW_TEST_TARGET").unwrap();
     let directory = PathBuf::from(std::env::var("REDO_WINDOW_TEST_DIRECTORY").unwrap());
     fs::create_dir_all(&directory).unwrap();
@@ -997,6 +1046,7 @@ async fn local_range_replay_uses_index_quota_and_preserves_phase_receipts() {
         record(&weak, 20, 20, None, Some([8, 8, 8])),
     ];
     let meta = new_meta(&mut down).await;
+    let weak_shape = root_shape(records.last().unwrap()).unwrap();
     let owner = meta.capture["owner"].as_str().unwrap();
     let namespace = super::super::feed(owner, &meta.id);
     sqlx::query("INSERT INTO tidb_cdc.redo_range_progress VALUES(?,'enabled',0,X'',X'',10,10)")
@@ -1015,7 +1065,10 @@ async fn local_range_replay_uses_index_quota_and_preserves_phase_receipts() {
     .await;
     let (_stop, stop) = watch::channel(false);
     let mut validated = HashSet::new();
-    for _ in 0..2 {
+    for attempt in 0..2 {
+        if attempt == 1 {
+            legacy_receipt(&mut down, &meta, &weak_shape, 20).await;
+        }
         assert!(super::super::rows(
             &mut reader,
             &mut down,
@@ -1053,7 +1106,11 @@ async fn local_range_replay_uses_index_quota_and_preserves_phase_receipts() {
             "range phases do not publish the root checkpoint"
         );
         let receipts:Vec<(i64,u64,u64)>=sqlx::query_as("SELECT table_id,ts,deleted_ts FROM tidb_cdc.redo_range_progress WHERE feed=? AND table_id<>0 ORDER BY table_id").bind(&namespace).fetch_all(&mut down).await.unwrap();
-        assert_eq!(receipts, [(401, 20, 20), (402, 20, 20)]);
+        if attempt == 0 {
+            assert!(receipts.is_empty(), "unexpected DML receipts: {receipts:?}");
+        } else {
+            assert_eq!(receipts, [(402, 20, 20)]);
+        }
     }
     reader.close().await.unwrap();
     sqlx::query(&format!("DROP DATABASE `{db}`"))

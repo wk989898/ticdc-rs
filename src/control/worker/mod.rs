@@ -34,6 +34,7 @@ pub struct Config {
     pub(crate) syncpoint: Option<crate::syncpoint::Spec>,
     pub(crate) txn_order_tables: Option<Arc<crate::filter::Filter>>,
     pub(crate) ordered_transactions: bool,
+    pub(crate) sql_progress: Option<crate::server::SqlProgress>,
     pub(crate) span_sinks: bool,
     pub(crate) balance_move_batch_size: usize,
     pub(crate) coordinator_check_balance_interval: Duration,
@@ -53,6 +54,17 @@ pub struct Config {
 }
 
 impl Config {
+    pub(crate) fn post_flush_progress(&self) -> bool {
+        self.sql_progress.is_some()
+    }
+
+    pub(crate) async fn recovery_checkpoint(&self, feed: &str, sql: u64) -> Result<u64> {
+        match (&self.sql_progress, &self.authority) {
+            (Some(progress), Some(authority)) => Ok(sql.max(progress.load(authority, feed).await?)),
+            _ => Ok(sql),
+        }
+    }
+
     /// Discover SQL/status endpoints from the selected PD, keeping SQL login
     /// credentials supplied by the operator. Never keep endpoints from another
     /// source after an explicit --pd selection.
@@ -189,6 +201,7 @@ impl Config {
             syncpoint: None,
             txn_order_tables: None,
             ordered_transactions: false,
+            sql_progress: None,
             span_sinks: false,
             balance_move_batch_size: 1024,
             coordinator_check_balance_interval: Duration::from_secs(15),
@@ -281,7 +294,13 @@ impl Config {
 
 /// Cancellation is observed only between committed snapshot batches and CDC
 /// operations. Dropping an in-flight MySQL DDL cannot prove that it stopped.
+mod standalone;
+pub(crate) use standalone::sink_identity;
+use standalone::Standalone;
+
 pub struct Control {
+    pub(crate) standalone: Option<Box<Standalone>>,
+    pub(crate) sql_floor: u64,
     pub(crate) default_balance: Option<source::default_balance::Gate>,
     pub(crate) tls: crate::tls::Transport,
     pub(crate) span_sinks: bool,
@@ -292,6 +311,7 @@ pub struct Control {
     pub(crate) syncpoint: crate::syncpoint::State,
     pub(crate) sql_control: Option<Arc<crate::sql_pool::Pool>>,
     pub(crate) ordered_client: Option<reqwest::Client>,
+    pub(crate) next_txn_writer: u32,
     pub(crate) authority: Option<crate::presence::Authority>,
     pub(crate) downstream: String,
     pub upstream: String,
@@ -324,6 +344,7 @@ pub struct Control {
     pub stats: Arc<crate::sorter::Stats>,
     pub(crate) retry_remote: Option<crate::retry::Remote>,
     pub(crate) ordered_transactions: bool,
+    pub(crate) sql_progress: Option<crate::server::SqlProgress>,
     pub(crate) source_collector: bool,
     pub(crate) collector_sql: bool,
     last_gc: std::time::Instant,
@@ -345,7 +366,10 @@ impl Control {
                 syncpoint: Default::default(),
                 sql_control: None,
                 ordered_client: None,
+                next_txn_writer: 0,
                 authority: None,
+                standalone: None,
+                sql_floor: 0,
                 downstream: String::new(),
                 upstream,
                 source_status: String::new(),
@@ -378,6 +402,7 @@ impl Control {
                 stats: Arc::default(),
                 retry_remote: None,
                 ordered_transactions: false,
+                sql_progress: None,
                 source_collector: true,
                 collector_sql: true,
                 last_gc: std::time::Instant::now(),
@@ -442,6 +467,7 @@ impl Control {
         self.bdr_mode = config.bdr_mode;
         self.collector_batch = config.collector_batch;
         self.ordered_transactions = config.ordered_transactions;
+        self.sql_progress = config.sql_progress.clone();
         self.collector_sql = config.mq.is_none();
         self.source_status = config.status.clone();
         self.integrity = config.integrity.clone();
@@ -501,6 +527,22 @@ impl Control {
         }
         Ok(())
     }
+    // Keep the replay interval alive even when Coordinator publication stalls.
+    async fn protect(&self, pd: &mut source::Pd, feed: &str, checkpoint: u64) -> Result<()> {
+        let point = match (&self.sql_progress, &self.authority) {
+            (Some(progress), Some(authority)) if self.sql_floor != 0 => {
+                let saved = Box::pin(progress.load(authority, feed)).await?;
+                saved.max(self.sql_floor).min(checkpoint)
+            }
+            _ => checkpoint,
+        };
+        let point = self
+            .standalone
+            .as_ref()
+            .map_or(point, |state| point.min(state.saved.max(self.sql_floor)));
+        pd.protect(feed, point).await
+    }
+
     pub async fn maintain(
         &mut self,
         pd: &mut source::Pd,
@@ -514,7 +556,7 @@ impl Control {
         // coordinator can renew GC from the current contiguous root; a child
         // may still hold a launch-time checkpoint that GC has since passed.
         if !self.sql_writer.child && self.last_gc.elapsed() >= Duration::from_secs(10) {
-            pd.protect(feed, checkpoint).await?;
+            self.protect(pd, feed, checkpoint).await?;
             self.last_gc = std::time::Instant::now();
         }
         Ok(())
@@ -637,8 +679,11 @@ impl Control {
                     if checkpoint == 0 {
                         return Ok(());
                     }
-                    match tokio::time::timeout(Duration::from_secs(3), pd.protect(feed, checkpoint))
-                        .await
+                    match tokio::time::timeout(
+                        Duration::from_secs(3),
+                        self.protect(pd, feed, checkpoint),
+                    )
+                    .await
                     {
                         Ok(Err(error))
                             if error.is::<crate::catalog::SnapshotLostByGc>()
@@ -776,6 +821,7 @@ impl std::fmt::Display for Finished {
 impl std::error::Error for Finished {}
 
 pub struct Worker {
+    standalone: Option<Box<Standalone>>,
     config: Config,
     pd: source::Pd,
     jobs: Table,
@@ -900,6 +946,9 @@ impl Worker {
             config.mq.is_none().then_some(cluster_id),
         )
         .await?;
+        if config.authority.is_none() {
+            standalone::claim(&mut down, &feed).await?;
+        }
         cancel_stale_ddl(&mut down, &feed, config.authority.as_ref()).await?;
         metadata(&mut down).await?;
         crate::mq::bind(&mut down, &feed, config.mq.as_ref()).await?;
@@ -1058,12 +1107,21 @@ impl Worker {
             .await?;
         }
         drop(up);
+        let sql = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+            .bind(&feed)
+            .fetch_one(&mut down)
+            .await?;
+        let standalone = if config.authority.is_none() {
+            Some(Box::new(Standalone::open(&mut down, &pd, &feed).await?))
+        } else {
+            None
+        };
+        let checkpoint = config.recovery_checkpoint(&feed, sql).await?;
         pd.protect(
             &feed,
-            sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-                .bind(&feed)
-                .fetch_one(&mut down)
-                .await?,
+            standalone
+                .as_ref()
+                .map_or(checkpoint, |state| state.saved.max(checkpoint)),
         )
         .await?;
         sqlx::query("INSERT IGNORE INTO tidb_cdc.schema_history SELECT feed,ts,schema_json FROM tidb_cdc.checkpoints c WHERE feed=? AND NOT EXISTS (SELECT 1 FROM tidb_cdc.schema_history h WHERE h.feed=c.feed)")
@@ -1077,6 +1135,7 @@ impl Worker {
             feed,
             cluster_id,
             mq,
+            standalone,
         })
     }
     pub async fn run(self, mut control: Control) -> Result<()> {
@@ -1088,10 +1147,12 @@ impl Worker {
             feed,
             cluster_id,
             mq,
+            standalone,
         } = self;
         control.configure(&config);
         control.bind_source(&pd)?;
         control.mq = mq;
+        control.standalone = standalone;
         let (db, name) = config.table.split_once('.').unwrap();
         let table_name = &config.table;
         let downstream = &config.downstream;
@@ -1115,6 +1176,11 @@ impl Worker {
                     let connected = config.source_pd().await?;
                     crate::retry::same_cluster(cluster_id, connected.cluster_id)?;
                     pd = connected;
+                    if control.standalone.is_some() {
+                        standalone::claim(&mut down, &feed).await?;
+                        control.standalone =
+                            Some(Box::new(Standalone::open(&mut down, &pd, &feed).await?));
+                    }
                     reconnect = false;
                 }
                 let row =
@@ -1122,7 +1188,13 @@ impl Worker {
                         .bind(&feed)
                         .fetch_one(&mut down)
                         .await?;
-                let checkpoint: u64 = row.try_get("ts")?;
+                let sql = row.try_get("ts")?;
+                let checkpoint = config.recovery_checkpoint(&feed, sql).await?;
+                let checkpoint = control
+                    .standalone
+                    .as_ref()
+                    .map_or(checkpoint, |state| state.saved.max(checkpoint));
+                control.sql_floor = checkpoint;
                 control
                     .recover_progress(&mut down, &feed, checkpoint)
                     .await?;
@@ -1177,15 +1249,27 @@ impl Worker {
                 .await
             }
             .await;
+            if control.stopped() || result.as_ref().is_err_and(|error| error.is::<Stopped>()) {
+                if let Some(state) = control.standalone.as_mut() {
+                    state
+                        .persist(
+                            control.stats.sink_checkpoint_ts.load(Ordering::Relaxed),
+                            true,
+                        )
+                        .await?;
+                }
+                return Ok(());
+            }
             match result {
                 Ok(()) => continue,
-                Err(e) if e.is::<Stopped>() => return Ok(()),
                 Err(e) if e.is::<Finished>() => return Err(e),
                 Err(e) if crate::retry::terminal(&e) => return Err(e),
                 Err(e) => {
                     log::warn!("retry from durable checkpoint: {e:#}");
                     // Reconnect even after an ambiguous COMMIT result, then reread
                     // the durable checkpoint rather than trusting local state.
+                    control.replicating_ts = 0;
+                    control.table_replicating_ts.clear();
                     let delay = control.retry_delay(e).await?;
                     let checkpoint = control
                         .stats
@@ -1408,3 +1492,30 @@ pub async fn cancel_stale_ddl(
 
 #[cfg(test)]
 mod metadata_tests;
+
+pub(crate) async fn align_ddl(
+    down: &mut MySqlConnection,
+    feed: &str,
+    ts: u64,
+    control: &Control,
+) -> Result<()> {
+    let mut tx = crate::sql_sink::begin_metadata(down).await?;
+    let old: u64 =
+        sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE")
+            .bind(feed)
+            .fetch_one(&mut *tx)
+            .await?;
+    ensure!(old <= ts, "single-table DDL barrier regressed");
+    if old < ts {
+        sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
+            .bind(ts)
+            .bind(feed)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if let Some(authority) = &control.authority {
+        authority.check().await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}

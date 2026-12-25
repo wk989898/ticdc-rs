@@ -1071,6 +1071,27 @@ pub(crate) struct Record {
 }
 
 impl ManifestStore {
+    pub(crate) async fn standalone(pd: &crate::source::Pd, key: Vec<u8>) -> Result<Self> {
+        let mut client = KvClient::new(pd.etcd_channel());
+        let response = tokio::time::timeout(
+            RPC,
+            client.range(RangeRequest {
+                key: key.clone(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .context("standalone checkpoint lookup timed out")??
+        .into_inner();
+        Ok(Self {
+            client,
+            checks: vec![],
+            etcd_cluster: cluster(response.header)?,
+            key,
+            revision: 0,
+        })
+    }
+
     /// Enumerate native records without authorizing any mutation by absence.
     /// The owner and manifest revision fence both this read and later point-CAS
     /// writes; a new key is left intact for the next adoption pass.

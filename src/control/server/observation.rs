@@ -35,12 +35,19 @@ impl InfoTarget {
     }
 
     pub(super) async fn read(&self, info: Value) -> Result<Value> {
-        tokio::time::timeout(Duration::from_secs(3), async {
+        let confirmed = info["coordinator_checkpoint_tso"].as_u64();
+        let mut result = tokio::time::timeout(Duration::from_secs(3), async {
             let _permit = STATUS_QUERIES.acquire().await?;
             self.read_details(info).await
         })
         .await
-        .context("changefeed status query timed out")?
+        .context("changefeed status query timed out")??;
+        if matches!(self, Self::Sql { .. }) {
+            if let (Some(saved), Some(barrier)) = (confirmed, result["checkpoint_tso"].as_u64()) {
+                result["checkpoint_tso"] = json!(saved.max(barrier));
+            }
+        }
+        Ok(result)
     }
 
     async fn read_details(&self, mut info: Value) -> Result<Value> {

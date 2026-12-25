@@ -13,6 +13,8 @@ exclude = ["vendor/pulsar", "vendor/sqlx-mysql", "vendor/sqlx-core", "vendor/rsk
 default = ["sorter-lsm"]
 sorter-lsm = ["dep:rocksdb"]
 sorter-btree = ["dep:redb"]
+# Use commit-ordered storage and window scans for ordered SQL feeds.
+sorter-txn = ["sorter-lsm"]
 # Test instrumentation for replication scenarios.
 failpoints = ["fail/failpoints"]
 pprof = ["dep:pprof"]

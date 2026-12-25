@@ -687,7 +687,16 @@ impl Multi {
                 "catalog checkpoint differs from its committed schema history"
             );
         }
+        let sql_ts = ts;
+        let ts = config.recovery_checkpoint(&feed, sql_ts).await?;
+        ensure!(
+            pending.is_none() || ts == sql_ts,
+            "checkpoint passed an unfinished DDL"
+        );
         if catalog.filter != spec || catalog.table_route != config.table_route {
+            if ts > sql_ts {
+                align_barrier(&mut down, &feed, &catalog, ts, config.authority.as_ref()).await?;
+            }
             ensure!(
                 pending.is_none(),
                 "selection update has an unfinished DDL intent"
@@ -779,7 +788,8 @@ impl Multi {
         *self.mq_scheduler =
             mq_scheduler::Scheduler::with_default_balance(control.default_balance.clone());
         let mut validate_target = true;
-        let mut recover_dispatcher = self.config.ordered_transactions
+        let mut recover_dispatcher = self.config.post_flush_progress()
+            || self.config.ordered_transactions
             || crate::sql_parallel::enabled(&self.config)
             || crate::span_sink::enabled(&self.config);
         let mut reconnect = false;
@@ -843,6 +853,12 @@ impl Multi {
                     {
                         return Ok(());
                     }
+                    if self.config.sql_progress.is_some() {
+                        // The failed request may have committed an unreported prefix.
+                        // Re-establish the safe-mode window after fencing its sockets.
+                        control.replicating_ts = 0;
+                        control.table_replicating_ts.clear();
+                    }
                     validate_target = true;
                     recover_dispatcher = true;
                     reconnect = true;
@@ -851,7 +867,9 @@ impl Multi {
         }
     }
     async fn step(&mut self, control: &mut Control, validate_target: bool) -> Result<()> {
-        let (mut cp, mut catalog) = load(&mut self.down, &self.feed).await?;
+        let (sql_ts, mut catalog) = load(&mut self.down, &self.feed).await?;
+        let mut cp = self.config.recovery_checkpoint(&self.feed, sql_ts).await?;
+        control.sql_floor = cp;
         self.pd.protect(&self.feed, cp).await?;
         control.recovery = crate::ddl_ts::Startup::load(
             &self.config,
@@ -1184,6 +1202,14 @@ impl Multi {
                                 .await?;
                             puller.pipeline.acknowledge(ts - 1).await?;
                         }
+                        align_barrier(
+                            &mut self.down,
+                            &self.feed,
+                            &catalog,
+                            ts - 1,
+                            control.authority.as_ref(),
+                        )
+                        .await?;
                         let witness =
                             if self.mq.is_none() && matches!(job["type"].as_u64(), Some(14 | 47)) {
                                 let id: String = sqlx::query_scalar("SELECT UUID()")
@@ -1209,6 +1235,7 @@ impl Multi {
                             )
                             .await?;
                         puller.pipeline.acknowledge(ts).await?;
+                        control.sql_floor = ts;
                         control.recovery.prune(ts);
                         let updated = next.tables()?;
                         // The DDL barrier drained the old mode through T-1.
@@ -1296,6 +1323,9 @@ impl Multi {
     ) -> Result<()> {
         let measured = self.mq_scheduler.measure(pipeline, ts).await?;
         self.flush_inner(catalog, ts, pipeline, control).await?;
+        if self.config.sql_progress.is_some() {
+            control.publish_checkpoint(ts);
+        }
         self.mq_scheduler.accept(measured);
         Ok(())
     }
@@ -1328,28 +1358,14 @@ impl Multi {
             )
             .await?
         {
-            let checkpoint = pipeline.checkpoint;
-            crate::syncpoint::before_checkpoint(control, &mut self.pd, &self.feed, checkpoint, ts)
-                .await?;
-            // Span actors committed independent prefixes. Only this empty
-            // coordinator transaction may publish the complete global prefix.
-            let mut progress = crate::sql_parallel::Progress {
-                feed: &self.feed,
-                catalog,
-                end: ts,
-                active_spans: None,
-            };
-            crate::sql_writer::transact(
+            before_ack(
                 &mut self.down,
-                &mut progress,
-                crate::sql_writer::Session {
-                    feed: &self.feed,
-                    checkpoint,
-                    end: Some(ts),
-                    child_hash: None,
-                },
-                control,
                 &mut self.pd,
+                &self.feed,
+                catalog,
+                pipeline.checkpoint,
+                ts,
+                control,
             )
             .await?;
             return Ok(());
@@ -1371,6 +1387,26 @@ impl Multi {
         if self.mq.is_none() {
             let refs = tables.iter().collect::<Vec<_>>();
             let checkpoint = pipeline.checkpoint;
+            let catalog_check = if control.syncpoint.due(ts) {
+                if !self.config.ordered_transactions {
+                    align_barrier(
+                        &mut self.down,
+                        &self.feed,
+                        catalog,
+                        checkpoint,
+                        control.authority.as_ref(),
+                    )
+                    .await?;
+                }
+                crate::sql_writer::CatalogCheck::Syncpoint
+            } else {
+                if pipeline.store.next_stamp(checkpoint, ts).await?.is_none() {
+                    return Ok(());
+                }
+                crate::sql_writer::CatalogCheck::PostFlush {
+                    check_catalog: false,
+                }
+            };
             let mut batch = crate::sql_writer::Rows {
                 children: None,
                 feed: &self.feed,
@@ -1381,7 +1417,7 @@ impl Multi {
                 pipeline,
                 catalog: Some(catalog),
                 snapshot: self.config.snapshot,
-                catalog_check: crate::sql_writer::CatalogCheck::Local,
+                catalog_check,
             };
             if self.config.ordered_transactions {
                 batch
@@ -1408,8 +1444,6 @@ impl Multi {
             }
             return Ok(());
         }
-        let mut tx = self.down.begin().await?;
-        lock(&mut tx, &self.feed, pipeline.checkpoint).await?;
         let checkpoint = pipeline.checkpoint;
         crate::mq_stream::stream(
             &tables.iter().collect::<Vec<_>>(),
@@ -1425,9 +1459,10 @@ impl Multi {
             let names = crate::mq::checkpoint::names(&tables.iter().collect::<Vec<_>>());
             mq.resolved(ts, &names).await?;
         }
-        progress(&mut tx, &self.feed, catalog, ts).await?;
-        crate::synced_status::record(&mut tx, &self.feed, "serial", control.synced_ts).await?;
-        tx.commit().await?;
+        control
+            .stats
+            .last_synced_ts
+            .fetch_max(control.synced_ts, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     }
     #[allow(clippy::too_many_arguments)]
@@ -2921,7 +2956,7 @@ fn infos(job: &Value) -> Vec<&Value> {
         vec![&job["binlog"]["TableInfo"]]
     }
 }
-async fn load(down: &mut MySqlConnection, feed: &str) -> Result<(u64, Catalog)> {
+pub(crate) async fn load(down: &mut MySqlConnection, feed: &str) -> Result<(u64, Catalog)> {
     let row = sqlx::query("SELECT ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
         .bind(feed)
         .fetch_one(down)
@@ -3038,6 +3073,53 @@ async fn insert_member(
         .await?;
     Ok(())
 }
+/// Each lane has acknowledged the prefix. Only an exact syncpoint requires
+/// a SQL barrier. Ordinary DML and idle frontiers publish through the owner.
+pub(crate) async fn before_ack(
+    down: &mut MySqlConnection,
+    pd: &mut Pd,
+    feed: &str,
+    catalog: &Catalog,
+    checkpoint: u64,
+    through: u64,
+    control: &mut Control,
+) -> Result<()> {
+    if control.syncpoint.due(through) {
+        crate::syncpoint::before_checkpoint(control, pd, feed, checkpoint, through).await?;
+        align_barrier(down, feed, catalog, through, control.authority.as_ref()).await?;
+        control.sql_floor = through;
+    }
+    Ok(())
+}
+
+/// Materialize a confirmed prefix only when entering a SQL metadata protocol
+/// that requires an exact predecessor (DDL, syncpoint or selection change).
+pub(crate) async fn align_barrier(
+    down: &mut MySqlConnection,
+    feed: &str,
+    catalog: &Catalog,
+    ts: u64,
+    authority: Option<&crate::presence::Authority>,
+) -> Result<()> {
+    let mut tx = crate::sql_sink::begin_metadata(down).await?;
+    let (previous, schema): (u64, String) =
+        sqlx::query_as("SELECT ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE")
+            .bind(feed)
+            .fetch_one(&mut *tx)
+            .await?;
+    ensure!(
+        previous <= ts && serde_json::from_str::<Value>(&schema)? == serde_json::to_value(catalog)?,
+        "SQL barrier or catalog changed during delivery"
+    );
+    if previous < ts {
+        progress(&mut tx, feed, catalog, ts).await?;
+    }
+    crate::sql_parallel::retire_receipts(&mut tx, feed, ts).await?;
+    authority.context("missing SQL authority")?.check().await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 pub(crate) async fn progress(
     down: &mut MySqlConnection,
     feed: &str,
@@ -3046,17 +3128,13 @@ pub(crate) async fn progress(
 ) -> Result<()> {
     progress_retaining(down, feed, catalog, ts, None).await
 }
-pub(crate) fn checkpoint_keys(feed: &str, catalog: &Catalog) -> Vec<String> {
+fn checkpoint_keys(feed: &str, catalog: &Catalog) -> Vec<String> {
     std::iter::once(feed.to_owned())
         .chain(catalog.tables.iter().map(|member| child(feed, member.key)))
         .collect()
 }
 
-pub(crate) async fn update_checkpoints(
-    down: &mut MySqlConnection,
-    keys: &[String],
-    ts: u64,
-) -> Result<()> {
+async fn update_checkpoints(down: &mut MySqlConnection, keys: &[String], ts: u64) -> Result<()> {
     const BASE_BATCH: usize = 128;
     const CHECKPOINT_BATCH: usize = 1024;
     let batch_size = if keys.len() > BASE_BATCH {

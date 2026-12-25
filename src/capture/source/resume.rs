@@ -17,6 +17,7 @@ struct Key {
     authority: Option<(String, String, u64, u64)>,
     sorter: crate::sorter::Spec,
     ordered_mq: bool,
+    ordered_sql: bool,
 }
 impl Key {
     fn new(
@@ -57,6 +58,7 @@ impl Key {
             }),
             sorter: control.sorter.clone(),
             ordered_mq: control.mq.is_some(),
+            ordered_sql: control.ordered_transactions,
         })
     }
 }
@@ -71,6 +73,7 @@ impl Key {
             && self.authority == other.authority
             && self.sorter == other.sorter
             && self.ordered_mq == other.ordered_mq
+            && self.ordered_sql == other.ordered_sql
     }
 }
 

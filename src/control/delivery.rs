@@ -1,7 +1,7 @@
 //! A cached source-row decision, shared by SQL, MQ and redo delivery.
 use crate::{cdcpb::event::Row, codec::Table, mq, mq_stream, pipeline, source, sql_batch, worker};
 use anyhow::{ensure, Result};
-use sqlx::{Connection, MySqlConnection};
+use sqlx::MySqlConnection;
 use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +80,9 @@ pub(crate) async fn flush(
     let old = pipeline.checkpoint;
     ensure!(ts >= old, "checkpoint cannot move backwards");
     if control.mq.is_none() {
+        if pipeline.store.next_stamp(old, ts).await?.is_none() {
+            return Ok(());
+        }
         let refs = [table];
         let mut batch = crate::sql_writer::Rows {
             children: None,
@@ -91,7 +94,9 @@ pub(crate) async fn flush(
             pipeline,
             catalog: None,
             snapshot: false,
-            catalog_check: crate::sql_writer::CatalogCheck::Local,
+            catalog_check: crate::sql_writer::CatalogCheck::PostFlush {
+                check_catalog: false,
+            },
         };
         crate::sql_writer::transact(
             down,
@@ -108,33 +113,22 @@ pub(crate) async fn flush(
         .await?;
         return Ok(());
     }
-    let mut tx = down.begin().await?;
-    let actual: u64 =
-        sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=? FOR UPDATE")
-            .bind(&feed)
-            .fetch_one(&mut *tx)
-            .await?;
-    ensure!(
-        actual == old,
-        "another process advanced this feed; reload checkpoint"
-    );
+    control.synced_ts = 0;
     mq_stream::stream(&[table], jobs, pipeline, old, ts, control, pd).await?;
     if let Some(mq) = &control.mq {
         let names = mq::checkpoint::names(&[table]);
         mq.resolved(ts, &names).await?;
     }
-    sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
-        .bind(ts)
-        .bind(&feed)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
+    control
+        .stats
+        .last_synced_ts
+        .fetch_max(control.synced_ts, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
 
 /// Scan the source transaction twice for SQL: every old key is removed before
 /// inserting any replacement, including when a key swap crosses batch/partition
-/// boundaries. The caller holds one SQL transaction and its checkpoint lock.
+/// boundaries. The caller holds one SQL transaction.
 pub(crate) async fn stream_rows(
     down: &mut MySqlConnection,
     tables: &[&Table],

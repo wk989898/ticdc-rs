@@ -156,6 +156,7 @@ impl<'a> Update<'a> {
                 .as_u64()
                 .unwrap_or(start),
         };
+        let checkpoint = config.recovery_checkpoint(&self.key, checkpoint).await?;
         let filter = crate::native_create::filter(replica).map_err(bad)?;
         config.force_replicate = true;
         let mut pd = source.bound_pd().await?;

@@ -369,6 +369,7 @@ pub(super) async fn reclaim(
         for table in [
             "redo_pending",
             "redo_checkpoints",
+            "redo_targets",
             "redo_syncpoints",
             "redo_syncpoint_resets",
             "redo_range_roots",

@@ -210,6 +210,12 @@ impl Publisher {
                             Self::sql_checkpoint(&mut self.sql_checkpoints, &key, entry, downstream, current);
                         verified = confirmed;
                         if let Some(cp) = checkpoint {
+                            let cp = if let Some(authority) = base.authority.as_ref() {
+                                let progress = super::progress::SqlProgress::new(entry);
+                                cp.max(progress.load(authority, &key).await?)
+                            } else {
+                                cp
+                            };
                             pd.protect(&key, cp).await?;
                             point = Some(cp);
                         }

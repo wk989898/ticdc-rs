@@ -1,10 +1,13 @@
-//! Independent range acknowledgements. A completed range prefix remains valid
-//! after its owner or layout changes, until the global checkpoint covers it.
+//! Range progress is acknowledged in memory. Old SQL boundaries remain readable
+//! until the Coordinator checkpoint covers them.
 use crate::{codec::Table, source::Span};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::{MySqlConnection, Row};
+use sqlx::MySqlConnection;
+#[cfg(test)]
+use sqlx::Row;
+#[cfg(test)]
 use tokio_stream::StreamExt;
 #[derive(Debug)]
 pub(crate) struct NotSplittable(pub(crate) String);
@@ -382,12 +385,14 @@ pub(crate) async fn boundaries(
     }
 }
 
+#[cfg(test)]
 struct RecoveryRead {
     root: u64,
     catalog: String,
     boundaries: Vec<Boundary>,
 }
 
+#[cfg(test)]
 impl RecoveryRead {
     async fn read(down: &mut MySqlConnection, feed: &str, checkpoint: u64) -> Result<Self> {
         // One fresh read after acquiring the range lock. The catalog appears
@@ -479,116 +484,6 @@ pub(crate) fn delivered_floor(boundaries: &[Boundary], span: &Span, root: u64) -
         previous = key;
     }
     floor
-}
-
-pub(crate) struct Rows<'a> {
-    pub rows: crate::sql_writer::Rows<'a>,
-    pub id: String,
-    pub span: Span,
-    pub after: u64,
-    pub hash: [u8; 32],
-    pub commits: Vec<u64>,
-}
-
-#[async_trait::async_trait]
-impl crate::sql_writer::Batch for Rows<'_> {
-    fn independent(&self) -> bool {
-        true
-    }
-
-    async fn prepare(
-        &mut self,
-        down: &mut MySqlConnection,
-        control: &crate::worker::Control,
-    ) -> Result<()> {
-        let pending = crate::sql_writer::pending_commits(
-            down,
-            self.rows.feed,
-            self.rows.checkpoint,
-            self.hash,
-            &self.commits,
-        )
-        .await?;
-        self.rows.pipeline.store.select(pending);
-        self.rows.prepare(down, control).await
-    }
-
-    async fn reconnected(
-        &mut self,
-        down: &mut MySqlConnection,
-        control: &crate::worker::Control,
-    ) -> Result<()> {
-        self.rows.reconnected(down, control).await
-    }
-
-    async fn has_dml(
-        &mut self,
-        down: &mut MySqlConnection,
-        control: &mut crate::worker::Control,
-        pd: &mut crate::source::Pd,
-    ) -> Result<bool> {
-        // Only the configured injection probe needs an early recovery view.
-        // Delivery independently reloads boundaries after locking its range.
-        control.recovery.span_boundaries =
-            boundaries(down, self.rows.feed, self.rows.checkpoint).await?;
-        self.rows.has_dml(down, control, pd).await
-    }
-
-    async fn execute(
-        &mut self,
-        tx: &mut MySqlConnection,
-        control: &mut crate::worker::Control,
-        pd: &mut crate::source::Pd,
-    ) -> Result<u64> {
-        ensure!(
-            self.rows.children.is_some(),
-            "span batch cannot publish the global checkpoint"
-        );
-        sqlx::query("INSERT IGNORE INTO tidb_cdc.span_checkpoints(feed,span,table_id,start_key,end_key,ts,schema_hash) VALUES (?,?,?,?,?,?,?)")
-            .bind(self.rows.feed).bind(&self.id).bind(self.span.table_id).bind(&self.span.start).bind(&self.span.end)
-            .bind(self.rows.checkpoint).bind(self.hash.as_slice()).execute(&mut *tx).await?;
-        let saved:(i64,Vec<u8>,Vec<u8>,u64)=sqlx::query_as("SELECT table_id,start_key,end_key,ts FROM tidb_cdc.span_checkpoints WHERE feed=? AND span=? FOR UPDATE")
-            .bind(self.rows.feed).bind(&self.id).fetch_one(&mut *tx).await?;
-        ensure!(
-            saved.0 == self.span.table_id && saved.1 == self.span.start && saved.2 == self.span.end,
-            "sink span identity changed geometry"
-        );
-        let recovery = if saved.3 >= self.rows.end {
-            None
-        } else {
-            Some(RecoveryRead::read(tx, self.rows.feed, self.rows.checkpoint).await?)
-        };
-        let root: u64 = match &recovery {
-            Some(view) => view.root,
-            None => {
-                sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-                    .bind(self.rows.feed)
-                    .fetch_one(&mut *tx)
-                    .await?
-            }
-        };
-        ensure!(
-            self.after <= saved.3.max(root),
-            "sink range delivery skipped an unacknowledged prefix"
-        );
-        let Some(recovery) = recovery else {
-            return Ok(0);
-        };
-        // The old layout's acknowledged pieces survive split/merge.
-        control.recovery.span_boundaries = recovery.boundaries;
-        self.rows.confirm_catalog(&recovery.catalog)?;
-        let count = self.rows.execute_data(tx, control, pd).await?;
-        sqlx::query(
-            "UPDATE tidb_cdc.span_checkpoints SET ts=?,schema_hash=? WHERE feed=? AND span=?",
-        )
-        .bind(self.rows.end)
-        .bind(self.hash.as_slice())
-        .bind(self.rows.feed)
-        .bind(&self.id)
-        .execute(&mut *tx)
-        .await?;
-        Ok(count)
-    }
 }
 
 #[cfg(test)]

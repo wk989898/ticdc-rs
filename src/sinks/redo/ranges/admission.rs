@@ -263,7 +263,7 @@ pub(in crate::redo) async fn offline(
 ) -> Result<()> {
     let namespace = super::feed(owner, id);
     let supported: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM tidb_cdc.redo_range_progress WHERE feed=? AND span='admitted-v1'",
+        "SELECT COUNT(*) = 0 OR COUNT(CASE WHEN span='admitted-v1' THEN 1 END) > 0 FROM tidb_cdc.redo_range_progress WHERE feed=?",
     )
     .bind(namespace)
     .fetch_one(&mut *down)

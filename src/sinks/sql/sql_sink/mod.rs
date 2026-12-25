@@ -349,6 +349,7 @@ pub(crate) fn connection_uri(raw: &str) -> Result<String> {
         "multi-stmt-enable",
         "cache-prep-stmts",
         "worker-count",
+        "transaction-dispatcher-count",
         "read-timeout",
         "write-timeout",
         "timeout",

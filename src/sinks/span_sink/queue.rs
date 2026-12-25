@@ -219,32 +219,12 @@ async fn publish(
     through: u64,
     puller: &mut Puller,
     control: &mut Control,
-    active: &BTreeSet<String>,
 ) -> Result<()> {
     let checkpoint = puller.pipeline.checkpoint;
     if through <= checkpoint {
         return Ok(());
     }
-    crate::syncpoint::before_checkpoint(control, pd, feed, checkpoint, through).await?;
-    let mut progress = crate::sql_parallel::Progress {
-        feed,
-        catalog,
-        end: through,
-        active_spans: Some(active),
-    };
-    crate::sql_writer::transact(
-        down,
-        &mut progress,
-        crate::sql_writer::Session {
-            feed,
-            checkpoint,
-            end: Some(through),
-            child_hash: None,
-        },
-        control,
-        pd,
-    )
-    .await?;
+    crate::catalog::before_ack(down, pd, feed, catalog, checkpoint, through, control).await?;
     puller.pipeline.acknowledge(through).await?;
     control.publish_checkpoint(through);
     control.recovery.prune(through);
@@ -385,11 +365,6 @@ pub(crate) async fn pump(
         routes(config, feed, catalog).await?,
         puller.pipeline.checkpoint,
     );
-    let active = queue
-        .lanes
-        .iter()
-        .map(|lane| lane.route.id())
-        .collect::<BTreeSet<_>>();
     let memory = (control.sorter.memory_quota_bytes / queue.lanes.len().max(1) as u64).max(4096);
     let mut tasks = JoinSet::<Result<Vec<(usize, u64, u64)>>>::new();
     let mut adaptive =
@@ -410,7 +385,7 @@ pub(crate) async fn pump(
             }
             let safe=barrier.map_or(scanned, |ts:u64|ts-1);
             let global=control.delivery_frontier(puller.pipeline.frontier());
-            publish(down, pd, feed, catalog, queue.through(safe).min(global), puller, control, &active).await?;
+            publish(down, pd, feed, catalog, queue.through(safe).min(global), puller, control).await?;
             if barrier.is_some_and(|ts|queue.through(safe)>=safe && global>=ts) { return Ok(Some(global)); }
             if control.stopped() { return Err(Stopped.into()); }
             control.maintain(pd, feed, puller.pipeline.checkpoint).await?;
@@ -471,7 +446,7 @@ pub(crate) async fn pump(
                                 puller.acknowledge_span(&queue.lanes[index].route.span,end).await?;
                             }
                         }
-                        publish(down, pd, feed, catalog, queue.through(horizon), puller, control, &active).await?;
+                        publish(down, pd, feed, catalog, queue.through(horizon), puller, control).await?;
                         for table in &tables { if let Some(layout)=next.tables.get(&table.id) { layout.validate(table)?; } }
                         crate::dispatcher::recover_spans(config,feed,pd.cluster_id).await?;
                         next.commit(&admission.authority,feed,revision).await?;

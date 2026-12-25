@@ -183,7 +183,10 @@ impl Barrier {
                 index: 0,
             })
         };
-        let writer = if writer_table == 0 {
+        // Classic managed capture may have no range scheduler. Its trigger
+        // owns DDL even for a single unchanged physical table. Once a layout
+        // exists, a missing writer is a stale assignment and must still fail.
+        let writer = if writer_table == 0 || revision == 0 {
             make(&routing.trigger.0, routing.trigger.1)?
         } else {
             let destination = routing

@@ -276,7 +276,10 @@ async fn real_routed_archives_resume_after_ddl_before_checkpoint_without_source_
             .unwrap(),
             40
         );
-        let (mut down, checkpoint) = connect(&uri, &restored_meta, None, None).await.unwrap();
+        let (mut down, checkpoint, _) =
+            connect_replay(&uri, &restored_meta, None, None, Some(&location), None)
+                .await
+                .unwrap();
         assert_eq!(checkpoint, 40);
         for table in [&base, &weak] {
             let count: i64 = sqlx::query_scalar(
@@ -287,6 +290,21 @@ async fn real_routed_archives_resume_after_ddl_before_checkpoint_without_source_
             .unwrap();
             assert_eq!(count, 2);
         }
+        let barrier: u64 =
+            sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
+                .bind(&restored_meta.id)
+                .fetch_one(&mut down)
+                .await
+                .unwrap();
+        assert!(
+            barrier < checkpoint,
+            "ordinary replay advanced the SQL barrier"
+        );
+        let mut reader = Reader::open_location(&location).await.unwrap();
+        align_barrier(&mut down, &reader, &restored_meta.id, checkpoint)
+            .await
+            .unwrap();
+        reader.close().await.unwrap();
         // A completed durable DDL intent with the old root checkpoint is the
         // state left by process loss between implicit-commit SQL and ack.
         ddl_record(
