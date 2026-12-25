@@ -69,6 +69,10 @@ def main():
             case.downstream_table("sink_retry.finish_mark_2", "60")
             case.compare("conf/diff_config.toml")
             case.call("check_logs_contains", case.work, "Meet Duplicate Entry Error, retry the dmls in safemode")
+            # A second retry on a discarded connection can still leave both
+            # tables equal. The injected failures use a different driver error.
+            if b"MySQL socket was closed after timeout" in (case.work / "cdc.log").read_bytes():
+                raise AssertionError("duplicate-key retry reused a closed SQL connection")
             case.call("cleanup_process", case.binary)
 
         run()

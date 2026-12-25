@@ -93,6 +93,18 @@ impl Writer {
         }
         true
     }
+    /// Prepare a post-flush replay and report whether to discard the socket.
+    fn prepare_commit_retry(&mut self, error: &anyhow::Error) -> bool {
+        // Optimistic TiDB transactions can report a duplicate at COMMIT.
+        // Leave the window transition to observe_duplicate, just as for INSERT.
+        if duplicate(error) {
+            return false;
+        }
+        self.error_safe = true;
+        // A lost reply may hide a committed transaction. Discard the socket
+        // only when the retry loop will reconnect before the next attempt.
+        number(error).is_none()
+    }
     pub fn safe(&self, forced: bool, commit: u64, replicating: u64) -> bool {
         forced || self.error_safe || commit < replicating
     }
@@ -370,13 +382,13 @@ async fn attempt(
                 down.abort();
                 log::warn!("SQL statement cleanup after COMMIT failed: {error:#}");
             }
-            if post_flush && committed.is_err() {
-                // A lost COMMIT reply may hide a successful transaction. Reclaim
-                // the old socket and replay the same batch in safe mode.
-                down.abort();
-                control.sql_writer.error_safe = true;
+            if let Err(error) = committed {
+                let error = anyhow::Error::new(error);
+                if post_flush && control.sql_writer.prepare_commit_retry(&error) {
+                    down.abort();
+                }
+                return Err(error);
             }
-            committed?;
             control
                 .stats
                 .last_synced_ts
@@ -2270,6 +2282,38 @@ pub(crate) mod error_tests {
             }
             other => panic!("unhandled reference error kind: {other}"),
         })
+    }
+
+    #[tokio::test]
+    async fn duplicate_at_commit_opens_the_same_safe_mode_window_as_insert() {
+        // The driver error number alone must suffice, even without English text.
+        let rejected = error(&serde_json::json!({
+            "kind": "mysql", "message": "", "mysql_number": 1062, "mysql_message": "conflict"
+        }))
+        .await
+        .unwrap();
+        let mut writer = Writer::default();
+        writer.begin("feed");
+        assert!(!writer.prepare_commit_retry(&rejected));
+        assert!(writer.observe_duplicate("feed", Some(&rejected)));
+        assert!(writer.safe(false, 10, 10));
+        writer.begin("feed");
+        assert!(writer.safe(false, 11, 10));
+        writer.begin("other");
+        assert!(!writer.safe(false, 11, 10));
+    }
+
+    #[test]
+    fn lost_commit_reply_requires_a_fresh_connection_and_safe_replay_only_for_this_batch() {
+        let lost = sqlx::Error::Io(std::io::ErrorKind::UnexpectedEof.into()).into();
+        let mut writer = Writer::default();
+        writer.begin("feed");
+        assert!(writer.prepare_commit_retry(&lost));
+        assert!(!writer.observe_duplicate("feed", Some(&lost)));
+        assert!(sink_retryable(&lost));
+        assert!(writer.safe(false, 10, 10));
+        writer.begin("feed");
+        assert!(!writer.safe(false, 11, 10));
     }
 
     #[tokio::test]
