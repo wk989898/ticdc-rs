@@ -413,9 +413,7 @@ fn expected(table: &Table) -> Result<Vec<Definition>> {
                 unique: index["is_unique"] == true,
                 invisible: index["is_invisible"] == true,
                 global: index["is_global"] == true,
-                predicate: index["partial_condition_expr_string"]
-                    .as_str()
-                    .filter(|s| !s.is_empty())
+                predicate: crate::codec::index_predicate(index)
                     .map(crate::expression::parse)
                     .transpose()?,
                 columns,

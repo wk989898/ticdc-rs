@@ -1809,9 +1809,7 @@ async fn validate_snapshot(
             if ignored.contains(&name.to_ascii_lowercase()) {
                 return None;
             }
-            i["partial_condition_expr_string"]
-                .as_str()
-                .filter(|p| !p.is_empty())
+            crate::codec::index_predicate(i)
                 .map(|p| crate::expression::parse(p).map(|p| (name.to_ascii_lowercase(), p)))
         })
         .collect::<Result<std::collections::HashMap<_, _>>>()?;

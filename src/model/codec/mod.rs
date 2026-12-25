@@ -1543,9 +1543,7 @@ impl Table {
                     } else {
                         ""
                     },
-                    index["partial_condition_expr_string"]
-                        .as_str()
-                        .filter(|s| !s.is_empty())
+                    index_predicate(index)
                         .map(|s| crate::expression::render_generated(s, mode)
                             .map(|s| format!(" WHERE {s}")))
                         .transpose()?
@@ -1675,6 +1673,14 @@ impl Table {
             changes.join(",")
         ))
     }
+}
+
+/// TiDB renamed the JSON field on IndexInfo. Snapshots and older DDL jobs
+/// can still carry the original name, including alongside empty defaults.
+pub(crate) fn index_predicate(index: &Value) -> Option<&str> {
+    ["condition_expr_string", "partial_condition_expr_string"]
+        .into_iter()
+        .find_map(|key| index[key].as_str().filter(|expr| !expr.is_empty()))
 }
 
 /// Index offsets include internal expression columns. Resolve by name rather
