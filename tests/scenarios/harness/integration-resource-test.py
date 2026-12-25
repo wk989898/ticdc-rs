@@ -369,6 +369,27 @@ class PythonWorkloadTest(unittest.TestCase):
             case.run_workers_for(0.1, (time.sleep, 30), (time.sleep, 30))
         self.assertEqual([w.exitcode for w in case.workers], [-signal.SIGKILL, -signal.SIGKILL])
 
+    def test_redo_probe_waits_for_files_and_requires_progress_beyond_the_checkpoint(self):
+        root = SCRIPTS.parent / 'tests/integration_tests/_utils/workloads'
+        probe = runpy.run_path(str(root / 'fixture_checks.py'))['redo_resolved_ts']
+        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, 'check_output') as meta, \
+                contextlib.redirect_stdout(io.StringIO()):
+            storage = Path(tmp) / 'redo data'
+            args = ('feed', '100', storage.as_uri(), tmp)
+            self.assertEqual(probe(*args), 1)
+            archive = storage / 'feed'
+            archive.mkdir(parents=True)
+            self.assertEqual(probe(*args), 1)
+            meta.assert_not_called()
+            (archive / 'archive.sqlite').touch()
+            meta.side_effect = ['resolved-ts:100', 'resolved-ts:101', subprocess.CalledProcessError(1, 'cdc'),
+                                'resolved-ts:101']
+            self.assertEqual(probe(*args), 1)
+            self.assertEqual(probe(*args), 0)
+            with self.assertRaises(subprocess.CalledProcessError):
+                probe(*args)
+            self.assertEqual(probe('feed', '100', 's3://bucket/redo', tmp), 0)
+
     def test_resume_boundary_uses_the_gc_worker_not_a_changefeed_lease(self):
         root = SCRIPTS.parent / 'tests/integration_tests'
         with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):

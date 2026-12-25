@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import unquote, urlsplit
 
 
 def sql_contains(needle, *, expected):
@@ -147,6 +148,14 @@ def coordinator_and_maintainer(address, name, retries):
 
 
 def redo_resolved_ts(_changefeed, checkpoint, storage, directory):
+    # A local redo writer creates its directories before publishing any files.
+    # Return a failed probe until there is something for the CLI to inspect.
+    uri = urlsplit(storage)
+    if uri.scheme == "file" and not uri.netloc and uri.path.startswith("/"):
+        root = Path(unquote(uri.path))
+        if not any(entry.is_file() for entry in root.rglob("*")):
+            print(f"Waiting for the first local redo file before checking resolved ts against {checkpoint}")
+            return 1
     result = subprocess.check_output(
         ["cdc", "redo", "meta", f"--storage={storage}", f"--tmp-dir={directory}"], text=True
     )
