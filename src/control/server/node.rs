@@ -557,6 +557,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     let task_fatal = fatal.clone();
     let mut task_failed = failed.clone();
     let election_drain = capture_drain.clone();
+    let (drained, requests_done) = oneshot::channel();
     let metrics = (node.routes.clone(), metrics::Scraper::new(&node.cluster, dispatchers.clone())?);
     let elected = tokio::spawn(async move {
         let mut lifecycle = PendingManifest(Some(task_fatal.clone()));
@@ -668,7 +669,13 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         // A renewal checks our own registration and fences the whole capture
         // on a failed compare. Drain the requests before revoking that lease.
         let result = result.and(renewals.await.context("write lease renewal task panicked"));
-        presence.close().await;
+        // The HTTP server and its source/dispatcher tasks can still be
+        // verifying the registration after the election loop observes stop.
+        if result.is_ok() {
+            presence.close_after(requests_done).await;
+        } else {
+            presence.close().await;
+        }
         if result.is_ok() {
             lifecycle.0.take();
         }
@@ -719,12 +726,13 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         request_stop.send_replace(true);
     }).await;
     stop.send_replace(true);
-    let lifecycle = elected.await.context("coordinator lifecycle task panicked");
     let (actors, pools, ()) = tokio::join!(
         maintainers.wait_closed(),
         draining.wait_closed(),
         event_service.wait_closed(),
     );
+    let _ = drained.send(());
+    let lifecycle = elected.await.context("coordinator lifecycle task panicked");
     log::info!("server closed");
     lifecycle??;
     ensure!(

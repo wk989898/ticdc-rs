@@ -1879,7 +1879,19 @@ impl Presence {
         }
     }
     pub(crate) async fn close(&mut self) {
+        self.close_after(std::future::ready(())).await;
+    }
+
+    /// Let accepted requests finish checking the registration before revoking
+    /// it. Stop keepalives first so a stalled client cannot prolong the lease.
+    pub(crate) async fn close_after(&mut self, drained: impl std::future::Future) {
         self.stop.send_replace(true);
+        let mut failed = self.failed.subscribe();
+        tokio::select! {
+            biased;
+            _ = fenced(&mut failed) => (),
+            _ = drained => (),
+        }
         if let Some(task) = self.task.take() {
             let _ = task.await;
         }
@@ -2098,8 +2110,23 @@ mod session_ttl_tests {
         authority.check().await.unwrap();
         admission.authority.check().await.unwrap();
         admission.close().await;
-        default.close().await;
-        custom.close().await;
+
+        let registration = default.registration();
+        let mut stopping = default.stop.subscribe();
+        let (drained, pending) = oneshot::channel();
+        let shutdown = tokio::spawn(async move { default.close_after(pending).await });
+        fenced(&mut stopping).await;
+        registration.check().await.unwrap();
+        drained.send(()).unwrap();
+        shutdown.await.unwrap();
+        assert!(registration.check().await.is_err());
+
+        // Real ownership loss must bypass the wait for pending requests.
+        custom.registration().fail();
+        tokio::time::timeout(RPC, custom.close_after(std::future::pending::<()>()))
+            .await
+            .expect("a fenced capture waited for a client to drain");
+        println!("CAPTURE_DRAIN_COMPLETE registration_retained=true fenced_wait_skipped=true");
         println!(
         "NATIVE_CAPTURE_TTL_CONFIG_COMPLETE capture_ttl=20 default_capture_ttl=10 admission_ttl=10"
     );
