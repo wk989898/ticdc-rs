@@ -1,5 +1,28 @@
 use super::*;
 
+// A GC worker tick can stop at an older service's point. Check the result
+// of the tick, not just whether PD accepted the request.
+async fn advance_gc_worker(
+    client: &mut crate::pdpb::pd_client::PdClient<tonic::transport::Channel>,
+    cluster_id: u64,
+    target: u64,
+) -> u64 {
+    let response = client
+        .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
+            header: Some(crate::pdpb::RequestHeader { cluster_id }),
+            service_id: b"gc_worker".to_vec(),
+            ttl: i64::MAX,
+            safe_point: target,
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let header = response.header.unwrap();
+    assert!(header.error.is_none(), "{header:?}");
+    assert_eq!(header.cluster_id, cluster_id);
+    response.min_safe_point
+}
+
 #[tokio::test]
 #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned Classic PD/etcd"]
 async fn queued_gc_errors_do_not_block_a_healthy_feeds_native_lease_renewal() {
@@ -28,14 +51,8 @@ async fn queued_gc_errors_do_not_block_a_healthy_feeds_native_lease_renewal() {
         next.feeds.insert("healthy".into(), healthy);
         manager.persist(next).await.unwrap();
         let channel = tonic::transport::Endpoint::from_shared(endpoint.clone()).unwrap().connect().await.unwrap();
-        let response = crate::pdpb::pd_client::PdClient::new(channel)
-            .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
-                header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
-                service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: old - 1,
-                ..Default::default()
-            }).await.unwrap().into_inner();
-        let header = response.header.unwrap();
-        assert!(header.error.is_none(), "{header:?}");
+        let mut client = crate::pdpb::pd_client::PdClient::new(channel);
+        assert_eq!(advance_gc_worker(&mut client, pd.cluster_id, old - 1).await, old - 1);
         let state = GcState { manifest: manager.manifest.clone(), revision: Some(manager.shared.as_ref().unwrap().revision()) };
         let (_updates, updates) = watch::channel(Some(state));
         let (reports, mut blocked_controller) = tokio::sync::mpsc::channel(1);
@@ -51,10 +68,16 @@ async fn queued_gc_errors_do_not_block_a_healthy_feeds_native_lease_renewal() {
             .find(|record| record["service_id"].as_str().unwrap().contains(&key))
             .unwrap()["expired_at"].as_i64().unwrap();
         let initial = expiry(&points(&endpoint).await);
-        let until = tokio::time::Instant::now() + Duration::from_secs(12);
+        // Default builds ignore the failpoint and renew private leases every
+        // ten seconds. Observe a renewal *after* the queue is already full.
+        let mut expiry_when_full = None;
+        let until = tokio::time::Instant::now() + Duration::from_secs(35);
         loop {
             let latest = expiry(&points(&endpoint).await);
-            if latest >= initial + 4 { break; }
+            if !blocked_controller.is_empty() {
+                let queued = *expiry_when_full.get_or_insert(latest);
+                if latest > queued && latest >= initial + 4 { break; }
+            }
             assert!(!task.is_finished());
             assert!(tokio::time::Instant::now() < until,
                 "healthy feed GC renewal stalled behind queued errors: initial_expiry={initial} latest_expiry={latest} queued={}", blocked_controller.len());
@@ -162,37 +185,39 @@ async fn gc_ttl_reaches_native_leases_fails_stale_feed_and_releases_protection()
             }).await.unwrap().into_inner();
         let header = response.header.unwrap();
         assert!(header.error.is_none(), "{header:?}");
-        // A fresh PD initializes gc_worker at zero forever. Model the real GC
-        // worker advancing past this old checkpoint; the separate external
-        // service remains the minimum until it is explicitly removed below.
-        let response = client.update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
-            header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
-            service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: checkpoint - 1,
-            ..Default::default()
-        }).await.unwrap().into_inner();
-        let header = response.header.unwrap();
-        assert!(header.error.is_none(), "{header:?}");
+        let blocked = advance_gc_worker(&mut client, pd.cluster_id, checkpoint - 1).await;
         let mut publisher = gc::Publisher::default();
-        // Age alone cannot fail a feed if another service protects an older point.
-        assert!(publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await.is_empty());
+        let started = pd.tso().await.unwrap().0 / 1000;
+        let protected = publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await;
+        let records = points(&endpoint).await;
+        let sampled = pd.tso().await.unwrap().0 / 1000;
+        // Release the long-lived external barrier before checking the sample
+        // so an assertion failure cannot leave later GC tests blocked by it.
+        pd.delete_service(&external).await.unwrap();
+        assert_eq!(blocked, checkpoint - 2);
+        assert!(protected.is_empty(), "{protected:?}");
         let native = crate::source::gc_compat::service(&tag, authority.etcd_cluster);
         let key = manager.key("ttl");
-        let records = points(&endpoint).await;
         let services = records["service_gc_safe_points"].as_array().unwrap();
         let own = services.iter().filter(|item| {
             item["service_id"].as_str().is_some_and(|id| id == native || id.contains(&key))
         }).collect::<Vec<_>>();
         assert_eq!(own.len(), 2, "{records}");
-        let sampled = pd.tso().await.unwrap().0 / 1000;
+        // PD exposes whole seconds. Older PD truncates the grant time,
+        // while GC barriers round the expiration up to the next second.
+        let ttl = manager.base.gc_ttl;
         for item in own {
             assert_eq!(item["safe_point"].as_u64(), Some(checkpoint - 1));
-            let remaining = item["expired_at"].as_i64().unwrap() - sampled;
-            assert!((55..=60).contains(&remaining), "{item}");
+            let expiry = item["expired_at"].as_i64().unwrap();
+            assert!((started + ttl..=sampled + ttl + 1).contains(&expiry), "{item}");
+            assert!(expiry - sampled >= ttl - 5, "{item}");
         }
         // Failures from a superseded manifest cannot stop a current feed.
         manager.fail_stale_gc(state.revision.map(|r| r + 1), vec![("ttl".into(), crate::source::gc_ttl::Exceeded(checkpoint).into())]).await.unwrap();
         assert_eq!(manager.manifest.feeds["ttl"].state, "stopped");
-        pd.delete_service(&external).await.unwrap();
+        // Removing a barrier permits advancement on the next GC tick. It
+        // does not itself advance the transaction safe point on newer PD.
+        assert_eq!(advance_gc_worker(&mut client, pd.cluster_id, checkpoint - 1).await, checkpoint - 1);
         let failures = publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await;
         assert_eq!(failures.len(), 1);
         assert_eq!(running_error_code(&failures[0].1), "CDC:ErrGCTTLExceeded");
