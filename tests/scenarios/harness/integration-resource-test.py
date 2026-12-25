@@ -83,6 +83,38 @@ class SharedSchemaGuardTest(unittest.TestCase):
             self.assertIn(detail, str(failure.exception))
 
 
+class ClusterStartupTest(unittest.TestCase):
+    def start(self, wrapper, implementation, nextgen, success_on):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            attempts = root / 'attempts'
+            stub = root / implementation
+            stub.write_text(
+                '#!/bin/bash\n'
+                'echo start >> "$ATTEMPTS"\n'
+                'if [[ $(wc -l < "$ATTEMPTS") -ge $SUCCESS_ON ]]; then exit 0; fi\n'
+                'exit 17\n'
+            )
+            stub.chmod(0o755)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", NEXT_GEN=str(nextgen),
+                       ATTEMPTS=str(attempts), SUCCESS_ON=str(success_on))
+            command = SCRIPTS.parent / 'tests/integration_tests/_utils' / wrapper
+            result = subprocess.run([command, '--workdir', tmp, '--retry', '2'],
+                                    env=env, text=True, capture_output=True, timeout=5)
+            return result.returncode, len(attempts.read_text().splitlines())
+
+    def test_cluster_startup_returns_the_last_attempt_status(self):
+        for wrapper, implementation, nextgen in [
+            ('start_tidb_cluster_classic', 'start_tidb_cluster_impl', 0),
+            ('start_tls_tidb_cluster', 'start_tls_tidb_cluster_impl_classic', 0),
+            ('start_tls_tidb_cluster', 'start_tls_tidb_cluster_impl_nextgen', 1),
+        ]:
+            with self.subTest(implementation=implementation):
+                self.assertEqual(self.start(wrapper, implementation, nextgen, 1), (0, 1))
+                self.assertEqual(self.start(wrapper, implementation, nextgen, 2), (0, 2))
+                self.assertEqual(self.start(wrapper, implementation, nextgen, 3), (17, 2))
+
+
 class TiFlashReadinessTest(unittest.TestCase):
     def readiness(self, ready_on, alive=True):
         script = SCRIPTS.parent / 'tests/integration_tests/_utils/check_tiflash_ready'

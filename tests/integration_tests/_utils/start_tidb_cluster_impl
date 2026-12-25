@@ -292,7 +292,8 @@ done
 
 run_sql "SET GLOBAL tidb_gc_life_time='60m';" ${UP_TIDB_HOST} ${UP_TIDB_PORT}
 run_sql "SET GLOBAL tidb_gc_life_time='60m';" ${DOWN_TIDB_HOST} ${DOWN_TIDB_PORT}
-run_sql "CREATE user 'normal'@'%' identified by '123456';" ${DOWN_TIDB_HOST} ${DOWN_TIDB_PORT}
+# A retry after TiFlash startup reuses this downstream data directory.
+run_sql "CREATE USER IF NOT EXISTS 'normal'@'%' identified by '123456';" ${DOWN_TIDB_HOST} ${DOWN_TIDB_PORT}
 run_sql "GRANT select,insert,update,delete,index,create,drop,alter,create view,references ON *.* TO 'normal'@'%';" ${DOWN_TIDB_HOST} ${DOWN_TIDB_PORT}
 run_sql "FLUSH privileges" ${DOWN_TIDB_HOST} ${DOWN_TIDB_PORT}
 
