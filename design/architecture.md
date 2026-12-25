@@ -96,8 +96,8 @@ configuration. [Server options](../src/control/server_options/mod.rs) · [Sink b
    initialization, and orders assembled records by commit TSO. Data and DDL ranges contribute to the resolved
    frontier. A Region must finish initialization before its resolved reports can advance progress. The sorter
    buffers unsettled transaction state and committed events in a local key-value store. The default `sorter-lsm`
-   feature uses RocksDB. The `sorter-btree` feature selects redb. Atomic write batches
-   update event, delivery-order, and physical-range indexes together. Readers use a consistent snapshot of those indexes.
+   feature uses RocksDB. The `sorter-btree` feature selects redb. Each committed event occupies one primary entry.
+   Readers use one consistent snapshot across all input ranges.
    [Transaction pipeline](../src/capture/pipeline.rs) · [Disk sorter](../src/capture/sorter/mod.rs) · [Sorter storage](../src/capture/sorter/storage/mod.rs)
 5. **Resolve the schema before delivery.** The catalog applies table filters and tracks logical tables, physical
    IDs, partitions, and schema versions. DDL is an ordering barrier. Earlier row work must reach the required
@@ -110,6 +110,38 @@ sufficient progress. The **delivery checkpoint** describes the prefix the sink h
 differ while a snapshot, DDL, retry, or downstream operation is in progress. A restart uses durable progress and any
 validated recovery state, and can rescan TiKV while the required MVCC history remains protected.
 [Pipeline](../src/capture/pipeline.rs) · [Source resume](../src/capture/source/resume.rs)
+
+### Capture-local event store
+
+Each managed capture opens one sorter database under `<data-dir>/event-store/session-<uuid>`.
+Source producers, maintainers and dispatcher staging areas lease separate eight-byte key prefixes.
+The storage layer scopes point reads, scans, writes and range deletion to the lease. The last reader
+releases the prefix. A restart opens a new session and recovers from confirmed progress.
+
+A producer stores each committed event once for compatible subscriptions. The upstream,
+keyspace, before-image requirements, loop filter and sorter settings must agree. The producer's
+physical ranges must cover the request and its retained interval must include the requested start TSO.
+Nonuniform recovery positions use a private producer. The capture fixes one index layout when
+it opens its database. All namespaces and their readers inherit that layout, regardless of
+which changefeed subscribes first. Transaction-mode range probes filter raw keys within the commit window.
+
+For a local subscription, the capture verifies a single-use offer bound to the subscription. It sends
+a sequenced marker for each nonempty resolved interval. Each feed reads the producer's records
+with independent range and time cursors. It merges these with any private rows from peers in commit
+order. The collector admits the interval and its watermark together, so a dropped marker forces
+replay. Schema barriers, delivery decisions, commit sequencing and durable progress belong to the feed.
+
+Publication may run ahead of downstream commits. The producer retains data through the slowest
+published cursor, subject to the oldest interval still referenced by any queue, feed or SQL reader.
+Partial acknowledgements advance only the covered range. Reconnecting readers can reuse a proven
+prefix up to the common frontier. A missing proof forces a rescan from confirmed progress.
+
+For same-capture SQL DML, the maintainer offers a single-use reader bound to the assignment header.
+The dispatcher reads the selected resolved rows directly and stores its delivery decisions separately.
+The normal assignment checks and commit permits still apply. Remote subscriptions and remote
+dispatchers transfer row frames and stage data in the receiving capture's database.
+
+[Storage leases](../src/capture/sorter/storage/database.rs) · [Subscription reuse](../src/capture/source/remote/sharing.rs) · [Source readers](../src/capture/sorter/inputs.rs) · [SQL readers](../src/control/dispatcher/local.rs)
 
 ### SQL batching
 
@@ -131,17 +163,20 @@ releases old keys before writing replacements, after evaluating the event filter
 
 ### Ordered SQL transactions
 
-Set `[sink] transaction-atomicity = "ordered"` in a new native changefeed's TOML, set
-`replica_config.sink.transaction_atomicity` to `"ordered"` in the v2 API, or use
-`transaction-atomicity=ordered` in the sink URI. URI settings take precedence. Use MySQL or TiDB
-with transactional tables, redo disabled and `scheduler.enable-table-across-nodes = false`.
-Changing this mode requires a new feed because independent writers may have committed partial
-transactions beyond an existing checkpoint.
+Build with [`--features sorter-txn`](operations.md#sorter-build-feature) to select the event-store
+layout and SQL dispatch policy together. Table mode groups entries by physical table and lets
+independent table writers advance separately. Transaction mode orders incremental MySQL and
+TiDB commits across all selected tables within each changefeed. Separate changefeeds retain
+their own commit frontiers. Non-SQL sinks keep their delivery protocols.
+
+Use transactional target tables, redo disabled and `scheduler.enable-table-across-nodes = false`.
+A table writer can commit part of a source transaction beyond the confirmed checkpoint.
+The server therefore checks the persisted mode before recovering SQL feeds.
 
 The maintainer waits for the minimum resolved TSO across all subscribed ranges. It scans the
-sorter metadata in commit order and verifies that each commit TSO has one start TSO. One window
-covers up to 256 complete transactions already available at that frontier. The byte budget
-is the smaller of the sorter page budget and one eighth of the disk quota. A single oversized
+event keys in commit order and verifies that each commit TSO has one start TSO. One window
+covers up to 256 complete transactions already available at that frontier. The sorter page budget
+bounds the window size. A configured disk quota also caps it at one eighth of that quota. A single oversized
 transaction travels alone in paged frames. A DDL job ends the preceding window.
 
 An ordered source publishes a newly resolved range as soon as it finishes the received
@@ -150,18 +185,33 @@ progress makes a complete transaction available. Periodic polling still runs mai
 and publishes idle checkpoints. TiKV's CDC timestamp interval and the slowest subscribed
 range can both affect end-to-end latency.
 
-By default the first table selects one executor for the whole window. The dispatcher reuses
-its assignment when the target, routing revisions and work configuration still match.
+Each stored event has an eight-byte writer namespace, a one-byte event tag and one
+of the following key suffixes. Integers use big-endian encoding. `K` is the full
+TiKV record key, `C` the commit TSO, `S` the start TSO and `op` the rank of
+the operation (delete, update, insert). The value begins with the eight-byte
+logical length, followed by the encoded event or its payload reference.
 
-Build every capture with `cargo build --release --locked --no-default-features --features sorter-txn`
-to enable transaction-based dispatch for ordered SQL feeds. This selects RocksDB. The feature
-also works with `sorter-btree`. Keep the feed setting `transaction-atomicity=ordered`.
-Other feeds retain their standard indexes and routing.
+| Build | Physical key suffix | Iterator bounds |
+| --- | --- | --- |
+| Default | `physical_table_id / C / S / op / K` | One table and commit window |
+| `sorter-txn` | `C / S / op / K` | One commit window across tables |
 
-With `sorter-txn`, the sorter stores committed rows in commit TSO order and omits the
-secondary index by physical key range. DDL lookahead and source handoff can require longer
-metadata scans for sparse ranges. A reader can page across commits and resume inside
-a large transaction using the last commit TSO and delivery key.
+The default build follows TiCDC Event Store's table-first order. A writer can
+cover multiple physical tables. A directory of physical IDs lets a reader open
+one time range per table and merge the results when it needs a global frontier.
+A dispatcher with a narrower span filters the raw keys during the scan. The
+transaction build takes the physical table ID from `K` for routing. Within the
+same transaction the operation rank precedes the raw key across all tables.
+A reader can resume after an exact physical key inside a large transaction.
+
+A scan for timestamps, counts or logical sizes copies only the length header
+from the value. A row scan reads the payload from the same iterator. Delivery
+decisions are stored only when needed and belong to the consuming writer.
+Pending two-phase commit records and large payload reference tracking are
+separate. The Rust encoding, namespace leases and shared RocksDB or redb instance
+are private to a capture session. They do not provide Pebble file compatibility.
+
+[Event keys and ranges](../src/capture/sorter/events.rs) · [Reader merge](../src/capture/sorter/inputs.rs)
 
 The maintainer divides each window into contiguous ranges of complete transactions.
 It rotates through up to four dispatchers across schedulable captures, limited by
@@ -196,7 +246,7 @@ duplicates and earlier source TSOs after recovery. Consumers must account for re
 including any non-idempotent trigger side effects.
 
 Before the first SQL write, the executor compares a SHA-256 digest of the received row
-identities with the maintainer's independent scan of sorter metadata. This detects missing
+identities with the maintainer's independent scan of event keys. This detects missing
 rows and missing transactions even when the last commit TSO matches. The digest covers
 commit and start TSOs, table IDs, operations and row keys. It excludes column values.
 
@@ -272,14 +322,15 @@ their connections. It can retry from the last acknowledged transaction in memory
 An uncertain parallel COMMIT requires fencing all sockets before replay. Terminal
 errors stop delivery.
 
-The executor retains its empty sorter and pooled SQL sessions between windows. Reuse checks
+The executor can reuse pooled SQL sessions and empty staging namespaces between windows. Reuse checks
 the current authority, executor registration lease and SQL ownership. Lease expiry invalidates
 the assignment monitor even if the TCP connection stays open. A failed or cancelled delivery
-discards its sorter.
+discards its staging state.
 
-Upgrade all captures before enabling this mode. Ordered feeds carry an explicit marker in
-the shared manifest and the maintainer assignment. A binary that predates this marker will
-reject the whole manifest, including paused feeds. Remove ordered feeds before a downgrade.
+The registration transaction checks for live captures with the opposite sorter mode and publishes
+a marker under the capture lease. This also covers simultaneous startup on an empty cluster.
+The shared manifest records transaction mode once for the cluster. Legacy SQL feeds carrying an
+ordered marker require transaction mode on recovery. Legacy table feeds require table mode.
 Upgrade all readers of the Coordinator progress record together. It can now include the last synced event TSO.
 
 The guarantee covers incremental DML selected by one changefeed. The source provides row changes
@@ -323,7 +374,7 @@ schema-registry configuration, table filters, and route options determine what c
 | PD and etcd | Capture membership and leases, coordinator ownership, the authoritative managed feed manifest, confirmed Coordinator checkpoints, placement revisions, and GC protection. |
 | SQL schema `tidb_cdc` | Snapshot cursors, schema and syncpoint barriers, schema history, pending DDL, table reservations, sink bindings and legacy receipts. Standalone capture and offline replay use a fixed sink identity to isolate different destinations. |
 | Capture data directory | Capture-local identity and runtime files, a cache of managed feed state, and local working state. Keep a separate directory per capture. |
-| Sorter directory | Per-feed transaction assembly and ordering state. A live managed path may retain a validated raw prefix. The durable delivery boundary and protected source history allow rebuilding the sorter. |
+| Sorter directory | One disposable database per managed capture with isolated processing state and shareable raw prefixes. The durable delivery boundary and protected source history allow rebuilding the sorter. |
 | Local redo directory or S3 archive | Published redo records, indexes, and archive metadata. Keep the complete local archive, including `archive.sqlite` where present. S3 has a durable publication record and a rebuildable local cache. |
 
 [Server state](../src/control/server/mod.rs) · [SQL metadata initialization](../src/control/worker/mod.rs) · [Sorter](../src/capture/sorter/mod.rs) ·
@@ -360,7 +411,7 @@ durable delivery boundary. After archive reclamation, replay also needs a baseli
   advertised TiKV addresses, peer captures in a multi-node deployment, and its sinks. Server TLS and optional client
   authentication are implemented separately from sink transport configuration.
   [Server options](../src/control/server_options/mod.rs) · [TLS](../src/runtime/tls/mod.rs) · [API authentication](../src/control/api_auth.rs)
-- **Resource bounds.** The sorter has per-feed memory and disk settings and uses bounded work queues. The memory
+- **Resource bounds.** The sorter has a capture-wide cache, optional per-feed disk limits and bounded work queues. The memory
   setting is a buffering target with allowances for individual large frames or rows. Process memory, SQL sessions,
   redo storage, and cache files have separate costs. [Sorter limits](../src/capture/sorter/mod.rs) ·
   [Operations guide](operations.md#runtime-state-and-resource-settings)

@@ -96,9 +96,7 @@
         .await
         .unwrap()
         .replica;
-        crate::native_create::runtime_guard(&old, uri)
-            .await
-            .unwrap();
+        crate::native_create::assert_layout_admission(&old, uri).await;
         for count in [json!(0), json!(3), json!(8192), Value::Null] {
             let mut replacement = old.clone();
             replacement["consistent"]["event_collector_batch_count"] = count.clone();
@@ -111,9 +109,7 @@
             let prepared = crate::replica_validation::prepare(&request, |_| async { Ok(()) })
                 .await
                 .unwrap();
-            crate::native_create::runtime_guard(&prepared.replica, uri)
-                .await
-                .unwrap();
+            crate::native_create::assert_layout_admission(&prepared.replica, uri).await;
             assert!(validate_redo_collector_update(&old, &prepared.replica).is_ok());
             assert_eq!(
                 prepared.replica["consistent"]["event_collector_batch_count"],

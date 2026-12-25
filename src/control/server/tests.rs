@@ -391,6 +391,8 @@
             sorter_dir: None,
             encryption: None,
             payload_cache: None,
+            node_store: None,
+            local_readers: Default::default(),
         };
         let binding = Binding {
             kernel: crate::kernel::Kind::Classic,
@@ -415,6 +417,7 @@
                 base,
                 address: "127.0.0.1:8300".into(),
                 manifest: Manifest {
+                    sorter_txn: false,
                     gc_keyspaces: BTreeSet::new(),
                     scoped_identity_version: None,
                     version: 1,
@@ -714,8 +717,8 @@
         fs::remove_dir_all(manager.directory).unwrap();
     }
     #[tokio::test]
-    async fn ordered_transactions_select_serial_sql_for_file_and_uri_options() {
-        let (manager, _) = manager();
+    async fn only_the_build_feature_selects_transaction_dispatch_and_guards_restarts() {
+        let (mut manager, _) = manager();
         for (uri, sink) in [
             (
                 "mysql://root@sink:4001/",
@@ -725,50 +728,52 @@
                 "tidb://root@sink:4001/?transaction-atomicity=ordered&worker-count=8",
                 json!({}),
             ),
+            (
+                "kafka://broker/topic",
+                json!({"transaction_atomicity":"ordered"}),
+            ),
         ] {
-            let prepared = crate::replica_validation::prepare(
-                &json!({"sink_uri":uri, "replica_config":{"sink":sink}}),
-                |_| async { Ok(()) },
-            )
-            .await
-            .unwrap();
-            crate::native_create::runtime_guard(&prepared.replica, uri)
-                .await
-                .unwrap();
-            let entry: Entry = serde_json::from_value(json!({
-                "id":"ordered", "table":"", "snapshot":false, "batch_size":8,
-                "state":"stopped", "error":null,
-                "native":{"sink_uri":uri, "downstream":null, "ordered_transactions":true,
-                    "replica":prepared.replica, "created_at":"test",
-                    "gid":{"high":1,"low":1}}
-            }))
-            .unwrap();
-            let config = maintainer::project(manager.base.clone(), &entry);
-            assert!(config.ordered_transactions);
-            assert!(!config.span_sinks);
-            assert!(!crate::sql_parallel::enabled(&config));
-            let mut incompatible = prepared.replica;
-            incompatible["scheduler"]["enable_table_across_nodes"] = json!(true);
-            assert!(crate::native_create::runtime_guard(&incompatible, uri)
-                .await
-                .is_err());
-            incompatible["scheduler"]["enable_table_across_nodes"] = json!(false);
-            incompatible["consistent"]["level"] = json!("eventual");
-            incompatible["consistent"]["storage"] = json!("file:///tmp/ordered-redo");
-            assert!(crate::native_create::runtime_guard(&incompatible, uri)
-                .await
-                .is_err());
-        }
-        for uri in ["kafka://broker/topic", "file:///tmp/events", "blackhole://"] {
-            let request = json!({"sink_uri":uri, "replica_config":{
-                "sink":{"transaction_atomicity":"ordered"}
-            }});
+            let request = json!({"sink_uri":uri, "replica_config":{"sink":sink}});
             assert!(
                 crate::replica_validation::prepare(&request, |_| async { Ok(()) })
                     .await
                     .is_err()
             );
         }
+        let entry: Entry = serde_json::from_value(json!({
+            "id":"sql", "table":"", "snapshot":false, "batch_size":8,
+            "state":"stopped", "error":null,
+            "native":{"sink_uri":"mysql://root@sink:4001/", "downstream":null,
+                "replica":{}, "created_at":"test", "gid":{"high":1,"low":1}}
+        }))
+        .unwrap();
+        for txn in [false, true] {
+            let config = maintainer::project_with_mode(manager.base.clone(), &entry, txn);
+            assert_eq!(config.ordered_transactions, txn);
+            assert_eq!(config.span_sinks, !txn);
+            assert!(!crate::sql_parallel::enabled(&config));
+        }
+        let manifest = &mut manager.manifest;
+        manifest.feeds.clear();
+        manifest.validate_sorter_mode(true).unwrap();
+        manifest.feeds.insert("sql".into(), entry);
+        for txn in [false, true] {
+            manifest.sorter_txn = txn;
+            manifest.validate_sorter_mode(txn).unwrap();
+            assert!(manifest.validate_sorter_mode(!txn).is_err());
+        }
+        manifest.sorter_txn = false;
+        let legacy = manifest
+            .feeds
+            .get_mut("sql")
+            .unwrap()
+            .native
+            .as_mut()
+            .unwrap();
+        legacy.ordered_transactions = true;
+        legacy.replica["sink"] = json!({"transaction_atomicity":"ordered"});
+        manifest.validate_sorter_mode(true).unwrap();
+        assert!(manifest.validate_sorter_mode(false).is_err());
         fs::remove_dir_all(manager.directory).unwrap();
     }
 
@@ -790,9 +795,11 @@
                 )
                 .await
                 .unwrap();
-                crate::native_create::runtime_guard(&prepared.replica, uri)
-                    .await
-                    .unwrap();
+                let ordered = crate::sql_sink::is_sql(uri) && cfg!(feature = "sorter-txn");
+                crate::native_create::assert_layout_admission(&prepared.replica, uri).await;
+                if ordered && across {
+                    continue;
+                }
                 let mut entry: Entry = serde_json::from_value(json!({
                     "id":"scheduler", "table":"", "snapshot":false, "batch_size":8,
                     "state":"stopped", "error":null,
@@ -819,7 +826,8 @@
                     assert_eq!(split.threshold, 2, "{uri}");
                     assert_eq!(split.per_span, 2, "{uri}");
                 }
-                assert_eq!(config.span_sinks, sql, "{uri}");
+                assert_eq!(config.ordered_transactions, ordered, "{uri}");
+                assert_eq!(config.span_sinks, sql && !ordered, "{uri}");
                 assert_eq!(config.allow_missing_targets, sql && !across, "{uri}");
                 assert_eq!(config.mq.is_some(), !sql, "{uri}");
                 assert!(!config.redo_table_scheduling, "{uri}");
@@ -856,7 +864,7 @@
                 json!(if across { 20 } else { 100 });
             entry.native.as_mut().unwrap().replica["consistent"]["flush_interval"] =
                 json!(interval);
-            let config = maintainer::project(manager.base.clone(), &entry);
+            let config = maintainer::project_with_mode(manager.base.clone(), &entry, false);
             assert!(config.redo_table_scheduling);
             assert_eq!(
                 config.redo_flush_interval,
@@ -875,7 +883,7 @@
                 json!(across);
             entry.native.as_mut().unwrap().replica["scheduler"]["region_count_per_span"] =
                 json!(if across { 20 } else { 100 });
-            let ordinary = maintainer::project(manager.base.clone(), &entry);
+            let ordinary = maintainer::project_with_mode(manager.base.clone(), &entry, false);
             assert!(!ordinary.redo_table_scheduling);
             assert_eq!(ordinary.redo_flush_interval, None);
             assert!(ordinary.span_sinks);
@@ -895,7 +903,7 @@
             flush_concurrency: 1,
             retention_seconds: None,
         });
-        let legacy = maintainer::project(manager.base.clone(), &entry);
+        let legacy = maintainer::project_with_mode(manager.base.clone(), &entry, false);
         assert!(!legacy.redo_table_scheduling && legacy.region_split.is_none());
         assert_eq!(legacy.redo_flush_interval, None);
         fs::remove_dir_all(manager.directory).unwrap();

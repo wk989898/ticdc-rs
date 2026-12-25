@@ -46,10 +46,12 @@ def build_source_digest():
     return checksum.hexdigest()
 
 
-def build_integration_binary(destination, *, nextgen=False):
+def build_integration_binary(destination, *, nextgen=False, sorter_txn=False):
     source = build_source_digest()
     cargo = shlex.split(os.environ.get("TICDC_TEST_CARGO") or "cargo")
     features = "failpoints,nextgen" if nextgen else "failpoints"
+    if sorter_txn:
+        features += ",sorter-txn"
     build = subprocess.run(
         [*cargo, "build", "--locked", "--features", features, "--bin", "ticdc-rs",
          "--message-format=json-render-diagnostics"],
@@ -633,7 +635,6 @@ def run_case(args, case, image_id):
         "memory_limit": args.memory,
         "cpu_limit": 2, "cpuset_cpus": args.cpuset_cpus,
         "tidb_system_variables": args.tidb_system_variables,
-        "source_payload_memory_quota_bytes": args.source_payload_memory_bytes,
         "ingest_tmpfs": None if not args.ingest_tmpfs_mib else {
             "path": "/tmp/tidb", "max_bytes": args.ingest_tmpfs_mib * 2**20,
             "volatile_derived_scratch_only": True},
@@ -675,8 +676,7 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
         docker.insert(2, "--interactive")
     docker += ['--env', f'NEXT_GEN={int(args.nextgen)}',
                '--env', 'TMPDIR=/tmp/tidb_cdc_test/native-tmp',
-               '--env', 'SQLITE_TMPDIR=/tmp/tidb_cdc_test/native-tmp',
-               '--env', 'SOURCE_PAYLOAD_MEMORY_QUOTA_BYTES=' + str(args.source_payload_memory_bytes)]
+               '--env', 'SQLITE_TMPDIR=/tmp/tidb_cdc_test/native-tmp']
     if args.ingest_tmpfs_mib:
         options = f'rw,size={args.ingest_tmpfs_mib * 2**20},mode=0700'
         docker += ['--tmpfs', '/tmp/tidb:' + options]
@@ -871,8 +871,6 @@ def main():
     parser.add_argument('--memory',default='16g',help='isolated container memory limit')
     parser.add_argument('--ingest-tmpfs-mib', type=int, choices=(0, 512, 1024, 2048), default=0,
                         help='bounded private tmpfs for derived TiDB ingest scratch; persistent data stays on disk')
-    parser.add_argument('--source-payload-memory-bytes', type=int, default=0,
-                        help='bounded process-wide resident source value bodies for Rust; 0 keeps the disk fallback')
     parser.add_argument('--cpuset-cpus', help='optional Docker CPU affinity, for example 0,1; containers always have a 2 CPU quota')
     parser.add_argument('--tidb-config-overrides',type=json.loads,default={},help='explicit JSON map merged into TiDB startup config; recorded in receipts')
     parser.add_argument('--tikv-config-overrides',type=json.loads,default={},help='explicit JSON map merged into TiKV startup config; recorded in receipts')
@@ -889,8 +887,6 @@ def main():
     args = parser.parse_args()
     if args.tiflash_proxy_max_wal_mib is not None and args.tiflash_proxy_reserve_space_mib is None:
         parser.error('--tiflash-proxy-max-wal-mib requires --tiflash-proxy-reserve-space-mib 0')
-    if not 0 <= args.source_payload_memory_bytes <= 1 << 40:
-        parser.error('--source-payload-memory-bytes must be 0..1 TiB')
     verified = verify()
     profiles = nextgen_profiles() if args.nextgen else classic_profiles()
     if args.list:
@@ -957,20 +953,28 @@ def main():
                        capture_output=True).stdout.strip()
     args.out_dir = args.out_dir.resolve()
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    # Pin one artifact for the suite, even if another Cargo invocation runs.
+    # Pin each required build before running any cases. A supplied binary
+    # stays authoritative for the whole suite.
+    supplied = args.binary
     with tempfile.TemporaryDirectory(prefix="ticdc-integration-binary-") as directory:
-        binary = Path(directory) / "ticdc-rs"
-        if args.binary is None:
-            args.source_sha256 = build_integration_binary(binary, nextgen=args.nextgen)
-        else:
-            shutil.copy2(args.binary, binary)
-            args.source_sha256 = None
-        args.binary = binary
-        version = command(str(binary), "version", capture_output=True,
-                          env={**os.environ, "TICDC_RS_FAILPOINTS": ""}).stdout.splitlines()
-        if f"Kernel Type: {kernel}" not in version:
-            parser.error(f"expected a {kernel} binary for these cases")
-        results = [run_case(args, case, image_id) for case in args.case]
+        builds = {}
+        layouts = {case: supplied is None and case == "ordered_transactions" for case in args.case}
+        for txn in sorted(set(layouts.values())):
+            binary = Path(directory) / ("ticdc-rs-txn" if txn else "ticdc-rs")
+            if supplied is None:
+                source = build_integration_binary(binary, nextgen=args.nextgen, sorter_txn=txn)
+            else:
+                shutil.copy2(supplied, binary)
+                source = None
+            version = command(str(binary), "version", capture_output=True,
+                              env={**os.environ, "TICDC_RS_FAILPOINTS": ""}).stdout.splitlines()
+            if f"Kernel Type: {kernel}" not in version:
+                parser.error(f"expected a {kernel} binary for these cases")
+            builds[txn] = binary, source
+        results = []
+        for case in args.case:
+            args.binary, args.source_sha256 = builds[layouts[case]]
+            results.append(run_case(args, case, image_id))
     if not all(r["passed"] for r in results):
         raise SystemExit(1)
 

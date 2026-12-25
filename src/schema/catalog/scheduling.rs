@@ -186,7 +186,7 @@ impl Task {
         config.region_split = None;
         config.syncpoint = None;
         config.sorter.memory_quota_bytes = config.sorter.memory_quota_bytes.min(8 << 20);
-        config.sorter.disk_quota_bytes = config.sorter.disk_quota_bytes.min(128 << 20);
+        config.sorter.disk_quota_bytes = config.sorter.disk_budget().min(128 << 20);
         config.sorter_dir = config
             .sorter_dir
             .as_ref()

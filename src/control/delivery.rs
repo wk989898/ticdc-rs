@@ -98,6 +98,11 @@ pub(crate) async fn flush(
                 check_catalog: false,
             },
         };
+        // The single-table API also reads windows spanning multiple commits.
+        // Preserve the same source transaction boundaries as catalog dispatch.
+        if control.ordered_transactions {
+            return batch.transact_ordered(down, control, pd).await;
+        }
         crate::sql_writer::transact(
             down,
             &mut batch,

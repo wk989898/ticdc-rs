@@ -1600,12 +1600,24 @@ impl Presence {
             let mut owner = prefix.clone();
             owner.push(b'/');
             owner.extend_from_slice(suffix.as_bytes());
+            // Register mode and capture under the same lease. Comparing the
+            // entire opposite prefix in this transaction also fences concurrent
+            // first starts, before a coordinator has published its manifest.
+            let txn = crate::sorter::SORTER_TXN;
+            let mode = format!("/tidb/ticdc-rs/{cdc_cluster}/sorter-mode");
+            let marker = format!("{mode}/{txn}/{capture_id}");
+            let opposite = format!("{mode}/{}/", !txn);
             let request = TxnRequest {
                 compare: vec![
+                    Compare {
+                        range_end: crate::discovery::prefix_end(opposite.as_bytes()),
+                        ..compare(opposite.as_bytes(), 0, TargetUnion::Version(0))
+                    },
                     compare(&owner, 0, TargetUnion::Version(0)),
                     compare(&capture, 0, TargetUnion::Version(0)),
                 ],
                 success: vec![
+                    put(marker.as_bytes(), capture_id.as_bytes(), grant.id),
                     put(&capture, &value, grant.id),
                     put(&owner, capture_id.as_bytes(), grant.id),
                 ],
@@ -1640,6 +1652,7 @@ impl Presence {
                     compare(&capture, 1, TargetUnion::CreateRevision(epoch)),
                     compare(&capture, 4, TargetUnion::Lease(grant.id)),
                     compare(&capture, 3, TargetUnion::Value(value.clone())),
+                    compare(marker.as_bytes(), 4, TargetUnion::Lease(grant.id)),
                 ];
                 let (stop, mut cancel) = watch::channel(false);
                 let (ready, confirmed) = oneshot::channel();
@@ -1693,7 +1706,7 @@ impl Presence {
                 return Ok(presence);
             }
             revoke(&mut lease_client, grant.id).await;
-            bail!("capture or election key already exists");
+            bail!("capture registration conflict: check that all live captures use the same sorter-txn build feature and previous leases have expired");
         }
     }
     pub(crate) async fn try_lead(&mut self) -> Result<bool> {

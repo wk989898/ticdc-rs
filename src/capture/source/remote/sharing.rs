@@ -11,7 +11,6 @@ pub(super) struct Extent {
     pub keyspace: Option<super::super::keyspace::Identity>,
     pub old_values: bool,
     pub filter_loop: bool,
-    pub ordered_transactions: bool,
     pub sorter: crate::sorter::Spec,
     pub ranges: Vec<Span>,
 }
@@ -43,7 +42,6 @@ impl Extent {
             source: request.source,
             keyspace: request.keyspace.clone(),
             old_values: request.old_values,
-            ordered_transactions: request.ordered_transactions,
             filter_loop: crate::bdr::filter_loop(request.bdr_mode, &refs)?,
             sorter: request.sorter.clone(),
             ranges,
@@ -55,7 +53,6 @@ impl Extent {
             && self.keyspace == other.keyspace
             && self.old_values == other.old_values
             && self.filter_loop == other.filter_loop
-            && self.ordered_transactions == other.ordered_transactions
             && self.sorter == other.sorter
             && other.ranges.iter().all(|wanted| {
                 self.ranges.iter().any(|actual| {
@@ -78,6 +75,7 @@ struct Window {
     initialized: bool,
     closed: Option<(String, bool)>,
     subscribers: BTreeMap<String, u64>,
+    pins: BTreeMap<u64, usize>,
     idle_since: Option<tokio::time::Instant>,
 }
 
@@ -89,6 +87,7 @@ impl Window {
             initialized: false,
             closed: None,
             subscribers: BTreeMap::new(),
+            pins: BTreeMap::new(),
             idle_since: None,
         }
     }
@@ -156,6 +155,10 @@ impl Window {
         let Some(minimum) = self.subscribers.values().copied().min() else {
             return Ok(None);
         };
+        let minimum = self
+            .pins
+            .first_key_value()
+            .map_or(minimum, |(&after, _)| minimum.min(after));
         if minimum > self.retained {
             self.retained = minimum;
             Ok(Some(minimum))
@@ -288,7 +291,40 @@ pub(super) struct Lease {
     id: String,
 }
 
+// Publication may finish long before SQL commits. Queued intervals and
+// dispatcher readers keep the producer from reclaiming the borrowed prefix.
+struct PinGuard {
+    shared: Weak<Shared>,
+    after: u64,
+}
+
+impl Drop for PinGuard {
+    fn drop(&mut self) {
+        if let Some(shared) = self.shared.upgrade() {
+            let mut window = shared.window.lock().unwrap();
+            let count = window.pins.get_mut(&self.after).unwrap();
+            *count -= 1;
+            if *count == 0 {
+                window.pins.remove(&self.after);
+            }
+        }
+    }
+}
+
 impl Lease {
+    fn pin(&self, after: u64) -> Result<PinGuard> {
+        let mut window = self.shared.window.lock().unwrap();
+        ensure!(
+            window.subscribers.get(&self.id) == Some(&after) && after >= window.retained,
+            "local reader lost its retained prefix"
+        );
+        *window.pins.entry(after).or_default() += 1;
+        Ok(PinGuard {
+            shared: Arc::downgrade(&self.shared),
+            after,
+        })
+    }
+
     pub(super) fn published(&self, checkpoint: u64) -> Result<()> {
         self.shared
             .window
@@ -435,7 +471,7 @@ impl Registry {
             unique.insert(shared.id.clone(), json!({"id":shared.id,"source":shared.extent.source,
                 "keyspace":shared.extent.keyspace,"spans":shared.extent.ranges,"checkpoint":window.retained,
                 "resolved":window.resolved,"initialized":window.initialized,"subscribers":window.subscribers,
-                "idle":window.subscribers.is_empty()}));
+                "pinned_intervals":window.pins.values().sum::<usize>(),"idle":window.subscribers.is_empty()}));
         }
         unique.into_values().collect()
     }
@@ -471,21 +507,13 @@ pub(super) fn start_producer(
         let _permit = permit;
         let (_stop, mut control) = crate::worker::Control::new(service.base.upstream.clone());
         control.source_collector = false;
-        control.ordered_transactions = request.ordered_transactions;
+        control.ordered_transactions = crate::sorter::SORTER_TXN;
         control.bdr_mode = request.bdr_mode;
         control.recovery = request.recovery.clone();
         control.encryption = service.base.encryption.clone();
         control.payload_cache = service.base.payload_cache.clone();
-        control.sorter = crate::sorter::Spec {
-            memory_quota_bytes: request
-                .sorter
-                .memory_quota_bytes
-                .min(service.base.sorter.memory_quota_bytes),
-            disk_quota_bytes: request
-                .sorter
-                .disk_quota_bytes
-                .min(service.base.sorter.disk_quota_bytes),
-        };
+        control.node_store = service.base.node_store.clone();
+        control.sorter = request.sorter.limited_by(&service.base.sorter);
         control.sorter_dir = shared.root.clone();
         control.stats = shared.stats.clone();
         let mut failed = service.failed.clone();
@@ -592,30 +620,52 @@ pub(super) async fn serve(
     id: &str,
     lease: Lease,
     reused: bool,
+    local: Option<local::Link>,
     publisher: &mut Publisher,
     memory: u64,
 ) -> Result<()> {
     if let Some(session) = service.sessions.lock().unwrap().get_mut(id) {
         session["shared_subscription_id"] = json!(lease.shared.id);
         session["shared_reused"] = json!(reused);
+        session["local_reader"] = json!(local.is_some());
     }
     let mut reader = lease.shared.open_reader(memory, request.checkpoint).await?;
     let policy = crate::sorter::event_store_options::configured();
     loop {
         let resolved = lease.resolved_after(reader.checkpoint).await?;
-        publish_shared_interval(
-            &mut reader,
-            extent,
-            resolved,
-            publisher,
-            (memory / 4).min(16 << 20) as usize,
-            |count| {
-                if let Some(session) = service.sessions.lock().unwrap().get_mut(id) {
-                    session["rows"] = json!(session["rows"].as_u64().unwrap() + count as u64);
+        if let Some(link) = &local {
+            if resolved > reader.checkpoint {
+                let part = reader.store.resolved_interval(
+                    &extent.ranges,
+                    reader.checkpoint,
+                    resolved,
+                    lease.pin(reader.checkpoint)?,
+                )?;
+                if let Some(part) = part {
+                    let rows = part.rows;
+                    link.send(publisher, part).await?;
+                    if let Some(session) = service.sessions.lock().unwrap().get_mut(id) {
+                        session["rows"] = json!(session["rows"].as_u64().unwrap() + rows);
+                    }
                 }
-            },
-        )
-        .await?;
+            }
+            publisher.frame(Event::ResolvedTs(resolved)).await?;
+            reader.checkpoint = resolved;
+        } else {
+            publish_shared_interval(
+                &mut reader,
+                extent,
+                resolved,
+                publisher,
+                (memory / 4).min(16 << 20) as usize,
+                |count| {
+                    if let Some(session) = service.sessions.lock().unwrap().get_mut(id) {
+                        session["rows"] = json!(session["rows"].as_u64().unwrap() + count as u64);
+                    }
+                },
+            )
+            .await?;
+        }
         lease.published(resolved)?;
         if let Some(session) = service.sessions.lock().unwrap().get_mut(id) {
             session["resolved"] = json!(resolved);

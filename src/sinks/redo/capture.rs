@@ -1095,7 +1095,7 @@ impl Capture {
                     let downstream = config.downstream.clone();
                     let stop = control.stop_receiver();
                     let batch = config.sorter.batch_bytes();
-                    let disk_bytes = config.sorter.disk_quota_bytes;
+                    let disk_bytes = config.sorter.replay_budget();
                     let managed = state.owner.is_some();
                     let authority = config.authority.clone();
                     let observer = observer.clone();

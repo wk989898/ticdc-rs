@@ -2,7 +2,8 @@
 """Check cross-table atomicity and ordered commits with two downstream row locks.
 
 Use a TiDB/TiKV source at PORT_OFFSET and a private shared_sql_target.
-Set ORDERED_TXN_SORTER=1 when testing a binary built with sorter-txn.
+Use ORDERED_BINARY for the sorter-txn build. Set TABLE_BINARY to a default
+build to also check mixed captures and incompatible restart checkpoints.
 Set ORDERED_SINGLE_DISPATCHER=1 with sorter-txn to test one dispatcher with 16 workers.
 Set SERVER_MYSQL=1 and MYSQL_IMAGE for a MySQL target.
 """
@@ -20,9 +21,8 @@ import control_test as c
 import shared_sql_target as target
 
 binary = Path(os.environ.get("ORDERED_BINARY", c.root / "target/debug/ticdc-rs")).resolve()
-txn_sorter = os.environ.get("ORDERED_TXN_SORTER") == "1"
+table_binary = Path(os.environ["TABLE_BINARY"]).resolve() if "TABLE_BINARY" in os.environ else None
 single = os.environ.get("ORDERED_SINGLE_DISPATCHER") == "1"
-assert not single or txn_sorter
 db = "ordered_" + uuid.uuid4().hex[:12]
 feed = "/api/v2/changefeeds/main"
 
@@ -51,13 +51,13 @@ def caught_up():
     c.wait(lambda: checkpoint() >= point, "ordered feed catches up")
 
 
-def lock(table):
+def lock(table, schema=db):
     log = (c.run / f"lock-{table}.log").open("w+")
     begin = "BEGIN" if c.is_mysql else "BEGIN PESSIMISTIC"
     proc = subprocess.Popen(
         ["mysql", "--unbuffered", "--protocol=tcp", "-h127.0.0.1", f"-P{c.down_port}",
          "-uroot", "-NB", "-e", f"SELECT CONNECTION_ID(); {begin}; "
-         f"SELECT id FROM {db}.{table} WHERE id=1 FOR UPDATE; SELECT SLEEP(180)"],
+         f"SELECT id FROM {schema}.{table} WHERE id=1 FOR UPDATE; SELECT SLEEP(180)"],
         env=dict(os.environ, MYSQL_PWD="ticdc-rs-demo" if c.is_mysql else ""),
         stdout=log, stderr=log,
     )
@@ -157,6 +157,7 @@ def check_parallel_retry():
     commit(f"UPDATE {db}.d SET n=13")
     last = commit(f"UPDATE {db}.a SET n=14; UPDATE {db}.b SET n=14")
     name, pos, *_ = c.sql("SHOW BINARY LOGS", True).splitlines()[-1].split()
+    wait_for_backlog(last, (c.port,))
     request(feed + "/resume", {})
     session = blocked(last, "b", 4, 3)
     c.wait(lambda: int(c.sql(
@@ -225,6 +226,7 @@ def check_trigger_fallback():
         for i in range(11, 16):
             commit(f"INSERT INTO {db}.c VALUES({i},{i})")
         last = commit(f"INSERT INTO {db}.d VALUES(10,22)")
+        wait_for_backlog(last, (c.port,))
         request(feed + "/resume", {})
         # The trigger on the last transaction must see a committed prefix
         # both within a single range and across four disjoint ranges.
@@ -264,6 +266,17 @@ def binlog_transactions(name, pos, business):
     return transactions
 
 
+def wait_for_backlog(end, ports):
+    # A paused feed can reattach to an idle producer immediately. Give each
+    # retained producer the complete window before measuring SQL parallelism.
+    def ready():
+        return all(producer["resolved"] >= end
+                   for port in ports
+                   for producer in request("/api/rust/source/subscriptions", port=port)["shared_producers"])
+
+    c.wait(ready, "retained source ranges resolved through the test window")
+
+
 def check_dispatcher_overlap(server, ports):
     # Block T1 and T5. They are on lanes 0 and 4 of one dispatcher, or
     # the leaders of the first two ranges. The remaining 14 SQL transactions
@@ -287,6 +300,7 @@ def check_dispatcher_overlap(server, ports):
     sql.extend(f"INSERT INTO {db}.d VALUES({i},{60 + i})" for i in range(19, 27))
     stamps = [commit(statement) for statement in sql]
     assert stamps == sorted(set(stamps))
+    wait_for_backlog(stamps[-1], ports)
     name, pos, *_ = c.sql("SHOW BINARY LOGS", True).splitlines()[-1].split()
     request(feed + "/resume", {})
 
@@ -366,6 +380,56 @@ def dml_binlog(name, pos):
     return log
 
 
+def check_shared_readers(source, slow):
+    # Pin the first commit in the default reader. A second reader can
+    # join at that commit even after the producer has published past it.
+    target_db = source + "_reader"
+    table_id = int(c.sql(f"SELECT tidb_table_id FROM information_schema.tables "
+                         f"WHERE table_schema='{source}' AND table_name='t'"))
+    c.sql(f"CREATE DATABASE {target_db}; CREATE TABLE {target_db}.t LIKE {source}.t; "
+          f"INSERT INTO {target_db}.t SELECT * FROM {source}.t", True)
+
+    def producers():
+        return [p for p in request("/api/rust/source/subscriptions")["shared_producers"]
+                if any(span["table_id"] == table_id for span in p["spans"])]
+
+    gate = lock("t", source)
+    fast = "/api/v2/changefeeds/reader"
+    try:
+        start = commit(f"UPDATE {source}.t SET n=100 WHERE id=1")
+        c.wait(lambda: any(p["pinned_intervals"] and p["resolved"] >= start for p in producers()),
+               "default reader holds the first interval")
+        c.sql(f"UPDATE {target_db}.t SET n=100 WHERE id=1", True)
+        request("/api/v2/changefeeds", {
+            "changefeed_id": "reader",
+            "start_ts": start,
+            "replica_config": {
+                "filter": {"rules": [source + ".*"]},
+                "sink": {"dispatchers": [{
+                    "matcher": [source + ".*"], "target-schema": target_db, "target-table": "{table}",
+                }]},
+            },
+            "sink_uri": c.base["DOWNSTREAM"] + "?worker-count=16",
+        })
+        c.wait(lambda: request(fast)["checkpoint_ts"] > start, "second reader initialized")
+        shared = producers()
+        assert len(shared) == 1 and len(shared[0]["subscribers"]) == 2, shared
+        end = commit(f"UPDATE {source}.t SET n=101 WHERE id=1")
+        c.wait(lambda: request(fast)["checkpoint_ts"] >= end, "second reader advances independently")
+        assert request(slow)["checkpoint_ts"] < start
+        assert c.sql(f"SELECT n FROM {source}.t WHERE id=1", True) == "2"
+        assert c.sql(f"SELECT n FROM {target_db}.t WHERE id=1", True) == "101"
+    finally:
+        unlock(gate)
+    c.wait(lambda: request(slow)["checkpoint_ts"] >= end, "default reader catches up")
+    c.wait(lambda: all(not p["pinned_intervals"] for p in producers()), "release both readers")
+    query = "SELECT * FROM {}.t ORDER BY id"
+    assert c.sql(query.format(source)) == c.sql(query.format(source), True) == c.sql(query.format(target_db), True)
+    request(fast + "/pause", {})
+    c.wait(lambda: request(fast)["state"] == "stopped", "pause second reader")
+    print("PASS independent table-mode readers on one raw source", flush=True)
+
+
 def check_default_progress():
     # Exercise the default scheduler independently of ordered mode. Leave the
     # SQL barrier at creation while the Coordinator passes an idle interval.
@@ -390,9 +454,34 @@ def check_default_progress():
     query = f"SELECT * FROM {source}.t ORDER BY id"
     assert c.sql(query) == c.sql(query, True)
     assert f"`{source}`.`t`".encode() in dml_binlog(name, pos)
+    check_shared_readers(source, path)
     request(path + "/pause", {})
     c.wait(lambda: request(path)["state"] == "stopped", "pause default feed")
     print("PASS default DML and idle progress without SQL checkpoints", flush=True)
+
+
+def check_single_table_commits():
+    # The legacy single-table API bypasses catalog dispatch. Queue updates to
+    # the same key so compaction across commits would be visible in the binlog.
+    table = db + ".legacy"
+    c.sql(f"CREATE TABLE {table}(id INT PRIMARY KEY, n INT); INSERT INTO {table} VALUES(1,0)")
+    c.api("POST", body={"changefeed_id": "legacy", "table": table}, expected=201)
+    c.wait(lambda: c.info("legacy")["snapshot_done"], "legacy snapshot")
+    c.api("POST", "/legacy/pause")
+    c.wait(lambda: c.info("legacy")["state"] == "stopped", "legacy feed paused")
+    count = 32
+    c.sql("".join(f"UPDATE {table} SET n={n} WHERE id=1;" for n in range(1, count + 1)))
+    end = int(c.sql("BEGIN; SELECT @@tidb_current_ts; ROLLBACK"))
+    name, pos, *_ = c.sql("SHOW BINARY LOGS", True).splitlines()[-1].split()
+    c.api("POST", "/legacy/resume")
+    c.wait(lambda: c.info("legacy")["checkpoint_tso"] >= end, "legacy ordered backlog")
+    assert c.sql(f"SELECT n FROM {table}", True) == str(count)
+    commits = binlog_transactions(name, pos, ["legacy"])
+    assert commits == [{"legacy"}] * count, commits
+    c.api("DELETE", "/legacy")
+    c.sql(f"DROP TABLE {table}")
+    c.sql(f"DROP TABLE {table}", True)
+    print(f"PASS {count} distinct SQL commits through the single-table API", flush=True)
 
 
 def check_mysql_binlog():
@@ -439,41 +528,41 @@ def check_target_schema_change():
 
     def update(n):
         sql = f"UPDATE {db}.a SET n={n}"
-        if txn_sorter:
-            sql += f"; UPDATE {db}.b SET n={n}"
+        sql += f"; UPDATE {db}.b SET n={n}"
         return commit(sql)
 
     update(530)
     second = commit(f"UPDATE {db}.d SET n=530")
     # Depend on the second commit to keep the third from pinning b early.
-    third = (commit(f"UPDATE {db}.a SET n=531; UPDATE {db}.b SET n=531; "
-                    f"UPDATE {db}.d SET n=531") if txn_sorter else update(531))
-    if txn_sorter and not single:
+    third = commit(f"UPDATE {db}.a SET n=531; UPDATE {db}.b SET n=531; "
+                    f"UPDATE {db}.d SET n=531")
+    if not single:
         # Put the three commits on the same dispatcher, then queue three
         # other ranges that must not pass the failing third commit.
         later = [commit(f"UPDATE {db}.c SET n={n} WHERE id=1") for n in range(532, 541)]
-    request(feed + "/resume", {})
     ports = [int(v["address"].rsplit(":", 1)[1]) for v in request("/api/v2/captures")["items"]]
+    wait_for_backlog(later[-1] if not single else third, ports)
+    request(feed + "/resume", {})
 
     def executing():
         return any(item["state"] == "applying" and item["ts"] == third
                    and item["commits"] == 3
                    for port in ports for item in request("/api/rust/dispatchers", port=port)["items"])
 
-    if txn_sorter and not single:
+    if not single:
         prepared([third, *later[2::3]], ports)
     else:
         c.wait(executing, "three-commit window executing")
     c.wait(lambda: c.sql(f"SELECT n FROM {db}.a WHERE id=1", True) == "530",
            "first commit visible before target ALTER")
     # Change a previously validated definition while the predecessor is blocked.
-    changed = "b" if txn_sorter else "a"
+    changed = "b"
     c.sql(f"SET lock_wait_timeout=5; ALTER TABLE {db}.{changed} ADD COLUMN unexpected INT", True)
     unlock(gate)
     c.wait(lambda: request(feed)["state"] == "failed", "schema drift rejects third commit")
     info = request(feed)
     assert "column count mismatch" in str(info), info
-    assert values() == ("530\t530\t2\t530" if txn_sorter else "530\t529\t2\t530"), values()
+    assert values() == "530\t530\t2\t530", values()
     assert info["checkpoint_ts"] < third
     print("PASS ordered target schema change inside a window", flush=True)
 
@@ -501,45 +590,45 @@ def add_workers():
     return workers, captures
 
 
-def check_remote_lease(witness):
-    workers, captures = add_workers()
-    request(feed + "/resume", {})
-    caught_up()
+def check_remote_lease(workers, captures):
+    # Small windows rotate transaction writers. Block a complete cross-table
+    # commit on an executor that owns neither the coordinator nor the maintainer.
     maintainer = c.info("main")["maintainer_addr"]
     remote = next(v for v in captures() if not v["is_owner"] and v["address"] != maintainer)
     port = int(remote["address"].rsplit(":", 1)[1])
     proc = workers[port]
-    table = int(c.sql(f"SELECT tidb_table_id FROM information_schema.tables "
-                      f"WHERE table_schema='{db}' AND table_name='a'"))
-    request(feed + f"/move_table?tableID={table}&targetNodeID={remote['id']}&wait=true", {})
-    caught_up()
-    commit(f"UPDATE {db}.a SET n=7")
-    caught_up()
-    before = c.sql(witness, True)
-    gate = lock("b")
-    ts = commit(f"UPDATE {db}.a SET n=8; UPDATE {db}.b SET n=8")
-    session = blocked(ts, "b", 1, 2, port)
-    current = c.sql(witness, True)
-    assert before.startswith(f"{session}\t") and current == before, (before, current, session)
+    for n in range(7, 11):
+        initial = values()
+        gate = lock("b")
+        ts = commit(f"UPDATE {db}.a SET n={n}; UPDATE {db}.b SET n={n}")
 
-    # Keep both TCP connections alive while the executor loses its lease.
+        def writer():
+            return next((item for at in (c.port, *workers)
+                         for item in request("/api/rust/dispatchers", port=at)["items"]
+                         if item["ts"] == ts and item["state"] == "applying"), None)
+
+        c.wait(writer, "blocked transaction writer")
+        if writer()["capture"] == remote["id"]:
+            break
+        unlock(gate)
+        caught_up()
+    else:
+        raise AssertionError("short transaction windows did not rotate to the remote executor")
+    session = blocked(ts, "b", 1, 2, port)
     proc.send_signal(signal.SIGSTOP)
     try:
         c.wait(lambda: remote["id"] not in {v["id"] for v in captures()}, "executor lease expires")
         c.wait(lambda: c.sql(f"SELECT COUNT(*) FROM information_schema.processlist "
                              f"WHERE ID={session}", True) == "0",
                "fence suspended executor before MySQL lock timeout", attempts=200)
-        assert values() == "7\t4\t2\t4" and checkpoint() < ts
+        assert values() == initial and checkpoint() < ts
         unlock(gate)
         caught_up()
-        assert values() == "8\t8\t2\t4"
+        assert values().split()[:2] == [str(n), str(n)]
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGCONT)
     c.wait(lambda: proc.poll() is not None, "expired executor exits")
-    commit(f"UPDATE {db}.a SET n=9; UPDATE {db}.b SET n=9")
-    caught_up()
-    assert values() == "9\t9\t2\t4"
     print("PASS ordered remote executor lease expiry and recovery", flush=True)
 
 
@@ -552,15 +641,31 @@ try:
     )
     c.sql(setup)
     c.sql(setup, True)
+    if c.is_mysql and table_binary:
+        table = dict(directory=c.run / "table-state", cluster_id=c.cdc_cluster + "-table")
+        server = c.launch(**table, binary=table_binary)
+        c.settle_preflight_visibility()
+        assert request("/api/rust/source/subscriptions")["node_store"]["sorter_txn"] is False
+        check_default_progress()
+        c.stop(server)
+        c.launch(**table, binary=binary, expect_success=False)
+        assert "requires a binary built without the sorter-txn feature" in Path(c.servers[-1][1].name).read_text()
+        print("PASS table checkpoints cannot silently switch to ordered mode", flush=True)
     server = c.launch(binary=binary)
     c.settle_preflight_visibility()
+    assert request("/api/rust/source/subscriptions")["node_store"]["sorter_txn"] is True
+    if table_binary:
+        c.launch(binary=table_binary, at=c.port + 1, directory=c.run / "wrong-mode",
+                 expect_success=False)
+        assert "same sorter-txn build feature" in Path(c.servers[-1][1].name).read_text()
+        print("PASS incompatible capture rejected before registration", flush=True)
     if c.is_mysql:
-        check_default_progress()
-    workers = 16 if txn_sorter and c.is_mysql else 8
+        check_single_table_commits()
+    workers = 16 if c.is_mysql else 8
     uri = c.base["DOWNSTREAM"] + f"?worker-count={workers}&max-txn-row=1"
     if single:
         uri += "&transaction-dispatcher-count=1"
-    if not (txn_sorter and c.is_mysql):
+    if not c.is_mysql:
         uri += "&multi-stmt-enable=false"
     if not c.is_mysql:
         # The lock must block the DML itself so processlist identifies the table.
@@ -568,7 +673,7 @@ try:
     request("/api/v2/changefeeds", {
         "changefeed_id": "main",
         "start_ts": int(c.sql("BEGIN; SELECT @@tidb_current_ts; ROLLBACK")),
-        "replica_config": {"filter": {"rules": [db + ".*"]}, "sink": {"transaction_atomicity": "ordered"}},
+        "replica_config": {"filter": {"rules": [db + ".*"]}},
         "sink_uri": uri,
     })
     caught_up()
@@ -580,20 +685,31 @@ try:
     t3 = commit(f"INSERT INTO {db}.c VALUES(2,3)")
     t4 = commit(f"UPDATE {db}.d SET n=4")
     assert t1 < t2 < t3 < t4
+    wait_for_backlog(t4, (c.port,))
     request(feed + "/resume", {})
     batch = (t4, "b", 4, 4)
     session = blocked(*batch)
-    if txn_sorter and c.is_mysql:
+    subscriptions = request("/api/rust/source/subscriptions")
+    store = subscriptions["node_store"]
+    assert store["local_source_rows"] > 0, store
+    assert any(item.get("local_reader") for item in subscriptions["items"]), subscriptions
+    assert any(p["pinned_intervals"] for p in subscriptions["shared_producers"]), subscriptions
+    assert store["local_dispatches"] > 0 and store["active_namespaces"] > 1, store
+    state = c.run / "state"
+    engines = list(state.rglob("rocksdb/CURRENT")) + list(state.rglob("events.redb"))
+    assert len(engines) == 1 and engines[0].is_relative_to(state / "event-store"), engines
+    print("PASS local ordered dispatch reads the capture's single sorter database", flush=True)
+    if c.is_mysql:
         parallel_locks(session)
     assert values() == "0\t0\t0\t0" and checkpoint() < t1
     c.stop(server, crash=True)
     server = c.launch(binary=binary)
     session = blocked(*batch)
     assert values() == "0\t0\t0\t0" and checkpoint() < t1
-    if txn_sorter and c.is_mysql:
+    if c.is_mysql:
         parallel_locks(session)
     unlock(first)
-    if txn_sorter and c.is_mysql:
+    if c.is_mysql:
         c.wait(lambda: values() == "1\t1\t0\t0", "first transaction visible atomically")
     else:
         assert blocked(t4, "c", 4, 4) == session
@@ -604,7 +720,7 @@ try:
     # commit. The Coordinator must never skip the blocked transaction.
     c.stop(server, crash=True)
     server = c.launch(binary=binary)
-    if txn_sorter and c.is_mysql:
+    if c.is_mysql:
         # T2 may now be on an auxiliary connection while T1 replays.
         c.wait(lambda: int(c.sql(
             "SELECT COUNT(*) FROM information_schema.innodb_trx "
@@ -618,24 +734,14 @@ try:
     caught_up()
     assert values() == "1\t1\t2\t4"
     assert c.sql(f"SELECT n FROM {db}.c WHERE id=2", True) == "3"
-    if txn_sorter and c.is_mysql:
+    if c.is_mysql:
         check_parallel_retry()
         check_mixed_keys()
         check_trigger_fallback()
         server = check_dispatcher_overlap(server, (c.port,))
-    # Separate windows routed to the same primary reuse the fenced SQL
-    # session. Checking the token also detects a fresh claim on the same socket.
-    role = f"{c.key('main')}/dispatcher"
-    witness = f"SELECT session_id,epoch,HEX(token) FROM tidb_cdc.worker_connections WHERE feed='{role}'"
-    commit(f"UPDATE {db}.a SET n=5")
-    caught_up()
-    if not txn_sorter:
-        held = c.sql(witness, True)
-        assert held and len(held.splitlines()) == 1, held
-    commit(f"UPDATE {db}.a SET n=6")
-    caught_up()
-    if not txn_sorter:
-        assert c.sql(witness, True) == held
+    for value in (5, 6):
+        commit(f"UPDATE {db}.a SET n={value}")
+        caught_up()
     assert values() == "6\t1\t2\t4"
     c.sql(f"ALTER TABLE {db}.a ADD COLUMN extra INT DEFAULT 0")
     commit(f"UPDATE {db}.a SET extra=4; UPDATE {db}.b SET n=4")
@@ -643,13 +749,12 @@ try:
     assert c.sql(f"SELECT a.extra,b.n FROM {db}.a JOIN {db}.b USING(id)", True) == "4\t4"
     print(f"PASS {c.label} ordered transactions, restart and DDL", flush=True)
     if c.is_mysql:
-        if txn_sorter:
-            workers, _ = add_workers()
-            request(feed + "/resume", {})
-            caught_up()
-            server = check_dispatcher_overlap(server, (c.port, *workers))
-        else:
-            check_remote_lease(witness)
+        workers, captures = add_workers()
+        request(feed + "/resume", {})
+        caught_up()
+        server = check_dispatcher_overlap(server, (c.port, *workers))
+        if not single:
+            check_remote_lease(workers, captures)
         check_mysql_binlog()
         check_target_schema_change()
 finally:

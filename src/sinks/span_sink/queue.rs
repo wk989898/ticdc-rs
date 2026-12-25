@@ -468,7 +468,7 @@ pub(crate) async fn pump(
             // Sink completion wakes admission only between committed source
             // frames, so an idle source does not leave writer slots unused.
             let pending = control.stats.pending_bytes.load(Ordering::Relaxed);
-            if pending < config.sorter.disk_quota_bytes / 2 || tasks.is_empty() {
+            if pending < config.sorter.disk_budget() / 2 || tasks.is_empty() {
                 received_source = true;
                 if puller.next_or_wake(control, async {
                     if let Some(result) = tasks.join_next().await {

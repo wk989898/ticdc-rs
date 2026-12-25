@@ -97,7 +97,7 @@ async fn compact_pending_storage_keeps_logical_totals_transaction_sizes_and_ackn
         store.stats.pending_bytes.load(Ordering::Relaxed),
         logical as u64
     );
-    let prefix = storage::key(Index::Pending, &[]);
+    let prefix = storage::key(Index::Event, &[]);
     let stored: usize = store
         .entries(prefix.clone()..storage::end(prefix), usize::MAX)
         .unwrap()
@@ -141,16 +141,11 @@ async fn compressed_batches_use_original_sizes_and_reject_corrupt_size_metadata(
         (rows[0].encoded_len() * 2) as u64
     );
     let first = &rows[0];
-    let order = Store::row_key(Index::Order, first.commit_ts, &order_key(first));
+    let key = events::key(false, first);
+    let mut corrupt = store.get(&key).unwrap().unwrap().into_vec();
+    corrupt[..8].copy_from_slice(&1u64.to_be_bytes());
     store
-        .mutate(|db, tx, quota| {
-            db.put(
-                tx,
-                order,
-                [&1u64.to_be_bytes()[..], &first.key].concat(),
-                quota,
-            )
-        })
+        .mutate(|db, tx, quota| db.put(tx, key, corrupt, quota))
         .await
         .unwrap();
     assert!(store.batch(20, &[], None).await.is_err());

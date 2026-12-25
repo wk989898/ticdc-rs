@@ -14,7 +14,7 @@ impl Default for Spec {
         Self {
             compression_threshold: 16_384,
             enable_zstd_compression: false,
-            enable_data_sharing: false,
+            enable_data_sharing: true,
         }
     }
 }

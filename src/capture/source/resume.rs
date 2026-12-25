@@ -87,7 +87,7 @@ pub(crate) struct Resume {
 impl Resume {
     fn capture(
         key: Key,
-        pipeline: Pipeline,
+        mut pipeline: Pipeline,
         retired_span_through: u64,
         mut coverage: Option<Coverage>,
     ) -> Option<Self> {
@@ -103,6 +103,9 @@ impl Resume {
             }
             proof.prefix(pipeline.checkpoint, pipeline.frontier());
         } else if retired_span_through > pipeline.frontier() {
+            return None;
+        }
+        if !pipeline.store.retain_through(pipeline.frontier()).ok()? {
             return None;
         }
         Some(Self {

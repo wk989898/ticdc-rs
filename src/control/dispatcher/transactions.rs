@@ -90,7 +90,7 @@ pub(super) async fn flush(
     let workers = budget
         .min(u64::from(transport.transaction_dispatchers))
         .min(config.sorter.memory_quota_bytes >> 20)
-        .min(config.sorter.disk_quota_bytes >> 20)
+        .min(config.sorter.disk_budget() >> 20)
         .max(1) as u32;
     let check_overlap = workers > 1
         && budget >= 4
@@ -205,7 +205,7 @@ mod tests {
             assert!(Spec::parse(&format!("{raw}&transaction-dispatcher-count={value}")).is_err());
         }
         let uri = format!("{raw}&transaction-dispatcher-count=1");
-        if !cfg!(feature = "sorter-txn") {
+        if !crate::sorter::SORTER_TXN {
             assert!(Spec::parse(&uri).is_err());
             return Ok(());
         }
@@ -234,7 +234,7 @@ mod tests {
         assert!(target(vec![], 0).is_err());
         let role = |writer| lane_key("f", &Operation::Transactions { writer });
         assert_ne!(role(0), role(1));
-        assert_ne!(role(0), lane_key("f", &Operation::Ordered));
+        assert_ne!(role(0), lane_key("f", &Operation::Rows));
         Ok(())
     }
 

@@ -1122,7 +1122,13 @@ async fn list(State(service): State<Service>) -> Json<Value> {
     )
 }
 
-pub(super) fn project(mut config: Config, entry: &Entry) -> Config {
+pub(super) fn project(config: Config, entry: &Entry) -> Config {
+    project_with_mode(config, entry, crate::sorter::SORTER_TXN)
+}
+
+pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: bool) -> Config {
+    config.mq = entry.mq();
+    config.ordered_transactions = sorter_txn && config.mq.is_none();
     config.keyspace = entry.keyspace.clone();
     config.kafka_identity = entry
         .native
@@ -1154,8 +1160,6 @@ pub(super) fn project(mut config: Config, entry: &Entry) -> Config {
         // Native SQL dispatchers deliver independent table prefixes even when
         // automatic splitting across captures is disabled. The latter still
         // controls region_split and the public split/merge operations.
-        config.ordered_transactions =
-            crate::replica_validation::ordered_transactions(&native.replica);
         config.txn_order_tables = crate::native_create::txn_order_tables(&native.replica)
             .expect("validated transaction ordering rules")
             .map(std::sync::Arc::new);
@@ -1206,7 +1210,6 @@ pub(super) fn project(mut config: Config, entry: &Entry) -> Config {
     config.force_replicate = entry.force_replicate;
     config.integrity = entry.integrity.clone();
     config.batch_size = entry.batch_size;
-    config.mq = entry.mq();
     config.sql_progress =
         (config.authority.is_some() && entry.redo.is_none() && !entry.blackhole())
             .then(|| super::progress::SqlProgress::new(entry));

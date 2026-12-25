@@ -24,12 +24,12 @@ async fn open(root: &Path, name: &str, memory: u64) -> Store {
 }
 
 fn stored(store: &mut Store) -> Vec<Vec<u8>> {
-    let index = storage::key(Index::Pending, &[]);
+    let index = storage::key(Index::Event, &[]);
     store
         .entries(index.clone()..storage::end(index), usize::MAX)
         .unwrap()
         .into_iter()
-        .map(|(_, raw)| raw.to_vec())
+        .map(|(_, raw)| raw[8..].to_vec())
         .collect()
 }
 
@@ -89,11 +89,7 @@ async fn duplicate_received_keys_fail_without_overwriting_prior_payload() {
     batch.push(&mut store, changed).await.unwrap();
     assert!(batch.flush(&mut store).await.is_err());
     let raw = store
-        .get(&Store::row_key(
-            Index::Pending,
-            original.commit_ts,
-            &original.key,
-        ))
+        .get(&crate::sorter::events::key(false, &original))
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -101,7 +97,7 @@ async fn duplicate_received_keys_fail_without_overwriting_prior_payload() {
         1,
         "duplicate batch committed a prefix"
     );
-    assert_eq!(row_storage::decode(&raw).unwrap(), original);
+    assert_eq!(row_storage::decode(&raw[8..]).unwrap(), original);
     drop(store);
     std::fs::remove_dir_all(root).unwrap();
 }

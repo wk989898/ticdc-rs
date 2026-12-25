@@ -649,7 +649,6 @@
         Subscribe {
             receiver: None,
             only_reuse: false,
-            ordered_transactions: false,
             assignment: None,
             redo_source_parent: None,
             span: None,
@@ -667,6 +666,28 @@
             sorter: crate::sorter::Spec::default(),
         }
     }
+    #[test]
+    fn local_reader_offers_are_single_use_and_bound_to_the_subscription_and_capture() {
+        let registry = local::Registry::default();
+        let mut req = request();
+        req.receiver = Some(req.capture.clone());
+        let offer = registry.offer(&req).unwrap();
+        let token = offer.id.to_string();
+        assert!(local::Registry::default().take(&req, &token).is_err());
+        registry.take(&req, &token).unwrap();
+        assert!(registry.take(&req, &token).is_err());
+        let offer = registry.offer(&req).unwrap();
+        req.checkpoint += 1;
+        assert!(registry.take(&req, &offer.id.to_string()).is_err());
+        let offer = registry.offer(&req).unwrap();
+        let token = offer.id.to_string();
+        drop(offer);
+        assert!(registry.take(&req, &token).is_err());
+        req.receiver = Some("peer".into());
+        let offer = registry.offer(&req).unwrap();
+        assert!(registry.take(&req, &offer.id.to_string()).is_err());
+    }
+
     #[test]
     fn bdr_subscription_retains_legacy_default_and_transports_the_enabled_flag() {
         let request = request();
@@ -1314,6 +1335,7 @@
     }
     fn drop_flow() -> Flow {
         Flow {
+            readers: None,
             scheduling: Default::default(),
             collector: None,
             raw_pause: Arc::default(),
@@ -1587,6 +1609,7 @@
                 8,
                 0,
                 Received {
+                    interval: None,
                     message: cdcpb::ChangeDataEvent {
                         events: vec![cdcpb::Event {
                             region_id: 8,
@@ -1820,6 +1843,7 @@
                                 8,
                                 0,
                                 Received {
+                                    interval: None,
                                     message: cdcpb::ChangeDataEvent {
                                         events: vec![cdcpb::Event {
                                             region_id: 8,
@@ -2299,6 +2323,7 @@
         });
         let stats = Arc::new(crate::sorter::Stats::default());
         let flow = Flow {
+            readers: None,
             scheduling: Default::default(),
             collector: None,
             raw_pause: Arc::default(),

@@ -116,6 +116,8 @@ running. It lists process and thread IDs, states, CPU usage, CPU time, and kerne
 ## Ordered SQL transactions
 
 Run `make integration SINK=mysql CASES=ordered_transactions` to exercise three captures with a TiDB downstream.
+The runner builds this case with `--features sorter-txn` and uses a separate default build for
+other cases in the same suite. If you pass `--binary`, supply a transaction build for this case.
 The case places two tables on different captures, queues four transactions for one dispatcher, and uses row
 locks to check each visible commit against the downstream checkpoint. It kills the Owner after the first
 commit and verifies that the next dispatcher receives only the three remaining transactions.

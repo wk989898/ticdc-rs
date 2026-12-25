@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
 """Observe complete-source-event compaction and atomic recovery over real CDC."""
 import shared_sql_target as target
-target.start()
-from control_test import *
+import os
+import subprocess
+from pathlib import Path
 import hashlib
 
+root=Path(__file__).resolve().parents[3]
 binary=Path(os.environ.get('SQL_COMPACTION_BINARY',root/'target/debug/ticdc-rs')).resolve()
 old=os.environ.get('SQL_COMPACTION_EXPECT_OLD')=='1'
+if not old:
+ ordered_binary=Path(os.environ.get('ORDERED_BINARY',root/'target/sorter-txn/debug/ticdc-rs')).resolve()
+ if 'ORDERED_BINARY' not in os.environ:
+  # Keep the table binary intact for the rest of the catalog suite.
+  subprocess.run(['cargo','build','--locked','--features','sorter-txn','--target-dir',str(root/'target/sorter-txn')],cwd=root,check=True)
+target.start()
+from control_test import *
 db='compact_'+re.sub('[^A-Za-z0-9]','_',run.name)
 trace=run/'protocol.jsonl';arm=run/'commit-arm';resources=[];checks=[];proofs=[]
 receipt=dict(completed=False,binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),backend=label,previous_writer_probe=old,checks=checks,proofs=proofs)
@@ -27,7 +36,6 @@ def create(feed,scope,limit=256,memory=64<<20,ordered=False):
  uri=re.sub(r':\d+$',':'+str(17100+offset),base['DOWNSTREAM'])+f'?worker-count=1&safe-mode=true&max-txn-row={limit}&multi-stmt-enable=false'
  # Default span dispatchers commit independently even with one SQL worker.
  if ordered:
-  uri+='&transaction-atomicity=ordered'
   if not is_mysql:uri+='&tidb-txn-mode=pessimistic'
  request('POST','changefeeds',dict(changefeed_id=feed,sink_uri=uri,start_ts=int(sql('BEGIN;SELECT @@tidb_current_ts;ROLLBACK')),replica_config=dict(memory_quota=memory,filter=dict(rules=[scope+'.*']))));caught(feed)
 def pause(feed):
@@ -42,12 +50,21 @@ def compact_case(feed,limit,lost=False):
  scope=db+'_'+feed;ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.a(id INT PRIMARY KEY,v INT)';sql(ddl);sql(ddl,True);create(feed,scope,limit);pause(feed)
  points=[commit(q) for q in [f'INSERT INTO {scope}.a VALUES(1,1)',f'UPDATE {scope}.a SET v=2 WHERE id=1',f'UPDATE {scope}.a SET v=3 WHERE id=1',f'DELETE FROM {scope}.a WHERE id=1',f'INSERT INTO {scope}.a VALUES(1,4)']]
  assert points==sorted(set(points)) and sql(f'SELECT COUNT(*) FROM {scope}.a',True)=='0'
+ # Resume only once the entire test window is available. A partial
+ # resolved frontier legitimately produces more than one compacted batch.
+ if not old:
+  wait(lambda:all(p['resolved']>=points[-1] for p in request('GET','/api/rust/source/subscriptions')['shared_producers']),'complete SQL compaction backlog')
  if lost:arm.write_text(f'`{scope}`.`a`')
  begin=len(entries());request('POST','changefeeds/'+feed+'/resume',{});caught(feed);same(scope)
  queries=dml(scope,begin);ops=[s.split()[0] for s in queries]
  expected=['REPLACE','DELETE','REPLACE'] if limit==2 else ['REPLACE']
  if old:expected=['REPLACE','DELETE','REPLACE','DELETE','REPLACE','DELETE','REPLACE']
- assert ops==expected,(feed,points,queries,run)
+ # When the COMMIT response is lost, there is no in-transaction SQL
+ # checkpoint to distinguish success from rollback. Retry the same safe DML.
+ if lost:
+  assert ops==expected*2 and queries[:len(expected)]==queries[len(expected):],(feed,points,queries,run)
+ else:
+  assert ops==expected,(feed,points,queries,run)
  if lost:
   dropped=[v for v in entries()[begin:] if v['kind']=='dropped_successful_commit_response'];assert len(dropped)==1 and dropped[0]['ok_packet'].startswith('00')
   stop(server);globals()['server']=launch(binary=binary);caught(feed);same(scope);assert dml(scope,begin)==queries
@@ -90,7 +107,10 @@ try:
  if not old:
   check_compaction_boundaries()
   compact_case('limit',2);check('whole source events respect max-txn-row=2 and compact into REPLACE, DELETE, REPLACE windows')
-  compact_case('ack',256,True);check('a dropped successful COMMIT reply reconciles the compacted checkpoint without executing its SQL again, including after restart')
+  compact_case('ack',256,True);check('a lost COMMIT reply retries identical safe DML once and confirmed progress survives restart')
+  stop(server)
+  atomic = dict(binary=ordered_binary, directory=run/'atomic-state', cluster_id=cdc_cluster+'-atomic')
+  server=launch(**atomic)
   scope=db+'_atomic';ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.a(id INT PRIMARY KEY,v INT);CREATE TABLE {scope}.b LIKE {scope}.a;INSERT INTO {scope}.a VALUES(1,0);INSERT INTO {scope}.b VALUES(1,10)';sql(ddl);sql(ddl,True);create('atomic',scope,ordered=True);pause('atomic')
   log=open(run/'blocker.log','w+');held=subprocess.Popen(['mysql','--unbuffered','--protocol=tcp','-h127.0.0.1',f'-P{down_port}','-uroot','-NB','-e',f'SELECT CONNECTION_ID();BEGIN;SELECT v FROM {scope}.b WHERE id=1 FOR UPDATE;SELECT SLEEP(180)'],env=dict(os.environ,MYSQL_PWD='ticdc-rs-demo' if is_mysql else ''),stdout=log,stderr=log);locks.append((held,log))
   def locked():log.seek(0);return len(log.read().splitlines())>=2
@@ -107,9 +127,11 @@ try:
   assert sql(f"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='{scope}' AND table_name='a' AND column_name='extra'",True)=='0'
   stop(server,crash=True);assert sql(f'SELECT v FROM {scope}.a',True)=='0'
   sql(f'KILL {"CONNECTION" if is_mysql else "TIDB"} {connection}',True);lock_connections.remove(connection);held.wait(timeout=15)
-  server=launch(binary=binary);caught('atomic');same(scope);assert sql(f'SELECT * FROM {scope}.b')==sql(f'SELECT * FROM {scope}.b',True)
+  server=launch(**atomic);caught('atomic');same(scope);assert sql(f'SELECT * FROM {scope}.b')==sql(f'SELECT * FROM {scope}.b',True)
   proofs.append(dict(kind='cross_table_kill_ddl_barrier',source_commits=points,blocked_sql=queries,checkpoint=request('GET','changefeeds/atomic')['checkpoint_ts']))
   request('DELETE','changefeeds/atomic');check('ordered cross-table writes stay invisible and retain their checkpoint across kill -9; recovery applies rows before the later DDL')
+  stop(server)
+  server=launch(binary=binary)
   scope=db+'_bounded';ddl=f'CREATE DATABASE {scope};CREATE TABLE {scope}.a(id INT PRIMARY KEY,v LONGBLOB)';sql(ddl);sql(ddl,True);create('bounded',scope,memory=1<<20);pause('bounded')
   points=[commit(f'INSERT INTO {scope}.a VALUES'+','.join(f"({i},REPEAT('x',8192))" for i in range(1,301))),commit(f"UPDATE {scope}.a SET v=REPEAT('y',8192)"),commit(f"DELETE FROM {scope}.a WHERE id=1;UPDATE {scope}.a SET v='z' WHERE id=2")]
   request('POST','changefeeds/bounded/resume',{});caught('bounded');same(scope,'id,LENGTH(v),SHA2(v,256)')
@@ -121,15 +143,22 @@ try:
   # the rich extension API, with the existing target as its no-snapshot base.
   api('POST',body=dict(changefeed_id='observed',filter=dict(rules=[scope+'.*']),snapshot=False,start_ts=int(sql('BEGIN;SELECT @@tidb_current_ts;ROLLBACK')),sorter=dict(memory_quota_bytes=1<<20,disk_quota_bytes=64<<20)),expected=201)
   caught('observed');pause('observed')
+  def node_usage():
+   return request('GET','/api/rust/source/subscriptions')['node_store']
+  before=node_usage()
   observed=[commit(f"UPDATE {scope}.a SET v=REPEAT('x',8192)"),commit(f"UPDATE {scope}.a SET v=REPEAT('y',8192)")]
   request('POST','changefeeds/observed/resume',{});caught('observed');same(scope,'id,LENGTH(v),SHA2(v,256)')
   stats=info('observed')['sorter_stats'];(run/'bounded-stats.json').write_text(json.dumps(stats,indent=2)+'\n')
   assert 0<stats['max_batch_rows']<=256 and 0<stats['max_batch_bytes']<=(1<<20)//4,stats
-  # RocksDB compresses repeated bytes and samples physical allocation periodically.
-  # Check the volume of both oversized updates independently of physical file size.
+  # A local reader borrows the raw values. The feed records reads and SQL
+  # writes, while the shared producer owns the only raw sorter writes.
+  after=node_usage()
   rows=int(sql(f'SELECT COUNT(*) FROM {scope}.a'))
   assert rows*8192>2<<20 and stats['peak_disk_bytes']>0,stats
-  assert stats['telemetry']['sorter_write']['bytes']>=len(observed)*rows*8192,stats
+  assert after['local_source_rows']-before['local_source_rows']>=len(observed)*rows,(before,after)
+  assert after['local_source_bytes']-before['local_source_bytes']>=len(observed)*rows*8192,(before,after)
+  assert stats['telemetry']['sorter_write']['rows']==0,stats
+  assert stats['telemetry']['sorter_read']['bytes']>=len(observed)*rows*8192,stats
   assert stats['telemetry']['sql_write']['rows']==len(observed)*rows,stats
   proofs.append(dict(kind='oversized_event_fallback',source_commits=points,observed_source_commits=observed,native_memory_quota_bytes=native_config['memory_quota'],memory_quota_bytes=1<<20,stats=stats));request('DELETE','changefeeds/observed')
   check('oversized complete events use the bounded single-event path within a 1 MiB feed memory quota and preserve the later small transaction')

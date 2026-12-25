@@ -41,7 +41,9 @@ def ddl_history(case):
     creates = []
     for job in history:
         begin = job.get("real_start_ts")
-        finish = (job.get("binlog_info") or {}).get("FinishedTS")
+        # TiDB 8.5 returns HistoryInfo under "binlog". During an online
+        # index change intermediate schema versions can precede FinishedTS.
+        finish = (job.get("binlog") or job.get("binlog_info") or {}).get("FinishedTS")
         if begin and finish:
             boundaries.append((int(begin), int(finish)))
         if begin and "create table testsync." in job.get("query", "").casefold():

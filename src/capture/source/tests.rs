@@ -9,6 +9,7 @@
 
     fn raw_area_flow() -> Flow {
         Flow {
+            readers: None,
             scheduling: Default::default(),
             collector: None,
             limit: Arc::new(Semaphore::new(10)),
@@ -1840,6 +1841,7 @@
         let limit = Arc::new(Semaphore::new(1 << 20));
         let raw_pause = Arc::new(tokio::sync::Mutex::new(None));
         let flow = Flow {
+            readers: None,
             scheduling: Default::default(),
             collector: None,
             raw_pause: raw_pause.clone(),
@@ -1924,6 +1926,7 @@
         let stats = Arc::new(crate::sorter::Stats::default());
         let limit = Arc::new(Semaphore::new(1 << 20));
         let flow = Flow {
+            readers: None,
             scheduling: Default::default(),
             collector: None,
             raw_pause: Arc::default(),
@@ -2481,6 +2484,7 @@
             .store(1, Ordering::Relaxed);
         sender
             .send(Ok(Received {
+                interval: None,
                 delivery: None,
                 _batch_charges: Vec::new(),
                 message: cdcpb::ChangeDataEvent {
@@ -2542,6 +2546,7 @@
         .unwrap();
         let (sender, receiver) = mpsc::channel(8);
         let flow = Flow {
+            readers: None,
             scheduling: Default::default(),
             collector: None,
             raw_pause: Arc::default(),
@@ -2784,6 +2789,7 @@
             ] {
                 sender
                     .send(Ok(Received {
+                        interval: None,
                         delivery: None,
                         _batch_charges: Vec::new(),
                         message: cdcpb::ChangeDataEvent {
@@ -2857,6 +2863,7 @@
         stats.queued_bytes.store(1, Ordering::Relaxed);
         sender
             .send(Ok(Received {
+                interval: None,
                 delivery: None,
                 _batch_charges: Vec::new(),
                 message: cdcpb::ChangeDataEvent {
@@ -2922,6 +2929,7 @@
         stats.queued_bytes.store(1, Ordering::Relaxed);
         sender
             .send(Ok(Received {
+                interval: None,
                 delivery: None,
                 _batch_charges: Vec::new(),
                 message: cdcpb::ChangeDataEvent {

@@ -1,39 +1,25 @@
-//! RocksDB backend for the disposable source sorter.
-use super::{blocking, failure, Transaction, Usage};
+//! Physical RocksDB instance shared by all namespaces in a capture.
+use super::{blocking, failure, Slice, WriteTransaction};
 use anyhow::Result;
 use rocksdb::{
-    BlockBasedOptions, Cache, DBCompressionType, Direction, IteratorMode, Options, ReadOptions,
-    Snapshot, WriteBatch, WriteOptions, DB,
+    BlockBasedOptions, Cache, DBCompressionType, Options, ReadOptions, Snapshot, WriteBatch,
+    WriteOptions, DB,
 };
-use std::{cmp::Ordering, collections::BTreeMap, ops::Range, path::Path};
+use std::{ops::Range, path::Path};
 
-pub(in crate::sorter) type Slice = Box<[u8]>;
+pub(super) struct Engine(DB);
+pub(super) type View<'a> = Snapshot<'a>;
 
-pub(in crate::sorter) struct Database(DB);
-
-// Store owns the only writer; shared Store handles can only read. A transaction
-// layers its uncommitted changes over RocksDB and commits one atomic batch.
-#[derive(Default)]
-pub(in crate::sorter) struct WriteTransaction {
-    changes: BTreeMap<Vec<u8>, Option<Slice>>,
-    retirement: Option<[Range<Vec<u8>>; 3]>,
-}
-
-pub(in crate::sorter) enum View<'a> {
-    Writing(&'a WriteTransaction),
-    Committed(Snapshot<'a>),
-}
-
-impl Database {
+impl Engine {
     #[cfg(feature = "failpoints")]
-    pub(in crate::sorter) fn flush_for_inspection(&self) -> Result<()> {
+    pub(super) fn flush_for_inspection(&self) -> Result<()> {
         blocking(|| self.0.flush()).map_err(failure)
     }
 
-    pub(in crate::sorter) fn open(path: &Path, memory: u64, _disk: u64) -> Result<Self> {
+    pub(super) fn open(path: &Path, memory: super::Memory) -> Result<Self> {
         blocking(|| {
-            let buffer_bytes = (memory / 8).clamp(256 << 10, 8 << 20) as usize;
-            let cache = Cache::new_lru_cache(usize::try_from(memory / 4).unwrap_or(usize::MAX));
+            let (buffer_bytes, buffers) = memory.write_buffers();
+            let cache = Cache::new_lru_cache(memory.cache_bytes());
             let mut blocks = BlockBasedOptions::default();
             blocks.set_block_size(32 << 10);
             blocks.set_block_cache(&cache);
@@ -44,7 +30,7 @@ impl Database {
             // RocksDB's default 4 MiB allocation exceeds the smallest feed quotas.
             options.set_manifest_preallocation_size(64 << 10);
             options.set_write_buffer_size(buffer_bytes);
-            options.set_max_write_buffer_number(2);
+            options.set_max_write_buffer_number(buffers);
             options.set_max_background_jobs(2);
             options.set_compression_type(DBCompressionType::Snappy);
             DB::open(&options, path.join("rocksdb"))
@@ -53,25 +39,16 @@ impl Database {
         })
     }
 
-    pub(in crate::sorter) fn begin(&self, usage: Usage) -> Result<Transaction> {
-        Ok(Transaction {
-            tx: WriteTransaction::default(),
-            usage,
-        })
-    }
-
-    pub(in crate::sorter) async fn commit(&self, transaction: Transaction) -> Result<Usage> {
+    pub(super) fn write(&self, tx: WriteTransaction) -> Result<()> {
         let mut batch = WriteBatch::default();
-        for (key, value) in transaction.tx.changes {
+        for (key, value) in tx.changes {
             match value {
                 Some(value) => batch.put(key, value),
                 None => batch.delete(key),
             }
         }
-        if let Some(ranges) = transaction.tx.retirement {
-            for range in ranges {
-                batch.delete_range(range.start, range.end);
-            }
+        for range in tx.retirement {
+            batch.delete_range(range.start, range.end);
         }
         if !batch.is_empty() {
             // A new sorter session rebuilds from the durable changefeed checkpoint.
@@ -79,146 +56,42 @@ impl Database {
             options.disable_wal(true);
             blocking(|| self.0.write_opt(batch, &options)).map_err(failure)?;
         }
-        Ok(transaction.usage)
+        Ok(())
     }
 
-    pub(in crate::sorter) fn view<'a>(
-        &'a self,
-        transaction: Option<&'a mut Transaction>,
-    ) -> Result<View<'a>> {
-        Ok(match transaction {
-            Some(transaction) => View::Writing(&transaction.tx),
-            None => View::Committed(self.0.snapshot()),
-        })
+    pub(super) fn view(&self) -> Result<View<'_>> {
+        Ok(self.0.snapshot())
     }
 
-    pub(in crate::sorter) fn get(&self, view: &mut View<'_>, key: &[u8]) -> Result<Option<Slice>> {
-        let result = match view {
-            View::Writing(tx) => {
-                if let Some(value) = tx.changes.get(key) {
-                    return Ok(value.clone());
-                }
-                self.0.get(key)
-            }
-            View::Committed(snapshot) => snapshot.get(key),
-        };
-        Ok(result.map_err(failure)?.map(Vec::into_boxed_slice))
+    pub(super) fn get(view: &View<'_>, key: &[u8]) -> Result<Option<Slice>> {
+        Ok(view.get(key).map_err(failure)?.map(Vec::into_boxed_slice))
     }
 
-    pub(in crate::sorter) fn range<'a>(
-        &'a self,
+    pub(super) fn value_len(&self, key: &[u8]) -> Result<Option<usize>> {
+        Ok(self.0.get_pinned(key).map_err(failure)?.map(|v| v.len()))
+    }
+
+    pub(super) fn range<'a>(
         view: &'a View<'_>,
         bounds: Range<Vec<u8>>,
+        value_limit: usize,
     ) -> Result<impl Iterator<Item = Result<(Slice, Slice)>> + 'a> {
-        let (committed, pending) = if bounds.is_empty() {
-            (None, None)
-        } else {
-            let mut options = ReadOptions::default();
-            let mode = IteratorMode::From(&bounds.start, Direction::Forward);
-            match view {
-                View::Writing(tx) => {
-                    options.set_iterate_upper_bound(bounds.end.clone());
-                    let committed = self.0.iterator_opt(mode, options);
-                    (Some(committed), Some(tx.changes.range(bounds)))
-                }
-                View::Committed(snapshot) => {
-                    options.set_iterate_upper_bound(bounds.end);
-                    (Some(snapshot.iterator_opt(mode, options)), None)
-                }
+        let mut options = ReadOptions::default();
+        options.set_iterate_upper_bound(bounds.end);
+        let mut iter = view.raw_iterator_opt(options);
+        iter.seek(bounds.start);
+        let mut done = false;
+        Ok(std::iter::from_fn(move || {
+            if done {
+                return None;
             }
-        };
-        let mut committed = committed.into_iter().flatten().peekable();
-        let mut pending = pending.into_iter().flatten().peekable();
-        Ok(std::iter::from_fn(move || loop {
-            match (committed.peek(), pending.peek()) {
-                (Some(Err(_)), _) | (_, None) => {
-                    return committed.next().map(|item| item.map_err(failure))
-                }
-                (Some(Ok((stored, _))), Some((key, _))) => {
-                    match stored.as_ref().cmp(key.as_slice()) {
-                        Ordering::Less => {
-                            return committed.next().map(|item| item.map_err(failure))
-                        }
-                        Ordering::Equal => {
-                            committed.next();
-                        }
-                        Ordering::Greater => {}
-                    }
-                }
-                (None, Some(_)) => {}
-            }
-            if let Some((key, Some(value))) = pending.next() {
-                return Some(Ok((key.as_slice().into(), value.clone())));
-            }
+            let Some((key, value)) = iter.item() else {
+                done = true;
+                return iter.status().err().map(|err| Err(failure(err)));
+            };
+            let item = (key.into(), value[..value.len().min(value_limit)].into());
+            iter.next();
+            Some(Ok(item))
         }))
     }
-
-    pub(in crate::sorter) fn value_len(
-        &self,
-        transaction: &Transaction,
-        key: &[u8],
-    ) -> Result<Option<usize>> {
-        if let Some(value) = transaction.tx.changes.get(key) {
-            return Ok(value.as_ref().map(|value| value.len()));
-        }
-        Ok(self
-            .0
-            .get_pinned(key)
-            .map_err(failure)?
-            .map(|value| value.len()))
-    }
-
-    pub(in crate::sorter) fn put(
-        &self,
-        transaction: &mut Transaction,
-        key: Vec<u8>,
-        value: Vec<u8>,
-        budget: u64,
-    ) -> Result<()> {
-        let old_len = self.value_len(transaction, &key)?.map(|len| len as u64);
-        transaction
-            .usage
-            .put(&key, old_len, value.len() as u64, budget)?;
-        transaction
-            .tx
-            .changes
-            .insert(key, Some(value.into_boxed_slice()));
-        Ok(())
-    }
-
-    pub(in crate::sorter) fn remove(
-        &self,
-        transaction: &mut Transaction,
-        key: Vec<u8>,
-    ) -> Result<()> {
-        if let Some(len) = self.value_len(transaction, &key)? {
-            self.remove_known(transaction, key, len)?;
-        }
-        Ok(())
-    }
-
-    pub(in crate::sorter) fn remove_known(
-        &self,
-        transaction: &mut Transaction,
-        key: Vec<u8>,
-        value_len: usize,
-    ) -> Result<()> {
-        transaction.usage.remove(&key, value_len as u64);
-        transaction.tx.changes.insert(key, None);
-        Ok(())
-    }
-
-    // Called as the last operation of a self-contained retirement transaction.
-    // Reads in a caller-owned transaction use point deletions in the overlay.
-    pub(in crate::sorter) fn retire_ranges(
-        &self,
-        transaction: &mut Transaction,
-        ranges: [Range<Vec<u8>>; 3],
-    ) {
-        transaction.tx.retirement = Some(ranges);
-    }
 }
-
-#[cfg(test)]
-#[path = "rocksdb/lsm_tests.rs"]
-mod tests;

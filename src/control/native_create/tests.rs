@@ -1,5 +1,25 @@
     use super::*;
 
+    // Exercise native option normalization even for layouts that cannot run
+    // SQL redo or split one table across captures.
+    pub(crate) async fn assert_layout_admission(replica: &Value, uri: &str) {
+        let result = runtime_guard(replica, uri).await;
+        if cfg!(feature = "sorter-txn") && crate::sql_sink::is_sql(uri) {
+            if replica["consistent"]["level"] == "eventual" {
+                assert!(result.unwrap_err().to_string().contains("without redo"));
+                return;
+            }
+            if replica["scheduler"]["enable_table_across_nodes"] == true {
+                assert!(result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("enable-table-across-nodes"));
+                return;
+            }
+        }
+        result.unwrap();
+    }
+
     #[test]
     fn ordered_feed_requires_an_explicit_marker_in_manifests_and_assignments() {
         #[derive(serde::Deserialize)]
@@ -165,7 +185,7 @@
                     )
                     .await
                     .unwrap();
-                    runtime_guard(&prepared.replica, uri).await.unwrap();
+                    assert_layout_admission(&prepared.replica, uri).await;
                     let expected = !force && (crate::sql_sink::is_sql(uri) || requested);
                     assert_eq!(
                         prepared.replica["scheduler"]["enable_splittable_check"], expected,
@@ -288,7 +308,7 @@
                     &json!({"sink_uri":uri,"replica_config":replica})).unwrap()).unwrap();
                 let prepared = crate::replica_validation::prepare(&bound, |_| async { Ok(()) }).await.unwrap();
                 let before = prepared.replica.clone();
-                runtime_guard(&prepared.replica, uri).await.unwrap();
+                assert_layout_admission(&prepared.replica, uri).await;
                 assert_eq!(prepared.replica, before);
                 assert_eq!(crate::source::collector_batch::Spec::from_consistent(&prepared.replica).unwrap(), Some(count));
             }
@@ -347,7 +367,7 @@
         )
         .await
         .unwrap();
-        runtime_guard(&prepared.replica, uri).await.unwrap();
+        assert_layout_admission(&prepared.replica, uri).await;
         prepared.replica["consistent"]["max_log_size"] = json!(128);
         assert!(runtime_guard(&prepared.replica, uri).await.is_err());
     }
@@ -478,7 +498,7 @@
                 let prepared = crate::replica_validation::prepare(&bound, |_| async { Ok(()) })
                     .await
                     .unwrap();
-                runtime_guard(&prepared.replica, uri).await.unwrap();
+                assert_layout_admission(&prepared.replica, uri).await;
                 assert_eq!(redo(&prepared.replica, uri).unwrap().is_some(), consistent);
                 let spec = crate::table_route::Spec::from_replica(&prepared.replica).unwrap();
                 assert_eq!(
@@ -576,7 +596,7 @@
         let prepared = crate::replica_validation::prepare(&input, |_| async { Ok(()) })
             .await
             .unwrap();
-        runtime_guard(&prepared.replica, uri).await.unwrap();
+        assert_layout_admission(&prepared.replica, uri).await;
         assert!(redo(&prepared.replica, uri).unwrap().is_some());
         assert_eq!(
             crate::syncpoint::Spec::from_replica(&prepared.replica)
@@ -607,10 +627,10 @@
                 prepared.replica["scheduler"]["enable_splittable_check"],
                 crate::sql_sink::is_sql(uri)
             );
-            runtime_guard(&prepared.replica, uri).await.unwrap();
+            assert_layout_admission(&prepared.replica, uri).await;
             let mut unsupported = prepared.replica.clone();
             unsupported["scheduler"]["scheduling_task_count_per_node"] = json!(99);
-            runtime_guard(&unsupported, uri).await.unwrap();
+            assert_layout_admission(&unsupported, uri).await;
             assert_eq!(
                 crate::source::regions::Split::from_replica(&unsupported)
                     .tuning
@@ -718,7 +738,7 @@
             )
             .await
             .unwrap();
-            runtime_guard(&prepared.replica, uri).await.unwrap();
+            assert_layout_admission(&prepared.replica, uri).await;
             assert_eq!(
                 redo(&prepared.replica, uri)
                     .unwrap()
@@ -728,7 +748,7 @@
             );
             let mut unsupported = prepared.replica;
             unsupported["consistent"]["flush_interval"] = json!(750);
-            runtime_guard(&unsupported, uri).await.unwrap();
+            assert_layout_admission(&unsupported, uri).await;
             unsupported["consistent"]["flush_worker_num"] = json!(2);
             assert!(runtime_guard(&unsupported, uri).await.is_err());
         }

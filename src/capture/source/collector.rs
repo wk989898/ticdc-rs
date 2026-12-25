@@ -406,13 +406,21 @@ impl Controller {
             self.update_feedback(&mut state, Some(id));
             return false;
         }
-        let dropped = match &frame.message.events[0].event {
-            Some(Event::Entries(entries)) if !entries.entries.is_empty() => Some(Dropped {
-                ts: entries.entries[0].commit_ts,
-                rows: entries.entries.len(),
+        let dropped = if let Some(part) = &frame.interval {
+            Some(Dropped {
+                ts: part.first,
+                rows: part.rows as usize,
                 gap: None,
-            }),
-            _ => None,
+            })
+        } else {
+            match &frame.message.events[0].event {
+                Some(Event::Entries(entries)) if !entries.entries.is_empty() => Some(Dropped {
+                    ts: entries.entries[0].commit_ts,
+                    rows: entries.entries.len(),
+                    gap: None,
+                }),
+                _ => None,
+            }
         };
         let accept = !(over_quota || forced_drop) || dropped.is_none();
         if accept {
@@ -499,14 +507,19 @@ impl Receiver {
                         // All frames stay charged until this sorter transaction
                         // completes; a single oversized frame still progresses.
                         let first = frame.batch_class();
-                        while path.pending.front().is_some_and(|next| {
-                            if let Some(limits) = native_batch {
-                                limits.may_append(count, bytes, first, next.batch_class())
-                            } else {
-                                count < batch_count
-                                    && bytes.saturating_add(next._charge.bytes) <= batch_bytes
-                            }
-                        }) {
+                        while frame.interval.is_none()
+                            && path.pending.front().is_some_and(|next| {
+                                if next.interval.is_some() {
+                                    return false;
+                                }
+                                if let Some(limits) = native_batch {
+                                    limits.may_append(count, bytes, first, next.batch_class())
+                                } else {
+                                    count < batch_count
+                                        && bytes.saturating_add(next._charge.bytes) <= batch_bytes
+                                }
+                            })
+                        {
                             let next = path.pending.pop_front().unwrap();
                             bytes += next._charge.bytes;
                             frame.message.events.extend(next.message.events);
@@ -532,9 +545,10 @@ impl Receiver {
                         path.busy = true;
                         path.last_handled = match &frame.message.events[0].event {
                             Some(Event::ResolvedTs(ts)) => *ts,
-                            Some(Event::Entries(entries)) => {
-                                entries.entries.first().map_or(0, |r| r.commit_ts)
-                            }
+                            Some(Event::Entries(entries)) => frame.interval.as_ref().map_or_else(
+                                || entries.entries.first().map_or(0, |r| r.commit_ts),
+                                |p| p.first,
+                            ),
                             _ => 0,
                         };
                         frame.delivery = Some(Delivery {

@@ -238,6 +238,10 @@ impl Entry {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
+    // A table dispatcher can commit a partial transaction ahead of the
+    // durable checkpoint. Never reinterpret that checkpoint on restart.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sorter_txn: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     scoped_identity_version: Option<u32>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -645,9 +649,10 @@ impl Manager {
         };
         let mut manifest = match bytes {
             Ok(bytes) => {
-                let manifest: Manifest = serde_json::from_slice(&bytes)
+                let mut manifest: Manifest = serde_json::from_slice(&bytes)
                     .context("invalid changefeed manifest; refusing to overwrite it")?;
                 manifest.validate_binding(&binding)?;
+                manifest.sorter_txn = crate::sorter::SORTER_TXN;
                 validate_id(&manifest.controller_id)?;
                 manifest.validate_gc_keyspaces()?;
                 manifest.validate_feed_identity()?;
@@ -766,6 +771,7 @@ impl Manager {
                 manifest
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Manifest {
+                sorter_txn: crate::sorter::SORTER_TXN,
                 gc_keyspaces: BTreeSet::new(),
                 scoped_identity_version: None,
                 version: 2,
@@ -2273,9 +2279,7 @@ async fn create_native(
             .validate()
             .map_err(|error| PreflightError::new("CDC:ErrRustUnsupportedFeature", error))?;
         let native = crate::native_create::Feed {
-            ordered_transactions: crate::replica_validation::ordered_transactions(
-                &prepared.replica,
-            ),
+            ordered_transactions: false,
             sink_uri: uri.clone(),
             downstream,
             replica: prepared.replica.clone(),
@@ -2432,6 +2436,11 @@ async fn create_legacy(
         })
         .transpose()
         .map_err(bad)?;
+    if redo.is_some() && manager.manifest.sorter_txn {
+        return Err(bad(
+            "the sorter-txn build requires SQL delivery without redo",
+        ));
+    }
     if redo.is_some() && mq.is_some() {
         return Err(bad("redo currently requires SQL delivery"));
     }
@@ -4784,7 +4793,7 @@ pub async fn command(args: &[String]) -> Result<()> {
             log::info!("Classic legacy changefeed metadata reads enabled");
         }
         crate::sql_timestamp::initialize(&options.timezone)?;
-        let mut base = Config::from_env()?;
+        let mut base = Config::from_env_with_sorter(crate::sorter::Spec::managed())?;
         base.tls = crate::tls::Transport::new(options.tls.clone(), true)?;
         if let Some(pd) = options.pd.take() {
             let changed = pd != base.pd;
@@ -5124,7 +5133,7 @@ pub async fn command(args: &[String]) -> Result<()> {
                 request["replica_config"]["integrity"] = json!(integrity);
             }
             if !memory.is_empty() || !disk.is_empty() {
-                request["sorter"] = json!(sorter(crate::sorter::Spec::default())?);
+                request["sorter"] = json!(sorter(crate::sorter::Spec::managed())?);
             }
             if !redo_storage.is_empty() {
                 let mut consistent: crate::redo::managed::Consistent =
@@ -5410,12 +5419,30 @@ pub async fn command(args: &[String]) -> Result<()> {
 }
 
 impl Manifest {
+    fn validate_sorter_mode(&self, txn: bool) -> Result<()> {
+        for feed in self.feeds.values().filter(|entry| entry.mq().is_none()) {
+            // Legacy ordered feeds already have a complete-transaction baseline.
+            let ordered =
+                self.sorter_txn || feed.native.as_ref().is_some_and(|f| f.ordered_transactions);
+            ensure!(
+                ordered == txn,
+                "changefeed {} requires a binary built {} the sorter-txn feature. Changing the SQL commit mode requires a new changefeed baseline",
+                feed.id, if ordered { "with" } else { "without" }
+            );
+            ensure!(
+                !txn || feed.redo.is_none(),
+                "the sorter-txn build requires SQL delivery without redo"
+            );
+        }
+        Ok(())
+    }
+
     fn validate_binding(&self, binding: &Binding) -> Result<()> {
         ensure!(
             matches!(self.version, 1 | 2) && self.binding == *binding,
             "manifest belongs to different source/sink endpoints or source cluster"
         );
-        Ok(())
+        self.validate_sorter_mode(crate::sorter::SORTER_TXN)
     }
     fn validate_gc_keyspaces(&self) -> Result<()> {
         for scope in self.gc_keyspaces.iter().chain(

@@ -12,7 +12,38 @@ mod backend;
 #[cfg(not(any(feature = "sorter-lsm", feature = "sorter-btree")))]
 compile_error!("enable sorter-lsm or sorter-btree to build ticdc-rs");
 
-pub(super) use backend::{Database, Slice};
+mod database;
+pub(crate) use database::Node;
+use database::WriteTransaction;
+pub(super) use database::{Database, View};
+pub(super) type Slice = Box<[u8]>;
+
+/// A capture shares one engine across all feeds. Keep its cache independent
+/// of changefeed flow control, as in TiCDC logservice/eventstore/pebble.go.
+#[derive(Clone, Copy)]
+enum Memory {
+    Capture,
+    Standalone(u64),
+}
+
+impl Memory {
+    fn cache_bytes(self) -> usize {
+        match self {
+            Self::Capture => 1 << 30,
+            Self::Standalone(bytes) => usize::try_from(bytes / 4).unwrap_or(usize::MAX),
+        }
+    }
+
+    #[cfg(not(feature = "sorter-btree"))]
+    fn write_buffers(self) -> (usize, i32) {
+        match self {
+            // Native Pebble splits 1 GiB of 64 MiB memtables across its DBs.
+            // The capture here owns a single RocksDB instance.
+            Self::Capture => (64 << 20, 16),
+            Self::Standalone(bytes) => ((bytes / 8).clamp(256 << 10, 8 << 20) as usize, 2),
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum Index {
@@ -20,10 +51,7 @@ pub(super) enum Index {
     Commit,
     Rollback,
     Scanned,
-    Pending,
-    Metadata,
-    Order,
-    Span,
+    Event,
     Delivery,
     Reference,
     Head,
@@ -64,7 +92,7 @@ pub(super) struct Usage {
 }
 
 pub(super) struct Transaction {
-    tx: backend::WriteTransaction,
+    tx: WriteTransaction,
     pub(super) usage: Usage,
 }
 

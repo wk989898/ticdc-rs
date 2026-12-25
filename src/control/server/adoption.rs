@@ -348,9 +348,7 @@ impl Manager {
         sorter.validate()?;
         let integrity = serde_json::from_value(prepared.replica["integrity"].clone())?;
         let native = crate::native_create::Feed {
-            ordered_transactions: crate::replica_validation::ordered_transactions(
-                &prepared.replica,
-            ),
+            ordered_transactions: false,
             sink_uri: uri,
             downstream: Some(downstream),
             replica: prepared.replica.clone(),

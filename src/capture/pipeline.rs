@@ -4,11 +4,7 @@ use crate::{
     sorter::{self, Store},
 };
 use anyhow::{bail, ensure, Result};
-use std::{
-    collections::{BTreeSet, HashMap, HashSet},
-    path::Path,
-    sync::Arc,
-};
+use std::collections::{BTreeSet, HashMap, HashSet};
 struct Region {
     initialized: bool,
     resolved: u64,
@@ -30,40 +26,58 @@ impl Pipeline {
             feed: self.feed.clone(),
         })
     }
+    #[cfg(test)]
     pub async fn new(
         ids: impl IntoIterator<Item = u64>,
         checkpoint: u64,
         feed: &str,
-        root: &Path,
+        root: &std::path::Path,
         spec: sorter::Spec,
-        stats: Arc<sorter::Stats>,
+        stats: std::sync::Arc<sorter::Stats>,
     ) -> Result<Self> {
+        let store = Store::open(root, feed, spec, stats).await?;
+        Ok(Self::with_store(ids, checkpoint, feed, store))
+    }
+
+    fn with_store(
+        ids: impl IntoIterator<Item = u64>,
+        checkpoint: u64,
+        feed: &str,
+        store: Store,
+    ) -> Self {
         let mut pipeline = Self {
             regions: HashMap::new(),
             resolved: BTreeSet::new(),
-            store: Store::open(root, feed, spec, stats).await?,
+            store,
             checkpoint,
             feed: feed.into(),
         };
         for id in ids {
             pipeline.insert_region(id, checkpoint);
         }
-        Ok(pipeline)
+        pipeline
     }
+
     pub(crate) async fn new_shared(
         ids: impl IntoIterator<Item = u64>,
         checkpoint: u64,
         feed: &str,
-        root: &Path,
+        control: &crate::worker::Control,
         spec: sorter::Spec,
-        stats: Arc<sorter::Stats>,
-        cache: Option<Arc<sorter::payloads::Cache>>,
     ) -> Result<Self> {
-        let mut pipeline = Self::new(ids, checkpoint, feed, root, spec, stats).await?;
-        if let Some(cache) = cache {
-            pipeline.store.use_payload_cache(cache).await?;
+        let mut store = Store::open_on(
+            &control.sorter_dir,
+            feed,
+            spec,
+            control.stats.clone(),
+            control.payload_cache.clone(),
+            control.node_store.clone(),
+        )
+        .await?;
+        if control.node_store.is_none() && control.ordered_transactions {
+            store.use_transaction_order()?;
         }
-        Ok(pipeline)
+        Ok(Self::with_store(ids, checkpoint, feed, store))
     }
     pub async fn push(&mut self, region: u64, row: Row) -> Result<()> {
         self.push_admitted(region, row, &mut || std::future::ready(true))

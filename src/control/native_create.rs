@@ -12,8 +12,8 @@ pub(crate) fn is_project_version(version: &str) -> bool {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Feed {
-    // Manifests and maintainer assignments both carry Feed. Older readers
-    // deny unknown fields here, but accept arbitrary JSON inside replica.
+    // Read the old per-feed marker only for recovery and upgrade validation.
+    // New feeds inherit the build feature and omit this field.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ordered_transactions: bool,
     pub sink_uri: String,
@@ -148,7 +148,9 @@ fn validate_ordered(replica: &Value, uri: &str, redo: bool) -> Result<()> {
             "txn-order-tables cannot be used with scheduler.enable-table-across-nodes=true"
         );
     }
-    if crate::replica_validation::ordered_transactions(replica) {
+    if crate::replica_validation::ordered_transactions(replica)
+        || crate::sorter::SORTER_TXN && crate::sql_sink::is_sql(uri)
+    {
         ensure!(
             crate::sql_sink::is_sql(uri) && !redo,
             "ordered transactions require a MySQL or TiDB sink without redo"
@@ -181,10 +183,6 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
     }
     let redo = redo(replica, uri)?;
     validate_ordered(replica, uri, redo.is_some())?;
-    if crate::replica_validation::ordered_transactions(replica) {
-        defaults["sink"]["transaction_atomicity"] =
-            replica["sink"]["transaction_atomicity"].clone();
-    }
     if let Some(redo) = &redo {
         defaults["consistent"]["level"] = json!("eventual");
         defaults["consistent"]["storage"] = json!(redo.storage);
@@ -796,6 +794,8 @@ pub(crate) fn mask(raw: &str) -> String {
 #[cfg(test)]
 #[path = "native_create/tests.rs"]
 mod tests;
+#[cfg(test)]
+pub(crate) use tests::assert_layout_admission;
 
 #[cfg(test)]
 #[path = "native_create/pinned_mask_sink_tests.rs"]

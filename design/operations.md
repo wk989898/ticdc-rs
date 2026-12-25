@@ -298,14 +298,36 @@ intended recovery point. [Redo CLI](../src/sinks/redo/mod.rs) ·
 | --- | --- |
 | `SNAPSHOT_BATCH_SIZE` | Standalone snapshot page size in rows, default 256. Managed snapshots accept `--snapshot-batch-size`. |
 | `SORTER_DIR` | Standalone sorter location. The capture data directory holds managed working state by default. |
-| `SORTER_MEMORY_QUOTA_BYTES` | Standalone sorter buffering target, default 64 MiB. |
-| `SORTER_DISK_QUOTA_BYTES` | Standalone per-feed sorter disk budget, default 10 GiB. |
+| `SORTER_MEMORY_QUOTA_BYTES` | Standalone sorter buffering target, default 64 MiB. A server override also bounds individual source subscriptions. |
+| `SORTER_DISK_QUOTA_BYTES` | Standalone sorter disk budget, default 10 GiB. A server override also bounds individual source subscriptions. |
 | `--sorter-memory-quota-bytes` and `--sorter-disk-quota-bytes` | Managed per-feed sorter settings on the Rust CLI. |
 | `--disk-quota-bytes` | Redo capture archive log budget. Local cache, temporary decode files, and metadata can add disk usage. |
 
 To build with only the redb sorter, run `cargo build --locked --release --no-default-features --features sorter-btree`.
-For [ordered SQL transactions](architecture.md#ordered-sql-transactions), build every capture with
-`--features sorter-txn` to store and dispatch by commit TSO.
+
+### Sorter build feature
+
+The Cargo feature selects the shared event-store layout and incremental SQL delivery policy.
+All captures with the same cluster ID must agree. Use the same server command for both builds.
+Check the active layout in `node_store.sorter_txn` at `GET /api/rust/source/subscriptions`.
+
+| Build command | Shared event store | Incremental MySQL and TiDB delivery |
+| --- | --- | --- |
+| `cargo build --locked --release` | Physical table, then commit TSO | Table dispatchers may commit independently. |
+| `cargo build --locked --release --features sorter-txn` | Commit TSO, then start TSO and DML rank | DML may execute concurrently. Complete transactions commit in ascending commit TSO order per changefeed. |
+
+The server rejects the former `--sorter-txn` flag and top-level `sorter-txn` TOML key.
+Remove `transaction-atomicity=ordered` from the sink URI and changefeed configuration.
+Transaction mode requires SQL redo disabled and `scheduler.enable-table-across-nodes = false`.
+Other sink protocols retain their delivery semantics.
+
+Upgrade all captures together. To change modes, establish a consistent downstream baseline
+and retire the old SQL feeds under their original mode. Stop all captures and allow their
+leases to expire before starting the new mode. A restart with incompatible persisted SQL
+feeds fails, including paused feeds. When upgrading a legacy cluster with mixed feed modes,
+separate the two groups before upgrading. Preserve source history during the cutover.
+
+For [ordered SQL transactions](architecture.md#ordered-sql-transactions), use a transactional target.
 Use ROW binlogging on MySQL. STATEMENT can reject sink metadata writes with error 1665.
 On eligible MySQL 8 targets this mode overlaps independent DML while committing one
 transaction at a time in global TSO order. Set `worker-count=1` for serial execution.
@@ -317,8 +339,8 @@ in the ordered SQL sink URI. For example, compare these settings on the same bui
 with `sorter-txn` enabled on every capture.
 
 ```text
-mysql://user@host:3306/?transaction-atomicity=ordered&worker-count=16&transaction-dispatcher-count=1
-mysql://user@host:3306/?transaction-atomicity=ordered&worker-count=16&transaction-dispatcher-count=4
+mysql://user@host:3306/?worker-count=16&transaction-dispatcher-count=1
+mysql://user@host:3306/?worker-count=16&transaction-dispatcher-count=4
 ```
 
 The dispatcher count accepts 1 through 4. The default is 4. Only 1 enables up to 16
@@ -352,12 +374,34 @@ See [concurrent ordered DML](architecture.md#concurrent-ordered-dml-on-mysql-8)
 for the eligibility checks and recovery behavior.
 Each new sorter session rebuilds its local cache from the changefeed checkpoint, including after a backend switch.
 
-The sorter uses an isolated directory per active feed. The default `sorter-lsm` feature uses RocksDB, which
-commits cache writes in atomic batches with WAL disabled. Builds with `sorter-btree` select redb. The disk budget
-accounts for live entries, actual allocated filesystem blocks, and separately spilled source values. Writes
-check the logical quota. Physical allocation is sampled on active batches and checked sooner as writes consume
-the last measured headroom. Preserve the durable checkpoint and its required source history when rebuilding
-a sorter.
+Each managed capture owns one [event store](architecture.md#capture-local-event-store) in
+`<data-dir>/event-store/session-<uuid>`. Standalone runs use isolated sorter directories.
+The default `sorter-lsm` backend uses atomic RocksDB batches with WAL disabled. Builds with
+`sorter-btree` select redb. Preserve the confirmed checkpoint and required source history.
+The capture sizes the event store internally. RocksDB uses a shared 1 GiB block cache and up to
+sixteen 64 MiB write buffers. The redb backend uses a 1 GiB cache. Queues, connections
+and other process allocations use additional memory. Large values can spill to disk
+without an additional resident payload cache.
+
+The native API uses the changefeed's `memory-quota` (default 1 GiB). New managed feeds default to
+no sorter disk limit, represented by `disk_quota_bytes = 0` on the Rust API. Existing persisted
+limits and explicit per-feed limits remain in effect. There is no aggregate capture disk cap.
+Monitor free space in the data directory and allow headroom for compaction and slow readers.
+A full filesystem can affect all feeds on that capture.
+
+Inspect `GET /api/rust/source/subscriptions` on each capture. The `node_store` object reports
+`backend`, `active_namespaces`, `live_bytes` (including `spill_bytes`) and
+cumulative `local_dispatches`. Several namespaces can occupy the same database. The cumulative
+`local_source_rows` and `local_source_bytes` count references admitted by each local reader.
+Two feeds borrowing 100 rows each add 200 to the row counter. The node charges the raw data once.
+Feed pending counters include borrowed rows, while per-feed disk usage covers its private storage.
+
+Check `items[].local_reader` and group subscriptions by `shared_subscription_id` to confirm reuse.
+When a downstream stalls, `shared_producers[].pinned_intervals` shows how many local intervals still
+protect raw data from reclamation. Check each subscriber's progress when investigating disk growth.
+Setting `enable-data-sharing = false`
+in the server's `[debug.event-store]` section disables upstream subscription sharing. The capture
+continues to use one database and can still dispatch local SQL reads directly.
 
 Keep the SQL metadata schema and any required redo archive when restarting or moving a workload. For managed
 failover the manifest can be recovered from PD's etcd. The local sorter and remote redo cache have different

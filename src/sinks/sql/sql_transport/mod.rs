@@ -105,7 +105,7 @@ impl Spec {
             b"" => MAX_TRANSACTION_DISPATCHERS,
             value => {
                 ensure!(
-                    cfg!(feature = "sorter-txn"),
+                    crate::sorter::SORTER_TXN,
                     "transaction-dispatcher-count requires sorter-txn"
                 );
                 let count = std::str::from_utf8(value)?

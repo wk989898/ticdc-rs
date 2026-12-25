@@ -19,7 +19,12 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 pub(crate) mod event_store_options;
+mod events;
+use events::{Event, Scan};
+mod inputs;
 mod storage;
+pub(crate) use inputs::Interval;
+pub(crate) use storage::Node;
 pub(crate) mod payloads;
 pub(crate) mod receive;
 mod row_storage;
@@ -49,14 +54,49 @@ pub(crate) fn set_large_txn_threshold(bytes: usize) -> Result<()> {
     Ok(())
 }
 impl Spec {
+    // The native changefeed API has a memory quota but no event-store disk
+    // quota. Preserve finite budgets on existing manifests and explicit limits.
+    pub(crate) fn managed() -> Self {
+        Self {
+            memory_quota_bytes: 1 << 30,
+            disk_quota_bytes: 0,
+        }
+    }
+
+    pub(crate) fn disk_budget(&self) -> u64 {
+        match self.disk_quota_bytes {
+            0 => u64::MAX,
+            bytes => bytes,
+        }
+    }
+
+    // Redo replay has its own temporary files. Keep its previous bounded
+    // fallback when the source event store has no disk limit.
+    pub(crate) fn replay_budget(&self) -> u64 {
+        match self.disk_quota_bytes {
+            0 => Self::default().disk_quota_bytes,
+            bytes => bytes,
+        }
+    }
+
+    pub(crate) fn limited_by(&self, server: &Self) -> Self {
+        Self {
+            memory_quota_bytes: self.memory_quota_bytes.min(server.memory_quota_bytes),
+            disk_quota_bytes: match (self.disk_quota_bytes, server.disk_quota_bytes) {
+                (0, bytes) | (bytes, 0) => bytes,
+                (a, b) => a.min(b),
+            },
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
             (1 << 20..=1 << 40).contains(&self.memory_quota_bytes),
             "sorter memory_quota_bytes must be 1 MiB..1 TiB"
         );
         ensure!(
-            (1 << 20..=1 << 40).contains(&self.disk_quota_bytes),
-            "sorter disk_quota_bytes must be 1 MiB..1 TiB"
+            self.disk_quota_bytes == 0 || (1 << 20..=1 << 40).contains(&self.disk_quota_bytes),
+            "sorter disk_quota_bytes must be 0 or 1 MiB..1 TiB"
         );
         Ok(())
     }
@@ -153,9 +193,19 @@ pub fn timestamp(bytes: &[u8]) -> Result<u64> {
 }
 #[cfg(test)]
 include!("inline_tests.rs");
-struct Files {
-    session: PathBuf,
+struct Standalone {
+    path: PathBuf,
     _lock: File,
+}
+
+impl Drop for Standalone {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+struct Files {
+    standalone: Option<Standalone>,
     stats: Arc<Stats>,
     cache: Option<Arc<payloads::Cache>>,
     encryption: Option<Box<crate::encryption::sorter::Session>>,
@@ -166,7 +216,6 @@ struct Files {
 }
 impl Drop for Files {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.session);
         self.stats.disk_bytes.store(0, Ordering::Relaxed);
         self.stats.pending_rows.store(0, Ordering::Relaxed);
         self.stats.pending_bytes.store(0, Ordering::Relaxed);
@@ -196,12 +245,32 @@ impl DiskSample {
 }
 
 
+// A local dispatcher reads the maintainer's immutable resolved interval.
+// Its filter decisions belong to the assignment, never to a shared producer.
+struct DispatchView {
+    plans: Arc<storage::Database>,
+    span: Option<crate::source::Span>,
+    jobs: Vec<u8>,
+}
+
+impl DispatchView {
+    fn includes(&self, key: &[u8]) -> bool {
+        !key.starts_with(&self.jobs) && self.span.as_ref().is_none_or(|s| s.contains(key))
+    }
+}
+
 pub struct Store {
+    inputs: inputs::Inputs,
+    input_plans: bool,
+    dispatch: Option<Arc<DispatchView>>,
+    plan_writer: bool,
     tx: Option<storage::Transaction>,
     db: Arc<storage::Database>,
     usage: storage::Usage,
     disk_sample: Option<DiskSample>,
-    // The metadata range strictly below this TSO has already been cleaned.
+    // Only the most recent commit can use the single-group duplicate fast path.
+    latest_group: Option<(u64, Option<(u64, u8)>)>,
+    // The committed range strictly below this TSO has already been cleaned.
     cleaned_before: u64,
     pub spec: Spec,
     pub stats: Arc<Stats>,
@@ -209,7 +278,7 @@ pub struct Store {
     selection: Option<Arc<Vec<u64>>>,
     cursor: Option<(u64, Vec<u8>, Vec<u8>)>,
     read_only: bool,
-    // Every committed-row index in this layout starts with the commit TSO.
+    // A transaction key starts with the commit TSO across all physical tables.
     // There is no independent per-span retirement frontier.
     transaction_order: bool,
     reuse_delivery_page: bool,
@@ -226,33 +295,20 @@ pub struct Store {
     #[cfg(test)]
     range_presence_steps: usize,
 }
+/// Shared writers and every reader must agree on the physical event key.
+pub(crate) const SORTER_TXN: bool = cfg!(feature = "sorter-txn");
 const RECORD_PREFIX_LEN: usize = 11;
 pub(crate) const ORDERED_COMMITS: usize = 256;
 
 pub(crate) fn order_key(row: &EventRow) -> Vec<u8> {
-    // logservice/eventstore.EncodeKey: physical table, start TSO, D/U/I, key.
-    // Commit TSO is the leading index component in the sorter. Private payload
-    // compression does not change this source-record ordering.
-    let mut key = row
-        .key
-        .get(..RECORD_PREFIX_LEN)
-        .unwrap_or_default()
-        .to_vec();
-    key.extend_from_slice(&row.start_ts.to_be_bytes());
-    key.push(if row.op_type == 2 {
-        0
-    } else if row.old_value.is_empty() {
-        2
-    } else {
-        1
-    });
-    key.extend_from_slice(&row.key);
-    key
+    events::order(SORTER_TXN, row)
 }
+
 impl Store {
     pub(crate) fn use_transaction_order(&mut self) -> Result<()> {
         ensure!(
-            !self.read_only
+            self.db.node().is_none()
+                && !self.read_only
                 && self.tx.is_none()
                 && self.usage.written == 0
                 && Arc::strong_count(&self._files) == 1,
@@ -266,16 +322,6 @@ impl Store {
         self._files.event_store_usage.get_or_init(Default::default);
     }
 
-    pub(crate) async fn use_payload_cache(&mut self, cache: Arc<payloads::Cache>) -> Result<()> {
-        ensure!(
-            self._files.cache.is_none() && Arc::strong_count(&self._files) == 1,
-            "source cache already shared or in use"
-        );
-        Arc::get_mut(&mut self._files)
-            .context("source cache has active readers")?
-            .cache = Some(cache);
-        Ok(())
-    }
     pub(crate) async fn enable_encryption(
         &mut self,
         manager: &Arc<crate::encryption::sorter::Manager>,
@@ -368,7 +414,7 @@ impl Store {
             }
             let live = self.tx.as_ref().map_or(self.usage.live, |tx| tx.usage.live);
             let estimated = (encoded.bytes.len() as u64).div_ceil(4096) * 4096;
-            if held.saturating_add(estimated).saturating_add(live) > self.spec.disk_quota_bytes {
+            if held.saturating_add(estimated).saturating_add(live) > self.spec.disk_budget() {
                 return Err(failure(
                     "database or disk is full (shared source payload quota)",
                 ));
@@ -422,7 +468,7 @@ impl Store {
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         let budget = self
             .spec
-            .disk_quota_bytes
+            .disk_budget()
             .saturating_sub(self._files.pins.lock().unwrap().bytes);
         if let Some(tx) = &mut self.tx {
             let result = f(&self.db, tx, budget);
@@ -453,6 +499,11 @@ impl Store {
     }
 
     fn reference(key: &[u8], raw: &[u8]) -> Option<Vec<u8>> {
+        let raw = if key.first() == Some(&(Index::Event as u8)) {
+            raw.get(8..)?
+        } else {
+            raw
+        };
         raw.get(9..41)
             .filter(|_| payloads::is_reference(raw))
             .map(|hash| storage::key(Index::Reference, &[hash, key]))
@@ -529,20 +580,8 @@ impl Store {
         Ok(())
     }
 
-    pub async fn open(root: &Path, feed: &str, spec: Spec, stats: Arc<Stats>) -> Result<Self> {
-        Self::open_shared(root, feed, spec, stats, None).await
-    }
-
-    pub(crate) async fn open_shared(
-        root: &Path,
-        feed: &str,
-        spec: Spec,
-        stats: Arc<Stats>,
-        cache: Option<Arc<payloads::Cache>>,
-    ) -> Result<Self> {
-        spec.validate()?;
+    fn standalone(root: &Path, hash: &str) -> Result<Standalone> {
         fs::create_dir_all(root).map_err(failure)?;
-        let hash = format!("{:x}", Sha256::digest(feed.as_bytes()));
         let mut options = OpenOptions::new();
         options.create(true).truncate(false).read(true).write(true);
         #[cfg(unix)]
@@ -569,9 +608,58 @@ impl Store {
             SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
         ));
         fs::create_dir(&session).map_err(failure)?;
-        let files = Arc::new(Files {
-            session,
+        let owned = Standalone {
+            path: session,
             _lock: lock,
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&owned.path, fs::Permissions::from_mode(0o700)).map_err(failure)?;
+        }
+        Ok(owned)
+    }
+
+    #[cfg(test)]
+    pub async fn open(root: &Path, feed: &str, spec: Spec, stats: Arc<Stats>) -> Result<Self> {
+        Self::open_shared(root, feed, spec, stats, None).await
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn open_shared(
+        root: &Path,
+        feed: &str,
+        spec: Spec,
+        stats: Arc<Stats>,
+        cache: Option<Arc<payloads::Cache>>,
+    ) -> Result<Self> {
+        Self::open_on(root, feed, spec, stats, cache, None).await
+    }
+
+    pub(crate) async fn open_on(
+        root: &Path,
+        feed: &str,
+        spec: Spec,
+        stats: Arc<Stats>,
+        cache: Option<Arc<payloads::Cache>>,
+        node: Option<Arc<Node>>,
+    ) -> Result<Self> {
+        spec.validate()?;
+        let hash = format!("{:x}", Sha256::digest(feed.as_bytes()));
+        // Every namespace (source, maintainer and dispatcher) inherits the
+        // physical key layout before its first write, including shared readers.
+        let transaction_order = node.as_ref().is_some_and(|node| node.transaction_order);
+        let (db, standalone) = if let Some(node) = node {
+            // The capture already owns the directory lock. Logical writers
+            // need neither a file descriptor nor a private session directory.
+            (storage::Database::writer(node, root.join(hash))?, None)
+        } else {
+            let standalone = Self::standalone(root, &hash)?;
+            let db = storage::Database::open(&standalone.path, spec.memory_quota_bytes)?;
+            (db, Some(standalone))
+        };
+        let files = Arc::new(Files {
+            standalone,
             stats: stats.clone(),
             cache,
             encryption: None,
@@ -580,22 +668,16 @@ impl Store {
             #[cfg(test)]
             read_pause: Default::default(),
         });
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&files.session, fs::Permissions::from_mode(0o700))
-                .map_err(failure)?;
-        }
-        let db = storage::Database::open(
-            &files.session,
-            spec.memory_quota_bytes,
-            spec.disk_quota_bytes,
-        )?;
         Ok(Self {
             tx: None,
             db: Arc::new(db),
+            inputs: Default::default(),
+            input_plans: false,
+            dispatch: None,
+            plan_writer: false,
             usage: Default::default(),
             disk_sample: None,
+            latest_group: None,
             cleaned_before: 0,
             spec,
             stats,
@@ -603,7 +685,7 @@ impl Store {
             selection: None,
             cursor: None,
             read_only: false,
-            transaction_order: false,
+            transaction_order,
             reuse_delivery_page: false,
             delivery_page: None,
             event_store_compression: None,
@@ -624,8 +706,13 @@ impl Store {
         Ok(Self {
             tx: None,
             db: self.db.clone(),
+            inputs: self.inputs.clone(),
+            input_plans: false,
+            dispatch: self.dispatch.clone(),
+            plan_writer: false,
             usage: Default::default(),
             disk_sample: None,
+            latest_group: None,
             cleaned_before: 0,
             spec: Spec {
                 memory_quota_bytes: memory,
@@ -633,7 +720,7 @@ impl Store {
             },
             stats: self.stats.clone(),
             _files: self._files.clone(),
-            selection: None,
+            selection: self.selection.clone(),
             cursor: None,
             read_only: true,
             transaction_order: self.transaction_order,
@@ -686,6 +773,31 @@ impl Store {
             .await
     }
 
+    pub(crate) fn dispatch_view(
+        &mut self,
+        span: Option<crate::source::Span>,
+        jobs: Vec<u8>,
+        commits: Vec<u64>,
+    ) -> Result<()> {
+        ensure!(
+            self.read_only && self.dispatch.is_none(),
+            "invalid dispatcher reader"
+        );
+        let node = self
+            .db
+            .node()
+            .context("dispatcher reader requires a capture store")?;
+        node.local_dispatch();
+        self.dispatch = Some(Arc::new(DispatchView {
+            plans: Arc::new(storage::Database::attach(node.clone())?),
+            span,
+            jobs,
+        }));
+        self.plan_writer = true;
+        self.select(commits);
+        Ok(())
+    }
+
     pub(crate) fn reuse_delivery_pages(&mut self) {
         self.reuse_delivery_page = true;
     }
@@ -707,17 +819,35 @@ impl Store {
         {
             self.delivery_lookups += 1;
         }
-        let value = self
-            .get(&Self::row_key(Index::Delivery, row.commit_ts, &row.key))?
-            .context("source sorter delivery row is absent")?;
-        Ok(value.first().copied())
+        let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
+        if let Some(local) = &self.dispatch {
+            let db = &local.plans;
+            return Ok(db
+                .get(&mut db.view(None)?, &key)?
+                .and_then(|v| v.first().copied()));
+        }
+        if self.inputs.owner(row.commit_ts, &row.key).is_some() {
+            return Ok(self.get(&key)?.and_then(|v| v.first().copied()));
+        }
+        if let Some(plan) = self.get(&key)? {
+            return Ok(plan.first().copied());
+        }
+        ensure!(
+            self.db
+                .contains(self.tx.as_ref(), &events::key(self.transaction_order, row))?,
+            "source sorter delivery row is absent"
+        );
+        Ok(None)
     }
 
     pub async fn set_delivery_plan(&mut self, row: &EventRow, plan: u8) -> Result<()> {
+        if self.dispatch.is_some() || self.inputs.owner(row.commit_ts, &row.key).is_some() {
+            return self.set_delivery_plans(&[(row, plan)]).await;
+        }
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         if self
-            .get(&Self::row_key(Index::Metadata, row.commit_ts, &row.key))?
-            .is_some()
+            .db
+            .contains(self.tx.as_ref(), &events::key(self.transaction_order, row))?
         {
             let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
             self.mutate(|db, tx, budget| db.put(tx, key, vec![plan], budget))
@@ -731,18 +861,28 @@ impl Store {
         if plans.is_empty() {
             return Ok(());
         }
+        if let Some(local) = &self.dispatch {
+            // Only the receiving dispatcher writes plans. SQL lanes read
+            // them after preparation and must never mutate the namespace.
+            ensure!(self.plan_writer, "dispatcher plans are read-only");
+            let db = &local.plans;
+            let mut tx = db.begin(self.usage)?;
+            for &(row, plan) in plans {
+                let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
+                db.put(&mut tx, key, vec![plan], self.spec.disk_budget())?;
+            }
+            self.usage = db.commit(tx).await?;
+            return Ok(());
+        }
         ensure!(!self.read_only, "attempt to write a read-only source cache");
+        let inputs = self.inputs.clone();
+        let txn = self.transaction_order;
+        self.input_plans |= inputs.rows > 0;
         let mut written = Vec::with_capacity(plans.len());
         self.mutate(|db, tx, budget| {
             for &(row, plan) in plans {
-                let present = {
-                    let mut view = db.view(Some(tx))?;
-                    db.get(
-                        &mut view,
-                        &Self::row_key(Index::Metadata, row.commit_ts, &row.key),
-                    )?
-                    .is_some()
-                };
+                let present = inputs.owner(row.commit_ts, &row.key).is_some()
+                    || db.contains(Some(tx), &events::key(txn, row))?;
                 if present {
                     db.put(
                         tx,
@@ -792,59 +932,81 @@ impl Store {
         let ts = row.commit_ts;
         // A replay can insert an older row after the previous cleanup.
         self.cleaned_before = self.cleaned_before.min(ts);
-        let meta = Self::row_key(Index::Metadata, ts, &row.key);
-        let old_meta = self.get(&meta)?;
-        if !replacing && old_meta.is_some() {
+        self.cursor = None;
+        let txn = self.transaction_order;
+        if !txn {
+            let id = events::table(&row.key);
+            if !self.db.tables.read().unwrap().contains(&id) {
+                self.db.tables.write().unwrap().insert(id);
+            }
+        }
+        let key = events::key(txn, row);
+        let group = (row.start_ts, events::operation(row));
+        let old = match self.latest_group {
+            Some((max, sole)) if ts <= max => {
+                if ts == max && sole == Some(group) {
+                    self.get(&key)?.map(|v| (key.clone(), v))
+                } else {
+                    if ts == max {
+                        self.latest_group = Some((ts, None));
+                    }
+                    events::lookup(
+                        &self.db,
+                        &mut self.db.view(self.tx.as_mut())?,
+                        txn,
+                        ts,
+                        &row.key,
+                    )?
+                }
+            }
+            _ => {
+                self.latest_group = Some((ts, Some(group)));
+                None
+            }
+        };
+        if !replacing && old.is_some() {
             return Err(failure(
                 "duplicate (commit TSO, record key) in dispatcher stream",
             ));
         }
         let size = encoded
             .logical_size
-            .map_or(encoded.bytes.len() as u64, |size| size as u64);
-        let order = order_key(row);
-        let old_order = old_meta.as_ref().map(|m| &m[8..]);
-        let old_size = old_meta.as_ref().map_or(Ok(0), |m| timestamp(&m[..8]))?;
-        let raw_key = Self::row_key(Index::Pending, ts, &row.key);
-        let old = if old_meta.is_some() {
-            self.get(&raw_key)?
+            .map_or(encoded.bytes.len() as u64, |n| n as u64);
+        let mut value = Vec::with_capacity(8 + encoded.bytes.len());
+        value.extend_from_slice(&size.to_be_bytes());
+        value.extend_from_slice(&encoded.bytes);
+        let plan = Self::row_key(Index::Delivery, ts, &row.key);
+        let old = old
+            .map(|(k, v)| Event::parse(txn, k.into(), v))
+            .transpose()?;
+        let discard = if let Some(old) = &old {
+            if old.key.as_ref() == key && old.value.as_ref() == value {
+                return Ok(());
+            }
+            self.get(&plan)?.is_some() && self.decode_row(old.payload())? != *row
         } else {
-            None
+            false
         };
-        let delivery = Self::row_key(Index::Delivery, ts, &row.key);
-        let keep_plan = match &old {
-            Some(old) if old.as_ref() == encoded.bytes => true,
-            Some(old) if self.get(&delivery)?.is_some_and(|plan| !plan.is_empty()) => {
-                self.decode_row(old)?.eq(row)
-            }
-            _ => false,
-        };
-        let transaction_order = self.transaction_order;
         self.mutate(|db, tx, budget| {
-            if let Some(old_order) = old_order.filter(|old_order| *old_order != order) {
-                db.remove(tx, Self::row_key(Index::Order, ts, old_order))?;
+            if discard {
+                db.remove(tx, plan)?;
             }
-            if !keep_plan {
-                db.put(tx, delivery, vec![], budget)?;
-            }
-            Self::put_raw(db, tx, raw_key, old.as_deref(), encoded.bytes, budget)?;
-            db.put(tx, meta, [&size.to_be_bytes()[..], &order].concat(), budget)?;
-            db.put(
-                tx,
-                Self::row_key(Index::Order, ts, &order),
-                [&size.to_be_bytes()[..], &row.key].concat(),
-                budget,
-            )?;
-            if old_meta.is_none() {
-                if !transaction_order {
-                    db.put(tx, Self::span_key(ts, &row.key), Vec::new(), budget)?;
+            if let Some(old) = old {
+                if let Some(reference) = Self::reference(&old.key, &old.value) {
+                    db.remove_known(tx, reference, 0)?;
                 }
+                if old.key.as_ref() != key {
+                    db.remove_known(tx, old.key.into_vec(), old.value.len())?;
+                }
+                tx.usage.bytes -= old.size;
+            } else {
                 tx.usage.rows += 1;
             }
-            tx.usage.bytes = tx.usage.bytes.saturating_sub(old_size) + size;
+            Self::put_raw(db, tx, key, None, value, budget)?;
+            tx.usage.bytes += size;
             Ok(())
         })
-            .await
+        .await
     }
 
     pub async fn committed(&mut self, row: &EventRow) -> Result<()> {
@@ -1012,10 +1174,13 @@ impl Store {
         if from > upper {
             return Ok(None);
         }
-        self.entries(Self::timestamp_bounds(Index::Metadata, from, upper), 1)?
-            .first()
-            .map(|(key, _)| storage::time(key))
-            .transpose()
+        let view = self.db.view(self.tx.as_mut())?;
+        let mut entries = self.inputs.range(
+            &self.db,
+            &view,
+            Scan::new(self.transaction_order, from, upper),
+        )?;
+        Ok(entries.next().transpose()?.map(|(e, _)| e.ts))
     }
 
     pub(crate) async fn next_stamp(&mut self, after: u64, upper: u64) -> Result<Option<u64>> {
@@ -1031,119 +1196,51 @@ impl Store {
         }
     }
 
-    fn span_key(ts: u64, key: &[u8]) -> Vec<u8> {
-        storage::key(
-            Index::Span,
-            &[&crate::codec::comparable(key), &ts.to_be_bytes()],
-        )
-    }
-
-    fn span_bounds(start: &[u8], end: &[u8]) -> std::ops::Range<Vec<u8>> {
-        storage::key(Index::Span, &[start])..storage::key(Index::Span, &[end])
-    }
-
-    fn span_stamp(key: &[u8]) -> Result<u64> {
-        timestamp(&key[key.len() - 8..])
-    }
-
     fn matching_stamps(
         &mut self,
         after: Option<u64>,
         upper: u64,
-        start: &[u8],
-        end: &[u8],
+        span: Option<&crate::source::Span>,
         prefix: Option<&[u8]>,
         limit: usize,
     ) -> Result<Vec<u64>> {
-        const SPAN_PROBE_ROWS: usize = 32;
-        const TIME_SCAN_LIMIT: usize = 512;
         let lower = match after {
             None => 0,
             Some(after) if after < upper => after + 1,
             Some(_) => return Ok(Vec::new()),
         };
-        if start >= end {
-            return Ok(Vec::new());
-        }
-        let selection = if prefix.is_none() {
-            self.selection.as_deref()
-        } else {
-            None
-        };
-        let selected = |ts| selection.is_none_or(|selection| selection.binary_search(&ts).is_ok());
+        let mut scan = Scan::new(self.transaction_order, lower, upper);
+        scan.table = span.map(|s| s.table_id as u64).or_else(|| {
+            prefix
+                .and_then(crate::codec::Table::record_table_id)
+                .map(|id| id as u64)
+        });
         storage::blocking(|| {
-            let mut view = self.db.view(self.tx.as_mut())?;
-            let span_bounds = Self::span_bounds(start, end);
-            // Sparse spans, especially DDL amid busy DML, are cheaper to
-            // answer from the key index without visiting the time index.
-            if !self.transaction_order {
-                let mut probe = self.db.range(&mut view, span_bounds.clone())?;
-                let mut sampled = BTreeSet::new();
-                for _ in 0..SPAN_PROBE_ROWS {
-                    let Some(entry) = probe.next() else {
-                        return Ok(sampled.into_iter().take(limit).collect());
-                    };
-                    let (key, _) = entry?;
-                    let ts = Self::span_stamp(&key)?;
-                    if ts >= lower && ts <= upper && selected(ts) {
-                        sampled.insert(ts);
-                    }
-                }
-            }
-
+            let view = self.db.view(self.tx.as_mut())?;
             let mut stamps = Vec::new();
-            // Seek from the previous page's TSO. Dense ranges can fill the page
-            // directly. Fall back to the key index when unrelated rows dominate.
-            let mut last_ts = lower;
-            let mut entries = self.db.range(
-                &mut view,
-                Self::timestamp_bounds(Index::Metadata, lower, upper),
-            )?;
-            // DDL lookahead and source handoff still need prefix/range probes
-            // in the transaction layout. Stream metadata to the upper bound.
-            let scan_limit = if self.transaction_order {
-                usize::MAX
-            } else {
-                TIME_SCAN_LIMIT
-            };
-            for _ in 0..scan_limit {
-                let Some(entry) = entries.next() else {
-                    return Ok(stamps);
-                };
-                let (key, _) = entry?;
-                let ts = storage::time(&key)?;
-                last_ts = ts;
-                if stamps.last() == Some(&ts) || !selected(ts) {
+            for entry in self.inputs.range(&self.db, &view, scan)? {
+                let (event, _) = entry?;
+                #[cfg(test)]
+                {
+                    self.range_presence_steps += 1;
+                }
+                let ts = event.ts;
+                if stamps.last() == Some(&ts)
+                    || prefix.is_none()
+                        && self
+                            .selection
+                            .as_ref()
+                            .is_some_and(|s| s.binary_search(&ts).is_err())
+                    || span.is_some_and(|s| !s.contains(event.raw()))
+                    || prefix.is_some_and(|p| !event.raw().starts_with(p))
+                {
                     continue;
                 }
-                let key = &key[9..];
-                let matches = if let Some(prefix) = prefix {
-                    key.starts_with(prefix)
-                } else {
-                    let encoded = crate::codec::comparable(key);
-                    encoded.as_slice() >= start && encoded.as_slice() < end
-                };
-                if matches {
-                    stamps.push(ts);
-                    if stamps.len() == limit {
-                        return Ok(stamps);
-                    }
+                stamps.push(ts);
+                if stamps.len() == limit {
+                    break;
                 }
             }
-            drop(entries);
-            let mut rest = BTreeSet::new();
-            let remaining = limit - stamps.len();
-            for entry in self.db.range(&mut view, span_bounds)? {
-                let (key, _) = entry?;
-                let ts = Self::span_stamp(&key)?;
-                if ts >= last_ts && ts <= upper && stamps.last() != Some(&ts) && selected(ts) {
-                    rest.insert(ts);
-                    if rest.len() > remaining {
-                        rest.pop_last();
-                    }
-                }
-            }
-            stamps.extend(rest);
             Ok(stamps)
         })
     }
@@ -1154,65 +1251,9 @@ impl Store {
         upper: u64,
         span: &crate::source::Span,
     ) -> Result<bool> {
-        let lower = match after {
-            Some(after) if after < upper => after + 1,
-            Some(_) => return Ok(false),
-            None => 0,
-        };
-        if self.transaction_order {
-            return Ok(!self
-                .matching_stamps(after, upper, &span.start, &span.end, None, 1)?
-                .is_empty());
-        }
-        let selected = |ts| {
-            self.selection
-                .as_ref()
-                .is_none_or(|selected| selected.binary_search(&ts).is_ok())
-        };
-        storage::blocking(|| {
-            let view = self.db.view(self.tx.as_mut())?;
-            let mut keys = self.db.range(&view, Self::span_bounds(&span.start, &span.end))?;
-            let mut times = None;
-            // Walk both indexes on the same snapshot. Exhausting either
-            // proves absence, so a large backlog on one side cannot force a
-            // full scan when the other side is sparse.
-            loop {
-                for _ in 0..32 {
-                    let Some(entry) = keys.next() else {
-                        return Ok(false);
-                    };
-                    #[cfg(test)]
-                    {
-                        self.range_presence_steps += 1;
-                    }
-                    let (key, _) = entry?;
-                    let ts = Self::span_stamp(&key)?;
-                    if ts >= lower && ts <= upper && selected(ts) {
-                        return Ok(true);
-                    }
-                }
-                let times = match &mut times {
-                    Some(times) => times,
-                    slot @ None => slot.insert(self.db.range(
-                        &view,
-                        Self::timestamp_bounds(Index::Metadata, lower, upper),
-                    )?),
-                };
-                for _ in 0..32 {
-                    let Some(entry) = times.next() else {
-                        return Ok(false);
-                    };
-                    #[cfg(test)]
-                    {
-                        self.range_presence_steps += 1;
-                    }
-                    let (key, _) = entry?;
-                    if selected(storage::time(&key)?) && span.contains(&key[9..]) {
-                        return Ok(true);
-                    }
-                }
-            }
-        })
+        Ok(!self
+            .matching_stamps(after, upper, Some(span), None, 1)?
+            .is_empty())
     }
 
     pub(crate) async fn span_stamps(
@@ -1221,7 +1262,7 @@ impl Store {
         upper: u64,
         span: &crate::source::Span,
     ) -> Result<Vec<u64>> {
-        self.matching_stamps(after, upper, &span.start, &span.end, None, 128)
+        self.matching_stamps(after, upper, Some(span), None, 128)
     }
 
     pub(crate) async fn first_span_stamp(
@@ -1231,7 +1272,7 @@ impl Store {
         span: &crate::source::Span,
     ) -> Result<Option<u64>> {
         Ok(self
-            .matching_stamps(Some(after), upper, &span.start, &span.end, None, 1)?
+            .matching_stamps(Some(after), upper, Some(span), None, 1)?
             .into_iter()
             .next())
     }
@@ -1242,18 +1283,8 @@ impl Store {
         upper: u64,
         prefix: &[u8],
     ) -> Result<Vec<u64>> {
-        let mut end = prefix.to_vec();
-        let last = end.last_mut().context("empty record prefix")?;
-        ensure!(*last < 255, "invalid record prefix");
-        *last += 1;
-        self.matching_stamps(
-            Some(after),
-            upper,
-            &crate::codec::comparable(prefix),
-            &crate::codec::comparable(&end),
-            Some(prefix),
-            128,
-        )
+        ensure!(!prefix.is_empty(), "empty record prefix");
+        self.matching_stamps(Some(after), upper, None, Some(prefix), 128)
     }
 
     /// Enumerate complete data commits inside an already validated ordered
@@ -1273,15 +1304,15 @@ impl Store {
         );
         storage::blocking(|| {
             let view = self.db.view(self.tx.as_mut())?;
-            let bounds = Self::timestamp_bounds(Index::Metadata, checkpoint + 1, end);
+            let bounds = Scan::new(self.transaction_order, checkpoint + 1, end);
             let mut stamps = Vec::new();
             let limit = (self.spec.memory_quota_bytes / 2048).min(65536) as usize;
             let mut keys = HashSet::<[u8; 19]>::new();
             let mut tables = check_overlap.then(BTreeSet::new);
-            for entry in self.db.range(&view, bounds)? {
-                let (key, _) = entry?;
-                let ts = storage::time(&key)?;
-                let raw = key.get(9..).context("short transaction metadata key")?;
+            for entry in self.inputs.range(&self.db, &view, bounds)? {
+                let (event, _) = entry?;
+                let ts = event.ts;
+                let raw = event.raw();
                 if raw.starts_with(jobs) {
                     continue;
                 }
@@ -1309,37 +1340,52 @@ impl Store {
         })
     }
 
-    /// Fingerprint the rows in (checkpoint, end] independently of the paged
-    /// Order scan that sends them. Both stores index Metadata by commit TSO
-    /// and raw record key. Exclude local storage sizes and DDL control rows.
+    /// Fingerprint logical rows independently of compression and payload storage.
     pub(crate) fn ordered_digest(
         &mut self,
         checkpoint: u64,
         end: u64,
         jobs: &[u8],
     ) -> Result<[u8; 32]> {
+        Ok(self.ordered_proof(checkpoint, end, jobs)?.0)
+    }
+
+    pub(crate) fn check_local_row(&mut self, row: &EventRow) -> Result<()> {
+        let db = self.inputs.database(&self.db, row.commit_ts, &row.key);
+        ensure!(
+            db.contains(self.tx.as_ref(), &events::key(self.transaction_order, row))?,
+            "local dispatcher row differs from source"
+        );
+        Ok(())
+    }
+
+    pub(crate) fn ordered_proof(
+        &mut self,
+        checkpoint: u64,
+        end: u64,
+        jobs: &[u8],
+    ) -> Result<([u8; 32], usize)> {
         ensure!(
             checkpoint < end && !jobs.is_empty(),
             "invalid ordered range"
         );
         storage::blocking(|| {
             let mut view = self.db.view(self.tx.as_mut())?;
-            let bounds = Self::timestamp_bounds(Index::Metadata, checkpoint + 1, end);
+            let bounds = Scan::new(self.transaction_order, checkpoint + 1, end);
             let mut digest = Sha256::new();
-            for item in self.db.range(&mut view, bounds)? {
-                let (key, meta) = item?;
-                let raw_key = key.get(9..).context("short ordered metadata key")?;
-                if raw_key.starts_with(jobs) {
+            let mut rows = 0;
+            for item in self.inputs.range(&self.db, &mut view, bounds)? {
+                let (event, _) = item?;
+                if event.raw().starts_with(jobs) {
                     continue;
                 }
-                // order_key includes the physical table, start TSO, operation
-                // and full row key. Length framing keeps variable keys distinct.
-                let order = meta.get(8..).context("short ordered metadata value")?;
-                digest.update(storage::time(&key)?.to_be_bytes());
+                let order = event.order_suffix();
+                digest.update(event.ts.to_be_bytes());
                 digest.update((order.len() as u64).to_be_bytes());
                 digest.update(order);
+                rows += 1;
             }
-            Ok(digest.finalize().into())
+            Ok((digest.finalize().into(), rows))
         })
     }
 
@@ -1352,7 +1398,7 @@ impl Store {
         upper: u64,
         jobs: Option<&[u8]>,
     ) -> Result<u64> {
-        let budget = (self.spec.batch_bytes() as u64).min(self.spec.disk_quota_bytes / 8);
+        let budget = (self.spec.batch_bytes() as u64).min(self.spec.disk_budget() / 8);
         storage::blocking(|| {
             let mut view = self.db.view(self.tx.as_mut())?;
             let mut end = first;
@@ -1360,12 +1406,13 @@ impl Store {
             let mut start = None;
             let mut bytes = 0u64;
             let mut commits = 1;
-            for entry in self.db.range(
+            for entry in self.inputs.range(
+                &self.db,
                 &mut view,
-                Self::timestamp_bounds(Index::Metadata, first, upper),
+                Scan::new(self.transaction_order, first, upper),
             )? {
-                let (key, meta) = entry?;
-                let ts = storage::time(&key)?;
+                let (event, _) = entry?;
+                let ts = event.ts;
                 if ts != end {
                     if commits == ORDERED_COMMITS || bytes >= budget {
                         break;
@@ -1375,16 +1422,10 @@ impl Store {
                     end = ts;
                     start = None;
                 }
-                // The metadata key is index + commit TSO + raw record key.
-                // Its value is the logical size followed by order_key.
-                if end != first && jobs.is_some_and(|prefix| key[9..].starts_with(prefix)) {
+                if end != first && jobs.is_some_and(|prefix| event.raw().starts_with(prefix)) {
                     return Ok(previous);
                 }
-                const START: usize = size_of::<u64>() + RECORD_PREFIX_LEN;
-                let row_start = timestamp(
-                    meta.get(START..START + size_of::<u64>())
-                        .context("missing transaction start TSO in sorter metadata")?,
-                )?;
+                let row_start = event.start();
                 if *start.get_or_insert(row_start) != row_start {
                     if end != first {
                         return Ok(previous);
@@ -1394,13 +1435,11 @@ impl Store {
                     ))
                     .into());
                 }
-                if jobs.is_some_and(|prefix| key[9..].starts_with(prefix)) {
+                if jobs.is_some_and(|prefix| event.raw().starts_with(prefix)) {
                     // Still validate all rows sharing the first timestamp.
                     bytes = budget;
                 }
-                bytes = bytes
-                    .saturating_add(timestamp(&meta[..8])?)
-                    .saturating_add(16);
+                bytes = bytes.saturating_add(event.size).saturating_add(16);
                 if end != first && bytes > budget {
                     return Ok(previous);
                 }
@@ -1414,13 +1453,21 @@ impl Store {
             let mut view = self.db.view(self.tx.as_mut())?;
             let mut count = 0;
             let mut bytes = 0;
-            for entry in self
-                .db
-                .range(&mut view, Self::timestamp_bounds(Index::Metadata, ts, ts))?
-            {
-                let (_, meta) = entry?;
+            for entry in self.inputs.range(
+                &self.db,
+                &mut view,
+                Scan::new(self.transaction_order, ts, ts),
+            )? {
+                let (event, _) = entry?;
+                if self
+                    .dispatch
+                    .as_ref()
+                    .is_some_and(|view| !view.includes(event.raw()))
+                {
+                    continue;
+                }
                 count += 1;
-                bytes += usize::try_from(timestamp(&meta[..8])?)?;
+                bytes += usize::try_from(event.size)?;
             }
             Ok((count, bytes))
         })
@@ -1441,18 +1488,19 @@ impl Store {
             .then(|| prefixes.iter().map(Vec::as_slice).collect::<HashSet<_>>());
         storage::blocking(|| {
             let mut view = self.db.view(self.tx.as_mut())?;
-            for entry in self.db.range(
+            for entry in self.inputs.range(
+                &self.db,
                 &mut view,
-                Self::timestamp_bounds(Index::Metadata, from, upper),
+                Scan::new(self.transaction_order, from, upper),
             )? {
-                let (key, _) = entry?;
-                let key_prefix = &key[9..key.len().min(20)];
+                let (event, _) = entry?;
+                let key_prefix = &event.raw()[..event.raw().len().min(RECORD_PREFIX_LEN)];
                 let belongs = lookup.as_ref().map_or_else(
                     || prefixes.iter().any(|prefix| prefix == key_prefix),
                     |lookup| lookup.contains(key_prefix),
                 );
                 if !belongs {
-                    return Ok(Some(storage::time(&key)?));
+                    return Ok(Some(event.ts));
                 }
             }
             Ok(None)
@@ -1544,68 +1592,66 @@ impl Store {
                 "invalid record prefix"
             );
         }
-        let mut bounds = Self::timestamp_bounds(Index::Order, ts, upper);
-        if !after.is_empty() {
-            let order = match self
-                .cursor
-                .as_ref()
-                .filter(|(commit, key, _)| *commit == ts && key == after)
-            {
-                Some((_, _, order)) => order.clone(),
-                None => self
-                    .get(&Self::row_key(Index::Metadata, ts, after))?
-                    .context("source cache scan cursor is absent")?[8..]
-                    .to_vec(),
-            };
-            bounds.start = Self::row_key(Index::Order, ts, &order);
-            // Use an inclusive range on the exact timestamp/order key and
-            // advance one byte to exclude it without discarding longer keys.
-            bounds.start.push(0);
-        }
-        if let Some(prefix) = prefix.filter(|prefix| prefix.len() == 11) {
-            // Delivery keys begin with the physical record prefix.
-            let prefix_start = Self::row_key(Index::Order, ts, prefix);
-            bounds.end = storage::end(prefix_start.clone());
-            bounds.start = bounds.start.max(prefix_start);
-        }
+        let mut scan = Scan::new(self.transaction_order, ts, upper);
         // Page at row boundaries. Even an oversized row must make progress.
         let budget = self
             .spec
             .batch_bytes()
             .min(*LARGE_TXN_THRESHOLD.get().unwrap_or(&usize::MAX));
+        scan.payload_budget = Some(budget);
+        scan.table = span.map(|s| s.table_id as u64).or_else(|| {
+            prefix
+                .and_then(crate::codec::Table::record_table_id)
+                .map(|id| id as u64)
+        });
+        let cursor;
+        if !after.is_empty() {
+            scan.after = Some(
+                match self
+                    .cursor
+                    .as_ref()
+                    .filter(|(commit, key, _)| *commit == ts && key == after)
+                {
+                    Some((_, _, key)) => key.as_slice(),
+                    None => {
+                        let db = self.inputs.database(&self.db, ts, after);
+                        cursor = events::lookup(
+                            db,
+                            &mut self.db.view(self.tx.as_mut())?,
+                            self.transaction_order,
+                            ts,
+                            after,
+                        )?
+                        .context("source cache scan cursor is absent")?
+                        .0;
+                        &cursor
+                    }
+                },
+            );
+        }
         let mut page = reuse.then(|| DeliveryPage {
             ts,
             decisions: BTreeMap::new(),
         });
-        // Pin one sorter snapshot across the index lookup and payload fetch.
-        // Hold source payload leases until all selected references are decoded.
         let selected = storage::blocking(|| -> Result<_> {
-            let mut view = self.db.view(self.tx.as_mut())?;
+            let view = self.db.view(self.tx.as_mut())?;
             let mut entries = Vec::new();
             let mut bytes = 0usize;
-            for pair in self.db.range(&mut view, bounds)? {
-                let (index, value) = pair?;
-                let key = &value[8..];
-                if prefix.is_some_and(|prefix| !key.starts_with(prefix)) {
+            for pair in self.inputs.range(&self.db, &view, scan)? {
+                let (event, owner) = pair?;
+                let key = event.raw();
+                if self.dispatch.as_ref().is_some_and(|v| !v.includes(key))
+                    || prefix.is_some_and(|p| !key.starts_with(p))
+                    || span.is_some_and(|s| !s.contains(key))
+                {
                     continue;
                 }
-                if let Some(span) = span {
-                    let encoded = crate::codec::comparable(key);
-                    if encoded < span.start || encoded >= span.end {
-                        continue;
-                    }
-                }
-                let size = usize::try_from(timestamp(&value[..8])?)?;
+                let size = usize::try_from(event.size)?;
                 if !entries.is_empty() && bytes.saturating_add(size) > budget {
                     break;
                 }
-                let commit = if ts == upper {
-                    ts
-                } else {
-                    storage::time(&index)?
-                };
-                entries.push((commit, key.to_vec(), size));
                 bytes += size;
+                entries.push((event, owner));
                 if entries.len() == 256 || bytes >= budget {
                     break;
                 }
@@ -1613,26 +1659,24 @@ impl Store {
             if bytes > budget {
                 page = None;
             }
-            let mut selected = Vec::with_capacity(entries.len());
-            for (ts, key, size) in entries {
-                let raw = self
-                    .db
-                    .get(&mut view, &Self::row_key(Index::Pending, ts, &key))?
-                    .context("source sorter order index has no corresponding record")?;
-                if let Some(page) = &mut page {
+            if let Some(page) = &mut page {
+                let mut view = view;
+                for (e, _) in &entries {
                     let decision = self
                         .db
-                        .get(&mut view, &Self::row_key(Index::Delivery, ts, &key))?;
+                        .get(&mut view, &Self::row_key(Index::Delivery, e.ts, e.raw()))?;
                     page.decisions
-                        .insert(key, decision.and_then(|bytes| bytes.first().copied()));
+                        .insert(e.raw().to_vec(), decision.and_then(|v| v.first().copied()));
                 }
-                selected.push((raw, size));
             }
-            Ok(selected)
+            Ok(entries)
         })?;
         let mut rows = Vec::with_capacity(selected.len());
         let mut bytes = 0;
-        for (raw, size) in selected {
+        for (event, owner) in selected {
+            let raw = event.payload();
+            let size = event.size as usize;
+            let files = owner.as_ref().unwrap_or(&files);
             #[cfg(test)]
             {
                 let pause = { files.read_pause.lock().unwrap().take() };
@@ -1654,123 +1698,116 @@ impl Store {
                 "source cache logical size differs from payload"
             );
             bytes += actual;
-            rows.push(payloads::decode(raw, &files.pins)?);
+            let mut row = payloads::decode(raw, &files.pins)?;
+            ensure!(
+                events::key(self.transaction_order, &row) == event.key.as_ref(),
+                "sorter event key differs from payload"
+            );
+            if self.dispatch.is_some() || owner.is_some() {
+                row.r#type = crate::cdcpb::event::LogType::Committed as i32;
+            }
+            rows.push(row);
         }
         if let Some(row) = rows.last() {
             self.stats.batch(rows.len(), bytes);
-            self.cursor = Some((row.commit_ts, row.key.clone(), order_key(row)));
+            self.cursor = Some((
+                row.commit_ts,
+                row.key.clone(),
+                events::key(self.transaction_order, row),
+            ));
             self.delivery_page = page;
         }
         Ok((rows, bytes))
     }
 
-    async fn remove_rows(&mut self, rows: Vec<(u64, Vec<u8>)>, contiguous: bool) -> Result<()> {
-        #[cfg(test)]
-        if let Some(remaining) = &mut self.cleanup_batches_until_failure {
-            ensure!(*remaining > 0, "injected later cleanup failure");
-            *remaining -= 1;
-        }
-        #[cfg(not(feature = "sorter-btree"))]
-        let retirement = (contiguous && self.tx.is_none() && rows.len() > 1).then(|| {
-            let (first_ts, first_key) = rows.first().unwrap();
-            let (last_ts, last_key) = rows.last().unwrap();
-            // These indexes share the exact (commit TSO, row key) ordering of
-            // the metadata page. The other indexes still need point deletions.
-            [Index::Metadata, Index::Pending, Index::Delivery].map(|index| {
-                let mut end = Self::row_key(index, *last_ts, last_key);
-                end.push(0);
-                Self::row_key(index, *first_ts, first_key)..end
-            })
-        });
-        #[cfg(feature = "sorter-btree")]
-        let _ = contiguous;
-        let transaction_order = self.transaction_order;
-        self.mutate(|db, tx, _| {
-            let remove_row_entry = |tx: &mut storage::Transaction, key: Vec<u8>, size: Option<usize>| {
+    // Read a bounded page from one physical table (or the transaction stream).
+    // Keep only deletion keys and sizes. The source value may exceed a page.
+    async fn retire_events(
+        &mut self,
+        span: Option<&crate::source::Span>,
+        through: u64,
+        mut before_remove: impl FnMut(u64),
+    ) -> Result<u64> {
+        let mut scan = Scan::new(self.transaction_order, self.cleaned_before, through);
+        scan.table = span.map(|s| s.table_id as u64);
+        let mut retired = 0;
+        for mut bounds in scan.bounds(&self.db) {
+            loop {
+                let rows = storage::blocking(|| -> Result<_> {
+                    let view = self.db.view(self.tx.as_mut())?;
+                    let mut rows = Vec::new();
+                    for pair in self.db.range(&view, bounds.clone())? {
+                        let (key, value) = pair?;
+                        let event = Event::parse(scan.txn, key, value)?;
+                        if span.is_some_and(|s| !s.contains(event.raw())) {
+                            continue;
+                        }
+                        let plan = Self::row_key(Index::Delivery, event.ts, event.raw());
+                        let reference = Self::reference(&event.key, &event.value);
+                        rows.push((
+                            event.ts,
+                            event.key.into_vec(),
+                            event.value.len(),
+                            event.size,
+                            plan,
+                            reference,
+                        ));
+                        if rows.len() == CLEANUP_BATCH_ROWS {
+                            break;
+                        }
+                    }
+                    Ok(rows)
+                })?;
+                let Some(last) = rows.last() else { break };
+                before_remove(last.0);
+                let count = rows.len();
+                bounds.start.clone_from(&last.1);
+                bounds.start.push(0);
+                #[cfg(test)]
+                if let Some(remaining) = &mut self.cleanup_batches_until_failure {
+                    ensure!(*remaining > 0, "injected later cleanup failure");
+                    *remaining -= 1;
+                }
                 #[cfg(not(feature = "sorter-btree"))]
-                if retirement.is_some() {
-                    let size = match size {
-                        Some(size) => Some(size),
-                        None => db.value_len(tx, &key)?,
-                    };
-                    if let Some(size) = size {
-                        tx.usage.remove(&key, size as u64);
+                let retirement = (span.is_none() && self.tx.is_none() && count > 1)
+                    .then(|| rows[0].1.clone()..bounds.start.clone());
+                self.mutate(|db, tx, _| {
+                    for (_, key, len, size, plan, reference) in rows {
+                        if let Some(reference) = reference {
+                            db.remove_known(tx, reference, 0)?;
+                        }
+                        db.remove(tx, plan)?;
+                        tx.usage.bytes -= size;
+                        tx.usage.rows -= 1;
+                        #[cfg(not(feature = "sorter-btree"))]
+                        if retirement.is_some() {
+                            tx.usage.remove(&key, len as u64);
+                            continue;
+                        }
+                        db.remove_known(tx, key, len)?;
                     }
-                    return Ok(());
-                }
-                match size {
-                    Some(size) => db.remove_known(tx, key, size),
-                    None => db.remove(tx, key),
-                }
-            };
-            for (ts, key) in rows {
-                let meta_key = Self::row_key(Index::Metadata, ts, &key);
-                let raw_key = Self::row_key(Index::Pending, ts, &key);
-                let (meta, raw) = {
-                    let mut view = db.view(Some(tx))?;
-                    (
-                        db.get(&mut view, &meta_key)?
-                            .context("source sorter row metadata disappeared")?,
-                        db.get(&mut view, &raw_key)?,
-                    )
-                };
-                // Metadata and payload sizes came from the read above. The
-                // order index stores a size and row key; span and reference values are empty.
-                if let Some(raw) = raw {
-                    if let Some(reference) = Self::reference(&raw_key, &raw) {
-                        db.remove_known(tx, reference, 0)?;
+                    #[cfg(not(feature = "sorter-btree"))]
+                    if let Some(range) = retirement {
+                        db.retire_range(tx, range);
                     }
-                    remove_row_entry(tx, raw_key, Some(raw.len()))?;
+                    Ok(())
+                })
+                .await?;
+                retired += count as u64;
+                if count < CLEANUP_BATCH_ROWS {
+                    break;
                 }
-                remove_row_entry(tx, meta_key, Some(meta.len()))?;
-                db.remove_known(
-                    tx,
-                    Self::row_key(Index::Order, ts, &meta[8..]),
-                    8 + key.len(),
-                )?;
-                remove_row_entry(tx, Self::row_key(Index::Delivery, ts, &key), None)?;
-                if !transaction_order {
-                    db.remove_known(tx, Self::span_key(ts, &key), 0)?;
-                }
-                tx.usage.rows -= 1;
-                tx.usage.bytes -= timestamp(&meta[..8])?;
             }
-            #[cfg(not(feature = "sorter-btree"))]
-            if let Some(ranges) = retirement {
-                db.retire_ranges(tx, ranges);
-            }
-            Ok(())
-        })
-            .await
+        }
+        Ok(retired)
     }
 
     pub async fn acknowledge(&mut self, ts: u64) -> Result<()> {
         let started = Instant::now();
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         self.delivery_page = None;
-        let mut retired = 0;
-        let mut bounds = Self::timestamp_bounds(Index::Metadata, self.cleaned_before, ts);
-        while !bounds.is_empty() {
-            let entries = self.entries(bounds.clone(), CLEANUP_BATCH_ROWS)?;
-            let Some((last, _)) = entries.last() else {
-                break;
-            };
-            let done = entries.len() < CLEANUP_BATCH_ROWS;
-            // Continue after the exact key, including later keys with the same TSO.
-            bounds.start = last.to_vec();
-            bounds.start.push(0);
-            let rows = entries
-                .into_iter()
-                .map(|(key, _)| Ok((storage::time(&key)?, key[9..].to_vec())))
-                .collect::<Result<Vec<_>>>()?;
-            let count = rows.len() as u64;
-            self.remove_rows(rows, true).await?;
-            retired += count;
-            if done {
-                break;
-            }
-        }
-        // A caller-owned write transaction can still discard its deletions.
+        let mut retired = self.retire_inputs(None, ts).await?;
+        retired += self.retire_events(None, ts, |_| {}).await?;
         if self.tx.is_none() {
             self.cleaned_before = self.cleaned_before.max(ts.saturating_add(1));
             self.stats.telemetry.record("sorter_retire", started.elapsed(), true, retired, 0);
@@ -1791,41 +1828,13 @@ impl Store {
             !self.transaction_order,
             "cannot retire a partial transaction by span"
         );
-        let mut retired_rows = 0;
-        let mut bounds = Self::span_bounds(&span.start, &span.end);
-        loop {
-            let rows = storage::blocking(|| -> Result<_> {
-                let mut view = self.db.view(self.tx.as_mut())?;
-                let mut rows = Vec::new();
-                for pair in self.db.range(&mut view, bounds.clone())? {
-                    let (key, _) = pair?;
-                    let ts = Self::span_stamp(&key)?;
-                    if ts <= through {
-                        let mut encoded = &key[1..key.len() - 8];
-                        let raw = crate::codec::uncomparable(&mut encoded)?;
-                        ensure!(encoded.is_empty(), "trailing bytes in source sorter span key");
-                        rows.push((ts, raw));
-                        if rows.len() == CLEANUP_BATCH_ROWS {
-                            bounds.start = key.to_vec();
-                            bounds.start.push(0);
-                            break;
-                        }
-                    }
-                }
-                Ok(rows)
-            })?;
-            // A short batch exhausted the range, so there is no next page.
-            let done = rows.len() < CLEANUP_BATCH_ROWS;
-            if let Some(retired) = rows.iter().map(|(ts, _)| *ts).max() {
-                let count = rows.len() as u64;
-                before_remove(retired);
-                self.remove_rows(rows, false).await?;
-                retired_rows += count;
-            }
-            if done {
-                break;
-            }
+        let mut retired_rows = self.retire_inputs(Some(span), through).await?;
+        if retired_rows != 0 {
+            before_remove(through);
         }
+        retired_rows += self
+            .retire_events(Some(span), through, before_remove)
+            .await?;
         if self.tx.is_none() {
             self.stats.telemetry.record("sorter_retire", started.elapsed(), true, retired_rows, 0);
         }
@@ -1953,30 +1962,40 @@ impl Store {
         };
         // Logical bytes are checked on each write. Scan physical allocation
         // periodically, or sooner as writes consume the last measured headroom.
-        if self.disk_sample.as_ref().is_none_or(|sample| {
-            sample.due(self.usage.written, pinned, self.spec.disk_quota_bytes)
-        }) {
-            let files = self._files.clone();
-            let allocated_bytes = tokio::task::spawn_blocking(move || storage::allocated(&files.session))
+        let allocated = if self.db.node().is_some() {
+            // The capture engine is shared. Account only this writer's live bytes.
+            self.usage.live
+        } else {
+            if self.disk_sample.as_ref().is_none_or(|sample| {
+                sample.due(self.usage.written, pinned, self.spec.disk_budget())
+            }) {
+                let files = self._files.clone();
+                let allocated_bytes = tokio::task::spawn_blocking(move || {
+                    storage::allocated(&files.standalone.as_ref().unwrap().path)
+                })
                 .await??;
-            self.disk_sample = Some(DiskSample {
-                measured_at: Instant::now(),
-                allocated_bytes,
-                written: self.usage.written,
-            });
-        }
-        let allocated = self.disk_sample.as_ref().unwrap().allocated_bytes;
-        let reserved = allocated.max(self.usage.live).saturating_add(pinned);
+                self.disk_sample = Some(DiskSample {
+                    measured_at: Instant::now(),
+                    allocated_bytes,
+                    written: self.usage.written,
+                });
+            }
+            self.disk_sample.as_ref().unwrap().allocated_bytes
+        };
+        let reserved = allocated
+            .max(self.usage.live)
+            .saturating_add(pinned)
+            .saturating_add(self.inputs.bytes);
         let disk = allocated.saturating_add(spilled);
-        if reserved > self.spec.disk_quota_bytes {
+        if reserved > self.spec.disk_budget() {
             return Err(failure("database or disk is full (source sorter quota)"));
         }
         self.stats
             .pending_rows
-            .store(self.usage.rows, Ordering::Relaxed);
+            .store(self.usage.rows + self.inputs.rows, Ordering::Relaxed);
         self.stats
             .pending_bytes
-            .store(self.usage.bytes, Ordering::Relaxed);
+            .store(self.usage.bytes + self.inputs.bytes, Ordering::Relaxed);
         self.stats.disk_bytes.store(disk, Ordering::Relaxed);
         if let Some(usage) = self._files.event_store_usage.get() {
             usage.update(disk);

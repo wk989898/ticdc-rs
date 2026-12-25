@@ -194,6 +194,10 @@
         )
         .await
         .unwrap();
+        if crate::sorter::SORTER_TXN {
+            sender.use_transaction_order().unwrap();
+            receiver.use_transaction_order().unwrap();
+        }
         let row = |table: u64, key: u8, start, commit, kind| {
             let mut record = b"t".to_vec();
             record.extend_from_slice(&(table ^ (1 << 63)).to_be_bytes());
@@ -226,7 +230,11 @@
             rows.iter()
                 .map(|r| *r.key.last().unwrap())
                 .collect::<Vec<_>>(),
-            vec![7, 3, 2, 1, 0]
+            if crate::sorter::SORTER_TXN {
+                vec![0, 7, 3, 2, 1]
+            } else {
+                vec![7, 3, 2, 1, 0]
+            }
         );
         let mut after = (19, Vec::new());
         // Keep the same cursor across frame boundaries, as the real receiver.
@@ -366,7 +374,7 @@
             catalog: catalog.into(),
             jobs: Value::Null,
             ordered_digest: Some(source.ordered_digest(10, 40, jobs)?),
-            operation: Operation::Ordered,
+            operation: Operation::Transactions { writer: 0 },
         };
         let mut header: Header = serde_json::from_slice(&serde_json::to_vec(&header)?)?;
         for i in [0, 3, 1, 2] {

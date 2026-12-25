@@ -6,7 +6,6 @@
             keyspace: None,
             old_values: true,
             filter_loop: false,
-            ordered_transactions: false,
             sorter: Default::default(),
             ranges: vec![Span {
                 table_id: 42,
@@ -17,12 +16,25 @@
     }
 
     #[test]
-    fn ordered_subscribers_require_a_prompt_producer() {
-        let default = extent(1, 9);
-        let mut ordered = extent(1, 9);
-        ordered.ordered_transactions = true;
-        assert!(!default.covers(&ordered));
-        assert!(ordered.covers(&ordered));
+    fn published_intervals_remain_pinned_across_detach_and_out_of_order_release() {
+        let root = std::path::Path::new("/tmp/unused-sharing-unit");
+        let registry = Registry::default();
+        let (a, _) = registry.acquire(extent(1, 9), root, "a", 10, false).unwrap();
+        let shared = a.shared.clone();
+        shared.advance(40, true).unwrap();
+        let (b, _) = registry.acquire(extent(1, 9), root, "b", 10, true).unwrap();
+        let x = a.pin(10).unwrap();
+        let y = b.pin(10).unwrap();
+        a.published(20).unwrap();
+        let z = a.pin(20).unwrap();
+        a.published(40).unwrap();
+        b.published(40).unwrap();
+        drop((a, x, z));
+        assert_eq!(shared.advance(40, true).unwrap(), None);
+        assert_eq!(registry.snapshot()[0]["pinned_intervals"], 1);
+        drop(y);
+        assert_eq!(shared.advance(40, true).unwrap(), Some(40));
+        assert!(b.pin(10).is_err());
     }
 
     #[test]

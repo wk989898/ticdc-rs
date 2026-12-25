@@ -90,34 +90,20 @@ async fn shared_reference_length_and_metadata_remain_bound_to_original_logical_r
     let row = random_value();
     store.committed(&row).await.unwrap();
     let mut raw = store
-        .get(&Store::row_key(Index::Pending, row.commit_ts, &row.key))
+        .get(&events::key(false, &row))
         .unwrap()
         .unwrap()
         .to_vec();
-    assert!(payloads::is_reference(&raw));
+    assert!(payloads::is_reference(&raw[8..]));
     let original = raw.clone();
-    raw[5..9].copy_from_slice(&((row.encoded_len() - 1) as u32).to_le_bytes());
+    raw[13..17].copy_from_slice(&((row.encoded_len() - 1) as u32).to_le_bytes());
     store
-        .mutate(|db, tx, quota| {
-            db.put(
-                tx,
-                Store::row_key(Index::Pending, row.commit_ts, &row.key),
-                raw,
-                quota,
-            )
-        })
+        .mutate(|db, tx, quota| db.put(tx, events::key(false, &row), raw, quota))
         .await
         .unwrap();
     assert!(store.batch(20, &[], None).await.is_err());
     store
-        .mutate(|db, tx, quota| {
-            db.put(
-                tx,
-                Store::row_key(Index::Pending, row.commit_ts, &row.key),
-                original,
-                quota,
-            )
-        })
+        .mutate(|db, tx, quota| db.put(tx, events::key(false, &row), original, quota))
         .await
         .unwrap();
     assert_eq!(store.batch(20, &[], None).await.unwrap(), vec![row]);
@@ -149,25 +135,18 @@ async fn reference_metadata_corruption_is_rejected() {
     let row = random_value();
     store.committed(&row).await.unwrap();
     let raw = store
-        .get(&Store::row_key(Index::Pending, row.commit_ts, &row.key))
+        .get(&events::key(false, &row))
         .unwrap()
         .unwrap()
         .to_vec();
-    assert!(payloads::is_reference(&raw));
-    let mut metadata = EventRow::decode(&raw[payloads::HEADER..]).unwrap();
+    assert!(payloads::is_reference(&raw[8..]));
+    let mut metadata = EventRow::decode(&raw[8 + payloads::HEADER..]).unwrap();
     metadata.key[0] ^= 1;
-    let mut changed = raw[..payloads::HEADER].to_vec();
+    let mut changed = raw[..8 + payloads::HEADER].to_vec();
     changed.extend(metadata.encode_to_vec());
     assert_eq!(changed.len(), raw.len());
     store
-        .mutate(|db, tx, quota| {
-            db.put(
-                tx,
-                Store::row_key(Index::Pending, row.commit_ts, &row.key),
-                changed,
-                quota,
-            )
-        })
+        .mutate(|db, tx, quota| db.put(tx, events::key(false, &row), changed, quota))
         .await
         .unwrap();
     assert!(

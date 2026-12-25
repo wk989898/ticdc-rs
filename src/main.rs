@@ -320,7 +320,8 @@ async fn run() -> Result<()> {
     if !args.is_empty() {
         return server::command(&args).await;
     }
-    let config = worker::Config::from_env()?;
+    let mut config = worker::Config::from_env()?;
+    config.ordered_transactions = sorter::SORTER_TXN && config.mq.is_none();
     let (stop, control) = worker::Control::new(config.upstream.clone());
     let mut task =
         tokio::spawn(async move { worker::Worker::open(config, None).await?.run(control).await });

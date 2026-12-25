@@ -14,6 +14,7 @@
         let permit = limit.acquire_many_owned(bytes as u32).await.unwrap();
         stats.queued_bytes.fetch_add(bytes, Ordering::Relaxed);
         Received {
+            interval: None,
             message: cdcpb::ChangeDataEvent {
                 events: vec![cdcpb::Event {
                     region_id: id,

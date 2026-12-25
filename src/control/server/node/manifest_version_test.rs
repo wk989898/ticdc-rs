@@ -2,6 +2,7 @@ use super::*;
 
 fn fixture(version: u32) -> Manifest {
     Manifest {
+        sorter_txn: false,
         scoped_identity_version: None,
         gc_keyspaces: BTreeSet::new(),
         version,

@@ -18,6 +18,7 @@ use std::{
 use tokio::sync::{oneshot, watch};
 use tokio_util::task::TaskTracker;
 
+pub(crate) mod local;
 mod sharing;
 
 // Configuration, rather than an initialized sink object, identifies the
@@ -140,8 +141,6 @@ struct Subscribe {
     receiver: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     only_reuse: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    ordered_transactions: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     assignment: Option<layout::Assignment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -543,7 +542,6 @@ pub(super) async fn connect(
         let request = Subscribe {
             receiver: Some(members.authority.local_capture_id.clone()),
             only_reuse: false,
-            ordered_transactions: control.ordered_transactions,
             redo_source_parent: (feed.contains(":redo:") && group.assignment.is_some())
                 .then_some(members.authority.epoch),
             assignment: group.assignment,
@@ -880,7 +878,6 @@ pub(super) async fn extend(
             let request = Subscribe {
                 receiver: Some(members.authority.local_capture_id.clone()),
                 only_reuse: false,
-                ordered_transactions: control.ordered_transactions,
                 redo_source_parent: redo_create.then_some(members.authority.epoch),
                 assignment,
                 span,
@@ -1058,6 +1055,15 @@ where
                 }
                 outgoing = outgoing.header(crate::messaging::SENDER, receiver);
             }
+            let offer = flow
+                .readers
+                .as_ref()
+                .filter(|_| request.receiver.as_ref() == Some(&request.capture))
+                .map(|r| r.offer(&request))
+                .transpose()?;
+            if let Some(offer) = &offer {
+                outgoing = outgoing.header(local::HEADER, offer.id.to_string());
+            }
             let response = outgoing.send().await?;
             receive_response(
                 response,
@@ -1068,6 +1074,7 @@ where
                 &flow,
                 &mut drop_event,
                 &mut initializing,
+                offer.as_ref().map(|offer| &offer.link),
             )
             .await
         };
@@ -1106,6 +1113,7 @@ async fn receive_response<F, Fut>(
     flow: &Flow,
     drop_event: &mut F,
     initializing: &mut Option<tokio::sync::OwnedSemaphorePermit>,
+    link: Option<&local::Link>,
 ) -> Result<Option<u64>>
 where
     F: FnMut() -> Fut,
@@ -1254,6 +1262,20 @@ where
                 }
                 return Ok(Some(watermark));
             }
+            let interval = if let Some(link) = link.filter(|_| {
+                matches!(&message.events[0].event, Some(Event::Entries(e)) if e.entries.is_empty())
+            }) {
+                let part = link.take(sequence.0)?;
+                ensure!(part.first > watermark && part.through >= part.first,
+                    "invalid local source interval");
+                rows = part.rows as usize;
+                // Admit the complete interval and its watermark together. A
+                // dropped marker cannot release the subsequent resolved signal.
+                resolved = Some(part.through);
+                Some(part)
+            } else {
+                None
+            };
             // Native OnDrop leaves resolved and control signals unchanged.
             // It replaces a data event with a reset, rather than admitting a
             // later watermark across the discarded batch.
@@ -1265,7 +1287,10 @@ where
                 );
                 return Ok(Some(watermark));
             }
-            let charge = message.encoded_len() as u64
+            let charge = interval
+                .as_ref()
+                .map_or(0, |p| p.bytes.min(u64::from(flow.bytes)))
+                + message.encoded_len() as u64
                 + message
                     .events
                     .iter()
@@ -1296,6 +1321,7 @@ where
                 .peak_queued_bytes
                 .fetch_max(current, Ordering::Relaxed);
             let received = Received {
+                interval,
                 delivery: None,
                 _batch_charges: Vec::new(),
                 message,
@@ -1538,7 +1564,8 @@ async fn subscriptions(State(service): State<Service>) -> Json<Value> {
         .cloned()
         .collect::<Vec<_>>();
     Json(
-        json!({"capture_id":service.registration.capture_id,"total":items.len(),"items":items,"shared_producers":service.sharing.snapshot()}),
+        json!({"capture_id":service.registration.capture_id,"total":items.len(),"items":items,"shared_producers":service.sharing.snapshot(),
+            "node_store":service.base.node_store.as_ref().map(|store|store.snapshot())}),
     )
 }
 async fn subscribe(
@@ -1551,7 +1578,7 @@ async fn subscribe(
         .and_then(|h| h.to_str().ok())
         .filter(|id| !id.is_empty() && id.len() <= 128)
         .map(str::to_owned);
-    match open_stream(service, request).await {
+    match open_stream(service, request, &headers).await {
         Ok(response) => response,
         Err(error) => (
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
@@ -1857,7 +1884,11 @@ async fn publish_batched_interval(
     sender.frame(Event::ResolvedTs(resolved)).await?;
     pipeline.acknowledge(resolved).await
 }
-async fn open_stream(service: Service, request: Subscribe) -> Result<axum::response::Response> {
+async fn open_stream(
+    service: Service,
+    request: Subscribe,
+    headers: &axum::http::HeaderMap,
+) -> Result<axum::response::Response> {
     // Cover the gap between checking the stop signal and spawning either producer.
     let _opening = service.producers.token();
     service.verify(&request).await?;
@@ -1905,6 +1936,23 @@ async fn open_stream(service: Service, request: Subscribe) -> Result<axum::respo
     let id = uuid::Uuid::new_v4().to_string();
     let directory = service.base.sorter_dir.as_ref().unwrap();
     let root = directory.join(&id);
+    let local = if let Some(token) = headers.get(local::HEADER) {
+        ensure!(
+            request.capture == service.registration.local_capture_id,
+            "foreign source reader"
+        );
+        Some(
+            service
+                .base
+                .node_store
+                .as_ref()
+                .context("missing capture store")?
+                .readers
+                .take(&request, token.to_str()?)?,
+        )
+    } else {
+        None
+    };
     let shared = if crate::sorter::event_store_options::configured().enable_data_sharing {
         let extent = sharing::Extent::new(&request, &tables)?;
         if sharing::shareable(&request, &extent) {
@@ -1957,21 +2005,13 @@ async fn open_stream(service: Service, request: Subscribe) -> Result<axum::respo
         // The producer is the log service; its receiving collector owns drop
         // decisions after assembly, on either the local or remote path.
         control.source_collector = false;
-        control.ordered_transactions = request.ordered_transactions;
+        control.ordered_transactions = crate::sorter::SORTER_TXN;
         control.bdr_mode = request.bdr_mode;
         control.recovery = request.recovery.clone();
         control.encryption = service.base.encryption.clone();
         control.payload_cache = service.base.payload_cache.clone();
-        control.sorter = crate::sorter::Spec {
-            memory_quota_bytes: request
-                .sorter
-                .memory_quota_bytes
-                .min(service.base.sorter.memory_quota_bytes),
-            disk_quota_bytes: request
-                .sorter
-                .disk_quota_bytes
-                .min(service.base.sorter.disk_quota_bytes),
-        };
+        control.node_store = service.base.node_store.clone();
+        control.sorter = request.sorter.limited_by(&service.base.sorter);
         control.sorter_dir = root.clone();
         let mut failed = service.failed.clone();
         let mut stopped = service.stopped.clone();
@@ -1990,6 +2030,7 @@ async fn open_stream(service: Service, request: Subscribe) -> Result<axum::respo
                     &id,
                     lease,
                     reused,
+                    local,
                     &mut publisher,
                     control.sorter.memory_quota_bytes,
                 )

@@ -11,7 +11,7 @@ fn scan(db: &Database, view: &mut View<'_>) -> Vec<(Slice, Slice)> {
 async fn transaction_overlay_preserves_order_and_committed_snapshots() {
     let path = std::env::temp_dir().join(format!("sorter-storage-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir(&path).unwrap();
-    let db = Database::open(&path, 4 << 20, 16 << 20).unwrap();
+    let db = Database::open(&path, 4 << 20).unwrap();
     let budget = 16 << 20;
 
     let mut tx = db.begin(Usage::default()).unwrap();

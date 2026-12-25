@@ -262,7 +262,10 @@ impl AtomicityLevel<'_> {
 
     fn validate(&self, scheme: &str) -> Result<()> {
         if self.0 == ORDERED && sql(scheme) {
-            return Ok(());
+            return Err(Error::rule(
+                "CDC:ErrSinkURIInvalid",
+                "transaction-atomicity=ordered is unsupported. Build with --features sorter-txn for ordered SQL commits".to_owned(),
+            ));
         }
         if !self.should_split_txn() && (self.0 != "table" || mq(scheme)) {
             return Err(Error::rule(

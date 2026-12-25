@@ -447,7 +447,7 @@ fn validate_transaction_order_update(
         ordered == ordered_transactions(replacement)
             && level
                 .is_none_or(|value| value.is_empty() || (value == ORDERED.as_bytes()) == ordered),
-        "changing ordered transaction delivery requires a new changefeed"
+        "transaction ordering is controlled by the sorter-txn build feature"
     );
     Ok(())
 }

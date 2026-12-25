@@ -15,6 +15,8 @@ use axum::{
 };
 use prost::Message;
 mod slow;
+mod local;
+pub(crate) use local::Readers;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::Connection;
@@ -207,7 +209,6 @@ enum Operation {
     #[default]
     Rows,
     // Distinct wire type: a legacy Rows receiver would merge the commits.
-    Ordered,
     Transactions {
         writer: u32,
     },
@@ -248,7 +249,7 @@ enum Operation {
 }
 impl Operation {
     fn ordered(&self) -> bool {
-        matches!(self, Self::Ordered | Self::Transactions { .. })
+        matches!(self, Self::Transactions { .. })
     }
 
     fn permits_span_sink(&self, sink: Option<&crate::mq::Spec>, downstream: &str) -> bool {
@@ -498,12 +499,13 @@ struct Header {
 }
 
 impl Header {
-    fn verify_ordered_rows(&self, store: &mut crate::sorter::Store, jobs: &[u8]) -> Result<()> {
+    fn verify_ordered_rows(&self, store: &mut crate::sorter::Store, jobs: &[u8]) -> Result<usize> {
+        let (digest, rows) = store.ordered_proof(self.checkpoint, self.ts, jobs)?;
         ensure!(
-            self.ordered_digest == Some(store.ordered_digest(self.checkpoint, self.ts, jobs)?),
+            self.ordered_digest == Some(digest),
             "ordered dispatcher row set differs from source"
         );
-        Ok(())
+        Ok(rows)
     }
 }
 
@@ -835,7 +837,7 @@ pub(crate) async fn flush(
     if parent.epoch == parent.coordinator_epoch {
         return Ok(false);
     }
-    if cfg!(feature = "sorter-txn") && config.ordered_transactions {
+    if config.ordered_transactions {
         return transactions::flush(config, feed, catalog, jobs, ts, pipeline, control).await;
     }
     let tables = catalog.tables()?;
@@ -861,14 +863,6 @@ pub(crate) async fn flush(
         }
     };
     let mut operation = Operation::Rows;
-    let mut client = None;
-    if config.ordered_transactions {
-        operation = Operation::Ordered;
-        if control.ordered_client.is_none() {
-            control.ordered_client = Some(http_client(&config.tls)?);
-        }
-        client = control.ordered_client.clone();
-    }
     if let Some(ids) = mq_window_tables(config, &tables) {
         if ids.len() > INLINE_MQ_WINDOW_TABLES {
             log::debug!("wide ordered MQ catalog window feed={feed} tables={} checkpoint={} end={ts}", ids.len(), pipeline.checkpoint);
@@ -895,7 +889,7 @@ pub(crate) async fn flush(
         operation,
         None,
         control,
-        client.as_ref(),
+        None,
         None,
     )
     .await?;
@@ -1184,7 +1178,6 @@ async fn assign(
         matches!(
             operation,
             Operation::Parallel { .. }
-                | Operation::Ordered
                 | Operation::Transactions { .. }
                 | Operation::Span { .. }
                 | Operation::PulsarWindow { .. }
@@ -1643,81 +1636,38 @@ async fn dispatch_bound(
         bytes.len() <= MAX_HEADER,
         "dispatcher catalog exceeds header limit"
     );
+    let offer = match pipeline.as_deref() {
+        Some(input)
+            if config.node_store.is_some()
+                && target.capture == assigned.local_capture_id
+                && config.mq.is_none()
+                && matches!(
+                    header.operation,
+                    Operation::Rows
+                        | Operation::Parallel { .. }
+                        | Operation::Span { block: None, .. }
+                        | Operation::Transactions { .. }
+                ) =>
+        {
+            let reader = input.reader(control.sorter.memory_quota_bytes).await?;
+            Some(config.local_readers.offer(&bytes, reader))
+        }
+        _ => None,
+    };
     let mut stopping = control.stop_receiver();
     let mut retries = 0;
     loop {
         let (sender, receiver) = mpsc::channel::<std::io::Result<Bytes>>(1);
         let produce = async {
             sender.send(Ok(encode(&bytes)?)).await?;
-            let mut after = Vec::new();
-            if let Some(pipeline) = pipeline.as_deref_mut() {
-                let span = match &header.operation {
-                    Operation::Span { route, .. } => Some(&route.span),
-                    _ => None,
-                };
-                let transaction_order = matches!(header.operation, Operation::Transactions { .. });
-                let mut span_points = std::collections::VecDeque::new();
-                let mut point = if transaction_order {
-                    header
-                        .checkpoint
-                        .checked_add(1)
-                        .filter(|first| *first <= ts)
-                } else if let Some(span) = span {
-                    span_points = pipeline
-                        .store
-                        .span_stamps(header.after, ts, span)
-                        .await?
-                        .into();
-                    span_points.pop_front()
-                } else if let Some(after) = header.after {
-                    pipeline.store.next_stamp(after, ts).await?
-                } else {
-                    pipeline.store.first(ts).await?
-                };
-                while let Some(current) = point {
-                    if control.stopped() {
-                        return Err(crate::worker::Stopped.into());
-                    }
-                    let mut rows = if transaction_order {
-                        let rows = pipeline.store.transaction_page(current, ts, &after).await?;
-                        let Some(last) = rows.last() else { break };
-                        point = Some(last.commit_ts);
-                        rows
-                    } else if let Some(span) = span {
-                        pipeline.store.batch_span(current, &after, span).await?
-                    } else {
-                        pipeline.store.batch(current, &after, None).await?
-                    };
-                    if rows.is_empty() {
-                        point = if let Some(span) = span {
-                            if span_points.is_empty() {
-                                span_points = pipeline
-                                    .store
-                                    .span_stamps(Some(current), ts, span)
-                                    .await?
-                                    .into();
-                            }
-                            span_points.pop_front()
-                        } else {
-                            pipeline.store.next_stamp(current, ts).await?
-                        };
-                        after.clear();
-                        continue;
-                    }
-                    after = rows.last().unwrap().key.clone();
-                    rows.retain(|r| !r.key.starts_with(&jobs.prefix));
-                    if let Operation::Span { route, .. } = &header.operation {
-                        rows.retain(|r| route.span.contains(&r.key));
-                    }
-                    if rows.is_empty() {
-                        continue;
-                    }
-                    for row in &mut rows {
-                        row.r#type = crate::cdcpb::event::LogType::Committed as i32;
-                    }
+            if let Some(local) = &offer {
+                sender.send(Ok(local.frame()?)).await?;
+            } else if let Some(pipeline) = pipeline.as_deref_mut() {
+                let mut pages = local::Pages::default();
+                while let Some(entries) = pages.next(pipeline, &header, jobs, control).await? {
                     sender
                         .send(Ok(encode(
-                            &crate::cdcpb::event::Entries { entries: rows }.encode_to_vec(),
+                            &crate::cdcpb::event::Entries { entries }.encode_to_vec(),
                         )?))
                         .await?;
                 }
@@ -2165,6 +2115,12 @@ impl Service {
     }
     fn validate_work(&self, header: &Header, work: &Work) -> Result<()> {
         work.verify_scope()?;
+        if work.mq.is_none() && !matches!(header.operation, Operation::Ddl { .. }) {
+            ensure!(
+                header.operation.ordered() == crate::sorter::SORTER_TXN,
+                "SQL dispatcher does not match the sorter-txn build feature"
+            );
+        }
         // DDL participants are dispatched by the DDL writer. They carry
         // the barrier token instead of a DML progress assignment.
         ensure!(
@@ -2243,7 +2199,7 @@ impl Service {
                 hint_revision,
             )?);
         }
-        if header.operation.ordered() {
+        if let Operation::Transactions { writer } = header.operation {
             let (primary, hint_revision, barrier_revision) = work
                 .routing
                 .context("ordered dispatcher has no routing fence")?;
@@ -2255,22 +2211,11 @@ impl Service {
                 "invalid ordered SQL assignment"
             );
             bindings.push((barrier(&header.feed), barrier_revision));
-            if let Operation::Transactions { writer } = header.operation {
-                let transport = crate::sql_transport::Spec::parse(&work.downstream)?;
-                ensure!(
-                    cfg!(feature = "sorter-txn")
-                        && writer < transport.transaction_dispatchers
-                        && primary == 0
-                        && hint_revision == 0,
-                    "invalid transaction dispatcher"
-                );
-            } else {
-                ensure!(
-                    tables.iter().any(|t| t.id == primary && t.present()),
-                    "invalid ordered SQL table"
-                );
-                bindings.push((hint(&header.feed, primary), hint_revision));
-            }
+            let transport = crate::sql_transport::Spec::parse(&work.downstream)?;
+            ensure!(
+                writer < transport.transaction_dispatchers && primary == 0 && hint_revision == 0,
+                "invalid transaction dispatcher"
+            );
         }
         if matches!(header.operation, Operation::Parallel { .. }) {
             if let Operation::Parallel {
@@ -2427,7 +2372,8 @@ impl Service {
             "capture stopping"
         );
         let mut frames = Frames::new(body.into_data_stream());
-        let header: Header = serde_json::from_slice(&frames.next(MAX_HEADER).await?)?;
+        let header_frame = frames.next(MAX_HEADER).await?;
+        let header: Header = serde_json::from_slice(&header_frame)?;
         let mut member = self.prepare(header).await?;
         self.refresh_drain().await?;
         let _delivery = self.drain.enter_existing(self.source)?;
@@ -2590,14 +2536,21 @@ impl Service {
                 return Ok(json!({"revision":revision,"checkpoint":header.ts,"rows":0}));
             }
             let ordered = header.operation.ordered();
-            let cached = if ordered {
+            let local_reader = config.local_readers.take(&header_frame, &first)?;
+            let local = local_reader.is_some();
+            let cached = if ordered && !local {
                 self.sql_pools
                     .take_ordered(&header.feed, work.parent, &role)
                     .filter(|p| p.store.spec == config.sorter && p.checkpoint <= header.checkpoint)
             } else {
                 None
             };
-            let mut pipeline = if let Some(mut cached) = cached {
+            let mut pipeline = if let Some(mut reader) = local_reader {
+                self.sessions.lock().unwrap().get_mut(&id).unwrap()["local_reader"] = json!(true);
+                reader.store.spec = config.sorter.clone();
+                reader.checkpoint = header.checkpoint;
+                reader
+            } else if let Some(mut cached) = cached {
                 cached.checkpoint = header.checkpoint;
                 control.stats = cached.store.stats.clone();
                 *cached
@@ -2609,18 +2562,14 @@ impl Service {
                 } else {
                     namespace.clone()
                 };
-                let mut pipeline = crate::pipeline::Pipeline::new(
+                let mut pipeline = crate::pipeline::Pipeline::new_shared(
                     [],
                     header.checkpoint,
                     &scratch,
-                    &control.sorter_dir,
+                    &control,
                     config.sorter.clone(),
-                    control.stats.clone(),
                 )
                 .await?;
-                if matches!(header.operation, Operation::Transactions { .. }) {
-                    pipeline.store.use_transaction_order()?;
-                }
                 if let Some(manager) = &config.encryption {
                     pipeline.store.enable_encryption(manager, &config.source_pd().await?).await?;
                 }
@@ -2631,7 +2580,8 @@ impl Service {
                 pipeline.store.memory_budget(memory).await?;
             }
             let mut prepare = None;
-            let mut next = Some(first);
+            let mut next = (!local).then_some(first);
+            let mut pages = local::Pages::default();
             let mut after = (header.checkpoint, Vec::new());
             let mut count = 0;
             let mut traffic_bytes = 0_u64;
@@ -2649,22 +2599,32 @@ impl Service {
             let physical = Table::record_table_index(tables.iter().map(Arc::as_ref));
             let mut pending = crate::sorter::receive::Batch::new(&pipeline.store);
             loop {
-                let bytes = match next.take() {
-                    Some(first) => first,
-                    None => frames.next(MAX_FRAME).await?,
+                let rows = if local {
+                    pages.next(&mut pipeline, &header, &jobs, &control).await?
+                } else {
+                    None
                 };
-                if bytes.is_empty() {
-                    break;
-                }
-                if schedule.is_some() {
-                    prepare = transactions::Prepare::parse(&bytes)?;
-                    if prepare.is_some() {
+                let entries = if let Some(rows) = rows {
+                    rows
+                } else {
+                    let bytes = match next.take() {
+                        Some(first) => first,
+                        None => frames.next(MAX_FRAME).await?,
+                    };
+                    if bytes.is_empty() {
                         break;
                     }
-                }
-                let batch = crate::cdcpb::event::Entries::decode(bytes)?;
-                ensure!(!batch.entries.is_empty(), "empty dispatcher row batch");
-                for row in batch.entries {
+                    if schedule.is_some() {
+                        prepare = transactions::Prepare::parse(&bytes)?;
+                        if prepare.is_some() {
+                            break;
+                        }
+                    }
+                    ensure!(!local, "unexpected data after local reader");
+                    crate::cdcpb::event::Entries::decode(bytes)?.entries
+                };
+                ensure!(!entries.is_empty(), "empty dispatcher row batch");
+                for row in entries {
                     ensure!(
                         row.r#type == crate::cdcpb::event::LogType::Committed as i32
                             && row.start_ts > 0
@@ -2686,6 +2646,11 @@ impl Service {
                         );
                     }
                     if ordered {
+                        if local {
+                            // The local view has no receiver index to hash. Check each
+                            // strictly ordered row against Metadata, then check cardinality.
+                            pipeline.store.check_local_row(&row)?;
+                        }
                         ensure!(
                             if row.commit_ts == after.0 {
                                 row.start_ts == start_ts
@@ -2706,14 +2671,36 @@ impl Service {
                     touched.insert(tables[*index].id);
                     traffic_bytes = traffic_bytes.saturating_add(row.encoded_len() as u64);
                     stamps.insert(row.commit_ts);
-                    pending.push(&mut pipeline.store, row).await?;
+                    if !local {
+                        pending.push(&mut pipeline.store, row).await?;
+                    }
                     count += 1;
                 }
             }
             if prepare.is_none() {
                 frames.finish().await?;
             }
-            pending.flush(&mut pipeline.store).await?;
+            if local {
+                let span = match &header.operation {
+                    Operation::Span { route, .. } => Some(route.span.clone()),
+                    _ => None,
+                };
+                pipeline.store.dispatch_view(
+                    span,
+                    jobs.prefix.clone(),
+                    stamps.iter().copied().collect(),
+                )?;
+                if count == 0 && matches!(header.operation, Operation::Span { block: None, .. }) {
+                    authority.check().await?;
+                    slow::event(&role, revision, slow::Event::Resolved(header.ts)).await;
+                    authority.check().await?;
+                    return Ok(
+                        json!({"revision":revision,"checkpoint":header.ts,"rows":0,"bytes":0}),
+                    );
+                }
+            } else {
+                pending.flush(&mut pipeline.store).await?;
+            }
             if ordered {
                 ensure!(
                     stamps.last() == Some(&header.ts),
@@ -2721,7 +2708,8 @@ impl Service {
                 );
                 // The terminal frame and final TSO alone cannot detect a
                 // missing middle transaction or one missing table in a commit.
-                header.verify_ordered_rows(&mut pipeline.store, &jobs.prefix)?;
+                let expected = header.verify_ordered_rows(&mut pipeline.store, &jobs.prefix)?;
+                ensure!(count == expected, "incomplete ordered dispatcher row set");
             }
             if config.mq.is_none()
                 && (ordered || matches!(header.operation, Operation::Span { block: None, .. }))
@@ -2885,7 +2873,9 @@ impl Service {
                     &mut pd,
                 )
                 .await?;
-                pipeline.store.acknowledge(header.ts).await?;
+                if !local {
+                    pipeline.store.acknowledge(header.ts).await?;
+                }
                 authority.check().await?;
                 control.sql_transport.close(&mut down).await?;
                 let held = crate::sql_session::retain(&mut down, &authority, &role).await?;
@@ -2945,7 +2935,9 @@ impl Service {
                     .await?
                 };
                 authority.check().await?;
-                pipeline.store.acknowledge(header.ts).await?;
+                if !local {
+                    pipeline.store.acknowledge(header.ts).await?;
+                }
                 control.sql_transport.close(&mut down).await?;
                 if let Some(pool) = shared_pool {
                     crate::sql_session::release(&mut down, &slot(&header.feed)).await?;
@@ -3054,7 +3046,9 @@ impl Service {
                     .await?;
                 }
                 // Keep source frames until the SQL COMMIT is known durable.
-                pipeline.store.acknowledge(header.ts).await?;
+                if !local {
+                    pipeline.store.acknowledge(header.ts).await?;
+                }
                 authority.check().await?;
                 control.sql_transport.close(&mut down).await?;
                 if ordered {
@@ -3065,9 +3059,11 @@ impl Service {
                         .await?;
                     // Only a fully committed, retired window is reusable.
                     // Cancellation or any error above drops its private sorter.
-                    pipeline.checkpoint = header.ts;
-                    self.sql_pools
-                        .put_ordered(work.parent, role.clone(), Box::new(pipeline));
+                    if !local {
+                        pipeline.checkpoint = header.ts;
+                        self.sql_pools
+                            .put_ordered(work.parent, role.clone(), Box::new(pipeline));
+                    }
                 } else if let Some(pool) = shared_pool {
                     crate::sql_session::release(&mut down, &role).await?;
                     pool.put(down, data_slot.unwrap()).await?;

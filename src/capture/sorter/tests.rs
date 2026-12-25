@@ -124,7 +124,7 @@
         let mut end = prefix.to_vec();
         *end.last_mut().unwrap() += 1;
         let span = crate::source::Span {
-            table_id: 1,
+            table_id: crate::codec::Table::record_table_id(prefix).unwrap(),
             start: crate::codec::comparable(prefix),
             end: crate::codec::comparable(&end),
         };
@@ -156,7 +156,7 @@
                 let mut next = after.clone();
                 next.push(0);
                 let retired = crate::source::Span {
-                    table_id: 1,
+                    table_id: crate::codec::Table::record_table_id(prefix).unwrap(),
                     start: crate::codec::comparable(&after),
                     end: crate::codec::comparable(&next),
                 };
@@ -167,9 +167,15 @@
         assert_eq!(actual, expected);
         assert_eq!(
             reader
-                .entries(Store::span_bounds(&span.start, &span.end), usize::MAX)
+                .entries(vec![0]..vec![255], usize::MAX)
                 .unwrap()
-                .len(),
+                .into_iter()
+                .filter(|(key, _)| key.starts_with(&events::key(false, &EventRow {
+                    key: prefix.to_vec(),
+                    commit_ts: 200,
+                    ..Default::default()
+                })[..17]))
+                .count(),
             expected.len() - 1
         );
         drop(reader);
@@ -413,7 +419,7 @@
         let first = row(100, 1, 10);
         store.committed(&first).await.unwrap();
         store.set_delivery_plan(&first, 3).await.unwrap();
-        let session = store._files.session.clone();
+        let session = store._files.standalone.as_ref().unwrap().path.clone();
         let mut reader = store.reader(4096).await.unwrap();
         assert_eq!(reader.delivery_plan(&first).await.unwrap(), Some(3));
         let second = row(200, 2, 10);
@@ -613,7 +619,7 @@
         assert_ne!(store.disk_sample.as_ref().unwrap().measured_at, sample);
 
         // A periodic check sees filesystem growth even with no new logical rows.
-        let large = store._files.session.join("external-allocation");
+        let large = store._files.standalone.as_ref().unwrap().path.join("external-allocation");
         fs::write(large, vec![1; spec.disk_quota_bytes as usize]).unwrap();
         store.disk_sample.as_mut().unwrap().measured_at -= DISK_SAMPLE_INTERVAL;
         assert!(store.refresh().await.unwrap_err().is::<Fatal>());

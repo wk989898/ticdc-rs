@@ -186,6 +186,10 @@ class IntegrationInventoryTest(unittest.TestCase):
                 patch("subprocess.run", side_effect=Executed) as cargo, self.assertRaises(Executed):
             build(Path("unused"), nextgen=True)
         self.assertIn("failpoints,nextgen", cargo.call_args.args[0])
+        with patch.dict(build.__globals__, build_source_digest=lambda: "source"), \
+                patch("subprocess.run", side_effect=Executed) as cargo, self.assertRaises(Executed):
+            build(Path("unused"), sorter_txn=True)
+        self.assertIn("failpoints,sorter-txn", cargo.call_args.args[0])
 
 
 class ResourceArgumentsTest(unittest.TestCase):
@@ -197,15 +201,42 @@ class ResourceArgumentsTest(unittest.TestCase):
                    ['--tiflash-proxy-reserve-space-mib', '1'],
                    ['--tiflash-proxy-reserve-space-mib', '0', '--tiflash-proxy-max-wal-mib', '0'],
                    ['--tiflash-proxy-reserve-space-mib', '0', '--tiflash-proxy-max-wal-mib', '65'],
-                   ['--ingest-tmpfs-mib', '-1'], ['--ingest-tmpfs-mib', '4096'],
-                   ['--source-payload-memory-bytes', '-1'],
-                   ['--source-payload-memory-bytes', str((1 << 40) + 1)])
+                   ['--ingest-tmpfs-mib', '-1'], ['--ingest-tmpfs-mib', '4096'])
         with patch.dict(main.__globals__, verify=lambda: self.fail('fixtures accessed before validation')):
             for args in vectors:
                 with self.subTest(args=args), patch.object(sys, 'argv', ['runner', '--list', *args]), \
                         contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failure:
                     main()
                 self.assertEqual(failure.exception.code, 2)
+
+    def test_mixed_suite_pins_a_build_for_each_sorter_layout(self):
+        with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
+            main = runpy.run_path(str(SCRIPTS / 'integration-test.py'))['main']
+        builds = []
+        runs = []
+
+        def build(path, *, nextgen, sorter_txn):
+            builds.append(sorter_txn)
+            path.write_text(str(sorter_txn))
+            return "source"
+
+        def run_case(args, case, image_id):
+            runs.append((case, args.binary.read_text()))
+            return {"passed": True}
+
+        with tempfile.TemporaryDirectory() as directory:
+            cases = ["simple", "ordered_transactions", "simple"]
+            argv = ["runner", "--sink", "mysql", "--out-dir", directory, "--bin-dir", directory]
+            for case in cases:
+                argv.extend(["--case", case])
+            with patch.object(sys, "argv", argv), patch.dict(
+                main.__globals__, verify=lambda: None, classic_profiles=lambda: {"mysql": cases},
+                upstream=MagicMock(), command=lambda *a, **kw: SimpleNamespace(stdout="Kernel Type: Classic"),
+                build_integration_binary=build, run_case=run_case,
+            ):
+                main()
+        self.assertCountEqual(builds, [False, True])
+        self.assertEqual(runs, [("simple", "False"), ("ordered_transactions", "True"), ("simple", "False")])
 
     def test_checkout_build_rejects_an_executable_from_another_source_digest(self):
         with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):

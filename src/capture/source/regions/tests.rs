@@ -26,9 +26,7 @@
                     "scheduling_task_count_per_node":2
                 }}
             }), |_|async{Ok(())}).await.unwrap();
-            crate::native_create::runtime_guard(&prepared.replica, uri)
-                .await
-                .unwrap();
+            crate::native_create::assert_layout_admission(&prepared.replica, uri).await;
             let split = Split::from_replica(&prepared.replica);
             assert_eq!(split.tuning.balance_score_threshold, 3);
             assert_eq!(split.tuning.min_traffic_percentage, 0.6);
@@ -70,9 +68,7 @@
         for (force, write) in [(false, 0), (true, 0), (false, 2000), (true, 2000)] {
             let uri = "mysql://localhost/";
             let prepared = crate::replica_validation::prepare(&serde_json::json!({"sink_uri":uri,"replica_config":{"scheduler":{"enable_table_across_nodes":true,"region_threshold":1,"region_count_per_span":10,"force_split":force,"write_key_threshold":write}}}), |_|async{Ok(())}).await.unwrap();
-            crate::native_create::runtime_guard(&prepared.replica, uri)
-                .await
-                .unwrap();
+            crate::native_create::assert_layout_admission(&prepared.replica, uri).await;
             let spec = Split::from_replica(&prepared.replica);
             assert_eq!(spec.check_splittable, !force);
             assert_eq!(spec.per_span, 1);

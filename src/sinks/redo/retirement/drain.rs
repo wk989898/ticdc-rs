@@ -308,7 +308,7 @@ pub(in crate::redo) async fn run(
         config.output_raw_change_event = false;
         config.table_route = Default::default();
         config.sorter.memory_quota_bytes = config.sorter.memory_quota_bytes.min(8 << 20);
-        config.sorter.disk_quota_bytes = config.sorter.disk_quota_bytes.min(128 << 20);
+        config.sorter.disk_quota_bytes = config.sorter.disk_budget().min(128 << 20);
         config.sorter_dir = Some(location.root.join("retirement-sorter").join(&scope.attempt));
         let (_stop, mut control) = Control::new(config.upstream.clone());
         control.configure(&config);

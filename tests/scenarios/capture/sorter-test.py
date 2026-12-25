@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Real TiKV disk sorting, bounded transaction reads, quota recovery and atomicity."""
 from control_test import *
-import hashlib
 
 stamp=run.name.replace('.','_').replace('-','_')
 db=f'sorter_{stamp}'
@@ -44,9 +43,8 @@ def blocked(table, connection):
           AND JSON_UNQUOTE(JSON_EXTRACT(waits.KEY_INFO, '$.table_name')) = '{table}'
     """, True) != '0'
 
-def sorter_sessions(id):
-    cache_root = Path(base.get('SORTER_DIR', str(run / 'state' / 'sorter')))
-    return list((cache_root / hashlib.sha256(key(id).encode()).hexdigest()).glob('session-*'))
+def sorter_sessions():
+    return list((run / 'state' / 'event-store').glob('session-*'))
 def rss(pid):
     path=Path(f'/proc/{pid}/status')
     if not path.exists():return None
@@ -59,6 +57,8 @@ def unlock_row(connection,proc):
 
 try:
     print(f'Disk sorter integration artifacts: {run}',flush=True)
+    # Limit glibc arena retention on hosts with many CPU cores during the RSS check.
+    base.setdefault('MALLOC_ARENA_MAX', '2')
     base.pop('SINK_URI',None);base.pop('KAFKA_ROUTES_JSON',None)
     if not is_mysql:
         # The pause case holds a DML statement open before COMMIT can start.
@@ -76,32 +76,36 @@ try:
     caught(feed)
     memory_before=rss(server.pid)
     connection,held=row_lock(f'{db}.b')
-    values=','.join(f"({i},{i},REPEAT('q',8192))" for i in range(2,2049))
-    txn=json.loads(sql(f"SET tidb_enable_1pc=OFF; SET tidb_enable_async_commit=OFF; BEGIN; UPDATE {db}.a SET n=11,payload=REPEAT('q',8192) WHERE id=1; INSERT INTO {db}.a VALUES {values}; UPDATE {db}.b SET n=12,payload=REPEAT('q',8192) WHERE id=1; INSERT INTO {db}.b VALUES {values}; COMMIT; SELECT @@tidb_last_txn_info"))
+    # Exceed one native-sized 64 MiB memtable with data and index entries.
+    payload_size = 16 << 10
+    payload_bytes = 4096 * payload_size
+    values=','.join(f"({i},{i},REPEAT('q',{payload_size}))" for i in range(2,2049))
+    txn=json.loads(sql(f"SET tidb_enable_1pc=OFF; SET tidb_enable_async_commit=OFF; BEGIN; UPDATE {db}.a SET n=11,payload=REPEAT('q',{payload_size}) WHERE id=1; INSERT INTO {db}.a VALUES {values}; UPDATE {db}.b SET n=12,payload=REPEAT('q',{payload_size}) WHERE id=1; INSERT INTO {db}.b VALUES {values}; COMMIT; SELECT @@tidb_last_txn_info"))
     wait(lambda:blocked('b', connection),'large cross-region transaction blocked after writing A')
     state=info(feed);stats=state['sorter_stats'];(run/'blocked-stats.json').write_text(json.dumps(stats,indent=2))
     assert state['checkpoint_tso']<txn['commit_ts']
     assert sql(f'SELECT COUNT(*),SUM(n) FROM {db}.a',True)=='1\t0'
     assert sql(f'SELECT COUNT(*),SUM(n) FROM {db}.b',True)=='1\t0'
-    assert stats['pending_rows'] >= 4096 and stats['pending_bytes'] >= 32 << 20, stats
-    sessions = sorter_sessions(feed)
-    assert sessions, 'the blocked worker must have a private sorter session'
-    # SSTs can compress the repeated payloads to much less than the logical backlog.
-    assert any(
-        any((session / 'rocksdb').glob('*.sst')) or (session / 'events.redb').is_file()
-        for session in sessions
-    ), sessions
+    assert stats['pending_rows'] >= 4096 and stats['pending_bytes'] >= payload_bytes, stats
+    sessions = sorter_sessions()
+    assert len(sessions)==1, sessions
+    with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/rust/source/subscriptions') as response:
+        node = json.load(response)['node_store']
+    assert node['live_bytes'] >= payload_bytes and 'disk_quota_bytes' not in node, node
+    session = sessions[0]
+    wait(lambda: any((session / 'rocksdb').glob('*.sst')) or (session / 'events.redb').is_file(),
+         'event store flushes the large transaction to disk')
     assert stats['max_batch_bytes']<=limits['memory_quota_bytes']//4 and stats['max_batch_rows']<=256,stats
     memory_peak=rss(server.pid)
-    (run/'memory.json').write_text(json.dumps(dict(before=memory_before,peak=memory_peak,payload_bytes=4096*8192)))
-    check('spills a 32 MiB cross-region transaction and reads bounded batches without exposing partial rows or advancing its checkpoint')
+    (run/'memory.json').write_text(json.dumps(dict(before=memory_before,peak=memory_peak,payload_bytes=payload_bytes)))
+    check('spills a 64 MiB cross-region transaction and reads bounded batches without exposing partial rows or advancing its checkpoint')
     stop(server,crash=True)
     assert sql(f'SELECT COUNT(*) FROM {db}.a',True)=='1'
     unlock_row(connection,held)
-    # Corrupt the crashed private cache. Recovery must discard it rather than
+    # Corrupt the crashed node cache. Recovery must discard it rather than
     # treating an on-disk high TSO as durable sink progress.
-    sessions = sorter_sessions(feed)
-    assert sessions, 'a killed worker must leave its private cache for this recovery test'
+    sessions = sorter_sessions()
+    assert sessions, 'a killed worker must leave its node cache for this recovery test'
     damaged = []
     for session in sessions:
         cache = session / 'rocksdb' / 'CURRENT'
@@ -134,8 +138,16 @@ try:
     caught('quota')
     txn=json.loads(sql(f"BEGIN; INSERT INTO {db}.quota VALUES"+','.join(f"({i},{i},REPEAT('z',16384))" for i in range(1,129))+"; COMMIT; SELECT @@tidb_last_txn_info"))
     wait(lambda:info('quota')['state']=='failed','disk quota exhausted')
-    failed=info('quota');old_cp=failed['checkpoint_tso']
-    assert old_cp<txn['commit_ts'] and 'event sorter failed' in failed['error'],failed
+    failed=info('quota')
+    assert 'event sorter failed' in failed['error'],failed
+    # Failure and Coordinator publication run independently. Wait for the
+    # last successful flush before comparing the checkpoint across the edit.
+    last_flush = failed['sorter_stats']['sink_checkpoint_ts']
+    assert failed['checkpoint_tso'] <= last_flush < txn['commit_ts'], failed
+    wait(lambda: info('quota')['coordinator_checkpoint_tso'] == last_flush,
+         'Coordinator persists the last flush before quota exhaustion')
+    old_cp = info('quota')['checkpoint_tso']
+    assert old_cp == last_flush
     assert sql(f'SELECT COUNT(*) FROM {db}.quota',True)=='0'
     sql(f'INSERT INTO {db}.a VALUES(3000,3000,X\'7A\')');same(feed,f'{db}.a')
     check('fails closed on disk exhaustion while an independent feed keeps replicating')
@@ -143,6 +155,7 @@ try:
     assert updated['sorter']==dict(memory_quota_bytes=1<<20,disk_quota_bytes=64<<20) and updated['checkpoint_tso']==old_cp,updated
     stop(server);server=launch()
     assert info('quota')['state']=='failed' and info('quota')['sorter']['disk_quota_bytes']==64<<20
+    caught(feed)  # Wait for the new coordinator to finish startup fencing.
     api('POST','/quota/resume');same('quota',f'{db}.quota')
     check('raises a failed feed quota through CLI, persists it across controller restart, and resumes without checkpoint skipping')
     # Snapshot row limits also respect the byte budget.
@@ -160,9 +173,13 @@ try:
     api('PUT','/quota',dict(sorter=dict(memory_quota_bytes=2<<20,disk_quota_bytes=64<<20)))
     assert info('quota')['state']=='stopped'
     for id in [feed,'quota','snap']:api('DELETE',f'/{id}')
-    for id in [feed,'quota','snap']:
-        assert not sorter_sessions(id)
-    check('releases private session files on pause/removal while retaining replicated user data')
+    assert len(sorter_sessions()) == 1
+    assert len(list((run / 'state').rglob('rocksdb/CURRENT'))) + len(list((run / 'state').rglob('events.redb'))) == 1
+    check('retains just one node engine after removing the feeds')
     if memory_before is not None and memory_peak is not None:
-        assert memory_peak - memory_before < 64 << 20, (memory_before, memory_peak)
+        # The shared engine can retain prewrites, committed records and one
+        # cached read of this batch. Keep the original 64 MiB allowance for
+        # indexes, queues and SQL work outside these three value images.
+        engine_bytes = 3 * payload_bytes
+        assert memory_peak - memory_before < engine_bytes + (64 << 20), (memory_before, memory_peak)
 finally:cleanup()

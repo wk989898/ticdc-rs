@@ -429,13 +429,13 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     if let Some(bytes) = shared.load().await? {
         validate_binding(&bytes, &binding)?;
     }
-    let payload_memory = crate::setting("SOURCE_PAYLOAD_MEMORY_QUOTA_BYTES", "0")
-        .parse()
-        .context("invalid SOURCE_PAYLOAD_MEMORY_QUOTA_BYTES")?;
-    base.payload_cache = Some(crate::sorter::payloads::Cache::with_memory(
-        &options.directory.join("source-payloads"),
-        payload_memory,
-    )?);
+    let node_store = crate::sorter::Node::start(&options.directory.join("event-store"))?;
+    log::info!("Event Store sorter-txn={}", crate::sorter::SORTER_TXN);
+    base.node_store = Some(node_store.clone());
+    let mut payloads =
+        crate::sorter::payloads::Cache::open(&options.directory.join("source-payloads"))?;
+    Arc::get_mut(&mut payloads).unwrap().bind_node(node_store);
+    base.payload_cache = Some(payloads);
     let (publish, routes) = watch::channel(None);
     let (resign, mut resigning) = mpsc::channel::<ResignRequest>(1);
     let (stop, mut stopping) = watch::channel(false);
@@ -459,7 +459,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     )
     .with_drain(capture_drain.clone());
     // The data-directory lock excludes any previous capture process. All
-    // dispatcher sorters are disposable; SQL checkpoints define recovery.
+    // dispatcher caches are disposable. Recovery uses the confirmed checkpoint.
     let dispatcher_cache = options.directory.join("dispatchers");
     if dispatcher_cache.exists() {
         fs::remove_dir_all(&dispatcher_cache)?;

@@ -425,14 +425,20 @@
     }
 
     #[test]
-    fn debug_event_store_binding_matches_native_defaults_and_types() {
+    fn debug_event_store_binding_matches_native_types_with_node_sharing_default() {
         let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!("../../capture/sorter/event_store_native_cases.json")).unwrap();
         for case in cases {
             let mut options = Options::parse(&[]).unwrap().unwrap();
             let result = options.apply_config(case["input"].as_str().unwrap());
             assert_eq!(result.is_ok(), case["ok"].as_bool().unwrap(), "{case}");
             if result.is_ok() {
-                assert_eq!(serde_json::to_value(options.event_store).unwrap(), case["value"], "{case}");
+                // A capture reuses compatible subscriptions by default. An
+                // explicit true/false still follows the native TOML binding.
+                let mut expected = case["value"].clone();
+                if !case["input"].as_str().unwrap().to_ascii_lowercase().contains("enable-data-sharing") {
+                    expected["enable_data_sharing"] = serde_json::json!(true);
+                }
+                assert_eq!(serde_json::to_value(options.event_store).unwrap(), expected, "{case}");
             }
         }
     }
@@ -524,4 +530,13 @@
                 assert!(options.apply_config(&format!("[{section}]\nmax-task-concurrency = {value}")).is_err());
             }
         }
+    }
+
+    #[test]
+    fn sorter_layout_cannot_be_overridden_at_runtime() {
+        for flag in ["--sorter-txn", "--sorter-txn=false"] {
+            assert!(super::Options::parse(&[flag.into()]).is_err());
+        }
+        let mut options = super::Options::parse(&[]).unwrap().unwrap();
+        assert!(options.apply_config("sorter-txn = true").is_err());
     }

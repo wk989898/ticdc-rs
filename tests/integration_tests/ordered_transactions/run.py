@@ -84,6 +84,9 @@ def exercise(case, up, down, first, second):
     client = Client()
     case.wait_for(60, lambda: len(client.request("GET", "/captures")["items"]) == 3, interval=0.5)
     captures = client.request("GET", "/captures")["items"]
+    for capture in captures:
+        with urlopen(f"http://{capture['address']}/api/rust/source/subscriptions", timeout=5) as response:
+            assert json.load(response)["node_store"]["sorter_txn"], "build with --features sorter-txn"
     owner = next(node for node in captures if node["is_owner"])
     workers = [node for node in captures if not node["is_owner"]]
     client = Client(owner["address"])
@@ -92,7 +95,7 @@ def exercise(case, up, down, first, second):
         "start_ts": int(case.timestamp()),
         "sink_uri": ("mysql://normal:123456@127.0.0.1:3306/?worker-count=8&max-txn-row=1"
                      "&multi-stmt-enable=false&tidb-txn-mode=pessimistic"),
-        "replica_config": {"filter": {"rules": [DB + ".*"]}, "sink": {"transaction_atomicity": "ordered"}},
+        "replica_config": {"filter": {"rules": [DB + ".*"]}},
     })
     caught_up(client, int(case.timestamp()))
     ids = dict(query(up, "SELECT table_name,tidb_table_id FROM information_schema.tables "
@@ -114,13 +117,8 @@ def exercise(case, up, down, first, second):
     assert t1 < t2 < t3 < t4
     client.request("POST", FEED + "/resume", {})
     batch = blocked(down, captures, "b", t4, 4)
-    # The transaction sorter places writer zero by capture ID. The table
-    # sorter uses the capture selected by the first physical table.
-    if "transaction_writer" in batch:
-        assert batch["transaction_writer"] == 0, batch
-        expected = min(node["id"] for node in captures)
-    else:
-        expected = workers[0]["id"]
+    assert batch["transaction_writer"] == 0, batch
+    expected = min(node["id"] for node in captures)
     assert batch["capture"] == expected and set(batch["tables"]) == set(ids.values()), batch
 
     def snapshot():

@@ -744,6 +744,7 @@ impl Drop for Charge {
     }
 }
 struct Received {
+    interval: Option<crate::sorter::Interval>,
     message: cdcpb::ChangeDataEvent,
     _charge: Charge,
     _batch_charges: Vec<Charge>,
@@ -765,6 +766,7 @@ impl Received {
 }
 #[derive(Clone)]
 struct Flow {
+    readers: Option<remote::local::Registry>,
     scheduling: scheduling::Admission,
     collector: Option<collector::Controller>,
     limit: Arc<Semaphore>,
@@ -946,6 +948,7 @@ where
                 }) => charge?,
             };
             let received = Received {
+                interval: None,
                 delivery: None,
                 _batch_charges: Vec::new(),
                 message,
@@ -1016,6 +1019,7 @@ pub async fn replicate(
         &tables,
         checkpoint,
         control.mq.is_some()
+            || control.ordered_transactions
             || table.needs_old_value()
             || (control.integrity.enabled() || !control.event_filter.spec.is_default()),
         feed,
@@ -1753,19 +1757,9 @@ impl Puller {
                 retired,
             )
         } else {
-            let mut pipeline = Pipeline::new_shared(
-                ids,
-                checkpoint,
-                feed,
-                &control.sorter_dir,
-                control.sorter.clone(),
-                control.stats.clone(),
-                control.payload_cache.clone(),
-            )
-            .await?;
-            if cfg!(feature = "sorter-txn") && control.ordered_transactions {
-                pipeline.store.use_transaction_order()?;
-            }
+            let mut pipeline =
+                Pipeline::new_shared(ids, checkpoint, feed, control, control.sorter.clone())
+                    .await?;
             if let Some(manager) = &control.encryption {
                 pipeline.store.enable_encryption(manager, pd).await?;
             }
@@ -1773,6 +1767,7 @@ impl Puller {
         };
         let (sender, receiver) = mpsc::channel(8);
         let flow = Flow {
+            readers: control.node_store.as_ref().map(|n| n.readers.clone()),
             scheduling: scheduling::Admission::new(control.region_split.as_ref()),
             collector: None,
             raw_pause: Arc::default(),
@@ -2403,21 +2398,35 @@ impl Puller {
                             },
                         },
                     };
-                    let rows = received.message.events.iter().map(|event| match &event.event {
-                        Some(Event::Entries(entries)) => entries.entries.len() as u64,
-                        _ => 0,
-                    }).sum();
+                    let rows = received.interval.as_ref().map(|p| p.rows).unwrap_or_else(|| {
+                        received.message.events.iter().map(|event| match &event.event {
+                            Some(Event::Entries(entries)) => entries.entries.len() as u64,
+                            _ => 0,
+                        }).sum()
+                    });
                     let bytes = received._charge.bytes + received._batch_charges.iter()
                         .map(|charge| charge.bytes).sum::<u64>();
                     let events = received.message.events.len();
                     if self.collector.is_some() {
-                        crate::ticdc_metrics::pipeline::received_events(&received.message, control.collector_sql);
+                        crate::ticdc_metrics::pipeline::received_events(
+                            &received.message, control.collector_sql, received.interval.as_ref().map(|p| p.first),
+                        );
                     }
                     let started = std::time::Instant::now();
                     let previous = self.pipeline.frontier();
-                    let result = self.collect_message(received.message,control,|| async {
-                        !crate::failpoints::active("ticdc-rs/collector/InjectDropEvent").await
-                    }).await;
+                    let result = if let Some(part) = received.interval {
+                        let event = &received.message.events[0];
+                        ensure!(self.current_request(event.region_id, event.request_id), "stale local source interval");
+                        let consumed = self.pipeline.region_resolved(event.region_id)?;
+                        let through = part.through;
+                        self.pipeline.store.attach_interval(part, consumed).await?;
+                        self.pipeline.resolve(&[event.region_id], through);
+                        Ok(())
+                    } else {
+                        self.collect_message(received.message, control, || async {
+                            !crate::failpoints::active("ticdc-rs/collector/InjectDropEvent").await
+                        }).await
+                    };
                     control.stats.telemetry.record("puller", started.elapsed(), result.is_ok(), rows, bytes);
                     if result.is_ok() && self.collector.is_some() {
                         crate::ticdc_metrics::pipeline::collector_batch(&self.pipeline.feed, events, bytes, started.elapsed());

@@ -50,6 +50,8 @@ pub struct Config {
     pub sorter: crate::sorter::Spec,
     pub sorter_dir: Option<std::path::PathBuf>,
     pub(crate) encryption: Option<Arc<crate::encryption::sorter::Manager>>,
+    pub(crate) local_readers: crate::dispatcher::Readers,
+    pub(crate) node_store: Option<Arc<crate::sorter::Node>>,
     pub(crate) payload_cache: Option<Arc<crate::sorter::payloads::Cache>>,
 }
 
@@ -167,6 +169,10 @@ impl Config {
             .with_gc_scope(self.authority.as_ref(), self.gc_revision)
     }
     pub fn from_env() -> Result<Self> {
+        Self::from_env_with_sorter(crate::sorter::Spec::default())
+    }
+
+    pub(crate) fn from_env_with_sorter(defaults: crate::sorter::Spec) -> Result<Self> {
         let snapshot = crate::setting("SNAPSHOT", "1");
         ensure!(
             matches!(snapshot.as_str(), "0" | "1"),
@@ -219,14 +225,22 @@ impl Config {
             },
             batch_size: crate::setting("SNAPSHOT_BATCH_SIZE", "256").parse()?,
             sorter: crate::sorter::Spec {
-                memory_quota_bytes: crate::setting("SORTER_MEMORY_QUOTA_BYTES", "67108864")
-                    .parse()?,
-                disk_quota_bytes: crate::setting("SORTER_DISK_QUOTA_BYTES", "10737418240")
-                    .parse()?,
+                memory_quota_bytes: crate::setting(
+                    "SORTER_MEMORY_QUOTA_BYTES",
+                    &defaults.memory_quota_bytes.to_string(),
+                )
+                .parse()?,
+                disk_quota_bytes: crate::setting(
+                    "SORTER_DISK_QUOTA_BYTES",
+                    &defaults.disk_quota_bytes.to_string(),
+                )
+                .parse()?,
             },
             sorter_dir: std::env::var_os("SORTER_DIR").map(Into::into),
             encryption: None,
             payload_cache: None,
+            local_readers: Default::default(),
+            node_store: None,
             mq: None,
         };
         if let Ok(uri) = std::env::var("SINK_URI") {
@@ -340,6 +354,7 @@ pub struct Control {
     pub sorter: crate::sorter::Spec,
     pub sorter_dir: std::path::PathBuf,
     pub(crate) encryption: Option<Arc<crate::encryption::sorter::Manager>>,
+    pub(crate) node_store: Option<Arc<crate::sorter::Node>>,
     pub(crate) payload_cache: Option<Arc<crate::sorter::payloads::Cache>>,
     pub stats: Arc<crate::sorter::Stats>,
     pub(crate) retry_remote: Option<crate::retry::Remote>,
@@ -399,6 +414,7 @@ impl Control {
                 sorter_dir: ".ticdc-rs-sorter".into(),
                 encryption: None,
                 payload_cache: None,
+                node_store: None,
                 stats: Arc::default(),
                 retry_remote: None,
                 ordered_transactions: false,
@@ -474,6 +490,7 @@ impl Control {
         self.sorter = config.sorter.clone();
         self.encryption = config.encryption.clone();
         self.payload_cache = config.payload_cache.clone();
+        self.node_store = config.node_store.clone();
         self.sorter_dir = config
             .sorter_dir
             .clone()
