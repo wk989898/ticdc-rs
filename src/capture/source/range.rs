@@ -33,6 +33,25 @@ impl Span {
         Ok(())
     }
 
+    // Shared subscriptions keep spans sorted by physical table ID. Narrow
+    // the search before doing memcomparable encoding. Control keys without
+    // a record prefix still need the original range check.
+    pub(crate) fn candidates<'a, T>(
+        ranges: &'a [T],
+        raw_key: &[u8],
+        table: impl Fn(&T) -> i64,
+    ) -> &'a [T] {
+        if ranges.len() <= 1 {
+            return ranges;
+        }
+        let Some(id) = crate::codec::Table::record_table_id(raw_key) else {
+            return ranges;
+        };
+        let start = ranges.partition_point(|r| table(r) < id);
+        let rest = &ranges[start..];
+        &rest[..rest.partition_point(|r| table(r) == id)]
+    }
+
     pub(crate) fn contains(&self, raw_key: &[u8]) -> bool {
         let key = crate::codec::comparable(raw_key);
         self.start <= key && key < self.end

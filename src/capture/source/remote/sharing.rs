@@ -64,7 +64,9 @@ impl Extent {
     }
 
     pub(super) fn contains(&self, raw_key: &[u8]) -> bool {
-        self.ranges.iter().any(|span| span.contains(raw_key))
+        Span::candidates(&self.ranges, raw_key, |span| span.table_id)
+            .iter()
+            .any(|span| span.contains(raw_key))
     }
 }
 

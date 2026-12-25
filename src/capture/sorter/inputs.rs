@@ -34,11 +34,12 @@ pub(crate) struct Interval {
 
 impl Interval {
     fn accepts(&self, ts: u64, key: &[u8]) -> bool {
-        ts <= self.through
-            && self
-                .ranges
-                .iter()
-                .any(|r| ts > r.after && r.span.contains(key))
+        if ts > self.through {
+            return false;
+        }
+        Span::candidates(&self.ranges, key, |r| r.span.table_id)
+            .iter()
+            .any(|r| ts > r.after && r.span.contains(key))
     }
 
     fn measure(&self, span: Option<&Span>, through: u64) -> Result<(u64, u64, u64)> {
@@ -49,7 +50,12 @@ impl Interval {
             self.first,
             through.min(self.through),
         );
-        scan.table = span.map(|s| s.table_id as u64);
+        scan.table = span
+            .map(|s| s.table_id as u64)
+            .or_else(|| match self.ranges.as_slice() {
+                [only] => Some(only.span.table_id as u64),
+                _ => None,
+            });
         let mut first = self.through;
         let (mut rows, mut bytes) = (0, 0);
         for bounds in scan.bounds(db) {
@@ -281,6 +287,8 @@ impl Store {
             rows: 0,
             bytes: 0,
         };
+        // Splitting a span during retirement preserves physical table order.
+        part.ranges.sort_unstable_by_key(|r| r.span.table_id);
         (part.first, part.rows, part.bytes) = storage::blocking(|| part.measure(None, through))?;
         Ok((part.rows > 0).then_some(part))
     }

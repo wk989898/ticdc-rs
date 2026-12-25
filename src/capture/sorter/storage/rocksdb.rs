@@ -75,7 +75,7 @@ impl Engine {
         view: &'a View<'_>,
         bounds: Range<Vec<u8>>,
         value_limit: usize,
-    ) -> Result<impl Iterator<Item = Result<(Slice, Slice)>> + 'a> {
+    ) -> Result<impl Iterator<Item = Result<(Slice, Slice, usize)>> + 'a> {
         let mut options = ReadOptions::default();
         options.set_iterate_upper_bound(bounds.end);
         let mut iter = view.raw_iterator_opt(options);
@@ -89,7 +89,11 @@ impl Engine {
                 done = true;
                 return iter.status().err().map(|err| Err(failure(err)));
             };
-            let item = (key.into(), value[..value.len().min(value_limit)].into());
+            let item = (
+                key.into(),
+                value[..value.len().min(value_limit)].into(),
+                value.len(),
+            );
             iter.next();
             Some(Ok(item))
         }))

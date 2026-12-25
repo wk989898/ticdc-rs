@@ -259,6 +259,19 @@ impl Database {
         bounds: Range<Vec<u8>>,
         value_limit: usize,
     ) -> Result<impl Iterator<Item = Result<(Slice, Slice)>> + 'a> {
+        Ok(self
+            .range_with_len(view, bounds, value_limit)?
+            .map(|item| item.map(|(key, value, _)| (key, value))))
+    }
+
+    // Retirement needs the physical size for quota accounting even when
+    // only a payload reference header is copied from the iterator.
+    pub(in crate::sorter) fn range_with_len<'a>(
+        &'a self,
+        view: &'a View<'_>,
+        bounds: Range<Vec<u8>>,
+        value_limit: usize,
+    ) -> Result<impl Iterator<Item = Result<(Slice, Slice, usize)>> + 'a> {
         let (committed, pending) = if bounds.is_empty() {
             (None, None)
         } else {
@@ -274,7 +287,7 @@ impl Database {
         Ok(std::iter::from_fn(move || loop {
             match (committed.peek(), pending.peek()) {
                 (Some(Err(_)), _) | (_, None) => return committed.next(),
-                (Some(Ok((stored, _))), Some((key, _))) => {
+                (Some(Ok((stored, _, _))), Some((key, _))) => {
                     match stored.as_ref().cmp(key.as_slice()) {
                         Ordering::Less => return committed.next(),
                         Ordering::Equal => {
@@ -289,15 +302,16 @@ impl Database {
                 return Some(Ok((
                     key.as_slice().into(),
                     value[..value.len().min(value_limit)].into(),
+                    value.len(),
                 )));
             }
         })
         .map(|item| {
-            let (key, value) = item?;
+            let (key, value, len) = item?;
             let key = key
                 .strip_prefix(self.prefix.as_slice())
                 .ok_or_else(|| failure("node sorter namespace mismatch"))?;
-            Ok((key.into(), value))
+            Ok((key.into(), value, len))
         }))
     }
 
@@ -348,6 +362,26 @@ impl Database {
             .tx
             .changes
             .insert(physical, Some(value.into_boxed_slice()));
+        Ok(())
+    }
+
+    // The single writer already resolved this key against its write overlay
+    // and the database. None means verified absent, not an unknown length.
+    pub(in crate::sorter) fn put_known(
+        &self,
+        transaction: &mut Transaction,
+        key: &[u8],
+        old_len: Option<usize>,
+        value: Vec<u8>,
+        budget: u64,
+    ) -> Result<()> {
+        transaction
+            .usage
+            .put(key, old_len.map(|n| n as u64), value.len() as u64, budget)?;
+        transaction
+            .tx
+            .changes
+            .insert(self.key(key), Some(value.into_boxed_slice()));
         Ok(())
     }
 

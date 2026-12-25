@@ -406,7 +406,7 @@ async fn local_subscribers_share_raw_indexes_but_own_retirement_and_delivery() -
     let before = node.snapshot()["live_bytes"].clone();
     for (feed, after) in [(&mut a, 9), (&mut b, 10)] {
         let interval = reader
-            .resolved_interval(&[span(1), span(2)], after, 12, ())?
+            .resolved_interval(&[span(2), span(1)], after, 12, ())?
             .unwrap();
         feed.attach_interval(interval, after).await?;
         assert_eq!(feed.usage.live, 0);
@@ -614,4 +614,72 @@ async fn table_merge_pages_wide_rows_at_the_same_commit_without_skips() -> Resul
     drop(store);
     fs::remove_dir_all(root)?;
     Ok(())
+}
+
+#[tokio::test]
+async fn replay_accounts_for_replaced_values_and_retires_plans_and_wide_rows() -> Result<()> {
+    let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    for txn in [false, true] {
+        let mut store = open(&root, if txn { "tx" } else { "table" }).await?;
+        if txn {
+            store.use_transaction_order()?;
+        }
+        let mut row = record(1, 10, 1);
+        store.committed(&row).await?;
+        let original = store.usage.live;
+        store.set_delivery_plan(&row, 1).await?;
+        store.begin().await?;
+        row.value = vec![42; 256 << 10];
+        store.committed(&row).await?;
+        assert_eq!(store.delivery_plan(&row).await?, None);
+        store.committed(&row).await?;
+        let pending = store.db.view(store.tx.as_mut())?;
+        let (key, prefix, len) = store
+            .db
+            .range_with_len(&pending, vec![0]..vec![255], 49)?
+            .next()
+            .unwrap()?;
+        assert_eq!(prefix.len(), 49);
+        assert!(len > prefix.len());
+        drop(pending);
+        store.finish().await?;
+        assert_eq!(store.usage.rows, 1);
+        assert_eq!(store.usage.live, (key.len() + len + 32) as u64);
+        row.value = vec![7; 64];
+        store.committed(&row).await?;
+        assert_eq!(store.usage.live, original);
+        store.set_delivery_plan(&row, 2).await?;
+        row.old_value = vec![42; 256 << 10];
+        store.committed(&row).await?;
+        assert_eq!(store.delivery_plan(&row).await?, None);
+        assert_eq!(store.batch(10, &[], None).await?, [row]);
+        store.acknowledge(10).await?;
+        assert_eq!(store.usage.live, 0);
+        assert!(store.entries(vec![0]..vec![255], 1)?.is_empty());
+    }
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn span_candidates_keep_all_fragments_and_fall_back_for_control_keys() {
+    use crate::source::Span;
+    let key = record(4, 11, 7).key;
+    let split = crate::codec::comparable(&key);
+    let mut left = span(4);
+    let mut right = left.clone();
+    left.end.clone_from(&split);
+    right.start = split;
+    let ranges = [span(1), left, right, span(9)];
+    let matching = Span::candidates(&ranges, &key, |s| s.table_id);
+    assert_eq!(matching, &ranges[1..3]);
+    assert!(!matching[0].contains(&key));
+    assert!(matching[1].contains(&key));
+    for id in [2, 5, 10] {
+        assert!(Span::candidates(&ranges, &record(id, 11, 7).key, |s| s.table_id).is_empty());
+    }
+    assert_eq!(
+        Span::candidates(&ranges, b"control", |s| s.table_id),
+        &ranges
+    );
 }

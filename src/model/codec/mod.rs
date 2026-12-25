@@ -16,7 +16,7 @@ pub fn quote(s: &str) -> String {
 }
 
 pub fn comparable(raw: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity((raw.len() / 8 + 1) * 9);
     for chunk in raw.chunks_exact(8) {
         out.extend_from_slice(chunk);
         out.push(255);

@@ -27,12 +27,17 @@ fn prefix(table: Option<u64>, ts: u64) -> Vec<u8> {
 }
 
 pub(super) fn key(txn: bool, row: &EventRow) -> Vec<u8> {
-    let mut key = prefix((!txn).then(|| table(&row.key)), row.commit_ts);
-    key.reserve(9 + row.key.len());
-    key.extend_from_slice(&row.start_ts.to_be_bytes());
-    key.push(operation(row));
-    key.extend_from_slice(&row.key);
-    key
+    let id = (!txn).then(|| table(&row.key).to_be_bytes());
+    storage::key(
+        Index::Event,
+        &[
+            id.as_ref().map_or(&[][..], |id| id.as_slice()),
+            &row.commit_ts.to_be_bytes(),
+            &row.start_ts.to_be_bytes(),
+            &[operation(row)],
+            &row.key,
+        ],
+    )
 }
 
 // The dispatcher compares commit TSO separately. Keep this projection in
@@ -72,6 +77,16 @@ impl Event {
             size,
             offset,
         })
+    }
+
+    // Compare every component without constructing a second physical key.
+    pub fn matches(&self, row: &EventRow) -> bool {
+        self.key[0] == Index::Event as u8
+            && (self.offset == 9 || self.key[1..9] == table(&row.key).to_be_bytes())
+            && self.ts == row.commit_ts
+            && self.start() == row.start_ts
+            && self.key[self.offset + 8] == operation(row)
+            && self.raw() == row.key
     }
 
     pub fn start(&self) -> u64 {

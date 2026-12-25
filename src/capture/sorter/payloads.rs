@@ -293,6 +293,9 @@ impl Drop for Reading<'_> {
         }
     }
 }
+// The digest ends here. Retirement can identify the reference without
+// copying the rest of the encoded row.
+pub(super) const REFERENCE_KEY_END: usize = 9 + 32;
 pub(super) fn is_reference(raw: &[u8]) -> bool {
     raw.starts_with(b"\xffSRC\x02")
 }
@@ -318,7 +321,7 @@ pub(super) fn logical_len(raw: &[u8]) -> Result<usize> {
 pub(super) fn key(raw: &[u8]) -> Result<Key> {
     logical_len(raw)?;
     ensure!(is_reference(raw), "source payload reference absent");
-    Ok(raw[9..41].try_into()?)
+    Ok(raw[9..REFERENCE_KEY_END].try_into()?)
 }
 pub(super) fn decode(raw: &[u8], pins: &Mutex<Pins>) -> Result<EventRow> {
     if !is_reference(raw) {

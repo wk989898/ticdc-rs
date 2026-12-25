@@ -70,14 +70,18 @@ impl Engine {
         view: &'a View<'_>,
         bounds: Range<Vec<u8>>,
         value_limit: usize,
-    ) -> Result<impl Iterator<Item = Result<(Slice, Slice)>> + 'a> {
+    ) -> Result<impl Iterator<Item = Result<(Slice, Slice, usize)>> + 'a> {
         let cursor = view
             .range(bounds.start.as_slice()..bounds.end.as_slice())
             .map_err(failure)?;
         Ok(cursor.map(move |entry| {
             let (key, value) = entry.map_err(failure)?;
             let v = value.value();
-            Ok((key.value().into(), v[..v.len().min(value_limit)].into()))
+            Ok((
+                key.value().into(),
+                v[..v.len().min(value_limit)].into(),
+                v.len(),
+            ))
         }))
     }
 }

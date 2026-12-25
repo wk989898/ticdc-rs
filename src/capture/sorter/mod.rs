@@ -262,6 +262,9 @@ impl DispatchView {
 pub struct Store {
     inputs: inputs::Inputs,
     input_plans: bool,
+    // Writer-only hint. Raw producers never write delivery plans. Once a
+    // plan is attempted, conservatively check for it through rollback/replay.
+    may_have_plans: bool,
     dispatch: Option<Arc<DispatchView>>,
     plan_writer: bool,
     tx: Option<storage::Transaction>,
@@ -504,7 +507,7 @@ impl Store {
         } else {
             raw
         };
-        raw.get(9..41)
+        raw.get(9..payloads::REFERENCE_KEY_END)
             .filter(|_| payloads::is_reference(raw))
             .map(|hash| storage::key(Index::Reference, &[hash, key]))
     }
@@ -518,12 +521,12 @@ impl Store {
         budget: u64,
     ) -> Result<()> {
         if let Some(reference) = old.and_then(|old| Self::reference(&key, old)) {
-            db.remove(tx, reference)?;
+            db.remove_known(tx, reference, 0)?;
         }
         if let Some(reference) = Self::reference(&key, &raw) {
             db.put(tx, reference, vec![], budget)?;
         }
-        db.put(tx, key, raw, budget)
+        db.put_known(tx, &key, old.map(<[u8]>::len), raw, budget)
     }
 
     fn remove_raw(
@@ -533,9 +536,12 @@ impl Store {
         old: Option<&[u8]>,
     ) -> Result<()> {
         if let Some(reference) = old.and_then(|old| Self::reference(&key, old)) {
-            db.remove(tx, reference)?;
+            db.remove_known(tx, reference, 0)?;
         }
-        db.remove(tx, key)
+        match old {
+            Some(value) => db.remove_known(tx, key, value.len()),
+            None => db.remove(tx, key),
+        }
     }
 
     async fn collect_payloads(&mut self) -> Result<()> {
@@ -673,6 +679,7 @@ impl Store {
             db: Arc::new(db),
             inputs: Default::default(),
             input_plans: false,
+            may_have_plans: false,
             dispatch: None,
             plan_writer: false,
             usage: Default::default(),
@@ -708,6 +715,7 @@ impl Store {
             db: self.db.clone(),
             inputs: self.inputs.clone(),
             input_plans: false,
+            may_have_plans: false,
             dispatch: self.dispatch.clone(),
             plan_writer: false,
             usage: Default::default(),
@@ -850,6 +858,7 @@ impl Store {
             .contains(self.tx.as_ref(), &events::key(self.transaction_order, row))?
         {
             let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
+            self.may_have_plans = true;
             self.mutate(|db, tx, budget| db.put(tx, key, vec![plan], budget))
                 .await?;
             self.cache_delivery_plan(row, plan);
@@ -878,6 +887,7 @@ impl Store {
         let inputs = self.inputs.clone();
         let txn = self.transaction_order;
         self.input_plans |= inputs.rows > 0;
+        self.may_have_plans = true;
         let mut written = Vec::with_capacity(plans.len());
         self.mutate(|db, tx, budget| {
             for &(row, plan) in plans {
@@ -975,34 +985,40 @@ impl Store {
         let mut value = Vec::with_capacity(8 + encoded.bytes.len());
         value.extend_from_slice(&size.to_be_bytes());
         value.extend_from_slice(&encoded.bytes);
-        let plan = Self::row_key(Index::Delivery, ts, &row.key);
         let old = old
             .map(|(k, v)| Event::parse(txn, k.into(), v))
             .transpose()?;
-        let discard = if let Some(old) = &old {
+        let mut discard = None;
+        if let Some(old) = &old {
             if old.key.as_ref() == key && old.value.as_ref() == value {
                 return Ok(());
             }
-            self.get(&plan)?.is_some() && self.decode_row(old.payload())? != *row
-        } else {
-            false
-        };
-        self.mutate(|db, tx, budget| {
-            if discard {
-                db.remove(tx, plan)?;
+            if self.may_have_plans {
+                let plan = Self::row_key(Index::Delivery, ts, &row.key);
+                if let Some(saved) = self.get(&plan)? {
+                    if self.decode_row(old.payload())? != *row {
+                        discard = Some((plan, saved.len()));
+                    }
+                }
             }
+        }
+        self.mutate(|db, tx, budget| {
+            if let Some((plan, len)) = discard {
+                db.remove_known(tx, plan, len)?;
+            }
+            let mut previous = None;
             if let Some(old) = old {
-                if let Some(reference) = Self::reference(&old.key, &old.value) {
-                    db.remove_known(tx, reference, 0)?;
-                }
-                if old.key.as_ref() != key {
-                    db.remove_known(tx, old.key.into_vec(), old.value.len())?;
-                }
                 tx.usage.bytes -= old.size;
+                if old.key.as_ref() == key {
+                    previous = Some(old.value);
+                } else {
+                    // A replay can change the start TSO or operation rank.
+                    Self::remove_raw(db, tx, old.key.into_vec(), Some(&old.value))?;
+                }
             } else {
                 tx.usage.rows += 1;
             }
-            Self::put_raw(db, tx, key, None, value, budget)?;
+            Self::put_raw(db, tx, key, previous.as_deref(), value, budget)?;
             tx.usage.bytes += size;
             Ok(())
         })
@@ -1699,10 +1715,7 @@ impl Store {
             );
             bytes += actual;
             let mut row = payloads::decode(raw, &files.pins)?;
-            ensure!(
-                events::key(self.transaction_order, &row) == event.key.as_ref(),
-                "sorter event key differs from payload"
-            );
+            ensure!(event.matches(&row), "sorter event key differs from payload");
             if self.dispatch.is_some() || owner.is_some() {
                 row.r#type = crate::cdcpb::event::LogType::Committed as i32;
             }
@@ -1736,18 +1749,24 @@ impl Store {
                 let rows = storage::blocking(|| -> Result<_> {
                     let view = self.db.view(self.tx.as_mut())?;
                     let mut rows = Vec::new();
-                    for pair in self.db.range(&view, bounds.clone())? {
-                        let (key, value) = pair?;
+                    for pair in self.db.range_with_len(
+                        &view,
+                        bounds.clone(),
+                        8 + payloads::REFERENCE_KEY_END,
+                    )? {
+                        let (key, value, physical_len) = pair?;
                         let event = Event::parse(scan.txn, key, value)?;
                         if span.is_some_and(|s| !s.contains(event.raw())) {
                             continue;
                         }
-                        let plan = Self::row_key(Index::Delivery, event.ts, event.raw());
+                        let plan = self
+                            .may_have_plans
+                            .then(|| Self::row_key(Index::Delivery, event.ts, event.raw()));
                         let reference = Self::reference(&event.key, &event.value);
                         rows.push((
                             event.ts,
                             event.key.into_vec(),
-                            event.value.len(),
+                            physical_len,
                             event.size,
                             plan,
                             reference,
@@ -1776,7 +1795,9 @@ impl Store {
                         if let Some(reference) = reference {
                             db.remove_known(tx, reference, 0)?;
                         }
-                        db.remove(tx, plan)?;
+                        if let Some(plan) = plan {
+                            db.remove(tx, plan)?;
+                        }
                         tx.usage.bytes -= size;
                         tx.usage.rows -= 1;
                         #[cfg(not(feature = "sorter-btree"))]
