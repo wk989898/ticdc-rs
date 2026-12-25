@@ -378,12 +378,9 @@ pub(crate) async fn drain_redo_ranges(down: &mut MySqlConnection, prefix: &str) 
         "invalid redo drain scope"
     );
     tokio::time::timeout(Duration::from_secs(10), async {
-        let connection: u64 = sqlx::query_scalar("SELECT CONNECTION_ID()")
-            .fetch_one(&mut *down)
-            .await?;
-        let version: String = sqlx::query_scalar("SELECT VERSION()")
-            .fetch_one(&mut *down)
-            .await?;
+        // An offline restore can be the first user of a fresh SQL target.
+        // No managed claim has necessarily created the session registry yet.
+        let (connection, version) = prepare(down).await?;
         let rows: Vec<(Vec<u8>, Vec<u8>, u64)> = sqlx::query_as(
             "SELECT feed,token,session_id FROM tidb_cdc.worker_connections WHERE LEFT(feed,?)=?",
         )
