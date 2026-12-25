@@ -292,6 +292,24 @@ class ResourceArgumentsTest(unittest.TestCase):
 
 
 class PythonWorkloadTest(unittest.TestCase):
+    def test_resume_boundary_uses_the_gc_worker_not_a_changefeed_lease(self):
+        root = SCRIPTS.parent / 'tests/integration_tests'
+        with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
+            read = runpy.run_path(str(root / 'changefeed_resume_with_checkpoint_ts/run.py'))['transaction_safe_point']
+        case = MagicMock()
+        lease = {'service_id': 'ticdc-default', 'safe_point': 900}
+        worker = {'service_id': 'gc_worker', 'safe_point': 500}
+        case.call.return_value = json.dumps({'service_gc_safe_points': [lease, worker]})
+        self.assertEqual(read(case, 'http://pd'), 500)
+        case.call.assert_called_once()
+        separate = json.dumps({'service_gc_safe_points': [lease], 'gc_safe_point': 0})
+        case.call.side_effect = [separate, '500', separate, '', separate, '0']
+        self.assertEqual(read(case, 'http://pd'), 500)
+        self.assertIn('/tidb/store/gcworker/saved_safe_point', case.call.call_args.args)
+        for _ in range(2):
+            with self.assertRaisesRegex(AssertionError, 'missing transaction GC safe point'):
+                read(case, 'http://pd')
+
     def test_mysql_failures_survive_the_logging_pipeline(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
