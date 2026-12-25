@@ -539,11 +539,12 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             .build()?,
         security: options.security.clone(),
     };
-    write_lease::start(
+    let renewals = write_lease::start(
         presence.client.clone(),
         presence.registration(),
         node.client.clone(),
         stop.subscribe(),
+        failed.clone(),
     );
     let http_fence = HttpFence {
         tls: tls.clone(),
@@ -660,10 +661,15 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             }
           }
         }.await;
-        presence.close().await;
+        // An election error can end this task before the HTTP shutdown signal.
         if result.is_err() {
             task_fatal.send_replace(true);
-        } else {
+        }
+        // A renewal checks our own registration and fences the whole capture
+        // on a failed compare. Drain the requests before revoking that lease.
+        let result = result.and(renewals.await.context("write lease renewal task panicked"));
+        presence.close().await;
+        if result.is_ok() {
             lifecycle.0.take();
         }
         result

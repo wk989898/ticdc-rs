@@ -326,6 +326,23 @@ class TTLAttributesTest(unittest.TestCase):
 
 
 class PythonWorkloadTest(unittest.TestCase):
+    def test_message_drop_checks_restarted_captures_after_data_comparison(self):
+        root = SCRIPTS.parent / 'tests/integration_tests'
+        with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
+            check = runpy.run_path(str(root / 'random_drop_message/run.py'))['check_capture_logs']
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            case = MagicMock(work=Path(tmp))
+            with self.assertRaisesRegex(AssertionError, 'missing capture logs'):
+                check(case)
+            (case.work / 'cdc1.log').write_text('INFO ticdc_rs::server::node: server closed\n')
+            restarted = case.work / 'cdc2-restart-3.log'
+            restarted.write_text('INFO ticdc_rs::messaging: Inject Drop Remote Message\n')
+            check(case)
+            with restarted.open('a') as log:
+                log.write('timestamp ERROR ticdc_rs: capture ownership lost or persistence was fenced\n')
+            with self.assertRaisesRegex(AssertionError, 'cdc2-restart-3.log:2'):
+                check(case)
+
     def worker_case(self):
         root = SCRIPTS.parent / 'tests/integration_tests/_utils/workloads'
         with patch.object(sys, 'path', [str(root), *sys.path]):
