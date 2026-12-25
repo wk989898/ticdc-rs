@@ -1389,7 +1389,7 @@ pub async fn metadata(down: &mut MySqlConnection) -> Result<()> {
         ("schema_history","CREATE TABLE IF NOT EXISTS tidb_cdc.schema_history (feed VARBINARY(512), ts BIGINT UNSIGNED, schema_json LONGTEXT NOT NULL, PRIMARY KEY(feed,ts)) ENGINE=InnoDB"),
         ("snapshots","CREATE TABLE IF NOT EXISTS tidb_cdc.snapshots (feed VARBINARY(512) PRIMARY KEY, ts BIGINT UNSIGNED NOT NULL, last_key LONGTEXT, done BOOLEAN NOT NULL, rows_copied BIGINT UNSIGNED NOT NULL DEFAULT 0) ENGINE=InnoDB"),
     ]).await?;
-    crate::ddl_job::ensure_truncate_metadata(down).await?;
+    crate::ddl_job::ensure_table_replay_metadata(down).await?;
     migrate_table_members(down).await?;
     let cursor_type: Option<String> = sqlx::query_scalar("SELECT CAST(DATA_TYPE AS CHAR) FROM information_schema.columns WHERE table_schema='tidb_cdc' AND table_name='snapshots' AND column_name='last_key'").fetch_optional(&mut *down).await.context("read snapshot cursor column type")?;
     // The column view can be empty after concurrent metadata CREATEs. Confirm

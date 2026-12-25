@@ -290,38 +290,46 @@ mod tests {
             &mut observer,
         )
         .await;
-        let drop_column_replay = crate::ddl_job::replay_tests::real_drop_cases(
-            &pool,
-            &child,
-            &feed,
-            &scope,
-            &target,
-            &pd,
-            &mut observer,
-            false,
-        )
-        .await;
-        let drop_index_replay = crate::ddl_job::replay_tests::real_drop_cases(
-            &pool,
-            &child,
-            &feed,
-            &scope,
-            &target,
-            &pd,
-            &mut observer,
-            true,
-        )
-        .await;
-        let truncate_replay = crate::ddl_job::replay_tests::real_truncate_cases(
-            &pool,
-            &child,
-            &feed,
-            &scope,
-            &target,
-            &pd,
-            &mut observer,
-        )
-        .await;
+        use crate::ddl_job::replay_tests::{
+            real_change_cases, real_table_cases, Change, TableChange,
+        };
+        let mut replay = serde_json::Map::new();
+        for (name, change) in [
+            ("drop_column_replay", Change::DropColumn),
+            ("drop_index_replay", Change::DropIndex),
+            ("add_column_replay", Change::AddColumn),
+        ] {
+            let report = real_change_cases(
+                &pool,
+                &child,
+                &feed,
+                &scope,
+                &target,
+                &pd,
+                &mut observer,
+                change,
+            )
+            .await;
+            replay.insert(name.to_string(), report);
+        }
+        for (name, change) in [
+            ("truncate_replay", TableChange::Truncate),
+            ("drop_replay", TableChange::Drop),
+            ("recover_replay", TableChange::Recover),
+        ] {
+            let report = real_table_cases(
+                &pool,
+                &child,
+                &feed,
+                &scope,
+                &target,
+                &pd,
+                &mut observer,
+                change,
+            )
+            .await;
+            replay.insert(name.to_string(), report);
+        }
         let mut held = Vec::new();
         let mut ids = Vec::new();
         for n in 0..expected {
@@ -563,10 +571,14 @@ mod tests {
             .unwrap();
         observer.close().await.unwrap();
         presence.close().await;
-        println!(
-            "CONTROL_RECEIPT {}",
-            serde_json::json!({"capacity":expected,"control_ids":ids,"closing_ids":closing_ids,"dirty_id":dirty_id,"timed_id":timed_id,"status_id":status_id,"findings":findings,"cohort":cohort,"create_replay":create_replay,"index_replay":index_replay,"drop_column_replay":drop_column_replay,"drop_index_replay":drop_index_replay,"truncate_replay":truncate_replay})
-        );
+        let mut report = serde_json::json!({
+            "capacity": expected, "control_ids": ids, "closing_ids": closing_ids,
+            "dirty_id": dirty_id, "timed_id": timed_id, "status_id": status_id,
+            "findings": findings, "cohort": cohort, "create_replay": create_replay,
+            "index_replay": index_replay,
+        });
+        report.as_object_mut().unwrap().extend(replay);
+        println!("CONTROL_RECEIPT {report}");
     }
 
     async fn cohort_lifetimes(
