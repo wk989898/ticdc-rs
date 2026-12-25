@@ -269,47 +269,25 @@ mod tests {
         let mut findings = Vec::new();
         let cohort = cohort_lifetimes(&pool, &child, &feed, &mut observer, &scope).await;
         finding(&mut findings, "bounded cohort retains every SQL role; conflict and late member fencing roll back all markers; cancellation closes the real multi-role session");
-        let create_replay = crate::ddl_job::replay_tests::real_cases(
-            &pool,
-            &child,
-            &feed,
-            &scope,
-            &target,
-            &pd,
-            &mut observer,
-        )
-        .await;
-        finding(&mut findings, "convergent CREATE replay verifies held admission, checkpoint and identity; owned TiDB cases cover missing submission, a late CREATE, schema mismatch and stale ownership");
-        let index_replay = crate::ddl_job::replay_tests::real_index_cases(
-            &pool,
-            &child,
-            &feed,
-            &scope,
-            &target,
-            &pd,
-            &mut observer,
-        )
-        .await;
-        use crate::ddl_job::replay_tests::{
-            real_change_cases, real_table_cases, Change, TableChange,
+        use crate::ddl_job::replay_tests::{self, Change, ReplayFixture, TableChange};
+        let fixture = ReplayFixture {
+            pool: &pool,
+            parent: &child,
+            feed: &feed,
+            scope: &scope,
+            target: &target,
+            pd_endpoint: &pd,
         };
+        let create_replay = replay_tests::real_cases(fixture, &mut observer).await;
+        finding(&mut findings, "convergent CREATE replay verifies held admission, checkpoint and identity; owned TiDB cases cover missing submission, a late CREATE, schema mismatch and stale ownership");
+        let index_replay = replay_tests::real_index_cases(fixture, &mut observer).await;
         let mut replay = serde_json::Map::new();
         for (name, change) in [
             ("drop_column_replay", Change::DropColumn),
             ("drop_index_replay", Change::DropIndex),
             ("add_column_replay", Change::AddColumn),
         ] {
-            let report = real_change_cases(
-                &pool,
-                &child,
-                &feed,
-                &scope,
-                &target,
-                &pd,
-                &mut observer,
-                change,
-            )
-            .await;
+            let report = replay_tests::real_change_cases(fixture, &mut observer, change).await;
             replay.insert(name.to_string(), report);
         }
         for (name, change) in [
@@ -317,17 +295,7 @@ mod tests {
             ("drop_replay", TableChange::Drop),
             ("recover_replay", TableChange::Recover),
         ] {
-            let report = real_table_cases(
-                &pool,
-                &child,
-                &feed,
-                &scope,
-                &target,
-                &pd,
-                &mut observer,
-                change,
-            )
-            .await;
+            let report = replay_tests::real_table_cases(fixture, &mut observer, change).await;
             replay.insert(name.to_string(), report);
         }
         let mut held = Vec::new();

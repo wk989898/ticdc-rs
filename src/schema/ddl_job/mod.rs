@@ -1229,6 +1229,16 @@ pub(crate) mod replay_tests {
 
     pub(crate) use table_replay_tests::{real_table_cases, TableChange};
 
+    #[derive(Clone, Copy)]
+    pub(crate) struct ReplayFixture<'a> {
+        pub(crate) pool: &'a Arc<Pool>,
+        pub(crate) parent: &'a Authority,
+        pub(crate) feed: &'a str,
+        pub(crate) scope: &'a str,
+        pub(crate) target: &'a str,
+        pub(crate) pd_endpoint: &'a str,
+    }
+
     struct Hook {
         entered: oneshot::Sender<()>,
         resume: oneshot::Receiver<()>,
@@ -1381,14 +1391,17 @@ pub(crate) mod replay_tests {
     /// Called by the existing owned real SQL control test (TiDB only). No default
     /// ignore is added; all SQL and metadata stay inside its disposable scope.
     pub(crate) async fn real_cases(
-        pool: &Arc<Pool>,
-        parent: &Authority,
-        feed: &str,
-        scope: &str,
-        target: &str,
-        pd_endpoint: &str,
+        fixture: ReplayFixture<'_>,
         observer: &mut MySqlConnection,
     ) -> Value {
+        let ReplayFixture {
+            pool,
+            parent,
+            feed,
+            scope,
+            target,
+            pd_endpoint,
+        } = fixture;
         let version: String = sqlx::query_scalar("SELECT VERSION()")
             .fetch_one(&mut *observer)
             .await
@@ -1578,14 +1591,17 @@ pub(crate) mod replay_tests {
     }
 
     pub(crate) async fn real_index_cases(
-        pool: &Arc<Pool>,
-        parent: &Authority,
-        feed: &str,
-        scope: &str,
-        target: &str,
-        pd_endpoint: &str,
+        fixture: ReplayFixture<'_>,
         observer: &mut MySqlConnection,
     ) -> Value {
+        let ReplayFixture {
+            pool,
+            parent,
+            feed,
+            scope,
+            target,
+            pd_endpoint,
+        } = fixture;
         let version: String = sqlx::query_scalar("SELECT VERSION()")
             .fetch_one(&mut *observer)
             .await
@@ -2145,15 +2161,18 @@ pub(crate) mod replay_tests {
     }
 
     pub(crate) async fn real_change_cases(
-        pool: &Arc<Pool>,
-        parent: &Authority,
-        feed: &str,
-        scope: &str,
-        target: &str,
-        pd_endpoint: &str,
+        fixture: ReplayFixture<'_>,
         observer: &mut MySqlConnection,
         change: Change,
     ) -> Value {
+        let ReplayFixture {
+            pool,
+            parent,
+            feed,
+            scope,
+            target,
+            pd_endpoint,
+        } = fixture;
         let version: String = sqlx::query_scalar("SELECT VERSION()")
             .fetch_one(&mut *observer)
             .await
@@ -3161,15 +3180,18 @@ pub(crate) mod replay_tests {
         }
 
         pub(crate) async fn real_table_cases(
-            pool: &Arc<Pool>,
-            parent: &Authority,
-            feed: &str,
-            scope: &str,
-            target: &str,
-            pd_endpoint: &str,
+            fixture: ReplayFixture<'_>,
             observer: &mut MySqlConnection,
             change: TableChange,
         ) -> Value {
+            let ReplayFixture {
+                pool,
+                parent,
+                feed,
+                scope,
+                target,
+                pd_endpoint,
+            } = fixture;
             let version: String = sqlx::query_scalar("SELECT VERSION()")
                 .fetch_one(&mut *observer)
                 .await
