@@ -83,6 +83,48 @@ class SharedSchemaGuardTest(unittest.TestCase):
             self.assertIn(detail, str(failure.exception))
 
 
+class TiFlashReadinessTest(unittest.TestCase):
+    def readiness(self, ready_on, alive=True):
+        script = SCRIPTS.parent / 'tests/integration_tests/_utils/check_tiflash_ready'
+        # Advance the shell's clock without sleeping. The probe still needs
+        # to succeed, even if the process stayed alive for the full minute.
+        command = '''
+            probes=0
+            i=60
+            sleep() { SECONDS=$((SECONDS + $1)); }
+            curl() {
+                [[ "$*" == *"--max-time 2"* && "$*" == *":17000/metrics" ]] || exit 2
+                probes=$((probes + 1))
+                ((probes >= ready_on))
+            }
+            source "$1" "$2" "$3"
+        '''
+        with tempfile.TemporaryDirectory() as logs:
+            (Path(logs) / 'error.log').write_text('startup diagnostic\n')
+            return subprocess.run(
+                ['bash', '-c', command, 'readiness', script,
+                 str(os.getpid()) if alive else '2147483647', logs],
+                env={**os.environ, 'ready_on': str(ready_on)}, text=True,
+                capture_output=True, timeout=5,
+            )
+
+    def test_slow_metrics_can_become_ready_after_tidb_startup(self):
+        result = self.readiness(12)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('TiFlash metrics ready', result.stdout)
+
+    def test_missing_metrics_fail_at_the_deadline(self):
+        result = self.readiness(100)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('startup diagnostic', result.stdout)
+        self.assertIn('Failed to start TiFlash', result.stderr)
+
+    def test_exited_process_cannot_be_masked_by_a_responding_endpoint(self):
+        result = self.readiness(1, alive=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('Failed to start TiFlash', result.stderr)
+
+
 class TiFlashConfigTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='integration-resource-')
