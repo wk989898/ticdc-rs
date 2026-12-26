@@ -20,6 +20,7 @@ mod wire;
 struct Resolution {
     scanned: u64,
     resolved: u64,
+    next_key: Option<Vec<u8>>,
 }
 fn raw_boundary(encoded: &[u8]) -> Result<Vec<u8>> {
     if encoded.is_empty() {
@@ -407,8 +408,14 @@ impl Resolver {
             return Ok(false);
         }
     }
-    async fn scan(&mut self, region_id: u64, cutoff: u64) -> Result<Resolution> {
-        let mut next = None;
+    async fn scan(
+        &mut self,
+        region_id: u64,
+        cutoff: u64,
+        repair: Option<Vec<u8>>,
+    ) -> Result<Resolution> {
+        let background = repair.is_some();
+        let mut next = repair;
         let mut counts = Resolution::default();
         loop {
             let route = self.pd.region_id(region_id).await?;
@@ -417,8 +424,12 @@ impl Resolver {
             let scope = self.pd.codec();
             let (lower, upper) =
                 scope.decode_comparable_bounds(&region.start_key, &region.end_key)?;
-            let start = next.clone().unwrap_or(raw_boundary(&lower)?);
+            let lower = raw_boundary(&lower)?;
             let end = raw_boundary(&upper)?;
+            let start = next
+                .take()
+                .filter(|key| key >= &lower && (end.is_empty() || key < &end))
+                .unwrap_or(lower);
             ensure!(
                 end.is_empty() || start < end,
                 "scan lock cursor passed region end"
@@ -449,6 +460,32 @@ impl Resolver {
                 "TiKV scan lock error: {:?}",
                 response.error
             );
+            // TiKV counts shared holders towards the page limit. The last
+            // wrapper can be truncated. Track its physical key before dropping
+            // read-only locks, even on a page containing no data locks.
+            if background {
+                let scanned: usize = response
+                    .locks
+                    .iter()
+                    .map(|lock| lock.shared_lock_infos.len().max(1))
+                    .sum();
+                if scanned >= PAGE {
+                    let last = response.locks.last().context("missing scan tail")?;
+                    let tail = last.shared_lock_infos.first().unwrap_or(last);
+                    let mut key = scope.decode_key(&tail.key)?.to_vec();
+                    ensure!(
+                        key >= start && (end.is_empty() || key < end),
+                        "invalid lock page boundary"
+                    );
+                    key.push(0);
+                    if end.is_empty() || key < end {
+                        counts.next_key = Some(key);
+                    }
+                }
+                response.locks.retain(|lock| {
+                    lock.shared_lock_infos.is_empty() && !matches!(lock.lock_type, 2 | 5 | 7 | 8)
+                });
+            }
             let mut locks = flatten(response.locks)?;
             // Validate the complete page before issuing any mutating request.
             for lock in &mut locks {
@@ -466,15 +503,28 @@ impl Resolver {
             self.final_status.clear();
             self.cleaned.clear();
             let mut live = false;
+            // A live result is only a hint to defer work on this page. Never
+            // carry it to another page, primary, zero-TTL or manual request.
+            let mut pending_groups = BTreeSet::new();
             for lock in &locks {
                 let resolve_started = std::time::Instant::now();
-                let pending = self.resolve(lock).await?;
+                let group = (lock.lock_version, lock.primary_lock.as_slice());
+                let foldable = background && lock.lock_ttl > 0 && !lock.use_async_commit;
+                let pending = if foldable && pending_groups.contains(&group) {
+                    true
+                } else {
+                    let pending = self.resolve(lock).await?;
+                    if foldable && pending {
+                        pending_groups.insert(group);
+                    }
+                    pending
+                };
                 crate::ticdc_metrics::pipeline::lock_resolve(!pending, resolve_started.elapsed());
                 counts.scanned += 1;
                 counts.resolved += u64::from(!pending);
                 live |= pending;
             }
-            if live || locks.len() < PAGE {
+            if background || live || locks.len() < PAGE {
                 return Ok(counts);
             }
             let last = locks
@@ -491,6 +541,15 @@ pub(crate) async fn resolve(pd: Pd, region: u64, cutoff: u64) -> Result<()> {
     resolve_counted(pd, region, cutoff).await.map(|_| ())
 }
 async fn resolve_counted(pd: Pd, region: u64, cutoff: u64) -> Result<Resolution> {
+    resolve_scan(pd, region, cutoff, None).await
+}
+
+async fn resolve_scan(
+    pd: Pd,
+    region: u64,
+    cutoff: u64,
+    repair: Option<Vec<u8>>,
+) -> Result<Resolution> {
     let result = tokio::time::timeout(
         Duration::from_secs(60),
         Resolver {
@@ -501,7 +560,7 @@ async fn resolve_counted(pd: Pd, region: u64, cutoff: u64) -> Result<Resolution>
             clock: None,
             routes: BTreeMap::new(),
         }
-        .scan(region, cutoff),
+        .scan(region, cutoff, repair),
     )
     .await
     .context("TiKV lock resolution timed out")
@@ -736,10 +795,18 @@ mod clock_test {
         }
         async fn kv_scan_lock(
             &self,
-            _: Request<kv::ScanLockRequest>,
+            request: Request<kv::ScanLockRequest>,
         ) -> Result<Response<kv::ScanLockResponse>, Status> {
+            let req = request.into_inner();
             Ok(Response::new(kv::ScanLockResponse {
-                locks: self.0.locks.clone(),
+                locks: self
+                    .0
+                    .locks
+                    .iter()
+                    .filter(|lock| lock.key >= req.start_key)
+                    .take(req.limit as usize)
+                    .cloned()
+                    .collect(),
                 ..Default::default()
             }))
         }
@@ -850,6 +917,42 @@ mod clock_test {
             })
             .collect()
     }
+    #[tokio::test]
+    async fn background_repair_scans_past_live_data_and_shared_readers() {
+        for shared in [false, true] {
+            let mut values = locks(PAGE, 60_000);
+            if shared {
+                for lock in &mut values {
+                    lock.shared_lock_infos = vec![lock.clone()];
+                    lock.lock_type = 7;
+                }
+            }
+            let mut expired = values[0].clone();
+            expired.key = b"z-expired".to_vec();
+            expired.lock_type = 0;
+            expired.shared_lock_infos.clear();
+            expired.primary_lock = b"a-expired".to_vec();
+            expired.lock_version -= 1;
+            expired.txn_size = 1;
+            values.push(expired);
+            let fixture = Fixture::new(values, None).await;
+            let page = resolve_scan(fixture.pd.clone(), 1, 20_000 << 18, Some(vec![]))
+                .await
+                .unwrap();
+            assert_eq!(page.resolved, 0);
+            assert_eq!(
+                fixture.state.status.lock().unwrap().len(),
+                usize::from(!shared)
+            );
+            assert_eq!(page.next_key.as_deref(), Some(b"key-1023\0".as_slice()));
+            let tail = resolve_scan(fixture.pd.clone(), 1, 20_000 << 18, page.next_key)
+                .await
+                .unwrap();
+            assert_eq!((tail.scanned, tail.resolved, tail.next_key), (1, 1, None));
+            assert_eq!(fixture.state.mutations.lock().unwrap().len(), 1);
+        }
+    }
+
     #[tokio::test]
     async fn live_lock_page_bounds_tso_requests_and_refreshes_authoritative_time() {
         let fixture = Fixture::new(locks(200, 60_000), Some((100, 13_000))).await;

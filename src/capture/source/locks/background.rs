@@ -1,5 +1,5 @@
 //! Native logpuller lock fences and bounded, cancellable background cleanup.
-use super::{resolve_counted, Pd};
+use super::{resolve_scan, Pd};
 use std::{
     collections::{BTreeMap, BTreeSet},
     ops::Bound::{Excluded, Included, Unbounded},
@@ -33,15 +33,18 @@ impl Default for Limit {
 struct Running {
     limit: Arc<Limit>,
     key: Key,
+    more: bool,
     _permit: OwnedSemaphorePermit,
 }
 impl Drop for Running {
     fn drop(&mut self) {
-        self.limit
-            .regions
-            .lock()
-            .unwrap()
-            .insert(self.key, (false, Instant::now() + COOLDOWN));
+        let mut regions = self.limit.regions.lock().unwrap();
+        if self.more {
+            // A full page yields its permit but stays eligible on the next tick.
+            regions.remove(&self.key);
+        } else {
+            regions.insert(self.key, (false, Instant::now() + COOLDOWN));
+        }
     }
 }
 impl Limit {
@@ -65,6 +68,7 @@ impl Limit {
         Some(Running {
             limit: self.clone(),
             key,
+            more: false,
             _permit: permit,
         })
     }
@@ -139,7 +143,10 @@ pub(crate) struct Background {
     checked: Instant,
     scopes: BTreeMap<(Vec<u8>, Vec<u8>), Scope>,
     cursor: u64,
-    tasks: JoinSet<()>,
+    // Continuations are tied to the subscription request. A Region replaced
+    // during split/merge must restart from its new lower bound.
+    pages: BTreeMap<u64, (u64, Vec<u8>)>,
+    tasks: JoinSet<Option<(u64, u64, Vec<u8>)>>,
 }
 impl Default for Background {
     fn default() -> Self {
@@ -147,6 +154,7 @@ impl Default for Background {
             checked: Instant::now(),
             scopes: BTreeMap::new(),
             cursor: 0,
+            pages: BTreeMap::new(),
             tasks: JoinSet::new(),
         }
     }
@@ -170,8 +178,12 @@ impl Background {
         }
         self.checked = now;
         while let Some(result) = self.tasks.try_join_next() {
-            if let Err(error) = result {
-                log::warn!("background lock resolver task: {error}");
+            match result {
+                Ok(Some((region, request, key))) => {
+                    self.pages.insert(region, (request, key));
+                }
+                Ok(None) => {}
+                Err(error) => log::warn!("background lock resolver task: {error}"),
             }
         }
         let mut regions = regions.collect::<Vec<_>>();
@@ -207,6 +219,9 @@ impl Background {
                     .or_insert((region.request, resolved));
             }
         }
+        self.pages.retain(|region, (request, _)| {
+            eligible.get(region).is_some_and(|(id, _)| id == request)
+        });
         static LIMIT: OnceLock<Arc<Limit>> = OnceLock::new();
         let limit = LIMIT.get_or_init(|| Arc::new(Limit::default()));
         // Retain the existing per-cluster concurrency, cooldown and fair cursor.
@@ -219,18 +234,28 @@ impl Background {
             };
             let mut pd = pd.clone();
             self.cursor = region;
+            let key = self
+                .pages
+                .remove(&region)
+                .map(|(_, key)| key)
+                .unwrap_or_default();
             self.tasks.spawn(async move {
-                let _running=running;
+                let mut running = running;
                 let result=async {
                     let(physical,logical)=pd.tso().await?;
                     let current=(physical as u64)<<18|logical as u64;
                     if let Some(cutoff)=target(resolved,current) {
-                        let counts=resolve_counted(pd,region,cutoff).await?;
+                        let counts=resolve_scan(pd,region,cutoff,Some(key)).await?;
                         log::info!("background lock resolution completed region={region} request={request} cutoff={cutoff} scanned={} resolved={}",counts.scanned,counts.resolved);
+                        return Ok(counts.next_key.map(|key|(region,request,key)));
                     }
-                    Ok::<_,anyhow::Error>(())
+                    Ok::<_,anyhow::Error>(None)
                 }.await;
-                if let Err(error)=result {log::warn!("background lock resolution retry region={region}: {error:#}");}
+                running.more = matches!(result, Ok(Some(_)));
+                result.unwrap_or_else(|error| {
+                    log::warn!("background lock resolution retry region={region}: {error:#}");
+                    None
+                })
             });
         }
     }
@@ -250,6 +275,9 @@ mod tests {
     #[tokio::test]
     async fn lock_tasks_deduplicate_clusters_bound_concurrency_and_release_after_abort() {
         let limit = Arc::new(Limit::default());
+        let mut page = limit.take((1, 10)).unwrap();
+        page.more = true;
+        drop(page);
         let first = limit.take((1, 10)).unwrap();
         assert!(limit.take((1, 10)).is_none());
         let second = limit.take((2, 10)).unwrap();
