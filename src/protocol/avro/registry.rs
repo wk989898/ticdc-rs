@@ -249,12 +249,18 @@ impl Confluent {
             .get(&url)
             .send()
             .await
-            .map_err(error)?
-            .bytes()
-            .await
-            .map_err(error)?;
+            .map_err(|e| error(e.without_url()))?;
+        // A failed request can return the same empty object as a healthy registry.
         ensure!(
-            response.as_ref() == b"{}",
+            response.status() == reqwest::StatusCode::OK,
+            Error(format!(
+                "schema registry connectivity check returned HTTP {}",
+                response.status().as_u16()
+            ))
+        );
+        let body = response.bytes().await.map_err(|e| error(e.without_url()))?;
+        ensure!(
+            body.as_ref() == b"{}",
             Error("schema registry connectivity check returned invalid response".into())
         );
         Ok(Self {

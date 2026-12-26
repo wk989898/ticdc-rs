@@ -1473,6 +1473,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn registry_probe_requires_http_ok_and_an_empty_object() {
+        use axum::{http::StatusCode, routing::get, Router};
+
+        let app = Router::new()
+            .route("/ok", get(|| async { "{}" }))
+            .route(
+                "/denied",
+                get(|| async { (StatusCode::UNAUTHORIZED, "{}") }),
+            )
+            .route("/created", get(|| async { (StatusCode::CREATED, "{}") }))
+            .route("/invalid", get(|| async { "unexpected-registry-reply" }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        Registry::open(&format!("http://{addr}/ok")).await.unwrap();
+        for (path, reason) in [
+            ("denied", "HTTP 401"),
+            ("created", "HTTP 201"),
+            ("invalid", "invalid response"),
+        ] {
+            let err = Registry::open(&format!("http://{addr}/{path}"))
+                .await
+                .err()
+                .expect("invalid registry probe must fail");
+            let message = err.to_string();
+            assert!(message.contains(reason), "{message}");
+            assert!(!message.contains("unexpected-registry-reply"));
+        }
+        server.abort();
+    }
+
+    #[tokio::test]
     async fn registry_http_headers_cache_versions_failure_and_retry() {
         use axum::{
             extract::{Path, State},
