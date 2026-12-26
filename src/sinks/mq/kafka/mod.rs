@@ -410,6 +410,9 @@ impl Spec {
                 "protocol" => protocol = value.to_string(),
                 "schema-registry" => avro.registry = value.to_string(),
                 "debezium-disable-schema" => debezium.disable_schema = value.parse()?,
+                "debezium-binary-handling-mode"
+                | "debezium-decimal-handling-mode"
+                | "debezium-bigint-unsigned-handling-mode" => {}
                 "avro-decimal-handling-mode" => avro.decimal = value.to_string(),
                 "avro-bigint-unsigned-handling-mode" => avro.unsigned = value.to_string(),
                 "avro-enable-watermark" => avro.watermark = value.parse()?,
@@ -429,6 +432,8 @@ impl Spec {
                 _ => anyhow::bail!("unsupported Kafka sink option {key}"),
             }
         }
+        debezium.handling =
+            crate::debezium::Handling::configured(&parsed, &Value::Null, protocol == "debezium")?;
         let rule = match parsed.query.get(b"ddl-dispatch-rule".as_slice()) {
             Some(_) => Some(std::str::from_utf8(parsed.get("ddl-dispatch-rule"))?),
             None => configured_ddl_rule,
