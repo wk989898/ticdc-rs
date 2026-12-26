@@ -517,9 +517,16 @@ def ddl_reentrant_evidence(case, artifacts, log):
         phases.append(dict(**item,events=found,passed=valid))
     text=log.read_text(errors='replace')
     rewinds=[int(n) for n in re.findall(r'resume changefeed \S+ from (\d+)',text)]
-    return dict(phases=phases,rewind_commit_tso=rewinds,
+    progress=[tuple(map(int, values)) for values in re.findall(
+        r'Verified DDL replay from=(\d+) commit=(\d+) target=(\d+) initial=(\d+) replayed=(\d+)', text)]
+    sentinels=re.findall(r'Verified sentinel counts t3=(\d+) t4=(\d+)',text)
+    return dict(phases=phases,rewind_commit_tso=[row[1] for row in progress],
+                rewind_checkpoints=rewinds,progress=progress,sentinels=sentinels,
                 passed=len(phases)==4 and all(v['passed'] for v in phases)
-                and rewinds==[v['events'][0]['commit_ts'] for v in phases])
+                and len(progress)==4 and rewinds==[row[0] for row in progress]
+                and all(0<start<commit==phase['events'][0]['commit_ts']<target<min(initial,replayed)
+                        for phase,(start,commit,target,initial,replayed) in zip(phases,progress))
+                and sentinels==[('1','0'),('0','1'),('1','0')])
 
 
 def ddl_timestamp_evidence(case, artifacts, log):

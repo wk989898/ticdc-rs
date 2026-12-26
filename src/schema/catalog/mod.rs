@@ -2015,6 +2015,7 @@ impl Multi {
         }
         let mut tx = self.down.begin().await?;
         lock(&mut tx, &self.feed, ts - 1).await?;
+        let mut exchange_tables = Vec::new();
         for change in changes.iter().filter(|c| {
             c.execute
                 && !historical
@@ -2033,15 +2034,7 @@ impl Multi {
                 .context("missing pre-DDL member")?
                 .table()?;
             if job["type"] == 42 {
-                crate::ddl_audit::live_table(
-                    &mut tx,
-                    &change.ddl.table,
-                    ts,
-                    &self.feed,
-                    control,
-                    &mut self.pd,
-                )
-                .await?;
+                exchange_tables.push((old, &change.ddl.table));
             } else {
                 crate::ddl_audit::live(
                     &mut tx,
@@ -2054,6 +2047,17 @@ impl Multi {
                 )
                 .await?;
             }
+        }
+        if !exchange_tables.is_empty() {
+            crate::ddl_audit::live_exchange(
+                &mut tx,
+                &exchange_tables,
+                ts,
+                &self.feed,
+                control,
+                &mut self.pd,
+            )
+            .await?;
         }
         for change in &changes {
             let fingerprint = if change.remove {
