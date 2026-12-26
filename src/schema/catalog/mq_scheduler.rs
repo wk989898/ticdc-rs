@@ -11,6 +11,7 @@ use crate::{
     },
 };
 use anyhow::Result;
+#[cfg(test)]
 use prost::Message;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -63,39 +64,32 @@ impl Scheduler {
             revision: self.revision,
             bytes: BTreeMap::new(),
         };
-        let mut after = pipeline.checkpoint;
-        while let Some(ts) = pipeline.store.next_stamp(after, end).await? {
-            let mut cursor = Vec::new();
-            loop {
-                let rows = pipeline.store.batch(ts, &cursor, None).await?;
-                if rows.is_empty() {
-                    break;
-                }
-                cursor.clone_from(&rows.last().unwrap().key);
-                for row in rows {
-                    self.measure_row(&mut result, &row);
-                }
-            }
-            after = ts;
-        }
+        pipeline
+            .store
+            .visit_sizes(pipeline.checkpoint, end, |key, size| {
+                self.measure_key(&mut result, key, size);
+            })?;
         Ok(Some(result))
     }
 
+    #[cfg(test)]
     fn measure_row(&self, measured: &mut Measurement, row: &crate::cdcpb::event::Row) {
-        if row.key.len() < 11 || row.key[0] != b't' || &row.key[9..11] != b"_r" {
+        self.measure_key(measured, &row.key, row.encoded_len() as u64);
+    }
+
+    fn measure_key(&self, measured: &mut Measurement, key: &[u8], size: u64) {
+        let Some(physical) = Table::record_table_id(key) else {
             return;
-        }
-        let physical = (u64::from_be_bytes(row.key[1..9].try_into().unwrap()) ^ (1 << 63)) as i64;
+        };
         let Some(ranges) = self.ranges.get(&physical) else {
             return;
         };
-        let key = crate::codec::comparable(&row.key);
+        let key = crate::codec::comparable(key);
         let index = ranges.partition_point(|range| range.replica.span.end <= key);
         if let Some(range) = ranges
             .get(index)
             .filter(|range| range.replica.span.start <= key && key < range.replica.span.end)
         {
-            let size = row.encoded_len() as u64;
             if let Some(bytes) = measured.bytes.get_mut(&range.replica.id) {
                 *bytes = bytes.saturating_add(size);
             } else {
@@ -366,6 +360,34 @@ mod tests {
                 assert!(next.tables[&table.id].spans.len() > 1);
             }
         }
+    }
+
+    #[tokio::test]
+    async fn measurement_projects_logical_sizes_within_the_pending_window() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let mut pipeline =
+            Pipeline::new([], 10, "sizes", &root, Default::default(), Arc::default()).await?;
+        let table = table();
+        let mut scheduler = Scheduler::default();
+        scheduler.install(&plan(&table), 7, &[table.clone()])?;
+        let mut large = row(&table, 9);
+        large.value = vec![7; 128 << 10];
+        for ts in [10, 11, 12] {
+            large.commit_ts = ts;
+            pipeline.store.committed(&large).await?;
+        }
+        let measured = scheduler.measure(&mut pipeline, 11).await?.unwrap();
+        assert_eq!(measured.bytes["left"], large.encoded_len() as u64);
+        assert_eq!(scheduler.bytes["left"], 0);
+        assert!(!pipeline
+            .store
+            .stats
+            .telemetry
+            .snapshot()
+            .contains_key("sorter_read"));
+        drop(pipeline);
+        std::fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     #[test]

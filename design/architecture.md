@@ -100,7 +100,10 @@ configuration. [Server options](../src/control/server_options/mod.rs) · [Sink b
 4. **Reconstruct committed events.** The pipeline matches prewrite and commit records, handles rollback and
    initialization, and orders assembled records by commit TSO. Data and DDL ranges contribute to the resolved
    frontier. A Region must finish initialization before its resolved reports can advance progress. The sorter
-   buffers unsettled transaction state and committed events in a local key-value store. The default `sorter-lsm`
+   stores committed events and initialization state in a local key-value store. After Region initialization,
+   the sorter can match prewrites in memory up to one sixteenth of its memory quota, capped at 8 MiB.
+   Overflow and prewrites already on disk continue to use the local store. Rollback, commit and Region
+   restart remove matching in-memory entries. The default `sorter-lsm`
    feature uses RocksDB. The `sorter-btree` feature selects redb. Each committed event occupies one primary entry.
    Readers use one consistent snapshot across all input ranges.
    [Transaction pipeline](../src/capture/pipeline.rs) · [Disk sorter](../src/capture/sorter/mod.rs) · [Sorter storage](../src/capture/sorter/storage/mod.rs)
@@ -156,6 +159,9 @@ writer keeps event boundaries. Collation folding can alias distinct rows, and fi
 intermediate change can leave consecutive inserts or deletes. Rows within an event can still
 share statements. The writer plans the required DELETE, UPDATE and INSERT scans after filtering,
 including any deferred replacements for key changes.
+The compaction planner keeps accepted rows and their filtering decisions for up to one
+sixteenth of the sorter memory quota. If the plan exceeds that limit, the writer
+reads the rows and persisted decisions from the sorter during execution.
 
 Explicit `safe-mode=true` applies grouped updates as DELETE followed by REPLACE, even
 for a single transaction. This restores missing target rows. Automatic retry and startup
@@ -204,7 +210,11 @@ logical length, followed by the encoded event or its payload reference.
 The default build follows TiCDC Event Store's table-first order. A writer can
 cover multiple physical tables. A directory of physical IDs lets a reader open
 one time range per table and merge the results when it needs a global frontier.
-A dispatcher with a narrower span filters the raw keys during the scan. The
+A dispatcher with a narrower span opens the relevant table range and checks
+the raw keys against its span. Resolved windows can cross commit boundaries
+within the page budget of 256 rows and the configured byte limit. A single
+oversized row can occupy a page by itself. Resuming the merge skips earlier
+tables only at the cursor's commit. Later commits still include those tables. The
 transaction build takes the physical table ID from `K` for routing. Within the
 same transaction the operation rank precedes the raw key across all tables.
 A reader can resume after an exact physical key inside a large transaction.
@@ -383,6 +393,12 @@ SQL replication normally uses a primary key or an eligible unique handle. Explic
 supported keyless-table paths with their own row-matching semantics. Generated expressions must be supported by the
 target. Kafka and Pulsar share routing and encoding decisions with protocol-specific transport. Broker partition and
 schema-registry configuration, table filters, and route options determine what consumers receive.
+Kafka can group encoded DML for a single partition into batches of up to 64 messages
+with an estimated size budget of 64 KiB or the configured message limit, whichever is
+smaller. Larger individual messages use the single-message path. The wire client
+sends a Produce request for the group. The librdkafka client queues messages in
+order and waits for delivery reports before acknowledging the group. DDL and
+resolved markers retain their individual delivery barriers.
 [Table eligibility](../src/schema/table_verifier.rs) · [SQL predicates](../src/sinks/sql/sql_transport/mod.rs) ·
 [MQ routing](../src/sinks/mq/mq_route/mod.rs)
 

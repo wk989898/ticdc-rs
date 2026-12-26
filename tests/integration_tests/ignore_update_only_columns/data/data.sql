@@ -130,3 +130,15 @@ INSERT INTO partial_uk (id, x, is_active, amount) VALUES (1, 7, 1, 100);
 -- Row 1 must release the unique key before row 2 can reuse it.
 UPDATE partial_uk SET is_active = 0 WHERE id = 1;
 INSERT INTO partial_uk (id, x, is_active, amount) VALUES (2, 7, 1, 100);
+
+CREATE TABLE index_input (
+  id INT PRIMARY KEY,
+  version INT NOT NULL,
+  derived_key INT AS (version + 1) VIRTUAL,
+  UNIQUE KEY uk_derived (derived_key)
+);
+INSERT INTO index_input (id, version) VALUES (1, 11);
+UPDATE index_input SET version = 12 WHERE id = 1;
+INSERT INTO index_input (id, version) VALUES (2, 11);
+
+CREATE TABLE finish_mark (id INT PRIMARY KEY);

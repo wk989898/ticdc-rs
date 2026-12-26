@@ -244,3 +244,53 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn canal_ddl_rule_survives_native_binding_with_uri_precedence() {
+    use serde_json::json;
+    let config = crate::native_toml::replica(
+        "[sink]\nprotocol='canal-json'\nddl-dispatch-rule='partition-zero'",
+    )
+    .unwrap();
+    assert_eq!(config["sink"]["ddl_dispatch_rule"], "partition-zero");
+    for (query, count) in [("", 1), ("?ddl-dispatch-rule=partition-all", 3)] {
+        let uri = format!("kafka://host/events{query}");
+        let prepared = crate::replica_validation::prepare(
+            &json!({"sink_uri":uri,"replica_config":config}),
+            |_| async { Ok(()) },
+        )
+        .await
+        .unwrap();
+        crate::native_create::runtime_guard(&prepared.replica, &uri)
+            .await
+            .unwrap();
+        assert_eq!(
+            prepared.replica["sink"]["ddl_dispatch_rule"],
+            if count == 1 {
+                "partition-zero"
+            } else {
+                "partition-all"
+            }
+        );
+        let spec = Spec::parse_native(&uri, &prepared.replica).unwrap();
+        let restored = serde_json::from_value(serde_json::to_value(spec).unwrap()).unwrap();
+        assert_eq!(partition_count(&restored, 3), count);
+    }
+    for uri in [
+        "kafka://host/events?protocol=open-protocol",
+        "pulsar://host/events?protocol=canal-json",
+        "kafka://host/events?ddl-dispatch-rule=unknown",
+        "kafka://host/events?ddl-dispatch-rule=",
+    ] {
+        assert!(
+            crate::replica_validation::prepare(
+                &json!({"sink_uri":uri,"replica_config":config}),
+                |_| async { Ok(()) }
+            )
+            .await
+            .is_err(),
+            "{uri}"
+        );
+    }
+}

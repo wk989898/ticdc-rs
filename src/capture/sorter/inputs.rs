@@ -163,8 +163,19 @@ impl Inputs {
             let db = if let Some(p) = part {
                 window.from = window.from.max(p.first);
                 window.through = window.through.min(p.through);
-                if !txn && window.table.is_none() && p.ranges.len() == 1 {
-                    window.table = Some(p.ranges[0].span.table_id as u64);
+                if !txn {
+                    if let Some(id) = window.table {
+                        // Range cursors remain sorted after partial retirement.
+                        if p.ranges
+                            .binary_search_by_key(&(id as i64), |r| r.span.table_id)
+                            .is_err()
+                            && !p.source.db.tables.read().unwrap().contains(&0)
+                        {
+                            continue;
+                        }
+                    } else if p.ranges.len() == 1 {
+                        window.table = Some(p.ranges[0].span.table_id as u64);
+                    }
                 }
                 &p.source.db
             } else {

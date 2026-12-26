@@ -431,6 +431,12 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     }
     let node_store = crate::sorter::Node::start(&options.directory.join("event-store"))?;
     log::info!("Event Store sorter-txn={}", crate::sorter::SORTER_TXN);
+    // Never create an unencrypted schema cache for an encrypted capture.
+    if base.encryption.is_none() {
+        if let Err(error) = node_store.open_schema(&options.directory.join("schema-store")) {
+            log::warn!("local schema store unavailable, using shared history: {error:#}");
+        }
+    }
     base.node_store = Some(node_store.clone());
     let mut payloads =
         crate::sorter::payloads::Cache::open(&options.directory.join("source-payloads"))?;

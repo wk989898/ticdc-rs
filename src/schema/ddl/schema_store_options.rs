@@ -45,7 +45,6 @@ impl Spec {
     }
 
     pub(crate) fn install(self) -> Result<()> {
-        ensure!(!self.enable_gc, "debug.schema-store.enable-gc requires local historical schema snapshot retirement, which is not implemented in Rust");
         if let Err(value) = CONFIG.set(self) {
             ensure!(
                 CONFIG.get() == Some(&value),
@@ -60,7 +59,7 @@ impl Spec {
     }
 }
 
-pub(super) fn configured() -> &'static Spec {
+pub(crate) fn configured() -> &'static Spec {
     static DEFAULT: OnceLock<Spec> = OnceLock::new();
     CONFIG
         .get()

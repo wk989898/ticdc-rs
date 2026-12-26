@@ -8,34 +8,34 @@ use tokio::sync::Semaphore;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct Spec {
+    #[serde(skip_serializing_if = "Split::is_default")]
+    span_split: Split,
     pending: i64,
     stuck_detection: bool,
     stuck_interval_ns: i64,
     log_regions: bool,
-    #[serde(skip_serializing_if = "Split::is_default")]
-    span_split: Split,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub(super) struct Split {
     pub enabled: bool,
-    pub threshold: usize,
-    pub per_span: usize,
+    pub region_threshold: usize,
+    pub region_count_per_span: usize,
 }
 
 impl Default for Split {
     fn default() -> Self {
         Self {
             enabled: true,
-            threshold: 500_000,
-            per_span: 100_000,
+            region_threshold: 500_000,
+            region_count_per_span: 100_000,
         }
     }
 }
 
 impl Split {
     pub(super) fn may_split(self, regions: usize) -> bool {
-        self.enabled && regions > self.threshold.max(self.per_span)
+        self.enabled && regions > self.region_threshold.max(self.region_count_per_span)
     }
 
     fn is_default(&self) -> bool {
@@ -61,8 +61,8 @@ impl Split {
                         .as_bool()
                         .with_context(|| format!("{path} must be a boolean"))?
                 }
-                "region-threshold" => self.threshold = count(200_000)?,
-                "region-count-per-span" => self.per_span = count(100_000)?,
+                "region-threshold" => self.region_threshold = count(200_000)?,
+                "region-count-per-span" => self.region_count_per_span = count(100_000)?,
                 _ => {}
             }
         }
@@ -73,8 +73,8 @@ impl Split {
 pub(super) async fn split() -> Split {
     let mut spec = CONFIG.get().copied().unwrap_or_default().span_split;
     if crate::failpoints::active("ticdc-rs/logpuller/scaleDownSpanSplitRegionCounts").await {
-        spec.threshold /= 50_000;
-        spec.per_span /= 50_000;
+        spec.region_threshold /= 50_000;
+        spec.region_count_per_span /= 50_000;
     }
     spec
 }
@@ -82,11 +82,11 @@ pub(super) async fn split() -> Split {
 impl Default for Spec {
     fn default() -> Self {
         Self {
+            span_split: Split::default(),
             pending: 32,
             stuck_detection: false,
             stuck_interval_ns: 300_000_000_000,
             log_regions: false,
-            span_split: Split::default(),
         }
     }
 }
@@ -192,11 +192,21 @@ mod tests {
         }
         assert_eq!(parse("").unwrap(), Split::default());
         assert_eq!(
+            parse("region-threshold=200000").unwrap().region_threshold,
+            200_000
+        );
+        assert_eq!(
+            parse("region-count-per-span=100000")
+                .unwrap()
+                .region_count_per_span,
+            100_000
+        );
+        assert_eq!(
             parse("enabled=false\nregion-threshold=200000\nregion-count-per-span=100000").unwrap(),
             Split {
                 enabled: false,
-                threshold: 200_000,
-                per_span: 100_000
+                region_threshold: 200_000,
+                region_count_per_span: 100_000
             }
         );
         for options in [

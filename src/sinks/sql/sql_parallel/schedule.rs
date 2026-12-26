@@ -13,6 +13,7 @@ pub(super) struct Node {
     primary: i64,
     target: String,
     rows: usize,
+    separate: bool,
     dependencies: BTreeMap<u64, Dependency>,
     following: BTreeSet<u64>,
     writer: Option<u32>,
@@ -78,6 +79,7 @@ impl Graph {
         primary: i64,
         target: String,
         rows: usize,
+        separate: bool,
         dependencies: BTreeSet<u64>,
     ) -> Result<()> {
         let mut deps = BTreeMap::new();
@@ -101,6 +103,7 @@ impl Graph {
                     primary,
                     target,
                     rows,
+                    separate,
                     dependencies: deps,
                     following: BTreeSet::new(),
                     writer: None,
@@ -224,12 +227,18 @@ impl Graph {
             let mut commits = Vec::new();
             let mut rows = 0usize;
             while let Some(ts) = lane.buffered.front() {
-                let size = self.nodes[ts].rows;
-                if !commits.is_empty() && rows.saturating_add(size) > self.max_rows {
+                let node = &self.nodes[ts];
+                let size = node.rows;
+                if !commits.is_empty()
+                    && (node.separate || rows.saturating_add(size) > self.max_rows)
+                {
                     break;
                 }
                 rows = rows.saturating_add(size);
                 commits.push(lane.buffered.pop_front().unwrap());
+                if node.separate {
+                    break;
+                }
             }
             if !commits.is_empty() {
                 // Only independent events can enter FIFO in an inverted TSO
@@ -416,6 +425,7 @@ mod pinned_mysql_sink_tests {
                     table.id,
                     table.qualified.clone(),
                     event["event"]["length"].as_u64().unwrap() as usize,
+                    false,
                     BTreeSet::new(),
                 )
                 .unwrap();
@@ -824,7 +834,7 @@ mod pinned_mysql_sink_tests {
             // Synthetic one-row events expose the production graph's capacity;
             // the original getter case contains no source rows or SQL execution.
             for ts in 1..=(expected_count * 2 + 3) {
-                graph.add(ts, 112, "test.t".to_owned(), 1, BTreeSet::new())?;
+                graph.add(ts, 112, "test.t".to_owned(), 1, false, BTreeSet::new())?;
             }
             graph.assign()?;
             let flushes = graph.flushes(1 << 20);
@@ -1994,8 +2004,15 @@ mod pinned_mysql_sink_tests {
 mod tests {
     use super::*;
     fn add(g: &mut Graph, ts: u64, rows: usize, deps: &[u64]) {
-        g.add(ts, 1, "one".into(), rows, deps.iter().copied().collect())
-            .unwrap();
+        g.add(
+            ts,
+            1,
+            "one".into(),
+            rows,
+            false,
+            deps.iter().copied().collect(),
+        )
+        .unwrap();
     }
     #[test]
     fn a_dependency_chain_enters_one_cache_before_its_predecessors_commit() {
@@ -2261,7 +2278,7 @@ mod tests {
     fn cache_affinity_never_combines_different_executing_captures() {
         let mut g = Graph::new(1, 8);
         add(&mut g, 10, 1, &[]);
-        g.add(20, 2, "two".into(), 1, [10].into()).unwrap();
+        g.add(20, 2, "two".into(), 1, false, [10].into()).unwrap();
         g.assign().unwrap();
         let jobs = g.flushes(1 << 20);
         assert_eq!(jobs.len(), 1);
@@ -2271,5 +2288,27 @@ mod tests {
         let jobs = g.flushes(1 << 20);
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].target, "two");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn ordered_events_are_flushed_individually_between_regular_batches() {
+    for workers in [1, 4] {
+        let mut graph = Graph::new(workers, 64);
+        for ts in 1..=6 {
+            let deps = (ts > 1).then_some(ts - 1).into_iter().collect();
+            graph
+                .add(ts, 42, "capture".into(), 1, matches!(ts, 3 | 4), deps)
+                .unwrap();
+        }
+        graph.assign().unwrap();
+        for expected in [vec![1, 2], vec![3], vec![4], vec![5, 6]] {
+            let mut batch = graph.flushes(1 << 20);
+            assert_eq!(batch.len(), 1);
+            let flush = batch.pop().unwrap();
+            assert_eq!(flush.commits, expected);
+            graph.finish(&flush.commits, flush.writer);
+        }
     }
 }

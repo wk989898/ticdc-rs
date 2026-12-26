@@ -71,10 +71,7 @@ impl Readers {
 // the DDL prefix must match exactly, including an empty resolved interval.
 #[derive(Default)]
 pub(super) struct Pages {
-    after: Vec<u8>,
-    spans: std::collections::VecDeque<u64>,
-    point: Option<u64>,
-    started: bool,
+    window: Option<crate::sorter::ScanWindow>,
 }
 
 impl Pages {
@@ -89,57 +86,23 @@ impl Pages {
             Operation::Span { route, .. } => Some(&route.span),
             _ => None,
         };
-        let transaction_order = matches!(header.operation, Operation::Transactions { .. });
-        let ts = header.ts;
-        let store = &mut pipeline.store;
-        if !self.started {
-            self.started = true;
-            self.point = if transaction_order {
-                header
-                    .checkpoint
-                    .checked_add(1)
-                    .filter(|first| *first <= ts)
-            } else if let Some(span) = span {
-                self.spans = store.span_stamps(header.after, ts, span).await?.into();
-                self.spans.pop_front()
-            } else if let Some(after) = header.after {
-                store.next_stamp(after, ts).await?
-            } else {
-                store.first(ts).await?
-            };
-        }
-        while let Some(current) = self.point {
+        let after = if matches!(header.operation, Operation::Transactions { .. }) {
+            pipeline.store.check_transaction_reader()?;
+            Some(header.checkpoint)
+        } else {
+            header.after
+        };
+        let window = self
+            .window
+            .get_or_insert_with(|| crate::sorter::ScanWindow::new(after, header.ts));
+        loop {
             if control.stopped() {
                 return Err(crate::worker::Stopped.into());
             }
-            let mut rows = if transaction_order {
-                let rows = store.transaction_page(current, ts, &self.after).await?;
-                self.point = rows.last().map(|r| r.commit_ts);
-                if self.point.is_none() {
-                    break;
-                }
-                rows
-            } else if let Some(span) = span {
-                store.batch_span(current, &self.after, span).await?
-            } else {
-                store.batch(current, &self.after, None).await?
+            let Some(mut rows) = window.next(&mut pipeline.store, span).await? else {
+                return Ok(None);
             };
-            if rows.is_empty() {
-                self.point = if let Some(span) = span {
-                    if self.spans.is_empty() {
-                        self.spans = store.span_stamps(Some(current), ts, span).await?.into();
-                    }
-                    self.spans.pop_front()
-                } else {
-                    store.next_stamp(current, ts).await?
-                };
-                self.after.clear();
-                continue;
-            }
-            self.after.clone_from(&rows.last().unwrap().key);
-            rows.retain(|r| {
-                !r.key.starts_with(&jobs.prefix) && span.is_none_or(|s| s.contains(&r.key))
-            });
+            rows.retain(|r| !r.key.starts_with(&jobs.prefix));
             if !rows.is_empty() {
                 for row in &mut rows {
                     row.r#type = crate::cdcpb::event::LogType::Committed as i32;
@@ -147,7 +110,6 @@ impl Pages {
                 return Ok(Some(rows));
             }
         }
-        Ok(None)
     }
 }
 

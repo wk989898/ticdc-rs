@@ -43,7 +43,7 @@ fn divide(span: Span, regions: &[&Subscription], config: Split) -> Vec<Child> {
     }
     let mut start = span.start;
     regions
-        .chunks(config.per_span)
+        .chunks(config.region_count_per_span)
         .map(|chunk| {
             let end = chunk.last().unwrap().end.clone().min(span.end.clone());
             Child {
@@ -291,8 +291,8 @@ mod tests {
     fn split_clips_outer_bounds_and_preserves_the_last_short_span() {
         let config = Split {
             enabled: true,
-            threshold: 4,
-            per_span: 2,
+            region_threshold: 4,
+            region_count_per_span: 2,
         };
         let parts = split(&regions(5), config);
         let ranges = parts
@@ -311,8 +311,8 @@ mod tests {
     fn incomplete_or_small_region_covers_stay_unsplit() {
         let config = Split {
             enabled: true,
-            threshold: 4,
-            per_span: 2,
+            region_threshold: 4,
+            region_count_per_span: 2,
         };
         let mut r = regions(5);
         for other in [
@@ -321,11 +321,11 @@ mod tests {
                 ..config
             },
             Split {
-                threshold: 5,
+                region_threshold: 5,
                 ..config
             },
             Split {
-                per_span: 5,
+                region_count_per_span: 5,
                 ..config
             },
         ] {

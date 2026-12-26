@@ -18,19 +18,16 @@ fn unique_columns(fingerprint: &str) -> Result<UniqueColumns> {
         .flatten()
         .filter(|index| index["is_unique"] == true || index["is_primary"] == true)
     {
-        for key in index["idx_cols"].as_array().into_iter().flatten() {
-            if let Some(name) = key["name"]["O"].as_str() {
-                direct.insert(name.to_ascii_lowercase());
-            }
-        }
         // A predicate change can release a partial unique key without
         // changing any of its indexed values.
-        for key in index["affect_column"].as_array().into_iter().flatten() {
-            if let Some(name) = key["name"]["O"].as_str().or_else(|| {
-                let offset = usize::try_from(key["offset"].as_u64()?).ok()?;
-                schema["cols"][offset]["name"]["O"].as_str()
-            }) {
-                inputs.insert(name.to_ascii_lowercase());
+        for (part, names) in [("idx_cols", &mut direct), ("affect_column", &mut inputs)] {
+            for key in index[part].as_array().into_iter().flatten() {
+                if let Some(name) = key["name"]["O"].as_str().or_else(|| {
+                    let offset = usize::try_from(key["offset"].as_u64()?).ok()?;
+                    schema["cols"][offset]["name"]["O"].as_str()
+                }) {
+                    names.insert(name.to_lowercase());
+                }
             }
         }
     }
@@ -43,14 +40,14 @@ fn unique_columns(fingerprint: &str) -> Result<UniqueColumns> {
         .filter(|col| col["generated_stored"] != true)
         .filter_map(|col| {
             let deps = col["dependences"].as_object().filter(|d| !d.is_empty())?;
-            Some((col["name"]["O"].as_str()?.to_ascii_lowercase(), deps))
+            Some((col["name"]["O"].as_str()?.to_lowercase(), deps))
         })
         .collect();
     if !virtuals.is_empty() {
         let mut pending: Vec<_> = direct.iter().chain(&inputs).cloned().collect();
         while let Some(name) = pending.pop() {
             if let Some(deps) = virtuals.get(&name) {
-                for dep in deps.keys().map(|k| k.to_ascii_lowercase()) {
+                for dep in deps.keys().map(|k| k.to_lowercase()) {
                     if inputs.insert(dep.clone()) {
                         pending.push(dep);
                     }
@@ -67,9 +64,13 @@ impl Column {
             indexed.direct.contains(name) || include_inputs && indexed.inputs.contains(name)
         };
         self.flag & 4 != 0
+            || (include_inputs && self.flag & 2 != 0)
             || contains(&self.name)
-            || self.name.bytes().any(|b| b.is_ascii_uppercase())
-                && contains(&self.name.to_ascii_lowercase())
+            || self
+                .name
+                .bytes()
+                .any(|b| b.is_ascii_uppercase() || !b.is_ascii())
+                && contains(&self.name.to_lowercase())
     }
 }
 

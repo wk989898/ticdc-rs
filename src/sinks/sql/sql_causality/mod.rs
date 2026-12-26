@@ -3,9 +3,14 @@ use crate::{cdcpb::event::Row, codec::Table};
 use anyhow::{Context, Result};
 use std::collections::BTreeSet;
 
+struct Part {
+    offset: usize,
+    byte_prefix: Option<usize>,
+}
+
 pub(crate) struct Keys {
     // Retain an unusable index's ordinal: it is part of the native key suffix.
-    indexes: Vec<Option<Vec<usize>>>,
+    indexes: Vec<Option<Vec<Part>>>,
     dispatcher: u64,
     serialize_table: bool,
 }
@@ -21,16 +26,21 @@ impl Keys {
         let schema: serde_json::Value = serde_json::from_str(&table.fingerprint)?;
         // A nullable key can disappear from just one image of an UPDATE.
         // Every event without a stable handle must share the same dependency.
-        let mut serialize_table = table.keyless() || !table.exact_compaction_handle();
+        let mut fallback = if table.keyless() {
+            Some("keyless")
+        } else if !table.exact_compaction_handle() {
+            Some("inexact_handle")
+        } else {
+            None
+        };
         let mut indexes = Vec::new();
         if table.integer {
-            indexes.extend(
-                table
-                    .columns
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, c)| (c.flag & 2 != 0).then_some(Some(vec![i]))),
-            );
+            indexes.extend(table.columns.iter().enumerate().filter_map(|(i, c)| {
+                (c.flag & 2 != 0).then_some(Some(vec![Part {
+                    offset: i,
+                    byte_prefix: None,
+                }]))
+            }));
         }
         for index in schema["index_info"].as_array().into_iter().flatten() {
             if index["is_primary"] != true && index["is_unique"] != true {
@@ -47,22 +57,41 @@ impl Keys {
                 let raw = crate::codec::index_column(&schema, key)?;
                 let offset = table.columns.iter().position(|c| raw["id"] == c.id);
                 let Some(offset) = offset.filter(|i| !table.columns[*i].generated()) else {
-                    serialize_table = true;
+                    fallback.get_or_insert("generated_or_missing");
                     offsets.clear();
                     break;
                 };
-                // A prefix or SQL collation can equate distinct byte strings.
-                // This applies to secondary unique indexes as well as handles.
-                serialize_table |= key["length"].as_u64().is_some_and(|n| n > 0)
-                    || !table.columns[offset].exact_key_bytes();
-                offsets.push(offset);
+                let column = &table.columns[offset];
+                let prefix = key["length"].as_u64().filter(|n| *n > 0);
+                // A binary character set counts bytes. A _bin collation on a
+                // text column can still count characters or ignore padding.
+                let byte_prefix = if let Some(len) = prefix {
+                    if column.binary_charset() && matches!(column.tp, 15 | 249..=254) {
+                        Some(usize::try_from(len)?)
+                    } else {
+                        fallback.get_or_insert("text_prefix");
+                        None
+                    }
+                } else {
+                    if !column.exact_key_bytes() {
+                        fallback.get_or_insert("collation");
+                    }
+                    None
+                };
+                offsets.push(Part {
+                    offset,
+                    byte_prefix,
+                });
             }
             indexes.push((!offsets.is_empty()).then_some(offsets));
+        }
+        if let Some(reason) = fallback {
+            crate::ticdc_metrics::pipeline::sql_table_fallback(reason);
         }
         Ok(Self {
             indexes,
             dispatcher,
-            serialize_table,
+            serialize_table: fallback.is_some(),
         })
     }
 
@@ -70,12 +99,17 @@ impl Keys {
         let mut result = Vec::new();
         for (ordinal, index) in self.indexes.iter().enumerate() {
             let Some(index) = index else { continue };
-            if index.iter().any(|i| values[*i] == "NULL") {
+            if index.iter().any(|part| values[part.offset] == "NULL") {
                 continue;
             }
             let mut key = Vec::new();
-            for i in index {
-                key.extend(table.columns[*i].key_bytes(&values[*i])?);
+            for part in index {
+                let i = part.offset;
+                let mut bytes = table.columns[i].key_bytes(&values[i])?;
+                if let Some(len) = part.byte_prefix {
+                    bytes.truncate(len);
+                }
+                key.extend(bytes);
                 key.push(0);
             }
             key.extend_from_slice(&(ordinal as u64).to_be_bytes());
@@ -352,6 +386,20 @@ mod tests {
         assert!(!serialized(&schema)?);
         schema["index_info"][0]["idx_cols"][0]["length"] = json!(3);
         assert!(serialized(&schema)?);
+        schema["cols"][1]["type"]["Charset"] = json!("binary");
+        schema["cols"][1]["type"]["Collate"] = json!("binary");
+        let table = Table::from_value(&schema, "db", "t")?;
+        let keys = Keys::new(&table, 120)?;
+        assert!(!keys.serialize_table);
+        let secondary = |hex: &str| -> Result<Vec<u8>> {
+            Ok(keys
+                .image(&table, &["1".into(), format!("X'{hex}'")])?
+                .pop()
+                .unwrap())
+        };
+        assert_eq!(secondary("41002061")?, secondary("41002062")?);
+        assert_ne!(secondary("41002061")?, secondary("61002061")?);
+        assert_ne!(secondary("410020")?, secondary("4100")?);
         schema["index_info"] = json!([]);
         assert!(!serialized(&schema)?);
         Ok(())

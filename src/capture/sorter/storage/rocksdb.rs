@@ -40,6 +40,14 @@ impl Engine {
     }
 
     pub(super) fn write(&self, tx: WriteTransaction) -> Result<()> {
+        self.write_batch(tx, false)
+    }
+
+    pub(super) fn write_schema(&self, tx: WriteTransaction) -> Result<()> {
+        self.write_batch(tx, true)
+    }
+
+    fn write_batch(&self, tx: WriteTransaction, durable: bool) -> Result<()> {
         let mut batch = WriteBatch::default();
         for (key, value) in tx.changes {
             match value {
@@ -53,7 +61,7 @@ impl Engine {
         if !batch.is_empty() {
             // A new sorter session rebuilds from the durable changefeed checkpoint.
             let mut options = WriteOptions::default();
-            options.disable_wal(true);
+            options.disable_wal(!durable);
             blocking(|| self.0.write_opt(batch, &options)).map_err(failure)?;
         }
         Ok(())

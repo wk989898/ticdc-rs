@@ -136,9 +136,14 @@ impl<'k> Scan<'k> {
             let mut lo = prefix(id, self.from);
             let hi = storage::end(prefix(id, self.through));
             if let Some(cursor) = self.after {
-                // For a table scan only the cursor's own commit is paged.
-                // A larger table prefix is already strictly after the cursor.
-                if cursor >= lo.as_slice() {
+                // The merge orders by commit first, then table. Earlier tables
+                // are exhausted only for the cursor's commit, not later ones.
+                if id.is_some() && cursor[1..9] > lo[1..9] {
+                    let commit = u64::from_be_bytes(cursor[9..17].try_into().unwrap());
+                    if commit >= self.from {
+                        lo = storage::end(prefix(id, commit));
+                    }
+                } else if cursor >= lo.as_slice() {
                     lo.clear();
                     lo.extend_from_slice(cursor);
                     lo.push(0);

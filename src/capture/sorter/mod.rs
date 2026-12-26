@@ -222,7 +222,7 @@ impl Drop for Files {
     }
 }
 struct DeliveryPage {
-    ts: u64,
+    // Use the full delivery key so repeated updates in one page stay distinct.
     decisions: BTreeMap<Vec<u8>, Option<u8>>,
 }
 
@@ -258,6 +258,91 @@ impl DispatchView {
     }
 }
 
+/// Bounded scan over an immutable resolved window. A page may contain
+/// several commits, or stop in the middle of a large one.
+pub(crate) struct ScanWindow {
+    next: Option<u64>,
+    through: u64,
+    after: Vec<u8>,
+}
+
+impl ScanWindow {
+    pub(crate) fn new(after: Option<u64>, through: u64) -> Self {
+        Self {
+            next: after.map_or(Some(0), |ts| ts.checked_add(1)),
+            through,
+            after: Vec::new(),
+        }
+    }
+
+    pub(crate) async fn next(
+        &mut self,
+        store: &mut Store,
+        span: Option<&crate::source::Span>,
+    ) -> Result<Option<Vec<EventRow>>> {
+        let Some(mut from) = self.next.filter(|ts| *ts <= self.through) else {
+            return Ok(None);
+        };
+        if let Some(set) = &store.selection {
+            let Some(&first) = set.get(set.partition_point(|&ts| ts < from)) else {
+                return Ok(None);
+            };
+            if first > self.through {
+                return Ok(None);
+            }
+            from = first;
+        }
+        let (rows, exhausted) = store
+            .batch_range(from, self.through, &self.after, None, span)
+            .await?;
+        self.next = None;
+        let Some(last) = rows.last() else {
+            return Ok(None);
+        };
+        if !exhausted {
+            self.next = Some(last.commit_ts);
+            self.after.clone_from(&last.key);
+        }
+        Ok(Some(rows))
+    }
+}
+
+// Only initialized regions use the in-memory fast path. The entry key
+// contains region, start TSO and record key, just like the disk matcher.
+#[derive(Default)]
+struct LivePrewrites {
+    rows: BTreeMap<Vec<u8>, EventRow>,
+    bytes: usize,
+}
+
+impl LivePrewrites {
+    fn cost(key: &[u8], row: &EventRow) -> usize {
+        // Includes node overhead, the stored key and the row's owned buffers.
+        512 + key.len() + row.key.capacity() + row.value.capacity() + row.old_value.capacity()
+    }
+
+    fn take(&mut self, key: &[u8]) -> Option<EventRow> {
+        let row = self.rows.remove(key)?;
+        self.bytes -= Self::cost(key, &row);
+        Some(row)
+    }
+
+    fn clear_region(&mut self, region: u64) {
+        let start = storage::key(Index::Prewrite, &[&region.to_be_bytes()]);
+        while let Some((key, _)) = self.rows.range(start.clone()..).next() {
+            if !key.starts_with(&start) {
+                break;
+            }
+            self.take(&key.clone());
+        }
+    }
+}
+
+fn keep_prewrite(old: &EventRow, new: &EventRow) -> bool {
+    new.generation < old.generation
+        || new.value.is_empty() && (!old.value.is_empty() || new.old_value.is_empty())
+}
+
 pub struct Store {
     inputs: inputs::Inputs,
     input_plans: bool,
@@ -272,6 +357,8 @@ pub struct Store {
     disk_sample: Option<DiskSample>,
     // Only the most recent commit can use the single-group duplicate fast path.
     latest_group: Option<(u64, Option<(u64, u8)>)>,
+    frame_max: Option<u64>,
+    live_prewrites: LivePrewrites,
     // The committed range strictly below this TSO has already been cleaned.
     cleaned_before: u64,
     pub spec: Spec,
@@ -711,6 +798,8 @@ impl Store {
             usage: Default::default(),
             disk_sample: None,
             latest_group: None,
+            frame_max: None,
+            live_prewrites: LivePrewrites::default(),
             cleaned_before: 0,
             spec,
             stats,
@@ -747,6 +836,8 @@ impl Store {
             usage: Default::default(),
             disk_sample: None,
             latest_group: None,
+            frame_max: None,
+            live_prewrites: LivePrewrites::default(),
             cleaned_before: 0,
             spec: Spec {
                 memory_quota_bytes: memory,
@@ -790,15 +881,36 @@ impl Store {
         Ok(())
     }
 
+    pub(crate) async fn live_prewrite(&mut self, region: u64, row: EventRow) -> Result<()> {
+        ensure!(!self.read_only, "attempt to write a read-only source cache");
+        let key = Self::region_key(Index::Prewrite, region, &row);
+        let previous = self.live_prewrites.rows.get(&key);
+        if previous.is_some_and(|old| keep_prewrite(old, &row)) {
+            return Ok(());
+        }
+        let bytes = self.live_prewrites.bytes
+            - previous.map_or(0, |old| LivePrewrites::cost(&key, old))
+            + LivePrewrites::cost(&key, &row);
+        let budget = (self.spec.memory_quota_bytes / 16).min(8 << 20) as usize;
+        // A prewrite from initialization or an earlier spill must keep
+        // matching on disk, even if memory has since become available.
+        if bytes <= budget && (previous.is_some() || !self.db.contains(self.tx.as_ref(), &key)?) {
+            self.live_prewrites.rows.insert(key, row);
+            self.live_prewrites.bytes = bytes;
+            return Ok(());
+        }
+        self.prewrite(region, &row).await?;
+        self.live_prewrites.take(&key);
+        Ok(())
+    }
+
     pub async fn prewrite(&mut self, region: u64, row: &EventRow) -> Result<()> {
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         let key = Self::region_key(Index::Prewrite, region, row);
         let old = self.get(&key)?;
         if let Some(old) = &old {
             let prewrite = self.decode_row(old).context("corrupt cached prewrite")?;
-            if row.generation < prewrite.generation
-                || row.value.is_empty() && (!prewrite.value.is_empty() || row.old_value.is_empty())
-            {
+            if keep_prewrite(&prewrite, row) {
                 return Ok(());
             }
         }
@@ -841,11 +953,12 @@ impl Store {
     }
 
     pub async fn delivery_plan(&mut self, row: &EventRow) -> Result<Option<u8>> {
+        let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
         if let Some(saved) = self
             .delivery_page
             .as_ref()
-            .filter(|page| page.ts == row.commit_ts && self.can_reuse_delivery_page())
-            .and_then(|page| page.decisions.get(row.key.as_slice()))
+            .filter(|_| self.can_reuse_delivery_page())
+            .and_then(|page| page.decisions.get(&key))
         {
             return Ok(*saved);
         }
@@ -853,7 +966,6 @@ impl Store {
         {
             self.delivery_lookups += 1;
         }
-        let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
         if let Some(local) = &self.dispatch {
             let db = &local.plans;
             return Ok(db
@@ -943,17 +1055,35 @@ impl Store {
         {
             self.delivery_updates += 1;
         }
-        if let Some(saved) = self
-            .delivery_page
-            .as_mut()
-            .filter(|page| page.ts == row.commit_ts)
-            .and_then(|page| page.decisions.get_mut(row.key.as_slice()))
-        {
+        if let Some(saved) = self.delivery_page.as_mut().and_then(|page| {
+            let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
+            page.decisions.get_mut(&key)
+        }) {
             *saved = Some(plan);
         }
     }
 
     async fn write_pending(&mut self, row: &EventRow, replacing: bool) -> Result<()> {
+        // Encode small, plain rows directly after the logical length.
+        // Keep compression, shared payloads and encryption on the full path.
+        let size = row.encoded_len();
+        if size < row_storage::MIN_RAW
+            && self._files.encryption.is_none()
+            && !self
+                .event_store_compression
+                .is_some_and(|spec| spec.compress(row))
+        {
+            ensure!(!self.read_only, "attempt to write a read-only source cache");
+            if self.event_store_compression.is_some() {
+                self.stats
+                    .event_store_plain_encodes
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+            let mut value = Vec::with_capacity(8 + size);
+            value.extend_from_slice(&(size as u64).to_be_bytes());
+            row.encode(&mut value)?;
+            return self.write_event(row, replacing, size as u64, value).await;
+        }
         let encoded = self.encode_row(row).await?;
         self.write_encoded_pending(row, replacing, encoded).await
     }
@@ -963,6 +1093,22 @@ impl Store {
         row: &EventRow,
         replacing: bool,
         encoded: row_storage::Encoded,
+    ) -> Result<()> {
+        let size = encoded
+            .logical_size
+            .map_or(encoded.bytes.len() as u64, |n| n as u64);
+        let mut value = Vec::with_capacity(8 + encoded.bytes.len());
+        value.extend_from_slice(&size.to_be_bytes());
+        value.extend_from_slice(&encoded.bytes);
+        self.write_event(row, replacing, size, value).await
+    }
+
+    async fn write_event(
+        &mut self,
+        row: &EventRow,
+        replacing: bool,
+        size: u64,
+        value: Vec<u8>,
     ) -> Result<()> {
         self.delivery_page = None;
         let ts = row.commit_ts;
@@ -986,13 +1132,25 @@ impl Store {
                     if ts == max {
                         self.latest_group = Some((ts, None));
                     }
-                    events::lookup(
-                        &self.db,
-                        &mut self.db.view(self.tx.as_mut())?,
-                        txn,
-                        ts,
-                        &row.key,
-                    )?
+                    // Above the high watermark at begin(), only the pending
+                    // overlay can contain this (table, commit) prefix.
+                    let prefix = &key[..if txn { 9 } else { 17 }];
+                    let fresh = self.frame_max.is_none_or(|max| ts > max)
+                        && self
+                            .tx
+                            .as_ref()
+                            .is_some_and(|tx| !self.db.pending_prefix(tx, prefix));
+                    if fresh {
+                        None
+                    } else {
+                        events::lookup(
+                            &self.db,
+                            &mut self.db.view(self.tx.as_mut())?,
+                            txn,
+                            ts,
+                            &row.key,
+                        )?
+                    }
                 }
             }
             _ => {
@@ -1005,12 +1163,6 @@ impl Store {
                 "duplicate (commit TSO, record key) in dispatcher stream",
             ));
         }
-        let size = encoded
-            .logical_size
-            .map_or(encoded.bytes.len() as u64, |n| n as u64);
-        let mut value = Vec::with_capacity(8 + encoded.bytes.len());
-        value.extend_from_slice(&size.to_be_bytes());
-        value.extend_from_slice(&encoded.bytes);
         let old = old
             .map(|(k, v)| Event::parse(txn, k.into(), v))
             .transpose()?;
@@ -1082,6 +1234,11 @@ impl Store {
 
     pub async fn commit(&mut self, region: u64, mut row: EventRow) -> Result<Option<EventRow>> {
         let key = Self::region_key(Index::Prewrite, region, &row);
+        if let Some(prewrite) = self.live_prewrites.take(&key) {
+            row.value = prewrite.value;
+            row.old_value = prewrite.old_value;
+            return Ok(Some(row));
+        }
         if let Some(raw) = self.get(&key)? {
             let prewrite = self.decode_row(&raw).context("corrupt cached prewrite")?;
             row.value = prewrite.value;
@@ -1099,6 +1256,9 @@ impl Store {
 
     pub async fn rollback(&mut self, region: u64, row: &EventRow) -> Result<()> {
         let key = Self::region_key(Index::Prewrite, region, row);
+        if self.live_prewrites.take(&key).is_some() {
+            return Ok(());
+        }
         let raw = self.get(&key)?;
         self.mutate(|db, tx, _| Self::remove_raw(db, tx, key, raw.as_deref())).await
     }
@@ -1189,6 +1349,7 @@ impl Store {
     }
 
     pub async fn restart_region(&mut self, region: u64) -> Result<()> {
+        self.live_prewrites.clear_region(region);
         for (index, raw) in [
             (Index::Prewrite, true),
             (Index::Commit, true),
@@ -1499,16 +1660,43 @@ impl Store {
         })
     }
 
+    fn dispatch_table(&self) -> Option<u64> {
+        self.dispatch
+            .as_ref()?
+            .span
+            .as_ref()
+            .map(|s| s.table_id as u64)
+    }
+
+    /// Scheduling needs the raw key and logical length, never the payload.
+    pub(crate) fn visit_sizes(
+        &mut self,
+        after: u64,
+        through: u64,
+        mut visit: impl FnMut(&[u8], u64),
+    ) -> Result<()> {
+        if after >= through {
+            return Ok(());
+        }
+        storage::blocking(|| {
+            let scan = Scan::new(self.transaction_order, after + 1, through);
+            let view = self.db.view(self.tx.as_mut())?;
+            for item in self.inputs.range(&self.db, &view, scan)? {
+                let (event, _) = item?;
+                visit(event.raw(), event.size);
+            }
+            Ok(())
+        })
+    }
+
     pub(crate) async fn transaction_size(&mut self, ts: u64) -> Result<(usize, usize)> {
+        let mut scan = Scan::new(self.transaction_order, ts, ts);
+        scan.table = self.dispatch_table();
         storage::blocking(|| {
             let mut view = self.db.view(self.tx.as_mut())?;
             let mut count = 0;
             let mut bytes = 0;
-            for entry in self.inputs.range(
-                &self.db,
-                &mut view,
-                Scan::new(self.transaction_order, ts, ts),
-            )? {
+            for entry in self.inputs.range(&self.db, &mut view, scan)? {
                 let (event, _) = entry?;
                 if self
                     .dispatch
@@ -1564,7 +1752,7 @@ impl Store {
         after: &[u8],
         prefix: Option<&[u8]>,
     ) -> Result<Vec<EventRow>> {
-        self.batch_range(ts, ts, after, prefix, None).await
+        Ok(self.batch_range(ts, ts, after, prefix, None).await?.0)
     }
 
     pub(crate) async fn batch_span(
@@ -1573,9 +1761,18 @@ impl Store {
         after: &[u8],
         span: &crate::source::Span,
     ) -> Result<Vec<EventRow>> {
-        self.batch_range(ts, ts, after, None, Some(span)).await
+        Ok(self.batch_range(ts, ts, after, None, Some(span)).await?.0)
     }
 
+    pub(crate) fn check_transaction_reader(&self) -> Result<()> {
+        ensure!(
+            self.transaction_order && self.selection.is_none(),
+            "invalid transaction sorter window"
+        );
+        Ok(())
+    }
+
+    #[cfg(test)]
     /// A frame may cross commit boundaries. The receiver still checks each
     /// (commit TSO, start TSO) and commits each source transaction separately.
     pub(crate) async fn transaction_page(
@@ -1584,11 +1781,9 @@ impl Store {
         upper: u64,
         after: &[u8],
     ) -> Result<Vec<EventRow>> {
-        ensure!(
-            self.transaction_order && self.selection.is_none() && ts <= upper,
-            "invalid transaction sorter window"
-        );
-        self.batch_range(ts, upper, after, None, None).await
+        self.check_transaction_reader()?;
+        ensure!(ts <= upper, "invalid transaction sorter window");
+        Ok(self.batch_range(ts, upper, after, None, None).await?.0)
     }
 
     async fn batch_range(
@@ -1598,10 +1793,10 @@ impl Store {
         after: &[u8],
         prefix: Option<&[u8]>,
         span: Option<&crate::source::Span>,
-    ) -> Result<Vec<EventRow>> {
+    ) -> Result<(Vec<EventRow>, bool)> {
         let started = Instant::now();
         let result = self.read_batch(ts, upper, after, prefix, span).await;
-        if let Ok((_, bytes)) = &result {
+        if let Ok((_, bytes, _)) = &result {
             if self._files.event_store_usage.get().is_some() {
                 let metrics = &*crate::ticdc_metrics::CAPTURE;
                 metrics.store_reads.inc();
@@ -1613,10 +1808,10 @@ impl Store {
             "sorter_read",
             started.elapsed(),
             result.is_ok(),
-            result.as_ref().map_or(0, |(rows, _)| rows.len() as u64),
-            result.as_ref().map_or(0, |(_, bytes)| *bytes as u64),
+            result.as_ref().map_or(0, |(rows, _, _)| rows.len() as u64),
+            result.as_ref().map_or(0, |(_, bytes, _)| *bytes as u64),
         );
-        result.map(|(rows, _)| rows)
+        result.map(|(rows, _, exhausted)| (rows, exhausted))
     }
 
     async fn read_batch(
@@ -1626,9 +1821,9 @@ impl Store {
         after: &[u8],
         prefix: Option<&[u8]>,
         span: Option<&crate::source::Span>,
-    ) -> Result<(Vec<EventRow>, usize)> {
+    ) -> Result<(Vec<EventRow>, usize, bool)> {
         self.delivery_page = None;
-        let reuse = ts == upper && self.can_reuse_delivery_page();
+        let reuse = self.can_reuse_delivery_page();
         let files = self._files.clone();
         let _reading = payloads::Reading::new(&files.pins);
         ensure!(
@@ -1655,6 +1850,7 @@ impl Store {
                 .and_then(crate::codec::Table::record_table_id)
                 .map(|id| id as u64)
         });
+        scan.table = scan.table.or_else(|| self.dispatch_table());
         let cursor;
         if !after.is_empty() {
             scan.after = Some(
@@ -1681,16 +1877,24 @@ impl Store {
             );
         }
         let mut page = reuse.then(|| DeliveryPage {
-            ts,
             decisions: BTreeMap::new(),
         });
-        let selected = storage::blocking(|| -> Result<_> {
+        let (selected, exhausted) = storage::blocking(|| -> Result<_> {
             let view = self.db.view(self.tx.as_mut())?;
             let mut entries = Vec::new();
             let mut bytes = 0usize;
+            let mut exhausted = true;
             for pair in self.inputs.range(&self.db, &view, scan)? {
                 let (event, owner) = pair?;
                 let key = event.raw();
+                if ts != upper
+                    && self
+                        .selection
+                        .as_ref()
+                        .is_some_and(|set| set.binary_search(&event.ts).is_err())
+                {
+                    continue;
+                }
                 if self.dispatch.as_ref().is_some_and(|v| !v.includes(key))
                     || prefix.is_some_and(|p| !key.starts_with(p))
                     || span.is_some_and(|s| !s.contains(key))
@@ -1699,11 +1903,13 @@ impl Store {
                 }
                 let size = usize::try_from(event.size)?;
                 if !entries.is_empty() && bytes.saturating_add(size) > budget {
+                    exhausted = false;
                     break;
                 }
                 bytes += size;
                 entries.push((event, owner));
                 if entries.len() == 256 || bytes >= budget {
+                    exhausted = false;
                     break;
                 }
             }
@@ -1713,14 +1919,13 @@ impl Store {
             if let Some(page) = &mut page {
                 let mut view = view;
                 for (e, _) in &entries {
-                    let decision = self
-                        .db
-                        .get(&mut view, &Self::row_key(Index::Delivery, e.ts, e.raw()))?;
+                    let key = Self::row_key(Index::Delivery, e.ts, e.raw());
+                    let decision = self.db.get(&mut view, &key)?;
                     page.decisions
-                        .insert(e.raw().to_vec(), decision.and_then(|v| v.first().copied()));
+                        .insert(key, decision.and_then(|v| v.first().copied()));
                 }
             }
-            Ok(entries)
+            Ok((entries, exhausted))
         })?;
         let mut rows = Vec::with_capacity(selected.len());
         let mut bytes = 0;
@@ -1765,7 +1970,7 @@ impl Store {
             ));
             self.delivery_page = page;
         }
-        Ok((rows, bytes))
+        Ok((rows, bytes, exhausted))
     }
 
     // Read a bounded page from one physical table (or the transaction stream).
@@ -1972,6 +2177,7 @@ impl Store {
             "source cache already writing or read-only"
         );
         self.delivery_page = None;
+        self.frame_max = self.latest_group.map(|(ts, _)| ts);
         self.tx = Some(self.db.begin(self.usage)?);
         Ok(())
     }
@@ -2066,9 +2272,10 @@ impl Store {
 impl Store {
     pub(crate) fn prewrite_count(&mut self) -> Result<usize> {
         let start = storage::key(Index::Prewrite, &[]);
-        Ok(self
-            .entries(start.clone()..storage::end(start), usize::MAX)?
-            .len())
+        Ok(self.live_prewrites.rows.len()
+            + self
+                .entries(start.clone()..storage::end(start), usize::MAX)?
+                .len())
     }
 
     pub(crate) fn fail_cleanup_after(&mut self, batches: usize) {
@@ -3990,6 +4197,108 @@ mod transaction_tests {
     }
 
     #[tokio::test]
+    async fn live_prewrites_preserve_spills_generations_and_region_boundaries() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let mut store = open(&root, "matching").await?;
+        let mut raw = record(1, 20, 1);
+        raw.generation = 2;
+        store.live_prewrite(1, raw.clone()).await?;
+        store.live_prewrite(2, raw.clone()).await?;
+        assert_eq!(store.live_prewrites.rows.len(), 2);
+        let mut stale = raw.clone();
+        stale.generation = 1;
+        stale.value = vec![8; 128];
+        store.live_prewrite(1, stale.clone()).await?;
+        store.restart_region(2).await?;
+        assert_eq!(store.live_prewrites.rows.len(), 1);
+        let mut commit = raw.clone();
+        commit.value.clear();
+        assert_eq!(store.commit(1, commit.clone()).await?, Some(raw.clone()));
+        assert_eq!(store.live_prewrites.bytes, 0);
+        store.memory_budget(16 << 10).await?;
+        store.live_prewrite(1, raw.clone()).await?;
+        raw.value = vec![9; 2048];
+        store.live_prewrite(1, raw.clone()).await?;
+        assert_eq!(store.live_prewrites.bytes, 0);
+        store.live_prewrite(1, stale).await?;
+        assert_eq!(store.commit(1, commit).await?, Some(raw));
+        let row = record(2, 30, 1);
+        store.live_prewrite(1, row.clone()).await?;
+        store.rollback(1, &row).await?;
+        assert_eq!(store.prewrite_count()?, 0);
+        assert_eq!(store.live_prewrites.bytes, 0);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn window_keeps_delivery_plans_separate_for_repeated_keys() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let mut store = open(&root, "plans").await?;
+        let first = record(1, 10, 1);
+        let second = record(1, 11, 1);
+        store.received(&first).await?;
+        store.received(&second).await?;
+        store.set_delivery_plan(&first, 6).await?;
+        store.reuse_delivery_pages();
+        let mut window = ScanWindow::new(None, 11);
+        let rows = window.next(&mut store, None).await?.unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(store.delivery_plan(&rows[0]).await?, Some(6));
+        assert_eq!(store.delivery_plan(&rows[1]).await?, None);
+        store.set_delivery_plan(&rows[1], 0).await?;
+        assert_eq!(store.delivery_plan(&rows[1]).await?, Some(0));
+        assert_eq!(store.delivery_plan(&rows[0]).await?, Some(6));
+        assert_eq!(store.delivery_lookups, 0);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn table_window_resumes_earlier_tables_and_respects_selection() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let mut store = open(&root, "window").await?;
+        store.begin().await?;
+        let mut expected = Vec::new();
+        for ts in [9, 10, 11, 12, u64::MAX] {
+            for id in 1..=3 {
+                for handle in 0..100 {
+                    let row = record(id, ts, handle);
+                    store.committed(&row).await?;
+                    if matches!(ts, 10 | 12 | u64::MAX) {
+                        expected.push(row);
+                    }
+                }
+            }
+        }
+        store.finish().await?;
+        store.select(vec![9, 10, 12, u64::MAX]);
+        let mut window = ScanWindow::new(Some(9), u64::MAX);
+        let mut actual = Vec::new();
+        let mut pages = 0;
+        while let Some(rows) = window.next(&mut store, None).await? {
+            pages += 1;
+            actual.extend(rows);
+            store.cursor = None;
+        }
+        assert_eq!(actual, expected);
+        assert_eq!(pages, 4);
+        assert_eq!(store.stats.telemetry.snapshot()["sorter_read"].count, 4);
+        let mut span_window = ScanWindow::new(Some(9), u64::MAX);
+        let mut selected = Vec::new();
+        while let Some(rows) = span_window.next(&mut store, Some(&span(2))).await? {
+            selected.extend(rows);
+        }
+        expected.retain(|r| events::table(&r.key) == 2);
+        assert_eq!(selected, expected);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn node_build_selects_indexes_for_shared_writers_and_readers() -> Result<()> {
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let node = Node::start(&root.join("engine"))?;
@@ -4280,6 +4589,8 @@ mod transaction_tests {
         let mut b = source.reader(1 << 20).await?;
         a.dispatch_view(Some(span), b"jobs".to_vec(), vec![10])?;
         b.dispatch_view(None, record(1, 10, 1).key, vec![10])?;
+        assert_eq!(a.dispatch_table(), Some(2));
+        assert_eq!(a.transaction_size(10).await?, (1, row.encoded_len()));
         let page = a.batch(10, &[], None).await?;
         assert_eq!(page.len(), 1);
         assert_eq!(page[0].key, row.key);

@@ -231,10 +231,7 @@ mod tests {
             std::slice::from_ref(&original)
         );
         store.set_delivery_plan(&original, 0).await.unwrap();
-        assert_eq!(
-            store.delivery_page.as_ref().unwrap().decisions[&original.key],
-            Some(0)
-        );
+        assert_eq!(store.delivery_plan(&original).await.unwrap(), Some(0));
 
         let mut reader = store.reader(4096).await.unwrap();
         assert_eq!(

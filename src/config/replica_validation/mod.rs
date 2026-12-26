@@ -336,8 +336,12 @@ fn sink_uri(value: &mut Value, uri: &Uri) -> Result<Option<&'static str>> {
             ),
         ));
     }
-    if let Some(rule) = value["ddl_dispatch_rule"].as_str() {
-        DdlDispatchRule::parse(rule, &uri.scheme, parsed.unwrap_or_default())?;
+    if !value["ddl_dispatch_rule"].is_null() {
+        DdlDispatchRule::parse(
+            text(&value["ddl_dispatch_rule"]),
+            &uri.scheme,
+            parsed.unwrap_or_default(),
+        )?;
     }
     Ok(parsed)
 }

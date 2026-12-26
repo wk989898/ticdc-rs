@@ -121,58 +121,19 @@ fn decode(bytes: &[u8]) -> Result<State> {
     Ok(state)
 }
 
+pub(super) mod history;
+pub(crate) use history::{barrier, pending_ts, physical_catalog};
+
 pub(crate) async fn read(config: &Config, feed: &str) -> Result<Option<State>> {
-    store(config, feed)?
-        .load()
-        .await?
-        .as_deref()
-        .map(decode)
-        .transpose()
-}
-
-async fn commit(store: &mut ManifestStore, state: &State) -> Result<()> {
-    let bytes = zstd::stream::encode_all(serde_json::to_vec(state)?.as_slice(), 1)?;
-    store.commit(bytes).await
-}
-
-pub(super) async fn save(
-    config: &Config,
-    feed: &str,
-    catalog: &Catalog,
-    ts: u64,
-    pending: Option<(u64, String)>,
-    blocked: &[i64],
-) -> Result<()> {
     let mut store = store(config, feed)?;
-    let old = decode(&store.load().await?.context("native catalog disappeared")?)?;
-    ensure!(
-        ts >= old.ts
-            && match old.pending {
-                Some((expected, _)) => pending.is_none() && ts == expected,
-                None => pending.is_some(),
-            },
-        "native DDL boundary changed"
-    );
-    commit(
-        &mut store,
-        &State {
-            ts,
-            catalog: catalog.clone(),
-            pending,
-            blocked: blocked.to_vec(),
-            witness: None,
-            reset: old.reset,
-        },
-    )
-    .await
+    let Some(raw) = store.load().await? else {
+        return Ok(None);
+    };
+    history::read(config, &store, &raw).await.map(Some)
 }
 
 pub(crate) async fn remove(config: &Config, feed: &str) -> Result<()> {
-    let mut store = store(config, feed)?;
-    if store.load().await?.is_some() {
-        store.clear().await?;
-    }
-    Ok(())
+    history::remove(config, feed).await
 }
 
 pub(crate) async fn reset(
@@ -182,13 +143,15 @@ pub(crate) async fn reset(
     down: &mut MySqlConnection,
 ) -> Result<()> {
     let mut store = store(config, feed)?;
-    if let Some(bytes) = store.load().await? {
-        if decode(&bytes)?.reset.as_ref() == Some(&plan.token) {
+    let previous = store.load().await?;
+    if let Some(bytes) = &previous {
+        if history::read(config, &store, bytes).await?.reset.as_ref() == Some(&plan.token) {
             return Ok(());
         }
     }
     clear_markers(config, feed, down).await?;
-    commit(
+    history::snapshot(
+        config,
         &mut store,
         &State {
             ts: plan.ts,
@@ -198,6 +161,7 @@ pub(crate) async fn reset(
             witness: None,
             reset: Some(plan.token.clone()),
         },
+        previous.as_deref(),
     )
     .await
 }
@@ -227,8 +191,9 @@ pub(super) async fn initialize(
     down: &mut MySqlConnection,
 ) -> Result<()> {
     let mut store = store(config, feed)?;
-    let mut state = if let Some(bytes) = store.load().await? {
-        decode(&bytes)?
+    let previous = store.load().await?;
+    let mut state = if let Some(bytes) = &previous {
+        history::read(config, &store, bytes).await?
     } else {
         let start = config.start_ts.context("missing native start timestamp")?;
         config.check_baseline(start)?;
@@ -262,7 +227,7 @@ pub(super) async fn initialize(
             witness: None,
             reset: None,
         };
-        commit(&mut store, &state).await?;
+        history::snapshot(config, &mut store, &state, previous.as_deref()).await?;
         state
     };
     let ts = config.recovery_checkpoint(feed, state.ts).await?;
@@ -284,7 +249,7 @@ pub(super) async fn initialize(
         let selected = snapshot(config, spec, pd, feed, ts).await?;
         state.catalog = state.catalog.reselected(spec, selected, config)?;
         state.ts = ts;
-        commit(&mut store, &state).await?;
+        history::snapshot(config, &mut store, &state, previous.as_deref()).await?;
     }
     Ok(())
 }
@@ -292,15 +257,7 @@ pub(super) async fn initialize(
 // EXCHANGE and cyclic RENAME can leave identical schemas after execution.
 // Persist the original physical identity before issuing either statement.
 pub(crate) async fn witness(config: &Config, feed: &str, ts: u64, current: Value) -> Result<Value> {
-    let mut store = store(config, feed)?;
-    let mut state = decode(&store.load().await?.context("missing SQL catalog")?)?;
-    state.check_pending(ts)?;
-    if let Some(saved) = state.witness {
-        return Ok(saved);
-    }
-    state.witness = Some(current.clone());
-    commit(&mut store, &state).await?;
-    Ok(current)
+    history::witness(config, feed, ts, current).await
 }
 
 async fn physical_id(down: &mut MySqlConnection, table: &Table) -> Result<u64> {
@@ -518,6 +475,10 @@ mod tests {
         let saved = decode(&encode(&state)).unwrap();
         assert_eq!(saved.pending, Some((42, "job".to_string())));
         assert_eq!(saved.witness, Some(json!(123)));
+        let streamed = decode(&history::encode(&saved).unwrap()).unwrap();
+        assert_eq!(streamed.pending, saved.pending);
+        assert_eq!(streamed.witness, saved.witness);
+        assert_eq!(streamed.ts, saved.ts);
         saved.check_pending(42).unwrap();
         assert!(saved.check_pending(41).is_err());
         assert!(saved.check_pending(43).is_err());

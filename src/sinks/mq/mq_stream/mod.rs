@@ -128,7 +128,7 @@ async fn stream_with<F, Fut>(
     tables: &[&Table],
     jobs: &Table,
     pipeline: &mut Pipeline,
-    mut after: u64,
+    after: u64,
     end: u64,
     control: &mut Control,
     pd: &mut Pd,
@@ -149,7 +149,16 @@ where
     let mut pending = Vec::<Row>::new();
     let mut bytes = 0usize;
     let mut applied = 0;
-    while let Some(ts) = pipeline.store.next_stamp(after, end).await? {
+    let mut window = crate::sorter::ScanWindow::new(Some(after), end);
+    let mut buffered = Vec::<Row>::new().into_iter().peekable();
+    loop {
+        if buffered.peek().is_none() {
+            let Some(rows) = window.next(&mut pipeline.store, None).await? else {
+                break;
+            };
+            buffered = rows.into_iter().peekable();
+        }
+        let ts = buffered.peek().unwrap().commit_ts;
         // Raw events and split deletes in T precede its deferred split inserts.
         // Finish both phases before considering any event in a later commit.
         let mut has_deferred = false;
@@ -157,7 +166,7 @@ where
             if phase && !has_deferred {
                 break;
             }
-            let mut cursor = Vec::new();
+            let mut deferred = crate::sorter::ScanWindow::new(ts.checked_sub(1), ts);
             loop {
                 if control.stopped() {
                     return Err(Stopped.into());
@@ -165,11 +174,27 @@ where
                 control
                     .maintain(pd, &pipeline.feed, pipeline.checkpoint)
                     .await?;
-                let rows = pipeline.store.batch(ts, &cursor, None).await?;
-                if rows.is_empty() {
-                    break;
-                }
-                cursor = rows.last().unwrap().key.clone();
+                let rows = if phase {
+                    let Some(rows) = deferred.next(&mut pipeline.store, None).await? else {
+                        break;
+                    };
+                    rows
+                } else {
+                    if buffered.peek().is_none() {
+                        let Some(rows) = window.next(&mut pipeline.store, None).await? else {
+                            break;
+                        };
+                        buffered = rows.into_iter().peekable();
+                    }
+                    if buffered.peek().unwrap().commit_ts != ts {
+                        break;
+                    }
+                    let mut rows = Vec::new();
+                    while let Some(row) = buffered.next_if(|r| r.commit_ts == ts) {
+                        rows.push(row);
+                    }
+                    rows
+                };
                 let mut routed = Vec::with_capacity(rows.len());
                 for row in &rows {
                     if row.key.starts_with(&jobs.prefix) {
@@ -225,7 +250,6 @@ where
                 }
             }
         }
-        after = ts;
     }
     if control.stopped() {
         return Err(Stopped.into());

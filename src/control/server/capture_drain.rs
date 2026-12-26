@@ -297,9 +297,9 @@ impl Manager {
                 }
                 let config = self.config(&id);
                 if config.native_sql() {
-                    return Ok(crate::catalog::native::read(&config, &feed)
+                    return Ok(crate::catalog::native::pending_ts(&config, &feed)
                         .await?
-                        .is_none_or(|state| state.pending.is_none()));
+                        .is_none());
                 }
                 let mut down = self.connect(&id).await?;
                 // A persisted DDL can owe a future PASS while its node has no

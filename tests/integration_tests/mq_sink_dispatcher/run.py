@@ -1,5 +1,5 @@
 from harness import Case
-from kafka_client import check_ddl_broadcast
+from kafka_client import check_ddl_partitions
 
 
 def main():
@@ -100,7 +100,7 @@ def main():
         case.sql("CREATE TABLE test.finish_mark (a int primary key);")
         # sync_diff can't check non-exist table, so we check expected tables are created in downstream first
         case.downstream_table("test.finish_mark", "200")
-        check_ddl_broadcast(topic_name, case.work, "finish_mark")
+        check_ddl_partitions(topic_name, case.work, "finish_mark", count=4, broadcast=True)
         case.compare("conf/diff_config.toml")
         case.call("cleanup_process", case.binary)
         case.call("check_logs", case.work)

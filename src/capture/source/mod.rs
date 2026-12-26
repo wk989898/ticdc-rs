@@ -3600,6 +3600,49 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn split_keeps_outer_bounds_and_counts_each_parent_separately() {
+        let tables = [extension_table(1), extension_table(2)];
+        let spans = tables.each_ref().map(|t| t.spans().remove(0));
+        let mut regions = Vec::new();
+        let mut expected = Vec::new();
+        for ((start, end), count) in spans.iter().zip([5_u8, 2]) {
+            let mut keys = vec![start.clone()];
+            for n in 1..count {
+                let mut key = start.clone();
+                key.push(n);
+                keys.push(key);
+            }
+            keys.push(end.clone());
+            for pair in keys.windows(2) {
+                regions.push(Subscription {
+                    region: Default::default(),
+                    address: String::new(),
+                    start: pair[0].clone(),
+                    end: pair[1].clone(),
+                });
+            }
+            for i in (0..usize::from(count)).step_by(2) {
+                expected.push((keys[i].clone(), keys[(i + 2).min(count.into())].clone()));
+            }
+        }
+        regions.reverse();
+        let mut config = puller_options::Split {
+            enabled: true,
+            region_threshold: 3,
+            region_count_per_span: 2,
+        };
+        let tables = tables.each_ref();
+        let plan =
+            |config| span_split::Subscriptions::new(&tables, None, &regions, None, config).unwrap();
+        let children = plan(config);
+        assert_eq!(children.bounds(), expected);
+        assert!(children.child_request(&spans[0].0).is_some());
+        assert!(children.child_request(&spans[1].0).is_none());
+        config.enabled = false;
+        assert_eq!(plan(config).bounds(), spans);
+    }
+
+    #[test]
     fn subscription_identity_follows_physical_keys_and_old_value_interests() {
         let table = extension_table(1);
         let mut renamed = table.clone();

@@ -36,22 +36,35 @@ def available(messages):
             raise KafkaException(error)
 
 
-def check_ddl_broadcast(topic, work, table):
+def check_ddl_partitions(topic, work, table, *, count, broadcast):
+    """Read past the marker on every partition, including those that must not receive its DDL."""
     client = consumer(topic, "127.0.0.1:9092", f"ddl-check-{topic}", "earliest")
+    expected = set(range(count)) if broadcast else {0}
     seen = {}
+    resolved = [0] * count
     try:
         partitions = set(client.list_topics(topic, timeout=20).topics[topic].partitions)
-        if len(partitions) != 4:
-            raise AssertionError(f"expected 4 partitions, got {partitions}")
+        if partitions != set(range(count)):
+            raise AssertionError(f"{topic}: expected {count} partitions, got {partitions}")
         deadline = time.monotonic() + 90
-        while seen.keys() != partitions and time.monotonic() < deadline:
+        while time.monotonic() < deadline:
             for message in available(client.consume(128, timeout=1)):
                 event = json.loads(message.value())
+                partition = message.partition()
+                if event.get("type") == "TIDB_WATERMARK":
+                    resolved[partition] = event["_tidb"]["watermarkTs"]
                 if (event.get("isDdl") is True and event["database"] == "test"
                         and event["table"] == table):
-                    seen[message.partition()] = (event["sql"], event["_tidb"]["commitTs"])
-        (work / "ddl_partitions.json").write_text(json.dumps(seen, sort_keys=True))
-        if seen.keys() != partitions or len(set(seen.values())) != 1:
-            raise AssertionError(f"{table} DDL missing or inconsistent across {partitions}: {seen}")
+                    if partition in seen:
+                        raise AssertionError(f"{topic}: duplicate {table} DDL on partition {partition}")
+                    seen[partition] = (event["sql"], event["_tidb"]["commitTs"])
+            if seen and min(resolved) >= max(ts for _, ts in seen.values()):
+                break
+        filename = "ddl_partitions.json" if broadcast else "ddl_partition_zero.json"
+        (work / filename).write_text(json.dumps(seen, sort_keys=True))
+        if (seen.keys() != expected or len(set(seen.values())) != 1
+                or not 0 < seen[0][1] <= min(resolved)):
+            raise AssertionError(f"{topic}: expected {table} DDL on {expected}, got {seen}, watermarks {resolved}")
+        return seen[0]
     finally:
         client.close()

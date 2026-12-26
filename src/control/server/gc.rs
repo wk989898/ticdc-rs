@@ -175,8 +175,8 @@ impl Publisher {
                         }
                     } else if entry.native.is_some() && entry.mq().is_none() && base.authority.is_some() {
                         let config = super::maintainer::project(base.clone(), entry);
-                        let barrier = crate::catalog::native::read(&config, &key).await?
-                            .map_or(super::progress::seed(entry), |state| state.ts);
+                        let barrier = crate::catalog::native::barrier(&config, &key).await?
+                            .unwrap_or(super::progress::seed(entry));
                         let cp = config.recovery_checkpoint(&key, barrier).await?;
                         pd.protect(&key, cp).await?;
                         point = Some(cp);

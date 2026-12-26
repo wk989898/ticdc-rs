@@ -1770,12 +1770,11 @@ impl Multi {
             .await?;
         }
         if native_sql && !replay {
-            native::save(
+            native::history::begin(
                 &self.config,
                 &self.feed,
-                before,
-                ts - 1,
-                Some((ts, pending)),
+                ts,
+                pending,
                 if coordinated { &native_plan.ids } else { &[] },
             )
             .await?;
@@ -2143,7 +2142,7 @@ impl Multi {
             }
         }
         if native_sql {
-            native::save(&self.config, &self.feed, &after, ts, None, &[]).await?;
+            native::history::finish(&self.config, &self.feed, before, &after, ts).await?;
             if executes_ddl {
                 crate::ticdc_metrics::sink::record_ddl(control, &self.feed, ddl_started.elapsed());
                 control.synced_ts = control.synced_ts.max(ts);

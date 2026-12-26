@@ -22,6 +22,10 @@ impl Engine {
         })
     }
 
+    pub(super) fn write_schema(&self, batch: WriteTransaction) -> Result<()> {
+        self.write(batch)
+    }
+
     pub(super) fn write(&self, batch: WriteTransaction) -> Result<()> {
         blocking(|| {
             let tx = self.0.begin_write().map_err(failure)?;

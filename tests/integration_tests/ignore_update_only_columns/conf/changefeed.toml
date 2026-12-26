@@ -5,6 +5,7 @@ rules = ["ignore_update_only_columns.*"]
 matcher = [
     "ignore_update_only_columns.user_a",
     "ignore_update_only_columns.user_b",
+    "ignore_update_only_columns.index_input",
 ]
 ignore-update-only-columns = ["id", "email", "version", "updated_at"]
 

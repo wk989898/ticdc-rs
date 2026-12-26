@@ -158,10 +158,7 @@ impl Service {
             let config = maintainer::project(base, &work.entry);
             let result = async {
                 let catalog = if config.native_sql() {
-                    let state = crate::catalog::native::read(&config, &work.feed).await?
-                        .context("missing native SQL catalog")?;
-                    crate::catalog::check_schema_floor(work.checkpoint, state.ts).await?;
-                    state.catalog
+                    crate::catalog::native::physical_catalog(&config, &work.feed, work.checkpoint).await?
                 } else {
                     let mut down = crate::sql_sink::connect(&config.downstream).await?;
                     let result = crate::catalog::physical_catalog(&mut down, &work.feed, work.checkpoint).await;

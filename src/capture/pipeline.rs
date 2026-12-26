@@ -101,6 +101,7 @@ impl Pipeline {
             .get_mut(&region)
             .ok_or_else(|| anyhow::anyhow!("unknown region {region}"))?;
         match LogType::try_from(row.r#type)? {
+            LogType::Prewrite if state.initialized => self.store.live_prewrite(region, row).await?,
             LogType::Prewrite => self.store.prewrite(region, &row).await?,
             LogType::Commit if !state.initialized => {
                 self.store.remember("commits", region, &row).await?
