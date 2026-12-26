@@ -720,6 +720,34 @@ class ConsumerReplayTest(unittest.TestCase):
                         apply.ddl('', query)
                     self.assertEqual(execute.call_count, expected)
 
+    def test_gbk_and_vector_changefeeds_and_consumer_use_the_requested_sink(self):
+        with patch.object(sys, 'path', [str(self.utils / 'workloads'), *sys.path]):
+            from harness import Case
+            import sql
+
+        # Keep the real fixture routing and replace its external commands.
+        sinks = {'storage': 'file', 'pulsar': 'pulsar', 'kafka': 'kafka', 'mysql': 'mysql'}
+        for name in ('charset_gbk', 'vector'):
+            for sink, scheme in sinks.items():
+                with (self.subTest(name=name, sink=sink), tempfile.TemporaryDirectory() as tmp,
+                      patch.dict(os.environ, OUT_DIR=tmp), patch.object(sys, 'argv', ['run.py', sink]),
+                      patch.object(Case, 'call', return_value='123') as command,
+                      patch.object(sql, 'connect'), patch.object(sql, 'rows', return_value=[['Release Version: v8.5.0']]),
+                      patch.object(time, 'sleep'), contextlib.redirect_stdout(io.StringIO())):
+                    runpy.run_path(str(self.utils.parent / name / 'run.py'), run_name='__main__')
+                    commands = [v.args for v in command.call_args_list]
+                    feed, = [args for args in commands if args[0] == 'cdc_cli_changefeed']
+                    self.assertIn('--start-ts=123', feed)
+                    uri, = [v.removeprefix('--sink-uri=') for v in feed if v.startswith('--sink-uri=')]
+                    self.assertTrue(uri.startswith(f'{scheme}://'))
+                    consumers = [a for a in commands if a[0].endswith('_consumer')]
+                    if sink == 'mysql':
+                        self.assertFalse(consumers)
+                    else:
+                        consumer, = consumers
+                        self.assertEqual(consumer[0], f'run_{sink}_consumer')
+                        self.assertIn(uri.split('?')[0], [str(v).split('?')[0] for v in consumer])
+
     def test_missing_checkpoint_waits_but_other_read_failures_propagate(self):
         with patch.object(sys, 'path', [str(self.utils / 'workloads'), *sys.path]):
             import storage_consumer as consumer

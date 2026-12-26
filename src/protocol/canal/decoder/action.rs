@@ -141,6 +141,16 @@ fn tokens(query: &str) -> Result<Vec<Token>> {
         !tokens.is_empty() && !tokens.contains(&Token::SemiColon),
         "Canal DDL requires one statement"
     );
+    // TiDB accepts both quote styles for column comments. sqlparser
+    // requires a single-quoted comment token. Only adapt the classifier's
+    // tokens, leaving the query and other string literals intact.
+    for i in 1..tokens.len() {
+        if word(tokens.get(i - 1), "COMMENT") {
+            if let Token::DoubleQuotedString(text) = &mut tokens[i] {
+                tokens[i] = Token::SingleQuotedString(std::mem::take(text));
+            }
+        }
+    }
     Ok(tokens)
 }
 
@@ -914,6 +924,33 @@ mod tests {
         assert!(errors.is_empty(), "{}", errors.join("\n"));
         assert_eq!((successes, rejected), (281, 52));
         println!("CANAL_NATIVE_DDL_CLASSIFIER 333 cases;281 actions;52 rejections;39 action types");
+    }
+
+    #[test]
+    fn classify_double_quoted_column_comments_without_rewriting_replay_sql() {
+        for (action, sql) in [
+            (
+                3,
+                r#"CREATE TABLE t (v VECTOR(5) COMMENT "hnsw(distance=cosine)")"#,
+            ),
+            (
+                5,
+                r#"ALTER TABLE t ADD COLUMN v VECTOR(3) COMMENT "hnsw(distance=cosine)";"#,
+            ),
+            (
+                12,
+                r#"ALTER TABLE t MODIFY COLUMN v TEXT comment /* hint */ "it's a ; string""#,
+            ),
+            (
+                61,
+                r#"ALTER TABLE t ADD a INT COMMENT "a", ADD b TEXT COMMENT 'b'"#,
+            ),
+        ] {
+            assert_eq!(parse_query(sql).unwrap(), (action, sql.to_owned()));
+        }
+        assert!(parse(r#"ALTER TABLE t ADD v INT COMMENT "ok"; DROP TABLE t"#).is_err());
+        assert!(parse("CREATE TABLE t (v INT COMMENT)").is_err());
+        assert!(parse("ALTER TABLE t ADD v INT COMMENT `v`").is_err());
     }
 
     #[test]
