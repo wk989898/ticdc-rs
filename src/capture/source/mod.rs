@@ -2919,6 +2919,7 @@ pub(crate) mod tests {
         lookup_gate: Arc<tokio::sync::Mutex<Option<Arc<tokio::sync::Notify>>>>,
         lookup_calls: Arc<std::sync::atomic::AtomicUsize>,
         member_calls: Arc<std::sync::atomic::AtomicUsize>,
+        member_delay_ms: Arc<std::sync::atomic::AtomicU64>,
         gc_actual: Arc<std::sync::atomic::AtomicU64>,
         gc_service_actual: Arc<std::sync::atomic::AtomicU64>,
         gc_points: Arc<std::sync::Mutex<Vec<u64>>>,
@@ -2983,6 +2984,10 @@ pub(crate) mod tests {
             _: tonic::Request<pdpb::GetMembersRequest>,
         ) -> Result<tonic::Response<pdpb::GetMembersResponse>, tonic::Status> {
             self.pd.member_calls.fetch_add(1, Ordering::SeqCst);
+            let delay = self.pd.member_delay_ms.load(Ordering::SeqCst);
+            if delay > 0 {
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
             if self.pd.unavailable.load(Ordering::SeqCst) {
                 return Err(tonic::Status::unavailable("PD unavailable"));
             }
@@ -3224,6 +3229,32 @@ pub(crate) mod tests {
             _tasks: tasks,
         }
     }
+    #[tokio::test]
+    async fn single_pd_seed_allows_slow_discovery_and_channel_setup() {
+        let slow = wire().await;
+        slow.pd.member_delay_ms.store(850, Ordering::SeqCst);
+        let pd = Pd::connect(&format!("http://{}", slow.address))
+            .await
+            .unwrap();
+        assert_eq!(pd.cluster_id, 42);
+        // Discovery and the new transport each verified the same PD member.
+        assert_eq!(slow.pd.member_calls.load(Ordering::SeqCst), 2);
+        assert!(pd.connections.verified_url().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn slow_pd_seed_yields_to_a_healthy_alternative() {
+        let slow = wire().await;
+        let healthy = wire().await;
+        slow.pd.member_delay_ms.store(850, Ordering::SeqCst);
+        let seeds = format!("http://{},http://{}", slow.address, healthy.address);
+        let pd = Pd::connect(&seeds).await.unwrap();
+        let selected = format!("http://{}/", healthy.address);
+        assert_eq!(pd.connections.connected(), Some(selected));
+        assert_eq!(slow.pd.member_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(healthy.pd.member_calls.load(Ordering::SeqCst), 2);
+    }
+
     #[tokio::test]
     async fn configured_request_queue_preserves_pending_registrations() {
         const NAME: &str =
