@@ -4,9 +4,96 @@
 #   then blocks MySQL DML writes, writes more source DML, and applies redo logs
 #   to confirm the replayed rows still land in routed downstream tables.
 
+import contextlib
+from pathlib import Path
+import resource
+import shutil
+import subprocess
 import time
 
 from harness import Case
+from sql import connect, endpoint, rows
+
+
+def prepare_snapshot(case, source, changefeed, recovered_ts):
+    # Copy the native files only. The original archive and its Rust index
+    # remain available for the regular changefeed to restart afterwards.
+    keyspace = "redo_tenant_a"
+    destination = case.work / "redo-keyspace"
+    destination.mkdir()
+    root, = {p.parent for p in Path(source).rglob("*.meta")}
+    for path in root.iterdir():
+        if path.suffix not in (".meta", ".log"):
+            continue
+        capture = path.name.split("_", 1)[0]
+        suffix = path.name.rsplit("_", 2 if path.suffix == ".meta" else 3)[1:]
+        shutil.copyfile(path, destination / "_".join([capture, keyspace, changefeed, *suffix]))
+    assert list(destination.glob("*.meta")) and list(destination.glob("*_row_*.log"))
+
+    # Only one table has a newer downstream value. A global checkpoint
+    # would incorrectly hide the other transactions in the snapshot.
+    with connect(*endpoint("UP")) as db:
+        table_id, = rows(db, "SELECT tidb_table_id FROM information_schema.tables "
+                             "WHERE table_schema='source_db' AND table_name='recovery_guard'")[0]
+        assert rows(db, "SELECT COUNT(*) FROM source_db.generated_updates "
+                        "WHERE uk=id+10240 AND g=uk+1") == ((64,),)
+    with connect(*endpoint("DOWN")) as db:
+        rows(db, "INSERT INTO target_db.recovery_guard_routed VALUES (1,'newer-downstream-value')")
+        # The managed Rust feed checkpoints its archive separately. Seed the
+        # native recovery table as it would exist on the restored target.
+        rows(db, "CREATE TABLE IF NOT EXISTS tidb_cdc.ddl_ts_v1 ("
+                 "ticdc_cluster_id VARCHAR(255), changefeed VARCHAR(255), ddl_ts VARCHAR(18), "
+                 "table_id BIGINT, finished BOOL, is_syncpoint BOOL, "
+                 "PRIMARY KEY (ticdc_cluster_id, changefeed, table_id))")
+        rows(db, "REPLACE INTO tidb_cdc.ddl_ts_v1 "
+                 "(ticdc_cluster_id,changefeed,ddl_ts,table_id,finished,is_syncpoint) "
+                 "VALUES ('default',%s,%s,%s,1,0)", (f"{keyspace}/{changefeed}", recovered_ts, table_id))
+    return destination
+
+
+def apply_snapshot(case, snapshot, scratch):
+    def limit_open_files():
+        resource.setrlimit(resource.RLIMIT_NOFILE, (256, 256))
+
+    # Rust keeps both phases of a key-changing UPDATE in the disk-backed
+    # replay index. Observe the private index while it exists.
+    scratch.mkdir(parents=True)
+    command = [case.binary, "redo", "apply", "--enable-profiling=false", f"--tmp-dir={scratch}",
+               f"--storage=file://{snapshot}",
+               f"--sink-uri=mysql://root@{case.env['DOWN_TIDB_HOST']}:{case.env['DOWN_TIDB_PORT']}/?safe-mode=true"]
+    output = case.work / "redo_apply.log"
+    size = 0
+    with output.open("wb") as log, subprocess.Popen(
+            command, stdout=log, stderr=subprocess.STDOUT, preexec_fn=limit_open_files,
+            env=case.env | {"TMPDIR": str(scratch)}) as process:
+        deadline = time.monotonic() + 240
+        while process.poll() is None:
+            if time.monotonic() >= deadline:
+                process.kill()
+                raise subprocess.TimeoutExpired(command, 240)
+            with contextlib.suppress(FileNotFoundError):
+                for index in scratch.rglob("archive.sqlite"):
+                    size = max(size, index.stat().st_size)
+            time.sleep(0.1)
+    print(output.read_text(), flush=True)
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, command)
+    if not size:
+        raise AssertionError("native replay did not create its on-disk index")
+    print(f"Verified native redo index of {size} bytes with 256 file descriptors")
+
+
+def check_recovered_rows():
+    with connect(*endpoint("UP")) as db:
+        expected = rows(db, "SELECT id,uk,g,v FROM source_db.generated_updates ORDER BY id")
+    with connect(*endpoint("DOWN")) as db:
+        actual = rows(db, "SELECT id,uk,g,v FROM target_db.generated_updates_routed ORDER BY id")
+        if actual != expected or len(actual) != 64:
+            raise AssertionError("generated columns or updated unique keys differ after redo")
+        value = rows(db, "SELECT v FROM target_db.recovery_guard_routed WHERE id=1")
+        if value != (("newer-downstream-value",),):
+            raise AssertionError(f"stale redo overwrote a recovered table {value}")
+    print("Verified 160 transactions on 64 generated rows and preserved the recovered table")
 
 
 def main():
@@ -128,6 +215,10 @@ def main():
             case.sql(
                 "UPDATE source_extra_db.external_users SET email = 'redo_external_alice@example.com' WHERE id = 1;"
             )
+            case.sql("INSERT INTO source_db.recovery_guard VALUES (1, 'stale-redo-value')")
+            updates = case.work / "spill_updates.sql"
+            updates.write_text("SET autocommit=1;\n" + "UPDATE source_db.generated_updates SET uk=uk+64;\n" * 160)
+            case.sql_file(updates)
             case.sql("INSERT INTO source_db.finish_mark VALUES (2);")
 
         def verify_redo_apply_route():
@@ -244,30 +335,9 @@ def main():
             require_equal(
                 target_users_before_redo, pre_redo_users_count, "failpoint did not block MySQL DML before redo apply"
             )
-            if not (
-                case.pipeline(
-                    [
-                        (
-                            (
-                                case.binary,
-                                "redo",
-                                "apply",
-                                f"--tmp-dir={str(tmp_download_path) + '/apply'}",
-                                f"--storage={storage_path}",
-                                f"--sink-uri=mysql://root@{case.env['DOWN_TIDB_HOST']}:{case.env['DOWN_TIDB_PORT']}/?safe-mode=true",
-                            ),
-                            {"stderr": -2},
-                        ),
-                        (("tee", f"{case.work}/redo_apply.log"), {}),
-                    ],
-                    check=False,
-                    pipefail=True,
-                )
-                == 0
-            ):
-                print("Redo apply failed", flush=True)
-                case.call("cat", f"{case.work}/redo_apply.log")
-                raise SystemExit(1)
+            snapshot = prepare_snapshot(case, redo_dir, changefeed_id, current_tso)
+            apply_snapshot(case, snapshot, Path(tmp_download_path) / "apply")
+            check_recovered_rows()
             verify_redo_apply_route()
             case.server("--cluster-id", case.env["KEYSPACE_NAME"])
             case.sql("INSERT INTO source_db.users VALUES (101, 'after_redo', 'after_redo@example.com');")

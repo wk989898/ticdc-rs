@@ -1224,6 +1224,7 @@ async fn once_scheduled(
     let online = progress.map(|p| meta.checkpoint.max(*p.borrow()));
     let offline = online.is_none().then_some(location);
     let (mut down, mut checkpoint, mut cursor) = connect_replay(url, &meta, options.start, authority, offline, online).await?;
+    reader.filter_native_recovery(&meta, &mut down).await?;
     if let Some(observer) = observer {
         observer.acknowledged(checkpoint,crate::synced_status::last(&mut down,&feed(&meta.id)).await?);
     }

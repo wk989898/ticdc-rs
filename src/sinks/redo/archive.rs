@@ -1391,6 +1391,11 @@ impl Reader {
     ) -> Result<Self> {
         let mut db = connection(&scratch.path, false, Some(SqliteJournalMode::Delete)).await?;
         schema(&mut db).await?;
+        // Keep the source table ID only in the disposable native index. It
+        // allows bounded recovery lookups before either phase of an UPDATE.
+        sqlx::query("ALTER TABLE events ADD COLUMN physical_id INTEGER")
+            .execute(&mut db)
+            .await?;
         sqlx::query("INSERT INTO state VALUES(1,?)")
             .bind(serde_json::to_string(&meta)?)
             .execute(&mut db)
@@ -1404,6 +1409,7 @@ impl Reader {
             cloud: None,
             scratch: Some(scratch),
         };
+        let recover = meta.capture["native_recovery"] == true;
         let mut sequence = 0_i64;
         for (index, log) in logs.into_iter().enumerate() {
             let name = format!("native-{index}.log");
@@ -1486,7 +1492,13 @@ impl Reader {
                         if ts <= meta.resolved
                             && (ts > meta.checkpoint || log.kind == 2 && ts == meta.checkpoint)
                         {
-                            rows.push((ts, log.kind, offset, size));
+                            let physical = if log.kind == 1 && recover {
+                                let table = record.value.get("row").get("row").get("table");
+                                Some(table.get("tbl-id").int()?)
+                            } else {
+                                None
+                            };
+                            rows.push((ts, log.kind, offset, size, physical));
                         }
                     }
                     Ok((file, rows, done))
@@ -1494,17 +1506,18 @@ impl Reader {
                 .await??;
                 file = next;
                 sqlx::query("BEGIN").execute(&mut reader.db).await?;
-                for (ts, kind, offset, size) in rows {
+                for (ts, kind, offset, size, physical) in rows {
                     sequence = sequence
                         .checked_add(1)
                         .context("native redo index overflow")?;
-                    sqlx::query("INSERT INTO events VALUES(?,?,?,?,?,?)")
+                    sqlx::query("INSERT INTO events VALUES(?,?,?,?,?,?,?)")
                         .bind(sequence)
                         .bind(stamp(ts))
                         .bind(kind as i64)
                         .bind(&name)
                         .bind(i64::try_from(offset)?)
                         .bind(i64::try_from(size)?)
+                        .bind(physical)
                         .execute(&mut reader.db)
                         .await?;
                 }
@@ -1522,12 +1535,29 @@ impl Reader {
         sqlx::query("UPDATE events SET seq=-seq")
             .execute(&mut reader.db)
             .await?;
-        sqlx::query("INSERT INTO events SELECT ROW_NUMBER() OVER(ORDER BY ts,kind,-seq),ts,kind,name,offset,size FROM events")
+        sqlx::query("INSERT INTO events SELECT ROW_NUMBER() OVER(ORDER BY ts,kind,-seq),ts,kind,name,offset,size,physical_id FROM events")
             .execute(&mut reader.db).await?;
         sqlx::query("DELETE FROM events WHERE seq<0")
             .execute(&mut reader.db)
             .await?;
         Ok(reader)
+    }
+    pub(super) async fn filter_native_recovery(
+        &mut self,
+        meta: &Meta,
+        down: &mut sqlx::MySqlConnection,
+    ) -> Result<()> {
+        if meta.capture["native_recovery"] == true {
+            ensure!(
+                self.scratch.as_ref().is_some_and(|s| s.path == self.root),
+                "native redo recovery requires a private index"
+            );
+            let group = meta.capture["native_group"]
+                .as_str()
+                .context("missing native redo identity")?;
+            super::native::filter_recovered_rows(&mut self.db, down, group).await?;
+        }
+        Ok(())
     }
     pub fn check(&self) -> Result<()> {
         if let Some(lease) = &self.cloud {
