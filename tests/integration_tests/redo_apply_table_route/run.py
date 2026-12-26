@@ -99,86 +99,21 @@ def check_recovered_rows():
 def main():
     with Case(__file__) as case:
         redo_dir = "/tmp/tidb_cdc_test/redo_apply_table_route/redo"
-        sql_res_file = f"{case.env['OUT_DIR']}/{case.name}/sql_res.{case.name}.log"
 
         def cleanup_redo_dir():
             case.call("rm", "-rf", redo_dir)
             case.call("mkdir", "-p", redo_dir)
 
-        def query_count(sql, host, port):
-            case.pipeline([(("run_sql", sql, host, port), {"output": ("/dev/null", "wb")})], pipefail=True)
-            return case.pipeline(
-                [
-                    (("grep", "-oE", "cnt:[[:space:]]*[0-9]+", sql_res_file), {}),
-                    (("grep", "-oE", "[0-9]+"), {}),
-                ],
-                capture=True,
-                check=False,
-                pipefail=True,
-            ) or "0"
-
-        def wait_query_count(*args):
-            sql = args[0]
-            host = args[1]
-            port = args[2]
-            expected = args[3]
-            retries = (args[4] if len(args) >= 5 else "") or "30"
-            while int(retries) > 0:
-                actual = ""
-                actual = query_count(sql, host, port)
-                if actual == expected:
-                    return 0
-                retries = int(retries) - 1
-                time.sleep(1)
-            print(f"ERROR: timeout waiting for expected count ({expected}) for query: {sql}", flush=True)
-            return 1
-
-        def require_equal(actual, expected, message):
-
-            if actual != expected:
-                print(f"ERROR: {message}, expected {expected}, got {actual}", flush=True)
-                raise SystemExit(1)
+        def count(side, table):
+            with connect(*endpoint(side)) as db:
+                return rows(db, f"SELECT COUNT(*) FROM {table}")[0][0]
 
         def verify_normal_table_route():
             case.downstream_table("target_db.finish_mark_routed", "90")
-            source_users_count = ""
-            target_users_count = ""
-            source_extra_count = ""
-            target_extra_count = ""
-            source_users_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM source_db.users;", case.env["UP_TIDB_HOST"], case.env["UP_TIDB_PORT"]
-            )
-            source_extra_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM source_extra_db.external_users;",
-                case.env["UP_TIDB_HOST"],
-                case.env["UP_TIDB_PORT"],
-            )
-            wait_query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-                source_users_count,
-                "90",
-            )
-            wait_query_count(
-                "SELECT COUNT(*) AS cnt FROM target_extra_db.external_users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-                source_extra_count,
-                "90",
-            )
-            target_users_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
-            target_extra_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_extra_db.external_users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
-            require_equal(target_users_count, source_users_count, "normal table route users count mismatch")
-            require_equal(target_extra_count, source_extra_count, "normal table route external_users count mismatch")
+            for source, target in (("source_db.users", "target_db.users_routed"),
+                                   ("source_extra_db.external_users", "target_extra_db.external_users_routed")):
+                expected = count("UP", source)
+                case.wait_for(90, lambda: count("DOWN", target) == expected, interval=1)
             case.call(
                 "check_table_not_exists", "source_db.users", case.env["DOWN_TIDB_HOST"], case.env["DOWN_TIDB_PORT"]
             )
@@ -222,52 +157,12 @@ def main():
             case.sql("INSERT INTO source_db.finish_mark VALUES (2);")
 
         def verify_redo_apply_route():
-            source_users_count = ""
-            target_users_count = ""
-            source_orders_count = ""
-            target_orders_count = ""
-            source_extra_count = ""
-            target_extra_count = ""
-            source_finish_count = ""
-            target_finish_count = ""
-            source_users_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM source_db.users;", case.env["UP_TIDB_HOST"], case.env["UP_TIDB_PORT"]
-            )
-            target_users_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
-            source_orders_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM source_db.orders;", case.env["UP_TIDB_HOST"], case.env["UP_TIDB_PORT"]
-            )
-            target_orders_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.orders_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
-            source_extra_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM source_extra_db.external_users;",
-                case.env["UP_TIDB_HOST"],
-                case.env["UP_TIDB_PORT"],
-            )
-            target_extra_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_extra_db.external_users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
-            source_finish_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM source_db.finish_mark;", case.env["UP_TIDB_HOST"], case.env["UP_TIDB_PORT"]
-            )
-            target_finish_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.finish_mark_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
-            require_equal(target_users_count, source_users_count, "redo apply users count mismatch")
-            require_equal(target_orders_count, source_orders_count, "redo apply orders count mismatch")
-            require_equal(target_extra_count, source_extra_count, "redo apply external_users count mismatch")
-            require_equal(target_finish_count, source_finish_count, "redo apply finish_mark count mismatch")
+            for source, target in (("source_db.users", "target_db.users_routed"),
+                                   ("source_db.orders", "target_db.orders_routed"),
+                                   ("source_extra_db.external_users", "target_extra_db.external_users_routed"),
+                                   ("source_db.finish_mark", "target_db.finish_mark_routed")):
+                if count("UP", source) != count("DOWN", target):
+                    raise AssertionError(f"redo apply row counts differ for {source} and {target}")
             case.sql("SELECT email AS routed_email FROM target_db.users_routed WHERE id = 1;", "DOWN")
             case.call("check_contains", "redo_alice@example.com")
             case.sql("SELECT name AS routed_name FROM target_db.users_routed WHERE id = 100;", "DOWN")
@@ -307,47 +202,33 @@ def main():
             )
             case.sql_file("data/test.sql")
             verify_normal_table_route()
-            pre_redo_users_count = ""
-            pre_redo_users_count = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
+            pre_redo_users_count = count("DOWN", "target_db.users_routed")
             case.call("cleanup_process", case.binary)
             case.env["TICDC_RS_FAILPOINTS"] = "ticdc-rs/sql/MySQLSinkHangLongTime=return(true)"
             case.server("--cluster-id", case.env["KEYSPACE_NAME"])
             write_redo_only_dml()
             storage_path = f"file://{redo_dir}"
             tmp_download_path = f"{case.work}/cdc_data/redo/{changefeed_id}"
-            current_tso = ""
             current_tso = case.timestamp()
             case.retry(
                 50, "check_redo_resolved_ts", changefeed_id, current_tso, storage_path, f"{tmp_download_path}/meta"
             )
             case.call("cleanup_process", case.binary)
             case.env["TICDC_RS_FAILPOINTS"] = ""
-            target_users_before_redo = ""
-            target_users_before_redo = query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.users_routed;",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-            )
-            require_equal(
-                target_users_before_redo, pre_redo_users_count, "failpoint did not block MySQL DML before redo apply"
-            )
+            if count("DOWN", "target_db.users_routed") != pre_redo_users_count:
+                raise AssertionError("failpoint did not block MySQL DML before redo apply")
             snapshot = prepare_snapshot(case, redo_dir, changefeed_id, current_tso)
             apply_snapshot(case, snapshot, Path(tmp_download_path) / "apply")
             check_recovered_rows()
             verify_redo_apply_route()
             case.server("--cluster-id", case.env["KEYSPACE_NAME"])
             case.sql("INSERT INTO source_db.users VALUES (101, 'after_redo', 'after_redo@example.com');")
-            wait_query_count(
-                "SELECT COUNT(*) AS cnt FROM target_db.users_routed WHERE id = 101 AND name = 'after_redo';",
-                case.env["DOWN_TIDB_HOST"],
-                case.env["DOWN_TIDB_PORT"],
-                "1",
-                "30",
-            )
+            # Restart consumes the retained original archive, including all
+            # 10,240 key changes, before it can acknowledge the new insert.
+            with connect(*endpoint("DOWN")) as db:
+                query = "SELECT name,email FROM target_db.users_routed WHERE id=101"
+                case.wait_for(240, lambda: rows(db, query) == (("after_redo", "after_redo@example.com"),), interval=1)
+            print("Verified fresh routed insert after restarting the original changefeed", flush=True)
             case.call("cleanup_process", case.binary)
 
         run()
