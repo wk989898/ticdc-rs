@@ -20,6 +20,7 @@ mod eligibility;
 pub(crate) mod lookahead;
 mod mq_scheduler;
 mod mq_ddl;
+pub(crate) mod native;
 mod reselect;
 pub(crate) mod scheduling;
 
@@ -206,7 +207,7 @@ impl Catalog {
                 // SQL writers validate any delivered DML before committing it.
                 continue;
             }
-            if let Err(error) = crate::ddl_job::validate(down, feed, &table).await {
+            if let Err(error) = crate::bdr::validate_schema(down, feed, &table, control).await {
                 if control.bdr_mode {
                     crate::bdr::validate_later_target(down, feed, &table, control, error).await?;
                 } else if table
@@ -277,6 +278,7 @@ struct Pending {
     witness: Option<Witness>,
 }
 struct CatalogIntent<'a> {
+    native: bool,
     feed: &'a str,
     ts: u64,
     pending: &'a str,
@@ -287,8 +289,55 @@ struct CatalogIntent<'a> {
     pipeline: Option<&'a mut crate::pipeline::Pipeline>,
     replay: bool,
 }
+impl CatalogIntent<'_> {
+    async fn begin_sql_intent(&mut self, tx: &mut MySqlConnection) -> Result<bool> {
+        let saved: Option<(u64, String)> =
+            sqlx::query_as("SELECT ts,job_json FROM tidb_cdc.pending_ddl WHERE feed=?")
+                .bind(self.feed)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if let Some(saved) = saved {
+            ensure!(
+                saved == (self.ts, self.pending.to_owned()),
+                "catalog pending DDL differs from its durable intent"
+            );
+            return Ok(false);
+        }
+        ensure!(!self.replay, "catalog pending DDL intent disappeared");
+        sqlx::query("INSERT INTO tidb_cdc.pending_ddl VALUES (?,?,?)")
+            .bind(self.feed)
+            .bind(self.ts)
+            .bind(self.pending)
+            .execute(&mut *tx)
+            .await?;
+        for member in &self.prepared.tables {
+            if !self.before.tables.iter().any(|m| m.key == member.key) {
+                insert_member(tx, self.feed, member, self.ts - 1, true).await?;
+            }
+        }
+        sqlx::query("UPDATE tidb_cdc.checkpoints SET schema_json=? WHERE feed=?")
+            .bind(serde_json::to_string(self.prepared)?)
+            .bind(self.feed)
+            .execute(&mut *tx)
+            .await?;
+        if let Some(w) = self.witness {
+            sqlx::query("INSERT INTO tidb_cdc.ddl_witnesses VALUES (?,?,?)")
+                .bind(self.feed)
+                .bind(&w.old)
+                .bind(&w.new)
+                .execute(&mut *tx)
+                .await?;
+        }
+        Ok(true)
+    }
+}
+
 #[async_trait::async_trait]
 impl crate::sql_writer::Batch for CatalogIntent<'_> {
+    fn post_flush_progress(&self) -> bool {
+        self.native
+    }
+
     async fn has_dml(
         &mut self,
         _down: &mut MySqlConnection,
@@ -316,42 +365,8 @@ impl crate::sql_writer::Batch for CatalogIntent<'_> {
         control: &mut Control,
         pd: &mut Pd,
     ) -> Result<u64> {
-        let saved: Option<(u64, String)> =
-            sqlx::query_as("SELECT ts,job_json FROM tidb_cdc.pending_ddl WHERE feed=?")
-                .bind(self.feed)
-                .fetch_optional(&mut *tx)
-                .await?;
-        if let Some(saved) = saved {
-            ensure!(
-                saved == (self.ts, self.pending.to_owned()),
-                "catalog pending DDL differs from its durable intent"
-            );
+        if !self.native && !self.begin_sql_intent(tx).await? {
             return Ok(0);
-        }
-        ensure!(!self.replay, "catalog pending DDL intent disappeared");
-        sqlx::query("INSERT INTO tidb_cdc.pending_ddl VALUES (?,?,?)")
-            .bind(self.feed)
-            .bind(self.ts)
-            .bind(self.pending)
-            .execute(&mut *tx)
-            .await?;
-        for member in &self.prepared.tables {
-            if !self.before.tables.iter().any(|m| m.key == member.key) {
-                insert_member(tx, self.feed, member, self.ts - 1, true).await?;
-            }
-        }
-        sqlx::query("UPDATE tidb_cdc.checkpoints SET schema_json=? WHERE feed=?")
-            .bind(serde_json::to_string(self.prepared)?)
-            .bind(self.feed)
-            .execute(&mut *tx)
-            .await?;
-        if let Some(w) = self.witness {
-            sqlx::query("INSERT INTO tidb_cdc.ddl_witnesses VALUES (?,?,?)")
-                .bind(self.feed)
-                .bind(&w.old)
-                .bind(&w.new)
-                .execute(&mut *tx)
-                .await?;
         }
         let Some(pipeline) = self.pipeline.as_deref_mut() else {
             return Ok(0);
@@ -497,16 +512,20 @@ impl Multi {
         };
         let mut down = crate::sink_plugin::connect_downstream(&config).await?;
         crate::configure_session(&mut down).await?;
-        crate::sql_session::claim(
-            &mut down,
-            config.authority.as_ref(),
-            &feed,
-            config.mq.is_none().then_some(pd.cluster_id),
-        )
-        .await?;
-        worker::metadata(&mut down).await?;
-        crate::mq::bind(&mut down, &feed, config.mq.as_ref()).await?;
-        worker::cancel_stale_ddl(&mut down, &feed, config.authority.as_ref()).await?;
+        if config.native_sql() {
+            native::claim(&mut down, &config, &feed, pd.cluster_id).await?;
+        } else {
+            crate::sql_session::claim(
+                &mut down,
+                config.authority.as_ref(),
+                &feed,
+                config.mq.is_none().then_some(pd.cluster_id),
+            )
+            .await?;
+            worker::metadata(&mut down).await?;
+            crate::mq::bind(&mut down, &feed, config.mq.as_ref()).await?;
+            worker::cancel_stale_ddl(&mut down, &feed, config.authority.as_ref()).await?;
+        }
         let http = config.tls.http().timeout(Duration::from_secs(5)).build()?;
         let mut url = reqwest::Url::parse(&config.status)?;
         url.path_segments_mut()
@@ -530,6 +549,20 @@ impl Multi {
                 == pd.cluster_id,
             "PD and UPSTREAM refer to different clusters"
         );
+        if config.native_sql() {
+            native::initialize(&config, &feed, &spec, &mut pd, &mut down).await?;
+            return Ok(Self {
+                config,
+                filter,
+                feed,
+                pd,
+                down,
+                jobs,
+                mq: None,
+                source_resume: None,
+                mq_scheduler: Default::default(),
+            });
+        }
         let exists: Option<u64> =
             sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
                 .bind(&feed)
@@ -796,13 +829,18 @@ impl Multi {
                 if reconnect {
                     self.down = crate::sql_sink::connect(&self.config.downstream).await?;
                     crate::configure_session(&mut self.down).await?;
-                    crate::sql_session::claim(
-                        &mut self.down,
-                        self.config.authority.as_ref(),
-                        &self.feed,
-                        self.config.mq.is_none().then_some(self.pd.cluster_id),
-                    )
-                    .await?;
+                    if self.config.native_sql() {
+                        native::claim(&mut self.down, &self.config, &self.feed, self.pd.cluster_id)
+                            .await?;
+                    } else {
+                        crate::sql_session::claim(
+                            &mut self.down,
+                            self.config.authority.as_ref(),
+                            &self.feed,
+                            self.config.mq.is_none().then_some(self.pd.cluster_id),
+                        )
+                        .await?;
+                    }
                     let connected = self.config.source_pd().await?;
                     crate::retry::same_cluster(self.pd.cluster_id, connected.cluster_id)?;
                     self.pd = connected;
@@ -853,7 +891,21 @@ impl Multi {
         }
     }
     async fn step(&mut self, control: &mut Control, validate_target: bool) -> Result<()> {
-        let (sql_ts, mut catalog) = load(&mut self.down, &self.feed).await?;
+        let native = self.config.native_sql();
+        let (sql_ts, mut catalog, pending) = if native {
+            let state = native::read(&self.config, &self.feed)
+                .await?
+                .context("missing native catalog")?;
+            (state.ts, state.catalog, state.pending)
+        } else {
+            let (ts, catalog) = load(&mut self.down, &self.feed).await?;
+            let pending: Option<(u64, String)> =
+                sqlx::query_as("SELECT ts,job_json FROM tidb_cdc.pending_ddl WHERE feed=?")
+                    .bind(&self.feed)
+                    .fetch_optional(&mut self.down)
+                    .await?;
+            (ts, catalog, pending)
+        };
         let mut cp = self.config.recovery_checkpoint(&self.feed, sql_ts).await?;
         control.sql_floor = cp;
         self.pd.protect(&self.feed, cp).await?;
@@ -886,11 +938,6 @@ impl Multi {
                 .await?
                 .map_or(0, |(_, revision)| revision);
         }
-        let pending: Option<(u64, String)> =
-            sqlx::query_as("SELECT ts,job_json FROM tidb_cdc.pending_ddl WHERE feed=?")
-                .bind(&self.feed)
-                .fetch_optional(&mut self.down)
-                .await?;
         if let Some((ts, pending)) = pending {
             ensure!(control.frontier(ts) == ts, "pending DDL exceeds target_ts");
             let pending: Pending = serde_json::from_str(&pending)?;
@@ -911,17 +958,21 @@ impl Multi {
             cp = ts;
         }
         control.recovery.prune(cp);
-        cleanup_witness(&mut self.down, &self.feed, false).await?;
-        // The root is marked done only after every child snapshot commits and
-        // releases its temporary GC service. Later DDL members are inserted
-        // as done. Reopening all completed children costs O(tables) PD calls
-        // after each CREATE and delays incremental schema discovery.
-        let snapshot_done: Option<u64> = sqlx::query_scalar(
-            "SELECT CAST(done AS UNSIGNED) FROM tidb_cdc.snapshots WHERE feed=?",
-        )
-        .bind(&self.feed)
-        .fetch_optional(&mut self.down)
-        .await?;
+        let snapshot_done = if native {
+            Some(1)
+        } else {
+            cleanup_witness(&mut self.down, &self.feed, false).await?;
+            // The root is marked done only after every child snapshot commits and
+            // releases its temporary GC service. Later DDL members are inserted
+            // as done. Reopening all completed children costs O(tables) PD calls
+            // after each CREATE and delays incremental schema discovery.
+            sqlx::query_scalar::<_, u64>(
+                "SELECT CAST(done AS UNSIGNED) FROM tidb_cdc.snapshots WHERE feed=?",
+            )
+            .bind(&self.feed)
+            .fetch_optional(&mut self.down)
+            .await?
+        };
         if snapshot_done != Some(1) {
             for member in &catalog.tables {
                 if control.stopped() {
@@ -1026,9 +1077,13 @@ impl Multi {
                 .await?;
         }
         control.catalog(&catalog)?;
-        control
-            .recover_progress(&mut self.down, &self.feed, cp)
-            .await?;
+        if native {
+            control.publish_checkpoint(cp);
+        } else {
+            control
+                .recover_progress(&mut self.down, &self.feed, cp)
+                .await?;
+        }
         crate::syncpoint::before_checkpoint(control, &mut self.pd, &self.feed, cp, cp).await?;
         let mut refs = tables.iter().filter(|t| t.present()).collect::<Vec<_>>();
         control.check_finished(cp)?;
@@ -1188,27 +1243,31 @@ impl Multi {
                                 .await?;
                             puller.pipeline.acknowledge(ts - 1).await?;
                         }
-                        align_barrier(
-                            &mut self.down,
-                            &self.feed,
-                            &catalog,
-                            ts - 1,
-                            control.authority.as_ref(),
-                        )
-                        .await?;
-                        let witness =
-                            if self.mq.is_none() && matches!(job["type"].as_u64(), Some(14 | 47)) {
-                                let id: String = sqlx::query_scalar("SELECT UUID()")
-                                    .fetch_one(&mut self.down)
-                                    .await?;
-                                let id = id.replace('-', "");
-                                Some(Witness {
-                                    old: format!("ddl_old_{id}"),
-                                    new: format!("ddl_new_{id}"),
-                                })
-                            } else {
-                                None
-                            };
+                        if !native {
+                            align_barrier(
+                                &mut self.down,
+                                &self.feed,
+                                &catalog,
+                                ts - 1,
+                                control.authority.as_ref(),
+                            )
+                            .await?;
+                        }
+                        let witness = if !native
+                            && self.mq.is_none()
+                            && matches!(job["type"].as_u64(), Some(14 | 47))
+                        {
+                            let id: String = sqlx::query_scalar("SELECT UUID()")
+                                .fetch_one(&mut self.down)
+                                .await?;
+                            let id = id.replace('-', "");
+                            Some(Witness {
+                                old: format!("ddl_old_{id}"),
+                                new: format!("ddl_new_{id}"),
+                            })
+                        } else {
+                            None
+                        };
                         let next = self
                             .apply(
                                 &catalog,
@@ -1327,8 +1386,8 @@ impl Multi {
             "catalog checkpoint cannot move backwards"
         );
         let tables = catalog.tables()?;
-        // Only the maintainer owns the syncpoint state. At an exact boundary
-        // it must persist the pending mapping with the same SQL commit.
+        // Only the maintainer owns syncpoint state. Finish all DML at an
+        // exact boundary before publishing its downstream mapping.
         let ordered_sql = self.mq.is_none()
             && (tables.iter().any(|table| table.global_unique)
                 || self.config.ordered_transactions && control.syncpoint.due(ts));
@@ -1373,7 +1432,7 @@ impl Multi {
         if self.mq.is_none() {
             let refs = tables.iter().collect::<Vec<_>>();
             let checkpoint = pipeline.checkpoint;
-            let catalog_check = if control.syncpoint.due(ts) {
+            let catalog_check = if !control.native_sql() && control.syncpoint.due(ts) {
                 if !self.config.ordered_transactions {
                     align_barrier(
                         &mut self.down,
@@ -1387,6 +1446,16 @@ impl Multi {
                 crate::sql_writer::CatalogCheck::Syncpoint
             } else {
                 if pipeline.store.next_stamp(checkpoint, ts).await?.is_none() {
+                    if control.native_sql() {
+                        crate::syncpoint::before_checkpoint(
+                            control,
+                            &mut self.pd,
+                            &self.feed,
+                            checkpoint,
+                            ts,
+                        )
+                        .await?;
+                    }
                     return Ok(());
                 }
                 crate::sql_writer::CatalogCheck::PostFlush {
@@ -1424,7 +1493,7 @@ impl Multi {
                 )
                 .await?;
             }
-            if ordered_sql {
+            if ordered_sql || control.native_sql() {
                 crate::syncpoint::before_checkpoint(control, &mut self.pd, &self.feed, ts, ts)
                     .await?;
             }
@@ -1462,6 +1531,10 @@ impl Multi {
         mut pipeline: Option<&mut crate::pipeline::Pipeline>,
         control: &mut Control,
     ) -> Result<Catalog> {
+        if self.config.native_sql() {
+            return Box::pin(self.apply_local(before, ts, job, None, replay, pipeline, control))
+                .await;
+        }
         if let Some(after) = crate::dispatcher::ddl(
             &self.config,
             &self.feed,
@@ -1563,15 +1636,17 @@ impl Multi {
         let historical = control.recovery.historical(&native_plan, ts, replay);
         let native_replay = control.recovery.replaying(&native_plan, ts);
         let tables = before.tables()?;
-        let coordinated = crate::ddl_block::coordinated(
-            &self.config,
-            &self.feed,
-            job["type"].as_u64().context("missing DDL kind")?,
-            &tables,
-            &blocked,
-        )
-        .await?;
-        if !historical {
+        let native_sql = self.config.native_sql();
+        let coordinated = !native_sql
+            && crate::ddl_block::coordinated(
+                &self.config,
+                &self.feed,
+                job["type"].as_u64().context("missing DDL kind")?,
+                &tables,
+                &blocked,
+            )
+            .await?;
+        if !native_sql && !historical {
             crate::ddl_job::refresh(
                 &mut self.down,
                 &self.feed,
@@ -1586,7 +1661,7 @@ impl Multi {
             .iter()
             .filter(|c| c.execute && matches!(job["type"].as_u64(), Some(14 | 47)))
             .collect::<Vec<_>>();
-        let witness = if renames.is_empty() {
+        let witness = if native_sql || renames.is_empty() {
             None
         } else {
             Some(witness.context("missing rename witness")?)
@@ -1595,7 +1670,8 @@ impl Multi {
         // before its physical witness table was created. New same-schema
         // single renames reuse their exact durable catalog intent and the existing
         // single-table retry proof on this already-claimed ordered SQL lane.
-        let convergent_rename = if !schema
+        let convergent_rename = if !native_sql
+            && !schema
             && renames.len() == 1
             && changes.len() == 1
             && renames[0].ddl.single_rename()
@@ -1620,6 +1696,9 @@ impl Multi {
             if !historical {
                 change.ddl.preflight(&mut self.down).await?;
             }
+            if native_sql {
+                continue;
+            }
             worker::track_table(
                 &mut self.down,
                 &self.feed,
@@ -1628,7 +1707,7 @@ impl Multi {
             )
             .await?;
         }
-        if crate::view_ddl::is_view(&job) {
+        if !native_sql && crate::view_ddl::is_view(&job) {
             let ddl = crate::schema_ddl::prepare_routed(&job, ts, &prepared.table_route)?;
             worker::track_table(
                 &mut self.down,
@@ -1643,30 +1722,46 @@ impl Multi {
             catalog_job: job.clone(),
             witness: witness.clone(),
         })?;
-        let mut intent = CatalogIntent {
-            feed: &self.feed,
-            ts,
-            pending: &pending,
-            before,
-            prepared: &prepared,
-            witness: witness.as_ref().filter(|_| !convergent_rename),
-            jobs: &self.jobs,
-            pipeline,
-            replay,
-        };
-        crate::sql_writer::transact(
-            &mut self.down,
-            &mut intent,
-            crate::sql_writer::Session {
-                child_hash: None,
+        // DML sharing the DDL timestamp goes through the normal writer and
+        // its commit admission. On replay the durable intent proves that this
+        // prefix already committed, even if the DDL result is still unknown.
+        if !native_sql || !replay {
+            let mut intent = CatalogIntent {
+                native: native_sql,
                 feed: &self.feed,
-                checkpoint: ts - 1,
-                end: None,
-            },
-            control,
-            &mut self.pd,
-        )
-        .await?;
+                ts,
+                pending: &pending,
+                before,
+                prepared: &prepared,
+                witness: witness.as_ref().filter(|_| !convergent_rename),
+                jobs: &self.jobs,
+                pipeline,
+                replay,
+            };
+            crate::sql_writer::transact(
+                &mut self.down,
+                &mut intent,
+                crate::sql_writer::Session {
+                    child_hash: None,
+                    feed: &self.feed,
+                    checkpoint: ts - 1,
+                    end: None,
+                },
+                control,
+                &mut self.pd,
+            )
+            .await?;
+        }
+        if native_sql && !replay {
+            native::save(
+                &self.config,
+                &self.feed,
+                before,
+                ts - 1,
+                Some((ts, pending)),
+            )
+            .await?;
+        }
         let mut index_only = false;
         let physical = native_plan.ids.clone();
         let native = crate::ddl_ts::pre(control, &self.feed, ts, native_plan, replay).await?;
@@ -1745,9 +1840,14 @@ impl Multi {
                         .map_err(|e| ddl::validation_error("completed native schema DDL", e))?;
                 }
                 for change in changes.iter().filter(|c| c.execute) {
-                    crate::ddl_job::validate(&mut self.down, &self.feed, &change.ddl.table)
-                        .await
-                        .map_err(|e| ddl::validation_error("completed native table DDL", e))?;
+                    crate::bdr::validate_schema(
+                        &mut self.down,
+                        &self.feed,
+                        &change.ddl.table,
+                        control,
+                    )
+                    .await
+                    .map_err(|e| ddl::validation_error("completed native table DDL", e))?;
                 }
             }
             index_only = job["type"] == 7;
@@ -1762,6 +1862,18 @@ impl Multi {
                     &mut self.pd,
                 )
                 .await?;
+        } else if native_sql && !renames.is_empty() {
+            native::rename(
+                &self.config,
+                &mut self.down,
+                &self.feed,
+                &prepared,
+                &renames,
+                replay || native_replay,
+                &mut self.pd,
+                ts,
+            )
+            .await?;
         } else if convergent_rename {
             // The catalog intent has committed, and this metadata connection
             // retains the ordered worker's SQL witness. A newer claimant must
@@ -1868,9 +1980,17 @@ impl Multi {
                     )
                 })
                 .collect::<Result<Vec<_>>>()?;
-            crate::exchange::execute(&mut self.down, &self.feed, ts, &job, &old, &next)
-                .await
-                .map_err(|e| Fatal(format!("catalog EXCHANGE: {e:#}")))?;
+            crate::exchange::execute_with_catalog(
+                &mut self.down,
+                &self.feed,
+                ts,
+                &job,
+                &old,
+                &next,
+                native_sql.then_some(&self.config),
+            )
+            .await
+            .map_err(|e| Fatal(format!("catalog EXCHANGE: {e:#}")))?;
         } else {
             if scoped_drop {
                 let db = object_job(&self.filter, &job).unwrap();
@@ -1973,9 +2093,32 @@ impl Multi {
             }
             for change in changes.iter().filter(|c| c.execute && !c.remove) {
                 if !control.recovery.deferred(&change.ddl.table, ts) {
-                    crate::ddl_job::validate(&mut self.down, &self.feed, &change.ddl.table).await?;
+                    crate::bdr::validate_schema(
+                        &mut self.down,
+                        &self.feed,
+                        &change.ddl.table,
+                        control,
+                    )
+                    .await?;
                 }
             }
+        }
+        if native_sql {
+            native::save(&self.config, &self.feed, &after, ts, None).await?;
+            if schema || changes.iter().any(|change| change.execute) {
+                control
+                    .stats
+                    .last_synced_ts
+                    .fetch_max(ts, std::sync::atomic::Ordering::Relaxed);
+            }
+            control.publish_checkpoint(ts);
+            log::info!(
+                "catalog ddl feed={} job={} checkpoint={ts} tables={}",
+                self.feed,
+                job["id"],
+                after.tables.len()
+            );
+            return Ok(after);
         }
         let mut tx = self.down.begin().await?;
         lock(&mut tx, &self.feed, ts - 1).await?;
@@ -2986,20 +3129,7 @@ impl std::fmt::Display for SnapshotLostByGc {
 }
 impl std::error::Error for SnapshotLostByGc {}
 
-/// Recover the physical table definitions from retained, committed history.
-/// Like the native schema store, equality with the retention floor is valid.
-pub(crate) async fn physical_catalog(
-    down: &mut MySqlConnection,
-    feed: &str,
-    mut requested: u64,
-) -> Result<Catalog> {
-    let _timer = crate::ticdc_metrics::operations::schema_query("retained_catalog");
-    let floor: Option<u64> =
-        sqlx::query_scalar("SELECT MIN(ts) FROM tidb_cdc.schema_history WHERE feed=?")
-            .bind(feed)
-            .fetch_one(&mut *down)
-            .await?;
-    let floor = floor.context("catalog has no retained schema history")?;
+pub(crate) async fn check_schema_floor(mut requested: u64, floor: u64) -> Result<()> {
     if crate::failpoints::active(
         "ticdc-rs/schema/getAllPhysicalTablesGCFastFail",
     )
@@ -3010,6 +3140,24 @@ pub(crate) async fn physical_catalog(
     if requested < floor {
         return Err(SnapshotLostByGc { requested, floor }.into());
     }
+    Ok(())
+}
+
+/// Recover the physical table definitions from retained, committed history.
+/// Like the native schema store, equality with the retention floor is valid.
+pub(crate) async fn physical_catalog(
+    down: &mut MySqlConnection,
+    feed: &str,
+    requested: u64,
+) -> Result<Catalog> {
+    let _timer = crate::ticdc_metrics::operations::schema_query("retained_catalog");
+    let floor: Option<u64> =
+        sqlx::query_scalar("SELECT MIN(ts) FROM tidb_cdc.schema_history WHERE feed=?")
+            .bind(feed)
+            .fetch_one(&mut *down)
+            .await?;
+    let floor = floor.context("catalog has no retained schema history")?;
+    check_schema_floor(requested, floor).await?;
     let schema: String = sqlx::query_scalar(
         "SELECT schema_json FROM tidb_cdc.schema_history WHERE feed=? AND ts<=? ORDER BY ts DESC LIMIT 1",
     )
@@ -3072,6 +3220,9 @@ pub(crate) async fn before_ack(
 ) -> Result<()> {
     if control.syncpoint.due(through) {
         crate::syncpoint::before_checkpoint(control, pd, feed, checkpoint, through).await?;
+        if control.native_sql() {
+            return Ok(());
+        }
         align_barrier(down, feed, catalog, through, control.authority.as_ref()).await?;
         control.sql_floor = through;
     }

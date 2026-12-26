@@ -16,6 +16,10 @@ pub(super) enum InfoTarget {
         cluster_id: u64,
         start: u64,
     },
+    NativeSql {
+        config: Box<Config>,
+        key: String,
+    },
     Sql {
         uri: String,
         key: String,
@@ -29,6 +33,9 @@ impl InfoTarget {
         let description = format!("{error:#}");
         match self {
             Self::Redo { location, .. } => mask_description_uri(&description, &location.uri),
+            Self::NativeSql { config, .. } => {
+                mask_description_uri(&description, &config.downstream)
+            }
             Self::Sql { uri, .. } => mask_description_uri(&description, uri),
             Self::Blackhole { .. } => description,
         }
@@ -42,7 +49,7 @@ impl InfoTarget {
         })
         .await
         .context("changefeed status query timed out")??;
-        if matches!(self, Self::Sql { .. }) {
+        if matches!(self, Self::Sql { .. } | Self::NativeSql { .. }) {
             if let (Some(saved), Some(barrier)) = (confirmed, result["checkpoint_tso"].as_u64()) {
                 result["checkpoint_tso"] = json!(saved.max(barrier));
             }
@@ -89,6 +96,19 @@ impl InfoTarget {
                     info["checkpoint_tso"] = json!(record.checkpoint);
                     info["snapshot_done"] = json!(true);
                     info["blackhole"] = json!({"rows":record.rows,"ddls":record.ddls,"last_synced_ts":record.last_synced});
+                }
+            }
+            Self::NativeSql { config, key } => {
+                if let Some(state) = crate::catalog::native::read(config, key).await? {
+                    info["checkpoint_tso"] = json!(state.ts);
+                    info["table"] = Value::Null;
+                    info["snapshot_done"] = json!(true);
+                    info["rows_copied"] = json!(0);
+                    info["filter"] = json!(state.catalog.filter);
+                    info["tables"] = Value::Array(state.catalog.tables()?.iter().map(|table| {
+                        json!({"table":format!("{}.{}", table.db, table.name), "table_id":table.id,
+                            "present":table.present(), "snapshot_done":true, "rows_copied":0})
+                    }).collect());
                 }
             }
             Self::Sql {

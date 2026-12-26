@@ -348,13 +348,20 @@ connections in a single dispatcher. Counts 2 through 4 cap each dispatcher at fo
 connections. Both configurations keep one ordered commit per source transaction.
 
 For all managed feeds, monitor `checkpoint_ts` through `/api/v2/changefeeds/{id}`.
-The Coordinator persists acknowledged progress in etcd. The rows in `tidb_cdc.checkpoints`
-can stay at the last schema or syncpoint barrier during ordinary DML. Keep etcd progress
-and the destination data together when recovering the feed. After a crash the tail
-since the last durable checkpoint can replay in safe mode. Use stable row keys and
-account for duplicate downstream binlog events. Upgrade all captures together.
-New writers leave legacy `dml_commits`, `span_checkpoints` and `redo_range_progress`
-rows unchanged during DML. Older binaries cannot recover the new progress from SQL alone.
+The Coordinator persists acknowledged progress in etcd. Native incremental MySQL and
+TiDB changefeeds without redo keep the catalog and pending DDL there too. The downstream
+metadata tables are `tidb_cdc.ddl_ts_v1` for enabled DDL tracking and
+`tidb_cdc.syncpoint_v1` for enabled syncpoints. No Active-Active progress table is created.
+The compressed catalog including any pending DDL must fit in a single 1 MiB etcd
+manifest. Takeover waits for previous SQL sessions to release their named locks.
+A blocked transaction can delay recovery until the downstream lock wait expires.
+
+If etcd has no catalog for this changefeed generation, the maintainer rebuilds it
+from upstream at the later of the configured start timestamp and the confirmed
+Coordinator checkpoint. Keep etcd progress and the destination data together when
+recovering the feed. After a crash the tail since the last durable checkpoint can
+replay in safe mode. Use stable row keys and account for duplicate downstream
+binlog events.
 
 Standalone single-table capture stores progress in the upstream PD etcd under
 `/tidb/ticdc-rs/standalone/`. Preserve the downstream `tidb_cdc.sink_identity` together

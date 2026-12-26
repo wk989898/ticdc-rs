@@ -207,7 +207,7 @@ pub(super) async fn validate(
             .ordered_schemas
             .as_ref()
             .is_some_and(|w| w.ddl_checked);
-        if !checked && crate::ddl_job::has_pending(down, feed).await? {
+        if !checked && !control.native_sql() && crate::ddl_job::has_pending(down, feed).await? {
             control.sql_writer.ordered_schemas = None;
         }
     }

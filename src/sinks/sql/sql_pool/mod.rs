@@ -80,6 +80,7 @@ impl Cache {
 }
 
 pub(crate) struct Pool {
+    pub(crate) native_sql: AtomicBool,
     pub(crate) ddl_ts_ready: AtomicBool,
     uri: String,
     slots: Arc<Semaphore>,
@@ -189,6 +190,7 @@ impl Pool {
             ));
         }
         Ok(Arc::new(Self {
+            native_sql: AtomicBool::new(false),
             ddl_ts_ready: AtomicBool::new(false),
             uri: uri.into(),
             slots: Arc::new(Semaphore::new(connections)),

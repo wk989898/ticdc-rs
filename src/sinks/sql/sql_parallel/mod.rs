@@ -84,13 +84,24 @@ async fn local(
         config.authority.as_ref().unwrap().epoch
     ));
     let result = async {
-        crate::sql_session::claim(
-            &mut down,
-            control.authority.as_ref(),
-            &role,
-            Some(pd.cluster_id),
-        )
-        .await?;
+        if config.native_sql() {
+            crate::catalog::native::claim_lane(
+                &mut down,
+                &admission.authority,
+                feed,
+                &role,
+                pd.cluster_id,
+            )
+            .await?;
+        } else {
+            crate::sql_session::claim(
+                &mut down,
+                control.authority.as_ref(),
+                &role,
+                Some(pd.cluster_id),
+            )
+            .await?;
+        }
         let refs = tables.iter().map(Arc::as_ref).collect::<Vec<_>>();
         let checkpoint = pipeline.checkpoint;
         let mut batch = crate::sql_writer::Rows {
@@ -123,7 +134,11 @@ async fn local(
         match result {
             Ok(_) => {
                 control.sql_transport.close(&mut down).await?;
-                crate::sql_session::release(&mut down, &role).await?;
+                if config.native_sql() {
+                    crate::catalog::native::release_lane(&mut down, feed, &role).await?;
+                } else {
+                    crate::sql_session::release(&mut down, &role).await?;
+                }
                 pool.put(down, permit).await?;
                 Ok(())
             }

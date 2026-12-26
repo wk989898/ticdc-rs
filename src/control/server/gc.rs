@@ -173,6 +173,13 @@ impl Publisher {
                             pd.protect_for_changefeed(&feed, ts, &key).await?;
                             point = Some(ts);
                         }
+                    } else if entry.native.is_some() && entry.mq().is_none() && base.authority.is_some() {
+                        let config = super::maintainer::project(base.clone(), entry);
+                        let barrier = crate::catalog::native::read(&config, &key).await?
+                            .map_or(super::progress::seed(entry), |state| state.ts);
+                        let cp = config.recovery_checkpoint(&key, barrier).await?;
+                        pd.protect(&key, cp).await?;
+                        point = Some(cp);
                     } else {
                         let downstream = entry.downstream(&base.downstream);
                         if !sql_progress.contains_key(downstream) {

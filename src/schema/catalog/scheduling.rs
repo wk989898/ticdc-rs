@@ -228,6 +228,14 @@ impl Task {
                 meta.resolved,
                 serde_json::from_value::<Catalog>(meta.capture["catalog"].clone())?,
             )
+        } else if config.native_sql() {
+            let state = super::native::read(config, &self.feed)
+                .await?
+                .context("SQL catalog not initialized")?;
+            (
+                config.recovery_checkpoint(&self.feed, state.ts).await?,
+                state.catalog,
+            )
         } else {
             let mut connection =
                 MySqlConnection::connect_with(&config.tls.sql_options(&config.downstream)?).await?;
@@ -284,7 +292,11 @@ impl Task {
                     )
                     .await?;
                 if scheduled.elapsed() >= Duration::from_millis(500) {
-                    sink_checkpoint = if let Some(down) = &mut down {
+                    sink_checkpoint = if config.native_sql() {
+                        config
+                            .recovery_checkpoint(&self.feed, sink_checkpoint)
+                            .await?
+                    } else if let Some(down) = &mut down {
                         let barrier =
                             sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
                                 .bind(&self.feed)

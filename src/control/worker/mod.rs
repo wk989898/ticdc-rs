@@ -56,6 +56,10 @@ pub struct Config {
 }
 
 impl Config {
+    pub(crate) fn native_sql(&self) -> bool {
+        self.mq.is_none() && self.sql_progress.as_ref().is_some_and(|p| p.native())
+    }
+
     pub(crate) fn post_flush_progress(&self) -> bool {
         self.sql_progress.is_some()
     }
@@ -504,12 +508,20 @@ impl Control {
     pub(crate) async fn connect_upstream(&self) -> Result<MySqlConnection> {
         self.source_binding.connect(&self.tls, &self.upstream).await
     }
+    pub(crate) fn native_sql(&self) -> bool {
+        self.collector_sql && self.sql_progress.as_ref().is_some_and(|p| p.native())
+    }
+
     pub(crate) async fn control_pool(&mut self) -> Result<Arc<crate::sql_pool::Pool>> {
-        if let Some(pool) = &self.sql_control {
-            return Ok(pool.clone());
-        }
-        let pool = crate::sql_control::open(&self.downstream).await?;
-        self.sql_control = Some(pool.clone());
+        let pool = match &self.sql_control {
+            Some(pool) => pool.clone(),
+            None => {
+                let pool = crate::sql_control::open(&self.downstream).await?;
+                self.sql_control = Some(pool.clone());
+                pool
+            }
+        };
+        pool.native_sql.store(self.native_sql(), Ordering::Relaxed);
         Ok(pool)
     }
     pub fn catalog(&mut self, catalog: &crate::catalog::Catalog) -> Result<()> {

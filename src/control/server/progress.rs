@@ -19,7 +19,7 @@ fn is_zero(ts: &u64) -> bool {
 
 /// The maintainer reads exactly the Coordinator's record. Recreating a feed
 /// changes the key and an explicit resume/reset changes the record identity.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct SqlProgress {
     identity: String,
     name: String,
@@ -35,6 +35,14 @@ impl SqlProgress {
                 .map(|native| format!("{:016x}{:016x}", native.gid.high, native.gid.low))
                 .unwrap_or_else(|| "rust".into()),
         }
+    }
+
+    pub(crate) fn native(&self) -> bool {
+        self.name != "rust"
+    }
+
+    pub(crate) fn catalog_key(&self, feed: &str) -> String {
+        format!("{feed}/catalog/{}", self.name)
     }
 
     fn store(

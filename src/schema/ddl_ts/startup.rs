@@ -48,7 +48,7 @@ impl Startup {
             return Ok(Self::default());
         }
         let mut legacy_commits = false;
-        let span_boundaries = if config.authority.is_some() {
+        let span_boundaries = if !config.native_sql() && config.authority.is_some() {
             let pool = control.control_pool().await?;
             let mut session = crate::sql_control::Session::open(
                 pool,
@@ -101,7 +101,11 @@ impl Startup {
             false,
         )
         .await?;
-        let pending_syncpoint = crate::syncpoint::pending(&mut session, feed).await?;
+        let pending_syncpoint = if config.native_sql() {
+            None
+        } else {
+            crate::syncpoint::pending(&mut session, feed).await?
+        };
         if let Some(pending) = pending_syncpoint {
             for entry in &mut initial {
                 *entry = pending.merge(*entry);
@@ -212,7 +216,7 @@ impl Startup {
             return Ok(());
         };
         let (plan, _) = crate::source::layout::Plan::load(authority, feed).await?;
-        if plan.merges.is_empty() {
+        if config.native_sql() || plan.merges.is_empty() {
             return Ok(());
         }
         let pool = control.control_pool().await?;

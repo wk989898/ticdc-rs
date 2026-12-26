@@ -522,7 +522,7 @@ impl Rows<'_> {
             "invalid ordered range"
         );
         control.sql_writer.child = true;
-        let Some(window) = self.preflight(down, &ids).await? else {
+        let Some(window) = self.preflight(down, &ids, control).await? else {
             return Ok(false);
         };
         let physical = Table::record_table_index(self.tables.iter().copied());
@@ -576,14 +576,17 @@ impl Rows<'_> {
         &mut self,
         down: &mut MySqlConnection,
         ids: &BTreeSet<usize>,
+        control: &Control,
     ) -> Result<Option<Window>> {
         if !can_inspect(down).await? {
             return Ok(None);
         }
         // DDL cannot pass this range until its acknowledgement. Check the
         // request catalog once and pin the target definitions in every DML.
-        self.check_dispatch_catalog(down).await?;
-        if crate::ddl_job::has_pending(down, self.feed).await? {
+        if !control.native_sql() {
+            self.check_dispatch_catalog(down).await?;
+        }
+        if !control.native_sql() && crate::ddl_job::has_pending(down, self.feed).await? {
             return Ok(None);
         }
         let mut tx = down.begin().await?;
@@ -663,19 +666,32 @@ impl Rows<'_> {
                 control: child,
             });
         }
+        let native = config.native_sql();
+        let feed = self.feed;
         let sockets = try_join_all(lanes.iter().skip(1).map(|lane| {
             let role = lane.control.sql_writer.role.as_ref().unwrap().clone();
             let pool = pool.clone();
             async move {
                 let (mut conn, permit, held) = pool.take_role(Some(&role)).await?.into_role_parts();
-                crate::sql_session::claim_retained(
-                    &mut conn,
-                    authority,
-                    &role,
-                    pd.cluster_id,
-                    held,
-                )
-                .await?;
+                if native {
+                    crate::catalog::native::claim_lane(
+                        &mut conn,
+                        authority,
+                        feed,
+                        &role,
+                        pd.cluster_id,
+                    )
+                    .await?;
+                } else {
+                    crate::sql_session::claim_retained(
+                        &mut conn,
+                        authority,
+                        &role,
+                        pd.cluster_id,
+                        held,
+                    )
+                    .await?;
+                }
                 ensure!(can_inspect(&mut conn).await?, "cannot inspect SQL triggers");
                 Ok::<_, anyhow::Error>((conn, permit, role))
             }
@@ -713,8 +729,13 @@ impl Rows<'_> {
         try_join_all(sockets.into_iter().map(|(mut conn, permit, role)| {
             let pool = pool.clone();
             async move {
-                let held = crate::sql_session::retain(&mut conn, authority, &role).await?;
-                pool.put_role(conn, permit, Some(held)).await?;
+                let held = if native {
+                    crate::catalog::native::release_lane(&mut conn, feed, &role).await?;
+                    None
+                } else {
+                    Some(crate::sql_session::retain(&mut conn, authority, &role).await?)
+                };
+                pool.put_role(conn, permit, held).await?;
                 Ok::<_, anyhow::Error>(())
             }
         }))

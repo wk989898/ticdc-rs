@@ -361,6 +361,8 @@ struct Work {
     span_sinks: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     post_flush_progress: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    native_progress: Option<crate::server::SqlProgress>,
     #[serde(default)]
     region_split: Option<crate::source::regions::Split>,
     #[serde(default)]
@@ -438,6 +440,7 @@ impl Work {
         config.checkpoint_override = self.checkpoint_override;
         config.allow_missing_targets = self.allow_missing_targets;
         config.mq = self.mq.clone();
+        config.sql_progress = self.native_progress.clone();
         config.kafka_identity = self.kafka_identity.clone();
     }
 }
@@ -973,6 +976,7 @@ fn make_work(
         keyspace: config.keyspace.clone(),
         span_sinks: config.span_sinks,
         post_flush_progress: config.post_flush_progress(),
+        native_progress: config.sql_progress.clone().filter(|_| config.native_sql()),
         region_split: config.region_split.clone(),
         recovery,
         feed: feed.into(),
@@ -1211,6 +1215,11 @@ async fn assign(
 /// becomes visible. Drain the ordered slot before retry reads the checkpoint;
 /// a later empty resolved interval would otherwise wait on that same lock.
 pub(crate) async fn recover(config: &Config, feed: &str, source: u64) -> Result<()> {
+    if config.native_sql() {
+        let mut down = crate::sql_sink::connect(&config.downstream).await?;
+        return crate::catalog::native::drain(&mut down, config.authority.as_ref().unwrap(), feed)
+            .await;
+    }
     recover_parallel(config, feed, source).await?;
     recover_spans(config, feed, source).await?;
     let Some(parent) = &config.authority else {
@@ -1251,6 +1260,9 @@ pub(crate) async fn recover(config: &Config, feed: &str, source: u64) -> Result<
 }
 
 pub(crate) async fn recover_parallel(config: &Config, feed: &str, source: u64) -> Result<()> {
+    if config.native_sql() {
+        return Ok(());
+    }
     let Some(_) = &config.authority else {
         return Ok(());
     };
@@ -1277,6 +1289,9 @@ pub(crate) async fn recover_parallel(config: &Config, feed: &str, source: u64) -
 }
 
 pub(crate) async fn recover_spans(config: &Config, feed: &str, source: u64) -> Result<()> {
+    if config.native_sql() {
+        return Ok(());
+    }
     let Some(parent) = &config.authority else {
         return Ok(());
     };
@@ -1424,6 +1439,9 @@ pub(crate) async fn fence_parallel(
         return Ok(());
     };
     let mut down = crate::sql_sink::connect(&config.downstream).await?;
+    if config.native_sql() {
+        return crate::catalog::native::drain(&mut down, parent, feed).await;
+    }
     for writer in writers {
         let role = lane_key(
             feed,
@@ -2765,7 +2783,17 @@ impl Service {
                 crate::configure_session(&mut connection).await?;
                 (connection, None, None)
             };
-            let connection = if retain_role {
+            let native = config.native_sql();
+            let connection = if native {
+                crate::catalog::native::claim_lane(
+                    &mut down,
+                    &authority,
+                    &header.feed,
+                    &role,
+                    self.source,
+                )
+                .await?
+            } else if retain_role {
                 crate::sql_session::claim_retained(
                     &mut down,
                     &authority,
@@ -2784,7 +2812,9 @@ impl Service {
                 .await?
                 .context("managed dispatcher has no claimed SQL connection")?
             };
-            crate::mq::bind(&mut down, &header.feed, config.mq.as_ref()).await?;
+            if !native {
+                crate::mq::bind(&mut down, &header.feed, config.mq.as_ref()).await?;
+            }
             let claimed_at = started.elapsed();
             if let Some(spec) = &config.mq {
                 let registry = crate::sql_session::registry_pool(
@@ -2872,10 +2902,15 @@ impl Service {
                 }
                 authority.check().await?;
                 control.sql_transport.close(&mut down).await?;
-                let held = crate::sql_session::retain(&mut down, &authority, &role).await?;
+                let held = if native {
+                    crate::catalog::native::release_lane(&mut down, &header.feed, &role).await?;
+                    None
+                } else {
+                    Some(crate::sql_session::retain(&mut down, &authority, &role).await?)
+                };
                 shared_pool
                     .context("sink span has no SQL pool")?
-                    .put_role(down, data_slot.unwrap(), Some(held))
+                    .put_role(down, data_slot.unwrap(), held)
                     .await?;
                 return Ok(
                     json!({"revision":revision,"checkpoint":header.ts,"rows":count,"bytes":traffic_bytes,"last_synced_tso":control.synced_ts}),
@@ -3046,10 +3081,16 @@ impl Service {
                 authority.check().await?;
                 control.sql_transport.close(&mut down).await?;
                 if ordered {
-                    let held = crate::sql_session::retain(&mut down, &authority, &role).await?;
+                    let held = if native {
+                        crate::catalog::native::release_lane(&mut down, &header.feed, &role)
+                            .await?;
+                        None
+                    } else {
+                        Some(crate::sql_session::retain(&mut down, &authority, &role).await?)
+                    };
                     shared_pool
                         .context("ordered dispatcher has no SQL pool")?
-                        .put_role(down, data_slot.unwrap(), Some(held))
+                        .put_role(down, data_slot.unwrap(), held)
                         .await?;
                     // Only a fully committed, retired window is reusable.
                     // Cancellation or any error above drops its private sorter.
@@ -3059,7 +3100,12 @@ impl Service {
                             .put_ordered(work.parent, role.clone(), Box::new(pipeline));
                     }
                 } else if let Some(pool) = shared_pool {
-                    crate::sql_session::release(&mut down, &role).await?;
+                    if native {
+                        crate::catalog::native::release_lane(&mut down, &header.feed, &role)
+                            .await?;
+                    } else {
+                        crate::sql_session::release(&mut down, &role).await?;
+                    }
                     pool.put(down, data_slot.unwrap()).await?;
                 } else {
                     down.close().await?;

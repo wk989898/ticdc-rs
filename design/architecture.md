@@ -238,11 +238,13 @@ only a contiguous prefix of successful ranges. Empty resolved intervals can adva
 frontier without opening a SQL transaction. A global unique key or an exact syncpoint
 boundary can require the maintainer to perform serial writes locally.
 
-The Coordinator periodically persists progress to etcd. Normal DML in all scheduling modes leaves the
-SQL checkpoint rows unchanged. DDL and exact syncpoints still establish durable SQL
-barriers. A replacement maintainer fences previous writers and resumes from the later of
-the SQL barrier and the confirmed Coordinator checkpoint for the same feed and reset
-generation. Source GC protection covers the replay interval even if publication stalls.
+The Coordinator periodically persists progress to etcd. Native incremental SQL changefeeds
+without redo also store their catalog and pending DDL in etcd, keyed by changefeed generation.
+Before applying DDL at T, the maintainer saves the old catalog at T−1 with the DDL intent.
+After successful execution it publishes the new catalog at T. On takeover the maintainer
+drains earlier SQL sessions using named locks and resumes from the later of the catalog
+boundary and the confirmed Coordinator checkpoint for the same generation. Source GC
+protection covers the replay interval even if publication stalls.
 
 This gives at-least-once delivery. A crash or lost acknowledgement can replay a committed
 suffix, including the first transactions in a partially completed window. Startup safe
@@ -362,19 +364,17 @@ stops before that group because the durable checkpoint has only commit-TSO preci
 
 | Path | What permits progress to advance |
 | --- | --- |
-| MySQL and TiDB | Each writer reports success after COMMIT. Table, Span and ordered dispatchers publish only a contiguous prefix. The Coordinator persists that prefix in etcd. Standalone replication uses a separate etcd key. DDL and exact syncpoints retain SQL barriers. |
+| MySQL and TiDB | Each writer reports success after COMMIT. Table, Span and ordered dispatchers publish only a contiguous prefix. The Coordinator persists that prefix in etcd. Standalone replication uses a separate etcd key. Native SQL feeds use the downstream DDL marker and optional syncpoint mapping. |
 | Kafka and Pulsar | The broker acknowledges records and all required partition watermarks before the worker reports progress. A crash before persistence can cause duplicate delivery. |
 | File and S3-compatible data storage | The sink publishes schema and data files, advances the corresponding file index, and publishes the watermark before reporting progress. |
 | Redo | Capture advances its archive frontier after completing archive publication. SQL replay separately advances its checkpoint after applying and committing the eligible records. |
 | Blackhole | The managed capture path tracks progress without writing replicated table data. |
 
-The recovery point for a managed feed is the later of the confirmed Coordinator checkpoint
-for its generation and its SQL barrier. Each dispatcher can finish ahead of a blocked
+Each dispatcher can finish ahead of a blocked
 predecessor. Until the gap closes, GC protects the previous durable prefix. A restart
 can replay any unconfirmed suffix. This includes transactions that reached COMMIT
 before their acknowledgement was lost. Stable row keys are required for idempotent
 SQL replay. Duplicate rows on keyless tables and repeated trigger side effects are possible.
-Legacy Span and transaction receipts remain readable during upgrade.
 
 [SQL delivery](../src/sinks/sql/sql_writer/mod.rs) · [MQ delivery](../src/sinks/mq/mq_stream/mod.rs) ·
 [Storage sink](../src/sinks/object_storage/storage/mod.rs) · [Redo archive](../src/sinks/redo/archive.rs) · [Blackhole](../src/sinks/blackhole.rs)
@@ -390,8 +390,8 @@ schema-registry configuration, table filters, and route options determine what c
 
 | Location | Contents and recovery role |
 | --- | --- |
-| PD and etcd | Capture membership and leases, coordinator ownership, the authoritative managed feed manifest, confirmed Coordinator checkpoints, placement revisions, and GC protection. |
-| SQL schema `tidb_cdc` | Snapshot cursors, schema and syncpoint barriers, schema history, pending DDL, table reservations, sink bindings and legacy receipts. Standalone capture and offline replay use a fixed sink identity to isolate different destinations. |
+| PD and etcd | Capture membership and leases, coordinator ownership, the authoritative managed feed manifest, confirmed Coordinator checkpoints, native SQL catalogs and DDL intents, placement revisions, and GC protection. |
+| SQL schema `tidb_cdc` | Native incremental SQL changefeeds without redo use only `ddl_ts_v1` and, when enabled, `syncpoint_v1`. Rust-specific snapshot, standalone, redo and registry paths have separate metadata requirements. |
 | Capture data directory | Capture-local identity and runtime files, a cache of managed feed state, and local working state. Keep a separate directory per capture. |
 | Sorter directory | One disposable database per managed capture with isolated processing state and shareable raw prefixes. The durable delivery boundary and protected source history allow rebuilding the sorter. |
 | Local redo directory or S3 archive | Published redo records, indexes, and archive metadata. Keep the complete local archive, including `archive.sqlite` where present. S3 has a durable publication record and a rebuildable local cache. |

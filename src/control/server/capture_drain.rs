@@ -295,6 +295,12 @@ impl Manager {
                 if entry.blackhole() {
                     return Ok(true);
                 }
+                let config = self.config(&id);
+                if config.native_sql() {
+                    return Ok(crate::catalog::native::read(&config, &feed)
+                        .await?
+                        .is_none_or(|state| state.pending.is_none()));
+                }
                 let mut down = self.connect(&id).await?;
                 // A persisted DDL can owe a future PASS while its node has no
                 // actor or RPC. Keep the baseline pending until final commit.

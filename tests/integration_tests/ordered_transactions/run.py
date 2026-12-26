@@ -8,7 +8,7 @@ from urllib.request import urlopen
 
 from cdc_api import Client
 from harness import Case
-from sql import connect, endpoint
+from sql import cdc_tables, connect, endpoint
 
 
 FEED = "/changefeeds/ordered"
@@ -122,15 +122,21 @@ def exercise(case, up, down, first, second):
     assert batch["capture"] == expected and set(batch["tables"]) == set(ids.values()), batch
 
     def snapshot():
-        # Read all four tables and the SQL checkpoint at the same snapshot.
+        # Read the four business tables at a single downstream snapshot.
         columns = ",".join(f"(SELECT n FROM {DB}.{table} WHERE id=1)" for table in "abcd")
-        return query(down, f"SELECT {columns},ts FROM tidb_cdc.checkpoints WHERE feed=%s", (batch["feed"],))[0]
+        return query(down, f"SELECT {columns}")[0]
+
+    def check_blocked_checkpoint():
+        info = client.request("GET", FEED)
+        assert info["checkpoint_ts"] < t1, info
 
     initial = snapshot()
-    assert initial[:4] == (0, 0, 0, 0) and initial[4] < t1, initial
+    assert initial == (0, 0, 0, 0), initial
+    check_blocked_checkpoint()
     first.rollback()
     assert blocked(down, captures, "c", t4, 4)["session_id"] == batch["session_id"]
-    assert snapshot() == (1, 1, 0, 0, initial[4])
+    assert snapshot() == (1, 1, 0, 0)
+    check_blocked_checkpoint()
 
     # Lose the Owner while the ordered window is still in flight.
     status = client.request("GET", "/status")
@@ -149,22 +155,23 @@ def exercise(case, up, down, first, second):
     # window while T2 was blocked. A new owner must replay the whole window.
     suffix = blocked(down, workers, "c", t4, 4)
     assert suffix["checkpoint"] < t1 and set(suffix["tables"]) == set(ids.values()), suffix
-    assert snapshot() == (1, 1, 0, 0, initial[4])
+    assert snapshot() == (1, 1, 0, 0)
+    check_blocked_checkpoint()
 
     # Reuse the two locks to observe each intermediate commit before T4
     # overwrites both values. A final table comparison alone would miss this.
     lock(first, "d")
     second.rollback()
     assert blocked(down, workers, "d", t4, 4)["session_id"] == suffix["session_id"]
-    assert snapshot() == (1, 1, 2, 0, initial[4])
+    assert snapshot() == (1, 1, 2, 0)
     lock(second, "c")
     first.rollback()
     assert blocked(down, workers, "c", t4, 4)["session_id"] == suffix["session_id"]
-    assert snapshot() == (1, 1, 2, 3, initial[4])
+    assert snapshot() == (1, 1, 2, 3)
     second.rollback()
     caught_up(client, t4)
     final = snapshot()
-    assert final[:4] == (1, 1, 4, 4) and final[4] == initial[4], final
+    assert final == (1, 1, 4, 4), final
 
     # A and B continue to advance while C and D are idle. Record visibility
     # latency without tying correctness to a particular TiKV min-ts interval.
@@ -174,14 +181,15 @@ def exercise(case, up, down, first, second):
 
         def visible():
             row = snapshot()
-            assert row[4] == initial[4], row
-            assert row[:4] in ((previous, previous, 4, 4), (n, n, 4, 4)), row
+            assert row in ((previous, previous, 4, 4), (n, n, 4, 4)), row
             return row[0] == n
 
         wait_for(f"atomic visibility of {ts}", visible, interval=0.01)
         print(f"Ordered commit {ts} visible after {(time.monotonic() - start) * 1000:.1f} ms", flush=True)
         previous = n
     caught_up(client, ts)
+    metadata = cdc_tables(down)
+    assert metadata <= {"ddl_ts_v1"}, metadata
 
 
 with Case(__file__) as case:

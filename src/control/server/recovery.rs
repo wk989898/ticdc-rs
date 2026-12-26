@@ -345,6 +345,9 @@ impl Target {
         if crate::blackhole::enabled(&self.config) {
             return Ok(());
         }
+        if self.config.native_sql() {
+            return self.placement().await;
+        }
         if self.redo.is_some() {
             // Archive ownership is independent of SQL availability. Replay
             // claims its SQL roles again before delivering any records.
@@ -407,6 +410,11 @@ impl ResumeReset {
         let mut down = lifecycle::connect_mutating(&self.config, &self.key, self.cluster).await?;
         if self.config.mq.is_none() {
             crate::resume::check_target(&mut down, pd.cluster_id).await?;
+        }
+        if self.config.native_sql() {
+            pd.protect(&self.key, self.plan.ts).await?;
+            crate::catalog::native::reset(&self.config, &self.key, &self.plan, &mut down).await?;
+            return Ok(pd);
         }
         crate::worker::metadata(&mut down).await?;
         let applied = self.plan.applied(&mut down, &self.key).await?;

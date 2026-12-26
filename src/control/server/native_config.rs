@@ -408,6 +408,11 @@ impl TargetBoundary {
             Self::Redo { location, owner } => crate::redo::managed::meta(&location, &owner)
                 .await?
                 .map(|meta| meta.resolved),
+            Self::Sql { config, key, .. } if config.native_sql() => {
+                crate::catalog::native::read(&config, &key)
+                    .await?
+                    .and_then(|state| state.pending.map(|(ts, _)| ts))
+            }
             Self::Sql {
                 config,
                 key,

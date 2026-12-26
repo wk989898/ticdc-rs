@@ -1247,7 +1247,10 @@ impl Ddl {
         control: &mut crate::worker::Control,
         pd: &mut crate::source::Pd,
     ) -> Result<bool> {
-        if control.downstream.is_empty() {
+        if control.downstream.is_empty() || control.native_sql() {
+            if let Some(owner) = &control.authority {
+                owner.check().await?;
+            }
             let ddl = crate::sql_timestamp::project(down, self).await?;
             if matches!(ddl.job["type"].as_u64(), Some(3 | 14 | 21 | 25 | 47 | 60)) {
                 if let Some(database) = crate::schema_ddl::bootstrap_names_query(

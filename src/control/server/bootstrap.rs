@@ -153,13 +153,23 @@ impl Service {
                 work.maintainer == self.registration.capture_id,
                 "schema retry reached another maintainer"
             );
-            let config = maintainer::project(self.base.clone(), &work.entry);
+            let mut base = self.base.clone();
+            base.authority = Some(authority.clone());
+            let config = maintainer::project(base, &work.entry);
             let result = async {
-                let mut down = crate::sql_sink::connect(&config.downstream).await?;
-                let result = crate::catalog::physical_catalog(&mut down, &work.feed, work.checkpoint).await;
-                let closed = down.close().await;
-                let catalog = result?;
-                closed?;
+                let catalog = if config.native_sql() {
+                    let state = crate::catalog::native::read(&config, &work.feed).await?
+                        .context("missing native SQL catalog")?;
+                    crate::catalog::check_schema_floor(work.checkpoint, state.ts).await?;
+                    state.catalog
+                } else {
+                    let mut down = crate::sql_sink::connect(&config.downstream).await?;
+                    let result = crate::catalog::physical_catalog(&mut down, &work.feed, work.checkpoint).await;
+                    let closed = down.close().await;
+                    let catalog = result?;
+                    closed?;
+                    catalog
+                };
                 use sha2::{Digest, Sha256};
                 Ok::<_, anyhow::Error>(json!({"tables":catalog.tables.len(),
                     "catalog_sha256":format!("{:x}", Sha256::digest(serde_json::to_vec(&catalog)?))}))

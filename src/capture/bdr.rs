@@ -50,13 +50,26 @@ fn same_table(before: &Table, mut current: Table) -> Result<Table> {
     Ok(current)
 }
 
+pub(crate) async fn validate_schema(
+    down: &mut sqlx::MySqlConnection,
+    feed: &str,
+    table: &Table,
+    control: &crate::worker::Control,
+) -> Result<()> {
+    if control.native_sql() {
+        crate::ddl::validate(down, table).await
+    } else {
+        crate::ddl_job::validate(down, feed, table).await
+    }
+}
+
 pub(crate) async fn validate_target(
     down: &mut sqlx::MySqlConnection,
     feed: &str,
     table: &Table,
     control: &crate::worker::Control,
 ) -> Result<()> {
-    match crate::ddl_job::validate(down, feed, table).await {
+    match validate_schema(down, feed, table, control).await {
         Ok(()) => Ok(()),
         Err(error) if control.bdr_mode => {
             validate_later_target(down, feed, table, control, error).await
@@ -92,7 +105,7 @@ pub(crate) async fn validate_later_target(
         )
         .await?;
         let current = same_table(before, current)?;
-        crate::ddl_job::validate(down, feed, &current).await?;
+        validate_schema(down, feed, &current, control).await?;
         log::info!(
             "BDR target matches current Source schema beyond checkpoint catalog table={}",
             before.qualified

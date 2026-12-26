@@ -52,21 +52,25 @@ pub(crate) async fn finish_move(config: &Config, feed: &str, source: u64) -> Res
         )
         .await??;
         crate::configure_session(&mut down).await?;
-        crate::sql_session::claim(
-            &mut down,
-            Some(&guard),
-            &slot(feed),
-            config.mq.is_none().then_some(source),
-        )
-        .await?;
-        if config.mq.is_some() {
-            crate::sql_session::claim(&mut down, Some(&guard), &registry(feed), None).await?;
+        if config.native_sql() {
+            crate::catalog::native::drain(&mut down, &guard, feed).await?;
         } else {
-            let mut fenced = config.clone();
-            fenced.authority = Some(guard.clone());
-            recover_parallel(&fenced, feed, source).await?;
-            recover_spans(&fenced, feed, source).await?;
-            crate::worker::cancel_stale_ddl(&mut down, feed, Some(&guard)).await?;
+            crate::sql_session::claim(
+                &mut down,
+                Some(&guard),
+                &slot(feed),
+                config.mq.is_none().then_some(source),
+            )
+            .await?;
+            if config.mq.is_some() {
+                crate::sql_session::claim(&mut down, Some(&guard), &registry(feed), None).await?;
+            } else {
+                let mut fenced = config.clone();
+                fenced.authority = Some(guard.clone());
+                recover_parallel(&fenced, feed, source).await?;
+                recover_spans(&fenced, feed, source).await?;
+                crate::worker::cancel_stale_ddl(&mut down, feed, Some(&guard)).await?;
+            }
         }
         down.close().await?;
         if config.mq.is_some() {

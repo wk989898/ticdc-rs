@@ -191,7 +191,7 @@ struct Identities {
     normal: u64,
     partition: u64,
 }
-fn filename(name: &str) -> Result<String> {
+pub(crate) fn filename(name: &str) -> Result<String> {
     let mut out = String::new();
     for c in name.chars() {
         let n = u32::from(c);
@@ -298,6 +298,18 @@ pub async fn execute(
     before: &[Table],
     after: &[Table],
 ) -> Result<()> {
+    execute_with_catalog(down, owner, ts, job, before, after, None).await
+}
+
+pub(crate) async fn execute_with_catalog(
+    down: &mut MySqlConnection,
+    owner: &str,
+    ts: u64,
+    job: &Value,
+    before: &[Table],
+    after: &[Table],
+    native: Option<&crate::worker::Config>,
+) -> Result<()> {
     let mut exchange = Exchange::from_job(job)?;
     exchange.pair(before)?;
     for table in before {
@@ -333,25 +345,32 @@ pub async fn execute(
         current.tidb || job["binlog"]["TableInfo"]["partition"]["type"] != 4,
         "KEY partition EXCHANGE requires TiDB downstream: MySQL uses a different partition hash"
     );
-    let saved: Option<(u64, String)> =
-        sqlx::query_as("SELECT ts,identity_json FROM tidb_cdc.exchange_intents WHERE feed=?")
-            .bind(owner)
-            .fetch_optional(&mut *down)
-            .await?;
-    let saved = if let Some((saved_ts, json)) = saved {
-        ensure!(
-            saved_ts == ts,
-            "another EXCHANGE identity intent is pending"
-        );
-        serde_json::from_str::<Identities>(&json)?
+    let saved = if let Some(config) = native {
+        serde_json::from_value(
+            crate::catalog::native::witness(config, owner, ts, serde_json::to_value(&current)?)
+                .await?,
+        )?
     } else {
-        sqlx::query("INSERT INTO tidb_cdc.exchange_intents VALUES(?,?,?)")
-            .bind(owner)
-            .bind(ts)
-            .bind(serde_json::to_string(&current)?)
-            .execute(&mut *down)
-            .await?;
-        current
+        let saved: Option<(u64, String)> =
+            sqlx::query_as("SELECT ts,identity_json FROM tidb_cdc.exchange_intents WHERE feed=?")
+                .bind(owner)
+                .fetch_optional(&mut *down)
+                .await?;
+        if let Some((saved_ts, json)) = saved {
+            ensure!(
+                saved_ts == ts,
+                "another EXCHANGE identity intent is pending"
+            );
+            serde_json::from_str::<Identities>(&json)?
+        } else {
+            sqlx::query("INSERT INTO tidb_cdc.exchange_intents VALUES(?,?,?)")
+                .bind(owner)
+                .bind(ts)
+                .bind(serde_json::to_string(&current)?)
+                .execute(&mut *down)
+                .await?;
+            current
+        }
     };
     let current = identities(down, &exchange).await?;
     let swapped = Identities {

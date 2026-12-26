@@ -1,4 +1,5 @@
 from harness import Case
+from sql import cdc_tables, connect, endpoint
 
 
 def main():
@@ -223,6 +224,10 @@ def main():
             prepare()
             resume_changefeed_in_stopped_state()
             resume_changefeed_in_failed_state()
+            with connect(*endpoint("DOWN")) as db:
+                metadata = cdc_tables(db)
+                if metadata != {"ddl_ts_v1"}:
+                    raise AssertionError(f"unexpected metadata after checkpoint reset: {metadata}")
             case.call("check_logs", case.work)
         case.success()
 

@@ -5,7 +5,7 @@ import time
 from urllib.request import urlopen
 
 from harness import Case
-from sql import connect, endpoint, rows
+from sql import cdc_tables, connect, endpoint, rows
 
 
 def workload(case):
@@ -55,6 +55,9 @@ def ddl_history(case):
 
 def check_snapshots(case):
     with connect(*endpoint("DOWN")) as downstream:
+        metadata = cdc_tables(downstream)
+        if metadata != {"ddl_ts_v1", "syncpoint_v1"}:
+            raise AssertionError(f"unexpected downstream metadata tables: {metadata}")
         syncpoints = rows(downstream, "SELECT primary_ts, secondary_ts FROM tidb_cdc.syncpoint_v1 ORDER BY primary_ts")
     first_ddl, boundaries = ddl_history(case)
     first = (case.directory / "conf/diff_config_part1.toml").read_text()

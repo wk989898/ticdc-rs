@@ -223,6 +223,19 @@ async fn reconnect(
     // The current batch's multi-statement fallback remains in force.
     control.sql_transport.reconnect();
     control.sql_transport.initialize(down).await?;
+    if control.native_sql() {
+        let owner = control
+            .authority
+            .as_ref()
+            .context("missing SQL authority")?;
+        if let Some(role) = control.sql_writer.role.as_deref() {
+            crate::catalog::native::claim_lane(down, owner, feed, role, pd.cluster_id).await?;
+        } else {
+            crate::resume::check_target(down, pd.cluster_id).await?;
+            crate::catalog::native::lock(down, owner, feed).await?;
+        }
+        return Ok(());
+    }
     crate::sql_session::claim(
         down,
         control.authority.as_ref(),
@@ -350,7 +363,7 @@ async fn attempt(
         let instrument_dml = cfg!(feature = "failpoints")
             && (crate::failpoints::configured(MYSQL_RANDOM_ERROR).await
                 || crate::failpoints::configured(MYSQL_DUPLICATE_ERROR).await);
-        let pending = if instrument_dml && session.end.is_none() {
+        let pending = if instrument_dml && !control.native_sql() && session.end.is_none() {
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM tidb_cdc.pending_ddl WHERE feed=?")
                 .bind(session.feed).fetch_one(&mut *tx).await? != 0
         } else { false };
@@ -360,8 +373,10 @@ async fn attempt(
             return Err(sqlx::Error::Io(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "injected MySQL bad connection")).into());
         }
         if dml && crate::failpoints::active(MYSQL_DUPLICATE_ERROR).await {
-            // Use a real MySQL errno so the same classifier handles injection
-            // and an actual conflicting target row.
+            // Exercise the duplicate-message fallback without a private SQL table.
+            if control.native_sql() {
+                anyhow::bail!("Duplicate entry injected by MySQLDuplicateEntryError");
+            }
             sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) SELECT feed,ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
                 .bind(session.feed).execute(&mut *tx).await?;
         }
@@ -572,7 +587,8 @@ impl Rows<'_> {
                     // Keep pinning target definitions in every transaction.
                     if self.post_flush_progress()
                         && control.recovery.positions.is_empty()
-                        && !crate::ddl_job::has_pending(down, self.feed).await?
+                        && (control.native_sql()
+                            || !crate::ddl_job::has_pending(down, self.feed).await?)
                     {
                         cache.ddl_checked = true;
                     }
@@ -667,13 +683,23 @@ impl Batch for Rows<'_> {
                 check_catalog: true
             }
         ) {
-            self.check_dispatch_catalog(down).await?;
+            if control.native_sql() {
+                control
+                    .authority
+                    .as_ref()
+                    .context("missing SQL authority")?
+                    .check()
+                    .await?;
+            } else {
+                self.check_dispatch_catalog(down).await?;
+            }
             self.catalog_check = CatalogCheck::PostFlush {
                 check_catalog: false,
             };
         }
         self.validate_recovery(down, control).await?;
         if control.mq.is_none()
+            && !control.native_sql()
             && !control
                 .sql_writer
                 .ordered_schemas
@@ -739,7 +765,7 @@ impl Batch for Rows<'_> {
         pd: &mut Pd,
     ) -> Result<u64> {
         let count = self.execute_dml(tx, control, pd).await?;
-        if self.children.is_none() && control.syncpoint.due(self.end) {
+        if !control.native_sql() && self.children.is_none() && control.syncpoint.due(self.end) {
             let catalog = self.catalog.context("missing syncpoint catalog")?;
             crate::catalog::progress(tx, self.feed, catalog, self.end).await?;
             control
