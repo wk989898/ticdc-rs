@@ -303,12 +303,24 @@ impl<'a> Update<'a> {
         };
         let replica = replacement.as_ref().unwrap_or(&native.replica);
         validate_transaction_order_update(&native.replica, replica, sink).map_err(bad)?;
-        if let Some(uri) = sink.filter(|uri| crate::sql_sink::is_sql(uri)) {
+        // Removing the opt-in on a config-only update must also recheck
+        // the existing SQL destination, before persisting the replacement.
+        let sink_to_check = sink.or_else(|| {
+            (replacement.is_some() && native.replica["allow_same_cluster"] == true)
+                .then_some(native.sink_uri.as_str())
+        });
+        if let Some(uri) = sink_to_check.filter(|uri| crate::sql_sink::is_sql(uri)) {
             let dsn = crate::sql_batch::project(uri, replica).map_err(bad)?;
             let mut down = crate::sql_sink::connect(&dsn)
                 .await
                 .map_err(anyhow::Error::from)?;
-            if let Err(error) = crate::resume::check_target(&mut down, self.cluster).await {
+            let isolated = crate::table_route::Isolation::from_replica(replica)
+                .map_err(|e| bad(format!("[CDC:ErrInvalidReplicaConfig]{e}")))?;
+            let result = match isolated {
+                Some(_) => Ok(()),
+                None => crate::resume::check_target(&mut down, self.cluster).await,
+            };
+            if let Err(error) = result {
                 if self.resuming {
                     return Err(resume_error(error));
                 }

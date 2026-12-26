@@ -527,20 +527,14 @@ pub(super) async fn fence_placement(
             &mut down,
             config.authority.as_ref(),
             key,
-            config
-                .mq
-                .is_none()
-                .then_some(cluster),
+            config.sql_source(cluster),
         )
         .await?;
         crate::sql_session::claim(
             &mut down,
             config.authority.as_ref(),
             &crate::dispatcher::slot(key),
-            config
-                .mq
-                .is_none()
-                .then_some(cluster),
+            config.sql_source(cluster),
         )
         .await?;
         if config.mq.is_none() {
@@ -1125,6 +1119,7 @@ pub(super) fn project(config: Config, entry: &Entry) -> Config {
 }
 
 pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: bool) -> Config {
+    config.isolation = None;
     config.mq = entry.mq();
     config.ordered_transactions = sorter_txn && config.mq.is_none();
     config.keyspace = entry.keyspace.clone();
@@ -1193,6 +1188,13 @@ pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: b
                 .expect("validated persisted table routing")
         };
         if crate::sql_sink::is_sql(&native.sink_uri) {
+            if native.replica["allow_same_cluster"] == true {
+                // Revalidate against the effective catalog filter after reload.
+                // A missing or invalid proof keeps the cluster check enabled.
+                config.isolation = entry.filter.as_ref().and_then(|filter| {
+                    crate::table_route::Isolation::validate(filter, &config.table_route).ok()
+                });
+            }
             // Also upgrades manifests created before read-timeout projection.
             config.downstream = crate::sql_batch::project(&native.sink_uri, &native.replica)
                 .expect("validated native SQL sink URI");

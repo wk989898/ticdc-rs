@@ -43,6 +43,7 @@ pub struct Config {
     pub(crate) redo_table_scheduling: bool,
     pub(crate) redo_flush_interval: Option<Duration>,
     pub(crate) redo_collector_batch_count: Option<u32>,
+    pub(crate) isolation: Option<crate::table_route::Isolation>,
     pub(crate) allow_missing_targets: bool,
     pub integrity: crate::integrity::Spec,
     pub batch_size: usize,
@@ -56,6 +57,12 @@ pub struct Config {
 }
 
 impl Config {
+    /// Genuine SQL targets must differ from the source unless the effective
+    /// filter and routes prove schema isolation. MQ uses a metadata registry.
+    pub(crate) fn sql_source(&self, source: u64) -> Option<u64> {
+        (self.mq.is_none() && self.isolation.is_none()).then_some(source)
+    }
+
     pub(crate) fn post_flush_progress(&self) -> bool {
         self.sql_progress.is_some()
     }
@@ -216,6 +223,7 @@ impl Config {
             redo_table_scheduling: false,
             redo_flush_interval: None,
             redo_collector_batch_count: None,
+            isolation: None,
             allow_missing_targets: false,
             event_filter: serde_json::from_str(&crate::setting("EVENT_FILTER_JSON", "{}"))?,
             table_route: Default::default(),
@@ -320,6 +328,7 @@ pub struct Control {
     pub(crate) span_sinks: bool,
     pub(crate) region_split: Option<source::regions::Split>,
     pub(crate) target_validation_table: Option<i64>,
+    pub(crate) isolation: Option<crate::table_route::Isolation>,
     pub(crate) allow_missing_targets: bool,
     pub(crate) recovery: crate::ddl_ts::Startup,
     pub(crate) syncpoint: crate::syncpoint::State,
@@ -376,6 +385,7 @@ impl Control {
                 span_sinks: false,
                 region_split: None,
                 target_validation_table: None,
+                isolation: None,
                 allow_missing_targets: false,
                 recovery: Default::default(),
                 syncpoint: Default::default(),
@@ -478,6 +488,7 @@ impl Control {
         }
         self.event_filter.bind_source(self.source_binding.clone());
         self.event_filter.tls = config.tls.clone();
+        self.isolation = config.isolation;
         self.allow_missing_targets = config.allow_missing_targets;
         self.output_raw_change_event = config.output_raw_change_event;
         self.bdr_mode = config.bdr_mode;
@@ -771,6 +782,7 @@ impl Control {
         child.table_replicating_ts = self.table_replicating_ts.clone();
         child.deferred_tables = self.deferred_tables.clone();
         child.filtered_tables = self.filtered_tables.clone();
+        child.isolation = self.isolation;
         child.allow_missing_targets = self.allow_missing_targets;
         child.sql_writer.windows = self.sql_writer.windows.clone();
         child.sql_writer.max_tries = self.sql_writer.max_tries;
@@ -957,7 +969,7 @@ impl Worker {
             &mut down,
             config.authority.as_ref(),
             &feed,
-            config.mq.is_none().then_some(cluster_id),
+            config.sql_source(cluster_id),
         )
         .await?;
         if config.authority.is_none() {
@@ -1184,7 +1196,7 @@ impl Worker {
                         &mut down,
                         config.authority.as_ref(),
                         &feed,
-                        config.mq.is_none().then_some(cluster_id),
+                        config.sql_source(cluster_id),
                     )
                     .await?;
                     let connected = config.source_pd().await?;

@@ -686,6 +686,8 @@ where
             "invalid replica config, event-collector-batch-bytes must be set not smaller than 0",
         ));
     }
+    crate::table_route::Isolation::from_replica(&replica)
+        .map_err(|error| Error::invalid(error.to_string()))?;
     Ok(Prepared {
         replica,
         uri,

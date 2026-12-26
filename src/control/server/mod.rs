@@ -2239,6 +2239,9 @@ async fn create_native(
                     .parse::<u64>()
                     .context("invalid downstream cluster ID")?
                     == pd.cluster_id
+                    && crate::table_route::Isolation::from_replica(&prepared.replica)
+                        .map_err(|e| PreflightError::new("CDC:ErrInvalidReplicaConfig", e))?
+                        .is_none()
                 {
                     return Err(PreflightError::new(
                         "CDC:ErrSameUpstreamDownstream",
@@ -3324,9 +3327,14 @@ async fn resume_native_reserved(
             let mut down = crate::sql_sink::connect(&dsn)
                 .await
                 .map_err(anyhow::Error::from)?;
-            crate::resume::check_target(&mut down, cluster)
-                .await
-                .map_err(resume_error)?;
+            if crate::table_route::Isolation::from_replica(&replica)
+                .map_err(|e| bad(format!("[CDC:ErrInvalidReplicaConfig]{e}")))?
+                .is_none()
+            {
+                crate::resume::check_target(&mut down, cluster)
+                    .await
+                    .map_err(resume_error)?;
+            }
             down.close().await.map_err(anyhow::Error::from)?;
         }
     }
@@ -3364,9 +3372,9 @@ async fn resume_native_reserved(
     if pd.cluster_id != cluster {
         return Err(bad("[CDC:ErrAPIInvalidParam]source cluster changed"));
     }
-    if entry.mq().is_none() {
+    if let Some(source) = config.sql_source(pd.cluster_id) {
         let mut down = connect_feed(&downstream).await?;
-        crate::resume::check_target(&mut down, pd.cluster_id)
+        crate::resume::check_target(&mut down, source)
             .await
             .map_err(resume_error)?;
     }
@@ -5912,6 +5920,7 @@ mod tests {
             redo_table_scheduling: false,
             redo_flush_interval: None,
             redo_collector_batch_count: None,
+            isolation: None,
             allow_missing_targets: false,
             output_raw_change_event: false,
             bdr_mode: false,

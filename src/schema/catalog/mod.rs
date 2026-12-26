@@ -506,7 +506,7 @@ impl Multi {
             &mut down,
             config.authority.as_ref(),
             &feed,
-            config.mq.is_none().then_some(pd.cluster_id),
+            config.sql_source(pd.cluster_id),
         )
         .await?;
         worker::metadata(&mut down).await?;
@@ -805,7 +805,7 @@ impl Multi {
                         &mut self.down,
                         self.config.authority.as_ref(),
                         &self.feed,
-                        self.config.mq.is_none().then_some(self.pd.cluster_id),
+                        self.config.sql_source(self.pd.cluster_id),
                     )
                     .await?;
                     let connected = self.config.source_pd().await?;

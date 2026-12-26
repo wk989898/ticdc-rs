@@ -218,7 +218,7 @@ fn system_schema(db: &str) -> bool {
             | "workload_schema"
     )
 }
-fn component(text: &str) -> Result<(String, Option<String>, &str)> {
+pub(crate) fn component(text: &str) -> Result<(String, Option<String>, &str)> {
     let first = text.chars().next().context("empty filter pattern")?;
     if matches!(first, '`' | '"' | '/') {
         let mut value = String::new();

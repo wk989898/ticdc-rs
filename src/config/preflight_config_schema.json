@@ -80,6 +80,15 @@
             }
           },
           {
+            "name": "allow_same_cluster",
+            "omit_empty": true,
+            "schema": {
+              "kind": "bool",
+              "nullable": true,
+              "pointer": true
+            }
+          },
+          {
             "name": "case_sensitive",
             "omit_empty": true,
             "schema": {

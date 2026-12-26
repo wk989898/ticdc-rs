@@ -239,7 +239,7 @@ async fn reconnect(
         down,
         control.authority.as_ref(),
         control.sql_writer.role.as_deref().unwrap_or(feed),
-        Some(pd.cluster_id),
+        control.isolation.is_none().then_some(pd.cluster_id),
     )
     .await
 }

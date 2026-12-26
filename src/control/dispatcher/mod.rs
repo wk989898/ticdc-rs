@@ -400,6 +400,8 @@ struct Work {
     checkpoint_override: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     allow_missing_targets: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    allow_same_cluster: bool,
 }
 impl Work {
     fn verify_scope(&self) -> Result<()> {
@@ -998,6 +1000,7 @@ fn make_work(
         integrity: config.integrity.clone(),
         checkpoint_override: config.checkpoint_override,
         allow_missing_targets: config.allow_missing_targets,
+        allow_same_cluster: config.isolation.is_some(),
     };
     work.verify_scope()?;
     Ok(work)
@@ -1235,7 +1238,7 @@ pub(crate) async fn recover(config: &Config, feed: &str, source: u64) -> Result<
         &mut down,
         Some(&assigned),
         &slot(feed),
-        config.mq.is_none().then_some(source),
+        config.sql_source(source),
     )
     .await?;
     if config.mq.is_some() {
@@ -1291,15 +1294,15 @@ pub(crate) async fn recover_spans(config: &Config, feed: &str, source: u64) -> R
     .await?;
     roles.sort();
     if roles.len() <= 1 {
-        recovery::drain(&mut down, parent, &roles, source).await?;
+        recovery::drain(&mut down, parent, &roles, config.sql_source(source)).await?;
     } else {
         // Independent roles may drain concurrently. Two connections bound SQL
         // pressure while each keeps its original fresh admission and witness.
         let (left, right) = roles.split_at(roles.len().div_ceil(2));
         let mut peer = crate::sql_sink::connect(&config.downstream).await?;
         tokio::try_join!(
-            recovery::drain(&mut down, parent, left, source),
-            recovery::drain(&mut peer, parent, right, source),
+            recovery::drain(&mut down, parent, left, config.sql_source(source)),
+            recovery::drain(&mut peer, parent, right, config.sql_source(source)),
         )?;
         peer.close().await?;
     }
@@ -1437,8 +1440,13 @@ pub(crate) async fn fence_parallel(
         );
         let mut admission = parent.admit(&role).await?;
         let result = async {
-            crate::sql_session::claim(&mut down, Some(&admission.authority), &role, Some(source))
-                .await?;
+            crate::sql_session::claim(
+                &mut down,
+                Some(&admission.authority),
+                &role,
+                config.sql_source(source),
+            )
+            .await?;
             crate::sql_session::release(&mut down, &role).await
         }
         .await;
@@ -2283,6 +2291,12 @@ impl Service {
         work.configure(&mut config);
         config.force_replicate = header.catalog.force_replicate;
         config.table_route = header.catalog.table_route.clone();
+        config.isolation = work
+            .allow_same_cluster
+            .then(|| {
+                crate::table_route::Isolation::validate(&header.catalog.filter, &config.table_route)
+            })
+            .transpose()?;
         config.sorter_dir = Some(self.directory.join("dispatchers"));
         config.validate()?;
         crate::sink_plugin::require_for_config(&config)?;
@@ -2767,7 +2781,7 @@ impl Service {
                     &mut down,
                     &authority,
                     &role,
-                    self.source,
+                    config.sql_source(self.source),
                     held_role,
                 )
                 .await?
@@ -2776,7 +2790,7 @@ impl Service {
                     &mut down,
                     Some(&authority),
                     &role,
-                    config.mq.is_none().then_some(self.source),
+                    config.sql_source(self.source),
                 )
                 .await?
                 .context("managed dispatcher has no claimed SQL connection")?

@@ -351,7 +351,7 @@ impl Target {
             return self.placement().await;
         }
         let mut down = connect_feed(&self.config.downstream).await?;
-        let source = self.config.mq.is_none().then_some(self.cluster);
+        let source = self.config.sql_source(self.cluster);
         let authority = self.config.authority.as_ref();
         let mut roles = vec![
             crate::sql_session::Role::Control.key(&self.key),
@@ -405,8 +405,8 @@ impl ResumeReset {
         let mut pd = self.source.bound_pd().await?;
         ensure!(pd.cluster_id == self.cluster, "source cluster changed");
         let mut down = lifecycle::connect_mutating(&self.config, &self.key, self.cluster).await?;
-        if self.config.mq.is_none() {
-            crate::resume::check_target(&mut down, pd.cluster_id).await?;
+        if let Some(source) = self.config.sql_source(pd.cluster_id) {
+            crate::resume::check_target(&mut down, source).await?;
         }
         crate::worker::metadata(&mut down).await?;
         let applied = self.plan.applied(&mut down, &self.key).await?;

@@ -476,7 +476,7 @@ pub(super) async fn connect_mutating(
         &mut down,
         config.authority.as_ref(),
         &crate::sql_session::Role::Control.key(key),
-        config.mq.is_none().then_some(cluster),
+        config.sql_source(cluster),
     )
     .await?;
     Ok(down)

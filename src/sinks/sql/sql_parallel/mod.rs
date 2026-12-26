@@ -88,7 +88,7 @@ async fn local(
             &mut down,
             control.authority.as_ref(),
             &role,
-            Some(pd.cluster_id),
+            config.sql_source(pd.cluster_id),
         )
         .await?;
         let refs = tables.iter().map(Arc::as_ref).collect::<Vec<_>>();
