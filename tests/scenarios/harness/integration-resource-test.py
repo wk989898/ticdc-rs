@@ -653,22 +653,33 @@ class TTLAttributesTest(unittest.TestCase):
 
 
 class PythonWorkloadTest(unittest.TestCase):
-    def test_message_drop_checks_restarted_captures_after_data_comparison(self):
-        root = SCRIPTS.parent / 'tests/integration_tests'
-        with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
-            check = runpy.run_path(str(root / 'random_drop_message/run.py'))['check_capture_logs']
+    def test_mixed_workload_checks_each_capture_including_restarts(self):
+        root = SCRIPTS.parent / 'tests/integration_tests/_utils/workloads'
+        with patch.object(sys, 'path', [str(root), *sys.path]):
+            from mixed_dml import check_capture_logs
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             case = MagicMock(work=Path(tmp))
-            with self.assertRaisesRegex(AssertionError, 'missing capture logs'):
-                check(case)
-            (case.work / 'cdc1.log').write_text('INFO ticdc_rs::server::node: server closed\n')
-            restarted = case.work / 'cdc2-restart-3.log'
+            original = case.work / 'cdc0.log'
+            original.write_text('INFO ticdc_rs::server::node: server closed\n')
+            restarted = case.work / 'cdc1-restart-3.log'
             restarted.write_text('INFO ticdc_rs::messaging: Inject Drop Remote Message\n')
-            check(case)
-            with restarted.open('a') as log:
-                log.write('timestamp ERROR ticdc_rs: capture ownership lost or persistence was fenced\n')
-            with self.assertRaisesRegex(AssertionError, 'cdc2-restart-3.log:2'):
-                check(case)
+            with self.assertRaisesRegex(AssertionError, 'missing capture logs: cdc1.log'):
+                check_capture_logs(case, (0, 1))
+            second = case.work / 'cdc1.log'
+            second.touch()
+            with self.assertRaisesRegex(AssertionError, 'missing capture logs: cdc1.log'):
+                check_capture_logs(case, (0, 1))
+            second.write_text('timestamp DEBUG ticdc_rs::sql_transport: Args: (1, ERROR ticdc_rs: message)\n')
+            check_capture_logs(case, (0, 1))
+            case.call.assert_called_with('check_logs', case.work)
+            for path in (original, restarted):
+                with self.subTest(path=path.name):
+                    before = path.read_bytes()
+                    with path.open('a') as log:
+                        log.write('timestamp ERROR ticdc_rs: capture ownership lost or persistence was fenced\n')
+                    with self.assertRaisesRegex(AssertionError, f'{path.name}:2'):
+                        check_capture_logs(case, (0, 1))
+                    path.write_bytes(before)
 
     def worker_case(self):
         root = SCRIPTS.parent / 'tests/integration_tests/_utils/workloads'

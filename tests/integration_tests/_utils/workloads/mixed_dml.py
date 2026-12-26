@@ -6,6 +6,25 @@ import time
 from sql import identifier
 
 
+def check_capture_logs(case, initial_nodes):
+    """Check the whole phase before the next cluster resets the work directory."""
+    case.call("check_logs", case.work)
+    # A surviving replica can catch up even if another process exited with
+    # an error. Include both the original servers and all restart suffixes.
+    logs = sorted(case.work.glob("cdc[0-9]*.log"))
+    required = {f"cdc{node}.log" for node in initial_nodes}
+    missing = required.difference(path.name for path in logs if path.stat().st_size)
+    if missing:
+        raise AssertionError(f"missing capture logs: {', '.join(sorted(missing))}")
+    for path in logs:
+        with path.open("rb") as stream:
+            for number, line in enumerate(stream, 1):
+                # Match the top-level logger, not SQL data or a changefeed error.
+                if b" ERROR ticdc_rs:" in line and line.split(None, 3)[1:3] == [b"ERROR", b"ticdc_rs:"]:
+                    raise AssertionError(f"capture exited with an error in {path.name}:{number}")
+    print(f"Checked {len(logs)} capture logs for process errors", flush=True)
+
+
 def execute(case, table, host, port):
     qualified = f"test.{identifier(table)}"
     sequence = 3

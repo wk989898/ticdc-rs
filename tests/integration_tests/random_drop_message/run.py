@@ -13,21 +13,6 @@ import time
 from harness import Case
 
 
-def check_capture_logs(case):
-    case.call("check_logs", case.work)
-    # A successful table comparison precedes shutdown. Check each original
-    # and restarted process before the next phase resets the work directory.
-    logs = sorted(case.work.glob("cdc[0-9]*.log"))
-    if not logs:
-        raise AssertionError("missing capture logs")
-    for path in logs:
-        with path.open("rb") as stream:
-            for number, line in enumerate(stream, 1):
-                if b" ERROR ticdc_rs:" in line:
-                    raise AssertionError(f"capture exited with an error in {path.name}:{number}")
-    print(f"Checked {len(logs)} capture logs for process errors", flush=True)
-
-
 def main():
     with Case(__file__) as case:
         kill_restart_pid = ""
@@ -234,12 +219,12 @@ def main():
                 case.call("cleanup_process", case.binary)
 
         run_case()
-        check_capture_logs(case)
+        mixed_dml.check_capture_logs(case, range(1, int(cdc_count) + 1))
         case.success()
         case.call("stop_tidb_cluster")
         if case.sink == "mysql":
             main_with_consistent()
-            check_capture_logs(case)
+            mixed_dml.check_capture_logs(case, range(1, int(cdc_count) + 1))
             print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 

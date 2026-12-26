@@ -254,11 +254,11 @@ def main():
                 case.call("cleanup_process", case.binary)
 
         run_case()
-        case.call("check_logs", case.work)
+        mixed_dml.check_capture_logs(case, (0, 1))
         case.success()
         case.call("stop_tidb_cluster")
         main_with_consistent()
-        case.call("check_logs", case.work)
+        mixed_dml.check_capture_logs(case, (0, 1))
         print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
