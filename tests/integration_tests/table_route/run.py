@@ -447,21 +447,17 @@ def main():
             for i in range(0, 30):
                 new_addr = ""
                 new_addr = get_table_route_maintainer_addr(api_addr, changefeed_id)
-                if ((bool(new_addr)) and (new_addr != "null")) and (new_addr != old_addr):
-                    return str(new_addr)
-                    return 0
+                if new_addr in route_cdc_addrs and new_addr != old_addr:
+                    return new_addr
                 time.sleep(2)
-            case.pipeline([(("echo", f"maintainer did not move from {old_addr}"), {"output": ("/dev/stderr", "wb")})])
-            return 1
+            raise AssertionError(f"maintainer did not move from {old_addr}")
 
         def pick_table_route_addr_excluding(excluded_addr):
 
-            addr = ""
-            for addr in (*route_cdc_addrs,):
-                if addr != excluded_addr:
-                    return str(addr)
-                    return 0
-            return 1
+            if excluded_addr not in route_cdc_addrs:
+                raise AssertionError(f"unexpected maintainer address {excluded_addr}")
+            other, = (addr for addr in route_cdc_addrs if addr != excluded_addr)
+            return other
 
         def enable_route_write_failpoint_on_all_addrs():
             addr = ""
