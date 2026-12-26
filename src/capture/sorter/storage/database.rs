@@ -315,6 +315,18 @@ impl Database {
         }))
     }
 
+    pub(in crate::sorter) fn pending_prefix(&self, tx: &Transaction, prefix: &[u8]) -> bool {
+        let key = self.key(prefix);
+        tx.tx
+            .changes
+            .range::<[u8], _>((
+                std::ops::Bound::Included(key.as_slice()),
+                std::ops::Bound::Unbounded,
+            ))
+            .next()
+            .is_some_and(|(k, _)| k.starts_with(&key))
+    }
+
     // A delivery decision needs proof of presence, never a copy of a
     // potentially large encoded row.
     pub(in crate::sorter) fn contains(
