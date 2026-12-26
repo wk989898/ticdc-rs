@@ -205,6 +205,23 @@ impl Engine {
         self.binding = binding;
     }
     pub fn ddl(&self, db: &str, table: &str, job: &Value) -> Result<bool> {
+        // DROP jobs can carry one statement listing several objects. Match
+        // each object separately, before applying any downstream routes.
+        let query = match job["type"].as_u64() {
+            Some(4) => format!("DROP TABLE {}.{}", quote(db), quote(table)),
+            Some(24) => format!("DROP VIEW {}.{}", quote(db), quote(table)),
+            _ => return self.ddl_query(db, table, job, job["query"].as_str().unwrap_or("")),
+        };
+        self.ddl_query(db, table, job, &query)
+    }
+
+    pub(crate) fn ddl_query(
+        &self,
+        db: &str,
+        table: &str,
+        job: &Value,
+        query: &str,
+    ) -> Result<bool> {
         if self
             .spec
             .ignore_txn_start_ts
@@ -215,7 +232,6 @@ impl Engine {
         let Some((event, alter)) = job["type"].as_u64().and_then(ddl_type) else {
             return Ok(false);
         };
-        let query = job["query"].as_str().unwrap_or("");
         let matching = self
             .rules
             .iter()

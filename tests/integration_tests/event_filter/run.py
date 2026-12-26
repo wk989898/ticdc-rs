@@ -1,7 +1,99 @@
+from concurrent.futures import ThreadPoolExecutor
+import re
 import random
 import time
 
 from harness import Case
+
+
+def check_sql_filters(case):
+    def query(sql, side="DOWN"):
+        return case.call("mysql", "-uroot", "-NB", "-h", case.env[f"{side}_TIDB_HOST"],
+                         "-P", case.env[f"{side}_TIDB_PORT"], "-e", sql, capture=True)
+
+    def verify(sql, expected):
+        actual = query(sql)
+        if actual != expected:
+            raise AssertionError(f"{sql} returned {actual!r}, expected {expected!r}")
+
+    def barrier(marker):
+        target = int(case.timestamp())
+        feed = {}
+
+        def passed():
+            nonlocal feed
+            feed = case.cdc_json("cdc_cli_changefeed", "query", "-c", "event-filter")
+            if feed.get("state") == "failed":
+                raise RuntimeError(f"event-filter failed at barrier {marker}: {feed.get('error')}")
+            return int(feed.get("checkpoint_tso") or 0) > target
+
+        # Up to 23 serial DDLs, each with its own MySQL schema check.
+        try:
+            case.wait_for(240, passed, interval=1)
+        except AssertionError as exc:
+            raise AssertionError(f"barrier {marker} needs checkpoint > {target}, "
+                                 f"got {feed.get('checkpoint_tso')} ({feed.get('state')})") from exc
+        case.sql(f"INSERT INTO event_filter.sql_query_barrier VALUES ({marker})")
+        case.wait_for(90, lambda: query("SELECT COUNT(*) FROM event_filter.sql_query_barrier "
+                                       f"WHERE id = {marker}") == "1", interval=1)
+        if case.sink == "storage":
+            # The file listing precedes reading metadata. Wait for another scan
+            # after observing a checkpoint past the DDL, including other tables.
+            log = case.work / "cdc_storage_consumer.log"
+
+            def scanned():
+                scans = re.findall(r"storage scan done checkpoint=(\d+)", log.read_text(errors="replace"))
+                return len(scans) >= 2 and int(scans[-2]) > target
+
+            case.wait_for(90, scanned, interval=1)
+        print(f"ignore-sql barrier {marker} passed {target}", flush=True)
+
+    case.sql_file("data/test_ignore_sql.sql")
+    case.wait_for(90, lambda: query("SELECT COUNT(*) FROM information_schema.statistics "
+                                   "WHERE table_schema='event_filter' AND index_name='ignore_sql_done'") == "4",
+                  interval=1)
+    verify("SELECT GROUP_CONCAT(table_name ORDER BY table_name) FROM information_schema.columns "
+           "WHERE table_schema='event_filter' AND table_name LIKE 't_ignore_sql_%' AND column_name='c'",
+           "t_ignore_sql_keyword,t_ignore_sql_quoted,t_ignore_sql_whitespace")
+
+    case.sql_file("data/prepare_ignore_sql_rewrite.sql")
+    barrier(0)
+    case.sql_file("data/test_ignore_sql_rewrite.sql")
+    barrier(1)
+    expected = {"sql_rename_raw", "sql_alter_rename_raw", "sql_view_rename_raw",
+                "sql_multi_ignored", "sql_drop_ignored", "sql_drop_view_ignored",
+                "sql_rename_restored_done", "sql_alter_rename_restored_done",
+                "sql_view_rename_restored_done", "sql_multi_kept_done"}
+    verify("SELECT GROUP_CONCAT(table_name ORDER BY table_name) FROM information_schema.tables "
+           "WHERE table_schema='event_filter' AND table_name REGEXP '^sql_(alter_|view_)?(rename|multi|drop)_'",
+           ",".join(sorted(expected)))
+    verify("SELECT (SELECT id FROM event_filter.sql_exchange_ignored), "
+           "(SELECT id FROM event_filter.sql_exchange_ignored_normal), "
+           "(SELECT id FROM event_filter.sql_exchange_kept), "
+           "(SELECT id FROM event_filter.sql_exchange_kept_normal)", "1\t2\t2\t1")
+    verify("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='filter' "
+           "AND table_name IN ('sql_like_ignored','sql_view_ignored')", "0")
+    case.downstream_table("filter.sql_like_kept")
+    verify("SELECT (SELECT id FROM filter.sql_view_kept), (SELECT id FROM filter.sql_view_replace_ignored), "
+           "(SELECT id FROM filter.sql_view_replace_kept)", "7\t7\t17")
+
+    def create(table):
+        query(f"USE event_filter; CREATE TABLE {table} (id INT PRIMARY KEY)", "UP")
+
+    kinds = ["ignored", "kept"]
+    tables = [f"sql_batch_{kind}_{i}" for i in range(1, 9) for kind in kinds]
+    initial = query("SELECT @@global.tidb_enable_fast_create_table", "UP")
+    try:
+        case.sql("SET GLOBAL tidb_enable_fast_create_table=ON")
+        with ThreadPoolExecutor(max_workers=len(tables)) as pool:
+            list(pool.map(create, tables))
+    finally:
+        case.sql(f"SET GLOBAL tidb_enable_fast_create_table={initial}")
+    barrier(2)
+    verify("SELECT GROUP_CONCAT(table_name ORDER BY table_name) FROM information_schema.tables "
+           "WHERE table_schema='event_filter' AND table_name LIKE 'sql_batch_%'",
+           ",".join(name for name in tables if "_kept_" in name))
+    print("ignore-sql verified original and rewritten DDL and 16 concurrent creates", flush=True)
 
 
 def main():
@@ -30,6 +122,7 @@ def main():
             "create",
             f"--sink-uri={sink_uri}",
             "--server=127.0.0.1:8300",
+            "-c", "event-filter",
             f"--config={case.directory}/conf/cf.toml",
         )
         match str(case.sink):
@@ -142,6 +235,7 @@ def main():
         case.call("check_table_exists", "filter.t2", case.env["UP_TIDB_HOST"], case.env["UP_TIDB_PORT"])
         time.sleep(10)
         case.call("check_table_not_exists", "filter.t2", case.env["DOWN_TIDB_HOST"], case.env["DOWN_TIDB_PORT"])
+        check_sql_filters(case)
         case.call("cleanup_process", case.binary)
         case.call("check_logs", case.work)
         case.success()

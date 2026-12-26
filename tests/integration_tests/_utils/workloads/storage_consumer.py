@@ -241,6 +241,7 @@ def replay(storage, db, options, sink, workspace, stop, interval):
                             apply.write(event, raw_csv=csv and raw and not settings.get("output_old_value"))
                 progress[index[0]] = index[1]
                 logging.info("applied indexed object %s", path)
+        logging.info("storage scan done checkpoint=%d", checkpoint)
         stop.wait(interval)
 
 

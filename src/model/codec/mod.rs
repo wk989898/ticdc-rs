@@ -105,6 +105,9 @@ fn fingerprint(v: &Value, db: &str, name: &str) -> String {
     if let Some(keys) = v.get("ticdc_rs_target_fk_info") {
         schema.insert("ticdc_rs_target_fk_info", Cow::Borrowed(keys));
     }
+    if let Some(ids) = v.get("ticdc_rs_ignored_adds") {
+        schema.insert("ticdc_rs_ignored_adds", Cow::Borrowed(ids));
+    }
     for key in ["ticdc_rs_deferred_validation", "ticdc_rs_filtered_data"] {
         if v[key] == true {
             schema.insert(key, Cow::Borrowed(&v[key]));

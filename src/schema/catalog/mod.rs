@@ -2577,9 +2577,7 @@ pub(crate) fn delivery(
         let ignored = if crate::schema_ddl::is_schema(job) {
             ignored_object
         } else {
-            // Do not classify an unrelated DDL against DML-only rules.
-            // The native event classifier rejects some foreign-key actions.
-            engine.can_ignore_ddl(&old) && engine.ddl(&old.db, &old.name, job)?
+            change.ddl.filter_delivery(&old, engine)?
         };
         change.execute &= !ignored && !skipped_bdr;
         if ignored && matches!(job["type"].as_u64(), Some(14 | 47)) {

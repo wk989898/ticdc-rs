@@ -10,6 +10,7 @@ use sqlx::{Connection, Executor, MySqlConnection, Row as _};
 use std::fmt;
 
 mod create_tables;
+mod delivery_filter;
 pub(crate) mod schema_store_options;
 mod validation_snapshot;
 
@@ -822,9 +823,7 @@ impl Ddl {
         mut rows: Option<(&mut crate::pipeline::Pipeline, &Table)>,
     ) -> Result<Table> {
         let ddl_started = std::time::Instant::now();
-        let ignored = control
-            .event_filter
-            .ddl(&before.db, &before.name, &self.job)?;
+        let ignored = self.filter_delivery(before, &control.event_filter)?;
         self.table.delivery(
             ignored,
             ignored
@@ -1465,8 +1464,8 @@ async fn validate_snapshot(
         "partition definition mismatch: expected {expected:?}, actual {actual:?}"
     );
     let rows = metadata.columns;
-    ensure!(rows.len() == table.columns.len(), "column count mismatch");
     let schema: Value = serde_json::from_str(&table.fingerprint)?;
+    let columns = delivery_filter::validation_columns(table, &schema, &rows)?;
     let has_expression_indexes = schema["cols"]
         .as_array()
         .into_iter()
@@ -1545,7 +1544,7 @@ async fn validate_snapshot(
     }
     let vector_fallback =
         table.columns.iter().any(|c| c.tp == 225) && crate::vector::fallback(down).await?;
-    for (i, (row, col)) in rows.iter().zip(&table.columns).enumerate() {
+    for (row, (i, col)) in rows.iter().zip(columns) {
         let projected_vector = vector_fallback && col.tp == 225;
         let extra = &row.extra;
         let actual_generated =
