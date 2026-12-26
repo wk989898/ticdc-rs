@@ -115,6 +115,65 @@ class ClusterStartupTest(unittest.TestCase):
                 self.assertEqual(self.start(wrapper, implementation, nextgen, 3), (17, 2))
 
 
+class CaptureReadinessTest(unittest.TestCase):
+    def start(self, mode):
+        script = SCRIPTS.parent / 'tests/integration_tests/_utils/run_cdc_server'
+        # Exercise the real launcher with a live child and a simulated HTTP peer.
+        program = r"""
+            mode=$1
+            server() {
+                if [[ $mode == exit ]]; then return 19; fi
+                echo "$BASHPID" > child.pid
+                exec sleep 15
+            }
+            curl() {
+                if [[ $mode == exit ]]; then return 7; fi
+                if [[ ${*: -1} == */status ]]; then
+                    [[ -s child.pid ]] || return 7
+                    pid=$(<child.pid)
+                    if [[ $mode == occupied ]]; then pid=$$; fi
+                    printf '{"pid":%s}\n' "$pid"
+                else
+                    printf 200
+                fi
+            }
+            sleep() { command sleep 0.02; }
+            trap 'kill "$!" 2>/dev/null || true; wait "$!" 2>/dev/null || true' EXIT
+            source "$2" --workdir "$3" --binary server
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            return subprocess.run(['bash', '-c', program, 'test', mode, str(script), tmp],
+                                  capture_output=True, text=True, timeout=5)
+
+    def test_only_the_launched_capture_can_report_ready(self):
+        ready = self.start('ready')
+        self.assertEqual(ready.returncode, 0, ready.stderr)
+        self.assertIn('TiCDC ready on 127.0.0.1:8300', ready.stdout)
+        other = self.start('occupied')
+        self.assertEqual(other.returncode, 1)
+        self.assertIn('Unexpected TiCDC PID', other.stderr)
+
+    def test_capture_exit_fails_startup_before_the_probe_timeout(self):
+        result = self.start('exit')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('exited before readiness', result.stderr)
+        self.assertIn('exit 19', result.stderr)
+
+    def test_ddl_pass_failover_restarts_the_dispatcher_node_in_every_phase(self):
+        root = SCRIPTS.parent / 'tests/integration_tests'
+        with patch.object(sys, 'path', [str(root / '_utils/workloads'), *sys.path]):
+            workload = runpy.run_path(str(root / 'fail_over_ddl_J/run.py'))
+        for name in ('drop_database', 'drop_table', 'rename_table', 'truncate_table'):
+            phase = workload[name]
+            case = MagicMock(sink='mysql')
+            with self.subTest(name=name), patch.dict(phase.__globals__, prepare=MagicMock(),
+                                                      time=MagicMock(), wait_sql=MagicMock()), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                phase(case)
+                case.call.assert_any_call('get_cdc_pid', '127.0.0.1', 8301, capture=True)
+                case.server.assert_called_with('--logsuffix', '1-2', '--addr', '127.0.0.1:8301')
+
+
 class CaptureStopTest(unittest.TestCase):
     def stop(self, mode):
         script = SCRIPTS.parent / 'tests/integration_tests/_utils/kill_cdc_pid'
