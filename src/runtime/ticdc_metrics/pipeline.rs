@@ -29,6 +29,7 @@ struct Pipeline {
     batch_count: HistogramVec,
     batch_bytes: HistogramVec,
     batch_duration: HistogramVec,
+    sql_fallback: IntCounterVec,
     lock_runs: IntCounterVec,
     locks: IntCounterVec,
     lock_time: HistogramVec,
@@ -112,6 +113,11 @@ impl Pipeline {
                 "Duration of a collector batch in seconds.",
                 &["module", "area"],
                 prometheus::exponential_buckets(0.00004, 2.0, 18).unwrap(),
+            ),
+            sql_fallback: counter(
+                "ticdc_rs_sql_table_fallback_total",
+                "SQL conflict plans using a table-wide dependency, by first reason",
+                &["reason"],
             ),
             lock_runs: counter(
                 "ticdc_subscription_client_resolve_lock_count",
@@ -276,6 +282,10 @@ pub(crate) fn collector_batch(feed: &str, events: usize, bytes: u64, elapsed: Du
         .batch_duration
         .with_label_values(labels)
         .observe(elapsed.as_secs_f64());
+}
+
+pub(crate) fn sql_table_fallback(reason: &'static str) {
+    METRICS.sql_fallback.with_label_values(&[reason]).inc();
 }
 
 pub(crate) fn lock_run(success: bool) {

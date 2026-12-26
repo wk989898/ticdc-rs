@@ -294,14 +294,15 @@ async fn dependencies(
     ts: u64,
     tables: &[Arc<Table>],
     physical: &HashMap<i64, usize>,
-    keys: &[crate::sql_causality::Keys],
+    keys: &[(crate::sql_causality::Keys, bool)],
     jobs: &Table,
     control: &mut Control,
     pd: &mut Pd,
-) -> Result<Option<(i64, usize, BTreeSet<u64>)>> {
+) -> Result<Option<(i64, usize, bool, BTreeSet<u64>)>> {
     let mut after = Vec::new();
     let mut dependencies = BTreeSet::new();
     let mut primary = None;
+    let mut separate = false;
     let mut count = 0usize;
     loop {
         if control.stopped() {
@@ -346,7 +347,9 @@ async fn dependencies(
             }
             count = count.saturating_add(plan.count() as usize);
             primary.get_or_insert(tables[i].id);
-            hashes.extend(keys[i].row(&tables[i], row)?);
+            // A single commit may touch both regular and ordered tables.
+            separate |= keys[i].1;
+            hashes.extend(keys[i].0.row(&tables[i], row)?);
         }
         // The exact native hashes live in the disk sorter, rather than an
         // unbounded in-memory set for an oversized source transaction.
@@ -360,7 +363,7 @@ async fn dependencies(
             }
         }
     }
-    Ok(primary.map(|p| (p, count, dependencies)))
+    Ok(primary.map(|p| (p, count, separate, dependencies)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -398,7 +401,8 @@ pub(crate) async fn pump(
                 .txn_order_tables
                 .as_ref()
                 .is_some_and(|rules| rules.matches(&t.db, &t.name));
-            crate::sql_causality::Keys::new(t, t.id as u64).map(|keys| keys.order_table(ordered))
+            crate::sql_causality::Keys::new(t, t.id as u64)
+                .map(|keys| (keys.order_table(ordered), ordered))
         })
         .collect::<Result<Vec<_>>>()?;
     // On failure the next pump replays from the last confirmed contiguous prefix.
@@ -485,9 +489,26 @@ pub(crate) async fn pump(
                             }
                         }
                     }
-                    if ddl { barrier = Some(ts); scanned = ts - 1; break; }
-                    if let Some((primary, rows, deps)) = dependencies(&mut puller.pipeline, ts, &tables, &physical, &keys, jobs, control, pd).await? {
-                        if let std::collections::btree_map::Entry::Vacant(entry) = targets.entry(primary) {
+                    if ddl {
+                        barrier = Some(ts);
+                        scanned = ts - 1;
+                        break;
+                    }
+                    if let Some((primary, rows, separate, deps)) = dependencies(
+                        &mut puller.pipeline,
+                        ts,
+                        &tables,
+                        &physical,
+                        &keys,
+                        jobs,
+                        control,
+                        pd,
+                    )
+                    .await?
+                    {
+                        if let std::collections::btree_map::Entry::Vacant(entry) =
+                            targets.entry(primary)
+                        {
                             let authority = config.authority.as_ref().unwrap();
                             let target = if authority.epoch == authority.coordinator_epoch {
                                 authority.capture_id.clone()
@@ -496,7 +517,7 @@ pub(crate) async fn pump(
                             };
                             entry.insert(target);
                         }
-                        graph.add(ts, primary, targets[&primary].clone(), rows, deps)?;
+                        graph.add(ts, primary, targets[&primary].clone(), rows, separate, deps)?;
                     }
                     scanned = ts;
                     prepared += 1;
