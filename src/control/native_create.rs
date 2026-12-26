@@ -554,7 +554,7 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
             }
             ensure!(
                 baseline["consistent"].get(key) == Some(value) || value.is_null(),
-                "execution of customized replica_config.consistent.{key} is not yet implemented"
+                "unsupported redo setting consistent.{}={value} (default {}). Supported writer settings are flush-interval, flush-concurrency and compression", key.replace('_', "-"), baseline["consistent"][key]
             );
         }
     }
@@ -1562,7 +1562,11 @@ mod tests {
             unsupported["consistent"]["flush_interval"] = json!(750);
             assert_layout_admission(&unsupported, uri).await;
             unsupported["consistent"]["flush_worker_num"] = json!(2);
-            assert!(runtime_guard(&unsupported, uri).await.is_err());
+            assert!(runtime_guard(&unsupported, uri)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("flush-worker-num=2"));
         }
     }
     #[tokio::test]

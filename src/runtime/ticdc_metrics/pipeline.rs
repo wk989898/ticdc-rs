@@ -29,6 +29,7 @@ struct Pipeline {
     batch_count: HistogramVec,
     batch_bytes: HistogramVec,
     batch_duration: HistogramVec,
+    progress_commit: HistogramVec,
     sql_fallback: IntCounterVec,
     lock_runs: IntCounterVec,
     locks: IntCounterVec,
@@ -113,6 +114,12 @@ impl Pipeline {
                 "Duration of a collector batch in seconds.",
                 &["module", "area"],
                 prometheus::exponential_buckets(0.00004, 2.0, 18).unwrap(),
+            ),
+            progress_commit: histogram(
+                "ticdc_rs_coordinator_checkpoint_commit_duration_seconds",
+                "Duration of etcd checkpoint transactions",
+                &["result"],
+                time(),
             ),
             sql_fallback: counter(
                 "ticdc_rs_sql_table_fallback_total",
@@ -281,6 +288,13 @@ pub(crate) fn collector_batch(feed: &str, events: usize, bytes: u64, elapsed: Du
     METRICS
         .batch_duration
         .with_label_values(labels)
+        .observe(elapsed.as_secs_f64());
+}
+
+pub(crate) fn progress_commit(success: bool, elapsed: Duration) {
+    METRICS
+        .progress_commit
+        .with_label_values(&[if success { "success" } else { "error" }])
         .observe(elapsed.as_secs_f64());
 }
 

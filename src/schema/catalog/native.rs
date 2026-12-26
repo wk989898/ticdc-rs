@@ -86,9 +86,35 @@ pub(crate) async fn read(config: &Config, feed: &str) -> Result<Option<State>> {
         .transpose()
 }
 
+// Buffer small serde writes without allocating a second, uncompressed catalog.
+fn encode_catalog(state: &State) -> Result<Vec<u8>> {
+    let encoder = zstd::stream::Encoder::new(Vec::new(), 1)?;
+    let mut writer = std::io::BufWriter::with_capacity(64 * 1024, encoder);
+    serde_json::to_writer(&mut writer, state)?;
+    Ok(writer
+        .into_inner()
+        .map_err(|err| err.into_error())?
+        .finish()?)
+}
+
 async fn commit(store: &mut ManifestStore, state: &State) -> Result<()> {
-    let bytes = zstd::stream::encode_all(serde_json::to_vec(state)?.as_slice(), 1)?;
-    store.commit(bytes).await
+    let start = std::time::Instant::now();
+    let bytes = encode_catalog(state)?;
+    let size = bytes.len();
+    let limit = crate::presence::MANIFEST_BYTES;
+    let remaining = limit.saturating_sub(size);
+    let level = if remaining < limit / 10 {
+        log::Level::Warn
+    } else {
+        log::Level::Info
+    };
+    log::log!(level, "native SQL catalog ts={} compressed_bytes={size} remaining_bytes={remaining} limit_bytes={limit} encode_ms={}", state.ts, start.elapsed().as_millis());
+    store.commit(bytes).await.with_context(|| {
+        format!(
+            "saving SQL catalog at ts={} compressed_bytes={size} limit_bytes={limit}",
+            state.ts
+        )
+    })
 }
 
 pub(super) async fn save(
@@ -436,6 +462,10 @@ mod tests {
         let saved = decode(&encode(&state)).unwrap();
         assert_eq!(saved.pending, Some((42, "job".to_string())));
         assert_eq!(saved.witness, Some(json!(123)));
+        let streamed = decode(&encode_catalog(&saved).unwrap()).unwrap();
+        assert_eq!(streamed.pending, saved.pending);
+        assert_eq!(streamed.witness, saved.witness);
+        assert_eq!(streamed.ts, saved.ts);
         let mut invalid = state;
         invalid["ts"] = json!(42);
         assert!(decode(&encode(&invalid)).is_err());
