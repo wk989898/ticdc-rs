@@ -34,6 +34,14 @@ if case.sink == "mysql":
             if not rows(db, "SHOW INDEX FROM test.t_like WHERE Key_name='idx_col'"):
                 raise AssertionError("CREATE TABLE LIKE lost index idx_col")
         case.compare("conf/diff_config.toml", 300)
+        # The 300ms socket timeout can expire while TiDB is still applying
+        # the ALTER. Repeating a successful MODIFY yields the same rows.
+        with connect(case.env["DOWN_TIDB_HOST"], case.env["DOWN_TIDB_PORT"]) as db:
+            jobs = rows(db, "SELECT JOB_ID, STATE FROM information_schema.ddl_jobs "
+                           "WHERE DB_NAME='test' AND TABLE_NAME='t' AND JOB_TYPE='modify column'")
+            if len(jobs) != 1 or jobs[0][1] != "synced":
+                raise AssertionError(f"expected one synced downstream MODIFY COLUMN job, got {jobs!r}")
+            print(f"verified a single synced downstream MODIFY COLUMN job: {jobs[0][0]}", flush=True)
         for _ in range(10):
             if case.call("check_logs_contains", case.work, "DDL replicate success", check=False) == 0:
                 break

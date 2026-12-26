@@ -1062,16 +1062,15 @@ impl Ddl {
         feed: &str,
         replay: bool,
     ) -> Result<()> {
-        crate::sql_timestamp::project(down, self)
-            .await?
-            .execute_sql(down, feed, replay)
+        let ddl = crate::sql_timestamp::project(down, self).await?;
+        ddl.execute_sql(down, &crate::worker::ddl_sql(feed, &ddl.query), replay)
             .await
     }
 
     async fn execute_sql(
         &self,
         down: &mut MySqlConnection,
-        feed: &str,
+        statement: &str,
         replay: bool,
     ) -> Result<()> {
         if crate::schema_ddl::is_object(&self.job) {
@@ -1092,7 +1091,7 @@ impl Ddl {
                 .bind(sql_mode((self.sql_mode & !(3 << 23)) | (1 << 25)))
                 .execute(&mut *down)
                 .await?;
-            let result = crate::sql_timestamp::execute(down, self, feed).await;
+            let result = crate::sql_timestamp::execute(down, self, statement).await;
             sqlx::query("SET SESSION sql_mode=?")
                 .bind(previous_mode)
                 .execute(&mut *down)
@@ -1167,7 +1166,7 @@ impl Ddl {
         let result = if already_applied {
             Ok(())
         } else {
-            crate::sql_timestamp::execute(down, self, feed)
+            crate::sql_timestamp::execute(down, self, statement)
                 .await?
                 .map(|_| ())
         };
@@ -1264,7 +1263,24 @@ impl Ddl {
                     down.execute(database.as_str()).await?;
                 }
             }
-            ddl.execute_sql(down, feed, replay).await?;
+            if control.native_sql()
+                && matches!(ddl.job["type"].as_u64(), Some(7 | 12 | 61))
+                && feed.contains(":managed:")
+                && crate::sql_batch::tidb(down, control).await
+            {
+                let statement = crate::ddl_job::native::statement(feed, ddl.ts, &ddl.query);
+                if replay
+                    && crate::ddl_job::native::reconcile(down, feed, &ddl, &statement, control, pd)
+                        .await?
+                {
+                    return Ok(false);
+                }
+                ddl.execute_sql(down, &statement, replay).await?;
+                log::info!("DDL replicate success feed={feed} source_ts={}", ddl.ts);
+            } else {
+                ddl.execute_sql(down, &crate::worker::ddl_sql(feed, &ddl.query), replay)
+                    .await?;
+            }
             return Ok(false);
         }
         use sha2::Digest;
@@ -1351,7 +1367,8 @@ impl Ddl {
             }
             down.execute(database.as_str()).await?;
         }
-        self.execute_sql(down, feed, replay).await?;
+        self.execute_sql(down, &crate::worker::ddl_sql(feed, &self.query), replay)
+            .await?;
         Ok(false)
     }
 }

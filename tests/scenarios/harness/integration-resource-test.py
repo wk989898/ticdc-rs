@@ -763,6 +763,21 @@ class PythonWorkloadTest(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, 'missing transaction GC safe point'):
                 read(case, 'http://pd')
 
+    def test_ddl_wait_requires_one_synced_modify_even_if_all_data_matches(self):
+        with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
+            evidence = runpy.run_path(str(SCRIPTS / 'integration-test.py'))['ddl_wait_evidence']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work = root / 'ddl_wait'
+            work.mkdir()
+            (work / 'loader-counts.json.log').write_text(json.dumps({'passed': True}))
+            (work / 'cdc.log').write_text('DDL replicate success feed=demo source_ts=42\n')
+            log = root / 'runner.log'
+            result = 'verified a single synced downstream MODIFY COLUMN job: 134\n'
+            for count in (0, 1, 2):
+                log.write_text('check diff successfully\n' * 3 + result * count)
+                self.assertEqual(evidence('ddl_wait', root, log)['passed'], count == 1)
+
     def test_mysql_failures_survive_the_logging_pipeline(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

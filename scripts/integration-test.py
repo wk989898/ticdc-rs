@@ -426,8 +426,10 @@ def ddl_wait_evidence(case, artifacts, log):
                 for n,line in enumerate(lines,1) if 'DDL replicate success' in line)
     text=log.read_text(errors='replace')
     diff_rounds=text.count('check diff successfully')
+    modify_jobs = re.findall(r"^verified a single synced downstream MODIFY COLUMN job: (\d+)$", text, re.M)
     return dict(loader=counts,loader_file=str(path),job_completions=completions,sync_diff_rounds=diff_rounds,
-        passed=bool(counts and counts['passed'] and completions and diff_rounds>=3))
+        synced_modify_jobs=modify_jobs,
+        passed=bool(counts and counts['passed'] and completions and diff_rounds>=3 and len(modify_jobs)==1))
 
 
 def generated_conflict_evidence(case, artifacts):

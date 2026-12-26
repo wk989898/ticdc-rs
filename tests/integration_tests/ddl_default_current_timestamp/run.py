@@ -80,8 +80,10 @@ def main():
         case.sql(
             f"SET time_zone = '{time_zone}'; SET @@timestamp = 1000000001.654321; ALTER TABLE {db_name}.t_fp ADD COLUMN d2 DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6);"
         )
-        down_d2 = ""
-        for i in range(1, 30 + 1):
+        # d2 skips setting the source timestamp on this session. Its stored
+        # value must reflect the reset clock even if c2's timestamp leaked.
+        d2_upstream_ts = "2001-09-09 09:46:41.654321"
+        for _ in range(30):
             down_d2 = case.pipeline(
                 [
                     (
@@ -102,14 +104,15 @@ def main():
                 capture=True,
                 check=False,
             )
-            if (bool(down_d2)) and (down_d2 != expected_ts):
+            if down_d2 and down_d2 not in ("NULL", expected_ts, d2_upstream_ts):
                 break
             time.sleep(2)
-        if (not down_d2) or (down_d2 == expected_ts):
-            print(
-                f"downstream d2 should not reuse stale timestamp: expected != {expected_ts}, got {down_d2}", flush=True
+        else:
+            raise AssertionError(
+                f"expected a reset timestamp for d2, got {down_d2!r} "
+                f"(prior timestamp {expected_ts}, source timestamp {d2_upstream_ts})"
             )
-            raise SystemExit(1)
+        print(f"verified downstream d2 after timestamp reset: {down_d2}", flush=True)
         case.env["TICDC_RS_FAILPOINTS"] = ""
         case.call("cleanup_process", case.binary)
         # Start a redo-backed changefeed and block downstream DDL/DML execution so the

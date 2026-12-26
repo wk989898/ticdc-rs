@@ -12,6 +12,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 mod adoption;
+pub(crate) mod native;
 mod observed_index;
 mod recover;
 mod table_replay;

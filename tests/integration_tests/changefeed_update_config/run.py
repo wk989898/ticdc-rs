@@ -110,6 +110,7 @@ def main():
             write_data_round()
             # pause, update config (add filter [!test.*] with scheduler), then resume
             case.call("cdc_cli_changefeed", "pause", "-c", "test")
+            case.retry(10, "check_changefeed_state", case.env["PD"], "test", "stopped", "null")
             case.call(
                 "cdc_cli_changefeed",
                 "update",
