@@ -441,23 +441,27 @@ def stream_reconnect_evidence(case, artifacts):
     echoes=[]; injections=[]; recoveries=[]; reopened=[]
     logs=sorted(artifacts.rglob('cdc.log'))
     for path in logs:
+        interrupted={}
         waiting={}
         with path.open(errors='replace') as lines:
             for number,line in enumerate(lines,1):
                 entry=dict(path=str(path),line=number,message=line[:2000].rstrip())
-                if 'failpoint api test value' in line and 'kv_client_stream_reconnect' in line:
+                if 'failpoint api test value: "kv_client_stream_reconnect"' in line:
                     echoes.append(entry)
                 injected=re.search(r'inject force reconnect: store=(\S+)',line)
                 if injected:
+                    interrupted[injected[1]]=entry
                     injections.append(dict(**entry,address=injected.group(1)))
                 recovered=re.search(r'retry CDC subscriptions after TiKV store (\S+): inject force reconnect',line)
-                if recovered:
-                    address=recovered.group(1); waiting[address]=entry
+                if recovered and recovered[1] in interrupted:
+                    address=recovered[1]
+                    waiting[address]=(interrupted.pop(address),entry)
                     recoveries.append(dict(**entry,address=address))
                 connected=re.search(r'TiKV CDC stream connected to (\S+)',line)
                 if connected and connected.group(1) in waiting:
                     address=connected.group(1)
-                    reopened.append(dict(address=address,recovery=waiting.pop(address),connected=entry))
+                    injection,recovery=waiting.pop(address)
+                    reopened.append(dict(address=address,injection=injection,recovery=recovery,connected=entry))
     return dict(logs=[str(p) for p in logs],echoes=echoes,injections=injections,
                 recoveries=recoveries,reopened=reopened,
                 passed=bool(echoes and injections and recoveries and reopened))
