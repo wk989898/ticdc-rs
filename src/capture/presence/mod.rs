@@ -22,6 +22,8 @@ use tonic::transport::Channel;
 mod cohort;
 pub(crate) mod drain;
 mod lease_io;
+mod schema;
+pub(crate) use schema::SchemaRecord;
 
 const TTL: i64 = 10; // Native ServerConfig.CaptureSessionTTL default.
 const RPC: Duration = Duration::from_secs(2);

@@ -17,6 +17,7 @@ use std::{
 pub(crate) struct Node {
     pub(in crate::sorter) transaction_order: bool,
     engine: backend::Engine,
+    schema: std::sync::OnceLock<backend::Engine>,
     next: AtomicU64,
     writers: Mutex<HashSet<PathBuf>>,
     live: AtomicU64,
@@ -33,6 +34,7 @@ impl Node {
         Ok(Arc::new(Self {
             transaction_order,
             engine: backend::Engine::open(path, memory)?,
+            schema: Default::default(),
             next: AtomicU64::new(1),
             writers: Mutex::default(),
             live: AtomicU64::new(0),
@@ -72,6 +74,36 @@ impl Node {
             fs::set_permissions(&path, fs::Permissions::from_mode(0o700))?;
         }
         Self::open(&path, Memory::Capture, transaction_order)
+    }
+
+    // This DB outlives sorter sessions. Its entries are immutable and
+    // recoverable by digest from the shared schema history.
+    pub(crate) fn open_schema(&self, path: &Path) -> Result<()> {
+        std::fs::create_dir_all(path)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
+        }
+        self.schema
+            .set(backend::Engine::open(path, Memory::Standalone(64 << 20))?)
+            .map_err(|_| anyhow::anyhow!("schema store already opened"))
+    }
+
+    pub(crate) fn schema_get(&self, key: &[u8]) -> Result<Option<Vec<u8>>> {
+        let Some(engine) = self.schema.get() else {
+            return Ok(None);
+        };
+        Ok(backend::Engine::get(&engine.view()?, key)?.map(Vec::from))
+    }
+
+    pub(crate) fn schema_write(&self, key: Vec<u8>, data: Option<Vec<u8>>) -> Result<()> {
+        let Some(engine) = self.schema.get() else {
+            return Ok(());
+        };
+        let mut batch = WriteTransaction::default();
+        batch.changes.insert(key, data.map(Vec::into_boxed_slice));
+        engine.write_schema(batch)
     }
 
     pub(crate) fn snapshot(&self) -> serde_json::Value {

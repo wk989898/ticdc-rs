@@ -172,9 +172,10 @@ error text associated with current error codes.
 | `consistent.level = "eventual"` | SQL only. Configure `storage`, `compression`, `flush-interval` and `flush-concurrency`. Custom `flush-worker-num`, `encoding-worker-num` and `max-log-size` are unsupported. |
 | Resume with an explicit checkpoint | Blackhole and redo feeds reject overrides. A redo archive remains bound to its existing history. Resume without an override to continue from confirmed progress. |
 
-Native SQL catalog commits log compressed size, remaining bytes and encoding time.
-Below 10% free space the log level rises to WARN. The single-value limit is
-1 MiB. Pending DDL at T retains the old catalog at T−1 until completion at T.
+Native SQL catalog commits log the version count, compressed record size,
+head size, head encoding time and remaining head capacity. The 1 MiB limit
+applies to the head. Below 10% free space the log level rises to WARN.
+See [SQL schema history](#sql-schema-history) for recovery and upgrade details.
 
 The coordinator batches up to 64 due checkpoints per etcd transaction. A failed
 batch triggers individual reads before retry. Use
@@ -379,8 +380,7 @@ The Coordinator persists acknowledged progress in etcd. Native incremental MySQL
 TiDB changefeeds without redo keep the catalog and pending DDL there too. The downstream
 metadata tables are `tidb_cdc.ddl_ts_v1` for enabled DDL tracking and
 `tidb_cdc.syncpoint_v1` for enabled syncpoints. No Active-Active progress table is created.
-The compressed catalog including any pending DDL must fit in a single 1 MiB etcd
-manifest. Takeover waits for previous SQL sessions to release their named locks.
+Takeover waits for previous SQL sessions to release their named locks.
 A blocked transaction can delay recovery until the downstream lock wait expires.
 
 If etcd has no catalog for this changefeed generation, the maintainer rebuilds it
@@ -389,6 +389,41 @@ Coordinator checkpoint. Keep etcd progress and the destination data together whe
 recovering the feed. After a crash the tail since the last durable checkpoint can
 replay in safe mode. Use stable row keys and account for duplicate downstream
 binlog events.
+
+#### SQL schema history
+
+Managed incremental MySQL and TiDB feeds without redo start with a snapshot of
+their selected tables and views. A pending DDL at T keeps the old schema visible
+at T−1. The intent and any downstream identity evidence survive a restart. After
+the DDL succeeds, the maintainer publishes the changed table definitions,
+dropped table keys and any updated view list at T. Recovery at a retained TSO
+reads the last snapshot at or before it and applies subsequent changes through
+that TSO. A request below the oldest snapshot reports `ErrSnapshotLostByGC`.
+
+Every 64 completed DDLs the maintainer writes a new snapshot. Rotation keeps the
+previous snapshot and all changes needed since then. With the capture option
+`debug.schema-store.enable-gc = true` (default `false`), a subsequent DDL can
+discard the previous generation earlier when the durable Coordinator checkpoint
+covers the new snapshot. Resetting progress or changing table selection creates
+a new baseline. Retained schema versions alone do not allow rewinding upstream
+data past its GC safe point.
+
+The shared catalog head in PD etcd belongs to one changefeed generation.
+Snapshots, changes and DDL intents use compressed records split into chunks of
+at most 512 KiB. Each write checks ownership and the previous head revision.
+Only the final head transaction makes staged chunks visible. Allow space in
+etcd for two snapshot generations and temporary staging. On an unencrypted
+capture, `schema-store/` under the data directory caches verified records by
+cluster, keyspace and digest across sorter restarts. A new capture, a missing
+cache entry or a checksum failure triggers a read from etcd. Encrypted captures
+skip the local cache.
+
+This release can read the previous single-value catalog. The next DDL, reset or
+selection change migrates it. Older binaries cannot read the new format. Upgrade
+all captures that can own a feed before resuming writes. Keep a consistent
+backup of etcd and downstream state if a downgrade is required.
+
+#### Standalone and redo recovery
 
 Standalone single-table capture stores progress in the upstream PD etcd under
 `/tidb/ticdc-rs/standalone/`. Preserve the downstream `tidb_cdc.sink_identity` together

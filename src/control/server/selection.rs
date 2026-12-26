@@ -25,12 +25,12 @@ async fn settle(
 ) -> Result<()> {
     if config.native_sql() {
         let _down = lifecycle::connect_mutating(&config, feed, cluster).await?;
-        if let Some(state) = crate::catalog::native::read(&config, feed).await? {
-            ensure!(
-                state.pending.is_none(),
-                "selection change must wait for unfinished DDL"
-            );
-        }
+        ensure!(
+            crate::catalog::native::pending_ts(&config, feed)
+                .await?
+                .is_none(),
+            "selection change must wait for unfinished DDL"
+        );
         return Ok(());
     }
     crate::dispatcher::recover(&config, feed, cluster).await?;

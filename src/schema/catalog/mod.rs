@@ -1753,14 +1753,7 @@ impl Multi {
             .await?;
         }
         if native_sql && !replay {
-            native::save(
-                &self.config,
-                &self.feed,
-                before,
-                ts - 1,
-                Some((ts, pending)),
-            )
-            .await?;
+            native::history::begin(&self.config, &self.feed, ts, pending).await?;
         }
         let mut index_only = false;
         let physical = native_plan.ids.clone();
@@ -2104,7 +2097,7 @@ impl Multi {
             }
         }
         if native_sql {
-            native::save(&self.config, &self.feed, &after, ts, None).await?;
+            native::history::finish(&self.config, &self.feed, before, &after, ts).await?;
             if schema || changes.iter().any(|change| change.execute) {
                 control
                     .stats
