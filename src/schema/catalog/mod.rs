@@ -1644,15 +1644,14 @@ impl Multi {
         let native_replay = control.recovery.replaying(&native_plan, ts);
         let tables = before.tables()?;
         let native_sql = self.config.native_sql();
-        let coordinated = !native_sql
-            && crate::ddl_block::coordinated(
-                &self.config,
-                &self.feed,
-                job["type"].as_u64().context("missing DDL kind")?,
-                &tables,
-                &blocked,
-            )
-            .await?;
+        let coordinated = crate::ddl_block::coordinated(
+            &self.config,
+            &self.feed,
+            job["type"].as_u64().context("missing DDL kind")?,
+            &tables,
+            &blocked,
+        )
+        .await?;
         if !native_sql && !historical {
             crate::ddl_job::refresh(
                 &mut self.down,

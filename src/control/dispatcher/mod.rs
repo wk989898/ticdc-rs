@@ -2490,30 +2490,16 @@ impl Service {
                     )
                     .await?;
                 }
-                // DDL participants carry no rows. Retain their real SQL
-                // intent/pass, without creating an empty disposable sorter.
-                // Queue short metadata admissions locally before competing
-                // for the distributed gate. Release this setup lane before
-                // waiting for pass, so every participant can report its block.
-                let setup = self.lane(&header.feed);
-                let admission_queue = setup.lock().await;
-                let pools = self
-                    .sql_pools
-                    .get(&header.feed, work.parent, &config.downstream)
-                    .await?;
-                control.sql_control = Some(pools.control.clone());
-                let pool = control.control_pool().await?;
-                let mut session = crate::sql_control::Session::open(
-                    pool,
-                    Some(&authority),
-                    &header.feed,
-                    format!("{role}/block"),
+                let participants = [(role.as_str(), route.id())];
+                self.ddl_admission(
+                    &header,
+                    &config,
+                    &authority,
+                    work.parent,
+                    &participants,
+                    false,
                 )
                 .await?;
-                crate::ddl_block::accept(&mut session, &header.feed, &route.id(), header.ts)
-                    .await?;
-                session.finish().await?;
-                drop(admission_queue);
                 if let Some(actor) = &span_actor {
                     set_actor_state(actor, "pending_ddl");
                 }
@@ -2529,25 +2515,15 @@ impl Service {
                         "BlockOrWaitBeforePass",
                     )
                     .await?;
-                    let admission_queue = setup.lock().await;
-                    let pool = control.control_pool().await?;
-                    let mut session = crate::sql_control::Session::open(
-                        pool,
-                        Some(&authority),
-                        &header.feed,
-                        format!("{role}/block-done"),
+                    self.ddl_admission(
+                        &header,
+                        &config,
+                        &authority,
+                        work.parent,
+                        &participants,
+                        true,
                     )
                     .await?;
-                    sqlx::query(
-                        "DELETE FROM tidb_cdc.span_blocks WHERE feed=? AND span=? AND ts=?",
-                    )
-                    .bind(&header.feed)
-                    .bind(route.id())
-                    .bind(header.ts)
-                    .execute(&mut *session)
-                    .await?;
-                    session.finish().await?;
-                    drop(admission_queue);
                     crate::ddl_block::wait(
                         &mut control,
                         &mut pd,

@@ -6,7 +6,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 from harness import Case
-from sql import connect, endpoint, rows
+from sql import cdc_tables, connect, endpoint, rows
 
 
 def status(case, feed):
@@ -135,6 +135,9 @@ def ddl_failover(case, uri):
             WHERE changefeed=%s AND table_id=0 AND ddl_ts=%s AND finished=1""",
             (f"{case.env['KEYSPACE_NAME']}/{feed}", target)) == ((1,),), interval=1)
         checkpoint(case, feed, target - 1, finished=False)
+        metadata = cdc_tables(down)
+        if metadata != {"ddl_ts_v1"}:
+            raise AssertionError(f"unexpected metadata at pending rename: {metadata}")
         pid = case.call("get_cdc_pid", case.env["CDC_HOST"], case.env["CDC_PORT"], capture=True)
         case.call("kill", "-KILL", int(pid))
         case.env.update(CDC_PORT="8301", CDC_API_SERVER="http://127.0.0.1:8301")
@@ -147,6 +150,10 @@ def ddl_failover(case, uri):
             if actual != ((1, 10), (2, 20)):
                 raise AssertionError(f"incorrect rows after rename at {target}: {actual}")
         case.call("check_table_not_exists", f"{db}.t", *endpoint("DOWN"), 60)
+        metadata = cdc_tables(down)
+        if metadata != {"ddl_ts_v1"}:
+            raise AssertionError(f"unexpected metadata after rename recovery: {metadata}")
+        print(f"verified pending rename at {target} across owner failover with only ddl_ts_v1", flush=True)
 
 
 with Case(__file__) as case:

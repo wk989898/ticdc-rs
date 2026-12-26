@@ -17,6 +17,20 @@ pub(crate) struct State {
     witness: Option<Value>,
 }
 
+impl State {
+    pub(crate) fn check_pending(&self, ts: u64) -> Result<()> {
+        ensure!(
+            self.ts.checked_add(1) == Some(ts)
+                && self
+                    .pending
+                    .as_ref()
+                    .is_some_and(|(pending, _)| *pending == ts),
+            "DDL intent changed"
+        );
+        Ok(())
+    }
+}
+
 pub(crate) async fn lock(down: &mut MySqlConnection, owner: &Authority, role: &str) -> Result<()> {
     owner.check().await?;
     let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,5)")
@@ -247,10 +261,7 @@ pub(super) async fn initialize(
 pub(crate) async fn witness(config: &Config, feed: &str, ts: u64, current: Value) -> Result<Value> {
     let mut store = store(config, feed)?;
     let mut state = decode(&store.load().await?.context("missing SQL catalog")?)?;
-    ensure!(
-        state.pending.as_ref().is_some_and(|p| p.0 == ts),
-        "DDL intent changed"
-    );
+    state.check_pending(ts)?;
     if let Some(saved) = state.witness {
         return Ok(saved);
     }
@@ -471,6 +482,15 @@ mod tests {
         let saved = decode(&encode(&state)).unwrap();
         assert_eq!(saved.pending, Some((42, "job".to_string())));
         assert_eq!(saved.witness, Some(json!(123)));
+        saved.check_pending(42).unwrap();
+        assert!(saved.check_pending(41).is_err());
+        assert!(saved.check_pending(43).is_err());
+        let mut done = saved;
+        done.ts = 42;
+        done.pending = None;
+        // Neither a stale PASS nor the next DDL may acknowledge this state.
+        assert!(done.check_pending(42).is_err());
+        assert!(done.check_pending(43).is_err());
         let mut invalid = state;
         invalid["ts"] = json!(42);
         assert!(decode(&encode(&invalid)).is_err());
