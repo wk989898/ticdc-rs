@@ -1,5 +1,8 @@
 """Kafka client configuration shared by the live integration consumers."""
 
+import json
+import time
+
 from confluent_kafka import Consumer, KafkaError, KafkaException
 
 
@@ -31,3 +34,24 @@ def available(messages):
         elif error.code() not in (KafkaError._PARTITION_EOF, KafkaError.UNKNOWN_TOPIC_OR_PART,
                                   KafkaError._UNKNOWN_TOPIC, KafkaError._TRANSPORT):
             raise KafkaException(error)
+
+
+def check_ddl_broadcast(topic, work, table):
+    client = consumer(topic, "127.0.0.1:9092", f"ddl-check-{topic}", "earliest")
+    seen = {}
+    try:
+        partitions = set(client.list_topics(topic, timeout=20).topics[topic].partitions)
+        if len(partitions) != 4:
+            raise AssertionError(f"expected 4 partitions, got {partitions}")
+        deadline = time.monotonic() + 90
+        while seen.keys() != partitions and time.monotonic() < deadline:
+            for message in available(client.consume(128, timeout=1)):
+                event = json.loads(message.value())
+                if (event.get("isDdl") is True and event["database"] == "test"
+                        and event["table"] == table):
+                    seen[message.partition()] = (event["sql"], event["_tidb"]["commitTs"])
+        (work / "ddl_partitions.json").write_text(json.dumps(seen, sort_keys=True))
+        if seen.keys() != partitions or len(set(seen.values())) != 1:
+            raise AssertionError(f"{table} DDL missing or inconsistent across {partitions}: {seen}")
+    finally:
+        client.close()

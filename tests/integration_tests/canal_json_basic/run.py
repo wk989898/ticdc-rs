@@ -1,30 +1,8 @@
-import json
 import random
 import time
 
 from harness import Case
-from kafka_client import available, consumer
-
-
-def check_broadcast(topic, work):
-    client = consumer(topic, "127.0.0.1:9092", f"ddl-check-{topic}", "earliest")
-    seen = {}
-    try:
-        partitions = set(client.list_topics(topic, timeout=20).topics[topic].partitions)
-        if len(partitions) != 4:
-            raise AssertionError(f"expected 4 partitions, got {partitions}")
-        deadline = time.monotonic() + 90
-        while seen.keys() != partitions and time.monotonic() < deadline:
-            for message in available(client.consume(128, timeout=1)):
-                event = json.loads(message.value())
-                if (event.get("isDdl") is True and event["database"] == "test"
-                        and event["table"] == "finish_mark1"):
-                    seen[message.partition()] = (event["sql"], event["_tidb"]["commitTs"])
-        (work / "ddl_partitions.json").write_text(json.dumps(seen, sort_keys=True))
-        if seen.keys() != partitions or len(set(seen.values())) != 1:
-            raise AssertionError(f"finish_mark1 DDL missing or inconsistent across {partitions}: {seen}")
-    finally:
-        client.close()
+from kafka_client import check_ddl_broadcast
 
 
 def main():
@@ -62,7 +40,7 @@ def main():
         case.sql("CREATE TABLE test.finish_mark1 (a int primary key);")
         case.downstream_table("test.finish_mark1", "200")
         if case.sink == "kafka":
-            check_broadcast(topic_name, case.work)
+            check_ddl_broadcast(topic_name, case.work, "finish_mark1")
         case.compare("conf/diff_config.toml")
         case.sql_file("data/data_gbk.sql")
         case.sql("CREATE TABLE test.finish_mark2 (a int primary key);")
