@@ -7,6 +7,7 @@ from pathlib import Path
 import time
 
 from harness import Case
+from sql import cdc_tables, connect, endpoint
 
 
 def main():
@@ -297,12 +298,13 @@ def main():
                 60,
                 lambda: case.call(
                     "grep",
-                    "-q",
-                    "merge dispatcher uses pending block event to calculate start ts",
+                    "-Eq",
+                    f"merge dispatcher uses pending block event to calculate start ts.*pendingCommitTs[^0-9]*{ddl_merge_ts}",
                     merge_log,
                     check=False,
                 )
                 == 0,
+                interval=2,
             )
             merge_line = case.pipeline(
                 [
@@ -389,6 +391,11 @@ def main():
             )
             deployDiffConfig()
             case.compare(f"{case.work}/diff_config.toml", "60")
+            with connect(*endpoint("DOWN")) as down:
+                metadata = cdc_tables(down)
+            if metadata != {"ddl_ts_v1"}:
+                raise AssertionError(f"unexpected metadata after DDL merge: {metadata}")
+            print(f"verified DDL merge at {ddl_merge_ts} with only ddl_ts_v1", flush=True)
             case.call("rm", "-f", f"{case.work}/diff_config.toml")
             case.call("cleanup_process", case.binary)
 

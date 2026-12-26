@@ -11,6 +11,10 @@ pub(crate) struct State {
     pub ts: u64,
     pub catalog: Catalog,
     pub pending: Option<(u64, String)>,
+    // The intent covers every range of these physical tables. Other tables
+    // must not acquire the DDL's inclusive DML boundary during a merge.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    blocked: Vec<i64>,
     #[serde(default)]
     pub reset: Option<String>,
     #[serde(default)]
@@ -18,6 +22,13 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(crate) fn pending_for(&self, physical: i64) -> Option<u64> {
+        self.pending
+            .as_ref()
+            .filter(|_| self.blocked.contains(&physical))
+            .map(|(ts, _)| *ts)
+    }
+
     pub(crate) fn check_pending(&self, ts: u64) -> Result<()> {
         ensure!(
             self.ts.checked_add(1) == Some(ts)
@@ -84,6 +95,7 @@ fn decode(bytes: &[u8]) -> Result<State> {
     ensure!(
         state.catalog.catalog_version == 1
             && state.ts > 0
+            && (state.pending.is_some() || state.blocked.is_empty())
             && state
                 .pending
                 .as_ref()
@@ -113,6 +125,7 @@ pub(super) async fn save(
     catalog: &Catalog,
     ts: u64,
     pending: Option<(u64, String)>,
+    blocked: &[i64],
 ) -> Result<()> {
     let mut store = store(config, feed)?;
     let old = decode(&store.load().await?.context("native catalog disappeared")?)?;
@@ -130,6 +143,7 @@ pub(super) async fn save(
             ts,
             catalog: catalog.clone(),
             pending,
+            blocked: blocked.to_vec(),
             witness: None,
             reset: old.reset,
         },
@@ -164,6 +178,7 @@ pub(crate) async fn reset(
             ts: plan.ts,
             catalog: serde_json::from_value(plan.schema.clone())?,
             pending: None,
+            blocked: vec![],
             witness: None,
             reset: Some(plan.token.clone()),
         },
@@ -176,6 +191,7 @@ pub(crate) async fn clear_markers(
     feed: &str,
     down: &mut MySqlConnection,
 ) -> Result<()> {
+    crate::syncpoint::clear_native(config, feed).await?;
     if let Some(identity) = crate::ddl_ts::Identity::managed_scoped(
         config.authority.as_ref(),
         feed,
@@ -226,6 +242,7 @@ pub(super) async fn initialize(
             ts,
             catalog,
             pending: None,
+            blocked: vec![],
             witness: None,
             reset: None,
         };
@@ -494,6 +511,24 @@ mod tests {
         let mut invalid = state;
         invalid["ts"] = json!(42);
         assert!(decode(&encode(&invalid)).is_err());
+    }
+
+    #[test]
+    fn restored_pending_ddl_only_blocks_its_physical_tables() {
+        let mut value = json!({
+            "ts": 41,
+            "catalog": {"catalog_version":1,"filter":{"rules":["*.*"]},"next_key":1,"tables":[]},
+            "pending": [42, "job"],
+            "blocked": [0, 13, 17]
+        });
+        let encode =
+            |value: &Value| zstd::stream::encode_all(value.to_string().as_bytes(), 1).unwrap();
+        let saved = decode(&encode(&value)).unwrap();
+        assert_eq!(saved.pending_for(13), Some(42));
+        assert_eq!(saved.pending_for(17), Some(42));
+        assert_eq!(saved.pending_for(14), None);
+        value["pending"] = Value::Null;
+        assert!(decode(&encode(&value)).is_err());
     }
 
     #[test]

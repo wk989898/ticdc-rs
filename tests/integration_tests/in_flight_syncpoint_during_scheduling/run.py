@@ -9,7 +9,7 @@ import time
 
 from cdc_api import Client
 from harness import Case
-from sql import connect, endpoint, rows
+from sql import cdc_tables, connect, endpoint, rows
 
 
 def check_merge_snapshot(side, snapshot):
@@ -242,6 +242,7 @@ def main():
                     check=False,
                 )
                 == 0,
+                interval=2,
             )
             merge_line = case.pipeline(
                 [
@@ -332,6 +333,11 @@ def main():
             print(f"secondary_ts: {secondary_ts}", flush=True)
             check_merge_snapshot("UP", syncpoint_ts)
             check_merge_snapshot("DOWN", secondary_ts)
+            with connect(*endpoint("DOWN")) as down:
+                metadata = cdc_tables(down)
+            if metadata != {"ddl_ts_v1", "syncpoint_v1"}:
+                raise AssertionError(f"unexpected metadata after syncpoint merge: {metadata}")
+            print(f"verified syncpoint merge at {syncpoint_ts} with only ddl_ts_v1 and syncpoint_v1", flush=True)
             deployConfig(syncpoint_ts, secondary_ts)
             case.compare("conf/diff_config.toml", "120")
             case.call("rm", "-f", f"{case.directory}/conf/diff_config.toml")
