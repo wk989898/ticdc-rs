@@ -18,6 +18,9 @@ with Case(__file__) as case:
             result = rows(db, f"SELECT version, updated_at FROM {table} WHERE id=1")
             if result != ((1, 10),):
                 raise AssertionError(f"{table}: ignored update reached downstream: {result}")
+        derived = rows(db, "SELECT id,version,derived_key FROM index_input ORDER BY id")
+        if derived != ((1, 12, 13), (2, 11, 12)):
+            raise AssertionError(f"virtual unique key reuse lost an update: {derived}")
         actual = rows(db, "SELECT id,name,email,version FROM user_a ORDER BY id")
         expected = ((1, "Alice", "a@example.com", 1), (2, "Bob updated", "b@example.com", 2),
                     (4, "Dave", "d-updated@example.com", 2), (6, "Frank", "f@example.com", 1),

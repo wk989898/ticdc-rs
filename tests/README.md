@@ -22,3 +22,22 @@ python3 -B tests/scenarios/run.py integration-resource-test.py
 Build with `cargo build --locked --features failpoints` to inject faults through
 `TICDC_RS_FAILPOINTS` or `/debug/failpoints`. To include [CPU profiling](../design/operations.md#cpu-profiling),
 use `--features failpoints,pprof`.
+
+## Native SQL catalog recovery
+
+Point `BLACKHOLE_TEST_PD` at an isolated test PD with embedded etcd. The two
+ignored tests register temporary captures and write real history records.
+They cover interrupted staging, snapshots larger than 1 MiB, stale writers,
+DDL replay, cache recovery, legacy migration, rotation and removal.
+
+```sh
+BLACKHOLE_TEST_PD=http://127.0.0.1:2379 cargo test --locked versioned_catalog_recovers -- --ignored
+```
+
+For end-to-end checkpoint recovery, include `pd-ctl` in the [integration
+bundle](integration_tests/README.md) and enable failpoints on the server.
+
+```sh
+cargo build --locked --features failpoints
+make integration SINK=mysql CASES='changefeed_resume_with_checkpoint_ts bootstrap_retry_after_error' INTEGRATION_ARGS="--binary $PWD/target/debug/ticdc-rs"
+```

@@ -1306,6 +1306,8 @@ pub struct Puller {
     data_prefixes: Vec<Vec<u8>>,
     storage_window: Option<crate::storage::Window>,
     spans: Vec<(Vec<u8>, Vec<u8>)>,
+    // Fixed internal ranges for concurrent PD refresh and independent lock fences.
+    lookup_spans: Option<Vec<(Vec<u8>, Vec<u8>)>>,
     // Each bounded puller owns one logical span, even if another puller uses
     // the same physical Region ID. Topology refreshes keep these bounds.
     span: Option<Span>,
@@ -1510,6 +1512,13 @@ impl Puller {
         for table in tables.iter().filter(|t| t.present()) {
             control.table_replicating_ts.entry(table.id).or_insert(now);
         }
+        if let Some(parts) = puller_options::split(&added, &regions) {
+            self.lookup_spans
+                .get_or_insert_with(|| self.spans.clone())
+                .extend(parts);
+        } else if let Some(parts) = &mut self.lookup_spans {
+            parts.extend(added);
+        }
         self.set_tables(tables, checkpoint, control);
         for (table, birth) in &future {
             self.add_table(table, *birth, control);
@@ -1711,6 +1720,7 @@ impl Puller {
             )];
             puller.span = Some(span);
         }
+        puller.lookup_spans = puller_options::split(&puller.spans, &regions);
         for Subscription {
             region,
             address,
@@ -1828,6 +1838,7 @@ impl Puller {
             data_prefixes: Vec::new(),
             storage_window: control.mq.as_ref().and_then(|sink| sink.storage_window()),
             spans: Vec::new(),
+            lookup_spans: None,
             span: None,
             starts: Vec::new(),
             future: Vec::new(),
@@ -2070,7 +2081,7 @@ impl Puller {
             return Ok(());
         }
         let mut pd = self.pd.clone();
-        let spans = self.spans.clone();
+        let spans = self.lookup_spans.as_ref().unwrap_or(&self.spans).clone();
         self.refresh_tasks.spawn(async move {
             let discovered =
                 tokio::time::timeout(Duration::from_secs(10), pd.regions_for_spans(&spans))
@@ -2388,7 +2399,7 @@ impl Puller {
                     // Remote readers own the physical subscriptions and their
                     // lock cleanup. Synthetic range IDs are not TiKV regions.
                     if self.source_ranges.is_empty() {
-                        self.lock_resolver.poll(&self.pd, &self.spans, self.subscriptions.iter().map(|(&id, subscription)| locks::background::RegionState {
+                        self.lock_resolver.poll(&self.pd, self.lookup_spans.as_deref().unwrap_or(&self.spans), self.subscriptions.iter().map(|(&id, subscription)| locks::background::RegionState {
                             id, request: subscription.request.request_id,
                             resolved: self.pipeline.region_resolved(id).unwrap(),
                             initialized: subscription.retry_at.is_none() && !subscription.reload && self.pipeline.region_initialized(id),
@@ -5325,6 +5336,7 @@ pub(crate) mod tests {
             data_prefixes: Vec::new(),
             storage_window: None,
             spans: vec![(b"r".to_vec(), b"s".to_vec())],
+            lookup_spans: None,
             span: None,
             tick: tokio::time::interval_at(
                 tokio::time::Instant::now() + Duration::from_millis(1),

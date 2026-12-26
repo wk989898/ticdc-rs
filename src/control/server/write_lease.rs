@@ -357,6 +357,21 @@ mod tests {
     }
 
     #[test]
+    fn session_renewal_alone_cannot_extend_a_missing_coordinator_grant() {
+        let mut gate = Gate::new();
+        let start = Instant::now();
+        gate.confirm_session(start, 10);
+        gate.receive(1, start, 1, start);
+        let isolated = start + TTL;
+        gate.confirm_session(isolated, 10);
+        assert_eq!(gate.deadline(), isolated);
+        gate.receive(2, start, 2, isolated);
+        assert_eq!(gate.deadline(), isolated);
+        gate.receive(3, isolated, 3, isolated);
+        assert_eq!(gate.deadline(), isolated + TTL);
+    }
+
+    #[test]
     fn ttl_proof_uses_send_time_margin_and_cap() {
         let sent = Instant::now();
         let mut gate = Gate::new();

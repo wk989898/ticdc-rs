@@ -1,6 +1,8 @@
 """An independent row may not overtake a blocked ordered transaction."""
 
+import json
 import time
+from urllib.request import urlopen
 
 from cdc_api import Client
 from harness import Case
@@ -9,6 +11,22 @@ from sql import connect, endpoint, rows
 
 UPDATES = 2100
 PARTITION_ERROR = "txn-order-tables does not support partitioned table"
+
+
+def verify_commit_boundaries(case):
+    host = case.env["DOWN_TIDB_HOST"]
+    port = case.env["DOWN_TIDB_STATUS"]
+
+    def commits(handle):
+        url = f"http://{host}:{port}/mvcc/key/{case.name}/t/{handle}"
+        with urlopen(url, timeout=10) as response:
+            writes = json.load(response)["value"]["info"]["writes"]
+        return {write["commit_ts"] for write in writes}
+
+    # Each row already had a version before replication started.
+    hot, cold = commits(1), commits(2)
+    if len(hot) != UPDATES + 1 or len(cold) != 2 or max(hot) >= max(cold):
+        raise AssertionError(f"ordered row commits {len(hot)}, independent row commits {len(cold)}")
 
 
 def verify_order(case):
@@ -37,6 +55,7 @@ def verify_order(case):
             return (hot, cold) == (UPDATES, 1)
 
         case.wait_for(3000, complete, interval=0.05)
+        verify_commit_boundaries(case)
 
 
 with Case(__file__) as case:

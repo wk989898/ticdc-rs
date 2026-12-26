@@ -22,6 +22,8 @@ use tonic::transport::Channel;
 mod cohort;
 pub(crate) mod drain;
 mod lease_io;
+mod schema;
+pub(crate) use schema::SchemaRecord;
 
 const TTL: i64 = 10; // Native ServerConfig.CaptureSessionTTL default.
 const RPC: Duration = Duration::from_secs(2);
@@ -1123,6 +1125,8 @@ pub(crate) struct Record {
     pub value: Option<Vec<u8>>,
 }
 
+pub(crate) const MANIFEST_BYTES: usize = 1 << 20;
+
 impl ManifestStore {
     pub(crate) async fn standalone(pd: &crate::source::Pd, key: Vec<u8>) -> Result<Self> {
         let mut client = KvClient::new(pd.etcd_channel());
@@ -1416,15 +1420,55 @@ impl ManifestStore {
         value: Vec<u8>,
         manifest: Option<&Self>,
     ) -> Result<()> {
-        let mut request = self.prepare_records(&value, vec![])?;
+        Self::commit_progress(vec![(self, value)], manifest).await
+    }
+
+    /// Every checkpoint shares the ownership fence and the manifest revision,
+    /// while retaining its own mod_revision. Only a confirmed txn advances them.
+    pub(crate) async fn commit_progress(
+        mut updates: Vec<(&mut Self, Vec<u8>)>,
+        manifest: Option<&Self>,
+    ) -> Result<()> {
+        let (first, value) = updates.pop().context("empty checkpoint batch")?;
+        let mut records = Vec::with_capacity(updates.len());
+        for (store, bytes) in &mut updates {
+            ensure!(
+                store.etcd_cluster == first.etcd_cluster && store.checks == first.checks,
+                "different checkpoint owners"
+            );
+            records.push((
+                Record {
+                    key: store.key.clone(),
+                    revision: store.revision,
+                    value: None,
+                },
+                Some(std::mem::take(bytes)),
+            ));
+        }
+        let mut request = first.prepare_records(&value, records)?;
         if let Some(manifest) = manifest {
+            ensure!(
+                manifest.etcd_cluster == first.etcd_cluster,
+                "different manifest cluster"
+            );
             request.compare.push(compare(
                 &manifest.key,
                 2,
                 TargetUnion::ModRevision(manifest.revision),
             ));
         }
-        self.commit_prepared(request).await
+        ensure!(
+            request.compare.len() <= 128 && prost::Message::encoded_len(&request) <= MANIFEST_BYTES,
+            ManifestCapacity("checkpoint batch exceeds etcd limits")
+        );
+        let start = std::time::Instant::now();
+        let result = first.commit_prepared(request).await;
+        crate::ticdc_metrics::pipeline::progress_commit(result.is_ok(), start.elapsed());
+        result?;
+        for (store, _) in updates {
+            store.revision = first.revision;
+        }
+        Ok(())
     }
 
     /// Configuration projections and their Rust execution state share one CAS.
@@ -1446,7 +1490,10 @@ impl ManifestStore {
     ) -> Result<TxnRequest> {
         // Leave room for etcd transaction framing under its default 1.5 MiB
         // request limit. Never split an atomic manifest into partial writes.
-        ensure!(value.len() <= 1 << 20, ManifestCapacity("shared manifest exceeds 1 MiB"));
+        ensure!(
+            value.len() <= MANIFEST_BYTES,
+            ManifestCapacity("shared manifest exceeds 1 MiB")
+        );
         let mut checks = self.checks.clone();
         checks.push(compare(
             &self.key,
@@ -1482,7 +1529,7 @@ impl ManifestStore {
             });
         }
         ensure!(
-            bytes <= 1 << 20 && checks.len().max(success.len()) <= 128,
+            bytes <= MANIFEST_BYTES && checks.len().max(success.len()) <= 128,
             ManifestCapacity("atomic manifest and configuration transaction exceeds etcd limits")
         );
         Ok(TxnRequest {
@@ -3363,6 +3410,40 @@ mod assignment_tests {
             tasks: vec![accept, server],
         }
     }
+    #[tokio::test]
+    async fn checkpoint_batch_fences_every_revision_and_advances_only_on_success() {
+        for mode in [1, 2] {
+            let f = fixture(mode).await;
+            let mut manifest = f.authority.checkpoint_store("manifest");
+            manifest.revision = 10;
+            let mut a = f.authority.checkpoint_store("a");
+            a.revision = 11;
+            let mut b = f.authority.checkpoint_store("b");
+            b.revision = 12;
+            let result = ManifestStore::commit_progress(
+                vec![(&mut a, vec![1]), (&mut b, vec![2])],
+                Some(&manifest),
+            )
+            .await;
+            assert_eq!(result.is_ok(), mode == 2);
+            assert_eq!(
+                (a.revision, b.revision),
+                if mode == 2 { (50, 50) } else { (11, 12) }
+            );
+            let commits = f.state.commits.lock().unwrap();
+            assert_eq!(commits.len(), 1);
+            assert_eq!(commits[0].success.len(), 2);
+            assert_eq!(commits[0].compare.len(), 3);
+            for (key, rev) in [(&manifest.key, 10), (&a.key, 11), (&b.key, 12)] {
+                assert!(commits[0].compare.contains(&compare(
+                    key,
+                    2,
+                    TargetUnion::ModRevision(rev)
+                )));
+            }
+        }
+    }
+
     pub(crate) async fn test_coordinator_assignment(
     ) -> (Authority, Authority, impl FnOnce(), impl Drop) {
         let mut fixture = fixture(2).await;

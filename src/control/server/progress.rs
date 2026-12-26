@@ -131,11 +131,51 @@ impl Published {
                     return Err(error);
                 }
             }
-            self.persisted = Some(self.current.clone());
-            self.flush_at = Instant::now();
+            self.confirm();
         }
         Ok(())
     }
+
+    fn confirm(&mut self) {
+        self.persisted = Some(self.current.clone());
+        self.flush_at = Instant::now();
+    }
+
+    fn batchable(&self, frozen: bool) -> bool {
+        self.store.is_some()
+            && !self.reload
+            && (frozen || self.flush_at.elapsed() >= Duration::from_secs(1))
+    }
+}
+
+type Job = (String, Published, u64);
+
+async fn publish_batch(
+    jobs: &mut [Job],
+    frozen: bool,
+    manifest: Option<&crate::presence::ManifestStore>,
+) -> Result<()> {
+    let mut updates = Vec::with_capacity(jobs.len());
+    for (_, value, observed) in jobs.iter_mut() {
+        if !frozen {
+            value.current.checkpoint = value.current.checkpoint.max(*observed);
+        }
+        if value.persisted.as_ref() != Some(&value.current) {
+            updates.push((
+                value.store.as_mut().context("missing checkpoint store")?,
+                serde_json::to_vec(&value.current)?,
+            ));
+        }
+    }
+    if !updates.is_empty() {
+        crate::presence::ManifestStore::commit_progress(updates, manifest).await?;
+        for (_, value, _) in jobs {
+            if value.persisted.as_ref() != Some(&value.current) {
+                value.confirm();
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(super) async fn run(state: Shared) {
@@ -225,39 +265,73 @@ pub(super) async fn round(state: &Shared) -> Result<()> {
     let frozen =
         crate::failpoints::active("ticdc-rs/coordinator/CoordinatorDontUpdateChangefeedCheckpoint")
             .await;
+    // Reloads and failed batches always run individually. A stale key or
+    // uncertain reply cannot repeatedly poison the same group of feeds.
+    let mut ready = VecDeque::new();
+    let mut singles = VecDeque::new();
+    for job in jobs.drain(..) {
+        if job.1.batchable(frozen) {
+            ready.push_back(job);
+        } else {
+            singles.push_back(job);
+        }
+    }
     let mut inflight = tokio::task::JoinSet::new();
     loop {
         while inflight.len() < 8 {
-            let Some((id, mut value, observed)) = jobs.pop_front() else {
+            let mut batch = if !ready.is_empty() {
+                ready.drain(..ready.len().min(64)).collect::<Vec<_>>()
+            } else if let Some(job) = singles.pop_front() {
+                vec![job]
+            } else {
                 break;
             };
             let manifest = manifest.clone();
             inflight.spawn(async move {
-                let result = value.publish(observed, frozen, manifest.as_ref()).await;
-                (id, value, result)
+                let result = if batch.len() == 1 {
+                    let (_, value, observed) = &mut batch[0];
+                    value.publish(*observed, frozen, manifest.as_ref()).await
+                } else {
+                    publish_batch(&mut batch, frozen, manifest.as_ref()).await
+                };
+                (batch, result)
             });
         }
         let Some(result) = inflight.join_next().await else {
             break;
         };
-        let (id, value, result) = result?;
+        let (batch, result) = result?;
         let mut manager = state.lock().await;
         if manager.shared.as_ref().map(|store| store.revision()) != revision {
             // Refresh CAS revisions and observations on the next round.
             break;
         }
-        if manager.manifest.feeds.get(&id).is_some_and(|entry| {
-            entry.state != "removing" && identity(entry) == value.current.identity
-        }) {
-            if let Err(error) = result {
-                log::warn!("coordinator progress feed={id}: {error:#}");
-                manager
-                    .progress_retry
-                    .insert(id.clone(), Instant::now() + Duration::from_secs(1));
-            } else {
-                manager.progress_retry.remove(&id);
+        if batch.len() > 1 && result.is_err() {
+            log::warn!(
+                "checkpoint batch failed, reloading {} feeds individually: {:#}",
+                batch.len(),
+                result.unwrap_err()
+            );
+            for (id, mut value, observed) in batch {
+                value.reload = true;
+                singles.push_back((id, value, observed));
             }
-            manager.published.insert(id, value);
+            continue;
+        }
+        for (id, value, _) in batch {
+            if manager.manifest.feeds.get(&id).is_some_and(|entry| {
+                entry.state != "removing" && identity(entry) == value.current.identity
+            }) {
+                if let Err(error) = &result {
+                    log::warn!("coordinator progress feed={id}: {error:#}");
+                    manager
+                        .progress_retry
+                        .insert(id.clone(), Instant::now() + Duration::from_secs(1));
+                } else {
+                    manager.progress_retry.remove(&id);
+                }
+                manager.published.insert(id, value);
+            }
         }
     }
     state.lock().await.finish_published_progress().await

@@ -10,9 +10,12 @@ pub(super) fn apply(value: &mut Value, uri: Option<&Uri>) -> Result<()> {
     for (parameter, key) in [
         ("transaction-atomicity", "transaction_atomicity"),
         ("protocol", "protocol"),
+        ("ddl-dispatch-rule", "ddl_dispatch_rule"),
     ] {
         let bytes = uri.get(parameter);
-        if bytes.is_empty() {
+        if bytes.is_empty()
+            && !(key == "ddl_dispatch_rule" && uri.query.contains_key(parameter.as_bytes()))
+        {
             continue;
         }
         let replacement = String::from_utf8_lossy(bytes).into_owned();

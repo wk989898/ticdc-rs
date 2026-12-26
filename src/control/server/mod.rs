@@ -445,9 +445,9 @@ async fn execute(
                             .map_or(baseline, |record| record.checkpoint);
                             pd.protect(&id_owned, cp).await?;
                         } else if config.native_sql() {
-                            let barrier = crate::catalog::native::read(&config, &id_owned)
+                            let barrier = crate::catalog::native::barrier(&config, &id_owned)
                                 .await?
-                                .map_or(config.start_ts.unwrap_or_default(), |state| state.ts);
+                                .unwrap_or(config.start_ts.unwrap_or_default());
                             let cp = config.recovery_checkpoint(&id_owned, barrier).await?;
                             pd.protect(&id_owned, cp).await?;
                         } else {
@@ -695,7 +695,7 @@ impl Manager {
                         config.redo_collector_batch_count =
                             crate::source::collector_batch::Spec::from_consistent(&native.replica)?;
                         config.event_filter =
-                            crate::event_filter::Spec::from_replica(&native.replica)?;
+                            crate::event_filter::Spec::for_sink(&native.replica, &native.sink_uri)?;
                         config.table_route = if feed.blackhole() {
                             Default::default()
                         } else {
@@ -3395,9 +3395,9 @@ async fn resume_native_reserved(
                     .map_err(resume_error)?;
             }
         } else if config.native_sql() {
-            let barrier = crate::catalog::native::read(&config, &key)
+            let barrier = crate::catalog::native::barrier(&config, &key)
                 .await?
-                .map_or(config.start_ts.unwrap_or_default(), |state| state.ts);
+                .unwrap_or(config.start_ts.unwrap_or_default());
             let cp = config.recovery_checkpoint(&key, barrier).await?;
             pd.protect(&key, cp).await.map_err(resume_error)?;
         } else if entry.redo.is_none() {

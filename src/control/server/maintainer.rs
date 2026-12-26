@@ -1188,8 +1188,9 @@ pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: b
             across.then(|| crate::source::regions::Split::from_replica(&native.replica));
         config.output_raw_change_event =
             crate::native_create::raw_change_event(&native.replica, &native.sink_uri);
-        config.event_filter = crate::event_filter::Spec::from_replica(&native.replica)
-            .expect("validated persisted event filter");
+        config.event_filter =
+            crate::event_filter::Spec::for_sink(&native.replica, &native.sink_uri)
+                .expect("validated persisted event filter");
         config.table_route = if entry.blackhole() {
             Default::default()
         } else {

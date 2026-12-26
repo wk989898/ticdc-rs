@@ -762,7 +762,12 @@ pub(crate) async fn batch_end(
     if config.ordered_transactions {
         return store.ordered_end(first, upper, jobs.map(|table| table.prefix.as_slice()));
     }
-    let tables = catalog.tables()?;
+    let mut tables = catalog.tables()?;
+    // Serial SQL (including worker-count=1) must stop before any ordered
+    // table. Both local and remote windows already stop on foreign prefixes.
+    if let Some(rules) = &config.txn_order_tables {
+        tables.retain(|t| !rules.matches(&t.db, &t.name));
+    }
     if mq_window_tables(config, &tables).is_some() {
         return pulsar_window_end(&tables.iter().collect::<Vec<_>>(), jobs, first, upper, store).await;
     }

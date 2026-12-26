@@ -41,4 +41,14 @@ UPDATE user_a SET email = 'd-updated@example.com', version = 2 WHERE id = 4;
 INSERT INTO user_a VALUES (6, 'f@example.com', 'Frank', 1, 10);
 DELETE FROM user_a WHERE id = 5;
 
+CREATE TABLE index_input (
+  id INT PRIMARY KEY,
+  version INT NOT NULL,
+  derived_key INT AS (version + 1) VIRTUAL,
+  UNIQUE KEY uk_derived (derived_key)
+);
+INSERT INTO index_input (id, version) VALUES (1, 11);
+UPDATE index_input SET version = 12 WHERE id = 1;
+INSERT INTO index_input (id, version) VALUES (2, 11);
+
 CREATE TABLE finish_mark (id INT PRIMARY KEY);

@@ -247,7 +247,16 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
             "execution of customized replica_config.{key} is not yet implemented"
         );
     }
-    crate::event_filter::Spec::from_replica(replica)?.compile()?;
+    let filter = crate::event_filter::Spec::from_replica(replica)?;
+    if !crate::kafka::is_kafka(uri)
+        && filter
+            .event_filters
+            .iter()
+            .any(|r| !r.ignore_update_only_columns.is_empty())
+    {
+        log::warn!("ignore-update-only-columns only takes effect for Kafka sinks");
+    }
+    filter.compile()?;
     // ignore_ineligible_table controls API admission only. Source baselines and
     // subsequent discovery use force_replicate for table eligibility.
     for (key, value) in replica["sink"].as_object().context("missing sink config")? {
@@ -310,6 +319,10 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                 crate::storage::Spec::native(uri, replica)?;
                 continue;
             }
+        }
+        if key == "ddl_dispatch_rule" && crate::kafka::is_kafka(uri) && !value.is_null() {
+            crate::kafka::Spec::parse_native(uri, replica)?;
+            continue;
         }
         if key == "dispatchers" && (crate::kafka::is_kafka(uri) || crate::pulsar::is_pulsar(uri)) {
             if let Some(spec) = crate::mq_route::Spec::from_replica(replica)? {
@@ -541,7 +554,7 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
             }
             ensure!(
                 baseline["consistent"].get(key) == Some(value) || value.is_null(),
-                "execution of customized replica_config.consistent.{key} is not yet implemented"
+                "unsupported redo setting consistent.{}={value} (default {}). Supported writer settings are flush-interval, flush-concurrency and compression", key.replace('_', "-"), baseline["consistent"][key]
             );
         }
     }
@@ -1549,7 +1562,11 @@ mod tests {
             unsupported["consistent"]["flush_interval"] = json!(750);
             assert_layout_admission(&unsupported, uri).await;
             unsupported["consistent"]["flush_worker_num"] = json!(2);
-            assert!(runtime_guard(&unsupported, uri).await.is_err());
+            assert!(runtime_guard(&unsupported, uri)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("flush-worker-num=2"));
         }
     }
     #[tokio::test]

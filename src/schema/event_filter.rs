@@ -63,6 +63,18 @@ impl Spec {
             )?,
         })
     }
+    // Preserve the full persisted config. Only Kafka dispatchers enable this
+    // rule, including when a feed is restored or its sink changes.
+    pub(crate) fn for_sink(replica: &Value, uri: &str) -> Result<Self> {
+        let mut spec = Self::from_replica(replica)?;
+        if !crate::kafka::is_kafka(uri) {
+            for rule in &mut spec.event_filters {
+                rule.ignore_update_only_columns.clear();
+            }
+        }
+        Ok(spec)
+    }
+
     pub fn is_default(&self) -> bool {
         self.ignore_txn_start_ts.is_empty() && self.event_filters.is_empty()
     }
@@ -812,5 +824,70 @@ mod rfc_tests {
             .starts_with("[CDC:ErrInvalidFilterExpression]"));
         assert!(error.is::<crate::ddl::Fatal>());
         assert!(crate::retry::terminal(&error));
+    }
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn only_kafka_skips_updates_and_unique_inputs_always_survive() {
+    use serde_json::json;
+    let cases: Vec<Value> = serde_json::from_str(include_str!(
+        "../../tests/fixtures/delivery-filter-native.json"
+    ))
+    .unwrap();
+    let base = cases[0]["table_info"].clone();
+    let bytes = |s: &str| hex::decode(s).unwrap();
+    let row = Row {
+        op_type: 1,
+        start_ts: 10,
+        commit_ts: 20,
+        key: bytes(cases[0]["key"].as_str().unwrap()),
+        old_value: bytes("80000100000002010001"),
+        value: bytes("80000100000002010000"),
+        ..Default::default()
+    };
+    for kind in ["direct", "ordinary", "virtual", "partial"] {
+        let mut meta = base.clone();
+        let mut col = meta["cols"][1].clone();
+        col["id"] = json!(3);
+        col["name"] = json!({"O":"v","L":"v"});
+        col["offset"] = json!(2);
+        col["type"]["Flag"] = json!(4);
+        if kind == "virtual" {
+            col["generated_expr_string"] = json!("u + 1");
+            col["dependences"] = json!({"u":{}});
+        }
+        if kind != "direct" {
+            meta["cols"].as_array_mut().unwrap().push(col);
+            meta["index_info"][0]["idx_cols"][0] =
+                json!({"name":{"O":"v","L":"v"},"length":-1,"offset":2});
+        }
+        if kind == "partial" {
+            meta["index_info"][0]["partial_condition_expr_string"] = json!("u = 1");
+            meta["index_info"][0]["affect_column"] =
+                json!([{"name":{"O":"u","L":"u"},"length":-1,"offset":1}]);
+        }
+        let table = Table::from_value(&meta, "test", "items").unwrap();
+        let replica = json!({"filter":{"event_filters":[{"matcher":["test.items"],"ignore_update_only_columns":["u"]}]}});
+        for uri in [
+            "kafka://host/topic",
+            "mysql://host/",
+            "pulsar://host/topic",
+            "file:///tmp/data",
+        ] {
+            let mut engine = Spec::for_sink(&replica, uri).unwrap().compile().unwrap();
+            for raw in [true, false] {
+                let plan = engine
+                    .calculate_plan(&table, &row, &Default::default(), "", raw)
+                    .await
+                    .unwrap();
+                let expected = match (kind, raw) {
+                    ("direct", false) => crate::delivery::Plan::split(true, true),
+                    ("ordinary", _) if crate::kafka::is_kafka(uri) => crate::delivery::Plan::SKIP,
+                    _ => crate::delivery::Plan::ORIGINAL,
+                };
+                assert_eq!(plan, expected, "{kind} {uri} raw={raw}");
+            }
+        }
     }
 }

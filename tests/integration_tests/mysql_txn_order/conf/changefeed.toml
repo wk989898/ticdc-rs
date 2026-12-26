@@ -1,6 +1,11 @@
 [filter]
 rules = ["mysql_txn_order.*"]
 
+# This Kafka-only setting must leave every SQL update visible.
+[[filter.event-filters]]
+matcher = ["mysql_txn_order.t"]
+ignore-update-only-columns = ["v"]
+
 [sink]
 transaction-atomicity = "none"
 safe-mode = false
