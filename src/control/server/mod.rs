@@ -2713,13 +2713,13 @@ async fn get_feed(
             manager.info_target(&id)?,
         )
     };
-    // A stopped native SQL feed has a published checkpoint. Its config must
-    // remain queryable while the old sink password is being rotated.
+    // As in list_native, SQL changefeed detail reports the coordinator's
+    // published checkpoint. Opening the sink adds a handshake during DDL
+    // or credential rotation without contributing any fields to the model.
     let info = if entry
         .native
         .as_ref()
         .is_some_and(|n| crate::sql_sink::is_sql(&n.sink_uri))
-        && matches!(entry.state.as_str(), "stopped" | "failed")
         && matches!(target, InfoTarget::Sql { .. })
         && info["coordinator_checkpoint_tso"].is_u64()
     {
