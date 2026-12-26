@@ -2713,7 +2713,20 @@ async fn get_feed(
             manager.info_target(&id)?,
         )
     };
-    let info = target.read(info).await?;
+    // A stopped native SQL feed has a published checkpoint. Its config must
+    // remain queryable while the old sink password is being rotated.
+    let info = if entry
+        .native
+        .as_ref()
+        .is_some_and(|n| crate::sql_sink::is_sql(&n.sink_uri))
+        && matches!(entry.state.as_str(), "stopped" | "failed")
+        && matches!(target, InfoTarget::Sql { .. })
+        && info["coordinator_checkpoint_tso"].is_u64()
+    {
+        info
+    } else {
+        target.read(info).await?
+    };
     Ok(if let Some(native) = &entry.native {
         let item = crate::native_create::model(
             native,
@@ -3617,13 +3630,14 @@ async fn update(
             let mut bound = bound;
             let current = manager.manifest.feeds[&id].native.as_ref().unwrap();
             if bound["replica_config"].is_object() {
-                crate::native_create::preserve_private(
-                    &mut bound["replica_config"],
-                    &current.replica,
-                );
-            }
-            if bound["sink_uri"] == crate::native_create::mask(&current.sink_uri) {
-                bound["sink_uri"] = json!(current.sink_uri);
+                bound["replica_config"] =
+                    crate::config_binding::updated_replica(&input, &current.replica).map_err(
+                        |e| {
+                            bad(format!(
+                                "[CDC:ErrAPIInvalidParam]invalid api parameter: {e}"
+                            ))
+                        },
+                    )?;
             }
             let reservation = manager.reserve_lifecycle(&id)?;
             let mut fatal = manager.fatal.subscribe();

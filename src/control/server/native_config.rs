@@ -26,7 +26,7 @@ impl<'a> Update<'a> {
             Self::check(&manager, id, resuming)?;
         }
         native_mq::BindingChange::reconcile_reserved(state, id).await?;
-        let update = {
+        let mut update = {
             let manager = state.lock().await;
             let entry = Self::check(&manager, id, resuming)?.clone();
             Self {
@@ -52,6 +52,16 @@ impl<'a> Update<'a> {
         } else if update.entry.storage.is_some() {
             update.update_native_storage(bound).await?;
         } else {
+            // Status and selection checks must use the candidate password
+            // when the old one has already been revoked. A different target
+            // cannot supply progress for this feed. The full validation below
+            // still diagnoses same-cluster and unsupported destination changes.
+            let native = update.entry.native.as_ref().unwrap();
+            if let Some(candidate) = bound["sink_uri"].as_str().filter(|s| !s.is_empty()) {
+                if let Ok(dsn) = crate::sql_batch::update_uri(uri, candidate, &native.replica) {
+                    update.downstream = dsn;
+                }
+            }
             update.update_native_config(bound).await?;
         }
         native_mq::BindingChange::reconcile_reserved(state, id).await?;
@@ -109,7 +119,10 @@ impl<'a> Update<'a> {
     }
 
     pub(super) async fn check_target_update(&self, target: u64) -> Result<(), ApiError> {
-        let boundary = self.manager().await?.target_update(self.id, target)?;
+        let mut boundary = self.manager().await?.target_update(self.id, target)?;
+        if let TargetBoundary::Sql { config, .. } = &mut boundary {
+            config.downstream.clone_from(&self.downstream);
+        }
         boundary.check(target).await
     }
 
@@ -133,7 +146,7 @@ impl<'a> Update<'a> {
                 "[CDC:ErrSinkURIInvalid]no topic is specified in sink-uri",
             ));
         }
-        let (mut config, source, info, target) = {
+        let (mut config, source, info, mut target) = {
             let manager = self.manager().await?;
             (
                 manager.config(self.id),
@@ -142,6 +155,9 @@ impl<'a> Update<'a> {
                 manager.info_target(self.id)?,
             )
         };
+        if let InfoTarget::Sql { uri, .. } = &mut target {
+            uri.clone_from(&self.downstream);
+        }
         let start = self.entry.start_ts.context("missing native baseline")?;
         let checkpoint = match &target {
             InfoTarget::Blackhole {
@@ -152,7 +168,7 @@ impl<'a> Update<'a> {
             } => crate::blackhole::read(authority, key, *cluster_id, start)
                 .await?
                 .map_or(start, |record| record.checkpoint),
-            _ => target.read(info).await?["checkpoint_tso"]
+            _ => target.read(info).await.map_err(sink_connection_error)?["checkpoint_tso"]
                 .as_u64()
                 .unwrap_or(start),
         };
@@ -257,7 +273,9 @@ impl<'a> Update<'a> {
                 .map_err(bad)?
                 .is_some()
             {
-                let mut down = connect_feed(&self.downstream).await?;
+                let mut down = connect_feed(&self.downstream)
+                    .await
+                    .map_err(sink_connection_error)?;
                 let result = sqlx::query_scalar::<_, String>("SELECT @@tidb_current_ts")
                     .fetch_one(&mut down)
                     .await;
@@ -313,7 +331,7 @@ impl<'a> Update<'a> {
             let dsn = crate::sql_batch::project(uri, replica).map_err(bad)?;
             let mut down = crate::sql_sink::connect(&dsn)
                 .await
-                .map_err(anyhow::Error::from)?;
+                .map_err(|e| sink_connection_error(e.into()))?;
             let isolated = crate::table_route::Isolation::from_replica(replica)
                 .map_err(|e| bad(format!("[CDC:ErrInvalidReplicaConfig]{e}")))?;
             let result = match isolated {
@@ -384,6 +402,14 @@ impl<'a> Update<'a> {
             self.persist(entry).await?;
         }
         Ok(())
+    }
+}
+
+fn sink_connection_error(error: anyhow::Error) -> ApiError {
+    if crate::sql_writer::number(&error) == Some(1045) {
+        bad("[CDC:ErrSinkURIInvalid]SQL sink rejected the supplied credentials")
+    } else {
+        error.into()
     }
 }
 

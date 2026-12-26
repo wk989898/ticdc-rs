@@ -117,7 +117,7 @@ def command(*args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
 
-def start_kafka(name, image, cpuset_cpus, *, tls=False):
+def start_kafka(name, image, cpuset_cpus, *, tls=False, credential_updates=False):
     """Start a broker at localhost:9092 in the case's network namespace."""
     controller_port = 9094 if tls else 9093
     environment = dict(KAFKA_CFG_MESSAGE_MAX_BYTES=str(KAFKA_MESSAGE_MAX_BYTES),
@@ -143,6 +143,20 @@ def start_kafka(name, image, cpuset_cpus, *, tls=False):
         environment["KAFKA_CFG_ADVERTISED_LISTENERS"] += ",SSL://127.0.0.1:9093"
         environment["KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP"] += ",SSL:SSL"
         environment["KAFKA_CFG_SSL_KEY_PASSWORD"] = "test1234"
+    if credential_updates:
+        # Keep the topic and broker fixed throughout the test. Each fixture
+        # user requires a different password, including two literal masks.
+        environment["KAFKA_CFG_LISTENERS"] += ",FIXTURE://127.0.0.1:19092"
+        environment["KAFKA_CFG_ADVERTISED_LISTENERS"] += ",FIXTURE://127.0.0.1:19092"
+        environment["KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP"] += ",FIXTURE:SASL_PLAINTEXT"
+        environment["KAFKA_CFG_SASL_ENABLED_MECHANISMS"] = "PLAIN,OAUTHBEARER"
+        environment["KAFKA_CFG_LISTENER_NAME_FIXTURE_PLAIN_SASL_JAAS_CONFIG"] = (
+            'org.apache.kafka.common.security.plain.PlainLoginModule required '
+            'user_alice="credential-sentinel-p1" user_bob="credential-sentinel-p2" '
+            'user_stars="******" user_mask="xxxxx";')
+        environment["KAFKA_CFG_LISTENER_NAME_FIXTURE_OAUTHBEARER_SASL_JAAS_CONFIG"] = (
+            'org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required '
+            'unsecuredLoginStringClaim_sub="fixture";')
     if cpuset_cpus is not None:
         args += ['--cpuset-cpus=' + cpuset_cpus]
     for key, value in environment.items():
@@ -749,7 +763,8 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
     try:
         if broker:
             start_kafka(broker, args.kafka_image_id, args.cpuset_cpus,
-                        tls=case in {"cli_with_auth", "cli_tls_with_auth"})
+                        tls=case in {"cli_with_auth", "cli_tls_with_auth"},
+                        credential_updates=case == "changefeed_update_config")
             if reference_services:
                 receipt['debezium_connect'] = debezium_services.create(broker, args.cpuset_cpus)
         with (out / "runner.log").open("w") as log:

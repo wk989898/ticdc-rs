@@ -546,6 +546,14 @@ pub(crate) fn bind_update(raw: &[u8]) -> Result<Value, serde_json::Error> {
     bind_seed(raw, schema, defaults, false)
 }
 
+/// A v2 PUT that includes replica_config decodes it into the stored API
+/// configuration. Only use this after bind_update established its presence:
+/// omitting the object entirely must not trigger a configuration update.
+pub(crate) fn updated_replica(raw: &[u8], previous: &Value) -> Result<Value, serde_json::Error> {
+    let defaults = serde_json::json!({"replica_config": previous});
+    Ok(bind_seed(raw, &contract().0, &defaults, false)?["replica_config"].take())
+}
+
 pub(crate) fn bind_redact(raw: &[u8]) -> Result<Value, serde_json::Error> {
     static SCHEMA: OnceLock<Schema> = OnceLock::new();
     let schema = SCHEMA.get_or_init(|| {

@@ -691,7 +691,8 @@ async fn update(client: &Client, options: &Options, io: &mut Io<'_>) -> Result<(
     if next["sink_uri"] == "" {
         previous["sink_uri"] = json!("");
     }
-    if previous == next {
+    // An explicitly supplied password may literally equal the display mask.
+    if previous == next && next["sink_uri"] == "" {
         writeln!(
             io.output,
             "changefeed config is the same with the old one, do nothing"
@@ -699,7 +700,12 @@ async fn update(client: &Client, options: &Options, io: &mut Io<'_>) -> Result<(
         return Ok(());
     }
     writeln!(io.output, "Diff of changefeed config:")?;
-    writeln!(io.output, "{}", serde_json::to_string_pretty(&next)?)?;
+    let mut display = next.clone();
+    crate::native_create::redact_config(&mut display["config"], false);
+    if let Some(uri) = next["sink_uri"].as_str().filter(|uri| !uri.is_empty()) {
+        display["sink_uri"] = json!(crate::native_create::mask(uri));
+    }
+    writeln!(io.output, "{}", serde_json::to_string_pretty(&display)?)?;
     if !options.flag("--no-confirm")? {
         writeln!(
             io.output,

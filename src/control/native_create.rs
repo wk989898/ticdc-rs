@@ -634,20 +634,6 @@ pub(crate) fn redact_config(replica: &mut Value, metadata: bool) {
     }
 }
 
-pub(crate) fn preserve_private(replica: &mut Value, previous: &Value) {
-    for &(path, keys) in PRIVATE {
-        if let Some(fields) = replica.pointer_mut(path).and_then(Value::as_object_mut) {
-            for &key in keys {
-                if let Some(value) = previous.pointer(path).and_then(|v| v.get(key)) {
-                    if !fields.contains_key(key) {
-                        fields.insert(key.into(), value.clone());
-                    }
-                }
-            }
-        }
-    }
-}
-
 pub(crate) fn model(feed: &Feed, id: &str, upstream: u64, start: u64, info: &Value) -> Value {
     let checkpoint =
         crate::synced_status::published(info, info["checkpoint_tso"].as_u64().unwrap_or(start));
@@ -1589,11 +1575,28 @@ mod tests {
             request["sink"]["kafka_config"],
             json!({"sasl_user":"public"})
         );
-        preserve_private(&mut request, &original);
-        assert_eq!(request, original);
+        let update = |config: &Value| {
+            crate::config_binding::updated_replica(
+                &serde_json::to_vec(&json!({"replica_config":config})).unwrap(),
+                &original,
+            )
+            .unwrap()
+        };
+        for config in [&request, &json!({"memory_quota":3145728})] {
+            let result = update(config);
+            assert_eq!(result["sink"]["kafka_config"]["sasl_password"], "private");
+            assert_eq!(result["sink"]["kafka_config"]["sasl_user"], "public");
+        }
         request["sink"]["kafka_config"]["sasl_password"] = json!("new");
-        preserve_private(&mut request, &original);
-        assert_eq!(request["sink"]["kafka_config"]["sasl_password"], "new");
+        assert_eq!(
+            update(&request)["sink"]["kafka_config"]["sasl_password"],
+            "new"
+        );
+        request["sink"]["kafka_config"]["sasl_password"] = json!("");
+        assert_ne!(
+            update(&request)["sink"]["kafka_config"]["sasl_password"],
+            "private"
+        );
         let uri = mask("blackhole://user:private@host?password=private&kafka-client=franz");
         assert!(uri.contains("kafka-client=franz"));
         assert!(!uri.contains("private"));

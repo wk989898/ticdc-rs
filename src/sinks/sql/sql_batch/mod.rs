@@ -134,8 +134,16 @@ pub(crate) fn update_uri(old: &str, new: &str, replica: &Value) -> Result<String
     );
     let old = project(old, replica)?;
     let new = project(new, replica)?;
+    // A password rotation does not move the feed. Keep comparing every
+    // other driver option, including the user and the destination.
+    let identity = |uri: &str| -> Result<reqwest::Url> {
+        let mut url = reqwest::Url::parse(&crate::sql_sink::driver_uri(uri)?)?;
+        url.set_password(None)
+            .map_err(|_| anyhow::anyhow!("invalid SQL sink authority"))?;
+        Ok(url)
+    };
     ensure!(
-        crate::sql_sink::driver_uri(&old)? == crate::sql_sink::driver_uri(&new)?,
+        identity(&old)? == identity(&new)?,
         "moving an existing SQL baseline to another connection is not yet implemented"
     );
     crate::sql_sink::check_server_timezone(&new)?;
@@ -1108,9 +1116,20 @@ mod tests {
         let spec = Spec::parse(&changed).unwrap();
         assert!(!spec.enabled);
         assert_eq!(spec.max_rows, 3);
+        let rotated = update_uri(
+            "mysql://root:first@localhost:4000/",
+            "mysql://root:second@localhost:4000/",
+            &replica,
+        )
+        .unwrap();
+        assert_eq!(
+            reqwest::Url::parse(&rotated).unwrap().password(),
+            Some("second")
+        );
         for new in [
             "mysql://root@localhost:4001/",
             "mysql://different@localhost:4000/",
+            "mysql://different:second@localhost:4000/",
             "kafka://localhost:9092/topic",
         ] {
             assert!(update_uri(old, new, &replica).is_err(), "{new}");

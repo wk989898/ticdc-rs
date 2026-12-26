@@ -4,6 +4,7 @@ import random
 import time
 
 from harness import Case
+from credentials import check_credentials
 
 
 def main():
@@ -100,8 +101,7 @@ def main():
                     return 0
                 time.sleep(2)
                 count = int(count) + 1
-            print("dispatcher count not greater than 2 after retries", flush=True)
-            return 1
+            raise AssertionError("dispatcher count not greater than 2 after retries")
 
         def main(*args):
             prepare()
@@ -151,6 +151,7 @@ def main():
             case.compare("conf/diff_config.toml", "60")
             # check dispatcher count > 2
             check_dispatcher_gt_two()
+            check_credentials(case)
             case.call("cleanup_process", case.binary)
 
         main(*args)
