@@ -52,6 +52,11 @@ election and placement service. [Server](../src/control/server/mod.rs) · [Maint
   etcd transaction. After committing the manifest, the server writes a local `changefeeds.json` cache. On takeover
   or an ambiguous write, etcd is the authoritative readback. [Capture lease and authority](../src/capture/presence/mod.rs) ·
   [Server manifest handling](../src/control/server/mod.rs)
+- **Capture write admission.** The [write gate](../src/control/server/write_lease.rs) requires both a
+  coordinator grant (500 ms heartbeat) and confirmation of the registered etcd session (1 s TTL probe).
+  Deadlines start at request send time and last at most 5 s. The etcd proof reserves 1 s of the remaining
+  TTL. An expired proof blocks new admissions until renewal. Confirmed session loss permanently fences the
+  capture. The Rust protocol requires both proofs on every node.
 - **Feed and table placement.** The coordinator can place complete feed engines on different captures. Eligible
   source tables or Regions and delivery work can run on other captures. Operators use revisioned assignments and
   drain barriers when stopping or moving work. SQL write paths can fence stale sessions before a replacement
@@ -266,7 +271,12 @@ tables can share one metadata probe request. Parallel workers append a trigger
 count to the same request, after the metadata locks and definition checks. A worker
 can reuse the SQL text for the same set of tables. Every transaction must obtain
 fresh locks, matching definitions and a zero trigger count before issuing DML.
-The writer checks ownership again before committing each transaction.
+Before COMMIT, managed DML checks the capture gate and the local assignment again. The maintainer and
+dispatcher monitors revalidate their exact etcd comparisons every 500 ms. A successful comparison is reusable
+by that assignment's SQL lanes for at most the 2 s RPC deadline measured from request start. New bindings,
+expired proofs and unmonitored callers require a remote check. A failed check invalidates all lanes sharing
+that authority. DDL and handoff retain explicit remote checks. Closing the gate cannot recall an in-flight
+COMMIT, so a replacement still has to drain or fence previous sessions.
 
 ### Concurrent ordered DML on MySQL 8
 

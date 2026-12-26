@@ -808,6 +808,7 @@ impl Service {
         let view = self.registration.drain_target(work.binding.cluster_id).await?;
         self.drain.observe(&view)?;
         let _creation = self.drain.enter(work.binding.cluster_id)?;
+        let authority = authority.monitor_dml();
         authority.check().await?;
         tasks.remove(&request.feed);
         let mut config = self.base.clone();

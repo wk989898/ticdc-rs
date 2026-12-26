@@ -241,13 +241,23 @@ async fn lock_checkpoint(down: &mut MySqlConnection, feed: &str) -> Result<u64> 
     )
 }
 
-async fn check_commit(control: &Control) -> Result<()> {
+async fn check_commit(control: &Control, dml: bool) -> Result<()> {
     if control.stopped() {
         return Err(Stopped.into());
     }
     if let Some(authority) = &control.authority {
-        crate::server::write_lease::wait(&mut control.stop_receiver()).await?;
-        authority.check().await?;
+        loop {
+            crate::server::write_lease::wait(&mut control.stop_receiver()).await?;
+            if dml {
+                authority.check_dml().await?;
+            } else {
+                authority.check().await?;
+            }
+            // A slow readback must not outlive the capture grant.
+            if crate::server::write_lease::is_writable() {
+                break;
+            }
+        }
     }
     Ok(())
 }
@@ -360,7 +370,7 @@ async fn attempt(
         if !post_flush {
             crate::synced_status::record(&mut tx, session.feed, control.sql_writer.role.as_deref().unwrap_or("serial"), control.synced_ts).await?;
         }
-        check_commit(control).await?;
+        check_commit(control, post_flush).await?;
         Ok(rows)
     }.await;
     match result {
@@ -421,7 +431,13 @@ pub(crate) async fn transact(
         loop {
             if control.stopped() { return Err(Stopped.into()); }
             control.maintain(pd, session.feed, session.checkpoint).await?;
-            if let Some(authority) = &control.authority { authority.check().await?; }
+            if let Some(authority) = &control.authority {
+                if batch.post_flush_progress() {
+                    authority.check_dml().await?;
+                } else {
+                    authority.check().await?;
+                }
+            }
             let started = Instant::now();
             control.sink_batch_bytes = 0;
             let result = if needs_connection {

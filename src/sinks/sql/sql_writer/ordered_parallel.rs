@@ -808,7 +808,7 @@ impl Range {
             );
             Ok::<_, anyhow::Error>(tx)
         };
-        let (_, mut tx) = tokio::try_join!(authority.check(), pin)?;
+        let (_, mut tx) = tokio::try_join!(authority.check_dml(), pin)?;
         // All raw rows, including filtered rows, have just been validated
         // under transactional metadata locks. This child owns only this range.
         control.allow_missing_targets = false;
@@ -831,7 +831,7 @@ impl Range {
             self.plan.authorize().await?;
         }
         self.plan.wait(index).await;
-        check_commit(control).await?;
+        check_commit(control, true).await?;
         // Dropping the dispatcher also drops the JoinSet and this sender.
         self.owner
             .has_changed()

@@ -182,6 +182,33 @@ pub(crate) struct Authority {
     pub(crate) cdc_cluster: String,
     failed: watch::Sender<bool>,
     ancestors: Vec<watch::Sender<bool>>,
+    // Shared only by clones of this exact monitored assignment.
+    dml_proof: Option<Arc<Deadline>>,
+}
+
+/// Local monotonic expiration. An expired value never grants a grace period.
+pub(crate) struct Deadline {
+    origin: Instant,
+    nanos: std::sync::atomic::AtomicU64,
+}
+impl Deadline {
+    pub(crate) fn expired() -> Self {
+        Self {
+            origin: Instant::now(),
+            nanos: Default::default(),
+        }
+    }
+    pub(crate) fn publish(&self, until: Instant) {
+        let nanos = until.saturating_duration_since(self.origin).as_nanos();
+        self.nanos.store(
+            nanos.try_into().unwrap_or(0),
+            std::sync::atomic::Ordering::Release,
+        );
+    }
+    pub(crate) fn valid(&self) -> bool {
+        let nanos = self.nanos.load(std::sync::atomic::Ordering::Acquire);
+        self.origin.elapsed().as_nanos() < u128::from(nanos)
+    }
 }
 
 /// Exclusive short-lived admission, with a fresh revision independent of the
@@ -304,6 +331,7 @@ impl Authority {
         let mut child = self.clone();
         child.ancestors.push(self.failed.clone());
         child.failed = watch::channel(false).0;
+        child.dml_proof = None;
         child
     }
 
@@ -1028,12 +1056,41 @@ impl Authority {
     pub(crate) fn is_fenced(&self) -> bool {
         *self.failed.borrow() || self.ancestors.iter().any(|parent| *parent.borrow())
     }
+    /// Only install on an assignment whose owner runs the 500 ms monitor.
+    /// Children binding additional keys must establish their own proof.
+    pub(crate) fn monitor_dml(mut self) -> Self {
+        self.dml_proof = Some(Arc::new(Deadline::expired()));
+        self
+    }
+
+    pub(crate) async fn check_dml(&self) -> Result<()> {
+        if self.is_fenced() {
+            return Err(OwnershipChanged("controller or parent operation is fenced").into());
+        }
+        if self.dml_proof.as_ref().is_some_and(|proof| proof.valid()) {
+            return Ok(());
+        }
+        // Unmonitored callers and a stalled monitor require positive readback.
+        self.check().await
+    }
+
     pub(crate) async fn check(&self) -> Result<()> {
         let result = async {
             if self.is_fenced() {
                 return Err(OwnershipChanged("controller or parent operation is fenced").into());
             }
-            read_ownership(&mut self.client.clone(), &self.checks, self.etcd_cluster, Instant::now() + RPC).await?;
+            let deadline = Instant::now() + RPC;
+            read_ownership(
+                &mut self.client.clone(),
+                &self.checks,
+                self.etcd_cluster,
+                deadline,
+            )
+            .await?;
+            if let Some(proof) = &self.dml_proof {
+                // Measure from request send, never from a delayed response.
+                proof.publish(deadline);
+            }
             if self.is_fenced() {
                 return Err(OwnershipChanged("controller or parent operation is fenced").into());
             }
@@ -1482,6 +1539,10 @@ impl ManifestStore {
 }
 
 impl Presence {
+    pub(crate) fn session_lease(&self) -> (LeaseClient<Channel>, i64) {
+        (self.lease_client.clone(), self.lease)
+    }
+
     pub(crate) fn registration(&self) -> Authority {
         let mut authority = self.authority_unchecked();
         authority.checks = self.capture_checks.clone();
@@ -1862,6 +1923,7 @@ impl Presence {
                 .to_owned(),
             failed: self.failed.clone(),
             ancestors: Vec::new(),
+            dml_proof: None,
         }
     }
     pub(crate) async fn close(&mut self) {
@@ -3293,6 +3355,7 @@ mod assignment_tests {
             cdc_cluster: "test".into(),
             failed: watch::channel(false).0,
             ancestors: Vec::new(),
+            dml_proof: None,
         };
         Fixture {
             authority,
@@ -3318,6 +3381,50 @@ mod assignment_tests {
             fixture,
         )
     }
+    #[tokio::test]
+    async fn monitored_dml_reuses_only_its_own_live_assignment() {
+        let fixture = fixture(12).await;
+        let requests = || fixture.state.commits.lock().unwrap().len();
+        let parent = fixture.authority.clone();
+        let assignment = parent.child().monitor_dml();
+        assignment.check().await.unwrap();
+        for _ in 0..32 {
+            assignment.clone().check_dml().await.unwrap();
+        }
+        assert_eq!(requests(), 1);
+        // A new binding cannot borrow its parent's positive result.
+        assignment.child().check_dml().await.unwrap();
+        assert_eq!(requests(), 2);
+        assignment
+            .dml_proof
+            .as_ref()
+            .unwrap()
+            .publish(Instant::now());
+        assignment.check_dml().await.unwrap();
+        assert_eq!(requests(), 3);
+        // Explicit checks, e.g. DDL and the dispatcher monitor, always read etcd.
+        assignment.check().await.unwrap();
+        assert_eq!(requests(), 4);
+        parent.fail();
+        assert!(assignment.check_dml().await.is_err());
+        assert_eq!(requests(), 4);
+    }
+
+    #[tokio::test]
+    async fn failed_assignment_monitor_invalidates_all_dml_lanes() {
+        let fixture = fixture(2).await;
+        let mut assignment = fixture.authority.child().monitor_dml();
+        assignment
+            .checks
+            .push(compare(b"guard", 2, TargetUnion::ModRevision(10)));
+        let lane = assignment.clone();
+        assignment.check().await.unwrap();
+        fixture.state.invalid.store(true, Ordering::SeqCst);
+        assert!(assignment.check().await.is_err());
+        assert!(lane.check_dml().await.is_err());
+        assert!(!fixture.authority.is_fenced());
+    }
+
     #[tokio::test]
     async fn coordinator_placement_snapshot_uses_one_fenced_read() {
         let mut fixture = fixture(4).await;

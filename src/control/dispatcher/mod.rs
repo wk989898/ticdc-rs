@@ -2383,6 +2383,9 @@ impl Service {
         let lane = self.lane(&namespace);
         let _lane = lane.lock().await;
         let admitted_at = started.elapsed();
+        let authority = authority.monitor_dml();
+        let mut config = config;
+        config.authority = Some(authority.clone());
         authority.check().await?;
         ensure_delivering(span_actor.as_ref())?;
         let (stop, mut control) = Control::new(config.upstream.clone());
