@@ -174,6 +174,64 @@ class CaptureReadinessTest(unittest.TestCase):
                 case.server.assert_called_with('--logsuffix', '1-2', '--addr', '127.0.0.1:8301')
 
 
+class SyncedStatusFenceTest(unittest.TestCase):
+    def setUp(self):
+        root = SCRIPTS.parent / 'tests/integration_tests/_utils/workloads'
+        self.check = runpy.run_path(str(root / 'synced_status.py'))['check_pd_loss']
+        case = runpy.run_path(str(root / 'harness.py'))['Case']
+        self.case = case.__new__(case)
+        self.case.env = dict(CDC_HOST='127.0.0.1', CDC_PORT='8300', KEYSPACE_NAME='default',
+                             UP_PD_PORT_1='2379', UP_PD_PORT_2='2381', UP_PD_PORT_3='2383')
+        self.case.work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.case.work / 'cdc.log').write_text('PD unavailable after local fence')
+        self.case.kill_process_by_ports = MagicMock()
+        self.case.call = MagicMock(side_effect=self.call)
+        self.pid = '123'
+        self.response = '{"error_code":"CDC:ErrPDEtcdAPIError"}\n500'
+        self.read_status = '503'
+        self.exists = self.enterContext(patch.object(Path, 'exists', autospec=True, return_value=True))
+        self.enterContext(patch.object(time, 'sleep'))
+
+    def call(self, command, *args, **kwargs):
+        if command == 'get_cdc_pid':
+            return self.pid
+        if command == 'curl':
+            return self.response if '/synced?' in args[-1] else self.read_status
+        self.assertIn(command, ('check_logs', 'check_logs_contains'))
+
+    def test_requires_a_live_pid_before_stopping_pd(self):
+        for pid in ('', 'null', '0', '1', '-1'):
+            self.pid = pid
+            with self.subTest(pid=pid), self.assertRaisesRegex(AssertionError, 'invalid capture PID'):
+                self.check(self.case, 'test-1')
+        self.pid = '123'
+        self.exists.return_value = False
+        with self.assertRaisesRegex(AssertionError, 'before PD loss'):
+            self.check(self.case, 'test-1')
+        self.case.kill_process_by_ports.assert_not_called()
+
+    def test_rejects_stale_status_and_successful_reads(self):
+        self.read_status = '200'
+        with self.assertRaisesRegex(AssertionError, 'changefeed read'):
+            self.check(self.case, 'test-1')
+        for response in ('{"synced":true}\n200', '{"error_code":"other"}\n500',
+                         '{"error_code":"CDC:ErrPDEtcdAPIError","synced":false}\n500',
+                         '{"error_code":"CDC:ErrPDEtcdAPIError"}\n200'):
+            self.response = response
+            with self.subTest(response=response), self.assertRaisesRegex(AssertionError, 'unexpected synced response'):
+                self.check(self.case, 'test-1')
+
+    def test_diagnostics_do_not_replace_exit(self):
+        with self.assertRaisesRegex(AssertionError, '45 attempts'):
+            self.check(self.case, 'test-1')
+        self.exists.side_effect = [True, True, False]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.check(self.case, 'test-1')
+        self.exists.assert_called_with(Path('/proc/123'))
+        self.case.kill_process_by_ports.assert_called_with('[p]d-server', '2379', '2381', '2383')
+        self.case.call.assert_any_call('check_logs_contains', self.case.work, 'server closed')
+
+
 class CaptureStopTest(unittest.TestCase):
     def stop(self, mode):
         script = SCRIPTS.parent / 'tests/integration_tests/_utils/kill_cdc_pid'
