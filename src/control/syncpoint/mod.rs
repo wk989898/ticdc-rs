@@ -380,7 +380,7 @@ pub(crate) async fn before_checkpoint(
         ready: control.syncpoint.ready,
         clean: control.syncpoint.clean_due(spec),
         publish_marker: crate::ddl_ts::enabled(&control.downstream)?,
-        pending: true,
+        pending: !control.native_sql(),
         event_feed: Some(feed.to_owned()),
     };
     let completed = delivery.clone();

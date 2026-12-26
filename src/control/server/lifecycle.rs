@@ -306,6 +306,9 @@ impl Target {
             .await;
         }
         let mut down = connect_mutating(&self.config, &self.key, self.cluster).await?;
+        if self.config.native_sql() {
+            return Ok(());
+        }
         crate::worker::cancel_stale_ddl(&mut down, &self.key, self.config.authority.as_ref()).await
     }
 
@@ -358,6 +361,13 @@ impl Target {
                 &self.key,
             )
             .await?;
+        } else if self.config.native_sql() {
+            let mut down = connect_mutating(&self.config, &self.key, self.cluster).await?;
+            crate::catalog::native::clear_markers(&self.config, &self.key, &mut down).await?;
+            crate::catalog::native::remove(&self.config, &self.key).await?;
+            if let Some(pd) = &mut pd {
+                release(pd, &[self.key.clone()], &self.key).await?;
+            }
         } else {
             self.remove_sql(state, id, &mut pd).await?;
         }
@@ -472,6 +482,11 @@ pub(super) async fn connect_mutating(
 ) -> Result<MySqlConnection> {
     let mut down = connect_feed(&config.downstream).await?;
     crate::configure_session(&mut down).await?;
+    if config.native_sql() {
+        crate::catalog::native::claim(&mut down, config, key, cluster).await?;
+        crate::catalog::native::drain(&mut down, config.authority.as_ref().unwrap(), key).await?;
+        return Ok(down);
+    }
     crate::sql_session::claim(
         &mut down,
         config.authority.as_ref(),

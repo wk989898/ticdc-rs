@@ -235,11 +235,27 @@ async fn reconnect(
     // The current batch's multi-statement fallback remains in force.
     control.sql_transport.reconnect();
     control.sql_transport.initialize(down).await?;
+    let source = control.isolation.is_none().then_some(pd.cluster_id);
+    if control.native_sql() {
+        let owner = control
+            .authority
+            .as_ref()
+            .context("missing SQL authority")?;
+        if let Some(role) = control.sql_writer.role.as_deref() {
+            crate::catalog::native::claim_lane(down, owner, feed, role, source).await?;
+        } else {
+            if let Some(source) = source {
+                crate::resume::check_target(down, source).await?;
+            }
+            crate::catalog::native::lock(down, owner, feed).await?;
+        }
+        return Ok(());
+    }
     crate::sql_session::claim(
         down,
         control.authority.as_ref(),
         control.sql_writer.role.as_deref().unwrap_or(feed),
-        control.isolation.is_none().then_some(pd.cluster_id),
+        source,
     )
     .await
 }
@@ -253,13 +269,23 @@ async fn lock_checkpoint(down: &mut MySqlConnection, feed: &str) -> Result<u64> 
     )
 }
 
-async fn check_commit(control: &Control) -> Result<()> {
+async fn check_commit(control: &Control, dml: bool) -> Result<()> {
     if control.stopped() {
         return Err(Stopped.into());
     }
     if let Some(authority) = &control.authority {
-        crate::server::write_lease::wait(&mut control.stop_receiver()).await?;
-        authority.check().await?;
+        loop {
+            crate::server::write_lease::wait(&mut control.stop_receiver()).await?;
+            if dml {
+                authority.check_dml().await?;
+            } else {
+                authority.check().await?;
+            }
+            // A slow readback must not outlive the capture grant.
+            if crate::server::write_lease::is_writable() {
+                break;
+            }
+        }
     }
     Ok(())
 }
@@ -352,7 +378,7 @@ async fn attempt(
         let instrument_dml = cfg!(feature = "failpoints")
             && (crate::failpoints::configured(MYSQL_RANDOM_ERROR).await
                 || crate::failpoints::configured(MYSQL_DUPLICATE_ERROR).await);
-        let pending = if instrument_dml && session.end.is_none() {
+        let pending = if instrument_dml && !control.native_sql() && session.end.is_none() {
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM tidb_cdc.pending_ddl WHERE feed=?")
                 .bind(session.feed).fetch_one(&mut *tx).await? != 0
         } else { false };
@@ -362,8 +388,10 @@ async fn attempt(
             return Err(sqlx::Error::Io(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "injected MySQL bad connection")).into());
         }
         if dml && crate::failpoints::active(MYSQL_DUPLICATE_ERROR).await {
-            // Use a real MySQL errno so the same classifier handles injection
-            // and an actual conflicting target row.
+            // Exercise the duplicate-message fallback without a private SQL table.
+            if control.native_sql() {
+                anyhow::bail!("Duplicate entry injected by MySQLDuplicateEntryError");
+            }
             sqlx::query("INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) SELECT feed,ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
                 .bind(session.feed).execute(&mut *tx).await?;
         }
@@ -372,7 +400,7 @@ async fn attempt(
         if !post_flush {
             crate::synced_status::record(&mut tx, session.feed, control.sql_writer.role.as_deref().unwrap_or("serial"), control.synced_ts).await?;
         }
-        check_commit(control).await?;
+        check_commit(control, post_flush).await?;
         Ok(rows)
     }.await;
     match result {
@@ -433,7 +461,13 @@ pub(crate) async fn transact(
         loop {
             if control.stopped() { return Err(Stopped.into()); }
             control.maintain(pd, session.feed, session.checkpoint).await?;
-            if let Some(authority) = &control.authority { authority.check().await?; }
+            if let Some(authority) = &control.authority {
+                if batch.post_flush_progress() {
+                    authority.check_dml().await?;
+                } else {
+                    authority.check().await?;
+                }
+            }
             let started = Instant::now();
             control.sink_batch_bytes = 0;
             let result = if needs_connection {
@@ -568,7 +602,8 @@ impl Rows<'_> {
                     // Keep pinning target definitions in every transaction.
                     if self.post_flush_progress()
                         && control.recovery.positions.is_empty()
-                        && !crate::ddl_job::has_pending(down, self.feed).await?
+                        && (control.native_sql()
+                            || !crate::ddl_job::has_pending(down, self.feed).await?)
                     {
                         cache.ddl_checked = true;
                     }
@@ -663,13 +698,23 @@ impl Batch for Rows<'_> {
                 check_catalog: true
             }
         ) {
-            self.check_dispatch_catalog(down).await?;
+            if control.native_sql() {
+                control
+                    .authority
+                    .as_ref()
+                    .context("missing SQL authority")?
+                    .check()
+                    .await?;
+            } else {
+                self.check_dispatch_catalog(down).await?;
+            }
             self.catalog_check = CatalogCheck::PostFlush {
                 check_catalog: false,
             };
         }
         self.validate_recovery(down, control).await?;
         if control.mq.is_none()
+            && !control.native_sql()
             && !control
                 .sql_writer
                 .ordered_schemas
@@ -735,7 +780,7 @@ impl Batch for Rows<'_> {
         pd: &mut Pd,
     ) -> Result<u64> {
         let count = self.execute_dml(tx, control, pd).await?;
-        if self.children.is_none() && control.syncpoint.due(self.end) {
+        if !control.native_sql() && self.children.is_none() && control.syncpoint.due(self.end) {
             let catalog = self.catalog.context("missing syncpoint catalog")?;
             crate::catalog::progress(tx, self.feed, catalog, self.end).await?;
             control

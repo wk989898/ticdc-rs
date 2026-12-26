@@ -31,3 +31,8 @@ def rows(connection, query, args=None):
     with connection.cursor() as cursor:
         cursor.execute(query, args)
         return cursor.fetchall()
+
+
+def cdc_tables(connection):
+    query = "SELECT table_name FROM information_schema.tables WHERE table_schema='tidb_cdc'"
+    return {name for (name,) in rows(connection, query)}

@@ -53,6 +53,9 @@ pub(crate) async fn load(down: &mut MySqlConnection, feed: &str) -> Result<Optio
 }
 
 pub(super) async fn save(delivery: &Delivery, checkpoint: u64, finished: bool) -> Result<()> {
+    if !delivery.pending {
+        return Ok(());
+    }
     let mut session = crate::sql_control::Session::open(
         delivery.pool.clone(),
         delivery.authority.as_ref(),

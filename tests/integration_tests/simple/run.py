@@ -4,7 +4,7 @@ from urllib.request import urlopen
 import uuid
 
 from harness import Case
-from sql import connect
+from sql import cdc_tables, connect
 
 
 with Case(__file__) as case:
@@ -49,6 +49,10 @@ with Case(__file__) as case:
             time.sleep(2)
         else:
             raise AssertionError(f"unexpected replicated rows: {seen}")
+        if case.sink == "mysql":
+            metadata = cdc_tables(downstream)
+            if metadata != {"ddl_ts_v1"}:
+                raise AssertionError(f"unexpected downstream metadata tables: {metadata}")
     print("check data successfully", flush=True)
     case.compare("conf/diff_config.toml")
     case.finish()

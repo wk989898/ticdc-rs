@@ -138,6 +138,12 @@ impl etcdserverpb::lease_server::Lease for Relay {
     ) -> Result<Response<etcdserverpb::LeaseRevokeResponse>, Status> {
         self.leases.clone().lease_revoke(request).await
     }
+    async fn lease_time_to_live(
+        &self,
+        request: Request<etcdserverpb::LeaseTimeToLiveRequest>,
+    ) -> Result<Response<etcdserverpb::LeaseTimeToLiveResponse>, Status> {
+        self.leases.clone().lease_time_to_live(request).await
+    }
     async fn lease_keep_alive(
         &self,
         request: Request<tonic::Streaming<etcdserverpb::LeaseKeepAliveRequest>>,

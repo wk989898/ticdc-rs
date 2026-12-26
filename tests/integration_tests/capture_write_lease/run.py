@@ -107,9 +107,13 @@ with Case(__file__) as case:
     case.open_replication("lease", SINK, timestamp=start, feed_id="capture-write-lease-main-test",
                           changefeed_config=conf / "changefeed-main.toml")
     try:
-        case.wait_for(30, lambda: all(metric(case, p, "p2p_lease_remaining_seconds") > 0 for p in PORTS), interval=1)
+        case.wait_for(30, lambda: all(
+            metric(case, p, "p2p_lease_remaining_seconds") > 0
+            and metric(case, p, "etcd_proof_remaining_seconds") > 0
+            and metric(case, p, 'write_gate_state{state="writable"}') == 1
+            for p in PORTS), interval=1)
     except AssertionError as error:
-        raise AssertionError("expected a positive ticdc_server_capture_p2p_lease_remaining_seconds "
+        raise AssertionError("expected fresh etcd and coordinator write proofs "
                              "on all three captures") from error
     for name in names:
         case.downstream_table(f"{name}.usertable")

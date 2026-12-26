@@ -38,20 +38,59 @@ pub(super) fn selected_views<'a>(
             continue;
         };
         let (db, name) = crate::view_ddl::name(view)?;
-        if !engine.ddl(db, name, job)? {
-            selected.push(view);
-        } else if let Some(updated) = sql_catalog.as_deref_mut().and_then(|catalog| {
+        let updated = sql_catalog.as_deref_mut().and_then(|catalog| {
             catalog
                 .views
                 .iter_mut()
                 .find(|v| v["binlog"]["TableInfo"]["id"] == info["id"])
-        }) {
+        });
+        if !engine.ddl(db, name, job)? {
+            selected.push(view);
+            if let Some(object) = updated.and_then(Value::as_object_mut) {
+                object.remove("ticdc_rs_ignored_rename");
+            }
+        } else if let Some(updated) = updated {
             let (db, name) = delivered_view_name(view)?;
             updated["ticdc_rs_ignored_rename"] = json!({"schema_name":db,"table_name":name});
             updated["ticdc_rs_ignored_delivery"] = json!(true);
         }
     }
     Ok(selected)
+}
+
+/// SQL moves each object once. A source cycle may mention the same view ID
+/// several times, and a filtered earlier rename can leave it under another name.
+pub(super) fn sql_views(
+    job: &Value,
+    views: &[&Value],
+    route: &crate::table_route::Spec,
+) -> Result<Vec<(Table, Table)>> {
+    if views.is_empty() {
+        return Ok(vec![]);
+    }
+    let router = route.compile()?;
+    let events = prepare(job, &[], views, route)?;
+    let mut seen = std::collections::HashSet::new();
+    let mut moves = Vec::new();
+    for view in views {
+        let id = view["binlog"]["TableInfo"]["id"]
+            .as_i64()
+            .context("missing view ID")?;
+        if !seen.insert(id) {
+            continue;
+        }
+        let (db, name) = delivered_view_name(view)?;
+        let mut old = Table::absent(db, name);
+        router.project_table(&mut old)?;
+        let new = events
+            .iter()
+            .rfind(|e| e.view.as_ref().is_some_and(|info| info["id"] == id))
+            .context("missing view RENAME destination")?;
+        if old.target_qualified() != new.table.target_qualified() {
+            moves.push((old, new.table.clone()));
+        }
+    }
+    Ok(moves)
 }
 
 pub(super) fn prepare(

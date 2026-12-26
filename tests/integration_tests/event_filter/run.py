@@ -77,6 +77,12 @@ def check_sql_filters(case):
     verify("SELECT (SELECT id FROM filter.sql_view_kept), (SELECT id FROM filter.sql_view_replace_ignored), "
            "(SELECT id FROM filter.sql_view_replace_kept)", "7\t7\t17")
 
+    if case.sink == "mysql":
+        # The first rename was filtered. A later delivered rename must use
+        # the view that actually exists on the downstream.
+        case.sql("RENAME TABLE event_filter.sql_view_rename_raw_done "
+                 "TO event_filter.sql_view_rename_final")
+
     def create(table):
         query(f"USE event_filter; CREATE TABLE {table} (id INT PRIMARY KEY)", "UP")
 
@@ -90,6 +96,13 @@ def check_sql_filters(case):
     finally:
         case.sql(f"SET GLOBAL tidb_enable_fast_create_table={initial}")
     barrier(2)
+    if case.sink == "mysql":
+        verify("SELECT GROUP_CONCAT(table_name) FROM information_schema.views "
+               "WHERE table_schema='event_filter' AND table_name IN "
+               "('sql_view_rename_raw','sql_view_rename_raw_done','sql_view_rename_final')",
+               "sql_view_rename_final")
+        verify("SELECT id FROM event_filter.sql_view_rename_final", "7")
+        print("verified delivered view rename after a filtered rename", flush=True)
     verify("SELECT GROUP_CONCAT(table_name ORDER BY table_name) FROM information_schema.tables "
            "WHERE table_schema='event_filter' AND table_name LIKE 'sql_batch_%'",
            ",".join(name for name in tables if "_kept_" in name))

@@ -76,6 +76,7 @@ pub(super) async fn get(
         .map(|native| native.replica.clone())
         .unwrap_or(Value::Null);
 
+    let native_sql = manager.config(&id).native_sql();
     let redo = manager.redo(&id)?;
     let key = manager.key(&id);
     let downstream = entry.downstream(&manager.base.downstream).to_owned();
@@ -84,6 +85,9 @@ pub(super) async fn get(
     drop(manager);
 
     let durable = tokio::time::timeout(Duration::from_secs(3), async {
+        if native_sql {
+            return Ok((cached_checkpoint, cached_last));
+        }
         let _permit = observation::STATUS_QUERIES.acquire().await?;
         let archive = if let Some(redo) = &redo {
             match delivery["archive_id"].as_str() {

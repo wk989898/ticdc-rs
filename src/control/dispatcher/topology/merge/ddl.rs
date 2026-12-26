@@ -8,22 +8,30 @@ struct Schema {
 }
 impl Schema {
     async fn load(config: &Config, feed: &str) -> Result<Self> {
-        let mut down =
-            sqlx::MySqlConnection::connect_with(&config.tls.sql_options(&config.downstream)?)
-                .await?;
-        let (checkpoint, bytes): (u64, String) =
-            sqlx::query_as("SELECT ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
-                .bind(feed)
-                .fetch_one(&mut down)
-                .await?;
-        let catalog: Catalog = serde_json::from_str(&bytes)?;
+        let (checkpoint, catalog) = if config.native_sql() {
+            let state = crate::catalog::native::read(config, feed)
+                .await?
+                .context("missing SQL catalog")?;
+            (state.ts, state.catalog)
+        } else {
+            let mut down =
+                sqlx::MySqlConnection::connect_with(&config.tls.sql_options(&config.downstream)?)
+                    .await?;
+            let (checkpoint, bytes): (u64, String) =
+                sqlx::query_as("SELECT ts,schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
+                    .bind(feed)
+                    .fetch_one(&mut down)
+                    .await?;
+            let catalog: Catalog = serde_json::from_str(&bytes)?;
+            down.close().await?;
+            (checkpoint, catalog)
+        };
         let physical = catalog
             .tables()?
             .into_iter()
             .filter(Table::present)
             .map(|table| (table.id, table.physical))
             .collect();
-        down.close().await?;
         Ok(Self {
             checkpoint,
             physical,

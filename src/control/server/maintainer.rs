@@ -514,7 +514,10 @@ pub(super) async fn fence_placement(
         Err(error) => return Err(error),
     };
     crate::configure_session(&mut down).await?;
-    if let Some(redo) = redo {
+    if config.native_sql() {
+        crate::catalog::native::claim(&mut down, config, key, cluster).await?;
+        crate::catalog::native::drain(&mut down, config.authority.as_ref().unwrap(), key).await?;
+    } else if let Some(redo) = redo {
         crate::redo::managed::fence_sessions(
             &mut down,
             config.authority.as_ref().unwrap(),
@@ -802,6 +805,7 @@ impl Service {
         let view = self.registration.drain_target(work.binding.cluster_id).await?;
         self.drain.observe(&view)?;
         let _creation = self.drain.enter(work.binding.cluster_id)?;
+        let authority = authority.monitor_dml();
         authority.check().await?;
         tasks.remove(&request.feed);
         let mut config = self.base.clone();

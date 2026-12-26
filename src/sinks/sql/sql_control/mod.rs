@@ -70,6 +70,20 @@ impl Session {
         let mut connection = pool.take().await?;
         // Control admission includes the etcd lease checks. Keep that nested
         // future on the heap when a DDL observer opens a separate SQL role.
+        if pool.native_sql.load(std::sync::atomic::Ordering::Relaxed) {
+            if let Some(owner) = authority {
+                crate::catalog::native::lock(&mut connection, owner, &format!("{feed}/control"))
+                    .await?;
+            }
+            return Ok(Self {
+                connection: Some(connection),
+                gate: None,
+                pool,
+                authority: authority.cloned(),
+                feed: feed.into(),
+                roles,
+            });
+        }
         let gate = Box::pin(crate::sql_session::claim_control(
             &mut connection,
             authority,
@@ -162,6 +176,18 @@ impl Session {
         self.release_gate().await
     }
     pub async fn finish(mut self) -> Result<()> {
+        if self
+            .pool
+            .native_sql
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            if self.authority.is_some() {
+                let key = format!("{}/control", self.feed);
+                crate::catalog::native::unlock(&mut self, &key).await?;
+            }
+            self.connection.take().unwrap().release().await?;
+            return Ok(());
+        }
         if self.authority.is_some() {
             crate::sql_session::release_control(
                 self.connection.as_mut().unwrap(),

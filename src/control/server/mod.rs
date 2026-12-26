@@ -446,6 +446,12 @@ async fn execute(
                             .await?
                             .map_or(baseline, |record| record.checkpoint);
                             pd.protect(&id_owned, cp).await?;
+                        } else if config.native_sql() {
+                            let barrier = crate::catalog::native::read(&config, &id_owned)
+                                .await?
+                                .map_or(config.start_ts.unwrap_or_default(), |state| state.ts);
+                            let cp = config.recovery_checkpoint(&id_owned, barrier).await?;
+                            pd.protect(&id_owned, cp).await?;
                         } else {
                             let mut down = crate::sql_sink::connect(&config.downstream).await?;
                             let cp = sqlx::query_scalar::<_, u64>(
@@ -1342,6 +1348,13 @@ impl Manager {
                 start: feed.start_ts.context("missing blackhole baseline")?,
             })
         } else {
+            let config = self.config(id);
+            if config.native_sql() {
+                return Ok(InfoTarget::NativeSql {
+                    config: Box::new(config),
+                    key: self.key(id),
+                });
+            }
             Ok(InfoTarget::Sql {
                 uri: feed.downstream(&self.base.downstream).to_owned(),
                 key: self.key(id),
@@ -2714,13 +2727,16 @@ async fn get_feed(
         )
     };
     // As in list_native, SQL changefeed detail reports the coordinator's
-    // published checkpoint. Opening the sink adds a handshake during DDL
-    // or credential rotation without contributing any fields to the model.
+    // published checkpoint. Neither the catalog nor a downstream handshake
+    // contributes fields to this model.
     let info = if entry
         .native
         .as_ref()
         .is_some_and(|n| crate::sql_sink::is_sql(&n.sink_uri))
-        && matches!(target, InfoTarget::Sql { .. })
+        && matches!(
+            target,
+            InfoTarget::Sql { .. } | InfoTarget::NativeSql { .. }
+        )
         && info["coordinator_checkpoint_tso"].is_u64()
     {
         info
@@ -3404,6 +3420,12 @@ async fn resume_native_reserved(
                     .await
                     .map_err(resume_error)?;
             }
+        } else if config.native_sql() {
+            let barrier = crate::catalog::native::read(&config, &key)
+                .await?
+                .map_or(config.start_ts.unwrap_or_default(), |state| state.ts);
+            let cp = config.recovery_checkpoint(&key, barrier).await?;
+            pd.protect(&key, cp).await.map_err(resume_error)?;
         } else if entry.redo.is_none() {
             let mut down = lifecycle::connect_mutating(&config, &key, cluster).await?;
             crate::worker::metadata(&mut down).await?;

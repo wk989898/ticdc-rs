@@ -233,16 +233,23 @@ async fn tick(config: &Config, feed: &str, source: u64) -> Result<()> {
         if barrier.as_ref().is_some_and(|(v,_)| v == b"true") { return Ok(None) }
         let catalog_key = catalog_key(feed);
         let Some((hash,catalog_revision)) = authority.assignment(&catalog_key).await? else { return Ok(None) };
-        let snapshot = tokio::time::timeout(Duration::from_secs(3), async {
-            let mut down = crate::sql_sink::connect(&config.downstream).await?;
-            let row = sqlx::query("SELECT c.schema_json,COALESCE(s.done,FALSE) AS done,EXISTS(SELECT 1 FROM tidb_cdc.pending_ddl d WHERE d.feed=c.feed) AS pending FROM tidb_cdc.checkpoints c LEFT JOIN tidb_cdc.snapshots s USING(feed) WHERE c.feed=?")
-                .bind(feed).fetch_optional(&mut down).await?;
-            down.close().await?;
-            Ok::<_,anyhow::Error>(row)
-        }).await.context("balance catalog read timed out")??;
-        let Some(row) = snapshot else { return Ok(None) };
-        if !row.try_get::<bool,_>("done")? || row.try_get::<bool,_>("pending")? { return Ok(None) }
-        let catalog: Catalog = serde_json::from_str(&row.try_get::<String,_>("schema_json")?)?;
+        let catalog = if config.native_sql() {
+            let Some(state) = crate::catalog::native::read(config, feed).await? else { return Ok(None) };
+            if state.pending.is_some() { return Ok(None); }
+            state.catalog
+        } else {
+            let snapshot = tokio::time::timeout(Duration::from_secs(3), async {
+                let mut down = crate::sql_sink::connect(&config.downstream).await?;
+                let row = sqlx::query("SELECT c.schema_json,COALESCE(s.done,FALSE) AS done,EXISTS(SELECT 1 FROM tidb_cdc.pending_ddl d WHERE d.feed=c.feed) AS pending FROM tidb_cdc.checkpoints c LEFT JOIN tidb_cdc.snapshots s USING(feed) WHERE c.feed=?")
+                    .bind(feed).fetch_optional(&mut down).await?;
+                down.close().await?;
+                Ok::<_,anyhow::Error>(row)
+            }).await.context("balance catalog read timed out")??;
+            let Some(row) = snapshot else { return Ok(None) };
+            if !row.try_get::<bool,_>("done")? || row.try_get::<bool,_>("pending")? { return Ok(None) }
+            let catalog: Catalog = serde_json::from_str(&row.try_get::<String,_>("schema_json")?)?;
+            catalog
+        };
         if Sha256::digest(serde_json::to_vec(&catalog)?).to_vec() != hash { return Ok(None) }
         let tables = catalog.tables()?;
         let ids = tables.iter().filter(|t| t.present()).map(|t| t.id).collect::<Vec<_>>();
