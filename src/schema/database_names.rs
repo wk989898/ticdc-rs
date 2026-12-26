@@ -131,13 +131,20 @@ impl Names {
         } else if let Some(name) = job["schema_name"].as_str().filter(|name| !name.is_empty()) {
             job["schema_name"] = self.name(name)?.to_owned().into();
         }
+        // FLASHBACK DATABASE old TO new involves both names, but DROP
+        // already retired old. Its spelling belongs to this recovery job
+        // only and must not become an alias of the restored database.
+        let recovered = crate::schema_ddl::recovered_from(job).cloned();
         if let Some(references) = job["involving_schema_info"].as_array_mut() {
             for reference in references {
                 if let Some(name) = reference["database"]
                     .as_str()
                     .filter(|name| !name.is_empty() && *name != "*")
                 {
-                    reference["database"] = self.name(name)?.to_owned().into();
+                    reference["database"] = match &recovered {
+                        Some(old) if old["O"] == name || old["L"] == name => old["O"].clone(),
+                        _ => self.name(name)?.to_owned().into(),
+                    };
                 }
             }
         }
@@ -195,6 +202,24 @@ mod tests {
             names.job(json!({"type":3,"schema_id":30})).unwrap()["schema_name"],
             "MIXED_库"
         );
+    }
+
+    #[test]
+    fn flashback_to_resolves_only_the_retired_name_from_job_metadata() {
+        let recovery = json!({"OldSchemaName":{"O":"Old_DB","L":"old_db"}});
+        for args in [json!({"recover_info":recovery}), json!([recovery])] {
+            let mut names = Names::default();
+            let job = json!({"type":63,"schema_id":10,"raw_args":args,
+                "binlog":{"DBInfo":info(10,"New_DB","new_db")},
+                "involving_schema_info":[{"database":"new_db"},{"database":"old_db"}]});
+            let mut restored = names.job(job).unwrap();
+            assert_eq!(restored["schema_name"], "New_DB");
+            assert_eq!(restored["involving_schema_info"][0]["database"], "New_DB");
+            assert_eq!(restored["involving_schema_info"][1]["database"], "Old_DB");
+            assert!(names.name("old_db").is_err());
+            restored["involving_schema_info"][1]["database"] = json!("missing");
+            assert!(names.job(restored).is_err());
+        }
     }
 
     #[test]

@@ -33,6 +33,16 @@ pub(crate) fn mq_query(ddl: &Ddl) -> &str {
     }
 }
 
+pub(crate) fn recovered_from(job: &Value) -> Option<&Value> {
+    if job["type"] != 63 {
+        return None;
+    }
+    let args = &job["raw_args"];
+    let recover = args.get("recover_info").unwrap_or(&args[0]);
+    let old = &recover["OldSchemaName"];
+    old["O"].as_str().filter(|s| !s.is_empty()).map(|_| old)
+}
+
 pub(crate) fn prepare(job: &Value, ts: u64) -> Result<Ddl> {
     if crate::view_ddl::is_view(job) {
         return crate::view_ddl::prepare(job, ts);
@@ -55,12 +65,7 @@ pub(crate) fn prepare(job: &Value, ts: u64) -> Result<Ddl> {
         quote(db)
     );
     if kind == 63 {
-        let args = &job["raw_args"];
-        let recover = args.get("recover_info").unwrap_or(&args[0]);
-        if let Some(old) = recover["OldSchemaName"]["O"]
-            .as_str()
-            .filter(|name| !name.is_empty())
-        {
+        if let Some(old) = recovered_from(job).and_then(|name| name["O"].as_str()) {
             if !old.eq_ignore_ascii_case(db) {
                 query = format!("FLASHBACK DATABASE {} TO {}", quote(old), quote(db));
             }
