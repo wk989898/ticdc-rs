@@ -652,6 +652,127 @@ class TTLAttributesTest(unittest.TestCase):
                 self.expected({**self.source('24h'), name: invalid})
 
 
+class ConsumerReplayTest(unittest.TestCase):
+    utils = SCRIPTS.parent / 'tests/integration_tests/_utils'
+
+    def test_concurrent_rename_cannot_overtake_an_index_missed_by_the_listing(self):
+        with patch.object(sys, 'path', [str(self.utils / 'workloads'), *sys.path]):
+            import storage_consumer as consumer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = consumer.Directory(root)
+            metadata = root / 'metadata'
+            metadata.write_text('{"checkpoint-ts":10}')
+            rows = root / 'db/old/10'
+            (rows / 'meta').mkdir(parents=True)
+            ddl = root / 'db/new/meta/schema_20_1.json'
+            ddl.parent.mkdir(parents=True)
+            events = []
+
+            def list_keys():
+                # The scanner has already visited old/ when the sink publishes
+                # the last DELETE, the rename and finally its checkpoint.
+                keys = store.keys()
+                if not ddl.exists():
+                    (rows / 'CDC_01.json').write_text('{"_tidb":{"commitTs":15}}')
+                    (rows / 'meta/CDC.index').write_text('CDC_01.json')
+                    ddl.write_text('{"Schema":"db","Query":"RENAME TABLE old TO new"}')
+                    metadata.write_text('{"checkpoint-ts":20}')
+                    keys.add(ddl.relative_to(root).as_posix())
+                return keys
+
+            stop = MagicMock()
+            stop.is_set.side_effect = [False, False, False, True]
+            storage = SimpleNamespace(keys=list_keys, open=store.open)
+            with (patch.object(consumer, 'Apply') as apply,
+                  patch.object(consumer, 'decode', return_value=[{'type': 'row', 'kind': 'delete'}])):
+                apply.return_value.write.side_effect = lambda e, **kw: events.append(e['kind'])
+                apply.return_value.ddl.side_effect = lambda db, sql: events.append(sql)
+                consumer.replay(storage, None, {}, {}, root, stop, 0)
+            self.assertEqual(events, ['delete', 'RENAME TABLE old TO new'])
+
+    def test_concurrent_create_database_conflict_is_rechecked_only_once(self):
+        with patch.object(sys, 'path', [str(self.utils / 'workloads'), *sys.path]):
+            from sql_replay import Apply
+
+        class OperationalError(Exception):
+            pass
+
+        class ProgrammingError(Exception):
+            pass
+
+        errors = SimpleNamespace(OperationalError=OperationalError, ProgrammingError=ProgrammingError)
+        apply = Apply.__new__(Apply)
+        apply.db = MagicMock()
+        apply.columns = {}
+        execute = apply.db.cursor.return_value.__enter__.return_value.execute
+        with patch.dict(sys.modules, {'pymysql.err': errors}):
+            execute.side_effect = [OperationalError(8028), ProgrammingError(1007)]
+            apply.ddl('', 'CREATE DATABASE db')
+            self.assertEqual(execute.call_count, 2)
+            for code, query, expected in [(8028, 'CREATE DATABASE db', 2), (8028, 'DROP DATABASE db', 1),
+                                          (1044, 'CREATE DATABASE db', 1)]:
+                with self.subTest(code=code, query=query):
+                    execute.reset_mock()
+                    execute.side_effect = OperationalError(code)
+                    with self.assertRaises(OperationalError):
+                        apply.ddl('', query)
+                    self.assertEqual(execute.call_count, expected)
+
+    def test_missing_checkpoint_waits_but_other_read_failures_propagate(self):
+        with patch.object(sys, 'path', [str(self.utils / 'workloads'), *sys.path]):
+            import storage_consumer as consumer
+
+        class NoSuchKey(Exception):
+            pass
+
+        storage = consumer.Bucket.__new__(consumer.Bucket)
+        storage.bucket, storage.prefix = 'bucket', 'feed/'
+        storage.client = MagicMock()
+        storage.client.exceptions.NoSuchKey = NoSuchKey
+        storage.client.get_object.side_effect = [NoSuchKey(), PermissionError()]
+        stop = MagicMock()
+        stop.is_set.side_effect = [False, False, True]
+        with patch.object(consumer, 'Apply'), self.assertRaises(PermissionError):
+            consumer.replay(storage, None, {}, {}, None, stop, 1)
+        stop.wait.assert_called_once_with(1)
+        storage.client.get_paginator.assert_not_called()
+        storage.client.get_object.assert_called_with(Bucket='bucket', Key='feed/metadata')
+
+    def test_consumer_errors_fail_even_when_the_table_diff_would_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / 'compare.toml'
+            config.write_text('[task]\noutput-dir="diff"\n')
+            inspector = root / 'sync_diff_inspector'
+            inspector.write_text('#!/bin/sh\nexit 0\n')
+            inspector.chmod(0o755)
+            env = dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'], PYTHONDONTWRITEBYTECODE='1')
+            failures = {
+                'cdc_storage_consumer_stdout.log': 'Traceback (most recent call last):\nKeyError: data',
+                'cdc_pulsar_consumer_stdout_2.log': 'cdc_pulsar_consumer: error: invalid sink',
+            }
+            for name, error in failures.items():
+                with self.subTest(name=name):
+                    log = root / name
+                    for tool, args in [('check_sync_diff', [config, '1']), ('check_logs', [])]:
+                        for failed in (False, True):
+                            log.write_text('starting\n' + (error if failed else ''))
+                            result = subprocess.run([self.utils / tool, root, *args], env=env, capture_output=True, text=True)
+                            self.assertEqual(result.returncode, int(failed), result.stderr)
+                            if failed:
+                                self.assertIn(f'{log.name}:2', result.stderr)
+                    log.unlink()
+
+            # A consumer may fail while the inspector is already running.
+            inspector.write_text('#!/bin/sh\necho "Traceback (most recent call last):" >>cdc_kafka_consumer_stdout.log\n')
+            result = subprocess.run([self.utils / 'check_sync_diff', root, config, '1'],
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn('cdc_kafka_consumer_stdout.log:1', result.stderr)
+
+
 class PythonWorkloadTest(unittest.TestCase):
     def test_mixed_workload_checks_each_capture_including_restarts(self):
         root = SCRIPTS.parent / 'tests/integration_tests/_utils/workloads'

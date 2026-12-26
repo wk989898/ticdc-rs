@@ -175,23 +175,36 @@ class Apply:
                 query += " ON DUPLICATE KEY UPDATE " + ",".join(assignments)
             cursor.execute(query, (*values(columns), *values(bit_columns)))
 
-    def ddl(self, schema, query):
-        from pymysql.err import ProgrammingError
+    @staticmethod
+    def create_database(cursor, query):
+        from pymysql.err import OperationalError, ProgrammingError
 
+        # Disjoint feeds can create the same database concurrently. TiDB may
+        # report a schema change before it can report the duplicate. Retry
+        # this CREATE once and require success or an existing database.
+        for attempt in range(2):
+            try:
+                cursor.execute(query)
+            except OperationalError as error:
+                if attempt or error.args[0] != 8028:
+                    raise
+                continue
+            except ProgrammingError as error:
+                if error.args[0] != 1007:
+                    raise
+            return
+
+    def ddl(self, schema, query):
         if not query:
             return
         lead = re.sub(r"^\s*(?:/\*.*?\*/\s*)*", "", query, flags=re.DOTALL)
         database = re.match(r"(CREATE|DROP|ALTER|FLASHBACK)\s+(?:DATABASE|SCHEMA)\b", lead, flags=re.I)
         with self.db.cursor() as cursor:
             if schema and not database:
-                cursor.execute(f"CREATE DATABASE IF NOT EXISTS {quoted(schema)}")
+                self.create_database(cursor, f"CREATE DATABASE IF NOT EXISTS {quoted(schema)}")
                 self.db.select_db(schema)
-            try:
+            if database and database[1].upper() == "CREATE":
+                self.create_database(cursor, query)
+            else:
                 cursor.execute(query)
-            except ProgrammingError as error:
-                # Feeds with disjoint table filters can replay the same CREATE DATABASE.
-                if not (database and database[1].upper() == "CREATE" and error.args[0] == 1007):
-                    raise
         self.columns.clear()
-
-
