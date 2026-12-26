@@ -131,8 +131,6 @@ def main():
             case.call("cleanup_process", case.binary)
 
         def main_with_consistent():
-            if case.sink != "mysql":
-                return
             prepare("consistent_changefeed")
             run_workload(kill_server)
             # to ensure row changed events have been replicated to ticdc-rs
@@ -175,9 +173,10 @@ def main():
         mixed_dml.check_capture_logs(case, (0, 1))
         case.success()
         case.call("stop_tidb_cluster")
-        main_with_consistent()
-        mixed_dml.check_capture_logs(case, (0, 1))
-        print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
+        if case.sink == "mysql":
+            main_with_consistent()
+            mixed_dml.check_capture_logs(case, (0, 1))
+            print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
 if __name__ == "__main__":

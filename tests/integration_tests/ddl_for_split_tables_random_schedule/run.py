@@ -100,8 +100,6 @@ def main():
 
         def main_with_consistent():
             nonlocal cdc_pid_1, i, pids
-            if case.sink != "mysql":
-                return
             prepare("consistent_changefeed")
             pids = []
             for i in range(1, 11):
@@ -127,9 +125,10 @@ def main():
         mixed_dml.check_capture_logs(case, (0, 1, 2))
         case.success()
         case.call("stop_tidb_cluster")
-        main_with_consistent()
-        mixed_dml.check_capture_logs(case, (0, 1, 2))
-        print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
+        if case.sink == "mysql":
+            main_with_consistent()
+            mixed_dml.check_capture_logs(case, (0, 1, 2))
+            print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
 if __name__ == "__main__":

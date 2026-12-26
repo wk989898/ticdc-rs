@@ -201,8 +201,6 @@ def main():
 
         def main_with_consistent():
             nonlocal crash_pid, data_pid, ddl_pid, test_duration
-            if case.sink != "mysql":
-                return
             prepare("consistent_changefeed")
             # Create test database
             case.sql("CREATE DATABASE checkpoint_race_test;")
@@ -268,9 +266,10 @@ def main():
         case.call("check_logs", case.work)
         case.success()
         case.call("stop_tidb_cluster")
-        main_with_consistent()
-        case.call("check_logs", case.work)
-        print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
+        if case.sink == "mysql":
+            main_with_consistent()
+            case.call("check_logs", case.work)
+            print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
 if __name__ == "__main__":
