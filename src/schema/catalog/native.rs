@@ -42,6 +42,11 @@ impl State {
     }
 }
 
+// A suspended process cannot release its advisory locks even after its etcd
+// lease expires. Bound only idle time between statements. A running query
+// must still finish and the successor must acquire the actual session lock.
+pub(crate) const LOCK_IDLE_LIMIT: Duration = Duration::from_secs(60);
+
 pub(crate) async fn lock(down: &mut MySqlConnection, owner: &Authority, role: &str) -> Result<()> {
     acquire(down, owner, role, 0).await
 }
@@ -53,14 +58,19 @@ async fn acquire(
     mut retries: usize,
 ) -> Result<()> {
     let key = crate::sql_session::name(role);
+    owner.check().await?;
+    sqlx::query("SET SESSION wait_timeout=LEAST(@@SESSION.wait_timeout, ?)")
+        .bind(LOCK_IDLE_LIMIT.as_secs())
+        .execute(&mut *down)
+        .await?;
     loop {
-        owner.check().await?;
         let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,5)")
             .bind(&key)
             .fetch_one(&mut *down)
             .await?;
         if held == Some(0) && retries > 0 {
             retries -= 1;
+            owner.check().await?;
             continue;
         }
         ensure!(held == Some(1), "previous SQL writer still owns {role}");

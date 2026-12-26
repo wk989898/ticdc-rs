@@ -1123,7 +1123,12 @@ impl Multi {
                 control.publish_checkpoint(puller.pipeline.checkpoint);
                 control.check_finished(puller.pipeline.checkpoint)?;
                 control
-                    .maintain(&mut self.pd, &self.feed, puller.pipeline.checkpoint)
+                    .maintain_catalog(
+                        &mut self.pd,
+                        &self.feed,
+                        puller.pipeline.checkpoint,
+                        &mut self.down,
+                    )
                     .await?;
                 let observed_layout = puller.layout_revision();
                 if self.mq.is_some() && self.config.region_split.is_some() && !source_ready {

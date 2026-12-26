@@ -3736,13 +3736,28 @@ mod dml_preparation_test {
         // recheck its assignment and acquire it only after release.
         let role = &members[0].role;
         let mut waiter = crate::sql_sink::connect(&target).await?;
+        observer.execute("SET SESSION wait_timeout=600").await?;
+        waiter.execute("SET SESSION wait_timeout=37").await?;
         crate::catalog::native::claim_lane(&mut observer, assigned, &feed, role, None).await?;
+        let timeout = "SELECT CAST(@@SESSION.wait_timeout AS UNSIGNED)";
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>(timeout)
+                .fetch_one(&mut observer)
+                .await?,
+            crate::catalog::native::LOCK_IDLE_LIMIT.as_secs()
+        );
         let wait = crate::catalog::native::claim_lane(&mut waiter, assigned, &feed, role, None);
         let release = async {
             tokio::time::sleep(Duration::from_millis(5300)).await;
             crate::catalog::native::release_lane(&mut observer, &feed, role).await
         };
         tokio::try_join!(wait, release)?;
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>(timeout)
+                .fetch_one(&mut waiter)
+                .await?,
+            37
+        );
         crate::catalog::native::release_lane(&mut waiter, &feed, role).await?;
         waiter.close().await?;
         let changed_role = members[1].role.clone();

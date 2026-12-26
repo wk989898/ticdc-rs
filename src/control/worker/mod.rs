@@ -376,6 +376,7 @@ pub struct Control {
     pub(crate) source_collector: bool,
     pub(crate) collector_sql: bool,
     last_gc: std::time::Instant,
+    last_catalog_ping: std::time::Instant,
     stop: watch::Receiver<bool>,
 }
 impl Control {
@@ -436,6 +437,7 @@ impl Control {
                 source_collector: true,
                 collector_sql: true,
                 last_gc: std::time::Instant::now(),
+                last_catalog_ping: std::time::Instant::now(),
             },
         )
     }
@@ -581,6 +583,25 @@ impl Control {
             .as_ref()
             .map_or(point, |state| point.min(state.saved.max(self.sql_floor)));
         pd.protect(feed, point).await
+    }
+
+    /// The catalog socket owns the root lock even while all writes run on
+    /// dispatcher sockets. Only a live maintainer should keep it open.
+    pub(crate) async fn maintain_catalog(
+        &mut self,
+        pd: &mut source::Pd,
+        feed: &str,
+        checkpoint: u64,
+        down: &mut MySqlConnection,
+    ) -> Result<()> {
+        self.maintain(pd, feed, checkpoint).await?;
+        if self.native_sql()
+            && self.last_catalog_ping.elapsed() >= crate::catalog::native::LOCK_IDLE_LIMIT / 3
+        {
+            down.ping().await?;
+            self.last_catalog_ping = std::time::Instant::now();
+        }
+        Ok(())
     }
 
     pub async fn maintain(

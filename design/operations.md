@@ -381,7 +381,12 @@ TiDB changefeeds without redo keep the catalog and pending DDL there too. The do
 metadata tables are `tidb_cdc.ddl_ts_v1` for enabled DDL tracking and
 `tidb_cdc.syncpoint_v1` for enabled syncpoints. No Active-Active progress table is created.
 Takeover waits for previous SQL sessions to release their named locks.
-A blocked transaction can delay recovery until the downstream lock wait expires.
+Native SQL writers limit their session's idle timeout to 60 seconds, preserving a
+shorter server setting. This lets the downstream release locks held by a suspended
+capture. A healthy maintainer pings its catalog connection every 20 seconds during
+streaming, even when there are no changes. The idle timeout does not interrupt an
+active query. A blocked transaction can delay recovery until the downstream lock
+wait expires.
 
 If etcd has no catalog for this changefeed generation, the maintainer rebuilds it
 from upstream at the later of the configured start timestamp and the confirmed
