@@ -9,10 +9,9 @@ struct Schema {
 impl Schema {
     async fn load(config: &Config, feed: &str) -> Result<Self> {
         let (checkpoint, catalog) = if config.native_sql() {
-            let state = crate::catalog::native::read(config, feed)
+            crate::catalog::native::current(config, feed)
                 .await?
-                .context("missing SQL catalog")?;
-            (state.ts, state.catalog)
+                .context("missing SQL catalog")?
         } else {
             let mut down =
                 sqlx::MySqlConnection::connect_with(&config.tls.sql_options(&config.downstream)?)

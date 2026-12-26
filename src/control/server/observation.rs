@@ -99,13 +99,13 @@ impl InfoTarget {
                 }
             }
             Self::NativeSql { config, key } => {
-                if let Some(state) = crate::catalog::native::read(config, key).await? {
-                    info["checkpoint_tso"] = json!(state.ts);
+                if let Some((ts, catalog)) = crate::catalog::native::current(config, key).await? {
+                    info["checkpoint_tso"] = json!(ts);
                     info["table"] = Value::Null;
                     info["snapshot_done"] = json!(true);
                     info["rows_copied"] = json!(0);
-                    info["filter"] = json!(state.catalog.filter);
-                    info["tables"] = Value::Array(state.catalog.tables()?.iter().map(|table| {
+                    info["filter"] = json!(catalog.filter);
+                    info["tables"] = Value::Array(catalog.tables()?.iter().map(|table| {
                         json!({"table":format!("{}.{}", table.db, table.name), "table_id":table.id,
                             "present":table.present(), "snapshot_done":true, "rows_copied":0})
                     }).collect());

@@ -411,7 +411,8 @@ data past its GC safe point.
 The shared catalog head in PD etcd belongs to one changefeed generation.
 Snapshots, changes and DDL intents use compressed records split into chunks of
 at most 512 KiB. Each write checks ownership and the previous head revision.
-Only the final head transaction makes staged chunks visible. Allow space in
+The final head transaction publishes the selected chunks and removes partial
+uploads from competing writers at that revision. Allow space in
 etcd for two snapshot generations and temporary staging. On an unencrypted
 capture, `schema-store/` under the data directory caches verified records by
 cluster, keyspace and digest across sorter restarts. A new capture, a missing
@@ -426,17 +427,26 @@ snapshot alongside the old catalog and the new baseline. A successor can
 continue the published reset using its token and checkpoint. Completing,
 replacing or removing the plan retires its chunks in the same transaction.
 An interrupted upload that did not publish a plan is cleaned up on the next
-manifest commit. The coordinator can still read older inline reset plans.
+manifest commit. If staging fails before publication, the coordinator releases
+its temporary GC protection. An uncertain manifest commit keeps this protection
+until recovery or expiry.
 
 SQL bootstrap reads the catalog head and confirmed coordinator checkpoint to
 choose a retry point. If either read fails, recovery retries the lookup. A
 missing catalog uses the configured checkpoint override or start timestamp
 as the baseline.
 
-This release can read the previous single-value catalog. The next DDL, reset or
-selection change migrates it. Older binaries cannot read the new format. Upgrade
-all captures that can own a feed before resuming writes. Keep a consistent
-backup of etcd and downstream state if a downgrade is required.
+The coordinator requires a versioned SQL catalog and a chunk reference for
+each pending checkpoint reset. Single-value catalogs and inline reset plans
+cannot be loaded. Finish pending resets before switching binaries. For feeds
+with single-value catalogs, record a confirmed checkpoint and recreate the
+feed at that point with the corresponding downstream schema and data in place.
+Use the same format on all captures that can own the feed.
+
+A table that has skipped row changes can remain different from the source even
+after removing the filter. Selection changes preserve that information for
+retained tables. Adding a row filter or enabling BDR also marks newly affected
+tables when the selection and target names stay the same.
 
 #### Standalone and redo recovery
 

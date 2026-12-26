@@ -28,11 +28,24 @@ use `--features failpoints,pprof`.
 Point `BLACKHOLE_TEST_PD` at an isolated test PD with embedded etcd. The four
 ignored tests register temporary captures and write real history records.
 They cover interrupted staging, snapshots larger than 1 MiB, stale writers,
-DDL replay, cache recovery, legacy migration, rotation, removal, coordinator
+DDL replay, cache recovery, competing uploads, rotation, removal, coordinator
 takeover during a checkpoint override and bootstrap with unavailable chunks.
 
 ```sh
 BLACKHOLE_TEST_PD=http://127.0.0.1:2379 cargo test --locked versioned_catalog_recovers -- --ignored
+```
+
+The GC lease tests use the same environment variable and require an isolated
+Classic cluster with a registered TiKV store. A standalone PD can serve etcd
+requests but returns `cluster is not bootstrapped` for GC safe point updates.
+Run each lease test on a fresh cluster because it changes the GC safe point.
+For the selection transaction test set `SELECTION_TEST_DOWNSTREAM` to a
+disposable MySQL DSN.
+
+```sh
+cargo test --locked gc_ttl_reaches_native_leases -- --ignored
+cargo test --locked queued_gc_errors_do_not_block -- --ignored
+cargo test --locked sql_selection_replacement -- --ignored
 ```
 
 For end-to-end checkpoint recovery, include `pd-ctl` in the [integration

@@ -5,16 +5,11 @@
 use super::*;
 use crate::presence::{Authority, ManifestStore};
 
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub(crate) struct State {
     pub ts: u64,
     pub catalog: Catalog,
     pub pending: Option<(u64, String)>,
-    #[serde(default)]
     pub reset: Option<String>,
-    #[serde(default)]
-    witness: Option<Value>,
 }
 
 pub(crate) async fn lock(down: &mut MySqlConnection, owner: &Authority, role: &str) -> Result<()> {
@@ -63,22 +58,10 @@ fn store(config: &Config, feed: &str) -> Result<ManifestStore> {
         .checkpoint_store(&progress.catalog_key(feed)))
 }
 
-fn decode(bytes: &[u8]) -> Result<State> {
-    let state: State = serde_json::from_reader(zstd::stream::Decoder::new(bytes)?)?;
-    ensure!(
-        state.catalog.catalog_version == 1
-            && state.ts > 0
-            && state
-                .pending
-                .as_ref()
-                .is_none_or(|(ts, _)| state.ts.checked_add(1) == Some(*ts)),
-        "invalid native catalog boundary"
-    );
-    Ok(state)
-}
-
 pub(super) mod history;
-pub(crate) use history::{barrier, encode as encode_snapshot, pending_ts, physical_catalog};
+pub(crate) use history::{
+    barrier, current, encode as encode_snapshot, pending_ts, physical_catalog, ready_catalog,
+};
 
 pub(crate) async fn read(config: &Config, feed: &str) -> Result<Option<State>> {
     let mut store = store(config, feed)?;
@@ -96,7 +79,7 @@ pub(crate) async fn reset(
     config: &Config,
     feed: &str,
     plan: &crate::resume::Plan,
-    shared: Option<&ManifestStore>,
+    shared: &ManifestStore,
     down: &mut MySqlConnection,
 ) -> Result<()> {
     let mut store = store(config, feed)?;
@@ -115,7 +98,6 @@ pub(crate) async fn reset(
             ts: plan.ts,
             catalog,
             pending: None,
-            witness: None,
             reset: Some(plan.token.clone()),
         },
         previous.as_deref(),
@@ -163,7 +145,6 @@ pub(super) async fn initialize(
             ts,
             catalog,
             pending: None,
-            witness: None,
             reset: None,
         };
         history::snapshot(config, &mut store, &state, previous.as_deref()).await?;
@@ -180,7 +161,7 @@ pub(super) async fn initialize(
         "catalog replication mode changed"
     );
     pd.protect(feed, ts).await?;
-    if state.catalog.filter != *spec || state.catalog.table_route != config.table_route {
+    if state.catalog.needs_reselection(spec, config)? {
         ensure!(
             state.pending.is_none(),
             "selection update has an unfinished DDL intent"
@@ -364,28 +345,6 @@ pub(crate) async fn drain(down: &mut MySqlConnection, owner: &Authority, feed: &
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn pending_ddl_must_directly_follow_the_catalog_checkpoint() {
-        let state = json!({
-            "ts": 41,
-            "catalog": {"catalog_version":1,"filter":{"rules":["*.*"]},"next_key":1,"tables":[]},
-            "pending": [42,"job"],
-            "witness": 123
-        });
-        let encode =
-            |value: &Value| zstd::stream::encode_all(value.to_string().as_bytes(), 1).unwrap();
-        let saved = decode(&encode(&state)).unwrap();
-        assert_eq!(saved.pending, Some((42, "job".to_string())));
-        assert_eq!(saved.witness, Some(json!(123)));
-        let streamed = decode(&history::encode(&saved).unwrap()).unwrap();
-        assert_eq!(streamed.pending, saved.pending);
-        assert_eq!(streamed.witness, saved.witness);
-        assert_eq!(streamed.ts, saved.ts);
-        let mut invalid = state;
-        invalid["ts"] = json!(42);
-        assert!(decode(&encode(&invalid)).is_err());
-    }
 
     #[test]
     fn ordered_writers_do_not_wait_on_the_same_session_lock() {

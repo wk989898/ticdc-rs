@@ -889,7 +889,7 @@ impl Manager {
             let mut request = shared.prepare_records(&bytes, records)?;
             let retired = self.manifest.feeds.iter().filter_map(|(id, entry)| {
                 let old = entry.resume.as_ref()?;
-                let data = old.schema_ref.as_ref()?;
+                let data = &old.schema_ref;
                 let current = next.feeds.get(id).and_then(|feed| feed.resume.as_ref());
                 (!current.is_some_and(|plan| plan.token == old.token)).then_some(data.epoch)
             });
@@ -897,7 +897,7 @@ impl Manager {
                 .feeds
                 .values()
                 .filter_map(|entry| entry.resume.as_ref())
-                .filter_map(|plan| plan.schema_ref.as_ref())
+                .map(|plan| &plan.schema_ref)
                 .find(|record| record.epoch == shared.revision());
             shared.prepare_resume(&mut request, publish, retired, self.resume_staging)?;
             Some(request)
@@ -1396,7 +1396,7 @@ impl Manager {
         source.gc_revision = self.shared.as_ref().map(|shared| shared.revision());
         Ok(recovery::ResumeReset {
             plan: entry.resume.clone().context("missing resume intent")?,
-            shared: self.shared.clone(),
+            shared: self.shared.clone().context("missing shared resume store")?,
             config: self.config(id),
             source,
             storage: entry.storage.clone(),
@@ -3504,45 +3504,50 @@ async fn resume_native_reserved(
         });
     let prepared = async {
         let snapshot = crate::catalog::snapshot(&config, &spec, &mut pd, &owner, overwrite).await?;
-        crate::resume::Plan::new(
-            token,
+        let encoded = crate::resume::encode_snapshot(
+            &token,
             overwrite,
-            snapshot.tables,
-            snapshot.views,
-            entry.filter.clone(),
+            snapshot,
+            entry.filter.as_ref(),
             &config,
-        )
+        )?;
+        // No coordinator lock during compression or chunk I/O. An unrelated
+        // manifest commit retires this staging epoch, so retry at its successor.
+        loop {
+            let shared = {
+                let mut manager = state.lock().await;
+                manager.resume_staging = true;
+                manager
+                    .shared
+                    .clone()
+                    .context("missing shared resume store")?
+            };
+            let staged = shared.stage_resume(&encoded).await;
+            let manager = state.lock().await;
+            if manager.shared.as_ref().map(|s| s.revision()) == Some(shared.revision()) {
+                return Ok((manager, staged?));
+            }
+        }
     }
     .await;
-    let mut plan = match prepared {
-        Ok(plan) => plan,
+    let (mut manager, schema_ref) = match prepared {
+        Ok(staged) => staged,
         Err(error) => {
+            // No intent was published. Do not pin the snapshot until GC TTL.
             let _ = pd.release(&owner).await;
             return Err(resume_error(error));
         }
     };
-    // Do not hold the coordinator lock during compression or chunk I/O.
-    let encoded = plan.encode_snapshot()?;
-    let target = loop {
-        let mut manager = state.lock().await;
-        if let Some(shared) = manager.shared.clone() {
-            manager.resume_staging = true;
-            drop(manager);
-            let staged = shared.stage_resume(&encoded).await;
-            manager = state.lock().await;
-            if manager.shared.as_ref().map(|s| s.revision()) != Some(shared.revision()) {
-                // Another manifest update retired our staging epoch.
-                continue;
-            }
-            plan.publish(staged?);
-        }
-        let mut next = manager.manifest.clone();
-        next.feeds.get_mut(id).unwrap().resume = Some(plan);
-        // An ambiguous manifest write leaves bounded temporary GC protection.
-        manager.persist(next).await?;
-        break manager.resume_target(id)?;
-    };
-    drop(encoded);
+    let mut next = manager.manifest.clone();
+    next.feeds.get_mut(id).unwrap().resume = Some(crate::resume::Plan {
+        token,
+        ts: overwrite,
+        schema_ref,
+    });
+    // An ambiguous manifest write leaves bounded temporary GC protection.
+    manager.persist(next).await?;
+    let target = manager.resume_target(id)?;
+    drop(manager);
     finish_reserved_reset(state, id, target)
         .await
         .map_err(resume_error)?;
@@ -6076,13 +6081,16 @@ mod tests {
         let mut noise = vec![0; 1200 * 1024];
         rand::rngs::StdRng::seed_from_u64(52).fill_bytes(&mut noise);
         let schema = json!({"comment":hex::encode(noise)});
-        let mut plan: crate::resume::Plan = serde_json::from_value(json!({
-            "token":"first","ts":7,"schema":schema
-        }))?;
-        let encoded = plan.encode_snapshot()?;
+        let inline = json!({"token":"first","ts":7,"schema":schema});
+        assert!(serde_json::from_value::<crate::resume::Plan>(inline).is_err());
+        let encoded = crate::catalog::native::encode_snapshot(&("first", 7, &schema))?;
         assert!(encoded.len() > crate::presence::MANIFEST_BYTES);
         let published = old_store.stage_resume(&encoded).await?;
-        plan.publish(published.clone());
+        let plan = crate::resume::Plan {
+            token: "first".into(),
+            ts: 7,
+            schema_ref: published.clone(),
+        };
         let mut next = manager.manifest.clone();
         next.feeds.get_mut("feed").unwrap().resume = Some(plan);
         assert!(serde_json::to_vec_pretty(&next)?.len() < 8192);
@@ -6109,29 +6117,32 @@ mod tests {
         let interrupted = store.stage_resume(b"never published").await?;
         manager.persist(manager.manifest.clone()).await?;
         assert!(store.resume_snapshot(&interrupted).await.is_err());
-        let loaded: Value = reset.plan.load_schema(reset.shared.as_ref()).await?;
+        let loaded: Value = reset.plan.load_schema(&reset.shared).await?;
         assert_eq!(loaded, schema);
         let mut wrong = reset.plan.clone();
         wrong.ts += 1;
-        assert!(wrong.load_schema::<Value>(Some(&store)).await.is_err());
+        assert!(wrong.load_schema::<Value>(&store).await.is_err());
         // Replacing a plan must keep the previous one available until CAS.
-        let mut replacement: crate::resume::Plan = serde_json::from_value(json!({
-            "token":"replacement","ts":9,"schema":{"id":42}
-        }))?;
+        let encoded_replacement =
+            crate::catalog::native::encode_snapshot(&("replacement", 9, json!({"id":42})))?;
         let data = manager
             .shared
             .as_ref()
             .unwrap()
-            .stage_resume(&replacement.encode_snapshot()?)
+            .stage_resume(&encoded_replacement)
             .await?;
-        replacement.publish(data.clone());
+        let replacement = crate::resume::Plan {
+            token: "replacement".into(),
+            ts: 9,
+            schema_ref: data.clone(),
+        };
         let mut next = manager.manifest.clone();
         next.feeds.get_mut("feed").unwrap().resume = Some(replacement.clone());
         assert_eq!(store.resume_snapshot(&published).await?, encoded);
         manager.persist(next).await?;
         assert!(store.resume_snapshot(&published).await.is_err());
         assert_eq!(
-            replacement.load_schema::<Value>(Some(&store)).await?,
+            replacement.load_schema::<Value>(&store).await?,
             json!({"id":42})
         );
         manager.complete_resume("feed", &replacement, false).await?;
@@ -7021,7 +7032,7 @@ mod scoped_gc_test {
         }
     }
     fn entry(id: &str, keyspace: Option<crate::source::KeyspaceIdentity>, point: u64) -> Entry {
-        serde_json::from_value(json!({"id":id,"keyspace":keyspace,"table":"test.items","snapshot":false,"start_ts":point,"resume":{"token":"test","ts":point,"schema":null},"batch_size":8,"state":"stopped","error":null})).unwrap()
+        serde_json::from_value(json!({"id":id,"keyspace":keyspace,"table":"test.items","snapshot":false,"start_ts":point,"resume":{"token":"test","ts":point,"schema_ref":crate::presence::SchemaRecord::new(0, b"gc")},"batch_size":8,"state":"stopped","error":null})).unwrap()
     }
 
     #[test]
@@ -7274,9 +7285,12 @@ mod scoped_gc_test {
         assert!(presence.try_lead().await.unwrap());let authority=presence.authority().unwrap();
         let (mut manager,_)=super::tests::manager();manager.base.pd=endpoint.clone();manager.base.authority=Some(authority.clone());
         manager.manifest.binding.cluster_id=pd.cluster_id;manager.manifest.binding.cdc_cluster_id=tag.clone();
-        manager.shared=Some(authority.checkpoint_store("coordinator-gc-manifest"));
+        manager.shared=Some(presence.manifest(&manager.manifest.binding.cdc_cluster_id, pd.cluster_id));
         let mut first=manager.manifest.clone();let a=entry("a",Some(user.clone()),checkpoint);let user_slot=a.storage_key();first.feeds.insert(user_slot.clone(),a);
-        let b=entry("b",Some(system.clone()),checkpoint);let system_slot=b.storage_key();first.feeds.insert(system_slot.clone(),b);manager.persist(first).await.unwrap();
+        manager.persist(first.clone()).await.unwrap();
+        let mut b=entry("b",Some(system.clone()),checkpoint);
+        b.resume.as_mut().unwrap().schema_ref = manager.shared.as_ref().unwrap().stage_resume(b"gc").await.unwrap();
+        let system_slot=b.storage_key();first.feeds.insert(system_slot.clone(),b);manager.persist(first).await.unwrap();
         let state=GcState {manifest:manager.manifest.clone(),revision:Some(manager.shared.as_ref().unwrap().revision())};
         assert!(state.revision.unwrap()>0);
         let mut publisher=gc::Publisher::default();publisher.round(&manager.base,&state,true,Duration::from_secs(60)).await;
@@ -7301,7 +7315,7 @@ mod scoped_gc_test {
         let user_key=manager.key(&user_slot);
         let mut user_source=manager.feed_pd(&user_slot).await.unwrap();user_source.release(&user_key).await.unwrap();
         let mut removed=manager.manifest.clone();removed.feeds.remove(&user_slot);manager.persist(removed).await.unwrap();
-        let mut reopened=authority.checkpoint_store("coordinator-gc-manifest");
+        let mut reopened=presence.manifest(&tag, pd.cluster_id);
         let restored:Manifest=serde_json::from_slice(&reopened.load().await.unwrap().unwrap()).unwrap();
         assert!(restored.gc_keyspaces.contains(&user)&&restored.gc_keyspaces.contains(&system));
         assert!(!restored.feeds.contains_key(&user_slot));
@@ -7344,10 +7358,12 @@ mod gc_ttl_test {
         manager.base.authority = Some(authority.clone());
         manager.manifest.binding.cluster_id = pd.cluster_id;
         manager.manifest.binding.cdc_cluster_id = tag;
-        manager.shared = Some(authority.checkpoint_store("gc-error-queue-manifest"));
+        manager.shared = Some(presence.manifest(&manager.manifest.binding.cdc_cluster_id, pd.cluster_id));
         let mut next = manager.manifest.clone();
         next.feeds.insert("ttl".into(), stopped(old));
+        manager.persist(next.clone()).await.unwrap();
         let mut healthy = stopped(recent);
+        healthy.resume.as_mut().unwrap().schema_ref = manager.shared.as_ref().unwrap().stage_resume(b"gc").await.unwrap();
         healthy.id = "healthy".into();
         next.feeds.insert("healthy".into(), healthy);
         manager.persist(next).await.unwrap();
@@ -7406,7 +7422,7 @@ mod gc_ttl_test {
 
     fn stopped(checkpoint: u64) -> Entry {
         serde_json::from_value(json!({"id":"ttl","table":"test.items","snapshot":false,
-        "start_ts":checkpoint,"resume":{"token":"test","ts":checkpoint,"schema":null},
+        "start_ts":checkpoint,"resume":{"token":"test","ts":checkpoint,"schema_ref":crate::presence::SchemaRecord::new(0, b"gc")},
         "batch_size":8,"state":"stopped","error":null}))
         .unwrap()
     }
@@ -7469,7 +7485,7 @@ mod gc_ttl_test {
         manager.base.authority = Some(authority.clone());
         manager.manifest.binding.cluster_id = pd.cluster_id;
         manager.manifest.binding.cdc_cluster_id = tag.clone();
-        manager.shared = Some(authority.checkpoint_store("gc-ttl-manifest"));
+        manager.shared = Some(presence.manifest(&manager.manifest.binding.cdc_cluster_id, pd.cluster_id));
         let mut next = manager.manifest.clone();
         next.feeds.insert("ttl".into(), stopped(checkpoint));
         manager.persist(next).await.unwrap();

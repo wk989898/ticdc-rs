@@ -75,6 +75,19 @@ impl ManifestStore {
         Ok(chunks)
     }
 
+    // Delete all other digests in the same epoch, including partial writes
+    // left by a failed upload. Never include the winning put in a delete range.
+    fn discard_competitors(&self, request: &mut TxnRequest, data: &SchemaRecord) {
+        let start = self.schema_prefix(data.epoch);
+        let end = crate::discovery::prefix_end(&start);
+        let mut keep = start.clone();
+        keep.extend_from_slice(&data.digest);
+        request.success.push(delete_schema(start, keep.clone()));
+        request
+            .success
+            .push(delete_schema(crate::discovery::prefix_end(&keep), end));
+    }
+
     pub(crate) async fn stage_resume(&self, bytes: &[u8]) -> Result<SchemaRecord> {
         ensure!(!bytes.is_empty(), "empty resume snapshot");
         let data = SchemaRecord::new(self.revision(), bytes);
@@ -107,20 +120,15 @@ impl ManifestStore {
             return Ok(());
         }
         let chunks = self.resume_store()?;
-        let start = chunks.schema_prefix(self.revision());
-        let end = crate::discovery::prefix_end(&start);
         if let Some(data) = publish {
             ensure!(
                 data.epoch == self.revision(),
                 "resume staging revision changed"
             );
-            let mut keep = start.clone();
-            keep.extend_from_slice(&data.digest);
-            request.success.push(delete_schema(start, keep.clone()));
-            request
-                .success
-                .push(delete_schema(crate::discovery::prefix_end(&keep), end));
+            chunks.discard_competitors(request, data);
         } else if staging {
+            let start = chunks.schema_prefix(self.revision());
+            let end = crate::discovery::prefix_end(&start);
             request.success.push(delete_schema(start, end));
         }
         for epoch in retired {
@@ -153,6 +161,7 @@ impl ManifestStore {
             "schema history publication changed"
         );
         let mut publish = self.prepare_records(&head, vec![])?;
+        self.discard_competitors(&mut publish, record);
         for range in retire.into_iter().filter(|r| !r.is_empty()) {
             ensure!(
                 range.end <= record.epoch,
@@ -225,11 +234,17 @@ mod tests {
         store.clone().commit_prepared(request).await?;
         assert_eq!(store.load().await?, Some(b"old".to_vec()));
         assert!(store.schema_record(&data).await.is_err());
+        let abandoned = SchemaRecord::new(store.revision(), b"other");
+        let mut request = store.prepare_records(&[], vec![])?;
+        request.success = vec![put(&store.schema_key(&abandoned, 0), b"other", 0)];
+        store.clone().commit_prepared(request).await?;
+        assert_eq!(store.schema_record(&abandoned).await?, b"other");
         store
             .publish_schema(b"new".to_vec(), &data, &bytes, vec![])
             .await?;
         assert_eq!(store.load().await?, Some(b"new".to_vec()));
         assert_eq!(store.schema_record(&data).await?, bytes);
+        assert!(store.schema_record(&abandoned).await.is_err());
         store.clear_schema().await?;
         assert!(store.schema_record(&data).await.is_err());
         presence.close().await;

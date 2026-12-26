@@ -728,7 +728,7 @@ impl Multi {
             pending.is_none() || ts == sql_ts,
             "checkpoint passed an unfinished DDL"
         );
-        if catalog.filter != spec || catalog.table_route != config.table_route {
+        if catalog.needs_reselection(&spec, &config)? {
             if ts > sql_ts {
                 align_barrier(&mut down, &feed, &catalog, ts, config.authority.as_ref()).await?;
             }

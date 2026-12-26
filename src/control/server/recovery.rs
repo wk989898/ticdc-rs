@@ -396,7 +396,7 @@ impl Target {
 
 pub(super) struct ResumeReset {
     pub(super) plan: crate::resume::Plan,
-    pub(super) shared: Option<crate::presence::ManifestStore>,
+    pub(super) shared: crate::presence::ManifestStore,
     pub(super) config: Config,
     pub(super) source: Config,
     pub(super) storage: Option<crate::storage::Spec>,
@@ -418,7 +418,7 @@ impl ResumeReset {
                 &self.config,
                 &self.key,
                 &self.plan,
-                self.shared.as_ref(),
+                &self.shared,
                 &mut down,
             )
             .await?;
@@ -436,7 +436,7 @@ impl ResumeReset {
         };
         pd.protect(&self.key, point).await?;
         if !applied {
-            let schema = self.plan.load_schema(self.shared.as_ref()).await?;
+            let schema = self.plan.load_schema(&self.shared).await?;
             crate::worker::cancel_stale_ddl(&mut down, &self.key, self.config.authority.as_ref())
                 .await?;
             crate::catalog::cleanup_witness(&mut down, &self.key, true).await?;

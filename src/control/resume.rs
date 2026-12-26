@@ -51,12 +51,37 @@ pub(crate) fn check_target_id(target: Option<&str>, source: u64) -> Result<()> {
 pub(crate) struct Plan {
     pub token: String,
     pub ts: u64,
-    // Previous releases put the full JSON schema here.
-    #[serde(default, skip_serializing_if = "Value::is_null")]
-    schema: Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub schema_ref: Option<crate::presence::SchemaRecord>,
+    pub schema_ref: crate::presence::SchemaRecord,
 }
+
+// Serialize a catalog directly into the compressed stream. The coordinator
+// never owns a second JSON tree and cannot persist an unstaged plan.
+pub(crate) fn encode_snapshot(
+    token: &str,
+    ts: u64,
+    snapshot: crate::catalog::Snapshot,
+    filter: Option<&crate::filter::Spec>,
+    config: &worker::Config,
+) -> Result<Vec<u8>> {
+    let crate::catalog::Snapshot { tables, views, .. } = snapshot;
+    if let Some(filter) = filter {
+        let catalog = Catalog::baseline(config, filter, tables, views)?;
+        return crate::catalog::native::encode_snapshot(&(token, ts, catalog));
+    }
+    ensure!(tables.len() <= 1, "historical table name is ambiguous");
+    let schema = match tables.into_iter().next() {
+        Some(schema) => schema,
+        None => {
+            let (db, name) = config
+                .table
+                .split_once('.')
+                .context("TABLE must be db.table")?;
+            serde_json::from_str(&Table::absent_mode(db, name, config.force_replicate).fingerprint)?
+        }
+    };
+    crate::catalog::native::encode_snapshot(&(token, ts, schema))
+}
+
 impl Plan {
     pub async fn applied(&self, down: &mut MySqlConnection, feed: &str) -> Result<bool> {
         let token: Option<String> = sqlx::query_scalar(
@@ -67,65 +92,12 @@ impl Plan {
         .await?;
         Ok(token.as_deref() == Some(self.token.as_str()))
     }
-    pub fn new(
-        token: String,
-        ts: u64,
-        tables: Vec<Value>,
-        views: Vec<Value>,
-        filter: Option<crate::filter::Spec>,
-        config: &worker::Config,
-    ) -> Result<Self> {
-        let schema = if let Some(filter) = filter {
-            serde_json::to_value(Catalog::baseline(config, &filter, tables, views)?)?
-        } else {
-            ensure!(tables.len() <= 1, "historical table name is ambiguous");
-            match tables.into_iter().next() {
-                Some(schema) => schema,
-                None => {
-                    let (db, name) = config
-                        .table
-                        .split_once('.')
-                        .context("TABLE must be db.table")?;
-                    serde_json::from_str(
-                        &Table::absent_mode(db, name, config.force_replicate).fingerprint,
-                    )?
-                }
-            }
-        };
-        Ok(Self {
-            token,
-            ts,
-            schema,
-            schema_ref: None,
-        })
-    }
-
-    pub(crate) fn encode_snapshot(&self) -> Result<Vec<u8>> {
-        ensure!(
-            self.schema_ref.is_none() && !self.schema.is_null(),
-            "missing inline resume schema"
-        );
-        crate::catalog::native::encode_snapshot(&(&self.token, self.ts, &self.schema))
-    }
-
-    pub(crate) fn publish(&mut self, record: crate::presence::SchemaRecord) {
-        self.schema = Value::Null;
-        self.schema_ref = Some(record);
-    }
 
     pub(crate) async fn load_schema<T: serde::de::DeserializeOwned>(
         &self,
-        shared: Option<&crate::presence::ManifestStore>,
+        shared: &crate::presence::ManifestStore,
     ) -> Result<T> {
-        let Some(data) = &self.schema_ref else {
-            ensure!(!self.schema.is_null(), "missing resume schema");
-            return Ok(serde_json::from_value(self.schema.clone())?);
-        };
-        ensure!(self.schema.is_null(), "ambiguous resume schema");
-        let bytes = shared
-            .context("missing shared resume store")?
-            .resume_snapshot(data)
-            .await?;
+        let bytes = shared.resume_snapshot(&self.schema_ref).await?;
         let (token, ts, schema): (String, u64, T) =
             serde_json::from_reader(zstd::stream::Decoder::new(bytes.as_slice())?)?;
         ensure!(
@@ -187,9 +159,11 @@ impl Plan {
         if crate::catalog::is_catalog(&schema) {
             let catalog: Catalog = serde_json::from_value(schema)?;
             if sql_target {
+                let router = catalog.table_route.compile()?;
                 for view in &catalog.views {
                     let (db, name) = crate::view_ddl::name(view)?;
-                    worker::track_table(&mut tx, feed, db, name).await?;
+                    let target = router.route(db, name)?;
+                    worker::track_table(&mut tx, feed, &target.schema, &target.table).await?;
                 }
             }
             for member in catalog.tables {
@@ -199,7 +173,7 @@ impl Plan {
         for (key, schema) in members {
             if sql_target && !crate::catalog::is_catalog(&schema) {
                 let table = Table::from_value(&schema, "", "")?;
-                worker::track_table(&mut tx, feed, &table.db, &table.name).await?;
+                worker::track_table(&mut tx, feed, table.target_db(), table.target_name()).await?;
             }
             let schema = serde_json::to_string(&schema)?;
             sqlx::query("INSERT INTO tidb_cdc.checkpoints VALUES(?,?,?)")
