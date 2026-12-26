@@ -1,6 +1,40 @@
 import random
+import re
 
 from harness import Case
+from sql import connect, endpoint, rows
+
+
+def precreate_first_table(case):
+    # Replaying a real multi-table job must continue past the first 1050.
+    with connect(*endpoint("UP")) as db:
+        result = rows(db, "SELECT QUERY FROM information_schema.ddl_jobs "
+                          "WHERE DB_NAME='test' AND JOB_TYPE='create tables' "
+                          "AND QUERY NOT REGEXP 't_1([^0-9]|$)' ORDER BY JOB_ID LIMIT 1")
+    if not result:
+        raise AssertionError("no batch CREATE TABLE job without the filtered t_1")
+    query = result[0][0]
+    first, _, rest = query.partition(";")
+    later = re.search(r"\bt_\d+\b", rest)
+    if not later:
+        raise AssertionError(f"missing second CREATE TABLE in batch {query}")
+    (case.work / "batch_create_retry.log").write_text(query)
+    with connect(*endpoint("DOWN"), database="test") as db:
+        rows(db, first)
+    return re.search(r"\bt_\d+\b", first)[0], later[0]
+
+
+def verify_partial_batch(case, first, later):
+    log = (case.work / "cdc.log").read_text(errors="replace")
+    ignored = re.search(rf"Execute DDL failed, but error can be ignored commitTs=(\d+) "
+                        rf"query=CREATE TABLE `test`\.`{first}` .*mysql_errno=1050\b", log)
+    if not ignored or (f"Execute DDL succeeded commitTs={ignored[1]} "
+                       f"query=CREATE TABLE `test`.`{later}` ") not in log:
+        raise AssertionError(f"expected 1050 for {first} and success for {later} at the same commit")
+    # All 100 CREATEs precede the inserts, even if the second table appears early.
+    with connect(*endpoint("DOWN"), database="test") as db:
+        case.wait_for(150, lambda: rows(db, f"SELECT a,b FROM {later}") == ((1, 2),), interval=1)
+    print(f"Verified later batch member {later} and its DML after error 1050 on {first}")
 
 
 def main():
@@ -27,12 +61,12 @@ def main():
                     sink_uri = f"pulsar://127.0.0.1:6650/{topic_name}?protocol=canal-json&enable-tidb-extension=true"
                 case _:
                     sink_uri = "mysql://normal:123456@127.0.0.1:3306/"
-            case.call(
-                "cdc_cli_changefeed",
-                "create",
-                f"--sink-uri={sink_uri}",
-                f"--config={str(case.directory) + '/conf/changefeed.toml'}",
-            )
+            create = ("cdc_cli_changefeed", "create", f"--sink-uri={sink_uri}",
+                      f"--config={case.directory}/conf/changefeed.toml")
+            if case.sink == "mysql":
+                start = case.timestamp()
+            else:
+                case.call(*create)
             match str(case.sink):
                 case "kafka":
                     case.call(
@@ -71,6 +105,9 @@ def main():
                 )
             for i in range(1, 100 + (1)):
                 case.call("check_table_exists", f"test.t_{i}", case.env["UP_TIDB_HOST"], case.env["UP_TIDB_PORT"])
+            if case.sink == "mysql":
+                first_table, retry_table = precreate_first_table(case)
+                case.call(*create, f"--start-ts={start}")
             for i in range(1, 100 + (1)):
                 case.call(
                     "mysql",
@@ -86,6 +123,9 @@ def main():
                     f"insert into t_{i} values(1,2)",
                 )
             case.downstream_table("test.t_100")
+            if case.sink == "mysql":
+                case.downstream_table(f"test.{retry_table}", 30)
+                verify_partial_batch(case, first_table, retry_table)
             case.sql_file("data/prepare.sql")
             case.sql_file("data/test.sql")
             # sync_diff can't check non-exist table, so we check expected tables are created in downstream first
