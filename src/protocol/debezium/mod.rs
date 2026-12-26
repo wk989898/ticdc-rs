@@ -137,7 +137,7 @@ impl Config {
                     }
                 }
             }
-            avro.apply_replica(replica)?;
+            avro.apply_registry(replica)?;
         }
         self.old_value = replica["sink"]["debezium"]["output_old_value"]
             .as_bool()
@@ -393,11 +393,13 @@ binary-handling-mode = "bytes"
 
     #[test]
     fn handling_modes_preserve_large_defaults_and_binary_types() {
-        let mut cfg = Config::default();
-        cfg.handling = Handling {
-            decimal_string: true,
-            unsigned_string: true,
-            binary: BinaryMode::Bytes,
+        let cfg = Config {
+            handling: Handling {
+                decimal_string: true,
+                unsigned_string: true,
+                binary: BinaryMode::Bytes,
+            },
+            ..Default::default()
         };
         for (tp, flag, default, kind, expected) in [
             (

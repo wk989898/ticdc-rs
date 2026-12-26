@@ -69,6 +69,15 @@ impl Config {
         Ok(())
     }
     pub fn apply_replica(&mut self, replica: &Value) -> Result<()> {
+        self.checksum = replica["integrity"]["integrity_check_level"] == "correctness";
+        ensure!(
+            !self.checksum || (self.extension && self.decimal == "string" && self.unsigned == "string"),
+            "Avro row checksums require enable-tidb-extension=true, avro-decimal-handling-mode=string and avro-bigint-unsigned-handling-mode=string"
+        );
+        self.apply_registry(replica)
+    }
+    // Debezium Avro shares the registry settings but has its own envelope.
+    pub(crate) fn apply_registry(&mut self, replica: &Value) -> Result<()> {
         if self.registry.is_empty() {
             self.registry = replica["sink"]["schema_registry"]
                 .as_str()
@@ -79,10 +88,6 @@ impl Config {
         if !glue.is_null() {
             self.glue = Some(serde_json::from_value(glue.clone())?);
         }
-        // Native v2 retains legacy integrity metadata. Its sink DTO omits
-        // SinkConfig.Integrity, which the new-architecture codec consumes.
-        // Explicit codec configurations retain their checksum setting.
-        self.checksum = false;
         ensure!(
             !self.registry.is_empty() || self.glue.is_some(),
             "Avro requires a schema registry"
@@ -1816,6 +1821,10 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(fixture["cases"].as_array().unwrap().len(), 14);
+        // The fixture predates TiCDC #6343. ToChangefeedConfig now projects
+        // the top-level integrity setting into the internal sink config.
+        let internal = fixture["direct_internal_sink_cases"].as_array().unwrap();
+        assert_eq!(internal.len(), 4);
         for case in fixture["cases"].as_array().unwrap() {
             let request = json!({"sink_uri":case["uri"],"replica_config":case["replica_config"]});
             let bound =
@@ -1843,13 +1852,37 @@ mod tests {
             } else {
                 spec.simple.as_ref().unwrap().checksum
             };
+            let projected = internal
+                .iter()
+                .find(|sink| {
+                    sink["protocol"] == case["protocol"]
+                        && sink["sink_integrity_level"] == case["legacy_integrity_level"]
+                })
+                .unwrap();
             assert_eq!(
                 checksum,
-                case["enable_row_checksum"].as_bool().unwrap(),
+                projected["enable_row_checksum"].as_bool().unwrap(),
                 "native effective codec checksum {} {}",
                 case["protocol"],
                 case["name"]
             );
+            if case["protocol"] == "avro" && checksum {
+                for (key, invalid) in [
+                    ("enable-tidb-extension=true", "enable-tidb-extension=false"),
+                    (
+                        "decimal-handling-mode=string",
+                        "decimal-handling-mode=precise",
+                    ),
+                    (
+                        "unsigned-handling-mode=string",
+                        "unsigned-handling-mode=long",
+                    ),
+                ] {
+                    let uri = case["uri"].as_str().unwrap().replace(key, invalid);
+                    let error = crate::mq::Spec::native(&uri, &prepared.replica).unwrap_err();
+                    assert!(error.to_string().contains("Avro row checksums"), "{error}");
+                }
+            }
         }
     }
 }

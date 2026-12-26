@@ -438,7 +438,7 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     // The typed backend validates registry fields without
                     // opening AWS clients. Other Kafka protocols retain this
                     // validated configuration without constructing Avro.
-                    crate::avro::Config::default().apply_replica(replica)?;
+                    crate::avro::Config::default().apply_registry(replica)?;
                 }
                 fields.remove("large_message_handle");
                 fields.remove("compression");
