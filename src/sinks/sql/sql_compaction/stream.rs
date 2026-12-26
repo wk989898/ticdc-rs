@@ -11,7 +11,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use sqlx::MySqlConnection;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 
 #[derive(Default)]
 struct Summary {
@@ -31,6 +31,36 @@ struct Window {
     bytes: usize,
 }
 type Group = (usize, i64);
+
+// Keep one bounded copy of the accepted rows while planning a flush.
+// Once the range exceeds its share, the original sorter and its persisted
+// decisions remain the source of truth for the entire execution pass.
+#[derive(Default)]
+struct PlannedRows {
+    rows: VecDeque<(Raw, Plan)>,
+    bytes: usize,
+}
+
+impl PlannedRows {
+    fn push(&mut self, row: Raw, plan: Plan, budget: usize) -> bool {
+        let cost = row
+            .key
+            .capacity()
+            .saturating_add(row.value.capacity())
+            .saturating_add(row.old_value.capacity())
+            .saturating_add(2 * std::mem::size_of::<(Raw, Plan)>());
+        self.bytes = self.bytes.saturating_add(cost);
+        if self.bytes > budget {
+            return false;
+        }
+        self.rows.push_back((row, plan));
+        true
+    }
+
+    fn first(&self) -> Option<u64> {
+        self.rows.front().map(|(row, _)| row.commit_ts)
+    }
+}
 
 fn group(index: &HashMap<i64, usize>, row: &Raw) -> Result<Group> {
     let physical = Table::record_table_id(&row.key).context("invalid compaction record key")?;
@@ -271,59 +301,57 @@ pub(crate) async fn stream(
     }
     let index = Table::record_table_index(tables.iter().copied());
     let mut summaries = BTreeMap::<Group, Summary>::new();
-    let mut cursor = start;
+    let budget = control.sorter.memory_quota_bytes as usize / 16;
+    let mut planned = Some(PlannedRows::default());
+    let mut scan = crate::sorter::ScanWindow::new(Some(start), end);
     let mut total = 0;
     let mut size = 0u64;
     let prior_bytes = control.sink_batch_bytes;
-    while let Some(ts) = pipeline.store.next_stamp(cursor, end).await? {
-        let mut after = Vec::new();
-        loop {
-            if control.stopped() {
-                return Err(Stopped.into());
+    while let Some(mut rows) = scan.next(&mut pipeline.store, None).await? {
+        if control.stopped() {
+            return Err(Stopped.into());
+        }
+        control
+            .maintain(pd, &pipeline.feed, pipeline.checkpoint)
+            .await?;
+        rows.retain(|row| !row.key.starts_with(&jobs.prefix) && control.recovery.accepts(row));
+        let groups = rows
+            .iter()
+            .map(|row| group(&index, row))
+            .collect::<Result<Vec<_>>>()?;
+        let routed = groups
+            .iter()
+            .zip(&rows)
+            .map(|(key, row)| (tables[key.0], row))
+            .collect::<Vec<_>>();
+        let plans = control
+            .event_filter
+            .plan_page(
+                &routed,
+                &mut pipeline.store,
+                &control.integrity,
+                &control.upstream,
+                control.output_raw_change_event,
+            )
+            .await?;
+        for ((key, row), plan) in groups.into_iter().zip(rows).zip(plans) {
+            if plan.is_empty() {
+                continue;
             }
-            control
-                .maintain(pd, &pipeline.feed, pipeline.checkpoint)
-                .await?;
-            let rows = pipeline.store.batch(ts, &after, None).await?;
-            if rows.is_empty() {
-                break;
-            }
-            after = rows.last().unwrap().key.clone();
-            let mut routed = Vec::with_capacity(rows.len());
-            let mut groups = Vec::with_capacity(rows.len());
-            for row in &rows {
-                if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(row) {
-                    continue;
+            size = size.saturating_add(crate::sql_writer::raw_kv_size(&row));
+            control.synced_ts = control.synced_ts.max(row.commit_ts);
+            let summary = summaries.entry(key).or_default();
+            summary.count += plan.count();
+            total += plan.count();
+            let mode = row.commit_ts > stamp(control, tables[key.0]);
+            summary.mixed |= summary.mode.is_some_and(|previous| previous != mode);
+            summary.mode = Some(mode);
+            if let Some(cache) = &mut planned {
+                if !cache.push(row, plan, budget) {
+                    planned = None;
                 }
-                let key = group(&index, row)?;
-                groups.push(key);
-                routed.push((tables[key.0], row));
-            }
-            let plans = control
-                .event_filter
-                .plan_page(
-                    &routed,
-                    &mut pipeline.store,
-                    &control.integrity,
-                    &control.upstream,
-                    control.output_raw_change_event,
-                )
-                .await?;
-            for ((key, (table, row)), plan) in groups.into_iter().zip(routed).zip(plans) {
-                if plan.is_empty() {
-                    continue;
-                }
-                size = size.saturating_add(crate::sql_writer::raw_kv_size(row));
-                control.synced_ts = control.synced_ts.max(row.commit_ts);
-                let summary = summaries.entry(key).or_default();
-                summary.count += plan.count();
-                total += plan.count();
-                let mode = row.commit_ts > stamp(control, table);
-                summary.mixed |= summary.mode.is_some_and(|previous| previous != mode);
-                summary.mode = Some(mode);
             }
         }
-        cursor = ts;
     }
     if size_in_stream {
         control
@@ -366,13 +394,16 @@ pub(crate) async fn stream(
     let tidb = sql_batch::tidb(down, control).await;
     // Reserve the other shares for source queues, the sorter, the raw transaction,
     // the next decoded transaction and temporary compaction/hash structures.
-    let budget = control.sorter.memory_quota_bytes as usize / 16;
     let mut windows = BTreeMap::<Group, Window>::new();
     let mut held = 0usize;
     let mut source = None;
-    cursor = start;
+    let mut cursor = start;
     while !strong.is_empty() {
-        let Some(ts) = pipeline.store.next_stamp(cursor, end).await? else {
+        let next = match &planned {
+            Some(cache) => cache.first(),
+            None => pipeline.store.next_stamp(cursor, end).await?,
+        };
+        let Some(ts) = next else {
             break;
         };
         control
@@ -381,38 +412,53 @@ pub(crate) async fn stream(
         if control.stopped() {
             return Err(Stopped.into());
         }
-        let (rows, raw_bytes) = pipeline.store.transaction_size(ts).await?;
+        let mut bounded = if planned.is_some() {
+            true
+        } else {
+            let (rows, raw_bytes) = pipeline.store.transaction_size(ts).await?;
+            raw_bytes.saturating_add(rows.saturating_mul(std::mem::size_of::<Raw>())) <= budget
+        };
         let mut events = BTreeMap::<(Group, u64), Event>::new();
         let mut needed = 0usize;
-        let mut bounded =
-            raw_bytes.saturating_add(rows.saturating_mul(std::mem::size_of::<Raw>())) <= budget;
         if bounded {
-            let mut after = Vec::new();
+            let mut scan = crate::sorter::ScanWindow::new(ts.checked_sub(1), ts);
             let mut delayed = Vec::new();
             loop {
                 control
                     .maintain(pd, &pipeline.feed, pipeline.checkpoint)
                     .await?;
-                let rows = pipeline.store.batch(ts, &after, None).await?;
-                if rows.is_empty() {
+                let mut page = Vec::new();
+                if let Some(cache) = &mut planned {
+                    while page.len() < 256 && cache.first() == Some(ts) {
+                        let (row, plan) = cache.rows.pop_front().unwrap();
+                        page.push((row, Some(plan)));
+                    }
+                } else if let Some(rows) = scan.next(&mut pipeline.store, None).await? {
+                    page.extend(rows.into_iter().map(|row| (row, None)));
+                }
+                if page.is_empty() {
                     break;
                 }
-                after = rows.last().unwrap().key.clone();
-                for row in rows {
-                    if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(&row) {
+                for (row, cached) in page {
+                    if cached.is_none()
+                        && (row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(&row))
+                    {
                         continue;
                     }
                     let key = group(&index, &row)?;
                     if !strong.contains_key(&key.1) {
                         continue;
                     }
-                    let plan = Plan::from_bits(
-                        pipeline
-                            .store
-                            .delivery_plan(&row)
-                            .await?
-                            .context("missing compaction delivery plan")?,
-                    )?;
+                    let plan = match cached {
+                        Some(plan) => plan,
+                        None => Plan::from_bits(
+                            pipeline
+                                .store
+                                .delivery_plan(&row)
+                                .await?
+                                .context("missing compaction delivery plan")?,
+                        )?,
+                    };
                     if let Some(part) = plan.emitted(&row, false) {
                         let change = change(&part, tables[key.0], &mut source, control).await?;
                         needed = needed.saturating_add(bytes(&change, tables[key.0]));
@@ -476,6 +522,9 @@ pub(crate) async fn stream(
             held = 0;
         }
         if !bounded {
+            // A decoded transaction can exceed the budget even when its
+            // raw rows fit. Resume from the sorter for this and later commits.
+            planned = None;
             drop(events);
             sql_batch::stream_selected(
                 down,
@@ -567,6 +616,29 @@ mod schema_version_tests {
     use crate::sorter;
     use serde_json::{json, Value};
     use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn planned_rows_charge_owned_buffers_and_preserve_commit_order() {
+        let mut cache = PlannedRows::default();
+        for commit_ts in [10, 10, 12] {
+            let row = Raw {
+                commit_ts,
+                value: vec![0; 16],
+                ..Default::default()
+            };
+            assert!(cache.push(row, Plan::ORIGINAL, 4096));
+        }
+        assert_eq!(cache.first(), Some(10));
+        cache.rows.pop_front();
+        cache.rows.pop_front();
+        assert_eq!(cache.first(), Some(12));
+        let wide = Raw {
+            old_value: Vec::with_capacity(4096),
+            ..Default::default()
+        };
+        assert!(!cache.push(wide, Plan::ORIGINAL, 4096));
+        assert_eq!(cache.rows.len(), 1);
+    }
 
     fn cases() -> Vec<Value> {
         serde_json::from_str(include_str!(
