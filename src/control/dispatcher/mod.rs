@@ -33,6 +33,7 @@ mod cohort;
 mod ddl_batch;
 pub(crate) mod operators;
 mod progress_batch;
+mod receipt;
 mod recovery;
 pub(crate) mod removal;
 mod routing;
@@ -1670,6 +1671,9 @@ async fn dispatch_bound(
         _ => None,
     };
     let mut stopping = control.stop_receiver();
+    let remote_span = target.capture != assigned.local_capture_id
+        && matches!(header.operation, Operation::Span { block: None, .. });
+    let delivery = remote_span.then(uuid::Uuid::new_v4);
     let mut retries = 0;
     loop {
         let (sender, receiver) = mpsc::channel::<std::io::Result<Bytes>>(1);
@@ -1709,22 +1713,30 @@ async fn dispatch_bound(
             let outgoing = client
                 .post(config.tls.uri(&target.address, PATH))
                 .body(reqwest::Body::wrap_stream(ReceiverStream::new(receiver)));
+            let outgoing = match delivery {
+                Some(id) => outgoing.header(receipt::HEADER, id.to_string()),
+                None => outgoing,
+            };
             let response =
                 crate::messaging::request(outgoing, &assigned, &target.capture, "dispatcher/apply")
                     .await?
                     .send()
                     .await?;
-            let response = if config.mq.is_some() && header.operation.mq_rows() {
-                crate::messaging::Reply::read_small(response).await?
-            } else {
-                crate::messaging::Reply::read(response).await?
-            };
             let success = response.status().is_success();
-            let value: Value = response.json()?;
+            let reply = if config.mq.is_some() && header.operation.mq_rows() {
+                crate::messaging::Reply::read_small(response).await
+            } else {
+                crate::messaging::Reply::read(response).await
+            };
+            let value: Value = match (reply, delivery) {
+                (Ok(response), _) => response.json()?,
+                (Err(error), Some(id)) if success && error.is::<crate::messaging::LostReply>() => {
+                    receipt::recover(&client, &assigned, &target, &header, id).await?
+                }
+                (Err(error), _) => return Err(error),
+            };
             if !success {
                 assigned.check().await?;
-            }
-            if !success {
                 return Err(remote_error(&value));
             }
             ensure!(
@@ -1764,7 +1776,7 @@ async fn dispatch_bound(
                     Operation::Ddl { .. } | Operation::Span { block: Some(_), .. }
                 )
             {
-                // Only DDL has a durable intent. A lost DML reply requires a
+                // Only DDL has a durable intent. Unconfirmed DML requires a
                 // fresh writer fence and safe-mode replay from confirmed progress.
                 assigned.check().await?;
                 retries += 1;
@@ -1831,6 +1843,7 @@ struct Prepared {
     namespace: String,
 }
 struct SpanActor {
+    receipt: Option<receipt::Receipt>,
     revision: u64,
     instance: u64,
     update: watch::Sender<operators::Factory>,
@@ -2115,6 +2128,10 @@ impl Service {
         let local = self.registration.local_capture_id.clone();
         Router::new()
             .route(PATH, post(apply))
+            .route(
+                receipt::PATH,
+                post(receipt::receive).layer(axum::extract::DefaultBodyLimit::max(4096)),
+            )
             .route(DDL_BATCH_PATH, post(ddl_batch::apply))
             .route(progress_batch::PATH, post(progress_batch::apply))
             .route(removal::PATH, post(removal::receive))
@@ -2386,7 +2403,7 @@ impl Service {
         };
         self.prepare_bound(header, work, authority, tables, jobs)
     }
-    async fn apply(&self, body: Body) -> Result<Value> {
+    async fn apply(&self, body: Body, delivery: Option<uuid::Uuid>) -> Result<Value> {
         let started = std::time::Instant::now();
         ensure!(
             !*self.failed.borrow() && !*self.stopped.borrow(),
@@ -3177,6 +3194,19 @@ impl Service {
             ) {
                 status["state"] = json!("idle");
             }
+            drop(status);
+            if let (Some(id), Ok(reply), Operation::Span { block: None, .. }) =
+                (delivery, &result, &header.operation)
+            {
+                // Publish only after the terminal frame, COMMIT, sorter acknowledgement
+                // and lane release. A replacement actor never inherits the receipt.
+                let mut registry = self.span_actors.lock().unwrap();
+                if let Some(current) = registry.actors.get_mut(&role) {
+                    if current.revision == revision && Arc::ptr_eq(&current.status, &actor) {
+                        current.receipt = Some(receipt::Receipt::new(id, reply));
+                    }
+                }
+            }
         }
         result
     }
@@ -3243,8 +3273,15 @@ pub(crate) fn remote_error(value: &Value) -> anyhow::Error {
     anyhow::anyhow!("remote dispatcher failed: {}", value["error"])
 }
 
-async fn apply(State(service): State<Service>, body: Body) -> Response {
-    match service.apply(body).await {
+async fn apply(
+    State(service): State<Service>,
+    headers: axum::http::HeaderMap,
+    body: Body,
+) -> Response {
+    let delivery = headers
+        .get(receipt::HEADER)
+        .and_then(|v| uuid::Uuid::try_parse_ascii(v.as_bytes()).ok());
+    match service.apply(body, delivery).await {
         Ok(value) => Json(value).into_response(),
         Err(error) => failure_response(error),
     }
@@ -3565,7 +3602,7 @@ mod dml_preparation_test {
                 let service = service.clone();
                 tasks.spawn(async move {
                     service
-                        .apply(Body::from(bytes))
+                        .apply(Body::from(bytes), None)
                         .await
                         .context("apply nonempty DML")
                 });
@@ -3622,7 +3659,10 @@ mod dml_preparation_test {
         let duplicate_point = "ticdc-rs/sql/MySQLDuplicateEntryError";
         crate::failpoints::enable(duplicate_point, "1*return(true)").await?;
         let covered = service
-            .apply(Body::from(covered_body.context("missing covered body")?))
+            .apply(
+                Body::from(covered_body.context("missing covered body")?),
+                None,
+            )
             .await;
         let injection_preserved = crate::failpoints::active(duplicate_point).await;
         crate::failpoints::disable(duplicate_point).await?;
@@ -3639,8 +3679,12 @@ mod dml_preparation_test {
         );
         // A lost reply can instead cause a retry with the original prefix.
         // It must acknowledge the same end and preserve the exact rows.
+        let delivery = uuid::Uuid::new_v4();
         let replayed = service
-            .apply(Body::from(duplicate_body.context("missing replay body")?))
+            .apply(
+                Body::from(duplicate_body.context("missing replay body")?),
+                Some(delivery),
+            )
             .await?;
         ensure!(
             replayed["checkpoint"] == ts + 6 * commits - 1 && replayed["rows"] == commits,
@@ -3660,6 +3704,42 @@ mod dml_preparation_test {
             .prepare_span_cohort(clone_headers(&headers)?)
             .await
             .context("prepare DML cohort")?;
+        // A lost reply may be queried without executing DML a second time.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let peer = Target {
+            address: listener.local_addr()?.to_string(),
+            capture: root.local_capture_id.clone(),
+        };
+        let router = service.clone().router();
+        let server = tokio::spawn(async move { axum::serve(listener, router).await });
+        let client = http_client(&config.tls)?;
+        let mut written = clone_headers(&headers)?.remove(0);
+        written.ts = ts + 6 * commits - 1;
+        let assigned = &members[0].authority;
+        let confirmed = receipt::recover(&client, assigned, &peer, &written, delivery).await?;
+        ensure!(
+            confirmed == replayed,
+            "span receipt changed the SQL response"
+        );
+        let unknown =
+            receipt::recover(&client, assigned, &peer, &written, uuid::Uuid::new_v4()).await;
+        ensure!(
+            unknown.unwrap_err().is::<crate::messaging::LostReply>(),
+            "another write reused a span receipt"
+        );
+        // Hold the same lane past one GET_LOCK interval. The waiter must
+        // recheck its assignment and acquire it only after release.
+        let role = &members[0].role;
+        let mut waiter = crate::sql_sink::connect(&target).await?;
+        crate::catalog::native::claim_lane(&mut observer, assigned, &feed, role, None).await?;
+        let wait = crate::catalog::native::claim_lane(&mut waiter, assigned, &feed, role, None);
+        let release = async {
+            tokio::time::sleep(Duration::from_millis(5300)).await;
+            crate::catalog::native::release_lane(&mut observer, &feed, role).await
+        };
+        tokio::try_join!(wait, release)?;
+        crate::catalog::native::release_lane(&mut waiter, &feed, role).await?;
+        waiter.close().await?;
         let changed_role = members[1].role.clone();
         parent
             .assign(
@@ -3681,6 +3761,21 @@ mod dml_preparation_test {
             "cohort reused stale observations"
         );
         service.prepare(clone_headers(&headers)?.remove(0)).await?;
+        parent
+            .assign(
+                &members[0].role,
+                b"{\"replaced\":true}".to_vec(),
+                &root.capture_id,
+            )
+            .await?;
+        ensure!(
+            receipt::recover(&client, assigned, &peer, &written, delivery)
+                .await
+                .is_err(),
+            "a lost assignment confirmed stale DML"
+        );
+        server.abort();
+        let _ = server.await;
         let scope_for_output = scope.clone();
         observer
             .execute(format!("DROP DATABASE {}", crate::codec::quote(&scope)).as_str())

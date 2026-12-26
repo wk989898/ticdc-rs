@@ -43,13 +43,29 @@ impl State {
 }
 
 pub(crate) async fn lock(down: &mut MySqlConnection, owner: &Authority, role: &str) -> Result<()> {
-    owner.check().await?;
-    let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,5)")
-        .bind(crate::sql_session::name(role))
-        .fetch_one(&mut *down)
-        .await?;
-    ensure!(held == Some(1), "previous SQL writer still owns {role}");
-    owner.check().await
+    acquire(down, owner, role, 0).await
+}
+
+async fn acquire(
+    down: &mut MySqlConnection,
+    owner: &Authority,
+    role: &str,
+    mut retries: usize,
+) -> Result<()> {
+    let key = crate::sql_session::name(role);
+    loop {
+        owner.check().await?;
+        let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,5)")
+            .bind(&key)
+            .fetch_one(&mut *down)
+            .await?;
+        if held == Some(0) && retries > 0 {
+            retries -= 1;
+            continue;
+        }
+        ensure!(held == Some(1), "previous SQL writer still owns {role}");
+        return owner.check().await;
+    }
 }
 
 pub(crate) async fn unlock(down: &mut MySqlConnection, role: &str) -> Result<()> {
@@ -455,7 +471,10 @@ pub(crate) async fn claim_lane(
     if let Some(source) = source {
         crate::resume::check_target(down, source).await?;
     }
-    lock(down, authority, &lane(feed, role)).await?;
+    // Unrelated active spans can hash to the same SQL lane. Give a busy
+    // lane two more turns without tearing down the whole feed. Each wait
+    // is fenced separately. Root ownership and recovery drains never retry.
+    acquire(down, authority, &lane(feed, role), 2).await?;
     Ok(sqlx::query_scalar("SELECT CONNECTION_ID()")
         .fetch_one(down)
         .await?)

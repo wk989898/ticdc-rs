@@ -259,6 +259,7 @@ pub(super) fn install(
     registry.actors.insert(
         role,
         SpanActor {
+            receipt: None,
             revision,
             instance: revision,
             status: observed.clone(),
