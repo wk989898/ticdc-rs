@@ -1556,11 +1556,14 @@ mod tests {
             unsupported["consistent"]["flush_interval"] = json!(750);
             assert_layout_admission(&unsupported, uri).await;
             unsupported["consistent"]["flush_worker_num"] = json!(2);
-            assert!(runtime_guard(&unsupported, uri)
-                .await
-                .unwrap_err()
-                .to_string()
-                .contains("flush-worker-num=2"));
+            let err = runtime_guard(&unsupported, uri).await.unwrap_err();
+            // Ordered SQL rejects redo before inspecting individual worker settings.
+            let expected = if cfg!(feature = "sorter-txn") {
+                "ordered transactions require a MySQL or TiDB sink without redo"
+            } else {
+                "flush-worker-num=2"
+            };
+            assert!(err.to_string().contains(expected), "{err}");
         }
     }
     #[tokio::test]
