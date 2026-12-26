@@ -4,6 +4,17 @@ import json
 from pathlib import Path
 
 
+def check_coordinator_shutdown(log):
+    # The HTTP server deliberately outlives the write paths during PD loss.
+    # A closed listener alone does not prove the elected tasks were drained.
+    _, elected, term = log.read_bytes().rpartition(b"became coordinator")
+    _, stopped, tail = term.partition(b"coordinator tasks stopped")
+    if not elected or not stopped or b"server closed" not in tail:
+        raise AssertionError("coordinator did not stop before server closure")
+    if b"coordinator scheduling:" in tail:
+        raise AssertionError("coordinator kept scheduling after shutdown")
+
+
 def check_pd_loss(case, feed):
     host, port = case.env["CDC_HOST"], case.env["CDC_PORT"]
     pid = case.call("get_cdc_pid", host, port, capture=True)
@@ -37,5 +48,6 @@ def check_pd_loss(case, feed):
     # Do not signal the capture. It must stop on its own before teardown.
     case.wait_for(45, lambda: not process.exists(), interval=1)
     case.call("check_logs_contains", case.work, "server closed")
+    check_coordinator_shutdown(log)
     case.call("check_logs", case.work)
     print(f"PD loss fenced capture {pid}, synced HTTP {status}, feed HTTP {read}, exited without cleanup", flush=True)

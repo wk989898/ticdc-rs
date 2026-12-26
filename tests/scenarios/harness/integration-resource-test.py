@@ -183,7 +183,8 @@ class SyncedStatusFenceTest(unittest.TestCase):
         self.case.env = dict(CDC_HOST='127.0.0.1', CDC_PORT='8300', KEYSPACE_NAME='default',
                              UP_PD_PORT_1='2379', UP_PD_PORT_2='2381', UP_PD_PORT_3='2383')
         self.case.work = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        (self.case.work / 'cdc.log').write_text('PD unavailable after local fence')
+        (self.case.work / 'cdc.log').write_text(
+            'became coordinator\nPD unavailable after local fence\ncoordinator tasks stopped\nserver closed\n')
         self.case.kill_process_by_ports = MagicMock()
         self.case.call = MagicMock(side_effect=self.call)
         self.pid = '123'
@@ -209,6 +210,15 @@ class SyncedStatusFenceTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'before PD loss'):
             self.check(self.case, 'test-1')
         self.case.kill_process_by_ports.assert_not_called()
+
+    def test_rejects_detached_or_stale_coordinator_shutdown(self):
+        for tail in ('server closed', 'server closed\ncoordinator tasks stopped',
+                     'coordinator tasks stopped\nserver closed\ncoordinator scheduling: transport error',
+                     'coordinator tasks stopped\nbecame coordinator\nserver closed'):
+            with self.subTest(tail=tail), self.assertRaisesRegex(AssertionError, 'coordinator'):
+                (self.case.work / 'cdc.log').write_text('became coordinator\nPD unavailable after local fence\n' + tail)
+                self.exists.side_effect = [True, False]
+                self.check(self.case, 'test-1')
 
     def test_rejects_stale_status_and_successful_reads(self):
         self.read_status = '200'

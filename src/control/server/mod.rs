@@ -4207,6 +4207,9 @@ impl Controller {
         self.maintenance.abort();
         self.progress.abort();
         self.gc.abort();
+        // Await cancellation before draining workers and withdrawing the
+        // candidate. An aborted task can still be polling on another thread.
+        let _ = tokio::join!(self.maintenance, self.progress, self.gc);
         self.state.lock().await.shutdown().await;
     }
 }
@@ -5880,6 +5883,30 @@ mod tests {
         .unwrap();
         assert_eq!(stopped.0, StatusCode::SERVICE_UNAVAILABLE);
         drop(state);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn controller_shutdown_joins_all_background_tasks() {
+        let (manager, _failed) = manager();
+        let directory = manager.directory.clone();
+        let (alive, liveness) = watch::channel(true);
+        let controller = Controller {
+            state: Arc::new(Mutex::new(manager)),
+            router: Router::new(),
+            maintenance: tokio::spawn(std::future::pending()),
+            progress: tokio::spawn(std::future::pending()),
+            gc: tokio::spawn(std::future::pending()),
+            alive,
+        };
+        let tasks = [
+            controller.maintenance.abort_handle(),
+            controller.progress.abort_handle(),
+            controller.gc.abort_handle(),
+        ];
+        controller.shutdown().await;
+        assert!(!*liveness.borrow());
+        assert!(tasks.iter().all(|task| task.is_finished()));
         fs::remove_dir_all(directory).unwrap();
     }
 
