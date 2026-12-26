@@ -60,10 +60,9 @@ impl Config {
         if let Some(v) = sink["send-all-bootstrap-at-start"].as_bool() {
             self.bootstrap_at_start = v;
         }
-        // Native v2 retains legacy integrity metadata. Its sink DTO omits
-        // SinkConfig.Integrity, which the new-architecture codec consumes.
-        // Explicit codec configurations retain their checksum setting.
-        self.checksum = false;
+        // The replica's top-level integrity setting also controls the Simple
+        // envelope. Individual old/new row images may predate checksumming.
+        self.checksum = replica["integrity"]["integrity_check_level"] == "correctness";
         self.large_message = Large::from_replica(replica)?;
         self.validate()
     }
@@ -800,7 +799,10 @@ mod tests {
         assert_eq!(cfg.bootstrap_interval_secs, 5);
         assert_eq!(cfg.bootstrap_message_count, 100);
         assert!(cfg.bootstrap_at_start);
-        assert!(!cfg.checksum);
+        assert!(cfg.checksum);
+        let mut disabled = cfg.clone();
+        disabled.apply_replica(&json!({})).unwrap();
+        assert!(!disabled.checksum);
         let saved = serde_json::to_value(&spec).unwrap();
         assert_eq!(
             serde_json::to_value(
