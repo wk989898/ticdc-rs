@@ -691,6 +691,22 @@ struct ReadyTopic {
 
 const PRODUCE_CONCURRENCY: usize = 8;
 
+// Bound both producer queue residency and retry scope per partition.
+// Reserve space for record headers, compression overhead and the batch.
+fn batch_count(packets: &[Message], limit: usize) -> usize {
+    let mut remaining = limit.min(64 << 10).saturating_sub(256);
+    let mut count = 0;
+    for packet in packets.iter().take(64) {
+        let cost = packet.key.len() + packet.value.len() + 64;
+        if packet.claim.is_some() || cost > remaining {
+            break;
+        }
+        remaining -= cost;
+        count += 1;
+    }
+    count.max(1)
+}
+
 impl Clients {
     async fn cluster(&self) -> Result<String> {
         match self {
@@ -1112,17 +1128,7 @@ impl Kafka {
             }
             Clients::Auto { producer, .. } => producer,
         };
-        let record = FutureRecord::<[u8], [u8]>::to(topic).partition(partition);
-        let record = if packet.tombstone {
-            record
-        } else {
-            record.payload(packet.value.as_slice())
-        };
-        let record = if packet.key.is_empty() {
-            record
-        } else {
-            record.key(packet.key.as_slice())
-        };
+        let record = Self::record(topic, partition, packet);
         let result = producer
             .send(record, Duration::from_secs(5))
             .await
@@ -1137,6 +1143,121 @@ impl Kafka {
         pending.acknowledged();
         Ok(())
     }
+    fn record<'a>(
+        topic: &'a str,
+        partition: i32,
+        packet: &'a Message,
+    ) -> FutureRecord<'a, [u8], [u8]> {
+        let record = FutureRecord::<[u8], [u8]>::to(topic).partition(partition);
+        let record = if packet.tombstone {
+            record
+        } else {
+            record.payload(packet.value.as_slice())
+        };
+        if packet.key.is_empty() {
+            record
+        } else {
+            record.key(packet.key.as_slice())
+        }
+    }
+
+    // Keep registration, claim publication, DDL and resolved barriers on
+    // the single-record path. Only already encoded DML can be coalesced.
+    async fn send_packets(
+        &self,
+        topic: &str,
+        partition: i32,
+        mut packets: &[Message],
+        ready: &ReadyTopic,
+    ) -> Result<()> {
+        while let Some(first) = packets.first() {
+            let count = if self.connect_registry.is_some() || self.spec.required_acks == Some(0) {
+                1
+            } else {
+                batch_count(packets, self.spec.max_message_bytes)
+            };
+            if count == 1 {
+                self.send_to_topic(topic, partition, first, ready).await?;
+                first.acknowledge();
+                packets = &packets[1..];
+                continue;
+            }
+            let batch = &packets[..count];
+            let clients = self.clients();
+            let mut pending = Vec::with_capacity(count);
+            let result = match clients.as_ref() {
+                Clients::Wire(client) => {
+                    let metadata = ready
+                        .wire
+                        .as_ref()
+                        .filter(|_| Arc::ptr_eq(&clients, &ready.clients));
+                    pending.resize_with(count, || {
+                        crate::ticdc_metrics::operations::BrokerMessage::new("kafka")
+                    });
+                    client
+                        .send_batch(
+                            topic,
+                            partition,
+                            batch,
+                            &self.cluster,
+                            Some(ready.physical_count),
+                            metadata,
+                        )
+                        .await
+                }
+                Clients::Auto { producer, .. } => {
+                    // Enqueue synchronously in source order. Never let a later
+                    // record pass a queue-full error. Drain accepted records
+                    // before using the normal bounded queue wait on the suffix.
+                    let mut deliveries = Vec::with_capacity(count);
+                    for packet in batch {
+                        match producer.send_result(Self::record(topic, partition, packet)) {
+                            Ok(delivery) => {
+                                pending.push(crate::ticdc_metrics::operations::BrokerMessage::new(
+                                    "kafka",
+                                ));
+                                deliveries.push(delivery);
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    if deliveries.is_empty() {
+                        self.send_to_topic(topic, partition, first, ready).await?;
+                        first.acknowledge();
+                        packets = &packets[1..];
+                        continue;
+                    }
+                    let mut result = Ok(());
+                    for delivery in deliveries {
+                        let delivered =
+                            delivery
+                                .await
+                                .context("Kafka producer stopped")
+                                .and_then(|ack| {
+                                    ack.map_err(|(error, _)| {
+                                        anyhow::Error::new(error)
+                                            .context("Kafka delivery was not acknowledged")
+                                    })
+                                });
+                        result = result.and(delivered.map(|_| ()));
+                    }
+                    result
+                }
+            };
+            if let Err(error) = result {
+                first.log_delivery_error("Kafka", topic, &error);
+                self.reconnect(&clients, &error)?;
+                return Err(error);
+            }
+            packets = &packets[pending.len()..];
+            for (packet, metric) in batch.iter().zip(pending) {
+                metric.acknowledged();
+                packet.acknowledge();
+            }
+        }
+        Ok(())
+    }
+
     async fn messages(&self, table: &Table, packets: Vec<Message>) -> Result<()> {
         if packets.is_empty() {
             return Ok(());
@@ -1144,12 +1265,7 @@ impl Kafka {
         let topic = self.route(&table.db, &table.name)?;
         let ready = self.ready_topic(&topic).await?;
         let partition = (table_hash(&table.db, &table.name) % ready.count as u32) as i32;
-        for packet in packets {
-            self.send_to_topic(&topic, partition, &packet, &ready)
-                .await?;
-            packet.acknowledge();
-        }
-        Ok(())
+        self.send_packets(&topic, partition, &packets, &ready).await
     }
     fn selector(&self, table: &Table) -> Result<Option<&crate::filter::ColumnFilter>> {
         let Some(selectors) = &self.column_selectors else {
@@ -1336,12 +1452,8 @@ impl Kafka {
         for ((topic, partition), frames) in partitions {
             let ready = &dimensions[&topic];
             sends.push(async move {
-                for packet in self.open_packets(frames).await? {
-                    self.send_to_topic(&topic, partition, &packet, ready)
-                        .await?;
-                    packet.acknowledge();
-                }
-                Ok::<_, anyhow::Error>(())
+                let packets = self.open_packets(frames).await?;
+                self.send_packets(&topic, partition, &packets, ready).await
             });
             if sends.len() == PRODUCE_CONCURRENCY {
                 sends.try_next().await?;
@@ -1376,11 +1488,9 @@ impl Kafka {
                 groups.entry(partition).or_default().push(row.clone());
             }
             for (partition, group) in groups {
-                for packet in self.row_packets(table, &group).await? {
-                    self.send_to_topic(&topic, partition as i32, &packet, &ready)
-                        .await?;
-                    packet.acknowledge();
-                }
+                let packets = self.row_packets(table, &group).await?;
+                self.send_packets(&topic, partition as i32, &packets, &ready)
+                    .await?;
             }
             return Ok(());
         }
@@ -1733,6 +1843,16 @@ pub fn table_hash(db: &str, table: &str) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn partition_batches_bound_bytes_and_count_without_splitting_messages() {
+        let mut packets = (0..100).map(|_| Message::default()).collect::<Vec<_>>();
+        assert_eq!(batch_count(&packets, 1 << 20), 64);
+        assert_eq!(batch_count(&packets, 256 + 3 * 64), 3);
+        packets[2].value = vec![0; 1 << 20];
+        assert_eq!(batch_count(&packets, 1 << 20), 2);
+        assert_eq!(batch_count(&packets[2..], 1 << 20), 1);
+    }
+
     #[test]
     fn librdkafka_retransmission_lower_bound_handles_enqueue_bursts_and_resets() {
         let mut tracker = MessageTransmissions::default();

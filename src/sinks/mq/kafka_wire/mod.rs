@@ -525,38 +525,51 @@ fn record_set(
     millis: i64,
     compression: Compression,
 ) -> Result<Vec<u8>> {
+    record_batch(version, std::slice::from_ref(packet), millis, compression)
+}
+
+fn record_batch(
+    version: i16,
+    packets: &[Message],
+    millis: i64,
+    compression: Compression,
+) -> Result<Vec<u8>> {
+    ensure!(!packets.is_empty(), "empty Kafka record batch");
     let mut out = Encoder::default();
-    out.i64(0);
     if version >= 3 {
+        out.i64(0);
+        let mut records = Encoder::default();
         let mut record = Encoder::default();
-        record.i8(0);
-        record.signed(0);
-        record.signed(0);
-        record.signed(if packet.key.is_empty() {
-            -1
-        } else {
-            i64::try_from(packet.key.len())?
-        });
-        record.0.extend(&packet.key);
-        record.signed(if packet.tombstone {
-            -1
-        } else {
-            i64::try_from(packet.value.len())?
-        });
-        record.0.extend(&packet.value);
-        record.signed(0);
+        for (offset, packet) in packets.iter().enumerate() {
+            record.0.clear();
+            record.i8(0);
+            record.signed(0);
+            record.signed(i64::try_from(offset)?);
+            record.signed(if packet.key.is_empty() {
+                -1
+            } else {
+                i64::try_from(packet.key.len())?
+            });
+            record.0.extend(&packet.key);
+            record.signed(if packet.tombstone {
+                -1
+            } else {
+                i64::try_from(packet.value.len())?
+            });
+            record.0.extend(&packet.value);
+            record.signed(0);
+            records.signed(i64::try_from(record.0.len())?);
+            records.0.extend_from_slice(&record.0);
+        }
         let mut payload = Encoder::default();
         payload.i16(compression as i16);
-        payload.i32(0);
+        payload.i32(i32::try_from(packets.len() - 1)?);
         payload.i64(millis);
         payload.i64(millis);
         payload.i64(-1);
         payload.i16(-1);
         payload.i32(0);
-        payload.i32(1);
-        let mut records = Encoder::default();
-        records.signed(i64::try_from(record.0.len())?);
-        records.0.extend(record.0);
+        payload.i32(i32::try_from(packets.len())?);
         payload.0.extend(compression.encode(records.0)?);
         out.i32(i32::try_from(payload.0.len() + 9)?);
         out.i32(0);
@@ -564,31 +577,34 @@ fn record_set(
         out.i32(crc::Crc::<u32>::new(&crc::CRC_32_ISCSI).checksum(&payload.0) as i32);
         out.0.extend(payload.0);
     } else {
-        let mut message = Encoder::default();
-        message.i8(if version >= 2 { 1 } else { 0 });
-        message.i8(compression as i8);
-        if version >= 2 {
-            message.i64(millis);
-        }
-        if compression.is_none() {
-            if packet.key.is_empty() {
-                message.i32(-1)
-            } else {
-                message.bytes(&packet.key)?;
+        for (offset, packet) in packets.iter().enumerate() {
+            out.i64(i64::try_from(offset)?);
+            let mut message = Encoder::default();
+            message.i8(if version >= 2 { 1 } else { 0 });
+            message.i8(compression as i8);
+            if version >= 2 {
+                message.i64(millis);
             }
-            if packet.tombstone {
-                message.i32(-1)
+            if compression.is_none() {
+                if packet.key.is_empty() {
+                    message.i32(-1)
+                } else {
+                    message.bytes(&packet.key)?;
+                }
+                if packet.tombstone {
+                    message.i32(-1)
+                } else {
+                    message.bytes(&packet.value)?;
+                }
             } else {
-                message.bytes(&packet.value)?;
+                message.i32(-1);
+                let inner = record_set(version, packet, millis, Compression::None)?;
+                message.bytes(&compression.encode(inner)?)?;
             }
-        } else {
-            message.i32(-1);
-            let inner = record_set(version, packet, millis, Compression::None)?;
-            message.bytes(&compression.encode(inner)?)?;
+            out.i32(i32::try_from(message.0.len() + 4)?);
+            out.i32(crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(&message.0) as i32);
+            out.0.extend(message.0);
         }
-        out.i32(i32::try_from(message.0.len() + 4)?);
-        out.i32(crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(&message.0) as i32);
-        out.0.extend(message.0);
     }
     Ok(out.0)
 }
@@ -596,7 +612,7 @@ fn produce_request(
     version: i16,
     topic: &str,
     partition: i32,
-    packet: &Message,
+    packets: &[Message],
     millis: i64,
     timeout: i32,
     required_acks: i16,
@@ -612,7 +628,7 @@ fn produce_request(
     out.string(topic, false)?;
     out.i32(1);
     out.i32(partition);
-    out.bytes(&record_set(version, packet, millis, compression)?)?;
+    out.bytes(&record_batch(version, packets, millis, compression)?)?;
     Ok(out.0)
 }
 fn produce_response(data: &[u8], version: i16, topic: &str, partition: i32) -> Result<()> {
@@ -1123,6 +1139,26 @@ impl Client {
         packet: &Message,
         cluster: &str,
         expected_count: Option<i32>,
+        metadata: Option<&Metadata>,
+    ) -> Result<()> {
+        self.send_batch(
+            topic,
+            partition,
+            std::slice::from_ref(packet),
+            cluster,
+            expected_count,
+            metadata,
+        )
+        .await
+    }
+
+    pub(crate) async fn send_batch(
+        &self,
+        topic: &str,
+        partition: i32,
+        packets: &[Message],
+        cluster: &str,
+        expected_count: Option<i32>,
         mut metadata: Option<&Metadata>,
     ) -> Result<()> {
         // Keep later messages in this partition behind this record's retries.
@@ -1147,7 +1183,7 @@ impl Client {
                 .send_once(
                     topic,
                     partition,
-                    packet,
+                    packets,
                     cluster,
                     expected_count,
                     metadata.take(),
@@ -1183,7 +1219,7 @@ impl Client {
         &self,
         topic: &str,
         partition: i32,
-        packet: &Message,
+        packets: &[Message],
         cluster: &str,
         expected_count: Option<i32>,
         metadata: Option<&Metadata>,
@@ -1234,7 +1270,7 @@ impl Client {
             version,
             topic,
             partition,
-            packet,
+            packets,
             millis,
             i32::try_from(self.timeout.as_millis())?,
             self.required_acks,
@@ -1366,7 +1402,7 @@ mod tests {
                             version.produce(),
                             "events",
                             1,
-                            &packet,
+                            std::slice::from_ref(&packet),
                             1767225600000,
                             10000,
                             crate::kafka::acks::ALL,
@@ -1801,6 +1837,43 @@ mod compression_tests {
             },
         )
     }
+    #[test]
+    fn partition_batch_preserves_offsets_nulls_and_record_count() {
+        let packets = [
+            Message {
+                key: vec![1],
+                value: vec![7],
+                ..Default::default()
+            },
+            Message {
+                key: vec![2],
+                tombstone: true,
+                ..Default::default()
+            },
+            Message::default(),
+        ];
+        for compression in [Compression::None, Compression::Lz4, Compression::Zstd] {
+            let bytes = record_batch(7, &packets, 1, compression).unwrap();
+            let plain = plain_records(&bytes, compression, true);
+            assert_eq!(&plain[23..27], &2i32.to_be_bytes());
+            assert_eq!(&plain[57..61], &3i32.to_be_bytes());
+            // Zigzag varints encode offset deltas 0,1,2 and nullable lengths.
+            assert_eq!(
+                &plain[61..],
+                &[16, 0, 0, 0, 2, 1, 2, 7, 0, 14, 0, 0, 2, 2, 2, 1, 0, 12, 0, 0, 4, 1, 0, 0,]
+            );
+        }
+        let legacy = record_batch(2, &packets, 1, Compression::None).unwrap();
+        let mut rest = legacy.as_slice();
+        for (index, packet) in packets.iter().enumerate() {
+            let single = record_set(2, packet, 1, Compression::None).unwrap();
+            assert_eq!(&rest[..8], &(index as i64).to_be_bytes());
+            assert_eq!(&rest[8..single.len()], &single[8..]);
+            rest = &rest[single.len()..];
+        }
+        assert!(rest.is_empty());
+    }
+
     #[test]
     fn pinned_sarama_compressed_sets_keep_headers_crcs_and_records() {
         let cases = cases();
