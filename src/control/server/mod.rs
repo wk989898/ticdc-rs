@@ -148,6 +148,8 @@ pub(crate) fn running_error_code(error: &anyhow::Error) -> &str {
         "CDC:ErrDispatcherFailed"
     } else if error.is::<crate::large_message::TooLarge>() {
         "CDC:ErrMessageTooLarge"
+    } else if crate::kafka::oversized_delivery(error) {
+        "CDC:ErrKafkaSendMessage"
     } else if let Some(route) = error.downcast_ref::<crate::table_route::Error>() {
         route.native_code()
     } else {

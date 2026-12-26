@@ -148,6 +148,21 @@ pub(crate) async fn probe_native_options(spec: &Spec) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn oversized_delivery(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<KafkaError>()
+        .and_then(KafkaError::rdkafka_error_code)
+        == Some(RDKafkaErrorCode::MessageSizeTooLarge)
+}
+
+fn delivery_error(error: anyhow::Error) -> anyhow::Error {
+    if oversized_delivery(&error) {
+        error.context("[CDC:ErrKafkaSendMessage]Kafka rejected an oversized message")
+    } else {
+        error
+    }
+}
+
 pub fn unavailable(error: &anyhow::Error) -> bool {
     error
         .downcast_ref::<KafkaError>()
@@ -914,11 +929,7 @@ impl Kafka {
             .map(|s| s.compile(spec.native_router.as_ref()))
             .transpose()?;
         let claim_publisher = match spec
-            .canal
-            .as_ref()
-            .and_then(|c| c.large_message.as_ref())
-            .or(spec.open_large_message.as_ref())
-            .or(spec.simple.as_ref().and_then(|s| s.large_message.as_ref()))
+            .large_message_policy()
             .and_then(|c| c.claim_check.clone())
         {
             Some(spec) => Some(crate::claim_check::Publisher::open(spec).await?),
@@ -1100,6 +1111,12 @@ impl Kafka {
                 self.spec.max_message_bytes
             );
         }
+        // Tests can change the topic limit after encoding a single wide row
+        // but before the broker receives it, even on a fresh assignment.
+        #[cfg(feature = "failpoints")]
+        if packet.value.len() > self.requested.max_message_bytes {
+            crate::failpoints::value("ticdc-rs/kafka/BeforeSendLargeRecord").await;
+        }
         let clients = self.clients();
         let pending = crate::ticdc_metrics::operations::BrokerMessage::new("kafka");
         let producer = match clients.as_ref() {
@@ -1125,7 +1142,7 @@ impl Kafka {
                 if result.is_ok() && self.spec.required_acks != Some(0) {
                     pending.acknowledged();
                 }
-                return result;
+                return result.map_err(delivery_error);
             }
             Clients::Auto { producer, .. } => producer,
         };
@@ -1150,7 +1167,7 @@ impl Kafka {
             packet.log_delivery_error("Kafka", topic, error);
             self.reconnect(&clients, error)?;
         }
-        result?;
+        result.map_err(delivery_error)?;
         pending.acknowledged();
         Ok(())
     }
@@ -1216,9 +1233,10 @@ impl Kafka {
             }
             prepared.push(pending.finish(self.spec.max_message_bytes)?);
         }
-        crate::open::packets(
+        crate::open::batched_packets(
             prepared,
             self.spec.max_message_bytes,
+            self.requested.max_message_bytes,
             self.spec.max_batch_size,
         )
     }
@@ -2936,6 +2954,10 @@ mod codec_config_tests {
             .err()
             .expect("actual row exceeds one-byte codec budget");
         assert!(error.is::<crate::large_message::TooLarge>());
+        let separate =
+            crate::open::batched_packets(vec![frame(1), frame(2)], 4096, 1, 10001).unwrap();
+        assert_eq!(separate.len(), 2);
+        assert!(separate.iter().all(|p| p.rows_count == 1));
         let packets =
             crate::open::packets(vec![frame(1), frame(2)], i64::MAX as usize, 10001).unwrap();
         assert_eq!(packets.len(), 1);
