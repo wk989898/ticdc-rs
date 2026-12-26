@@ -396,6 +396,7 @@ impl Target {
 
 pub(super) struct ResumeReset {
     pub(super) plan: crate::resume::Plan,
+    pub(super) shared: Option<crate::presence::ManifestStore>,
     pub(super) config: Config,
     pub(super) source: Config,
     pub(super) storage: Option<crate::storage::Spec>,
@@ -413,7 +414,14 @@ impl ResumeReset {
         }
         if self.config.native_sql() {
             pd.protect(&self.key, self.plan.ts).await?;
-            crate::catalog::native::reset(&self.config, &self.key, &self.plan, &mut down).await?;
+            crate::catalog::native::reset(
+                &self.config,
+                &self.key,
+                &self.plan,
+                self.shared.as_ref(),
+                &mut down,
+            )
+            .await?;
             return Ok(pd);
         }
         crate::worker::metadata(&mut down).await?;
@@ -428,6 +436,7 @@ impl ResumeReset {
         };
         pd.protect(&self.key, point).await?;
         if !applied {
+            let schema = self.plan.load_schema(self.shared.as_ref()).await?;
             crate::worker::cancel_stale_ddl(&mut down, &self.key, self.config.authority.as_ref())
                 .await?;
             crate::catalog::cleanup_witness(&mut down, &self.key, true).await?;
@@ -460,7 +469,7 @@ impl ResumeReset {
                     .await?;
             }
             self.plan
-                .apply(&mut down, &self.key, self.config.mq.is_none())
+                .apply(&mut down, &self.key, self.config.mq.is_none(), schema)
                 .await?;
         }
         Ok(pd)

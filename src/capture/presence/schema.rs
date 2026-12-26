@@ -60,6 +60,84 @@ impl ManifestStore {
         Ok(bytes)
     }
 
+    // A controller manifest revision is one staging epoch. Compare the parent
+    // revision on writes only. A published plan must survive unrelated edits
+    // to the manifest while it is being applied on this or a successor node.
+    fn resume_store(&self) -> Result<Self> {
+        // Unsafe GC enumerates every value below /manifest/ as a JSON
+        // controller manifest. Use a sibling namespace for binary chunks.
+        let (root, source) = std::str::from_utf8(&self.key)?
+            .rsplit_once("/manifest/")
+            .context("resume snapshots require a controller manifest")?;
+        let mut chunks = self.clone();
+        chunks.key = format!("{root}/resume/{source}").into_bytes();
+        chunks.revision = 0;
+        Ok(chunks)
+    }
+
+    pub(crate) async fn stage_resume(&self, bytes: &[u8]) -> Result<SchemaRecord> {
+        ensure!(!bytes.is_empty(), "empty resume snapshot");
+        let data = SchemaRecord::new(self.revision(), bytes);
+        let chunks = self.resume_store()?;
+        let mut request = self.prepare_records(&[], vec![])?;
+        for (index, part) in bytes.chunks(CHUNK).enumerate() {
+            request.success = vec![put(&chunks.schema_key(&data, index), part, 0)];
+            self.clone().commit_prepared(request.clone()).await?;
+        }
+        Ok(data)
+    }
+
+    pub(crate) async fn resume_snapshot(&self, data: &SchemaRecord) -> Result<Vec<u8>> {
+        self.resume_store()?.schema_record(data).await
+    }
+
+    // Staged chunks become reachable only through the manifest CAS. Discard
+    // losing writers in this epoch and previously published, retired plans
+    // in that same transaction. A crash before CAS leaves the epoch open
+    // for the next owner to finish cleaning up.
+    pub(crate) fn prepare_resume(
+        &self,
+        request: &mut TxnRequest,
+        publish: Option<&SchemaRecord>,
+        retired: impl IntoIterator<Item = u64>,
+        staging: bool,
+    ) -> Result<()> {
+        let mut retired = retired.into_iter().peekable();
+        if !staging && publish.is_none() && retired.peek().is_none() {
+            return Ok(());
+        }
+        let chunks = self.resume_store()?;
+        let start = chunks.schema_prefix(self.revision());
+        let end = crate::discovery::prefix_end(&start);
+        if let Some(data) = publish {
+            ensure!(
+                data.epoch == self.revision(),
+                "resume staging revision changed"
+            );
+            let mut keep = start.clone();
+            keep.extend_from_slice(&data.digest);
+            request.success.push(delete_schema(start, keep.clone()));
+            request
+                .success
+                .push(delete_schema(crate::discovery::prefix_end(&keep), end));
+        } else if staging {
+            request.success.push(delete_schema(start, end));
+        }
+        for epoch in retired {
+            ensure!(epoch < self.revision(), "invalid retired resume epoch");
+            let prefix = chunks.schema_prefix(epoch);
+            request.success.push(delete_schema(
+                prefix.clone(),
+                crate::discovery::prefix_end(&prefix),
+            ));
+        }
+        ensure!(
+            request.success.len() <= 128,
+            ManifestCapacity("resume cleanup exceeds etcd transaction limits")
+        );
+        Ok(())
+    }
+
     // All puts compare the assignment and old head revision. Concurrent
     // writers at that revision can only overwrite identical chunk contents.
     // After publication no writer can stage anything into the same epoch.

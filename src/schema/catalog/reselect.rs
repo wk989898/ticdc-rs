@@ -27,6 +27,7 @@ impl Catalog {
         after
             .tables
             .retain(|member| tables.iter().any(|table| member.schema["id"] == table.id));
+        let filter = config.event_filter.compile()?;
         for table in tables {
             if let Some(member) = after.tables.iter().find(|m| m.schema["id"] == table.id) {
                 let saved = member.table()?;
@@ -38,13 +39,7 @@ impl Catalog {
                 );
                 continue;
             }
-            let key = after.add(&table)?;
-            after
-                .tables
-                .iter_mut()
-                .find(|m| m.key == key)
-                .unwrap()
-                .filtered_data = config.event_filter.compile()?.divergent(&table);
+            after.add_selected(&table, config, &filter)?;
         }
         after.views = selected.views;
         for view in &mut after.views {
@@ -230,6 +225,47 @@ mod tests {
             views,
         }
     }
+    #[tokio::test]
+    async fn resume_and_reselection_filter_source_names_before_routing() -> Result<()> {
+        let mut config = Config::from_env()?;
+        config.table_route = serde_json::from_value(json!({"rules":[{
+            "matcher":["selection_test.*"], "target-schema":"{schema}_dst", "target-table":"{table}_copy"
+        }]}))?;
+        config.event_filter = serde_json::from_value(json!({"event_filters":[{
+            "matcher":["selection_test.a"], "ignore_event":["insert"]
+        }]}))?;
+        let spec = fixture().filter;
+        let sources = [table(101, "a"), table(102, "b")];
+        for bdr in [false, true] {
+            config.bdr_mode = bdr;
+            let expected =
+                Catalog::baseline(&config, &spec, selected(&sources, vec![]).tables, vec![])?;
+            let plan = crate::resume::Plan::new(
+                "reset".into(),
+                123,
+                selected(&sources, vec![]).tables,
+                vec![],
+                Some(spec.clone()),
+                &config,
+            )?;
+            let saved: crate::resume::Plan = serde_json::from_slice(&serde_json::to_vec(&plan)?)?;
+            let resumed: Catalog = saved.load_schema(None).await?;
+            let empty = Catalog::baseline(&config, &spec, vec![], vec![])?;
+            let expanded = empty.reselected(&spec, selected(&sources, vec![]), &config)?;
+            for state in [&resumed, &expanded] {
+                assert_eq!(
+                    serde_json::to_value(state)?,
+                    serde_json::to_value(&expected)?
+                );
+                assert!(state.tables[0].filtered_data);
+                assert_eq!(state.tables[1].filtered_data, bdr);
+                assert_eq!(state.tables[0].table()?.target_db(), "selection_test_dst");
+                assert_eq!(state.tables[1].table()?.target_name(), "b_copy");
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn replacement_keeps_retained_members_and_never_reuses_a_removed_identity() {
         let mut before = fixture();

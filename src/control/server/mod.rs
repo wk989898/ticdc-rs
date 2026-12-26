@@ -540,6 +540,9 @@ struct Manager {
     address: String,
     manifest: Manifest,
     shared: Option<crate::presence::ManifestStore>,
+    // Also true on takeover: a previous owner may have staged chunks
+    // without publishing an intent at the current manifest revision.
+    resume_staging: bool,
     native_records: BTreeMap<String, crate::presence::Record>,
     gc_updates: watch::Sender<Option<GcState>>,
     directory: PathBuf,
@@ -818,6 +821,7 @@ impl Manager {
             address,
             manifest,
             shared: Some(shared),
+            resume_staging: true,
             native_records: BTreeMap::new(),
             gc_updates: watch::channel(None).0,
             directory,
@@ -882,7 +886,21 @@ impl Manager {
                 ensure!(record.value.is_some(), "observed native status is missing");
                 records.push((record.clone(), record.value));
             }
-            Some(shared.prepare_records(&bytes, records)?)
+            let mut request = shared.prepare_records(&bytes, records)?;
+            let retired = self.manifest.feeds.iter().filter_map(|(id, entry)| {
+                let old = entry.resume.as_ref()?;
+                let data = old.schema_ref.as_ref()?;
+                let current = next.feeds.get(id).and_then(|feed| feed.resume.as_ref());
+                (!current.is_some_and(|plan| plan.token == old.token)).then_some(data.epoch)
+            });
+            let publish = next
+                .feeds
+                .values()
+                .filter_map(|entry| entry.resume.as_ref())
+                .filter_map(|plan| plan.schema_ref.as_ref())
+                .find(|record| record.epoch == shared.revision());
+            shared.prepare_resume(&mut request, publish, retired, self.resume_staging)?;
+            Some(request)
         } else {
             None
         };
@@ -942,6 +960,7 @@ impl Manager {
                         && entry.generation == previous.generation
                 })
             });
+            self.resume_staging = false;
             self.manifest = next;
         }
         pending.0 = None;
@@ -1377,6 +1396,7 @@ impl Manager {
         source.gc_revision = self.shared.as_ref().map(|shared| shared.revision());
         Ok(recovery::ResumeReset {
             plan: entry.resume.clone().context("missing resume intent")?,
+            shared: self.shared.clone(),
             config: self.config(id),
             source,
             storage: entry.storage.clone(),
@@ -1507,6 +1527,22 @@ impl Manager {
         let error = failure.error.clone();
         let gc = failure.gc;
         let bootstrap_capture = failure.bootstrap_capture.clone();
+        // Resolve the boundary before consuming the failure. Transient read
+        // errors leave it queued for the next recovery round.
+        let bootstrap =
+            if let (Some(capture), Some(authority)) = (bootstrap_capture, &self.base.authority) {
+                if bootstrap::schema_failure(&error) {
+                    Some((
+                        capture,
+                        authority.captures().await?,
+                        self.bootstrap_checkpoint(id).await?,
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
         let mut next = self.manifest.clone();
         let feed = next.feeds.get_mut(id).context("missing failed changefeed")?;
         feed.draining = feed.redo.is_some();
@@ -1519,11 +1555,9 @@ impl Manager {
             self.coordinator_operations.complete(&operation);
         }
         self.recovery.failures.remove(id);
-        if let (Some(capture), Some(authority)) = (bootstrap_capture, &self.base.authority) {
-            if bootstrap::schema_failure(&error) {
-                let members = authority.captures().await?;
-                self.retain_bootstrap(id, capture, members).await?;
-            }
+        if let Some((capture, members, checkpoint)) = bootstrap {
+            self.retain_bootstrap(id, capture, members, checkpoint)
+                .await?;
         }
         Ok(())
     }
@@ -3480,22 +3514,38 @@ async fn resume_native_reserved(
         )
     }
     .await;
-    let plan = match prepared {
+    let mut plan = match prepared {
         Ok(plan) => plan,
         Err(error) => {
             let _ = pd.release(&owner).await;
             return Err(resume_error(error));
         }
     };
-    let target = {
+    // Do not hold the coordinator lock during compression or chunk I/O.
+    let encoded = plan.encode_snapshot()?;
+    let target = loop {
         let mut manager = state.lock().await;
+        if let Some(shared) = manager.shared.clone() {
+            manager.resume_staging = true;
+            drop(manager);
+            let staged = shared.stage_resume(&encoded).await;
+            manager = state.lock().await;
+            if manager.shared.as_ref().map(|s| s.revision()) != Some(shared.revision()) {
+                // Another manifest update retired our staging epoch.
+                continue;
+            }
+            plan.publish(staged?);
+        }
         let mut next = manager.manifest.clone();
         next.feeds.get_mut(id).unwrap().resume = Some(plan);
         // An ambiguous manifest write leaves bounded temporary GC protection.
         manager.persist(next).await?;
-        manager.resume_target(id)?
+        break manager.resume_target(id)?;
     };
-    finish_reserved_reset(state, id, target).await.map_err(resume_error)?;
+    drop(encoded);
+    finish_reserved_reset(state, id, target)
+        .await
+        .map_err(resume_error)?;
     Ok(Json(json!({})))
 }
 
@@ -5974,6 +6024,7 @@ mod tests {
                     feeds: BTreeMap::new(),
                 },
                 shared: None,
+                resume_staging: false,
                 native_records: BTreeMap::new(),
                 gc_updates: watch::channel(None).0,
                 directory,
@@ -5995,6 +6046,105 @@ mod tests {
             rx,
         )
     }
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn versioned_catalog_recovers_staged_resume_after_coordinator_change() -> Result<()> {
+        use crate::presence::Presence;
+        use rand::{RngCore, SeedableRng};
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD")?;
+        let cluster = format!("resume-{}", uuid::Uuid::new_v4());
+        let (mut manager, _rx) = manager();
+        let directory = manager.directory.clone();
+        let (failed, _old) = watch::channel(false);
+        let mut owner = Presence::register(&endpoint, &cluster, "127.0.0.1:1", failed).await?;
+        assert!(owner.try_lead().await?);
+        manager.shared = Some(owner.manifest(&cluster, 1));
+        manager.manifest.binding.cdc_cluster_id = cluster.clone();
+        let mut next = manager.manifest.clone();
+        for id in ["feed", "other"] {
+            next.feeds.insert(
+                id.into(),
+                serde_json::from_value(json!({
+                    "id":id,"table":"test.items","snapshot":false,"start_ts":5,
+                    "batch_size":8,"state":"stopped","error":null
+                }))?,
+            );
+        }
+        manager.persist(next).await?;
+        let old_store = manager.shared.clone().unwrap();
+        let abandoned = old_store.stage_resume(b"interrupted").await?;
+        let mut noise = vec![0; 1200 * 1024];
+        rand::rngs::StdRng::seed_from_u64(52).fill_bytes(&mut noise);
+        let schema = json!({"comment":hex::encode(noise)});
+        let mut plan: crate::resume::Plan = serde_json::from_value(json!({
+            "token":"first","ts":7,"schema":schema
+        }))?;
+        let encoded = plan.encode_snapshot()?;
+        assert!(encoded.len() > crate::presence::MANIFEST_BYTES);
+        let published = old_store.stage_resume(&encoded).await?;
+        plan.publish(published.clone());
+        let mut next = manager.manifest.clone();
+        next.feeds.get_mut("feed").unwrap().resume = Some(plan);
+        assert!(serde_json::to_vec_pretty(&next)?.len() < 8192);
+        manager.persist(next).await?;
+        let manifest_prefix = format!("/tidb/ticdc-rs/{cluster}/manifest/");
+        let (keys, _) = manager
+            .shared
+            .as_ref()
+            .unwrap()
+            .native_key_page(manifest_prefix.as_bytes(), None)
+            .await?;
+        assert_eq!(keys.len(), 1, "staging leaked into manifest discovery");
+        assert!(old_store.stage_resume(b"stale").await.is_err());
+        assert!(old_store.resume_snapshot(&abandoned).await.is_err());
+        owner.close().await;
+        let (failed, _new) = watch::channel(false);
+        let mut successor = Presence::register(&endpoint, &cluster, "127.0.0.1:2", failed).await?;
+        assert!(successor.try_lead().await?);
+        let mut store = successor.manifest(&cluster, 1);
+        manager.manifest = serde_json::from_slice(&store.load().await?.unwrap())?;
+        manager.shared = Some(store.clone());
+        manager.resume_staging = true;
+        let reset = manager.resume_target("feed")?;
+        let interrupted = store.stage_resume(b"never published").await?;
+        manager.persist(manager.manifest.clone()).await?;
+        assert!(store.resume_snapshot(&interrupted).await.is_err());
+        let loaded: Value = reset.plan.load_schema(reset.shared.as_ref()).await?;
+        assert_eq!(loaded, schema);
+        let mut wrong = reset.plan.clone();
+        wrong.ts += 1;
+        assert!(wrong.load_schema::<Value>(Some(&store)).await.is_err());
+        // Replacing a plan must keep the previous one available until CAS.
+        let mut replacement: crate::resume::Plan = serde_json::from_value(json!({
+            "token":"replacement","ts":9,"schema":{"id":42}
+        }))?;
+        let data = manager
+            .shared
+            .as_ref()
+            .unwrap()
+            .stage_resume(&replacement.encode_snapshot()?)
+            .await?;
+        replacement.publish(data.clone());
+        let mut next = manager.manifest.clone();
+        next.feeds.get_mut("feed").unwrap().resume = Some(replacement.clone());
+        assert_eq!(store.resume_snapshot(&published).await?, encoded);
+        manager.persist(next).await?;
+        assert!(store.resume_snapshot(&published).await.is_err());
+        assert_eq!(
+            replacement.load_schema::<Value>(Some(&store)).await?,
+            json!({"id":42})
+        );
+        manager.complete_resume("feed", &replacement, false).await?;
+        assert!(store.resume_snapshot(&data).await.is_err());
+        assert!(manager.manifest.feeds["feed"].resume.is_none());
+        assert_eq!(manager.manifest.feeds["feed"].checkpoint_override, Some(9));
+        assert!(manager.manifest.feeds.contains_key("other"));
+        successor.close().await;
+        drop(manager);
+        fs::remove_dir_all(directory)?;
+        Ok(())
+    }
+
     #[tokio::test]
     #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
     async fn shared_sink_admission_releases_manager_and_rechecks_create_name() {

@@ -142,7 +142,7 @@ impl Replay {
     }
 }
 
-pub(super) fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
+pub(crate) fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
     let encoder = zstd::stream::Encoder::new(Vec::new(), 1)?;
     let mut writer = std::io::BufWriter::with_capacity(64 * 1024, encoder);
     serde_json::to_writer(&mut writer, value)?;
@@ -296,6 +296,17 @@ impl Head {
         )
         .await
     }
+}
+
+// An acknowledged reset can be retried after the snapshot has been published
+// but before the coordinator has removed the intent from its manifest.
+pub(super) fn reset_matches(raw: &[u8], token: &str) -> Result<bool> {
+    let saved = if raw.starts_with(MAGIC) {
+        Head::parse(raw)?.reset
+    } else {
+        decode(raw)?.reset
+    };
+    Ok(saved.as_deref() == Some(token))
 }
 
 pub(super) async fn read(config: &Config, store: &ManifestStore, raw: &[u8]) -> Result<State> {
@@ -627,6 +638,30 @@ mod tests {
             serde_json::to_value(replay.finish())?,
             serde_json::to_value(last)?
         );
+        Ok(())
+    }
+
+    #[test]
+    fn reset_retry_uses_token_without_fetching_history() -> Result<()> {
+        let head = Head {
+            ts: 10,
+            reset: Some("done".into()),
+            intent: None,
+            versions: vec![version(10, true)],
+        };
+        let mut raw = MAGIC.to_vec();
+        raw.extend(encode(&head)?);
+        assert!(reset_matches(&raw, "done")?);
+        assert!(!reset_matches(&raw, "another")?);
+        let legacy = State {
+            ts: 10,
+            catalog: catalog(),
+            pending: None,
+            witness: None,
+            reset: head.reset,
+        };
+        assert!(reset_matches(&encode(&legacy)?, "done")?);
+        assert!(reset_matches(MAGIC, "done").is_err());
         Ok(())
     }
 

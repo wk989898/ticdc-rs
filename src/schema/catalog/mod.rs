@@ -89,6 +89,42 @@ pub(crate) struct Catalog {
     pub(crate) views: Vec<Value>,
 }
 impl Catalog {
+    // Build delivery metadata from source names before projecting any routes.
+    pub(crate) fn baseline(
+        config: &Config,
+        spec: &Spec,
+        tables: Vec<Value>,
+        views: Vec<Value>,
+    ) -> Result<Self> {
+        let mut catalog = Self {
+            catalog_version: 1,
+            table_route: config.table_route.clone(),
+            filter: spec.clone(),
+            force_replicate: config.force_replicate,
+            next_key: 1,
+            tables: Vec::with_capacity(tables.len()),
+            views,
+        };
+        let filter = config.event_filter.compile()?;
+        for schema in tables {
+            let table = Table::from_value(&schema, "", "")?;
+            catalog.add_selected(&table, config, &filter)?;
+        }
+        catalog.route_tables()?;
+        Ok(catalog)
+    }
+
+    fn add_selected(
+        &mut self,
+        table: &Table,
+        config: &Config,
+        filter: &crate::event_filter::Engine,
+    ) -> Result<()> {
+        self.add(table)?;
+        self.tables.last_mut().unwrap().filtered_data = config.bdr_mode || filter.divergent(table);
+        Ok(())
+    }
+
     pub(crate) fn route_tables(&mut self) -> Result<()> {
         if self.table_route.is_empty() {
             return Ok(());
@@ -606,27 +642,7 @@ impl Multi {
             };
             config.check_baseline(ts)?;
             pd.protect(&feed, ts).await?;
-            let mut catalog = Catalog {
-                catalog_version: 1,
-                table_route: config.table_route.clone(),
-                filter: spec.clone(),
-                force_replicate: config.force_replicate,
-                next_key: 1,
-                tables: Vec::new(),
-                views,
-            };
-            for table in before {
-                let table = Table::from_value(&table, "", "")?;
-                let key = catalog.add(&table)?;
-                catalog
-                    .tables
-                    .iter_mut()
-                    .find(|m| m.key == key)
-                    .unwrap()
-                    .filtered_data =
-                    config.bdr_mode || config.event_filter.compile()?.divergent(&table);
-            }
-            catalog.route_tables()?;
+            let catalog = Catalog::baseline(&config, &spec, before, views)?;
             for table in catalog.tables()? {
                 if config.mq.is_none() {
                     worker::track_table(&mut down, &feed, table.target_db(), table.target_name())

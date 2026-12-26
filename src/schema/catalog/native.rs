@@ -78,7 +78,7 @@ fn decode(bytes: &[u8]) -> Result<State> {
 }
 
 pub(super) mod history;
-pub(crate) use history::{barrier, pending_ts, physical_catalog};
+pub(crate) use history::{barrier, encode as encode_snapshot, pending_ts, physical_catalog};
 
 pub(crate) async fn read(config: &Config, feed: &str) -> Result<Option<State>> {
     let mut store = store(config, feed)?;
@@ -96,22 +96,24 @@ pub(crate) async fn reset(
     config: &Config,
     feed: &str,
     plan: &crate::resume::Plan,
+    shared: Option<&ManifestStore>,
     down: &mut MySqlConnection,
 ) -> Result<()> {
     let mut store = store(config, feed)?;
     let previous = store.load().await?;
     if let Some(bytes) = &previous {
-        if history::read(config, &store, bytes).await?.reset.as_ref() == Some(&plan.token) {
+        if history::reset_matches(bytes, &plan.token)? {
             return Ok(());
         }
     }
+    let catalog = plan.load_schema(shared).await?;
     clear_markers(config, feed, down).await?;
     history::snapshot(
         config,
         &mut store,
         &State {
             ts: plan.ts,
-            catalog: serde_json::from_value(plan.schema.clone())?,
+            catalog,
             pending: None,
             witness: None,
             reset: Some(plan.token.clone()),
@@ -153,23 +155,7 @@ pub(super) async fn initialize(
         config.check_baseline(start)?;
         let ts = config.recovery_checkpoint(feed, start).await?;
         let selected = snapshot(config, spec, pd, feed, ts).await?;
-        let mut catalog = Catalog {
-            catalog_version: 1,
-            filter: spec.clone(),
-            table_route: config.table_route.clone(),
-            force_replicate: config.force_replicate,
-            next_key: 1,
-            tables: vec![],
-            views: selected.views,
-        };
-        let filter = config.event_filter.compile()?;
-        for schema in selected.tables {
-            let table = Table::from_value(&schema, "", "")?;
-            catalog.add(&table)?;
-            catalog.tables.last_mut().unwrap().filtered_data =
-                config.bdr_mode || filter.divergent(&table);
-        }
-        catalog.route_tables()?;
+        let catalog = Catalog::baseline(config, spec, selected.tables, selected.views)?;
         if !(config.keyspace.is_some() && config.checkpoint_override) && ts == start {
             clear_markers(config, feed, down).await?;
         }

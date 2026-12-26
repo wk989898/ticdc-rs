@@ -25,10 +25,11 @@ use `--features failpoints,pprof`.
 
 ## Native SQL catalog recovery
 
-Point `BLACKHOLE_TEST_PD` at an isolated test PD with embedded etcd. The two
+Point `BLACKHOLE_TEST_PD` at an isolated test PD with embedded etcd. The four
 ignored tests register temporary captures and write real history records.
 They cover interrupted staging, snapshots larger than 1 MiB, stale writers,
-DDL replay, cache recovery, legacy migration, rotation and removal.
+DDL replay, cache recovery, legacy migration, rotation, removal, coordinator
+takeover during a checkpoint override and bootstrap with unavailable chunks.
 
 ```sh
 BLACKHOLE_TEST_PD=http://127.0.0.1:2379 cargo test --locked versioned_catalog_recovers -- --ignored
@@ -36,6 +37,10 @@ BLACKHOLE_TEST_PD=http://127.0.0.1:2379 cargo test --locked versioned_catalog_re
 
 For end-to-end checkpoint recovery, include `pd-ctl` in the [integration
 bundle](integration_tests/README.md) and enable failpoints on the server.
+The checkpoint override case also creates a wide catalog on both sides and
+verifies delivery of a row committed after the requested checkpoint. A second
+feed exercises a checkpoint override with BDR, a source-side delete filter
+and a renamed target table.
 
 ```sh
 cargo build --locked --features failpoints

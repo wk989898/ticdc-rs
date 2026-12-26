@@ -372,11 +372,32 @@ async fn observe(
 }
 
 impl Manager {
+    pub(super) async fn bootstrap_checkpoint(&self, id: &str) -> Result<u64> {
+        let entry = &self.manifest.feeds[id];
+        let seed = entry
+            .checkpoint_override
+            .or(entry.start_ts)
+            .context("bootstrap start timestamp absent")?;
+        let config = maintainer::project(self.base.clone(), entry);
+        if config.native_sql() {
+            let feed = self.key(id);
+            let barrier = crate::catalog::native::barrier(&config, &feed)
+                .await?
+                .unwrap_or(seed);
+            return config.recovery_checkpoint(&feed, barrier).await;
+        }
+        Ok(self.info(id).await?["checkpoint_tso"]
+            .as_u64()
+            .filter(|ts| *ts > 0)
+            .unwrap_or(seed))
+    }
+
     pub(super) async fn retain_bootstrap(
         &mut self,
         id: &str,
         maintainer: String,
         members: Vec<(String, String)>,
+        checkpoint: u64,
     ) -> Result<()> {
         self.cancel_bootstrap(id).await?;
         let coordinator = self
@@ -385,16 +406,6 @@ impl Manager {
             .as_ref()
             .context("bootstrap coordinator absent")?;
         let feed = self.key(id);
-        let fallback = self.manifest.feeds[id]
-            .start_ts
-            .context("bootstrap start timestamp absent")?;
-        let checkpoint = match self.info(id).await {
-            Ok(info) => info["checkpoint_tso"]
-                .as_u64()
-                .filter(|ts| *ts > 0)
-                .unwrap_or(fallback),
-            Err(_) => fallback,
-        };
         let work = Work {
             active: true,
             feed: feed.clone(),
@@ -495,6 +506,63 @@ pub(super) async fn list(State(state): State<Shared>) -> Json<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn versioned_catalog_recovers_bootstrap_progress_without_schema_replay() -> Result<()> {
+        use crate::presence::{Presence, SchemaRecord};
+        let (mut manager, _rx) = super::super::tests::manager();
+        let directory = manager.directory.clone();
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD")?;
+        let cluster = format!("bootstrap-{}", uuid::Uuid::new_v4());
+        let mut presence =
+            Presence::register(&endpoint, &cluster, &manager.address, manager.fatal.clone())
+                .await?;
+        assert!(presence.try_lead().await?);
+        let owner = presence.authority()?;
+        manager.base.authority = Some(owner.clone());
+        let mut entry: Entry = serde_json::from_value(json!({"id":"test","table":"test.items",
+            "snapshot":false,"start_ts":5,"checkpoint_override":10,"batch_size":8,"state":"failed","error":"GC"}))?;
+        entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
+            sink_uri: "mysql://root@target:3306".into(),
+            downstream: Some("mysql://root@target:3306".into()),
+            replica: crate::config_binding::replica_defaults(),
+            created_at: "2026-11-18T00:00:00Z".into(),
+            gid: crate::native_create::Gid::new(),
+            epoch: None,
+            creator_version: None,
+        });
+        manager.manifest.feeds.insert("test".into(), entry);
+        let feed = manager.key("test");
+        let config = manager.config("test");
+        let progress = config.sql_progress.as_ref().unwrap();
+        let mut store = owner.checkpoint_store(&progress.catalog_key(&feed));
+        assert_eq!(manager.bootstrap_checkpoint("test").await?, 10);
+        // A valid head with deliberately absent chunks. A full read must fail.
+        let mut head = b"TSCH\x02".to_vec();
+        head.extend(crate::catalog::native::encode_snapshot(&json!({
+            "ts":20, "versions":[{"ts":20,"snapshot":true,"data":SchemaRecord::new(0,b"missing")}]
+        }))?);
+        store.commit(head).await?;
+        assert!(crate::catalog::native::read(&config, &feed).await.is_err());
+        assert_eq!(manager.bootstrap_checkpoint("test").await?, 20);
+        let mut cp = manager.progress_store("test").unwrap();
+        cp.commit(serde_json::to_vec(
+            &json!({"identity":progress::identity(&manager.manifest.feeds["test"]),
+            "checkpoint":30}),
+        )?)
+        .await?;
+        assert_eq!(manager.bootstrap_checkpoint("test").await?, 30);
+        store.commit(b"corrupt".to_vec()).await?;
+        assert!(manager.bootstrap_checkpoint("test").await.is_err());
+        store.clear().await?;
+        cp.clear().await?;
+        presence.close().await;
+        drop(manager);
+        fs::remove_dir_all(directory)?;
+        Ok(())
+    }
 
     #[tokio::test]
     async fn cancelled_stop_retains_the_observer_join_until_it_can_be_retried() {

@@ -51,7 +51,11 @@ pub(crate) fn check_target_id(target: Option<&str>, source: u64) -> Result<()> {
 pub(crate) struct Plan {
     pub token: String,
     pub ts: u64,
-    pub schema: Value,
+    // Previous releases put the full JSON schema here.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    schema: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_ref: Option<crate::presence::SchemaRecord>,
 }
 impl Plan {
     pub async fn applied(&self, down: &mut MySqlConnection, feed: &str) -> Result<bool> {
@@ -72,20 +76,7 @@ impl Plan {
         config: &worker::Config,
     ) -> Result<Self> {
         let schema = if let Some(filter) = filter {
-            let mut catalog = Catalog {
-                catalog_version: 1,
-                table_route: config.table_route.clone(),
-                filter,
-                force_replicate: config.force_replicate,
-                next_key: 1,
-                tables: vec![],
-                views,
-            };
-            for table in tables {
-                catalog.add(&Table::from_value(&table, "", "")?)?;
-            }
-            catalog.route_tables()?;
-            serde_json::to_value(catalog)?
+            serde_json::to_value(Catalog::baseline(config, &filter, tables, views)?)?
         } else {
             ensure!(tables.len() <= 1, "historical table name is ambiguous");
             match tables.into_iter().next() {
@@ -101,7 +92,47 @@ impl Plan {
                 }
             }
         };
-        Ok(Self { token, ts, schema })
+        Ok(Self {
+            token,
+            ts,
+            schema,
+            schema_ref: None,
+        })
+    }
+
+    pub(crate) fn encode_snapshot(&self) -> Result<Vec<u8>> {
+        ensure!(
+            self.schema_ref.is_none() && !self.schema.is_null(),
+            "missing inline resume schema"
+        );
+        crate::catalog::native::encode_snapshot(&(&self.token, self.ts, &self.schema))
+    }
+
+    pub(crate) fn publish(&mut self, record: crate::presence::SchemaRecord) {
+        self.schema = Value::Null;
+        self.schema_ref = Some(record);
+    }
+
+    pub(crate) async fn load_schema<T: serde::de::DeserializeOwned>(
+        &self,
+        shared: Option<&crate::presence::ManifestStore>,
+    ) -> Result<T> {
+        let Some(data) = &self.schema_ref else {
+            ensure!(!self.schema.is_null(), "missing resume schema");
+            return Ok(serde_json::from_value(self.schema.clone())?);
+        };
+        ensure!(self.schema.is_null(), "ambiguous resume schema");
+        let bytes = shared
+            .context("missing shared resume store")?
+            .resume_snapshot(data)
+            .await?;
+        let (token, ts, schema): (String, u64, T) =
+            serde_json::from_reader(zstd::stream::Decoder::new(bytes.as_slice())?)?;
+        ensure!(
+            token == self.token && ts == self.ts,
+            "resume snapshot identity mismatch"
+        );
+        Ok(schema)
     }
 
     pub async fn apply(
@@ -109,6 +140,7 @@ impl Plan {
         down: &mut MySqlConnection,
         feed: &str,
         sql_target: bool,
+        schema: Value,
     ) -> Result<()> {
         worker::metadata(down).await?;
         let mut tx = down.begin().await?;
@@ -151,9 +183,9 @@ impl Plan {
             .execute(&mut *tx)
             .await?;
         }
-        let mut members = vec![(feed.to_owned(), self.schema.clone())];
-        if crate::catalog::is_catalog(&self.schema) {
-            let catalog: Catalog = serde_json::from_value(self.schema.clone())?;
+        let mut members = vec![(feed.to_owned(), schema.clone())];
+        if crate::catalog::is_catalog(&schema) {
+            let catalog: Catalog = serde_json::from_value(schema)?;
             if sql_target {
                 for view in &catalog.views {
                     let (db, name) = crate::view_ddl::name(view)?;

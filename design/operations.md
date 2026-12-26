@@ -418,6 +418,21 @@ cluster, keyspace and digest across sorter restarts. A new capture, a missing
 cache entry or a checksum failure triggers a read from etcd. Encrypted captures
 skip the local cache.
 
+When resuming with an explicit checkpoint, the coordinator stages a compressed
+snapshot in PD etcd before updating the changefeed manifest. The 1 MiB manifest
+limit still applies to task configuration and the snapshot reference. The
+snapshot itself can span multiple 512 KiB chunks. Allow space for the temporary
+snapshot alongside the old catalog and the new baseline. A successor can
+continue the published reset using its token and checkpoint. Completing,
+replacing or removing the plan retires its chunks in the same transaction.
+An interrupted upload that did not publish a plan is cleaned up on the next
+manifest commit. The coordinator can still read older inline reset plans.
+
+SQL bootstrap reads the catalog head and confirmed coordinator checkpoint to
+choose a retry point. If either read fails, recovery retries the lookup. A
+missing catalog uses the configured checkpoint override or start timestamp
+as the baseline.
+
 This release can read the previous single-value catalog. The next DDL, reset or
 selection change migrates it. Older binaries cannot read the new format. Upgrade
 all captures that can own a feed before resuming writes. Keep a consistent
