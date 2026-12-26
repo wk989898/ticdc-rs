@@ -464,7 +464,15 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     .and_then(Value::as_object_mut)
                 {
                     codec.remove("max_batch_size");
-                    if replica["sink"]["protocol"] == "debezium-avro" {
+                    if replica["sink"]["protocol"] == "avro" {
+                        codec.remove("avro_include_before_value");
+                        codec.remove("avro_enable_watermark");
+                        codec.remove("enable_tidb_extension");
+                    }
+                    if matches!(
+                        replica["sink"]["protocol"].as_str(),
+                        Some("avro" | "debezium-avro")
+                    ) {
                         codec.remove("avro_decimal_handling_mode");
                         codec.remove("avro_bigint_unsigned_handling_mode");
                     }

@@ -347,6 +347,22 @@ impl Spec {
         canal.bind_output_row_key(uri)?;
         let mut simple = crate::simple::Config::default();
         let mut avro = crate::avro::Config::default();
+        if let Some(codec) = configured
+            .map(|kafka| &kafka["codec_config"])
+            .filter(|_| protocol == "avro")
+        {
+            avro.include_before_value = codec["avro_include_before_value"]
+                .as_bool()
+                .unwrap_or(false);
+            avro.watermark = codec["avro_enable_watermark"].as_bool().unwrap_or(false);
+            canal.enable_tidb_extension = codec["enable_tidb_extension"].as_bool().unwrap_or(false);
+            if let Some(mode) = codec["avro_decimal_handling_mode"].as_str() {
+                avro.decimal = mode.into();
+            }
+            if let Some(mode) = codec["avro_bigint_unsigned_handling_mode"].as_str() {
+                avro.unsigned = mode.into();
+            }
+        }
         let mut debezium = crate::debezium::Config::default();
         let native_limits = if native_protocol.is_some() {
             let mut limits = crate::codec_config::Limits::default();
@@ -416,6 +432,7 @@ impl Spec {
                 "avro-decimal-handling-mode" => avro.decimal = value.to_string(),
                 "avro-bigint-unsigned-handling-mode" => avro.unsigned = value.to_string(),
                 "avro-enable-watermark" => avro.watermark = value.parse()?,
+                "avro-include-before-value" => avro.include_before_value = value.parse()?,
                 "simple-include-start-ts" => simple.include_start_ts = Some(value.parse()?),
                 "encoding-format" if !value.is_empty() => {
                     simple.encoding_format = value.to_string()
@@ -472,6 +489,10 @@ impl Spec {
         ensure!(
             protocol == "debezium" || !seen.contains("debezium-disable-schema"),
             "debezium-disable-schema requires protocol=debezium"
+        );
+        ensure!(
+            protocol == "avro" || !seen.contains("avro-include-before-value"),
+            "avro-include-before-value requires protocol=avro"
         );
         ensure!(
             matches!(protocol.as_str(), "avro" | "debezium-avro")

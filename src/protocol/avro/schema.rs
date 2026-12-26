@@ -39,6 +39,7 @@ pub(super) struct Plan {
     pub schema: Value,
     pub fields: Vec<Field>,
     pub extension: bool,
+    pub include_before_value: bool,
     pub checksum: bool,
 }
 impl Plan {
@@ -224,10 +225,21 @@ impl Plan {
                 elements,
             });
         }
+        let name = sanitize(table.target_name());
+        let namespace = namespace(&cfg.keyspace, table.target_db());
+        let include_before_value = cfg.include_before_value && !key;
         let extension = cfg.extension && !key;
+        if include_before_value {
+            // Both images use the same projected columns, before extension fields.
+            let before = json!({"type":"record","name":format!("{name}_before"),
+                "namespace":namespace,"fields":schemas});
+            schemas.push(json!({"name":"_ticdc_before","type":["null",before],"default":null}));
+        }
+        if extension || include_before_value {
+            schemas.push(json!({"name":"_tidb_op","type":"string","default":""}));
+        }
         if extension {
             for (name, tp, default) in [
-                ("_tidb_op", "string", json!("")),
                 ("_tidb_commit_ts", "long", json!(0)),
                 ("_tidb_commit_physical_time", "long", json!(0)),
             ] {
@@ -244,9 +256,10 @@ impl Plan {
             }
         }
         Ok(Self {
-            schema: json!({"type":"record","name":sanitize(table.target_name()),"namespace":namespace(&cfg.keyspace,table.target_db()),"fields":schemas}),
+            schema: json!({"type":"record","name":name,"namespace":namespace,"fields":schemas}),
             fields,
             extension,
+            include_before_value,
             checksum: cfg.checksum,
         })
     }

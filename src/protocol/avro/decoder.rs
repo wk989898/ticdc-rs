@@ -30,6 +30,7 @@ pub struct DmlMessage {
     pub kind: RowKind,
     key: BTreeMap<String, Datum>,
     values: BTreeMap<String, Datum>,
+    before: Option<BTreeMap<String, Datum>>,
     codec: Arc<Codec>,
     tables: SharedTables,
 }
@@ -190,7 +191,7 @@ impl Decoder {
             || self.config.extension
                 && self.config.watermark
                 && self.value.as_ref().is_some_and(|b| b.first() == Some(&3));
-        let (values, codec, ts) = if delete {
+        let (values, codec, ts, kind, before) = if delete {
             let ts = if let Some(bytes) = self.value.as_ref().filter(|b| !b.is_empty()) {
                 ensure!(bytes.len() == 9, "invalid Avro delete marker length");
                 u64::from_be_bytes(bytes[1..].try_into()?)
@@ -198,15 +199,31 @@ impl Decoder {
                 0
             };
             self.value = None;
-            (key.clone(), key_codec, ts)
+            (key.clone(), key_codec, ts, RowKind::Delete, None)
         } else {
             let bytes = self.value.take().context("Avro DML value is not set")?;
-            let (values, codec) = self.decode(&bytes).await?;
-            let Some(Datum::Long(ts)) = values.get("_tidb_commit_ts") else {
-                bail!("Avro commit timestamp is missing");
+            let (mut values, codec) = self.decode(&bytes).await?;
+            let image = values.remove("_ticdc_before");
+            let ts = match values.get("_tidb_commit_ts") {
+                Some(Datum::Long(ts)) => *ts as u64,
+                None if image.is_some() && !self.config.extension => 0,
+                _ => bail!("Avro commit timestamp is missing"),
             };
-            let ts = *ts as u64;
-            (values, codec, ts)
+            // Older schemas carry no before image. Keep their upsert semantics.
+            let (kind, before) = match (image, values.get("_tidb_op")) {
+                (None, _) => (RowKind::Insert, None),
+                (Some(Datum::Null), Some(Datum::String(op))) if op == "c" => {
+                    (RowKind::Insert, None)
+                }
+                (Some(Datum::Record(row)), Some(Datum::String(op))) if op == "u" => {
+                    (RowKind::Update, Some(row))
+                }
+                (Some(Datum::Record(row)), Some(Datum::String(op))) if op == "d" => {
+                    (RowKind::Delete, Some(row))
+                }
+                _ => bail!("invalid Avro operation or before image"),
+            };
+            (values, codec, ts, kind, before)
         };
         let (schema, table) = metadata::names(codec.schema())?;
         let table_id = self
@@ -219,13 +236,10 @@ impl Decoder {
             schema,
             table,
             commit_ts: ts,
-            kind: if delete {
-                RowKind::Delete
-            } else {
-                RowKind::Insert
-            },
+            kind,
             key,
             values,
+            before,
             codec,
             tables: self.tables.clone(),
         })
@@ -241,46 +255,68 @@ impl DmlMessage {
             self.codec.schema(),
             &self.key,
         )?;
-        let columns = value::columns(self.codec.schema(), &self.values, &self.key)?;
+        let delete = self.kind == RowKind::Delete;
+        let image = if delete {
+            self.before.as_ref().unwrap_or(&self.values)
+        } else {
+            &self.values
+        };
+        let columns = value::columns(self.codec.schema(), image, &self.key)?;
         self.tables
             .lock()
             .map_err(|_| anyhow::anyhow!("Avro table state lock poisoned"))?
             .track(&self.schema, &self.table)?;
         let mut checksum = None;
-        if self.kind != RowKind::Delete {
+        if !delete || self.before.is_some() {
             if let Some(Datum::String(expected)) = self
                 .values
                 .get("_tidb_row_level_checksum")
                 .filter(|value| !matches!(value,Datum::String(s) if s.is_empty()))
             {
-                let expected = expected.parse::<u64>()? as u32;
+                let expected = expected.parse::<u32>()?;
                 let corrupted = matches!(
                     self.values.get("_tidb_corrupted"),
                     Some(Datum::Boolean(true))
                 );
+                let (current, previous) = if delete { (0, expected) } else { (expected, 0) };
                 checksum = Some(
-                    json!({"current":expected,"previous":0,"corrupted":corrupted,"version":0}),
+                    json!({"current":current,"previous":previous,"corrupted":corrupted,"version":0}),
                 );
-                if expected != 0 && {
+                if expected != 0 {
                     let mut checksum_metadata = metadata.native.clone();
-                    // ParseTime keeps MaxFsp inside Time even though the
-                    // synthetic FieldType.Decimal is zero.
-                    for column in checksum_metadata["cols"]
-                        .as_array_mut()
-                        .into_iter()
-                        .flatten()
-                    {
-                        if matches!(column["type"]["Tp"].as_u64(), Some(7 | 12)) {
-                            column["type"]["Decimal"] = json!(6);
+                    // The Avro schema omits temporal precision. Fractional
+                    // digits in each value, including trailing zeros, affect
+                    // TiDB's checksum of its textual representation.
+                    for (i, column) in columns.iter().enumerate() {
+                        if matches!(column.mysql_type, 7 | 11 | 12) {
+                            if let Some(Datum::String(text)) = image.get(&column.name) {
+                                let fsp =
+                                    text.split_once('.').map_or(0, |(_, digits)| digits.len());
+                                ensure!(fsp <= 6, "invalid Avro fractional seconds precision");
+                                checksum_metadata["cols"][i]["type"]["Decimal"] = json!(fsp);
+                            }
                         }
                     }
-                    crate::simple::decoder::checksum_native(&columns, &checksum_metadata)?
-                } != expected
-                {
-                    return Ok(None);
+                    let actual =
+                        crate::simple::decoder::checksum_native(&columns, &checksum_metadata)?;
+                    ensure!(
+                        actual == expected,
+                        "Avro row checksum mismatch at commit TS {}",
+                        self.commit_ts
+                    );
                 }
             }
         }
+        let (columns, before) = if delete {
+            (None, Some(columns))
+        } else {
+            let before = self
+                .before
+                .as_ref()
+                .map(|row| value::columns(self.codec.schema(), row, &self.key))
+                .transpose()?;
+            (Some(columns), before)
+        };
         Ok(Some(DmlEvent {
             table_id: self.table_id,
             schema: self.schema.clone(),
@@ -288,8 +324,8 @@ impl DmlMessage {
             start_ts: self.commit_ts,
             commit_ts: self.commit_ts,
             kind: self.kind,
-            columns: (self.kind != RowKind::Delete).then(|| columns.clone()),
-            before: (self.kind == RowKind::Delete).then_some(columns),
+            columns,
+            before,
             checksum,
             metadata,
         }))
@@ -571,6 +607,47 @@ mod tests {
         assert_eq!(decoder.has_next().unwrap(), None);
         decoder.add_key_value(None, Some(&[])).unwrap();
         assert!(decoder.has_next().is_err());
+    }
+
+    #[tokio::test]
+    async fn temporal_checksums_use_the_precision_of_the_encoded_value() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/avro-registry-roundtrip-native.json"
+        ))
+        .unwrap();
+        let peer = super::super::original_registry_tests::Peer::new().await;
+        let cases = fixture["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 8);
+        for case in cases {
+            peer.schemas(&json!({
+                "key":{"codec":{"schema":case["schemas"]["1"]},"schema_id":{"confluent":1}},
+                "value":{"codec":{"schema":case["schemas"]["2"]},"schema_id":{"confluent":2}}
+            }));
+            let registry = Arc::new(Registry::open(&peer.url).await.unwrap());
+            let mut decoder =
+                Decoder::new(Config::default(), 0, Some(registry), "rows".into(), 1 << 20).unwrap();
+            decoder
+                .add_key_value(
+                    bytes(&case["key"]).as_deref(),
+                    bytes(&case["value"]).as_deref(),
+                )
+                .unwrap();
+            let mut msg = decoder.next_dml().await.unwrap();
+            let event = msg.materialize().unwrap().unwrap();
+            assert_eq!(
+                event.checksum.unwrap()["current"],
+                case["checksum"],
+                "{}",
+                case["name"]
+            );
+            msg.values
+                .insert("_tidb_row_level_checksum".into(), Datum::String("1".into()));
+            let error = msg
+                .materialize()
+                .err()
+                .expect("a mismatch must stop the decoder");
+            assert!(error.to_string().contains("checksum mismatch"));
+        }
     }
 
     #[tokio::test]

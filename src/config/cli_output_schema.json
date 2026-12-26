@@ -959,6 +959,15 @@
                                 }
                               },
                               {
+                                "name": "avro_include_before_value",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "bool",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              },
+                              {
                                 "name": "avro_decimal_handling_mode",
                                 "omit_empty": true,
                                 "schema": {

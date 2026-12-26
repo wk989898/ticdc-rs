@@ -24,6 +24,8 @@ pub struct Config {
     pub unsigned: String,
     pub extension: bool,
     pub watermark: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub include_before_value: bool,
     pub checksum: bool,
     pub keyspace: String,
 }
@@ -36,6 +38,7 @@ impl Default for Config {
             unsigned: "long".into(),
             extension: false,
             watermark: false,
+            include_before_value: false,
             checksum: false,
             keyspace: "default".into(),
         }
@@ -210,10 +213,10 @@ impl Encoder {
         let key = if key_plan.empty() {
             Vec::new()
         } else {
-            self.encode(topic, table, &key_plan, values, ts, false, None, true)
+            self.encode(topic, table, &key_plan, Some(values), None, ts, None, true)
                 .await?
         };
-        let packet = if after.is_none() {
+        let packet = if after.is_none() && !self.cfg.include_before_value {
             if self.cfg.controls() {
                 marker(3, ts, key)
             } else {
@@ -222,16 +225,7 @@ impl Encoder {
         } else {
             let plan = schema::Plan::new(table, &self.cfg, false, selector)?;
             let value = self
-                .encode(
-                    topic,
-                    table,
-                    &plan,
-                    values,
-                    ts,
-                    before.is_some(),
-                    checksum,
-                    false,
-                )
+                .encode(topic, table, &plan, after, before, ts, checksum, false)
                 .await?;
             packet(key, value, false)
         };
@@ -249,9 +243,9 @@ impl Encoder {
         topic: &str,
         table: &Table,
         plan: &schema::Plan,
-        values: &[Value],
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
         ts: u64,
-        update: bool,
         checksum: Option<&Checksum>,
         key: bool,
     ) -> Result<Vec<u8>> {
@@ -264,7 +258,7 @@ impl Encoder {
             .registry
             .register(&subject, crate::simple::version(table)?, &plan.schema)
             .await?;
-        Ok(id.envelope(&plan.encode(values, ts, update, checksum)?))
+        Ok(id.envelope(&plan.encode(after, before, ts, checksum)?))
     }
     pub async fn row(
         &self,
@@ -1234,6 +1228,129 @@ mod tests {
     use serde_json::json;
     use std::sync::{Arc, Mutex};
 
+    #[tokio::test]
+    async fn before_images_round_trip_routed_inserts_updates_and_deletes() {
+        use crate::mq::routing_tests::{fixture, table, values, TS};
+        use decoder::{RowKind, Scalar};
+
+        let table = table(&fixture());
+        for extension in [false, true] {
+            let peer = original_registry_tests::Peer::new().await;
+            let cfg = Config {
+                registry: peer.url.clone(),
+                include_before_value: true,
+                extension,
+                watermark: true,
+                ..Default::default()
+            };
+            let plan = schema::Plan::new(&table, &cfg, false, None).unwrap();
+            let fields = &plan.schema["fields"];
+            let nested = &fields[3]["type"][1];
+            assert_eq!(fields[3]["name"], "_ticdc_before");
+            assert_eq!(fields[3]["type"][0], "null");
+            assert_eq!(nested["name"], "items_mirror_before");
+            assert_eq!(nested["namespace"], "default.SourceDB_dst");
+            assert_eq!(nested["fields"], json!(&fields.as_array().unwrap()[..3]));
+            assert_eq!(fields[4]["name"], "_tidb_op");
+            let encoder = Encoder::open(cfg.clone()).await.unwrap();
+            let registry = Arc::new(Registry::open(&cfg.registry).await.unwrap());
+            let mut decoder =
+                decoder::Decoder::new(cfg, 0, Some(registry), "rows".into(), 1 << 20).unwrap();
+            for (op, kind) in [
+                ("INSERT", RowKind::Insert),
+                ("UPDATE", RowKind::Update),
+                ("DELETE", RowKind::Delete),
+            ] {
+                let (after, before) = values(op);
+                let msg = encoder
+                    .row_values(
+                        "rows",
+                        &table,
+                        TS,
+                        after.as_deref(),
+                        before.as_deref(),
+                        None,
+                        1 << 20,
+                        None,
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(msg.value[0], 0);
+                decoder
+                    .add_key_value(Some(&msg.key), Some(&msg.value))
+                    .unwrap();
+                let event = decoder
+                    .next_dml()
+                    .await
+                    .unwrap()
+                    .materialize()
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(event.kind, kind);
+                assert_eq!(event.commit_ts, if extension { TS } else { 0 });
+                for (image, expected) in [(event.columns, after), (event.before, before)] {
+                    assert_eq!(image.is_some(), expected.is_some());
+                    if let (Some(columns), Some(values)) = (image, expected) {
+                        assert_eq!(columns.len(), 3);
+                        for (column, value) in columns.iter().zip(values) {
+                            assert_eq!(column.value, Scalar::Signed(value.as_i64().unwrap()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn before_value_toml_reaches_the_native_codec_and_uri_overrides_it() {
+        let replica = crate::native_toml::replica(
+            r#"
+            [integrity]
+            integrity-check-level = "correctness"
+            [sink]
+            protocol = "avro"
+            schema-registry = "http://127.0.0.1:8088"
+            [sink.kafka-config.codec-config]
+            enable-tidb-extension = true
+            avro-enable-watermark = true
+            avro-include-before-value = true
+            avro-bigint-unsigned-handling-mode = "string"
+            avro-decimal-handling-mode = "string"
+        "#,
+        )
+        .unwrap();
+        for (query, before) in [("", true), ("&avro-include-before-value=false", false)] {
+            let uri = format!("kafka://broker/topic?protocol=avro{query}");
+            let request = json!({"sink_uri":uri,"replica_config":replica});
+            let bound =
+                crate::config_binding::bind(&serde_json::to_vec(&request).unwrap()).unwrap();
+            let prepared = crate::replica_validation::prepare(&bound, |_| async { Ok(()) })
+                .await
+                .unwrap();
+            crate::native_create::runtime_guard(&prepared.replica, &uri)
+                .await
+                .unwrap();
+            let crate::mq::Spec::Kafka(spec) =
+                crate::mq::Spec::native(&uri, &prepared.replica).unwrap()
+            else {
+                panic!()
+            };
+            let cfg = spec.avro.unwrap();
+            assert!(cfg.extension && cfg.watermark && cfg.checksum);
+            assert_eq!(cfg.include_before_value, before);
+        }
+        assert!(crate::mq::Spec::native(
+            "kafka://broker/topic?protocol=avro&avro-include-before-value=bad",
+            &replica
+        )
+        .is_err());
+        assert!(crate::kafka::Spec::parse(
+            "kafka://broker/topic?protocol=debezium-avro&avro-include-before-value=true",
+            vec![]
+        )
+        .is_err());
+    }
+
     #[test]
     fn native_target_route_avro_preserves_source_subject_and_encodes_target_schema() {
         use crate::mq::routing_tests::{fixture, table, values, TS};
@@ -1258,10 +1375,13 @@ mod tests {
             fixture["schemas"][1]["path"],
             "/subjects/route_SourceDB_items-value/versions"
         );
-        let framed = |plan: &schema::Plan, id: i32, values: &[Value], update| {
+        let framed = |plan: &schema::Plan, id: i32, values: &[Value], update: bool| {
             let mut bytes = vec![0];
             bytes.extend(id.to_be_bytes());
-            bytes.extend(plan.encode(values, TS, update, None).unwrap());
+            bytes.extend(
+                plan.encode(Some(values), update.then_some(values), TS, None)
+                    .unwrap(),
+            );
             bytes
         };
         let mut checked = 0;
@@ -1353,10 +1473,18 @@ mod tests {
                 "value schema {}",
                 case["name"]
             );
-            let framed = |plan: &schema::Plan, id: i32, update| {
+            let framed = |plan: &schema::Plan, id: i32, update: bool| {
                 let mut bytes = vec![0];
                 bytes.extend(id.to_be_bytes());
-                bytes.extend(plan.encode(&values, ts, update, Some(&checksum)).unwrap());
+                bytes.extend(
+                    plan.encode(
+                        Some(&values),
+                        update.then_some(&values),
+                        ts,
+                        Some(&checksum),
+                    )
+                    .unwrap(),
+                );
                 bytes
             };
             for expected in case["messages"].as_array().unwrap() {
@@ -1451,7 +1579,7 @@ mod tests {
                 let mut bytes = vec![0];
                 bytes.extend(id.to_be_bytes());
                 bytes.extend(
-                    plan.encode(&values, 470232271403876354, false, Some(&checksum))
+                    plan.encode(Some(&values), None, 470232271403876354, Some(&checksum))
                         .unwrap(),
                 );
                 assert_eq!(
@@ -1465,8 +1593,8 @@ mod tests {
                 native_rejected.push(case["name"].as_str().unwrap());
             }
         }
-        // These failures are reproduced entirely by the reference encoder/decoder.
-        // Their source checksum must remain intact in the Rust encoder as well.
+        // The historical decoder lost the fractional precision of these
+        // values. Keep its original wire samples in the round-trip test.
         assert_eq!(
             native_rejected,
             [
