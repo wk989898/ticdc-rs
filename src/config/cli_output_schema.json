@@ -501,6 +501,15 @@
                     }
                   },
                   {
+                    "name": "ddl_dispatch_rule",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
                     "name": "transaction_atomicity",
                     "omit_empty": true,
                     "schema": {

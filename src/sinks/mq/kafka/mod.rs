@@ -201,6 +201,8 @@ pub struct Spec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub canal: Option<crate::canal::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) broadcast_ddl: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_large_message: Option<crate::large_message::Spec>,
     #[serde(default, skip_serializing_if = "crate::open::Config::is_default")]
     pub open: crate::open::Config,
@@ -240,12 +242,18 @@ impl Spec {
         };
         let protocol =
             crate::replica_validation::protocol(protocol).context("unknown Kafka protocol")?;
-        Self::parse_options(
+        let mut spec = Self::parse_options(
             uri,
             vec![],
             Some(protocol),
             Some(&replica["sink"]["kafka_config"]),
-        )
+        )?;
+        if spec.broadcast_ddl.is_none() {
+            if let Some(rule) = replica["sink"]["ddl_dispatch_rule"].as_str() {
+                spec.broadcast_ddl = Some(ddl_route::broadcast(protocol, rule)?);
+            }
+        }
+        Ok(spec)
     }
 
     fn parse_options(
@@ -306,6 +314,7 @@ impl Spec {
             tls: security::Spec::parse(uri, configured)?,
             sasl: sasl.enabled().then_some(sasl),
             canal: None,
+            broadcast_ddl: None,
             open_large_message: None,
             open: crate::open::Config::default(),
             simple: None,
@@ -339,6 +348,9 @@ impl Spec {
         };
         let mut seen = BTreeSet::new();
         for (key, value) in url.query_pairs() {
+            if key == "ddl-dispatch-rule" {
+                continue;
+            }
             if key == "output-row-key" {
                 continue;
             }
@@ -407,6 +419,12 @@ impl Spec {
                 "delivery-timeout-ms" => spec.delivery_timeout_ms = value.parse()?,
                 _ => anyhow::bail!("unsupported Kafka sink option {key}"),
             }
+        }
+        if parsed.query.contains_key("ddl-dispatch-rule".as_bytes()) {
+            spec.broadcast_ddl = Some(ddl_route::broadcast(
+                &protocol,
+                std::str::from_utf8(parsed.get("ddl-dispatch-rule"))?,
+            )?);
         }
         let simple = simple.for_protocol(Some(protocol.as_str()));
         match protocol.as_str() {

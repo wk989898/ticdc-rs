@@ -1,8 +1,23 @@
 //! Native DDLs choose one source topic independently of their delivery barriers.
 use super::*;
 
+pub(super) fn broadcast(protocol: &str, rule: &str) -> Result<bool> {
+    ensure!(
+        protocol == "canal-json",
+        "ddl-dispatch-rule requires Kafka Canal-JSON"
+    );
+    match rule {
+        "partition-zero" => Ok(false),
+        "partition-all" => Ok(true),
+        _ => anyhow::bail!("invalid ddl-dispatch-rule {rule}"),
+    }
+}
+
 pub(super) fn partition_count(spec: &Spec, count: i32) -> i32 {
-    if spec.native_router.is_some() && spec.canal.is_some() {
+    if !spec
+        .broadcast_ddl
+        .unwrap_or(spec.native_router.is_none() || spec.canal.is_none())
+    {
         1
     } else {
         count
@@ -225,6 +240,56 @@ mod tests {
             )
             .unwrap(),
             "old_OldDB_old"
+        );
+    }
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn canal_ddl_rule_survives_native_binding_with_uri_precedence() {
+    use serde_json::json;
+    let config = crate::native_toml::replica(
+        "[sink]\nprotocol='canal-json'\nddl-dispatch-rule='partition-zero'",
+    )
+    .unwrap();
+    assert_eq!(config["sink"]["ddl_dispatch_rule"], "partition-zero");
+    for (query, count) in [("", 1), ("?ddl-dispatch-rule=partition-all", 3)] {
+        let uri = format!("kafka://host/events{query}");
+        let prepared = crate::replica_validation::prepare(
+            &json!({"sink_uri":uri,"replica_config":config}),
+            |_| async { Ok(()) },
+        )
+        .await
+        .unwrap();
+        crate::native_create::runtime_guard(&prepared.replica, &uri)
+            .await
+            .unwrap();
+        assert_eq!(
+            prepared.replica["sink"]["ddl_dispatch_rule"],
+            if count == 1 {
+                "partition-zero"
+            } else {
+                "partition-all"
+            }
+        );
+        let spec = Spec::parse_native(&uri, &prepared.replica).unwrap();
+        let restored = serde_json::from_value(serde_json::to_value(spec).unwrap()).unwrap();
+        assert_eq!(partition_count(&restored, 3), count);
+    }
+    for uri in [
+        "kafka://host/events?protocol=open-protocol",
+        "pulsar://host/events?protocol=canal-json",
+        "kafka://host/events?ddl-dispatch-rule=unknown",
+        "kafka://host/events?ddl-dispatch-rule=",
+    ] {
+        assert!(
+            crate::replica_validation::prepare(
+                &json!({"sink_uri":uri,"replica_config":config}),
+                |_| async { Ok(()) }
+            )
+            .await
+            .is_err(),
+            "{uri}"
         );
     }
 }

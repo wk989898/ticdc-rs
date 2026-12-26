@@ -296,6 +296,25 @@ fn sink_uri(value: &mut Value, uri: &Uri) -> Result<Option<&'static str>> {
         ));
     }
     let parsed = protocol(text(&value["protocol"]));
+    if !value["ddl_dispatch_rule"].is_null() {
+        if !matches!(
+            text(&value["ddl_dispatch_rule"]),
+            "partition-zero" | "partition-all"
+        ) {
+            return Err(Error::rule(
+                "CDC:ErrSinkInvalidConfig",
+                "ddl-dispatch-rule must be partition-zero or partition-all",
+            ));
+        }
+        if !matches!(uri.scheme.as_str(), "kafka" | "kafka+ssl")
+            || !matches!(parsed, Some("canal" | "canal-json"))
+        {
+            return Err(Error::rule(
+                "CDC:ErrSinkInvalidConfig",
+                "ddl-dispatch-rule requires Kafka with canal or canal-json",
+            ));
+        }
+    }
     if (mq(&uri.scheme) || storage(&uri.scheme)) && parsed.is_none() {
         return Err(Error::rule(
             "CDC:ErrSinkUnknownProtocol",

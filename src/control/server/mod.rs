@@ -695,7 +695,7 @@ impl Manager {
                         config.redo_collector_batch_count =
                             crate::source::collector_batch::Spec::from_consistent(&native.replica)?;
                         config.event_filter =
-                            crate::event_filter::Spec::from_replica(&native.replica)?;
+                            crate::event_filter::Spec::for_sink(&native.replica, &native.sink_uri)?;
                         config.table_route = if feed.blackhole() {
                             Default::default()
                         } else {
