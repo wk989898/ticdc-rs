@@ -37,8 +37,33 @@ pub struct Column {
     pub name: String,
     pub tp: u64,
     pub flag: u64,
+    generation: Generation,
     meta: Value,
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Generation {
+    Regular,
+    Virtual,
+    Stored,
+}
+
+impl Generation {
+    fn from_meta(meta: &Value) -> Self {
+        if meta["generated_expr_string"]
+            .as_str()
+            .unwrap_or("")
+            .is_empty()
+        {
+            Self::Regular
+        } else if meta["generated_stored"] == true {
+            Self::Stored
+        } else {
+            Self::Virtual
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Table {
     pub id: i64,
@@ -405,12 +430,8 @@ impl Table {
             ensure!(col["state"] == 5, "requires public columns");
             // A virtual unique value can change without appearing in either
             // KV image. Include hidden expression columns before projection.
-            if !virtual_unique
-                && col["generated_stored"] != true
-                && col["generated_expr_string"]
-                    .as_str()
-                    .is_some_and(|expr| !expr.is_empty())
-            {
+            let generation = Generation::from_meta(col);
+            if !virtual_unique && generation == Generation::Virtual {
                 let name = col["name"]["O"].as_str().context("missing column name")?;
                 virtual_unique = v["index_info"]
                     .as_array()
@@ -429,10 +450,7 @@ impl Table {
                     .as_str()
                     .context("missing hidden column name")?;
                 ensure!(
-                    col["generated_expr_string"]
-                        .as_str()
-                        .is_some_and(|s| !s.is_empty())
-                        && col["generated_stored"] != true
+                    generation == Generation::Virtual
                         && v["index_info"]
                             .as_array()
                             .into_iter()
@@ -472,6 +490,7 @@ impl Table {
                 flag: col["type"]["Flag"]
                     .as_u64()
                     .context("missing column flags")?,
+                generation,
                 meta: col.clone(),
             };
             if tp == 225 {
@@ -1776,10 +1795,10 @@ impl Column {
         self.meta["generated_expr_string"].as_str().unwrap_or("")
     }
     pub fn generated(&self) -> bool {
-        !self.generated_expr().is_empty()
+        self.generation != Generation::Regular
     }
     pub fn virtual_generated(&self) -> bool {
-        self.generated() && self.meta["generated_stored"] != true
+        self.generation == Generation::Virtual
     }
     pub fn collation(&self) -> Option<(&str, &str)> {
         let field = &self.meta["type"];
@@ -3170,6 +3189,7 @@ mod tests {
                 tp,
                 flag,
                 name: format!("col{id}"),
+                generation: Generation::Regular,
                 meta: Value::Null,
             })
             .collect();
@@ -4388,6 +4408,7 @@ mod mounter_default_tests {
                 name: metadata["name"]["O"].as_str().unwrap().into(),
                 tp: metadata["type"]["Tp"].as_u64().unwrap(),
                 flag: metadata["type"]["Flag"].as_u64().unwrap(),
+                generation: Generation::from_meta(&metadata),
                 meta: metadata.clone(),
             };
             let literal = column.original_default().unwrap_or_else(|error| {
@@ -4598,6 +4619,7 @@ mod mounter_row_tests {
             name: "payload".into(),
             tp: 253,
             flag: 128,
+            generation: Generation::Regular,
             meta: Value::Null,
         };
         assert_eq!(column.wire_literal("X'00Ff'").unwrap(), r"\x00\xff");

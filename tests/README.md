@@ -43,9 +43,22 @@ cargo test --locked --release codec_single_row_batches -- --ignored --nocapture 
 Each operation decodes one UPDATE, routes it to a Kafka partition and encodes it.
 The `fresh` case initializes a new plan on each operation. The `reuse` case includes
 the sink cache lookup against the same table version, after warm-up. Compare the two
-cases within one build. Both use the same typed column decoder. Neither includes
-broker I/O or schema registry requests. Workloads that alternate among more than
-64 active table versions per sink can see fewer hits.
+cases within one build to measure the cost of rebuilding a plan. To compare revisions,
+compare the same mode at the same width. Alternate the run order and use the median
+across runs. Both modes use the same typed column decoder and exclude broker I/O
+and schema registry requests. Workloads that alternate among more than 64 active
+table versions per sink can see fewer hits.
+
+Open caches escaped column names and metadata in table order. Debezium caches
+column offsets in JSON key order. Run the byte comparisons and the Kafka wide
+table case when changing either projection. The integration case updates large
+text, binary and JSON values across an ADD COLUMN.
+
+```sh
+cargo test --locked cached_prefixes_match_ordered_row_bytes
+cargo test --locked streamed_images_match_sorted_payload_bytes
+make integration SINK=kafka CASES=wide_table
+```
 
 ## Failpoints
 

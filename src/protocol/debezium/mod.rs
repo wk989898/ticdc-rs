@@ -107,7 +107,11 @@ impl serde_json::ser::Formatter for JsonFormatter {
 }
 
 fn bytes(value: &impl Serialize) -> Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(512);
+    bytes_with_capacity(value, 512)
+}
+
+fn bytes_with_capacity(value: &impl Serialize, capacity: usize) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(capacity);
     value.serialize(&mut serde_json::Serializer::with_formatter(
         &mut out,
         JsonFormatter,
@@ -123,13 +127,46 @@ fn packet(key: Value, value: Value, cfg: &Config) -> Result<Message> {
         ..Default::default()
     })
 }
-fn source(db: &str, table: &str, ts: u64, cfg: &Config) -> Value {
-    let mut value = json!({"version":"2.4.0.Final","connector":"TiCDC","name":cfg.cluster_id,"ts_ms":ts>>18,"snapshot":"false","db":db,"table":table,"server_id":0,"gtid":null,"file":"","pos":0,"row":0,"thread":0,"query":null,"commit_ts":ts,"cluster_id":cfg.cluster_id});
-    if cfg.avro.is_some() {
-        value["snapshot"] = Value::Null;
-        value["thread"] = Value::Null;
+// Serialize in lexical order, matching the existing JSON object encoding.
+#[derive(Serialize)]
+struct Source<'a> {
+    cluster_id: &'a str,
+    commit_ts: u64,
+    connector: &'static str,
+    db: &'a str,
+    file: &'static str,
+    gtid: (),
+    name: &'a str,
+    pos: u64,
+    query: (),
+    row: u64,
+    server_id: u64,
+    snapshot: Option<&'static str>,
+    table: &'a str,
+    thread: Option<u64>,
+    ts_ms: u64,
+    version: &'static str,
+}
+
+fn source<'a>(db: &'a str, table: &'a str, ts: u64, cfg: &'a Config) -> Source<'a> {
+    Source {
+        cluster_id: &cfg.cluster_id,
+        commit_ts: ts,
+        connector: "TiCDC",
+        db,
+        file: "",
+        gtid: (),
+        name: &cfg.cluster_id,
+        pos: 0,
+        query: (),
+        row: 0,
+        server_id: 0,
+        snapshot: cfg.avro.is_none().then_some("false"),
+        table,
+        thread: cfg.avro.is_none().then_some(0),
+        ts_ms: ts >> 18,
+        version: "2.4.0.Final",
     }
-    value
 }
 // Legacy snapshots route database DDL through a table's topic. The database
 // envelope itself must carry no table identity.
@@ -181,23 +218,41 @@ pub fn row_values(
 }
 
 #[derive(Serialize)]
-struct Envelope<'a> {
-    payload: Value,
+struct Envelope<'a, T> {
+    payload: T,
     #[serde(skip_serializing_if = "Option::is_none")]
     schema: Option<&'a serde_json::value::RawValue>,
 }
 
-// Bound to this table, selector and configuration. A new batch cannot
-// accidentally inherit another schema after a DDL or route update.
+#[derive(Serialize)]
+struct Payload<'a> {
+    after: Option<columns::Image<'a>>,
+    // INSERT includes a null before. UPDATE can omit it entirely.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    before: Option<Option<columns::Image<'a>>>,
+    op: &'static str,
+    source: Source<'a>,
+    transaction: (),
+    ts_ms: i64,
+}
+
+impl<T: Serialize> Envelope<'_, T> {
+    fn encode(&self, size: usize) -> Result<Vec<u8>> {
+        let schema_len = self.schema.map_or(0, |s| s.get().len());
+        bytes_with_capacity(self, schema_len + size + 32)
+    }
+}
+
 pub(crate) struct RowEncoder<'a> {
     table: &'a Table,
     cfg: &'a Config,
-    selector: Option<&'a crate::filter::ColumnFilter>,
     schemas: &'a Schemas,
 }
 
 #[derive(Default)]
 pub(crate) struct Schemas {
+    key_columns: columns::Projection,
+    row_columns: columns::Projection,
     key_schema: Option<Box<serde_json::value::RawValue>>,
     value_schema: Option<Box<serde_json::value::RawValue>>,
 }
@@ -209,8 +264,13 @@ impl<'a> RowEncoder<'a> {
         plans: &'a crate::mq::plans::Plans,
     ) -> Result<Self> {
         let schemas = crate::mq::plans::prepare(&plans.debezium, || {
+            let mut schemas = Schemas {
+                key_columns: columns::Projection::new(table, true, None),
+                row_columns: columns::Projection::new(table, false, selector),
+                ..Default::default()
+            };
             if cfg.disable_schema {
-                return Ok(Schemas::default());
+                return Ok(schemas);
             }
             let name = topic_name(table, cfg);
             let (key_name, row_name, envelope_name) = if cfg.avro.is_some() {
@@ -242,15 +302,13 @@ impl<'a> RowEncoder<'a> {
                     String::from_utf8(bytes(schema)?)?,
                 )?)
             };
-            Ok(Schemas {
-                key_schema: Some(raw(&key)?),
-                value_schema: Some(raw(&envelope)?),
-            })
+            schemas.key_schema = Some(raw(&key)?);
+            schemas.value_schema = Some(raw(&envelope)?);
+            Ok(schemas)
         })?;
         Ok(Self {
             table,
             cfg,
-            selector,
             schemas,
         })
     }
@@ -262,36 +320,46 @@ impl<'a> RowEncoder<'a> {
         before: Option<&[Value]>,
         now: i64,
     ) -> Result<Message> {
-        let (table, cfg, selector) = (self.table, self.cfg, self.selector);
+        let (table, cfg, schemas) = (self.table, self.cfg, self.schemas);
         let values = after
             .or(before)
             .ok_or_else(|| anyhow::anyhow!("Debezium row has no data"))?;
-        let key = columns::values(table, values, true, None, cfg)?;
-        let mut value = json!({"source":source(table.target_db(),table.target_name(),ts,cfg),"ts_ms":now,"transaction":null,"op":if after.is_none(){"d"}else if before.is_some(){"u"}else{"c"}});
-        value["after"] = if let Some(after) = after {
-            columns::values(table, after, false, selector, cfg)?
-        } else {
-            Value::Null
-        };
-        match before {
-            None => value["before"] = Value::Null,
-            Some(before) if after.is_none() || cfg.old_value => {
-                value["before"] = columns::values(table, before, false, selector, cfg)?;
-            }
-            Some(_) => {}
-        }
-
         let key = Envelope {
-            payload: key,
-            schema: self.schemas.key_schema.as_deref(),
+            payload: schemas.key_columns.image(table, values, cfg)?,
+            schema: schemas.key_schema.as_deref(),
         };
+        let image = |values| schemas.row_columns.image(table, values, cfg);
+        let payload = Payload {
+            after: after.map(image).transpose()?,
+            before: match before {
+                None => Some(None),
+                Some(values) if after.is_none() || cfg.old_value => Some(Some(image(values)?)),
+                Some(_) => None,
+            },
+            op: if after.is_none() {
+                "d"
+            } else if before.is_some() {
+                "u"
+            } else {
+                "c"
+            },
+            source: source(table.target_db(), table.target_name(), ts, cfg),
+            transaction: (),
+            ts_ms: now,
+        };
+        let images = usize::from(payload.after.is_some())
+            + usize::from(matches!(payload.before, Some(Some(_))));
         let value = Envelope {
-            payload: value,
-            schema: self.schemas.value_schema.as_deref(),
+            payload,
+            schema: schemas.value_schema.as_deref(),
         };
         Ok(Message {
-            key: cfg.compression.encode(bytes(&key)?)?,
-            value: cfg.compression.encode(bytes(&value)?)?,
+            key: cfg
+                .compression
+                .encode(key.encode(schemas.key_columns.estimated_size)?)?,
+            value: cfg
+                .compression
+                .encode(value.encode(384 + images * schemas.row_columns.estimated_size)?)?,
             ..Default::default()
         }
         .with_row(crate::message::RowLogInfo::from_values(
@@ -351,6 +419,75 @@ pub use ddl::ddl;
 mod tests {
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
+    #[test]
+    fn streamed_images_match_sorted_payload_bytes() -> Result<()> {
+        let mut raw = serde_json::from_str::<Value>(include_str!(
+            "../../../tests/fixtures/sql-batch-native.json"
+        ))?["tables"]["pk"]
+            .take();
+        let name = "a\"\\\n<&>";
+        raw["cols"][1]["name"] = json!({"O":name,"L":name});
+        raw["cols"][1]["type"]["Tp"] = json!(253);
+        raw["cols"][1]["type"]["Charset"] = json!("utf8mb4");
+        raw["cols"][2]["type"]["Tp"] = json!(1);
+        let table = Table::from_value(&raw, "db", "t")?;
+        let old = &[json!(1), Value::Null, json!("-128")][..];
+        let new = &[json!(2), json!("文<&>\u{2028}"), json!(128)][..];
+        let prior = json!({"id":1,(name):null,"v":-128});
+        let current = json!({"id":2,(name):new[1],"v":-1});
+        for (old_value, disable_schema, avro) in [
+            (true, false, false),
+            (true, true, false),
+            (false, false, false),
+            (false, true, false),
+            (true, false, true),
+        ] {
+            let cfg = Config {
+                old_value,
+                disable_schema,
+                avro: avro.then(Default::default),
+                ..Default::default()
+            };
+            let plans = Default::default();
+            let encoder = RowEncoder::new(&table, &cfg, None, &plans)?;
+            let mut source = json!({
+                "version":"2.4.0.Final","connector":"TiCDC","name":"default","ts_ms":1,
+                "snapshot":"false","db":"db","table":"t","server_id":0,"gtid":null,
+                "file":"","pos":0,"row":0,"thread":0,"query":null,"commit_ts":262145,
+                "cluster_id":"default"
+            });
+            if avro {
+                source["thread"] = Value::Null;
+                source["snapshot"] = Value::Null;
+            }
+            for (op, after, before) in [
+                ("c", Some(new), None),
+                ("u", Some(new), Some(old)),
+                ("d", None, Some(old)),
+            ] {
+                let mut key = json!({"payload":{"id":if op=="d" {1} else {2}}});
+                let mut value = json!({"payload":{
+                    "op":op, "source":source, "transaction":null, "ts_ms":23,
+                    "after":after.map(|_| &current), "before":before.map(|_| &prior)
+                }});
+                if op == "u" && !old_value {
+                    value["payload"].as_object_mut().unwrap().remove("before");
+                }
+                if !disable_schema {
+                    key["schema"] =
+                        serde_json::from_str(encoder.schemas.key_schema.as_ref().unwrap().get())?;
+                    value["schema"] =
+                        serde_json::from_str(encoder.schemas.value_schema.as_ref().unwrap().get())?;
+                }
+                let message = encoder.encode(262145, after, before, 23)?;
+                assert_eq!(message.key, bytes(&key)?);
+                assert_eq!(message.value, bytes(&value)?);
+            }
+            assert!(encoder.encode(42, Some(&new[..2]), None, 23).is_err());
+        }
+        Ok(())
+    }
+
     #[test]
     fn cached_schema_and_payload_escape_json_strings_identically() -> Result<()> {
         let value = json!({"<key&>":"文字\\\"\n<&>\u{2028}\u{2029}"});

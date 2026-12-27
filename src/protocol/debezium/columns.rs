@@ -189,58 +189,68 @@ pub(super) fn bit_default(meta: &Value) -> Result<Option<Vec<u8>>> {
     }
     Ok(meta["default"].as_str().map(|s| s.as_bytes().to_vec()))
 }
+// Read integer datums without a decimal string round trip. Defaults and
+// textual source values still need the same range and syntax checks.
+fn integer(col: &crate::codec::Column, value: &Value) -> Result<i64> {
+    let bits = match col.tp {
+        1 => 8,
+        2 => 16,
+        3 => 32,
+        9 => 24,
+        _ => 64,
+    };
+    if col.flag & 32 != 0 && col.tp != 13 {
+        let n = match value.as_u64() {
+            Some(n) => n,
+            None => value
+                .as_str()
+                .context("invalid unsigned Debezium integer")?
+                .parse()?,
+        };
+        if bits < 64 && n >= (1u64 << bits) {
+            return Ok(-1);
+        }
+        Ok(n as i64)
+    } else {
+        let n = match value.as_i64() {
+            Some(n) => n,
+            None => value
+                .as_str()
+                .context("invalid signed Debezium integer")?
+                .parse()?,
+        };
+        Ok(
+            if bits < 64 && (n < -(1i64 << (bits - 1)) || n >= (1i64 << (bits - 1))) {
+                -1
+            } else {
+                n
+            },
+        )
+    }
+}
+
 fn cell(col: &crate::codec::Column, value: &Value) -> Result<Value> {
+    let from_default = value.is_null();
+    let default;
+    let value = if from_default {
+        default = default_value(col.metadata());
+        if default.is_null() {
+            return Ok(Value::Null);
+        }
+        &default
+    } else {
+        value
+    };
+    if matches!(col.tp, 1 | 2 | 3 | 8 | 9 | 13) {
+        return Ok(Value::from(integer(col, value)?));
+    }
     let meta = col.metadata();
     let ft = &meta["type"];
-    let from_default = value.is_null();
-    let default = default_value(meta);
-    if value.is_null() && default.is_null() {
-        return Ok(Value::Null);
-    }
-    let value = if from_default { &default } else { value };
-    let text = value
-        .as_str()
-        .map(str::to_owned)
-        .unwrap_or_else(|| value.to_string());
+    let text = match value.as_str() {
+        Some(s) => std::borrow::Cow::Borrowed(s),
+        None => std::borrow::Cow::Owned(value.to_string()),
+    };
     Ok(match col.tp {
-        1 | 2 | 3 | 8 | 9 | 13 => {
-            if col.flag & 32 != 0 && col.tp != 13 {
-                let n = text.parse::<u64>()?;
-                let bits = match col.tp {
-                    1 => 8,
-                    2 => 16,
-                    3 => 32,
-                    9 => 24,
-                    _ => 64,
-                };
-                let max = if bits == 64 {
-                    u64::MAX
-                } else {
-                    (1u64 << bits) - 1
-                };
-                json!(if n > max || col.tp == 8 && n == max {
-                    -1
-                } else {
-                    n as i64
-                })
-            } else {
-                let n = text.parse::<i64>()?;
-                let bits = match col.tp {
-                    1 => 8,
-                    2 => 16,
-                    3 => 32,
-                    9 => 24,
-                    _ => 64,
-                };
-                json!(
-                    if bits < 64 && (n < -(1i64 << (bits - 1)) || n > (1i64 << (bits - 1)) - 1) {
-                        -1
-                    } else {
-                        n
-                    }
-                )
-            }
-        }
         4 => serde_json::from_str(&(text.parse::<f32>()?).to_string())?,
         5 | 246 => serde_json::from_str(&text.parse::<f64>()?.to_string())?,
         7 | 10 | 11 | 12 | 14 => temporal(
@@ -299,16 +309,16 @@ fn cell(col: &crate::codec::Column, value: &Value) -> Result<Value> {
         245 => json!(crate::json::checksum_from_text(&text)?),
         249..=252 | 15 | 253 | 254 => {
             let raw = if from_default {
-                text.into_bytes()
+                text.into_owned().into_bytes()
             } else if matches!(col.tp, 249..=252) {
-                STANDARD.decode(&text)?
+                STANDARD.decode(text.as_bytes())?
             } else if col.flag & 128 != 0 {
                 text.split("\\x")
                     .skip(1)
                     .map(|b| u8::from_str_radix(b, 16))
                     .collect::<std::result::Result<Vec<_>, _>>()?
             } else {
-                text.into_bytes()
+                text.into_owned().into_bytes()
             };
             json!(if col.flag & 128 != 0 {
                 STANDARD.encode(raw)
@@ -319,38 +329,91 @@ fn cell(col: &crate::codec::Column, value: &Value) -> Result<Value> {
         _ => json!(text),
     })
 }
-pub(super) fn values(
-    table: &Table,
-    values: &[Value],
-    keys: bool,
-    selector: Option<&crate::filter::ColumnFilter>,
-    cfg: &Config,
-) -> Result<Value> {
-    ensure!(
-        values.len() == table.columns.len(),
-        "Debezium column count mismatch"
-    );
-    let mut out = serde_json::Map::new();
-    for (i, col) in table.columns.iter().enumerate() {
-        if keys && !table.keys.iter().any(|(k, _)| *k == i)
-            || !keys && (col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)))
-        {
-            continue;
-        }
-        let value = match &cfg.avro {
-            Some(_) if values[i].is_null() => Value::Null,
-            Some(avro)
-                if col.tp == 246
-                    || (col.tp == 8 && col.flag & 32 != 0 && avro.unsigned == "string") =>
-            {
-                json!(values[i]
-                    .as_str()
-                    .map(String::from)
-                    .unwrap_or_else(|| values[i].to_string()))
+
+/// Keep the same lexical order as serde_json::Map without building that map
+/// for each image. Key projection is independent of the row selector.
+#[derive(Default)]
+pub(super) struct Projection {
+    offsets: Vec<usize>,
+    pub estimated_size: usize,
+}
+impl Projection {
+    pub fn new(table: &Table, keys: bool, selector: Option<&crate::filter::ColumnFilter>) -> Self {
+        let mut fields = std::collections::BTreeMap::new();
+        for (index, col) in table.columns.iter().enumerate() {
+            if keys {
+                if !table.keys.iter().any(|(k, _)| *k == index) {
+                    continue;
+                }
+            } else if col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)) {
+                continue;
             }
-            _ => cell(col, &values[i])?,
-        };
-        out.insert(col.name.clone(), value);
+            fields.insert(&col.name, index);
+        }
+        Self {
+            estimated_size: fields.keys().map(|name| name.len() + 12).sum(),
+            offsets: fields.into_values().collect(),
+        }
     }
-    Ok(Value::Object(out))
+
+    pub fn image<'a>(
+        &'a self,
+        table: &'a Table,
+        values: &'a [Value],
+        cfg: &'a Config,
+    ) -> Result<Image<'a>> {
+        ensure!(
+            values.len() == table.columns.len(),
+            "Debezium column count mismatch"
+        );
+        Ok(Image {
+            table,
+            values,
+            cfg,
+            projection: self,
+        })
+    }
+}
+
+pub(super) struct Image<'a> {
+    table: &'a Table,
+    values: &'a [Value],
+    cfg: &'a Config,
+    projection: &'a Projection,
+}
+
+impl Serialize for Image<'_> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::{Error, SerializeMap};
+        let mut map = serializer.serialize_map(Some(self.projection.offsets.len()))?;
+        for &i in &self.projection.offsets {
+            let col = &self.table.columns[i];
+            let value = &self.values[i];
+            if let Some(avro) = &self.cfg.avro {
+                if value.is_null() {
+                    map.serialize_entry(&col.name, &())?;
+                    continue;
+                }
+                if col.tp == 246 || (col.tp == 8 && col.flag & 32 != 0 && avro.unsigned == "string")
+                {
+                    match value.as_str() {
+                        Some(text) => map.serialize_entry(&col.name, text)?,
+                        None => map.serialize_entry(&col.name, &value.to_string())?,
+                    }
+                    continue;
+                }
+            }
+            if !value.is_null() && matches!(col.tp, 1 | 2 | 3 | 8 | 9 | 13) {
+                map.serialize_entry(&col.name, &integer(col, value).map_err(S::Error::custom)?)?;
+            } else if matches!(col.tp, 15 | 253 | 254) && col.flag & 128 == 0 && value.is_string() {
+                map.serialize_entry(&col.name, value)?;
+            } else {
+                map.serialize_entry(&col.name, &cell(col, value).map_err(S::Error::custom)?)?;
+            }
+        }
+        map.end()
+    }
 }

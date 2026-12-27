@@ -210,6 +210,7 @@ mod original_tests {
                     name: "original".into(),
                     tp: metadata["type"]["Tp"].as_u64().unwrap(),
                     flag: metadata["type"]["Flag"].as_u64().unwrap(),
+                    generation: super::super::Generation::from_meta(&metadata),
                     meta: metadata,
                 };
                 let encoded = STANDARD
@@ -358,6 +359,7 @@ mod wire_tests {
             name: "value".into(),
             tp,
             flag: 0,
+            generation: super::super::Generation::Regular,
             meta: json!({"type":{"Decimal":6, "Flen":3}}),
         };
         let check = |tp, data: &[u8]| -> Result<()> {
