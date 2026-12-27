@@ -43,6 +43,20 @@ both images, column dispatch and Open Protocol framing. `debezium_update` includ
 and Debezium JSON with schemas enabled. Batch setup is outside the timed loop. These measurements
 exclude broker I/O, transaction scheduling and checkpoint advancement.
 
+To measure the text path, use the VARCHAR benchmark.
+
+```sh
+cargo test --locked --release codec_text_updates -- --ignored --nocapture --test-threads=1
+```
+
+Each UPDATE has an integer handle and 7, 63 or 255 VARCHAR fields with UTF-8,
+quotes and HTML characters. Both protocols decode the two row images and encode
+the message with a warm plan. Open and Debezium can borrow plain UTF-8 from
+ordered row-v2 input. Binary data, non-canonical layouts, defaults and legacy
+rows still use the conversion paths required by the protocol. The text timings
+exclude routing. To compare with an older revision, use the same fixture and
+the row buffer type used by that revision's encoder.
+
 To include per-batch costs, run the single-row benchmark.
 
 ```sh
@@ -52,9 +66,22 @@ cargo test --locked --release codec_single_row_batches -- --ignored --nocapture 
 Each operation decodes one UPDATE, routes it to a Kafka partition and encodes it.
 The `fresh` case initializes a new plan on each operation. The `reuse` case includes
 the sink cache lookup against the same table version, after warm-up. Compare the two
-cases within one build. Both use the same typed column decoder. Neither includes
-broker I/O or schema registry requests. Workloads that alternate among more than
-64 active table versions per sink can see fewer hits.
+cases within one build to measure the cost of rebuilding a plan. To compare revisions,
+compare the same mode at the same width. Alternate the run order and use the median
+across runs. Each mode uses the live encoder's row buffers. Both exclude broker I/O
+and schema registry requests. Workloads that alternate among more than 64 active
+table versions per sink can see fewer hits.
+
+Open caches escaped column names and metadata in table order. Debezium caches
+column offsets in JSON key order. Run the byte comparisons and the Kafka wide
+table case when changing either projection. The integration case updates large
+text, binary and JSON values across an ADD COLUMN.
+
+```sh
+cargo test --locked cached_prefixes_match_ordered_row_bytes
+cargo test --locked streamed_images_match_sorted_payload_bytes
+make integration SINK=kafka CASES=wide_table
+```
 
 ## Failpoints
 

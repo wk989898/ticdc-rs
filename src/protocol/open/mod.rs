@@ -111,13 +111,12 @@ impl Frame {
     ) -> Result<Self> {
         let plans = crate::mq::plans::Plans::default();
         if let Some(flags) = column_flags {
-            let _ = plans.flags.set(
-                table
-                    .columns
-                    .iter()
-                    .map(|c| flags.get(&c.name).copied().unwrap_or(0))
-                    .collect(),
-            );
+            let flags: Vec<_> = table
+                .columns
+                .iter()
+                .map(|c| flags.get(&c.name).copied().unwrap_or(0))
+                .collect();
+            let _ = plans.open.set(Projection::new(table, selector, &flags)?);
         }
         let mut encoder = RowEncoder::new(table, selector, &plans);
         encoder.encode(ts, partition, after, before)
@@ -285,16 +284,21 @@ pub(crate) fn control(mut frame: Frame, compression: Compression) -> Result<Pack
     }
     Ok(enhanced(frame))
 }
-fn wire_value(column: &crate::codec::Column, value: &Value) -> Result<Value> {
+fn wire_value<'a>(
+    column: &crate::codec::Column,
+    value: &'a Value,
+) -> Result<std::borrow::Cow<'a, Value>> {
     if value.is_null() {
-        return Ok(Value::Null);
+        return Ok(std::borrow::Cow::Borrowed(value));
     }
     if column.tp == 245 {
-        return Ok(Value::String(crate::json::wire_text(
-            value
-                .as_str()
-                .context("Open JSON column must contain JSON text")?,
-        )?));
+        return Ok(std::borrow::Cow::Owned(Value::String(
+            crate::json::wire_text(
+                value
+                    .as_str()
+                    .context("Open JSON column must contain JSON text")?,
+            )?,
+        )));
     }
     if matches!(column.tp, 15 | 253 | 254) && column.flag & 128 != 0 {
         // Shared wire values keep lossless hexadecimal bytes. Only Open's
@@ -305,38 +309,101 @@ fn wire_value(column: &crate::codec::Column, value: &Value) -> Result<Value> {
                 .context("Open binary column must be a string")?,
         )?;
         let quoted = crate::compat::escape::quote_bytes(&bytes);
-        return Ok(Value::String(quoted[1..quoted.len() - 1].to_owned()));
+        return Ok(std::borrow::Cow::Owned(Value::String(
+            quoted[1..quoted.len() - 1].to_owned(),
+        )));
     }
-    Ok(value.clone())
+    Ok(std::borrow::Cow::Borrowed(value))
 }
 
-fn columns(
-    table: &Table,
-    values: &[Value],
-    selector: Option<&crate::filter::ColumnFilter>,
-    flags: &[u64],
-) -> Result<Columns> {
-    ensure!(
-        values.len() == table.columns.len(),
-        "wire column count mismatch"
-    );
-    let mut columns = Vec::with_capacity(values.len());
-    for (i, (column, value)) in table.columns.iter().zip(values).enumerate() {
-        if column.virtual_generated() || selector.is_some_and(|s| !s.matches(&column.name)) {
-            continue;
+/// Each prefix includes the escaped column name and its invariant metadata.
+/// Offsets refer to the table's physical column order, including for updates.
+pub(crate) struct Projection {
+    fields: Vec<(usize, Vec<u8>)>,
+    image_size: usize,
+}
+
+impl Projection {
+    fn new(
+        table: &Table,
+        selector: Option<&crate::filter::ColumnFilter>,
+        flags: &[u64],
+    ) -> Result<Self> {
+        use std::io::Write;
+        let mut fields = Vec::new();
+        let mut image_size = 2;
+        for (i, col) in table.columns.iter().enumerate() {
+            if col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)) {
+                continue;
+            }
+            let mut prefix = Vec::with_capacity(col.name.len() + 40);
+            if !fields.is_empty() {
+                prefix.push(b',');
+            }
+            serde_json::to_writer(&mut prefix, &col.name)?;
+            write!(prefix, r#":{{"t":{},"#, col.tp)?;
+            if table.keys.iter().any(|(key, _)| *key == i) {
+                prefix.extend_from_slice(br#""h":true,"#);
+            }
+            write!(prefix, r#""f":{},"v":"#, flags[i])?;
+            image_size += prefix.len() + 9;
+            fields.push((i, prefix));
         }
-        columns.push((
-            column.name.clone(),
-            ColumnValue {
-                t: column.tp,
-                h: table.keys.iter().any(|(key, _)| *key == i).then_some(true),
-                f: flags[i],
-                v: wire_value(column, value)?,
-            },
-        ));
+        ensure!(!fields.is_empty(), "row has no visible stored columns");
+        Ok(Self { fields, image_size })
     }
-    ensure!(!columns.is_empty(), "row has no visible stored columns");
-    Ok(Columns(columns))
+
+    fn write_image<T: crate::codec::WireCell>(
+        &self,
+        out: &mut Vec<u8>,
+        table: &Table,
+        values: &[T],
+    ) -> Result<()> {
+        ensure!(
+            values.len() == table.columns.len(),
+            "wire column count mismatch"
+        );
+        out.push(b'{');
+        for (index, prefix) in &self.fields {
+            out.extend_from_slice(prefix);
+            let column = &table.columns[*index];
+            let value = &values[*index];
+            if column.tp == 245 || (matches!(column.tp, 15 | 253 | 254) && column.flag & 128 != 0) {
+                let input = value.json();
+                serde_json::to_writer(&mut *out, wire_value(column, &input)?.as_ref())?;
+            } else {
+                serde_json::to_writer(&mut *out, value)?;
+            }
+            out.push(b'}');
+        }
+        out.push(b'}');
+        Ok(())
+    }
+
+    fn encode<T: crate::codec::WireCell>(
+        &self,
+        table: &Table,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
+    ) -> Result<Vec<u8>> {
+        let images = usize::from(after.is_some()) + usize::from(before.is_some());
+        let mut out = Vec::with_capacity(12 + self.image_size * images);
+        if let Some(after) = after {
+            out.extend_from_slice(br#"{"u":"#);
+            self.write_image(&mut out, table, after)?;
+            if let Some(before) = before {
+                out.extend_from_slice(br#","p":"#);
+                self.write_image(&mut out, table, before)?;
+            }
+        } else if let Some(before) = before {
+            out.extend_from_slice(br#"{"d":"#);
+            self.write_image(&mut out, table, before)?;
+        } else {
+            anyhow::bail!("row frame has no data");
+        }
+        out.push(b'}');
+        Ok(out)
+    }
 }
 #[cfg(test)]
 pub fn row(
@@ -344,12 +411,12 @@ pub fn row(
     row: &Row,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Frame>> {
-    let mut buffers = crate::codec::WireBuffers::default();
+    let mut buffers = crate::codec::TypedBuffers::default();
     let images = buffers.decode(table, row)?;
     RowEncoder::new(table, selector, &Default::default()).row(row, images)
 }
 
-/// Only build the version's flags once a row survives filtering.
+/// Only build the version's column projection once a row survives filtering.
 pub(crate) struct RowEncoder<'a> {
     table: &'a Table,
     selector: Option<&'a crate::filter::ColumnFilter>,
@@ -368,15 +435,17 @@ impl<'a> RowEncoder<'a> {
             plans,
         }
     }
-    pub(crate) fn encode(
+    pub(crate) fn encode<T: crate::codec::WireCell>(
         &mut self,
         ts: u64,
         partition: Option<i64>,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
     ) -> Result<Frame> {
         let (table, selector) = (self.table, self.selector);
-        let flags = crate::mq::plans::prepare(&self.plans.flags, || table.wire_flags())?;
+        let projection = crate::mq::plans::prepare(&self.plans.open, || {
+            Projection::new(table, selector, &table.wire_flags())
+        })?;
         let key = Header {
             ts,
             scm: Some(table.target_db().into()),
@@ -385,20 +454,9 @@ impl<'a> RowEncoder<'a> {
             ohk: None,
             ptn: partition,
         };
-        let mut value = RowValue::default();
-        if let Some(after) = after {
-            value.u = Some(columns(table, after, selector, flags)?);
-            if let Some(before) = before {
-                value.p = Some(columns(table, before, selector, flags)?);
-            }
-        } else if let Some(before) = before {
-            value.d = Some(columns(table, before, selector, flags)?);
-        } else {
-            anyhow::bail!("row frame has no data");
-        }
         Ok(Frame {
             key: serde_json::to_vec(&key)?,
-            value: serde_json::to_vec(&value)?,
+            value: projection.encode(table, after, before)?,
             log_info: crate::message::build_message_log_info(&[Some(
                 crate::message::RowLogInfo::from_values(table, 0, ts, after, before)?,
             )]),
@@ -408,7 +466,7 @@ impl<'a> RowEncoder<'a> {
     pub(crate) fn row(
         &mut self,
         row: &Row,
-        images: crate::codec::WireImages<'_>,
+        images: crate::codec::WireImages<'_, crate::codec::Datum<'_>>,
     ) -> Result<Option<Frame>> {
         let table = self.table;
         let crate::codec::WireImages { before, after } = images;
@@ -1392,6 +1450,59 @@ mod contract_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cached_prefixes_match_ordered_row_bytes() -> Result<()> {
+        let mut raw = serde_json::from_str::<Value>(include_str!(
+            "../../../tests/fixtures/sql-batch-native.json"
+        ))?["tables"]["pk"]
+            .take();
+        let name = "a\"\\\n<&>";
+        raw["cols"][1]["name"] = json!({"O":name,"L":name});
+        raw["cols"][1]["type"]["Tp"] = json!(253);
+        raw["cols"][1]["type"]["Charset"] = json!("utf8mb4");
+        raw["cols"][2]["type"]["Tp"] = json!(1);
+        let table = Table::from_value(&raw, "db", "t")?;
+        let flags = table.wire_flags();
+        let old = &[json!(1), Value::Null, json!(-2)][..];
+        let new = &[json!(2), json!("文\\字\n\""), Value::Null][..];
+        let only_id = crate::filter::ColumnFilter::compile(&["id".into()])?;
+        for selector in [None, Some(&only_id)] {
+            let plans = Default::default();
+            let mut encoder = RowEncoder::new(&table, selector, &plans);
+            let reference = |values: &[Value]| {
+                let mut fields = Vec::new();
+                for (i, c) in table.columns.iter().enumerate() {
+                    if selector.is_some() && i != 0 {
+                        continue;
+                    }
+                    fields.push((
+                        c.name.clone(),
+                        ColumnValue {
+                            t: c.tp,
+                            h: (i == 0).then_some(true),
+                            f: flags[i],
+                            v: values[i].clone(),
+                        },
+                    ));
+                }
+                Columns(fields)
+            };
+            for (after, before) in [(Some(new), None), (Some(new), Some(old)), (None, Some(old))] {
+                let expected = RowValue {
+                    u: after.map(reference),
+                    p: before.filter(|_| after.is_some()).map(reference),
+                    d: before.filter(|_| after.is_none()).map(reference),
+                };
+                let frame = encoder.encode(42, None, after, before)?;
+                assert_eq!(frame.value, serde_json::to_vec(&expected)?);
+            }
+            assert!(encoder
+                .encode(42, None, Some(new), Some(&old[..2]))
+                .is_err());
+        }
+        Ok(())
+    }
+
     #[test]
     fn wide_row_preserves_all_column_flags_and_large_before_after_values() {
         let fixture: Value = serde_json::from_str(include_str!(

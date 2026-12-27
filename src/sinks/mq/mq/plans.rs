@@ -85,7 +85,7 @@ impl Cache {
 #[derive(Default)]
 pub(crate) struct Plans {
     pub routing: OnceLock<PartitionPlan>,
-    pub flags: OnceLock<Vec<u64>>,
+    pub open: OnceLock<crate::open::Projection>,
     pub canal: OnceLock<crate::canal::Columns>,
     pub debezium: OnceLock<crate::debezium::Schemas>,
     pub avro: crate::avro::Plans,

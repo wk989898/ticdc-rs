@@ -1435,12 +1435,12 @@ impl Kafka {
                 .as_ref()
                 .map(|r| r.cached_plan(table, &plans))
                 .transpose()?;
-            let mut buffers = crate::codec::WireBuffers::default();
-            for row in rows {
-                if plan.is_some() && routing_image_empty(&row) {
+            let mut buffers = crate::codec::TypedBuffers::default();
+            for row in &rows {
+                if plan.is_some() && routing_image_empty(row) {
                     continue;
                 }
-                let images = buffers.decode(table, &row)?;
+                let images = buffers.decode(table, row)?;
                 let partition = if let Some(plan) = &plan {
                     let Some(values) = images.routing_values() else {
                         continue;
@@ -1449,7 +1449,7 @@ impl Kafka {
                 } else {
                     (table_hash(&table.db, &table.name) % count as u32) as i32
                 };
-                if let Some(frame) = open.row(&row, images)? {
+                if let Some(frame) = open.row(row, images)? {
                     // All frames headed for the same broker partition remain
                     // in original delivery order, even across table switches.
                     partitions
@@ -1507,6 +1507,9 @@ impl Kafka {
             .map(|cfg| crate::canal::RowEncoder::new(table, cfg, selector, &plans))
             .transpose()?;
         let max = self.spec.max_message_bytes;
+        let typed = self.avro.is_none()
+            && (debezium.is_some() || (self.spec.simple.is_none() && canal.is_none()));
+        let mut datums = crate::codec::TypedBuffers::default();
         let mut buffers = crate::codec::WireBuffers::default();
         // Keep only encoded output, never clones of raw events or decoded columns.
         // Open Protocol must still batch frames separately for each partition.
@@ -1515,36 +1518,54 @@ impl Kafka {
             frames: Vec<Frame>,
             packets: Vec<Message>,
         }
+        fn batch_for<'a>(
+            groups: &'a mut BTreeMap<usize, Batch>,
+            routing: &Option<(&crate::mq_route::PartitionPlan, ReadyTopic)>,
+            ts: u64,
+            images: &crate::codec::WireImages<'_, impl crate::codec::WireCell>,
+        ) -> Result<Option<&'a mut Batch>> {
+            let Some(values) = images.routing_values() else {
+                return Ok(None);
+            };
+            let partition = match routing {
+                Some((plan, ready)) => plan.kafka_index(values, ts, ready.count as usize)?,
+                None => 0,
+            };
+            Ok(Some(groups.entry(partition).or_default()))
+        }
         let mut groups = BTreeMap::<usize, Batch>::new();
         for row in rows {
             if routing.is_some() && routing_image_empty(row) {
                 continue;
             }
-            let images = buffers.decode(table, row)?;
-            let Some(values) = images.routing_values() else {
-                continue;
-            };
-            let partition = match &routing {
-                Some((plan, ready)) => {
-                    plan.kafka_index(values, row.commit_ts, ready.count as usize)?
-                }
-                None => 0,
-            };
-            let batch = groups.entry(partition).or_default();
-            let packet = if let Some(avro) = &self.avro {
-                avro.decoded_row(&topic, table, row, images, max, selector, &plans)
-                    .await?
-            } else if let Some(encoder) = &debezium {
-                encoder.row(row, images)?
-            } else if let Some(config) = &self.spec.simple {
-                crate::simple::decoded_row(table, row, images, config, max, selector, &plans)?
-            } else if let Some(encoder) = &canal {
-                encoder.event(row, images, max)?
-            } else {
-                if let Some(frame) = open.row(row, images)? {
+            if typed {
+                let images = datums.decode(table, row)?;
+                let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
+                    continue;
+                };
+                if let Some(encoder) = &debezium {
+                    if let Some(packet) = encoder.row(row, images)? {
+                        batch.packets.push(packet);
+                    }
+                } else if let Some(frame) = open.row(row, images)? {
                     batch.frames.push(frame);
                 }
                 continue;
+            }
+            let images = buffers.decode(table, row)?;
+            let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
+                continue;
+            };
+            let packet = if let Some(avro) = &self.avro {
+                avro.decoded_row(&topic, table, row, images, max, selector, &plans)
+                    .await?
+            } else if let Some(config) = &self.spec.simple {
+                crate::simple::decoded_row(table, row, images, config, max, selector, &plans)?
+            } else {
+                canal
+                    .as_ref()
+                    .context("missing Canal encoder")?
+                    .event(row, images, max)?
             };
             if let Some(packet) = packet {
                 batch.packets.push(packet);
@@ -1810,7 +1831,8 @@ impl Kafka {
         for topic in topics {
             let ready = self.ready_topic(&topic).await?;
             for partition in 0..ddl_route::partition_count(&self.spec, ready.count) {
-                self.send_to_topic(&topic, partition, &packet, &ready).await?;
+                self.send_to_topic(&topic, partition, &packet, &ready)
+                    .await?;
             }
         }
         packet.acknowledge();
