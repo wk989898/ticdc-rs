@@ -2,9 +2,16 @@
 pub(crate) mod decoder;
 pub(crate) mod row_batch;
 pub(crate) mod txn;
-use crate::{codec::Table, message::Message};
+use crate::{
+    codec::{Table, WireCell},
+    message::{
+        json::{offsets, plain_text, Text},
+        Message,
+    },
+};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use serde::ser::SerializeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -120,7 +127,7 @@ fn handle_projection(message: &mut Value, table: &Table) {
     }
 }
 
-fn column(column: &crate::codec::Column, value: &Value) -> Result<(Value, i32)> {
+fn jdbc_type(column: &crate::codec::Column, value: &impl WireCell) -> i32 {
     let binary = column.flag & 128 != 0;
     let mut java = match column.tp {
         1 => -6,
@@ -157,11 +164,8 @@ fn column(column: &crate::codec::Column, value: &Value) -> Result<(Value, i32)> 
         }
         _ => 12,
     };
-    if value.is_null() {
-        return Ok((Value::Null, java));
-    }
     if column.flag & 32 != 0 {
-        if let Some(n) = value.as_u64() {
+        if let Some(n) = value.unsigned() {
             java = match column.tp {
                 1 if n > i8::MAX as u64 => 5,
                 2 if n > i16::MAX as u64 => 4,
@@ -171,15 +175,23 @@ fn column(column: &crate::codec::Column, value: &Value) -> Result<(Value, i32)> 
             };
         }
     }
+    java
+}
+
+fn column<'a>(column: &crate::codec::Column, value: &'a impl WireCell) -> Result<Text<'a>> {
+    if value.is_null() {
+        return Ok(Text::Null);
+    }
+    let binary = column.flag & 128 != 0;
     let text = if matches!(column.tp, 249..=252) {
-        let bytes = STANDARD.decode(value.as_str().context("invalid blob wire value")?)?;
+        let bytes = STANDARD.decode(value.text().context("invalid blob wire value")?)?;
         if binary {
             bytes.into_iter().map(char::from).collect()
         } else {
             String::from_utf8(bytes)?
         }
     } else if matches!(column.tp, 15 | 253 | 254) && binary {
-        let text = value.as_str().context("invalid binary string wire value")?;
+        let text = value.text().context("invalid binary string wire value")?;
         ensure!(text.len() % 4 == 0, "invalid binary string length");
         let mut result = String::new();
         for chunk in text.as_bytes().chunks_exact(4) {
@@ -193,22 +205,69 @@ fn column(column: &crate::codec::Column, value: &Value) -> Result<(Value, i32)> 
     } else if matches!(column.tp, 4 | 5) {
         // Display is fixed-point, like strconv.FormatFloat(..., 'f', -1, bits).
         if column.tp == 4 {
-            (value.as_f64().context("invalid FLOAT wire value")? as f32).to_string()
+            (value.json().as_f64().context("invalid FLOAT wire value")? as f32).to_string()
         } else {
             value
+                .json()
                 .as_f64()
                 .context("invalid DOUBLE wire value")?
                 .to_string()
         }
     } else if column.tp == 245 {
-        crate::json::checksum_from_text(value.as_str().context("invalid JSON wire value")?)?
-    } else if let Some(text) = value.as_str() {
-        text.into()
+        crate::json::checksum_from_text(value.text().context("invalid JSON wire value")?)?
+    } else if let Some(text) = plain_text(value) {
+        return Ok(text);
     } else {
-        ensure!(value.is_number(), "invalid numeric wire value");
-        value.to_string()
+        let json = value.json();
+        ensure!(json.is_number(), "invalid numeric wire value");
+        json.to_string()
     };
-    Ok((Value::String(text), java))
+    Ok(Text::String(text.into()))
+}
+
+struct Image<'a, T> {
+    table: &'a Table,
+    offsets: &'a [usize],
+    values: &'a [T],
+    // For changed-column mode, compare the normalized wire text.
+    compare: Option<&'a [T]>,
+}
+
+impl<T: WireCell> Serialize for Image<'_, T> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::Error;
+        let mut map =
+            serializer.serialize_map(self.compare.is_none().then_some(self.offsets.len()))?;
+        for &i in self.offsets {
+            let col = &self.table.columns[i];
+            let text = column(col, &self.values[i]).map_err(S::Error::custom)?;
+            if let Some(current) = self.compare {
+                if text == column(col, &current[i]).map_err(S::Error::custom)? {
+                    continue;
+                }
+            }
+            map.serialize_entry(&col.name, &text)?;
+        }
+        map.end()
+    }
+}
+
+struct SqlTypes<'a, T>(&'a Table, &'a [usize], &'a [T]);
+impl<T: WireCell> Serialize for SqlTypes<'_, T> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.1.len()))?;
+        for &i in self.1 {
+            let col = &self.0.columns[i];
+            map.serialize_entry(&col.name, &jdbc_type(col, &self.2[i]))?;
+        }
+        map.end()
+    }
 }
 
 #[cfg(test)]
@@ -252,19 +311,19 @@ pub(crate) fn row_selected_with_key(
 // Fields follow serde_json::Map's lexical order for byte-compatible packets.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RowPayload<'a> {
+struct RowPayload<'a, T: WireCell> {
     #[serde(rename = "_tidb", skip_serializing_if = "Option::is_none")]
     extension: Option<Value>,
-    data: [BTreeMap<&'a str, Value>; 1],
+    data: [Image<'a, T>; 1],
     database: &'a str,
     es: u64,
     id: u64,
     is_ddl: bool,
-    mysql_type: &'a BTreeMap<String, String>,
-    old: Option<[BTreeMap<&'a str, Value>; 1]>,
+    mysql_type: &'a serde_json::value::RawValue,
+    old: Option<[Image<'a, T>; 1]>,
     pk_names: &'a [String],
     sql: &'a str,
-    sql_type: BTreeMap<&'a str, i32>,
+    sql_type: SqlTypes<'a, T>,
     table: &'a str,
     ts: u64,
     #[serde(rename = "type")]
@@ -279,7 +338,7 @@ pub(crate) struct RowEncoder<'a> {
 
 pub(crate) struct Columns {
     selected: Vec<usize>,
-    mysql: BTreeMap<String, String>,
+    mysql: Box<serde_json::value::RawValue>,
     primary: Vec<String>,
 }
 
@@ -291,22 +350,21 @@ impl<'a> RowEncoder<'a> {
         plans: &'a crate::mq::plans::Plans,
     ) -> Result<Self> {
         let columns = crate::mq::plans::prepare(&plans.canal, || {
-            let mut selected = Vec::new();
+            let selected = offsets(table, selector);
+            let primary = table
+                .columns
+                .iter()
+                .filter(|c| c.flag & 2 != 0)
+                .map(|c| c.name.clone())
+                .collect();
             let mut mysql = BTreeMap::new();
-            let mut primary = Vec::new();
-            for (i, col) in table.columns.iter().enumerate() {
-                if col.flag & 2 != 0 {
-                    primary.push(col.name.clone());
-                }
-                if col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)) {
-                    continue;
-                }
-                selected.push(i);
-                mysql.insert(col.name.clone(), col.canal_type(config.content_compatible)?);
+            for &i in &selected {
+                let col = &table.columns[i];
+                mysql.insert(&col.name, col.canal_type(config.content_compatible)?);
             }
             Ok(Columns {
                 selected,
-                mysql,
+                mysql: serde_json::value::to_raw_value(&mysql)?,
                 primary,
             })
         })?;
@@ -316,11 +374,11 @@ impl<'a> RowEncoder<'a> {
             columns,
         })
     }
-    pub(crate) fn encode(
+    pub(crate) fn encode<T: WireCell>(
         &self,
         ts: u64,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
         max_bytes: usize,
         row_key: Option<&[u8]>,
     ) -> Result<Message> {
@@ -339,22 +397,23 @@ impl<'a> RowEncoder<'a> {
             "UPDATE"
         };
 
-        let (mut data, mut old, mut types) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
-        for &i in &self.columns.selected {
-            let col = &table.columns[i];
-            let (value, java) = column(col, &values[i])?;
-            if let (Some(_), Some(before)) = (after, before) {
-                let (previous, _) = column(col, &before[i])?;
-                if !(config.only_output_updated_columns || config.content_compatible)
-                    || previous != value
-                {
-                    old.insert(col.name.as_str(), previous);
-                }
-            }
-            data.insert(col.name.as_str(), value);
-            types.insert(col.name.as_str(), java);
-        }
-        ensure!(!data.is_empty(), "Canal-JSON row has no stored columns");
+        let selected = self.columns.selected.as_slice();
+        ensure!(!selected.is_empty(), "Canal-JSON row has no stored columns");
+        let data = Image {
+            table,
+            offsets: selected,
+            values,
+            compare: None,
+        };
+        let old = after.and(before).map(|previous| {
+            [Image {
+                table,
+                offsets: selected,
+                values: previous,
+                compare: (config.only_output_updated_columns || config.content_compatible)
+                    .then_some(values),
+            }]
+        });
         let extension = config.enable_tidb_extension.then(|| {
             let mut tidb = json!({"commitTs":ts});
             if config.output_row_key {
@@ -370,10 +429,10 @@ impl<'a> RowEncoder<'a> {
             id: 0,
             is_ddl: false,
             mysql_type: &self.columns.mysql,
-            old: (kind == "UPDATE").then_some([old]),
+            old,
             pk_names: &self.columns.primary,
             sql: "",
-            sql_type: types,
+            sql_type: SqlTypes(table, selected, values),
             table: table.target_name(),
             ts: SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64,
             kind,
@@ -443,7 +502,7 @@ impl<'a> RowEncoder<'a> {
     pub(crate) fn event(
         &self,
         row: &crate::cdcpb::event::Row,
-        images: crate::codec::WireImages<'_>,
+        images: crate::codec::WireImages<'_, crate::codec::Datum<'_>>,
         max: usize,
     ) -> Result<Option<Message>> {
         let crate::codec::WireImages { before, after } = images;
@@ -482,7 +541,7 @@ pub(crate) fn event_selected(
     max_bytes: usize,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
-    let mut buffers = crate::codec::WireBuffers::default();
+    let mut buffers = crate::codec::TypedBuffers::default();
     let images = buffers.decode(table, row)?;
     RowEncoder::new(table, config, selector, &Default::default())?.event(row, images, max_bytes)
 }
@@ -1150,6 +1209,40 @@ mod tests {
         assert!(message.key.is_empty());
         serde_json::from_slice(&message.value).unwrap()
     }
+    #[test]
+    fn cached_columns_preserve_per_row_unsigned_types_and_changed_values() -> Result<()> {
+        use crate::codec::Datum;
+        let table = table(vec![col("u", 8, 32, 20, 0), col("a", 253, 0, 20, 0)]);
+        let cfg = Config {
+            only_output_updated_columns: true,
+            ..Default::default()
+        };
+        let plans = Default::default();
+        let encoder = RowEncoder::new(&table, &cfg, None, &plans)?;
+        let before = [Datum::Signed(1), Datum::Unsigned(42), Datum::Null];
+        let after = [
+            Datum::Signed(1),
+            Datum::Unsigned(u64::MAX),
+            Datum::Text("x".into()),
+        ];
+        let insert = decode(encoder.encode(1, Some(&before), None, usize::MAX, None)?);
+        assert_eq!(insert["sqlType"]["u"], -5);
+        let update = decode(encoder.encode(2, Some(&after), Some(&before), usize::MAX, None)?);
+        assert_eq!(update["sqlType"]["u"], 3);
+        assert_eq!(update["data"][0]["u"], u64::MAX.to_string());
+        assert_eq!(update["old"], json!([{"u":"42","a":null}]));
+        let snapshot = [json!(1), json!("42"), Value::Null];
+        let unchanged = decode(encoder.encode(
+            3,
+            Some(&before.map(Value::from)),
+            Some(&snapshot),
+            usize::MAX,
+            None,
+        )?);
+        assert_eq!(unchanged["old"], json!([{}]));
+        Ok(())
+    }
+
     #[test]
     fn binary_latin1_and_text_are_lossless_with_numeric_values_as_strings() {
         let table = table(vec![

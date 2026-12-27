@@ -21,6 +21,7 @@
     "checkpoint_race_ddl_crash",
     "cli_tls_with_auth",
     "cli_with_auth",
+    "codec_throughput",
     "column_selector",
     "common_1",
     "conflict_key_generated_column",

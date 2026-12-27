@@ -159,30 +159,7 @@ fn codec_single_row_batches() -> Result<()> {
                             cached = cache.get(black_box(&table));
                             &*cached
                         };
-                        if matches!(protocol, "open" | "debezium") {
-                            let mut buffers = TypedBuffers::default();
-                            let images = buffers.decode(&table, black_box(&row)).unwrap();
-                            let plan = router.cached_plan(&table, plans).unwrap();
-                            black_box(
-                                plan.kafka_index(
-                                    images.routing_values().unwrap(),
-                                    row.commit_ts,
-                                    16,
-                                )
-                                .unwrap(),
-                            );
-                            if protocol == "open" {
-                                let mut encoder = crate::open::RowEncoder::new(&table, None, plans);
-                                black_box(encoder.row(&row, images).unwrap().unwrap());
-                            } else {
-                                let encoder =
-                                    crate::debezium::RowEncoder::new(&table, &dbz, None, plans)
-                                        .unwrap();
-                                black_box(encoder.row(&row, images).unwrap().unwrap());
-                            }
-                            return;
-                        }
-                        let mut buffers = WireBuffers::default();
+                        let mut buffers = TypedBuffers::default();
                         let images = buffers.decode(&table, black_box(&row)).unwrap();
                         let plan = router.cached_plan(&table, plans).unwrap();
                         black_box(
@@ -190,6 +167,16 @@ fn codec_single_row_batches() -> Result<()> {
                                 .unwrap(),
                         );
                         match protocol {
+                            "open" => {
+                                let mut encoder = crate::open::RowEncoder::new(&table, None, plans);
+                                black_box(encoder.row(&row, images).unwrap().unwrap());
+                            }
+                            "debezium" => {
+                                let encoder =
+                                    crate::debezium::RowEncoder::new(&table, &dbz, None, plans)
+                                        .unwrap();
+                                black_box(encoder.row(&row, images).unwrap().unwrap());
+                            }
                             "canal" => {
                                 let encoder =
                                     crate::canal::RowEncoder::new(&table, &canal, None, plans)

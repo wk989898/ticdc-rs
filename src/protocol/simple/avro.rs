@@ -47,16 +47,16 @@ impl Writer {
         }
         self.long(0);
     }
-    fn cells(&mut self, values: Option<&BTreeMap<String, Cell>>) -> Result<()> {
+    fn cells<T: WireCell>(&mut self, values: Option<&Columns<'_, T>>) -> Result<()> {
         self.long(i64::from(values.is_some()));
         let Some(values) = values else { return Ok(()) };
+        let Columns::Avro(values) = values else {
+            anyhow::bail!("Simple Avro row has JSON columns")
+        };
         if !values.is_empty() {
             self.long(values.len() as i64);
             for (name, value) in values {
                 self.string(name);
-                let Cell::Avro(value) = value else {
-                    anyhow::bail!("Simple Avro row has a JSON cell")
-                };
                 match value {
                     Datum::Null => self.long(0),
                     Datum::Long(n) => {
@@ -95,7 +95,7 @@ impl Writer {
         Ok(())
     }
 }
-pub(super) fn encode(env: &Envelope) -> Result<Vec<u8>> {
+pub(super) fn encode<T: WireCell>(env: &Envelope<'_, T>) -> Result<Vec<u8>> {
     let mut out = Writer(Vec::new());
     // The root union contains twelve named records, ending with Message.
     out.long(11);
@@ -187,10 +187,10 @@ fn integer(value: &Value) -> Result<i64> {
 }
 pub(super) fn columns(
     table: &Table,
-    values: &[Value],
+    values: &[impl WireCell],
     only_keys: bool,
     selector: Option<&crate::filter::ColumnFilter>,
-) -> Result<Option<BTreeMap<String, Cell>>> {
+) -> Result<BTreeMap<String, Datum>> {
     ensure!(
         values.len() == table.columns.len(),
         "Simple Avro column count mismatch"
@@ -203,6 +203,8 @@ pub(super) fn columns(
         {
             continue;
         }
+        let json = value.json();
+        let value = json.as_ref();
         let datum = if value.is_null() {
             Datum::Null
         } else {
@@ -249,8 +251,8 @@ pub(super) fn columns(
                 }),
             }
         };
-        out.insert(col.name.clone(), Cell::Avro(datum));
+        out.insert(col.name.clone(), datum);
     }
     // An empty projected Avro map is a present map, including weak handle keys.
-    Ok(Some(out))
+    Ok(out)
 }

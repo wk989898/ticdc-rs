@@ -161,45 +161,7 @@ impl Config {
         Ok(())
     }
 }
-// Go JSON escaping used by TiCDC. Escaping during serialization avoids
-// copying the entire message once for every special character.
-struct JsonFormatter;
-impl serde_json::ser::Formatter for JsonFormatter {
-    fn write_string_fragment<W: std::io::Write + ?Sized>(
-        &mut self,
-        writer: &mut W,
-        fragment: &str,
-    ) -> std::io::Result<()> {
-        let mut start = 0;
-        for (index, c) in fragment.char_indices() {
-            let escaped = match c {
-                '&' => b"\\u0026",
-                '<' => b"\\u003c",
-                '>' => b"\\u003e",
-                '\u{2028}' => b"\\u2028",
-                '\u{2029}' => b"\\u2029",
-                _ => continue,
-            };
-            writer.write_all(&fragment.as_bytes()[start..index])?;
-            writer.write_all(escaped)?;
-            start = index + c.len_utf8();
-        }
-        writer.write_all(&fragment.as_bytes()[start..])
-    }
-}
-
-fn bytes(value: &impl Serialize) -> Result<Vec<u8>> {
-    bytes_with_capacity(value, 512)
-}
-
-fn bytes_with_capacity(value: &impl Serialize, capacity: usize) -> Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(capacity);
-    value.serialize(&mut serde_json::Serializer::with_formatter(
-        &mut out,
-        JsonFormatter,
-    ))?;
-    Ok(out)
-}
+use crate::message::json::{bytes, bytes_with_capacity};
 fn packet(key: Value, value: Value, cfg: &Config) -> Result<Message> {
     Ok(Message {
         key: cfg.compression.encode(bytes(&key)?)?,

@@ -67,7 +67,6 @@ impl Generation {
 #[derive(Clone)]
 pub struct Table {
     pub id: i64,
-    pub(crate) update_timestamp: u64,
     pub db: String,
     pub name: String,
     pub qualified: String,
@@ -82,6 +81,7 @@ pub struct Table {
     pub deferred_validation: bool,
     pub filtered_data: bool,
     pub fingerprint: String,
+    pub(crate) schema_version: u64,
     wire_indexes: std::sync::Arc<[WireIndex]>,
     unique_schema: std::sync::Arc<std::sync::OnceLock<unique_schema::Parsed>>,
     pub(crate) sql_info: std::sync::Arc<std::sync::OnceLock<crate::sql_batch::CachedTable>>,
@@ -297,7 +297,7 @@ impl Table {
         ensure!(id > 0, "invalid view table ID");
         let mut table = Self::absent(db, name);
         table.id = id;
-        table.update_timestamp = v["update_timestamp"].as_u64().unwrap_or(0);
+        table.schema_version = v["update_timestamp"].as_u64().unwrap_or(0);
         let mut schema: Value = serde_json::from_str(&fingerprint(v, db, name))?;
         schema["view"] = v["view"].clone();
         table.fingerprint = schema.to_string();
@@ -307,7 +307,6 @@ impl Table {
     pub fn absent(db: &str, name: &str) -> Self {
         Self {
             id: 0,
-            update_timestamp: 0,
             db: db.into(),
             name: name.into(),
             qualified: format!("{}.{}", quote(db), quote(name)),
@@ -327,6 +326,7 @@ impl Table {
             global_unique: false,
             virtual_unique: false,
             audit: Vec::new(),
+            schema_version: 0,
             wire_indexes: Default::default(),
             unique_schema: Default::default(),
             sql_info: Default::default(),
@@ -635,7 +635,6 @@ impl Table {
                 });
         let mut table = Self {
             id,
-            update_timestamp: v["update_timestamp"].as_u64().unwrap_or(0),
             db: db.into(),
             name: name.into(),
             qualified: format!("{}.{}", quote(db), quote(name)),
@@ -649,6 +648,7 @@ impl Table {
             force_replicate: v["force_replicate"] == true,
             deferred_validation: v["ticdc_rs_deferred_validation"] == true,
             filtered_data: v["ticdc_rs_filtered_data"] == true,
+            schema_version: v["update_timestamp"].as_u64().unwrap_or(0),
             wire_indexes: WireIndex::parse(v),
             unique_schema: Default::default(),
             sql_info: Default::default(),
@@ -3271,7 +3271,6 @@ mod tests {
             .collect();
         let table = Table {
             id: 1,
-            update_timestamp: 0,
             db: String::new(),
             name: String::new(),
             qualified: String::new(),
@@ -3282,6 +3281,7 @@ mod tests {
             primary: true,
             integer: true,
             common: false,
+            schema_version: 0,
             wire_indexes: Default::default(),
             unique_schema: Default::default(),
             sql_info: Default::default(),
