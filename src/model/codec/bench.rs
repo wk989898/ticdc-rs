@@ -99,7 +99,7 @@ fn codec_throughput() -> Result<()> {
         });
         let plans = crate::mq::plans::Plans::default();
         let plan = router.cached_plan(&table, &plans)?;
-        let mut buffers = WireBuffers::default();
+        let mut buffers = TypedBuffers::default();
         let mut open = crate::open::RowEncoder::new(&table, None, &plans);
         measure("route_open_update", width, n / 8, || {
             let images = buffers.decode(&table, black_box(&row)).unwrap();
@@ -159,6 +159,29 @@ fn codec_single_row_batches() -> Result<()> {
                             cached = cache.get(black_box(&table));
                             &*cached
                         };
+                        if matches!(protocol, "open" | "debezium") {
+                            let mut buffers = TypedBuffers::default();
+                            let images = buffers.decode(&table, black_box(&row)).unwrap();
+                            let plan = router.cached_plan(&table, plans).unwrap();
+                            black_box(
+                                plan.kafka_index(
+                                    images.routing_values().unwrap(),
+                                    row.commit_ts,
+                                    16,
+                                )
+                                .unwrap(),
+                            );
+                            if protocol == "open" {
+                                let mut encoder = crate::open::RowEncoder::new(&table, None, plans);
+                                black_box(encoder.row(&row, images).unwrap().unwrap());
+                            } else {
+                                let encoder =
+                                    crate::debezium::RowEncoder::new(&table, &dbz, None, plans)
+                                        .unwrap();
+                                black_box(encoder.row(&row, images).unwrap().unwrap());
+                            }
+                            return;
+                        }
                         let mut buffers = WireBuffers::default();
                         let images = buffers.decode(&table, black_box(&row)).unwrap();
                         let plan = router.cached_plan(&table, plans).unwrap();
@@ -167,16 +190,6 @@ fn codec_single_row_batches() -> Result<()> {
                                 .unwrap(),
                         );
                         match protocol {
-                            "open" => {
-                                let mut encoder = crate::open::RowEncoder::new(&table, None, plans);
-                                black_box(encoder.row(&row, images).unwrap().unwrap());
-                            }
-                            "debezium" => {
-                                let encoder =
-                                    crate::debezium::RowEncoder::new(&table, &dbz, None, plans)
-                                        .unwrap();
-                                black_box(encoder.row(&row, images).unwrap().unwrap());
-                            }
                             "canal" => {
                                 let encoder =
                                     crate::canal::RowEncoder::new(&table, &canal, None, plans)
@@ -205,6 +218,57 @@ fn codec_single_row_batches() -> Result<()> {
                 );
             }
         }
+    }
+    Ok(())
+}
+
+/// Include borrowed VARCHARs and escaping, which integer-only inputs miss.
+#[test]
+#[ignore = "CPU microbenchmark, use --release --nocapture --test-threads=1"]
+fn codec_text_updates() -> Result<()> {
+    for width in [8, 64, 256] {
+        let (table, mut row) = fixture(width, false)?;
+        let mut schema: Value = serde_json::from_str(&table.fingerprint)?;
+        for col in &mut schema["cols"].as_array_mut().unwrap()[1..] {
+            col["type"]["Tp"] = json!(253);
+            col["type"]["Charset"] = json!("utf8mb4");
+            col["type"]["Collate"] = json!("utf8mb4_bin");
+            col["type"]["Flen"] = json!(128);
+        }
+        let table = Table::from_value(&schema, "bench", "items")?;
+        let image = |seed: &str| {
+            let text = format!("{seed} <&> \"文字\" {}", "x".repeat(100));
+            let mut raw = vec![128, 1];
+            raw.extend_from_slice(&((width - 1) as u16).to_le_bytes());
+            raw.extend_from_slice(&0u16.to_le_bytes());
+            for id in 2..=width {
+                raw.extend_from_slice(&(id as u32).to_le_bytes());
+            }
+            for i in 1..width {
+                raw.extend_from_slice(&((i * text.len()) as u32).to_le_bytes());
+            }
+            for _ in 1..width {
+                raw.extend_from_slice(text.as_bytes());
+            }
+            raw
+        };
+        row.value = image("new");
+        row.old_value = image("old");
+        let plans = crate::mq::plans::Plans::default();
+        let mut open = crate::open::RowEncoder::new(&table, None, &plans);
+        let cfg = crate::debezium::Config::default();
+        let dbz = crate::debezium::RowEncoder::new(&table, &cfg, None, &plans)?;
+        let mut buffers = TypedBuffers::default();
+        measure("open_text_update", width, 28000 / width, || {
+            open.row(&row, buffers.decode(&table, black_box(&row)).unwrap())
+                .unwrap()
+                .unwrap()
+        });
+        measure("debezium_text_update", width, 28000 / width, || {
+            dbz.row(&row, buffers.decode(&table, black_box(&row)).unwrap())
+                .unwrap()
+                .unwrap()
+        });
     }
     Ok(())
 }

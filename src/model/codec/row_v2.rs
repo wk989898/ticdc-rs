@@ -49,6 +49,15 @@ impl Ids<'_> {
     }
 }
 
+/// Sequential lookup over the independently sorted present and NULL runs.
+/// DDL can reorder columns. An out-of-order lookup must not rewind either run.
+#[derive(Default)]
+pub(super) struct Cursor {
+    present: usize,
+    nulls: usize,
+    high: u64,
+}
+
 pub(super) struct View<'a> {
     present: Ids<'a>,
     nulls: Ids<'a>,
@@ -160,6 +169,37 @@ impl<'a> View<'a> {
         self.nulls.find(id).map(|_| None)
     }
 
+    #[inline]
+    pub(super) fn next_cell(&self, cursor: &mut Cursor, id: u64) -> Option<Option<&'a [u8]>> {
+        if id <= cursor.high {
+            return self.get(id);
+        }
+        cursor.high = id;
+        let id = u32::try_from(id).ok()?;
+        while cursor.present < self.present.len() {
+            let i = cursor.present;
+            let current = self.present.at(i);
+            if current > id {
+                break;
+            }
+            cursor.present += 1;
+            if current == id {
+                return Some(Some(self.cell(i)));
+            }
+        }
+        while cursor.nulls < self.nulls.len() {
+            let current = self.nulls.at(cursor.nulls);
+            if current > id {
+                break;
+            }
+            cursor.nulls += 1;
+            if current == id {
+                return Some(None);
+            }
+        }
+        None
+    }
+
     pub(super) fn materialize(&self) -> Result<HashMap<u64, Option<&'a [u8]>>> {
         let mut values = HashMap::with_capacity(self.present.len() + self.nulls.len());
         for i in 0..self.present.len() {
@@ -207,6 +247,32 @@ mod tests {
             assert_eq!(row.get(&u64::MAX), None);
             for end in 1..input.len() {
                 assert!(user_row(&input[..end]).is_err());
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn cursor_matches_random_access_across_gaps_and_reordered_columns() -> Result<()> {
+        for large in [false, true] {
+            let mut raw = vec![128, u8::from(large), 4, 0, 3, 0];
+            for id in [2u32, 5, 9, 20, 1, 6, 10] {
+                raw.extend_from_slice(&id.to_le_bytes()[..if large { 4 } else { 1 }]);
+            }
+            for end in [1u32, 1, 3, 4] {
+                raw.extend_from_slice(&end.to_le_bytes()[..if large { 4 } else { 2 }]);
+            }
+            raw.extend_from_slice(b"abcd");
+            let (view, _) = View::parse(&raw)?;
+            for ids in [
+                vec![0, 1, 2, 3, 4, 5, 6, 9, 10, 20, 21],
+                vec![5, 1, 2, 5, 6, 6, 8, 10, 9, 20, 1],
+                vec![9, 6, 10, 19, u64::MAX, 20, 2],
+            ] {
+                let mut cursor = Cursor::default();
+                for id in ids {
+                    assert_eq!(view.next_cell(&mut cursor, id), view.get(id));
+                }
             }
         }
         Ok(())

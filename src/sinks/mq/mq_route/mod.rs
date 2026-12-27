@@ -419,7 +419,7 @@ pub(crate) struct PartitionPlan {
 }
 
 impl PartitionPlan {
-    fn hash(&self, values: &[Value], ts: u64) -> Result<u64> {
+    fn hash(&self, values: &[impl crate::codec::WireCell], ts: u64) -> Result<u64> {
         ensure!(
             values.len() == self.width,
             "native partition column count mismatch"
@@ -430,17 +430,33 @@ impl PartitionPlan {
         let mut hash = self.hash;
         const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC);
         for (offset, name, tp, flag) in &self.offsets {
-            if let Some(value) = column_bytes(*tp, *flag, &values[*offset])? {
-                let mut crc = CRC.digest();
-                crc.update(name.as_bytes());
-                crc.update(&value);
-                hash ^= crc.finalize();
-            }
+            let input = &values[*offset];
+            let json;
+            let value = match input.text() {
+                Some(s) if matches!(*tp, 15 | 253 | 254) && flag & 128 == 0 => {
+                    std::borrow::Cow::Borrowed(s.as_bytes())
+                }
+                _ => {
+                    json = input.json();
+                    let Some(bytes) = column_bytes(*tp, *flag, &json)? else {
+                        continue;
+                    };
+                    bytes
+                }
+            };
+            let mut crc = CRC.digest();
+            crc.update(name.as_bytes());
+            crc.update(&value);
+            hash ^= crc.finalize();
         }
         Ok(u64::from(hash))
     }
 
-    pub(crate) fn partition(&self, values: &[Value], ts: u64) -> Result<Partition> {
+    pub(crate) fn partition(
+        &self,
+        values: &[impl crate::codec::WireCell],
+        ts: u64,
+    ) -> Result<Partition> {
         let hash = self.hash(values, ts)?;
         Ok(Partition {
             hash,
@@ -448,7 +464,12 @@ impl PartitionPlan {
         })
     }
 
-    pub(crate) fn kafka_index(&self, values: &[Value], ts: u64, count: usize) -> Result<usize> {
+    pub(crate) fn kafka_index(
+        &self,
+        values: &[impl crate::codec::WireCell],
+        ts: u64,
+        count: usize,
+    ) -> Result<usize> {
         ensure!(count > 0, "Kafka topic has no partitions");
         Ok((self.hash(values, ts)? % count as u64) as usize)
     }

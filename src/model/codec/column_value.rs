@@ -1,5 +1,5 @@
 //! Native chunk column values, before SQL quoting or JSON transport projection.
-use super::{decimal, sint, temporal_text, uint, Column};
+use super::{decimal, sint, temporal_text, uint, Column, Datum};
 use anyhow::{ensure, Result};
 
 #[derive(Debug, PartialEq)]
@@ -84,26 +84,27 @@ impl Column {
 
     /// Project a stored cell directly. Keep the JSON number representation
     /// of FLOAT (the shortest f32 decimal) distinct from that of DOUBLE.
-    pub(super) fn wire_cell(&self, raw: &[u8]) -> Result<serde_json::Value> {
-        use serde_json::Value;
+    #[inline]
+    pub(super) fn wire_cell(&self, raw: &[u8]) -> Result<Datum<'static>> {
+        use std::borrow::Cow;
         match self.tp {
-            1 | 2 | 3 | 8 | 9 if self.flag & 32 == 0 => return Ok(Value::from(sint(raw)?)),
-            1 | 2 | 3 | 8 | 9 | 16 | 247 | 248 => return Ok(Value::from(uint(raw)?)),
-            15 | 249..=254 => return self.wire_bytes(raw),
-            246 => return Ok(Value::String(decimal(raw)?)),
-            13 if self.flag & 32 != 0 => return Ok(Value::from(u64::try_from(sint(raw)?)?)),
+            1 | 2 | 3 | 8 | 9 if self.flag & 32 == 0 => return Ok(Datum::Signed(sint(raw)?)),
+            1 | 2 | 3 | 8 | 9 | 16 | 247 | 248 => return Ok(Datum::Unsigned(uint(raw)?)),
+            15 | 249..=254 => return Datum::scalar(self, self.wire_bytes(raw)?),
+            246 => return Ok(Datum::Text(Cow::Owned(decimal(raw)?))),
+            13 if self.flag & 32 != 0 => return Ok(Datum::Unsigned(u64::try_from(sint(raw)?)?)),
             _ => {}
         }
         Ok(match self.extract_col_value(Some(raw))? {
-            ColumnValue::Null => Value::Null,
-            ColumnValue::Signed(v) => Value::from(v),
-            ColumnValue::Unsigned(v) => Value::from(v),
-            ColumnValue::Float(v) => serde_json::from_str(&v.to_string())?,
-            ColumnValue::Double(v) => Value::from(v),
+            ColumnValue::Null => Datum::Null,
+            ColumnValue::Signed(v) => Datum::Signed(v),
+            ColumnValue::Unsigned(v) => Datum::Unsigned(v),
+            ColumnValue::Float(v) => Datum::Float(serde_json::from_str(&v.to_string())?),
+            ColumnValue::Double(v) => Datum::scalar(self, serde_json::Value::from(v))?,
             ColumnValue::Text(v) if matches!(self.tp, 7 | 10 | 11 | 12 | 225) => {
-                Value::String(String::from_utf8(v)?)
+                Datum::Text(Cow::Owned(String::from_utf8(v)?))
             }
-            other => self.wire_literal(&self.value_literal(other)?)?,
+            other => Datum::scalar(self, self.wire_literal(&self.value_literal(other)?)?)?,
         })
     }
 

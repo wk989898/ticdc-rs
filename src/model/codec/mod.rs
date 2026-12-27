@@ -6,7 +6,7 @@ use std::{borrow::Cow, collections::HashMap};
 
 mod column_value;
 mod images;
-pub(crate) use images::{WireBuffers, WireImages};
+pub(crate) use images::{Datum, TypedBuffers, WireBuffers, WireCell, WireImages};
 mod dml;
 pub(crate) mod global_index;
 mod identity;
@@ -81,6 +81,7 @@ pub struct Table {
     pub deferred_validation: bool,
     pub filtered_data: bool,
     pub fingerprint: String,
+    wire_indexes: std::sync::Arc<[WireIndex]>,
     unique_schema: std::sync::Arc<std::sync::OnceLock<unique_schema::Parsed>>,
     pub(crate) sql_info: std::sync::Arc<std::sync::OnceLock<crate::sql_batch::CachedTable>>,
     pub prefix: Vec<u8>,
@@ -139,6 +140,35 @@ fn fingerprint(v: &Value, db: &str, name: &str) -> String {
         }
     }
     serde_json::to_string(&schema).expect("JSON schema values are serializable")
+}
+
+// Only retain index parts needed by Open. A projected clone can omit a
+// column or change its offset, so resolve names against the current layout.
+struct WireIndex {
+    columns: Vec<Option<String>>,
+    primary: bool,
+    unique: bool,
+}
+
+impl WireIndex {
+    fn parse(schema: &Value) -> std::sync::Arc<[Self]> {
+        schema["index_info"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|idx| {
+                let parts = idx["idx_cols"].as_array()?;
+                Some(Self {
+                    columns: parts
+                        .iter()
+                        .map(|c| c["name"]["O"].as_str().map(str::to_owned))
+                        .collect(),
+                    primary: idx["is_primary"] == true,
+                    unique: idx["is_unique"] == true,
+                })
+            })
+            .collect()
+    }
 }
 
 enum WireHandle {
@@ -291,6 +321,7 @@ impl Table {
             global_unique: false,
             virtual_unique: false,
             audit: Vec::new(),
+            wire_indexes: Default::default(),
             unique_schema: Default::default(),
             sql_info: Default::default(),
             fingerprint: serde_json::json!({"absent":true,"db_name":db,"table_name":name})
@@ -611,6 +642,7 @@ impl Table {
             force_replicate: v["force_replicate"] == true,
             deferred_validation: v["ticdc_rs_deferred_validation"] == true,
             filtered_data: v["ticdc_rs_filtered_data"] == true,
+            wire_indexes: WireIndex::parse(v),
             unique_schema: Default::default(),
             sql_info: Default::default(),
             fingerprint: fingerprint(v, db, name),
@@ -1241,6 +1273,7 @@ impl Table {
         checksum: bool,
     ) -> Result<Vec<String>> {
         let row = user_row(raw)?;
+        let mut cursor = row_v2::Cursor::default();
         self.columns
             .iter()
             .enumerate()
@@ -1248,9 +1281,10 @@ impl Table {
                 if col.virtual_generated() || !self.read_value(i, stored_generated) {
                     return Ok("NULL".into());
                 }
+                let cell = row.next_cell(&mut cursor, col.id);
                 if checksum && col.tp == 245 {
-                    return Ok(if matches!(row.get(&col.id), Some(Some(_)))
-                        || row.get(&col.id).is_none()
+                    return Ok(if matches!(cell, Some(Some(_)))
+                        || cell.is_none()
                             && (!col.meta["origin_default"].is_null() || col.flag & 1 != 0)
                     {
                         "JSON"
@@ -1259,7 +1293,7 @@ impl Table {
                     }
                     .into());
                 }
-                self.projected_literal(i, col, &row, &handle, checksum)
+                self.projected_literal(i, col, cell, &handle, checksum)
             })
             .collect()
     }
@@ -1268,13 +1302,13 @@ impl Table {
         &self,
         i: usize,
         col: &Column,
-        row: &RowValues<'_>,
+        cell: Option<Option<&[u8]>>,
         handle: &[Option<String>],
         checksum: bool,
     ) -> Result<String> {
         // ADD COLUMN can leave existing records without the new column.
         // Its original default, not the current default, reconstructs it.
-        let Some(data) = row.get(&col.id) else {
+        let Some(data) = cell else {
             if let Some(position) = self
                 .keys
                 .iter()
@@ -1306,29 +1340,46 @@ impl Table {
         Ok(values)
     }
 
-    fn wire_into(&self, handle: &WireHandle, raw: &[u8], values: &mut Vec<Value>) -> Result<()> {
+    fn wire_into<'a, T: From<Datum<'a>>>(
+        &self,
+        handle: &WireHandle,
+        raw: &'a [u8],
+        values: &mut Vec<T>,
+    ) -> Result<()> {
         let row = user_row(raw)?;
+        let mut cursor = row_v2::Cursor::default();
         values.clear();
         values.reserve(self.columns.len());
         for (i, col) in self.columns.iter().enumerate() {
-            let result = (|| -> Result<Value> {
+            let result = (|| -> Result<Datum<'a>> {
                 if col.virtual_generated() {
-                    return Ok(Value::Null);
+                    return Ok(Datum::Null);
                 }
+                let cell = if let RowValues::View(view) = &row {
+                    let cell = view.next_cell(&mut cursor, col.id);
+                    if matches!(col.tp, 15 | 253 | 254) && col.flag & 128 == 0 {
+                        if let Some(Some(data)) = cell {
+                            return Ok(Datum::Text(Cow::Borrowed(std::str::from_utf8(data)?)));
+                        }
+                    }
+                    cell
+                } else {
+                    row.get(&col.id)
+                };
                 if col.tp == 245 {
-                    return Ok(match row.get(&col.id) {
+                    return Ok(match cell {
                         Some(Some(data)) => {
                             // Keep the delivery decoder's type checks, then apply
                             // native JSON formatting without building SQL.
                             let text = crate::json::binary_text(data)?;
-                            Value::String(crate::json::checksum_from_text(&text)?)
+                            Datum::Text(Cow::Owned(crate::json::checksum_from_text(&text)?))
                         }
-                        Some(None) => Value::Null,
+                        Some(None) => Datum::Null,
                         None if col.meta["origin_default"].is_null() => {
                             if col.flag & 1 != 0 {
-                                Value::String("null".into())
+                                Datum::Text(Cow::Borrowed("null"))
                             } else {
-                                Value::Null
+                                Datum::Null
                             }
                         }
                         None => {
@@ -1337,31 +1388,37 @@ impl Table {
                                 .map(str::to_owned)
                                 .unwrap_or_else(|| col.meta["origin_default"].to_string());
                             let _: Value = serde_json::from_str(&text)?;
-                            Value::String(text)
+                            Datum::Text(Cow::Owned(text))
                         }
                     });
                 }
-                if let Some(cell) = row.get(&col.id) {
+                if let Some(cell) = cell {
                     let Some(data) = cell else {
-                        return Ok(Value::Null);
+                        return Ok(Datum::Null);
                     };
                     return col.wire_cell(data);
                 }
                 // A restored column in the image always wins over its handle.
                 match handle {
                     WireHandle::Integer(index, bits) if *index == i => Ok(if col.flag & 32 != 0 {
-                        Value::from(*bits)
+                        Datum::Unsigned(*bits)
                     } else {
-                        Value::from(*bits as i64)
+                        Datum::Signed(*bits as i64)
                     }),
-                    WireHandle::Integer(..) => col.wire_literal(&col.original_default()?),
+                    WireHandle::Integer(..) => {
+                        Datum::scalar(col, col.wire_literal(&col.original_default()?)?)
+                    }
                     WireHandle::Other(values) => {
-                        let literal = self.projected_literal(i, col, &row, values, false)?;
-                        col.wire_literal(&literal)
+                        let literal = self.projected_literal(i, col, cell, values, false)?;
+                        Datum::scalar(col, col.wire_literal(&literal)?)
                     }
                 }
             })();
-            values.push(result.with_context(|| format!("decode wire column {}", col.name))?);
+            values.push(
+                result
+                    .with_context(|| format!("decode wire column {}", col.name))?
+                    .into(),
+            );
         }
         Ok(())
     }
@@ -1441,15 +1498,11 @@ impl Table {
             .map(|values| values.join(", "))
     }
 
-    pub fn wire_flags(&self) -> Result<Vec<u64>> {
-        // The full schema includes every column. Parse it once for this row's
-        // flag map rather than once per column, including for old images.
-        let schema: Value = serde_json::from_str(&self.fingerprint)?;
-        Ok(self
+    pub fn wire_flags(&self) -> Vec<u64> {
+        let mut flags: Vec<_> = self
             .columns
             .iter()
-            .enumerate()
-            .map(|(index, column)| {
+            .map(|column| {
                 let mut flag = if column.binary_charset() { 1 } else { 0 };
                 if column.generated() {
                     flag |= 4;
@@ -1472,37 +1525,43 @@ impl Table {
                 if self.integer && column.flag & 2 != 0 {
                     flag |= 2;
                 }
-                for key in schema["index_info"].as_array().into_iter().flatten() {
-                    let Some(cols) = key["idx_cols"].as_array() else {
-                        continue;
-                    };
-                    if cols
-                        .iter()
-                        .any(|c| c["name"]["O"].as_str() == Some(&column.name))
-                    {
-                        if key["is_primary"] == true {
-                            flag |= 8;
-                        } else if key["is_unique"] == true
-                            && cols
-                                .iter()
-                                .all(|key| self.columns.iter().any(|c| key["name"]["O"] == c.name))
-                        {
-                            // A functional UNIQUE includes columns absent from the
-                            // wire layout. Its visible subset is not a UNIQUE key;
-                            // advertising it lets consumers delete a different row.
-                            flag |= 16;
-                        }
-                        if cols.len() > 1 {
-                            flag |= 32;
-                        }
-                        if !column.generated() && self.keys.iter().any(|(i, _)| *i == index) {
-                            flag |= 2;
-                        }
-                    }
-                }
                 flag
             })
-            .collect())
+            .collect();
+        if self.wire_indexes.is_empty() {
+            return flags;
+        }
+        let offsets: HashMap<_, _> = self
+            .columns
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.name.as_str(), i))
+            .collect();
+        for key in self.wire_indexes.iter() {
+            let positions = key
+                .columns
+                .iter()
+                .map(|name| name.as_deref().and_then(|name| offsets.get(name)).copied());
+            // Hidden expression columns prevent the visible subset of a
+            // functional UNIQUE index from being a unique key on the wire.
+            let mut bits = if key.primary {
+                8
+            } else if key.unique && positions.clone().all(|i| i.is_some()) {
+                16
+            } else {
+                0
+            };
+            if key.columns.len() > 1 {
+                bits |= 32;
+            }
+            for i in positions.flatten() {
+                flags[i] |= bits;
+                if !self.columns[i].generated() && self.keys.iter().any(|(k, _)| *k == i) {
+                    flags[i] |= 2;
+                }
+            }
+        }
+        flags
     }
 
     /// Build CREATE from the completed job's metadata: CREATE LIKE/CREATE TABLES
@@ -2702,15 +2761,15 @@ fn decimal(mut raw: &[u8]) -> Result<String> {
     ))
 }
 
+#[inline]
 fn uint(raw: &[u8]) -> Result<u64> {
-    ensure!(
-        matches!(raw.len(), 1 | 2 | 4 | 8),
-        "invalid integer length {}",
-        raw.len()
-    );
-    let mut bytes = [0; 8];
-    bytes[..raw.len()].copy_from_slice(raw);
-    Ok(u64::from_le_bytes(bytes))
+    Ok(match raw {
+        [v] => u64::from(*v),
+        [a, b] => u64::from(u16::from_le_bytes([*a, *b])),
+        [a, b, c, d] => u64::from(u32::from_le_bytes([*a, *b, *c, *d])),
+        [a, b, c, d, e, f, g, h] => u64::from_le_bytes([*a, *b, *c, *d, *e, *f, *g, *h]),
+        _ => bail!("invalid integer length {}", raw.len()),
+    })
 }
 
 fn take<'a>(raw: &mut &'a [u8], n: usize) -> Result<&'a [u8]> {
@@ -2765,6 +2824,14 @@ enum RowValues<'a> {
     Legacy(std::collections::HashMap<u64, LegacyDatum<'a>>),
 }
 impl RowValues<'_> {
+    #[inline]
+    fn next_cell(&self, cursor: &mut row_v2::Cursor, id: u64) -> Option<Option<&[u8]>> {
+        match self {
+            Self::View(view) => view.next_cell(cursor, id),
+            _ => self.get(&id),
+        }
+    }
+
     fn kind(&self, id: &u64) -> Option<u8> {
         match self {
             Self::View(_) | Self::Current(_) => None,
@@ -3205,6 +3272,7 @@ mod tests {
             primary: true,
             integer: true,
             common: false,
+            wire_indexes: Default::default(),
             unique_schema: Default::default(),
             sql_info: Default::default(),
             fingerprint: String::new(),
@@ -3786,8 +3854,8 @@ mod tests {
         let table = Table::from_value_mode(&schema, "test", "mixed", true).unwrap();
         assert!(table.keyless());
         let s = table.columns.iter().position(|c| c.name == "s").unwrap();
-        assert_eq!(table.wire_flags().unwrap()[s] & (2 | 16), 0);
-        assert_ne!(table.wire_flags().unwrap()[s] & 32, 0);
+        assert_eq!(table.wire_flags()[s] & (2 | 16), 0);
+        assert_ne!(table.wire_flags()[s] & 32, 0);
     }
 
     #[test]
@@ -3942,7 +4010,7 @@ mod tests {
                 .columns
                 .iter()
                 .enumerate()
-                .filter(|(i, _)| table.wire_flags().unwrap()[*i] & 2 != 0)
+                .filter(|(i, _)| table.wire_flags()[*i] & 2 != 0)
                 .map(|(_, c)| c.id)
                 .collect::<Vec<_>>();
             assert_eq!(serde_json::json!(handles), native["handle_ids"], "{name}");
@@ -4036,7 +4104,7 @@ mod tests {
             .columns
             .iter()
             .enumerate()
-            .all(|(i, _)| table.wire_flags().unwrap()[i] & 2 == 0));
+            .all(|(i, _)| table.wire_flags()[i] & 2 == 0));
         for field in ["generated_stored", "array", "expression", "unreferenced"] {
             let mut bad = schema.clone();
             match field {
@@ -4063,7 +4131,7 @@ mod tests {
         assert!(table.keyless() && table.force_replicate && !table.primary);
         assert!(table.keys.is_empty());
         for index in 0..table.columns.len() {
-            assert_eq!(table.wire_flags().unwrap()[index] & 2, 0);
+            assert_eq!(table.wire_flags()[index] & 2, 0);
         }
         let saved: Value = serde_json::from_str(&table.fingerprint).unwrap();
         assert!(Table::from_value(&saved, "test", "t").unwrap().keyless());

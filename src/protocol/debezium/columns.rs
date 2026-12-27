@@ -191,7 +191,7 @@ pub(super) fn bit_default(meta: &Value) -> Result<Option<Vec<u8>>> {
 }
 // Read integer datums without a decimal string round trip. Defaults and
 // textual source values still need the same range and syntax checks.
-fn integer(col: &crate::codec::Column, value: &Value) -> Result<i64> {
+fn integer(col: &crate::codec::Column, value: &impl crate::codec::WireCell) -> Result<i64> {
     let bits = match col.tp {
         1 => 8,
         2 => 16,
@@ -200,10 +200,10 @@ fn integer(col: &crate::codec::Column, value: &Value) -> Result<i64> {
         _ => 64,
     };
     if col.flag & 32 != 0 && col.tp != 13 {
-        let n = match value.as_u64() {
+        let n = match value.unsigned() {
             Some(n) => n,
             None => value
-                .as_str()
+                .text()
                 .context("invalid unsigned Debezium integer")?
                 .parse()?,
         };
@@ -212,10 +212,10 @@ fn integer(col: &crate::codec::Column, value: &Value) -> Result<i64> {
         }
         Ok(n as i64)
     } else {
-        let n = match value.as_i64() {
+        let n = match value.signed() {
             Some(n) => n,
             None => value
-                .as_str()
+                .text()
                 .context("invalid signed Debezium integer")?
                 .parse()?,
         };
@@ -356,12 +356,12 @@ impl Projection {
         }
     }
 
-    pub fn image<'a>(
+    pub fn image<'a, T>(
         &'a self,
         table: &'a Table,
-        values: &'a [Value],
+        values: &'a [T],
         cfg: &'a Config,
-    ) -> Result<Image<'a>> {
+    ) -> Result<Image<'a, T>> {
         ensure!(
             values.len() == table.columns.len(),
             "Debezium column count mismatch"
@@ -375,14 +375,14 @@ impl Projection {
     }
 }
 
-pub(super) struct Image<'a> {
+pub(super) struct Image<'a, T> {
     table: &'a Table,
-    values: &'a [Value],
+    values: &'a [T],
     cfg: &'a Config,
     projection: &'a Projection,
 }
 
-impl Serialize for Image<'_> {
+impl<T: crate::codec::WireCell> Serialize for Image<'_, T> {
     fn serialize<S: serde::Serializer>(
         &self,
         serializer: S,
@@ -391,27 +391,34 @@ impl Serialize for Image<'_> {
         let mut map = serializer.serialize_map(Some(self.projection.offsets.len()))?;
         for &i in &self.projection.offsets {
             let col = &self.table.columns[i];
-            let value = &self.values[i];
+            let input = &self.values[i];
+            if matches!(col.tp, 15 | 253 | 254) && col.flag & 128 == 0 {
+                if let Some(text) = input.text() {
+                    map.serialize_entry(&col.name, text)?;
+                    continue;
+                }
+            }
             if let Some(avro) = &self.cfg.avro {
-                if value.is_null() {
+                if input.is_null() {
                     map.serialize_entry(&col.name, &())?;
                     continue;
                 }
                 if col.tp == 246 || (col.tp == 8 && col.flag & 32 != 0 && avro.unsigned == "string")
                 {
-                    match value.as_str() {
+                    match input.text() {
                         Some(text) => map.serialize_entry(&col.name, text)?,
-                        None => map.serialize_entry(&col.name, &value.to_string())?,
+                        None => map.serialize_entry(&col.name, &input.json().to_string())?,
                     }
                     continue;
                 }
             }
-            if !value.is_null() && matches!(col.tp, 1 | 2 | 3 | 8 | 9 | 13) {
-                map.serialize_entry(&col.name, &integer(col, value).map_err(S::Error::custom)?)?;
-            } else if matches!(col.tp, 15 | 253 | 254) && col.flag & 128 == 0 && value.is_string() {
-                map.serialize_entry(&col.name, value)?;
+            if !input.is_null() && matches!(col.tp, 1 | 2 | 3 | 8 | 9 | 13) {
+                map.serialize_entry(&col.name, &integer(col, input).map_err(S::Error::custom)?)?;
             } else {
-                map.serialize_entry(&col.name, &cell(col, value).map_err(S::Error::custom)?)?;
+                map.serialize_entry(
+                    &col.name,
+                    &cell(col, &input.json()).map_err(S::Error::custom)?,
+                )?;
             }
         }
         map.end()

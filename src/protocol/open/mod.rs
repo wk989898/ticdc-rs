@@ -353,7 +353,12 @@ impl Projection {
         Ok(Self { fields, image_size })
     }
 
-    fn write_image(&self, out: &mut Vec<u8>, table: &Table, values: &[Value]) -> Result<()> {
+    fn write_image<T: crate::codec::WireCell>(
+        &self,
+        out: &mut Vec<u8>,
+        table: &Table,
+        values: &[T],
+    ) -> Result<()> {
         ensure!(
             values.len() == table.columns.len(),
             "wire column count mismatch"
@@ -361,19 +366,25 @@ impl Projection {
         out.push(b'{');
         for (index, prefix) in &self.fields {
             out.extend_from_slice(prefix);
-            let value = wire_value(&table.columns[*index], &values[*index])?;
-            serde_json::to_writer(&mut *out, value.as_ref())?;
+            let column = &table.columns[*index];
+            let value = &values[*index];
+            if column.tp == 245 || (matches!(column.tp, 15 | 253 | 254) && column.flag & 128 != 0) {
+                let input = value.json();
+                serde_json::to_writer(&mut *out, wire_value(column, &input)?.as_ref())?;
+            } else {
+                serde_json::to_writer(&mut *out, value)?;
+            }
             out.push(b'}');
         }
         out.push(b'}');
         Ok(())
     }
 
-    fn encode(
+    fn encode<T: crate::codec::WireCell>(
         &self,
         table: &Table,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
     ) -> Result<Vec<u8>> {
         let images = usize::from(after.is_some()) + usize::from(before.is_some());
         let mut out = Vec::with_capacity(12 + self.image_size * images);
@@ -400,7 +411,7 @@ pub fn row(
     row: &Row,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Frame>> {
-    let mut buffers = crate::codec::WireBuffers::default();
+    let mut buffers = crate::codec::TypedBuffers::default();
     let images = buffers.decode(table, row)?;
     RowEncoder::new(table, selector, &Default::default()).row(row, images)
 }
@@ -424,16 +435,16 @@ impl<'a> RowEncoder<'a> {
             plans,
         }
     }
-    pub(crate) fn encode(
+    pub(crate) fn encode<T: crate::codec::WireCell>(
         &mut self,
         ts: u64,
         partition: Option<i64>,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
     ) -> Result<Frame> {
         let (table, selector) = (self.table, self.selector);
         let projection = crate::mq::plans::prepare(&self.plans.open, || {
-            Projection::new(table, selector, &table.wire_flags()?)
+            Projection::new(table, selector, &table.wire_flags())
         })?;
         let key = Header {
             ts,
@@ -455,7 +466,7 @@ impl<'a> RowEncoder<'a> {
     pub(crate) fn row(
         &mut self,
         row: &Row,
-        images: crate::codec::WireImages<'_>,
+        images: crate::codec::WireImages<'_, crate::codec::Datum<'_>>,
     ) -> Result<Option<Frame>> {
         let table = self.table;
         let crate::codec::WireImages { before, after } = images;
@@ -1440,7 +1451,7 @@ mod tests {
         raw["cols"][1]["type"]["Charset"] = json!("utf8mb4");
         raw["cols"][2]["type"]["Tp"] = json!(1);
         let table = Table::from_value(&raw, "db", "t")?;
-        let flags = table.wire_flags()?;
+        let flags = table.wire_flags();
         let old = &[json!(1), Value::Null, json!(-2)][..];
         let new = &[json!(2), json!("文\\字\n\""), Value::Null][..];
         let only_id = crate::filter::ColumnFilter::compile(&["id".into()])?;

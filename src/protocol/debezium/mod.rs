@@ -225,11 +225,11 @@ struct Envelope<'a, T> {
 }
 
 #[derive(Serialize)]
-struct Payload<'a> {
-    after: Option<columns::Image<'a>>,
+struct Payload<'a, T: crate::codec::WireCell> {
+    after: Option<columns::Image<'a, T>>,
     // INSERT includes a null before. UPDATE can omit it entirely.
     #[serde(skip_serializing_if = "Option::is_none")]
-    before: Option<Option<columns::Image<'a>>>,
+    before: Option<Option<columns::Image<'a, T>>>,
     op: &'static str,
     source: Source<'a>,
     transaction: (),
@@ -313,11 +313,11 @@ impl<'a> RowEncoder<'a> {
         })
     }
 
-    pub(crate) fn encode(
+    pub(crate) fn encode<T: crate::codec::WireCell>(
         &self,
         ts: u64,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
         now: i64,
     ) -> Result<Message> {
         let (table, cfg, schemas) = (self.table, self.cfg, self.schemas);
@@ -370,7 +370,7 @@ impl<'a> RowEncoder<'a> {
     pub(crate) fn row(
         &self,
         row: &crate::cdcpb::event::Row,
-        images: crate::codec::WireImages<'_>,
+        images: crate::codec::WireImages<'_, crate::codec::Datum<'_>>,
     ) -> Result<Option<Message>> {
         if images.routing_values().is_none() {
             return Ok(None);
@@ -394,7 +394,7 @@ pub fn row(
     cfg: &Config,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
-    let mut buffers = crate::codec::WireBuffers::default();
+    let mut buffers = crate::codec::TypedBuffers::default();
     RowEncoder::new(table, cfg, selector, &Default::default())?
         .row(row, buffers.decode(table, row)?)
 }
