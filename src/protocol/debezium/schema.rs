@@ -40,6 +40,8 @@ pub(super) fn field(meta: &Value, cfg: &Config) -> Result<Value> {
         }
     }
     let kind = match tp {
+        _ if cfg.handling.string_number(tp, flag) => "string",
+        15 | 249..=254 if flag & 128 != 0 && cfg.handling.binary == BinaryMode::Bytes => "bytes",
         16 => {
             if length == 1 {
                 "boolean"
@@ -124,6 +126,28 @@ pub(super) fn field(meta: &Value, cfg: &Config) -> Result<Value> {
         return Ok(out);
     }
     let value = match tp {
+        _ if cfg.handling.string_number(tp, flag) => {
+            json!(default
+                .as_str()
+                .map(String::from)
+                .unwrap_or_else(|| default.to_string()))
+        }
+        // Parsing through f64 would round valid BIGINT defaults above 2^53.
+        8 if flag & 32 == 0 => {
+            let Some(n) = default
+                .as_i64()
+                .or_else(|| default.as_str()?.parse::<i64>().ok())
+            else {
+                return Ok(out);
+            };
+            json!(n)
+        }
+        15 | 249..=254 if flag & 128 != 0 && cfg.avro.is_none() => {
+            let Some(text) = default.as_str() else {
+                return Ok(out);
+            };
+            json!(cfg.handling.binary_value(text.as_bytes()))
+        }
         16 => {
             let Some(bytes) = columns::bit_default(meta)? else {
                 return Ok(out);

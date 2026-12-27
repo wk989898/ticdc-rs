@@ -118,8 +118,6 @@ def main():
 
         def main_with_consistent():
             nonlocal cdc_pid_1, table_id
-            if case.sink != "mysql":
-                return
             prepare("consistent_changefeed")
             # move the table to node 2
             table_id = case.call("get_table_id", "test", "table_1", capture=True)
@@ -203,9 +201,10 @@ def main():
         case.call("check_logs", case.work)
         case.success()
         case.call("stop_tidb_cluster")
-        main_with_consistent()
-        case.call("check_logs", case.work)
-        print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
+        if case.sink == "mysql":
+            main_with_consistent()
+            case.call("check_logs", case.work)
+            print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
 if __name__ == "__main__":

@@ -348,7 +348,7 @@ impl Task {
                         after = rows.last().unwrap().key.clone();
                         for row in rows {
                             if let Some(job) = ddl::read_job(&row, &jobs)? {
-                                let job = names.job(job)?;
+                                let job = names.catalog_job(job, &pd, &filter).await?;
                                 let before = catalog.tables()?;
                                 let changes = plan_source(&mut catalog, &filter, &job, ts)
                                     .map_err(|error| {

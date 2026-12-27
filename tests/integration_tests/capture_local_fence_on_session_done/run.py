@@ -52,10 +52,8 @@ def main():
                 )
                 if (bool(addr)) and (addr != "null"):
                     return str(addr)
-                    return 0
                 time.sleep(2)
-            case.pipeline([(("echo", f"capture with port {port} not found"), {"output": ("/dev/stderr", "wb")})])
-            return 1
+            raise AssertionError(f"capture with port {port} not found")
 
         def get_capture_id_by_addr(api_addr, target_addr):
 
@@ -125,10 +123,7 @@ def main():
                 if node_id == target_id:
                     return 0
                 time.sleep(2)
-            case.pipeline(
-                [(("echo", f"table {table_id} not scheduled on {target_addr}"), {"output": ("/dev/stderr", "wb")})]
-            )
-            return 1
+            raise AssertionError(f"table {table_id} not scheduled on {target_addr}")
 
         def revoke_capture_lease(capture_id):
 
@@ -143,16 +138,7 @@ def main():
                 capture=True,
             )
             if not lease:
-                case.pipeline(
-                    [
-                        (
-                            ("echo", f"failed to get etcd lease for capture {capture_id}"),
-                            {"output": ("/dev/stderr", "wb")},
-                        )
-                    ]
-                )
-                return 1
-            lease_hex = ""
+                raise AssertionError(f"missing lease for capture {capture_id}")
             lease_hex = case.call("printf", "%x\\n", lease, capture=True)
             case.pipeline([(("etcdctl", "lease", "revoke", lease_hex), {"env": {"ETCDCTL_API": "3"}})])
 
@@ -182,8 +168,7 @@ def main():
                 if count == expected:
                     return 0
                 time.sleep(2)
-            case.pipeline([(("echo", f"downstream row count is not {expected}"), {"output": ("/dev/stderr", "wb")})])
-            return 1
+            raise AssertionError(f"expected {expected} downstream rows, got {count!r}")
 
         def run():
             # This case depends on the MySQL sink DML failpoint.

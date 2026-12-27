@@ -7,78 +7,24 @@ use std::{collections::BTreeMap, error::Error, fmt, time::Duration};
 use tokio::{sync::Mutex, time::Instant};
 
 #[derive(Debug)]
-pub(crate) struct EscapeError(String);
+pub(crate) struct EscapeError;
 impl fmt::Display for EscapeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "invalid URL escape {}",
-            crate::compat::escape::quote_bytes(self.0.as_bytes())
-        )
+        f.write_str("invalid URL escape")
     }
 }
 impl Error for EscapeError {}
-#[derive(Debug)]
-struct ParseError {
-    url: String,
-    source: Box<dyn Error + Send + Sync>,
-}
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "parse {}: {}",
-            crate::compat::escape::quote_bytes(self.url.as_bytes()),
-            self.source
-        )
-    }
-}
-impl Error for ParseError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        Some(self.source.as_ref())
-    }
-}
-#[derive(Debug)]
-struct ConfigError(ParseError);
-impl fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[CDC:ErrKafkaInvalidConfig]kafka config invalid: {}",
-            self.0
-        )
-    }
-}
-impl Error for ConfigError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        Some(&self.0)
-    }
-}
+
 fn validate_url(url: &str) -> Result<()> {
+    // Both the endpoint and its query string are private. Keep the error
+    // category without retaining the input in the error chain.
+    const INVALID: &str =
+        "[CDC:ErrKafkaInvalidConfig]kafka config invalid: invalid OAuth2 token URL";
     if let Err(error) = crate::compat::uri::Uri::parse(url) {
-        let source: Box<dyn Error + Send + Sync> = if error.to_string() == "invalid URL escape" {
-            let bytes = url.as_bytes();
-            let index = bytes
-                .iter()
-                .enumerate()
-                .find(|(i, byte)| {
-                    **byte == b'%'
-                        && (bytes.get(i + 1).is_none_or(|v| !v.is_ascii_hexdigit())
-                            || bytes.get(i + 2).is_none_or(|v| !v.is_ascii_hexdigit()))
-                })
-                .map(|(i, _)| i)
-                .unwrap_or(0);
-            Box::new(EscapeError(super::super::string_options::json_string(
-                &bytes[index..bytes.len().min(index + 3)],
-            )))
-        } else {
-            Box::new(error)
-        };
-        let parsed = anyhow::Error::new(ConfigError(ParseError {
-            url: url.into(),
-            source,
-        }));
-        return Err(parsed);
+        if error.to_string() == "invalid URL escape" {
+            return Err(anyhow::Error::new(EscapeError).context(INVALID));
+        }
+        anyhow::bail!(INVALID);
     }
     Ok(())
 }
@@ -196,8 +142,19 @@ impl Provider {
                 format!("Basic {}", STANDARD.encode(auth)),
             );
         }
-        let mut response = request.body(encode(&values)).send().await?;
+        let mut response = request
+            .body(encode(&values))
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)?;
         let status = response.status();
+        // OAuth servers may echo client credentials even in error codes,
+        // descriptions or non-JSON response bodies.
+        ensure!(
+            status.is_success(),
+            "oauth2: token endpoint returned HTTP {}",
+            status.as_u16()
+        );
         let is_form = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
@@ -209,19 +166,24 @@ impl Provider {
                 )
             });
         let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await? {
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(reqwest::Error::without_url)?
+        {
             let remaining = (1 << 20) - bytes.len();
             bytes.extend_from_slice(&chunk[..chunk.len().min(remaining)]);
             if bytes.len() == 1 << 20 {
                 break;
             }
         }
-        let parsed = if is_form {
+        let value = if is_form {
             let uri = crate::compat::uri::Uri::parse(&format!(
                 "http://token/?{}",
                 String::from_utf8_lossy(&bytes)
-            ))?;
-            Ok(Value::Object(
+            ))
+            .map_err(|_| anyhow::anyhow!("oauth2: invalid form response"))?;
+            Value::Object(
                 uri.query
                     .iter()
                     .map(|(key, values)| {
@@ -231,21 +193,16 @@ impl Provider {
                         )
                     })
                     .collect(),
-            ))
+            )
         } else {
-            serde_json::from_slice::<Value>(&bytes).context("oauth2: cannot parse json")
+            serde_json::from_slice::<Value>(&bytes).context("oauth2: cannot parse json")?
         };
-        if !status.is_success() {
-            let detail = parsed.ok();
-            return Err(retrieve_error(status, &bytes, detail.as_ref()));
-        }
-        let value = parsed?;
         if value
             .get("error")
             .and_then(Value::as_str)
             .is_some_and(|v| !v.is_empty())
         {
-            return Err(retrieve_error(status, &bytes, Some(&value)));
+            anyhow::bail!("oauth2: token endpoint rejected request");
         }
         let access = value
             .get("access_token")
@@ -282,33 +239,47 @@ impl Provider {
         })
     }
 }
-fn retrieve_error(
-    status: reqwest::StatusCode,
-    body: &[u8],
-    value: Option<&Value>,
-) -> anyhow::Error {
-    if let Some(code) = value
-        .and_then(|v| v.get("error"))
-        .and_then(Value::as_str)
-        .filter(|v| !v.is_empty())
-    {
-        let quote = |s: &str| crate::compat::escape::quote_bytes(s.as_bytes());
-        let mut message = format!("oauth2: {}", quote(code));
-        for field in ["error_description", "error_uri"] {
-            if let Some(text) = value
-                .and_then(|v| v.get(field))
-                .and_then(Value::as_str)
-                .filter(|v| !v.is_empty())
-            {
-                message.push(' ');
-                message.push_str(&quote(text));
-            }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn token_errors_do_not_echo_the_endpoint_or_its_response() {
+        use axum::{http::StatusCode, routing::post, Router};
+
+        for status in [StatusCode::UNAUTHORIZED, StatusCode::OK] {
+            let app = Router::new().route(
+                "/token",
+                post(move || async move {
+                    (
+                        status,
+                        axum::Json(serde_json::json!({
+                            "error":"private-error", "error_description":"private-response"
+                        })),
+                    )
+                }),
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let provider = Provider::new(Oauth {
+                token_url: format!("http://{address}/token?user=private-query"),
+                ..Default::default()
+            })
+            .unwrap();
+            let error = provider.token().await.unwrap_err();
+            server.abort();
+            assert!(!format!("{error:#}").contains("private-"));
+            let expected = if status.is_success() {
+                "rejected"
+            } else {
+                "401"
+            };
+            assert!(error.to_string().contains(expected), "{error:#}");
         }
-        anyhow::anyhow!(message)
-    } else {
-        anyhow::anyhow!(
-            "oauth2: cannot fetch token: {status}\nResponse: {}",
-            super::super::string_options::json_string(body)
-        )
+        let error = validate_url("http://localhost/%XX?x=private-query").unwrap_err();
+        assert!(!format!("{error:#}").contains("private-"));
+        assert!(error.chain().any(|cause| cause.is::<EscapeError>()));
     }
 }

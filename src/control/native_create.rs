@@ -450,7 +450,7 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     // The typed backend validates registry fields without
                     // opening AWS clients. Other Kafka protocols retain this
                     // validated configuration without constructing Avro.
-                    crate::avro::Config::default().apply_replica(replica)?;
+                    crate::avro::Config::default().apply_registry(replica)?;
                 }
                 fields.remove("large_message_handle");
                 fields.remove("compression");
@@ -476,7 +476,15 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                     .and_then(Value::as_object_mut)
                 {
                     codec.remove("max_batch_size");
-                    if replica["sink"]["protocol"] == "debezium-avro" {
+                    if replica["sink"]["protocol"] == "avro" {
+                        codec.remove("avro_include_before_value");
+                        codec.remove("avro_enable_watermark");
+                        codec.remove("enable_tidb_extension");
+                    }
+                    if matches!(
+                        replica["sink"]["protocol"].as_str(),
+                        Some("avro" | "debezium-avro")
+                    ) {
                         codec.remove("avro_decimal_handling_mode");
                         codec.remove("avro_bigint_unsigned_handling_mode");
                     }
@@ -632,20 +640,6 @@ pub(crate) fn redact_config(replica: &mut Value, metadata: bool) {
                     }
                 } else {
                     fields.remove(key);
-                }
-            }
-        }
-    }
-}
-
-pub(crate) fn preserve_private(replica: &mut Value, previous: &Value) {
-    for &(path, keys) in PRIVATE {
-        if let Some(fields) = replica.pointer_mut(path).and_then(Value::as_object_mut) {
-            for &key in keys {
-                if let Some(value) = previous.pointer(path).and_then(|v| v.get(key)) {
-                    if !fields.contains_key(key) {
-                        fields.insert(key.into(), value.clone());
-                    }
                 }
             }
         }
@@ -1600,11 +1594,28 @@ mod tests {
             request["sink"]["kafka_config"],
             json!({"sasl_user":"public"})
         );
-        preserve_private(&mut request, &original);
-        assert_eq!(request, original);
+        let update = |config: &Value| {
+            crate::config_binding::updated_replica(
+                &serde_json::to_vec(&json!({"replica_config":config})).unwrap(),
+                &original,
+            )
+            .unwrap()
+        };
+        for config in [&request, &json!({"memory_quota":3145728})] {
+            let result = update(config);
+            assert_eq!(result["sink"]["kafka_config"]["sasl_password"], "private");
+            assert_eq!(result["sink"]["kafka_config"]["sasl_user"], "public");
+        }
         request["sink"]["kafka_config"]["sasl_password"] = json!("new");
-        preserve_private(&mut request, &original);
-        assert_eq!(request["sink"]["kafka_config"]["sasl_password"], "new");
+        assert_eq!(
+            update(&request)["sink"]["kafka_config"]["sasl_password"],
+            "new"
+        );
+        request["sink"]["kafka_config"]["sasl_password"] = json!("");
+        assert_ne!(
+            update(&request)["sink"]["kafka_config"]["sasl_password"],
+            "private"
+        );
         let uri = mask("blackhole://user:private@host?password=private&kafka-client=franz");
         assert!(uri.contains("kafka-client=franz"));
         assert!(!uri.contains("private"));

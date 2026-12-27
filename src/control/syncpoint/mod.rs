@@ -5,7 +5,9 @@ use sqlx::{Connection, Executor, MySqlConnection};
 use std::time::{Duration, Instant};
 mod admission;
 mod pending;
-pub(crate) use pending::{load as pending, retire as retire_pending, Pending};
+pub(crate) use pending::{
+    clear_native, load as pending, native_pending, retire as retire_pending, Pending,
+};
 
 fn ignorable(error: &sqlx::Error) -> bool {
     error
@@ -176,7 +178,7 @@ struct Delivery {
     ready: bool,
     clean: bool,
     publish_marker: bool,
-    pending: bool,
+    pending: pending::Store,
     event_feed: Option<String>,
 }
 impl Delivery {
@@ -214,7 +216,7 @@ impl Delivery {
                 self.ts,
                 false,
                 self.authority.as_ref(),
-                self.pending.then_some(self.feed.as_str()),
+                self.pending.sql_feed(&self.feed),
             )
             .await?;
         }
@@ -275,7 +277,7 @@ impl Delivery {
                 self.ts,
                 true,
                 self.authority.as_ref(),
-                self.pending.then_some(self.feed.as_str()),
+                self.pending.sql_feed(&self.feed),
             )
             .await?;
         }
@@ -306,7 +308,7 @@ pub(crate) async fn redo_mapping(
         ready: false,
         clean: true,
         publish_marker,
-        pending: true,
+        pending: pending::Store::Sql,
         event_feed: None,
     };
     let mut session = crate::sql_control::Session::open(
@@ -380,7 +382,15 @@ pub(crate) async fn before_checkpoint(
         ready: control.syncpoint.ready,
         clean: control.syncpoint.clean_due(spec),
         publish_marker: crate::ddl_ts::enabled(&control.downstream)?,
-        pending: !control.native_sql(),
+        pending: if control.native_sql() {
+            pending::Store::Native(Box::new(pending::native_store(
+                control.sql_progress.as_ref(),
+                control.authority.as_ref(),
+                feed,
+            )?))
+        } else {
+            pending::Store::Sql
+        },
         event_feed: Some(feed.to_owned()),
     };
     let completed = delivery.clone();
@@ -582,7 +592,7 @@ mod pinned_mysql_writer_tests {
                 ready: state.ready,
                 clean,
                 publish_marker: cfg["EnableDDLTs"].as_bool().unwrap(),
-                pending: false,
+                pending: pending::Store::Disabled,
                 event_feed: None,
             }
             .run()
@@ -784,7 +794,7 @@ mod tests {
             ready: false,
             clean,
             publish_marker: true,
-            pending: false,
+            pending: pending::Store::Disabled,
             event_feed: None,
         };
         let fault = |query: &str, code: u16| {

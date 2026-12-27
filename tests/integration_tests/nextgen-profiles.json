@@ -1,6 +1,7 @@
 {
   "mysql": [
     "cli_missing_keyspace_error",
-    "cmek_keyspace"
+    "cmek_keyspace",
+    "tidb_shared_schema_guard"
   ]
 }

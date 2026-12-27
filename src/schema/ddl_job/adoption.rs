@@ -413,9 +413,7 @@ fn expected(table: &Table) -> Result<Vec<Definition>> {
                 unique: index["is_unique"] == true,
                 invisible: index["is_invisible"] == true,
                 global: index["is_global"] == true,
-                predicate: index["partial_condition_expr_string"]
-                    .as_str()
-                    .filter(|s| !s.is_empty())
+                predicate: crate::codec::index_predicate(index)
                     .map(crate::expression::parse)
                     .transpose()?,
                 columns,
@@ -708,8 +706,14 @@ mod tests {
     }
     #[test]
     fn partial_predicates_survive_snapshot_alter_and_external_job_matching() {
+        for field in ["condition_expr_string", "partial_condition_expr_string"] {
+            check_partial_predicates(field);
+        }
+    }
+
+    fn check_partial_predicates(field: &str) {
         let mut schema: Value = serde_json::from_str(&table().fingerprint).unwrap();
-        schema["index_info"][0]["partial_condition_expr_string"] = "`id` > 100".into();
+        schema["index_info"][0][field] = "`id` > 100".into();
         let table = Table::from_value(&schema, "test", "items").unwrap();
         let wanted = HashSet::from(["idx_v".to_owned()]);
         for query in [

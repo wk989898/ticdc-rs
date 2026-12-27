@@ -78,6 +78,70 @@ where
 }
 
 impl Service {
+    /// Shared by cohort requests and the single-member fallback. The root
+    /// has already drained DML through T, and cannot publish T until all
+    /// participants have replied. On retry it reconstructs the participants.
+    pub(super) async fn ddl_admission(
+        &self,
+        header: &Header,
+        config: &Config,
+        authority: &Authority,
+        parent: u64,
+        participants: &[(&str, String)],
+        complete: bool,
+    ) -> Result<()> {
+        let feed = &header.feed;
+        let ts = header.ts;
+        let spans: Vec<_> = participants.iter().map(|(_, id)| id.clone()).collect();
+        if config.native_sql() {
+            // Empty range acknowledgements have no independent data to
+            // commit. Fence them against the shared intent on both sides
+            // of a paused PASS, without creating downstream metadata.
+            crate::ddl_block::validate(&spans, ts)?;
+            crate::catalog::native::read(config, feed)
+                .await?
+                .context("missing native SQL catalog")?
+                .check_pending(ts)?;
+            return authority.check().await;
+        }
+        // Keep the feed setup lane and SQL gate free during a paused PASS.
+        let setup = self.lane(feed);
+        let _queued = setup.lock().await;
+        let pools = self.sql_pools.get(feed, parent, &config.downstream).await?;
+        let action = if complete { "block-done" } else { "block" };
+        let roles = participants
+            .iter()
+            .map(|(role, _)| format!("{role}/{action}"))
+            .collect();
+        let mut session = crate::sql_control::Session::open_many(
+            pools.control.clone(),
+            Some(authority),
+            feed,
+            roles,
+        )
+        .await?;
+        if complete {
+            let mut delete = sqlx::QueryBuilder::<sqlx::MySql>::new(
+                "DELETE FROM tidb_cdc.span_blocks WHERE feed=",
+            );
+            delete
+                .push_bind(feed)
+                .push(" AND ts=")
+                .push_bind(ts)
+                .push(" AND span IN (");
+            let mut list = delete.separated(",");
+            for span in &spans {
+                list.push_bind(span);
+            }
+            list.push_unseparated(")");
+            authority.check().await?;
+            delete.build().execute(&mut *session).await?;
+        } else {
+            crate::ddl_block::accept_many(&mut session, feed, &spans, ts, Some(authority)).await?;
+        }
+        session.finish().await
+    }
+
     async fn apply_ddl_batch(&self, body: Body) -> Result<Value> {
         ensure!(
             !*self.failed.borrow() && !*self.stopped.borrow(),
@@ -134,10 +198,10 @@ impl Service {
             });
         }
         let run = async {
-            let spans = members
+            let participants = members
                 .iter()
                 .map(|member| match &member.header.operation {
-                    Operation::Span { route, .. } => route.id(),
+                    Operation::Span { route, .. } => (member.role.as_str(), route.id()),
                     _ => unreachable!(),
                 })
                 .collect::<Vec<_>>();
@@ -157,27 +221,15 @@ impl Service {
                     .await?;
                 }
             }
-            let setup = self.lane(feed);
-            let queued = setup.lock().await;
-            let pools = self
-                .sql_pools
-                .get(feed, first.work.parent, &first.config.downstream)
-                .await?;
-            control.sql_control = Some(pools.control.clone());
-            let roles = members
-                .iter()
-                .map(|member| format!("{}/block", member.role))
-                .collect();
-            let mut session = crate::sql_control::Session::open_many(
-                pools.control.clone(),
-                Some(&authority),
-                feed,
-                roles,
+            self.ddl_admission(
+                &first.header,
+                &first.config,
+                &authority,
+                first.work.parent,
+                &participants,
+                false,
             )
             .await?;
-            crate::ddl_block::accept_many(&mut session, feed, &spans, ts, Some(&authority)).await?;
-            session.finish().await?;
-            drop(queued);
             // Publish every real Actor before waiting on a paused pass. The
             // setup lane and distributed gate are both free for other cohorts.
             for member in &members {
@@ -196,35 +248,15 @@ impl Service {
                 control.bind_source(&pd)?;
                 crate::ddl_block::wait(&mut control, &mut pd, feed, ts, "BlockOrWaitBeforePass")
                     .await?;
-                let queued = setup.lock().await;
-                let roles = members
-                    .iter()
-                    .map(|member| format!("{}/block-done", member.role))
-                    .collect();
-                let mut session = crate::sql_control::Session::open_many(
-                    pools.control.clone(),
-                    Some(&authority),
-                    feed,
-                    roles,
+                self.ddl_admission(
+                    &first.header,
+                    &first.config,
+                    &authority,
+                    first.work.parent,
+                    &participants,
+                    true,
                 )
                 .await?;
-                let mut delete = sqlx::QueryBuilder::<sqlx::MySql>::new(
-                    "DELETE FROM tidb_cdc.span_blocks WHERE feed=",
-                );
-                delete
-                    .push_bind(feed)
-                    .push(" AND ts=")
-                    .push_bind(ts)
-                    .push(" AND span IN (");
-                let mut list = delete.separated(",");
-                for span in &spans {
-                    list.push_bind(span);
-                }
-                list.push_unseparated(")");
-                authority.check().await?;
-                delete.build().execute(&mut *session).await?;
-                session.finish().await?;
-                drop(queued);
                 crate::ddl_block::wait(&mut control, &mut pd, feed, ts, "BlockAfterPass").await?;
             }
             authority.check().await?;

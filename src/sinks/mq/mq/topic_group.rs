@@ -454,7 +454,7 @@ impl Topic<'_> {
         }))
     }
 
-    pub(crate) async fn retire(&self, down: &mut MySqlConnection, feed: &str) -> Result<()> {
+    async fn retire(&self, down: &mut MySqlConnection, feed: &str) -> Result<()> {
         let Some(mut record) = Record::locked(down, &self.id()).await? else {
             return Ok(());
         };
@@ -515,15 +515,19 @@ pub(crate) async fn retire_feed(
     spec: &super::Spec,
     feed: &str,
 ) -> Result<()> {
-    if let Some((kind, namespace, name)) = bound_topic(down, spec, feed).await? {
+    // A surviving member can advance the same topic while a paused feed is
+    // removed. Take a current, locking read just as Member::offer does.
+    let mut tx = crate::sql_sink::begin_metadata(down).await?;
+    if let Some((kind, namespace, name)) = bound_topic(&mut tx, spec, feed).await? {
         Topic {
             kind,
             namespace: &namespace,
             name,
         }
-        .retire(down, feed)
+        .retire(&mut tx, feed)
         .await?;
     }
+    tx.commit().await?;
     Ok(())
 }
 
@@ -793,6 +797,81 @@ mod tests {
         Ok(member)
     }
 
+    async fn wait_for_topic_lock<T>(
+        registry: &MySqlPool,
+        connection: u64,
+        pending: &tokio::task::JoinHandle<T>,
+    ) -> Result<()> {
+        use std::time::Duration;
+        // Observe the actual owned SQL session waiting on the group row. A
+        // plain optimistic transaction would read the old state and race at COMMIT.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            assert!(
+                !pending.is_finished(),
+                "topic update bypassed the locked row"
+            );
+            let sql: Option<Option<String>> =
+                sqlx::query_scalar("SELECT INFO FROM INFORMATION_SCHEMA.PROCESSLIST WHERE ID=?")
+                    .bind(connection)
+                    .fetch_optional(registry)
+                    .await?;
+            if sql
+                .flatten()
+                .is_some_and(|sql| sql.contains("mq_topic_groups") && sql.contains("FOR UPDATE"))
+            {
+                break;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "topic update did not wait on its owned SELECT FOR UPDATE"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        Ok(())
+    }
+
+    async fn retire_during_offer(
+        topic: &Topic<'_>,
+        registry: &MySqlPool,
+        url: &str,
+        spec: super::super::Spec,
+        fast: &Member,
+    ) -> Result<()> {
+        let mut retiring = crate::sql_sink::connect(url).await?;
+        let (connection, mode): (u64, String) =
+            sqlx::query_as("SELECT CONNECTION_ID(),@@SESSION.tidb_txn_mode")
+                .fetch_one(&mut retiring)
+                .await?;
+        assert_eq!(mode, "optimistic");
+        let mut down = registry.acquire().await?;
+        let mut tx = crate::sql_sink::begin_metadata(&mut down).await?;
+        let mut record = Record::locked(&mut tx, &topic.id()).await?.unwrap();
+        record.state.offer(FAST, &fast.token, 100)?;
+        record.save(&mut tx).await?;
+
+        let pending = tokio::spawn(async move {
+            retire_feed(&mut retiring, &spec, SLOW).await?;
+            let mode: String = sqlx::query_scalar("SELECT @@SESSION.tidb_txn_mode")
+                .fetch_one(&mut retiring)
+                .await?;
+            Ok::<_, anyhow::Error>(mode)
+        });
+        wait_for_topic_lock(registry, connection, &pending).await?;
+        tx.commit().await?;
+        let after = tokio::time::timeout(std::time::Duration::from_secs(5), pending).await???;
+        assert_eq!(after, mode);
+        let record = Record::locked(&mut down, &topic.id()).await?.unwrap();
+        assert!(record.state.member_token(SLOW).is_none());
+        let state = serde_json::to_value(record.state)?;
+        assert_eq!(state["members"][FAST]["delivered"], 100);
+        println!(
+            "BROKER_CONCURRENT_RETIRE {} delivered=100 mode={mode}",
+            topic.kind.label()
+        );
+        Ok(())
+    }
+
     async fn concurrent_offer_observes_committed_admission(
         topic: &Topic<'_>,
         registry: &MySqlPool,
@@ -825,31 +904,7 @@ mod tests {
             let result = fast.offer(&offers, 100).await;
             (offers, result)
         });
-        // Observe the actual owned SQL session waiting on the group row. A
-        // plain optimistic transaction would read the old state and race at COMMIT.
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-        loop {
-            assert!(
-                !pending.is_finished(),
-                "offer bypassed the locked admission"
-            );
-            let sql: Option<Option<String>> =
-                sqlx::query_scalar("SELECT INFO FROM INFORMATION_SCHEMA.PROCESSLIST WHERE ID=?")
-                    .bind(connection)
-                    .fetch_optional(registry)
-                    .await?;
-            if sql
-                .flatten()
-                .is_some_and(|sql| sql.contains("mq_topic_groups") && sql.contains("FOR UPDATE"))
-            {
-                break;
-            }
-            assert!(
-                tokio::time::Instant::now() < deadline,
-                "offer did not wait on its owned SELECT FOR UPDATE"
-            );
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
+        wait_for_topic_lock(registry, connection, &pending).await?;
         tx.commit().await?;
         let (offers, offered) = tokio::time::timeout(Duration::from_secs(5), pending).await??;
         assert_eq!(
@@ -899,10 +954,28 @@ mod tests {
                 &url,
             )
             .await?;
+            let scheme = match kind {
+                Broker::Kafka => {
+                    sqlx::query("INSERT INTO tidb_cdc.kafka_feeds VALUES (?,?)")
+                        .bind(SLOW)
+                        .bind(&namespace)
+                        .execute(&registry)
+                        .await?;
+                    "kafka"
+                }
+                Broker::Pulsar => "pulsar",
+            };
+            let spec = super::super::Spec::parse(
+                &format!("{scheme}://localhost/shared-{namespace}"),
+                vec![],
+            )?;
+            let (_, cluster, name) = bound_topic(&mut *registry.acquire().await?, &spec, SLOW)
+                .await?
+                .unwrap();
             let topic = Topic {
                 kind,
-                namespace: &namespace,
-                name: "shared",
+                namespace: &cluster,
+                name,
             };
             let fast = member(&topic, &registry, FAST, Some(&scope("alpha", 10))).await?;
             let beta = scope(
@@ -945,11 +1018,16 @@ mod tests {
             assert_eq!(reopened.offer(&next_connection, 25).await?, 25);
             assert_eq!(fast.offer(&registry, 42).await?, 25);
 
-            let mut tx = registry.begin().await?;
-            topic.retire(&mut tx, SLOW).await?;
-            tx.commit().await?;
+            retire_during_offer(&topic, &registry, &url, spec.clone(), &fast).await?;
             assert!(slow.offer(&registry, 70).await.is_err());
-            assert_eq!(fast.offer(&registry, 42).await?, 42);
+            assert_eq!(fast.offer(&registry, 100).await?, 100);
+            if matches!(kind, Broker::Kafka) {
+                sqlx::query("DELETE FROM tidb_cdc.kafka_feeds WHERE feed=? AND cluster_id=?")
+                    .bind(SLOW)
+                    .bind(&namespace)
+                    .execute(&registry)
+                    .await?;
+            }
         }
         registry.close().await;
         next_connection.close().await;

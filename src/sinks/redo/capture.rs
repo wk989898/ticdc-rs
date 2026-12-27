@@ -1281,7 +1281,7 @@ impl Capture {
                                 after = rows.last().unwrap().key.clone();
                                 for row in rows {
                                     if let Some(job) = ddl::read_job(&row, &jobs)? {
-                                        let job = database_names.job(job)?;
+                                        let job = database_names.catalog_job(job, &pd, &filter).await?;
                                         if catalog::object_job(&filter, &job).is_none()
                                             && !catalog::relevant_job(
                                                 &state.catalog,

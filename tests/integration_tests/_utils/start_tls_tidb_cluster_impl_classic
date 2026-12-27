@@ -125,6 +125,7 @@ tidb-server \
 	--store tikv \
 	--path ${TLS_PD_HOST}:${TLS_PD_PORT} \
 	--status=${TLS_TIDB_STATUS} \
+	--log-slow-query "$OUT_DIR/tidb_tls-slow.log" \
 	--log-file "$OUT_DIR/tidb_tls.log" &
 
 echo "Verifying TLS TiDB is started..."

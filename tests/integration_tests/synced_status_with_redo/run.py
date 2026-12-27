@@ -7,7 +7,7 @@
 #      1.2 pdNow - lastSyncedTs < threshold
 #      1.3 pdNow - lastSyncedTs > threshold, pdNow - checkpointTs < threshold, resolvedTs - checkpointTs > threshold
 #   2. The sync status request of cdc server when the upstream pd is unavailable
-#      2.1 resolvedTs - checkpointTs < threshold
+#      2.1 the capture fences reads and exits after losing its registration
 #   3. The sync status request of cdc server when the upstream tikv is unavailable
 #      3.1 pdNow - lastSyncedTs > threshold, pdNow - checkpointTs > threshold, resolvedTs - checkpointTs < threshold
 #      3.2 pdNow - lastSyncedTs < threshold
@@ -23,6 +23,7 @@
 import time
 
 from harness import Case
+from synced_status import check_pd_loss
 
 
 def main():
@@ -34,11 +35,6 @@ def main():
         status = ""
         synced_status = ""
         target_message = ""
-
-        def kill_pd():
-            case.kill_process_by_ports(
-                "[p]d-server", case.env["UP_PD_PORT_1"], case.env["UP_PD_PORT_2"], case.env["UP_PD_PORT_3"]
-            )
 
         def kill_tikv():
             case.kill_process_by_ports(
@@ -136,19 +132,7 @@ def main():
             if status != "true":
                 print("synced status isn't correct", flush=True)
                 raise SystemExit(1)
-            # ==========
-            # case 2: test with unavailable pd, query will not get the available response
-            kill_pd()
-            time.sleep(20)
-            synced_status = case.call(
-                "curl",
-                "-X",
-                "GET",
-                f"http://127.0.0.1:8300/api/v2/changefeeds/test-1/synced?keyspace={case.env['KEYSPACE_NAME']}",
-                capture=True,
-            )
-            case.pipeline([(("echo", synced_status), {}), (("jq", "-r", ".error_code"), {})], capture=True)
-            case.call("cleanup_process", case.binary)
+            check_pd_loss(case, "test-1")
             case.call("stop_tidb_cluster")
 
         def run_case_with_unavailable_tikv(*args):

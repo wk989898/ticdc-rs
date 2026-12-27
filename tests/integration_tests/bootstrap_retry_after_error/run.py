@@ -14,9 +14,8 @@ def main():
         #    failing with ErrSnapshotLostByGC on the maintainer node.
         # 2. Create a mysql sink changefeed and wait until bootstrap fails with
         #    ErrSnapshotLostByGC.
-        # 3. Start a second ticdc-rs node immediately after the first bootstrap error so
-        #    the failed maintainer still observes node scheduling and processes another
-        #    bootstrap response.
+        # 3. Start the second node after the failed bootstrap observer has captured
+        #    the initial membership so the new node triggers another bootstrap round.
         # 4. Verify logs contain the retry path:
         #    maintainer node changed -> bootstrap response -> handle bootstrap response.
         # 5. Verify both ticdc-rs servers keep running and the changefeed remains failed
@@ -52,8 +51,6 @@ def main():
                 "ticdc-rs/schema/getAllPhysicalTablesGCFastFail=return(true)"
             )
             case.server("--logsuffix", "0")
-            # wait for 5 seconds to let the server start and hit the failpoint
-            time.sleep(20)
             case.call(
                 "enable_failpoint",
                 "--addr",
@@ -71,6 +68,15 @@ def main():
             case.wait_for(
                 int(max_retries),
                 lambda: case.call("grep", "-Eq", "ErrSnapshotLostByGC", *case.glob(f"{case.work}/cdc*.log"), check=False) == 0,
+            )
+            # The GC error is logged before the observer snapshots the captures.
+            # Wait for its stop failpoint so node 1 cannot enter the initial snapshot.
+            case.wait_for(
+                int(max_retries),
+                lambda: case.call(
+                    "grep", "-Fq", "inject BlockBeforeStopChangefeed pause", case.work / "cdc0.log", check=False
+                ) == 0,
+                interval=1,
             )
             # Start the second node without the schema-store failpoint. The retry still
             # fails because the maintainer is running on the first node, which keeps the

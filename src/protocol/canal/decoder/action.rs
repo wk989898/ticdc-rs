@@ -141,6 +141,16 @@ fn tokens(query: &str) -> Result<Vec<Token>> {
         !tokens.is_empty() && !tokens.contains(&Token::SemiColon),
         "Canal DDL requires one statement"
     );
+    // TiDB accepts both quote styles for column comments. sqlparser
+    // requires a single-quoted comment token. Only adapt the classifier's
+    // tokens, leaving the query and other string literals intact.
+    for i in 1..tokens.len() {
+        if word(tokens.get(i - 1), "COMMENT") {
+            if let Token::DoubleQuotedString(text) = &mut tokens[i] {
+                tokens[i] = Token::SingleQuotedString(std::mem::take(text));
+            }
+        }
+    }
     Ok(tokens)
 }
 
@@ -776,13 +786,19 @@ pub(crate) fn parse_query(query: &str) -> Result<(u64, String)> {
         cursor.end()?;
         25
     } else if cursor.take("FLASHBACK") {
-        cursor.expect("TABLE")?;
-        cursor.name()?;
+        let action = if cursor.take("DATABASE") || cursor.take("SCHEMA") {
+            cursor.ident()?;
+            63
+        } else {
+            cursor.expect("TABLE")?;
+            cursor.name()?;
+            25
+        };
         if cursor.take("TO") {
             cursor.ident()?;
         }
         cursor.end()?;
-        25
+        action
     } else if cursor.take("TRUNCATE") {
         cursor.take("TABLE");
         cursor.name()?;
@@ -868,6 +884,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn flashback_database_preserves_sql_and_uses_the_schema_creation_barrier() {
+        let mut tables = crate::open::decoder::Tables::default();
+        for sql in ["FLASHBACK DATABASE d", "flashback schema old_db to new_db;"] {
+            let (kind, query) = parse_query(sql).unwrap();
+            assert_eq!(kind, 63);
+            assert_eq!(query.trim_end_matches(';'), sql.trim_end_matches(';'));
+            let (blocked, previous) = tables.ddl("d", "", kind, &query).unwrap();
+            assert!(blocked.table_ids.is_empty());
+            assert_eq!(blocked.influence, crate::open::decoder::Influence::Normal);
+            assert!(previous.is_none());
+        }
+        assert_eq!(parse("FLASHBACK TABLE d.t TO old_t").unwrap(), 25);
+        assert!(parse("FLASHBACK DATABASE").is_err());
+        assert!(parse("FLASHBACK DATABASE d TO").is_err());
+        assert!(parse("FLASHBACK DATABASE d; DROP TABLE t").is_err());
+    }
+
+    #[test]
     fn native_ddl_classifier_preserves_all_actions_and_rejections() {
         let matrix: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/canal-DDL-extended-native.json"
@@ -890,6 +924,33 @@ mod tests {
         assert!(errors.is_empty(), "{}", errors.join("\n"));
         assert_eq!((successes, rejected), (281, 52));
         println!("CANAL_NATIVE_DDL_CLASSIFIER 333 cases;281 actions;52 rejections;39 action types");
+    }
+
+    #[test]
+    fn classify_double_quoted_column_comments_without_rewriting_replay_sql() {
+        for (action, sql) in [
+            (
+                3,
+                r#"CREATE TABLE t (v VECTOR(5) COMMENT "hnsw(distance=cosine)")"#,
+            ),
+            (
+                5,
+                r#"ALTER TABLE t ADD COLUMN v VECTOR(3) COMMENT "hnsw(distance=cosine)";"#,
+            ),
+            (
+                12,
+                r#"ALTER TABLE t MODIFY COLUMN v TEXT comment /* hint */ "it's a ; string""#,
+            ),
+            (
+                61,
+                r#"ALTER TABLE t ADD a INT COMMENT "a", ADD b TEXT COMMENT 'b'"#,
+            ),
+        ] {
+            assert_eq!(parse_query(sql).unwrap(), (action, sql.to_owned()));
+        }
+        assert!(parse(r#"ALTER TABLE t ADD v INT COMMENT "ok"; DROP TABLE t"#).is_err());
+        assert!(parse("CREATE TABLE t (v INT COMMENT)").is_err());
+        assert!(parse("ALTER TABLE t ADD v INT COMMENT `v`").is_err());
     }
 
     #[test]

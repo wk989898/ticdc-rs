@@ -8,6 +8,83 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum BinaryMode {
+    #[default]
+    Base64,
+    Base64UrlSafe,
+    Bytes,
+    Hex,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Handling {
+    binary: BinaryMode,
+    decimal_string: bool,
+    unsigned_string: bool,
+}
+
+impl Handling {
+    fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+
+    pub(crate) fn configured(
+        parsed: &crate::compat::uri::Uri,
+        settings: &Value,
+        json_protocol: bool,
+    ) -> Result<Self> {
+        let mode = |key: &str, default: &'static str| -> Result<&str> {
+            let option = format!("debezium-{key}-handling-mode");
+            if parsed.query.contains_key(option.as_bytes()) {
+                return Ok(std::str::from_utf8(parsed.get(&option))?);
+            }
+            Ok(settings[format!("{}_handling_mode", key.replace('-', "_"))]
+                .as_str()
+                .unwrap_or(default))
+        };
+        let result = Self {
+            decimal_string: match mode("decimal", "double")? {
+                "double" => false,
+                "string" => true,
+                _ => anyhow::bail!("debezium-decimal-handling-mode must be double or string"),
+            },
+            unsigned_string: match mode("bigint-unsigned", "long")? {
+                "long" => false,
+                "string" => true,
+                _ => anyhow::bail!("debezium-bigint-unsigned-handling-mode must be long or string"),
+            },
+            binary: match mode("binary", "base64")? {
+                "base64" => BinaryMode::Base64,
+                "bytes" => BinaryMode::Bytes,
+                "base64-url-safe" => BinaryMode::Base64UrlSafe,
+                "hex" => BinaryMode::Hex,
+                _ => anyhow::bail!("invalid debezium-binary-handling-mode"),
+            },
+        };
+        ensure!(
+            json_protocol || result.is_default(),
+            "Debezium handling modes require protocol=debezium"
+        );
+        Ok(result)
+    }
+
+    fn binary_value(&self, raw: &[u8]) -> String {
+        use base64::{engine::general_purpose, Engine};
+        match self.binary {
+            BinaryMode::Hex => hex::encode(raw),
+            BinaryMode::Base64UrlSafe => general_purpose::URL_SAFE.encode(raw),
+            BinaryMode::Base64 | BinaryMode::Bytes => general_purpose::STANDARD.encode(raw),
+        }
+    }
+
+    fn string_number(&self, tp: u64, flag: u64) -> bool {
+        (tp == 246 && self.decimal_string) || (tp == 8 && flag & 32 != 0 && self.unsigned_string)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -16,6 +93,8 @@ pub struct Config {
     pub extension: bool,
     pub disable_schema: bool,
     pub old_value: bool,
+    #[serde(skip_serializing_if = "Handling::is_default")]
+    pub(crate) handling: Handling,
     pub cluster_id: String,
     pub compression: crate::large_message::Compression,
 }
@@ -26,6 +105,7 @@ impl Default for Config {
             extension: false,
             disable_schema: false,
             old_value: true,
+            handling: Handling::default(),
             cluster_id: "default".into(),
             compression: Default::default(),
         }
@@ -34,6 +114,8 @@ impl Default for Config {
 impl Config {
     pub fn apply_replica(&mut self, replica: &Value, uri: &str) -> Result<()> {
         let parsed = crate::compat::uri::Uri::parse(uri)?;
+        self.handling =
+            Handling::configured(&parsed, &replica["sink"]["debezium"], self.avro.is_none())?;
         if !parsed
             .query
             .contains_key(b"debezium-disable-schema".as_slice())
@@ -55,7 +137,7 @@ impl Config {
                     }
                 }
             }
-            avro.apply_replica(replica)?;
+            avro.apply_registry(replica)?;
         }
         self.old_value = replica["sink"]["debezium"]["output_old_value"]
             .as_bool()
@@ -134,7 +216,7 @@ fn source(db: &str, table: &str, ts: u64, cfg: &Config) -> Value {
 // Legacy snapshots route database DDL through a table's topic. The database
 // envelope itself must carry no table identity.
 pub(crate) fn ddl_table_name(name: &str, kind: u64) -> &str {
-    if matches!(kind, 1 | 2 | 26) {
+    if crate::schema_ddl::is_schema_kind(kind) {
         ""
     } else {
         name
@@ -370,6 +452,103 @@ mod tests {
             format!("{{\"payload\":{reference},\"schema\":{reference}}}")
         );
         Ok(())
+    }
+
+    #[test]
+    fn handling_modes_bind_from_toml_and_uri_without_changing_defaults() {
+        let replica = crate::native_toml::replica(
+            r#"[sink.debezium]
+decimal-handling-mode = "string"
+bigint-unsigned-handling-mode = "string"
+binary-handling-mode = "bytes"
+"#,
+        )
+        .unwrap();
+        let kafka = |options: &str| {
+            let uri = format!("kafka://broker/events?protocol=debezium{options}");
+            let crate::mq::Spec::Kafka(spec) = crate::mq::Spec::native(&uri, &replica).unwrap()
+            else {
+                panic!("expected Kafka")
+            };
+            spec.debezium.unwrap()
+        };
+        let files = kafka("");
+        assert!(files.handling.decimal_string && files.handling.unsigned_string);
+        assert_eq!(files.handling.binary, BinaryMode::Bytes);
+        assert_eq!(files.handling.binary_value(&[0xfb, 0xff]), "+/8=");
+        let override_modes = kafka("&debezium-decimal-handling-mode=double&debezium-bigint-unsigned-handling-mode=long&debezium-binary-handling-mode=base64-url-safe");
+        assert!(
+            !override_modes.handling.decimal_string && !override_modes.handling.unsigned_string
+        );
+        assert_eq!(override_modes.handling.binary_value(&[0xfb, 0xff]), "-_8=");
+        assert_eq!(
+            kafka("&debezium-binary-handling-mode=hex")
+                .handling
+                .binary_value(&[0xfb, 0xff]),
+            "fbff"
+        );
+        let default = serde_json::to_value(Config::default()).unwrap();
+        assert!(default.get("handling").is_none());
+        assert_eq!(
+            serde_json::from_value::<Config>(default).unwrap().handling,
+            Handling::default()
+        );
+        for invalid in [
+            "debezium-decimal-handling-mode=long",
+            "debezium-bigint-unsigned-handling-mode=double",
+            "debezium-binary-handling-mode=",
+            "debezium-binary-handling-mode=raw",
+        ] {
+            let uri = format!("kafka://broker/events?protocol=debezium&{invalid}");
+            assert!(crate::mq::Spec::native(&uri, &replica).is_err(), "{uri}");
+        }
+        assert!(crate::kafka::Spec::parse(
+            "kafka://broker/events?protocol=open-protocol&debezium-binary-handling-mode=hex",
+            vec![]
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn handling_modes_preserve_large_defaults_and_binary_types() {
+        let cfg = Config {
+            handling: Handling {
+                decimal_string: true,
+                unsigned_string: true,
+                binary: BinaryMode::Bytes,
+            },
+            ..Default::default()
+        };
+        for (tp, flag, default, kind, expected) in [
+            (
+                8,
+                0,
+                "9007199254740993",
+                "int64",
+                json!(9007199254740993_i64),
+            ),
+            (
+                8,
+                32,
+                "18446744073709551615",
+                "string",
+                json!("18446744073709551615"),
+            ),
+            (
+                246,
+                0,
+                "-0.10000000000000000001",
+                "string",
+                json!("-0.10000000000000000001"),
+            ),
+            (15, 128, "ab", "bytes", json!("YWI=")),
+            (15, 0, "ab", "string", json!("ab")),
+        ] {
+            let meta = json!({"name":{"O":"c"},"type":{"Tp":tp,"Flag":flag},"default":default});
+            let field = schema::field(&meta, &cfg).unwrap();
+            assert_eq!(field["type"], kind);
+            assert_eq!(field["default"], expected);
+        }
     }
 
     fn diff(a: &Value, b: &Value, path: &str) -> String {

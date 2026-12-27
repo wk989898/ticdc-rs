@@ -102,7 +102,9 @@ impl Startup {
         )
         .await?;
         let pending_syncpoint = if config.native_sql() {
-            None
+            crate::syncpoint::native_pending(config, feed)
+                .await?
+                .filter(|p| p.ts >= checkpoint)
         } else {
             crate::syncpoint::pending(&mut session, feed).await?
         };
@@ -216,9 +218,18 @@ impl Startup {
             return Ok(());
         };
         let (plan, _) = crate::source::layout::Plan::load(authority, feed).await?;
-        if config.native_sql() || plan.merges.is_empty() {
+        if plan.merges.is_empty() {
             return Ok(());
         }
+        let native = if config.native_sql() {
+            Some(
+                crate::catalog::native::read(config, feed)
+                    .await?
+                    .context("missing native catalog")?,
+            )
+        } else {
+            None
+        };
         let pool = control.control_pool().await?;
         let mut session = crate::sql_control::Session::open(
             pool,
@@ -253,22 +264,26 @@ impl Startup {
                 let mut cursors = Vec::new();
                 let mut states = Vec::new();
                 for parent in parents {
-                    let parent_id = crate::span_sink::identity(table.id, &parent.id, &parent.span);
-                    let cursor: Option<u64> = sqlx::query_scalar(
-                        "SELECT ts FROM tidb_cdc.span_checkpoints WHERE feed=? AND span=?",
-                    )
-                    .bind(feed)
-                    .bind(crate::span_sink::identity(
-                        table.id,
-                        &parent.id,
-                        &parent.span,
-                    ))
-                    .fetch_optional(&mut *session)
-                    .await?;
+                    let (cursor, pending) = if let Some(state) = &native {
+                        // The native catalog intent is committed after all
+                        // ranges drain. There are no per-span SQL cursors.
+                        (None, state.pending_for(parent.span.table_id))
+                    } else {
+                        let parent_id =
+                            crate::span_sink::identity(table.id, &parent.id, &parent.span);
+                        let cursor: Option<u64> = sqlx::query_scalar(
+                            "SELECT ts FROM tidb_cdc.span_checkpoints WHERE feed=? AND span=?",
+                        )
+                        .bind(feed)
+                        .bind(&parent_id)
+                        .fetch_optional(&mut *session)
+                        .await?;
+                        let pending: Option<u64> = sqlx::query_scalar(
+                            "SELECT b.ts FROM tidb_cdc.span_blocks b JOIN tidb_cdc.pending_ddl d ON b.feed=d.feed AND b.ts=d.ts WHERE b.feed=? AND b.span=?",
+                        ).bind(feed).bind(&parent_id).fetch_optional(&mut *session).await?;
+                        (cursor, pending)
+                    };
                     cursors.push(cursor.unwrap_or(checkpoint).max(checkpoint));
-                    let pending: Option<u64> = sqlx::query_scalar(
-                        "SELECT b.ts FROM tidb_cdc.span_blocks b JOIN tidb_cdc.pending_ddl d ON b.feed=d.feed AND b.ts=d.ts WHERE b.feed=? AND b.span=?",
-                    ).bind(feed).bind(&parent_id).fetch_optional(&mut *session).await?;
                     states.push(
                         pending
                             .map(|ts| super::merge::Block {
@@ -390,6 +405,19 @@ impl Startup {
         ensure!(ts > 1, "invalid DDL participant timestamp");
         let mut result = self.for_range(table, replica, span, ts - 1);
         let start = result.positions.get_mut(&span.table_id).unwrap();
+        // ddl_ts_v1 can already report the SQL write at T while a merged
+        // participant still owes its PASS. Reopen just that barrier. Both
+        // positions exclude DML through T. Preserve any later recovery.
+        if start.ts == ts
+            && !start.skip_dml
+            && !start.skip_syncpoint
+            && self
+                .range_blocks
+                .get(&crate::span_sink::identity(table, replica, span))
+                .is_some_and(|block| !block.syncpoint && block.ts == ts)
+        {
+            start.ts -= 1;
+        }
         if start.ts == ts - 1 {
             start.skip_dml = true;
         }
@@ -526,6 +554,51 @@ mod range_cursor_tests {
         assert!(restored.accepts(&row(21)));
         assert!(recovery.for_ddl_participant(7, "same", &span, 0).is_err());
         assert!(recovery.for_ddl_participant(7, "same", &span, 1).is_err());
+    }
+
+    #[test]
+    fn merged_participant_reopens_only_its_unacknowledged_ddl() {
+        let span = crate::source::Span {
+            table_id: 7,
+            start: vec![1],
+            end: vec![3],
+        };
+        let mut recovery = Startup::default();
+        let written = Start {
+            ts: 20,
+            ..Default::default()
+        };
+        recovery.positions.insert(7, written);
+        let id = crate::span_sink::identity(7, "merged", &span);
+        recovery.ranges.insert(id.clone(), written);
+        recovery.range_blocks.insert(
+            id.clone(),
+            super::super::merge::Block {
+                ts: 20,
+                syncpoint: false,
+            },
+        );
+        let participant = |state: &Startup, replica: &str| {
+            state
+                .for_ddl_participant(7, replica, &span, 20)
+                .unwrap()
+                .positions[&7]
+        };
+        assert_eq!(
+            participant(&recovery, "merged"),
+            Start {
+                ts: 19,
+                skip_dml: true,
+                skip_syncpoint: false
+            }
+        );
+        assert_eq!(recovery.range_start(7, "merged", &span, 19), written);
+        assert_eq!(participant(&recovery, "sibling"), written);
+        recovery.range_blocks.get_mut(&id).unwrap().syncpoint = true;
+        assert_eq!(participant(&recovery, "merged"), written);
+        recovery.range_blocks.get_mut(&id).unwrap().syncpoint = false;
+        recovery.positions.get_mut(&7).unwrap().ts = 21;
+        assert_eq!(participant(&recovery, "merged").ts, 21);
     }
 
     #[test]

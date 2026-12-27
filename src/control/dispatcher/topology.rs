@@ -78,6 +78,17 @@ impl DeliveryMove {
     }
 }
 impl Transition {
+    fn log_source_operation(&self, event: &str, feed: &str, parent: u64) {
+        if self.source_only {
+            log::info!(
+                "source topology {event} feed={feed} parent={parent} table={} kind={} operation={}",
+                self.table,
+                self.kind,
+                self.id
+            );
+        }
+    }
+
     fn retiring_registered(
         &self,
         feed: &str,
@@ -266,6 +277,7 @@ async fn stage_inner(
         });
     }
     let mut markers = Vec::new();
+    let mut staged = Vec::new();
     merge::confirm_working(authority, feed).await?;
     let (merges, _) = merge::load_registry(authority, feed).await?;
     for table in changed {
@@ -344,6 +356,7 @@ async fn stage_inner(
             merge::admissible(authority, feed, &transition).await?;
         }
         pending.transitions.insert(table, transition);
+        staged.push(table);
         markers.push((marker_key, 0, Some(marker)));
     }
     // API requests currently address one table. A bounded atomic cohort also
@@ -388,6 +401,9 @@ async fn stage_inner(
         }
     }
     let assigned = Authority::assign_many(&writes, &authority.capture_id).await?;
+    for table in staged {
+        pending.transitions[&table].log_source_operation("staged", feed, parent);
+    }
     let first = &markers[0];
     let marker_revision = if first.2.is_some() {
         assigned[writes
@@ -565,6 +581,16 @@ pub(crate) async fn poll(authority: &Authority, feed: &str) -> Result<Option<Rea
             parent.epoch,
             pending.transitions.len()
         );
+        for transition in pending.transitions.values() {
+            transition.log_source_operation("restored", feed, parent.epoch);
+        }
+    }
+    // Leave the persisted requests available for recovery without holding
+    // the drain gate across a maintainer change.
+    if pending.transitions.values().any(|t| t.source_only)
+        && crate::failpoints::active("ticdc-rs/server/MQTopologyBeforePublish").await
+    {
+        return Ok(None);
     }
     synchronize(&parent, feed, &target, source, revision).await?;
     if !merge::prepare(&parent, feed, &pending, revision).await? {
@@ -710,6 +736,14 @@ impl Ready {
             }
         }
         Authority::assign_many(&writes, &self.parent.capture_id).await?;
+        for transition in self.pending.transitions.values() {
+            let event = if transition.abort.is_none() {
+                "committed"
+            } else {
+                "aborted"
+            };
+            transition.log_source_operation(event, feed, self.parent.epoch);
+        }
         Ok(())
     }
 }

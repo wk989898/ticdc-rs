@@ -14,7 +14,7 @@ enum Scope {
 fn scope(kind: u64) -> Scope {
     match kind {
         2 | 21 | 26 => Scope::Global,
-        1 | 24 | 25 | 60 => Scope::Trigger,
+        1 | 24 | 25 | 60 | 63 => Scope::Trigger,
         // CREATE LIKE adds the referenced source replicas to the trigger;
         // ordinary CREATE has no existing source in `blocked`.
         3 | 4 | 11 | 14 | 19 | 20 | 23 | 42 | 47 | 64 | 71 | 72 => Scope::WithTrigger,

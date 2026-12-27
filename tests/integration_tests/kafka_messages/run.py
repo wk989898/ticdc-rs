@@ -156,13 +156,10 @@ def main():
             case.call("cleanup_process", case.binary)
             case.call("stop_tidb_cluster")
 
-        def run(*args):
-            # test kafka sink only in this case
-            if case.sink != "kafka":
-                case.skip("unsupported configuration")
-            run_length_limit()
-            run_batch_size_limit()
-
+        if case.sink != "kafka":
+            case.skip("unsupported configuration")
+        run_length_limit()
+        run_batch_size_limit()
         case.call("check_logs", case.work)
         case.success()
 

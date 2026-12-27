@@ -290,7 +290,7 @@ fn wire_value(column: &crate::codec::Column, value: &Value) -> Result<Value> {
         return Ok(Value::Null);
     }
     if column.tp == 245 {
-        return Ok(Value::String(crate::json::checksum_from_text(
+        return Ok(Value::String(crate::json::wire_text(
             value
                 .as_str()
                 .context("Open JSON column must contain JSON text")?,
@@ -433,10 +433,21 @@ impl<'a> RowEncoder<'a> {
         Ok(Some(frame))
     }
 }
-/// One Kafka record starts with a version. Every row has independent key/value
-/// length prefixes; only data frames may be batched by the caller.
+#[cfg(test)]
 pub fn packets(frames: Vec<Frame>, max_bytes: usize, max_rows: usize) -> Result<Vec<Packet>> {
+    batched_packets(frames, max_bytes, max_bytes, max_rows)
+}
+
+/// The record limit applies to every frame. The smaller batching limit only
+/// applies when adding a second or subsequent frame to a record.
+pub(crate) fn batched_packets(
+    frames: Vec<Frame>,
+    max_bytes: usize,
+    max_batch_bytes: usize,
+    max_rows: usize,
+) -> Result<Vec<Packet>> {
     ensure!(max_rows > 0, "max-batch-size must be positive");
+    let batch_limit = max_bytes.min(max_batch_bytes);
     let mut packets = Vec::new();
     let mut current = Packet {
         key: 1u64.to_be_bytes().to_vec(),
@@ -460,7 +471,7 @@ pub fn packets(frames: Vec<Frame>, max_bytes: usize, max_rows: usize) -> Result<
                     + frame.key.len()
                     + frame.value.len()
                     + RECORD_OVERHEAD
-                    > max_bytes)
+                    > batch_limit)
         {
             current.rows_count = count as i64;
             packets.push(current);

@@ -4,21 +4,36 @@
 pid=$1
 retry_count=60
 
-kill $pid || true
+if ! [[ $pid =~ ^[1-9][0-9]*$ ]]; then
+	echo "expected a positive CDC process ID" >&2
+	exit 1
+fi
 
-counter=0
-while [ $counter -lt $retry_count ]; do
-	ps $pid >/dev/null 2>&1
-	ret=$?
-	if [ "$ret" != "0" ]; then
+# A capture often exits during the wait. Check before sending another
+# signal, and distinguish a concurrent exit from a delivery failure.
+check_cdc_exit() {
+	ps -p "$pid" >/dev/null
+	case $? in
+	0) return ;;
+	1)
 		echo "process $pid already exit"
 		exit 0
+		;;
+	*) exit 1 ;;
+	esac
+}
+
+for ((counter = 1; counter <= retry_count; counter++)); do
+	check_cdc_exit
+	if ! message=$(kill "$pid" 2>&1); then
+		check_cdc_exit
+		echo "$message" >&2
+		exit 1
 	fi
-	((counter += 1))
 	sleep 0.5
-	kill $pid || true
 	echo "wait process $pid exit for $counter-th time..."
 done
 
+check_cdc_exit
 echo "wait process $pid exit timeout"
 exit 1

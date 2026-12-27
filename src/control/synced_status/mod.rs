@@ -27,6 +27,17 @@ pub(crate) async fn record_ddl(down: &mut MySqlConnection, feed: &str, ts: u64) 
     record(down, feed, "ddl", ts).await
 }
 
+/// A checkpoint override resets decoding progress, but leaves the durable
+/// delivery frontier of each writer intact.
+pub(crate) async fn delivered_ddl(down: &mut MySqlConnection, feed: &str, ts: u64) -> Result<bool> {
+    let last: Option<u64> =
+        sqlx::query_scalar("SELECT ts FROM tidb_cdc.synced_status WHERE feed=? AND writer='ddl'")
+            .bind(feed)
+            .fetch_optional(down)
+            .await?;
+    Ok(last.is_some_and(|last| last >= ts))
+}
+
 pub(crate) async fn last(down: &mut MySqlConnection, feed: &str) -> Result<u64> {
     let prefix = format!("{feed}/table/");
     let result = sqlx::query_scalar::<_, Option<u64>>("SELECT MAX(ts) FROM tidb_cdc.synced_status WHERE feed=CAST(? AS BINARY) OR LEFT(feed,?)=CAST(? AS BINARY)")

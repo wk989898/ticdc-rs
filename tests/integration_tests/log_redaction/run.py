@@ -1,7 +1,49 @@
-from pathlib import Path
+import json
 import time
+from pathlib import Path
+from urllib.request import urlopen
 
 from harness import Case
+
+
+def run_workload(case, sink, mode):
+    # Restarting the server restores every registered feed. Retire each one
+    # before the next mode rebuilds the same tables so only this feed writes.
+    for side in ("UP", "DOWN"):
+        case.sql("DROP DATABASE IF EXISTS log_redaction_test;", side)
+        case.sql("CREATE DATABASE log_redaction_test;", side)
+    case.server("--redact-info-log", mode, "--logsuffix", f"_{mode}_{sink}")
+    feed = f"{sink}-{mode}-test"
+    uri = "blackhole://" if sink == "blackhole" else "mysql://normal:123456@127.0.0.1:3306/"
+    case.call(
+        "cdc_cli_changefeed", "create", f"--changefeed-id={feed}", f"--sink-uri={uri}",
+        f"--config={case.directory}/conf/changefeed.toml",
+    )
+    addr = f"{case.env['CDC_HOST']}:{case.env['CDC_PORT']}"
+
+    def feeds(path=""):
+        url = f"http://{addr}/api/v2/changefeeds{path}?keyspace={case.env['KEYSPACE_NAME']}"
+        with urlopen(url, timeout=10) as response:
+            return json.load(response)
+
+    if [item["id"] for item in feeds()["items"]] != [feed]:
+        raise AssertionError(f"expected {feed} to be the only active changefeed")
+    case.sql_file("data/test.sql")
+    target = int(case.timestamp())
+
+    def replicated():
+        status = feeds(f"/{feed}")
+        if status["state"] != "normal" or status.get("error"):
+            raise AssertionError(f"{feed} is unhealthy, state={status['state']}")
+        return int(status["checkpoint_ts"]) >= target
+
+    case.wait_for(90, replicated, interval=1)
+    if sink == "mysql":
+        case.downstream_table("log_redaction_test.users")
+        case.compare("conf/diff_config.toml")
+    case.call("cdc_cli_changefeed", "remove", "-c", feed)
+    case.wait_for(30, lambda: not feeds()["items"], interval=1)
+    print(f"Retired {feed} after checkpoint reached {target}", flush=True)
 
 
 def main():
@@ -26,10 +68,9 @@ def main():
             for i in range(1, int(max_wait) + 1):
                 if case.pipeline([(("grep", "-q", pattern, log_file), {"stderr": "/dev/null"})], check=False) == 0:
                     print(f"  Found after {i}s", flush=True)
-                    return 0
+                    return
                 time.sleep(1)
-            print(f"  Not found after {max_wait}s", flush=True)
-            return 1
+            raise AssertionError(f"missing {description} after {max_wait}s")
 
         # Helper function to require log pattern (STRICT validation - fails if not found)
         # If $captured_logs is set, validates against that instead of re-grepping the file
@@ -109,25 +150,12 @@ def main():
             case.reset_workdir()
             case.call("start_tidb_cluster", "--workdir", case.work)
             case.cwd = Path(case.work).resolve(strict=True)
-            # Create test database on both upstream and downstream
-            case.sql("CREATE DATABASE IF NOT EXISTS log_redaction_test;")
-            case.sql("CREATE DATABASE IF NOT EXISTS log_redaction_test;", "DOWN")
             # ==========================================================================
             # Test 1: Redaction OFF mode with BlackHole sink
             # This test uses blackhole sink to FORCE DMLEvent logging code path
             # ==========================================================================
             print("=== Test 1: Redaction OFF mode (BlackHole sink - forces DMLEvent logging) ===", flush=True)
-            case.server("--redact-info-log", "off", "--logsuffix", "_off_blackhole")
-            # Create blackhole changefeed to force DMLEvent.String() logging
-            blackhole_sink_uri = "blackhole://"
-            case.call(
-                "cdc_cli_changefeed",
-                "create",
-                f"--sink-uri={blackhole_sink_uri}",
-                "--changefeed-id=blackhole-off-test",
-                f"--config={case.directory}/conf/changefeed.toml",
-            )
-            case.sql_file("data/test.sql")
+            run_workload(case, "blackhole", "off")
             # Wait for blackhole sink to process events (it logs at Debug level)
             print("  Waiting for BlackHole sink to process events...", flush=True)
             wait_for_log_content(
@@ -172,19 +200,7 @@ def main():
             # ==========================================================================
             print("", flush=True)
             print("=== Test 2: Redaction MARKER mode (BlackHole sink) ===", flush=True)
-            case.sql("DROP DATABASE IF EXISTS log_redaction_test;")
-            case.sql("DROP DATABASE IF EXISTS log_redaction_test;", "DOWN")
-            case.sql("CREATE DATABASE log_redaction_test;")
-            case.sql("CREATE DATABASE log_redaction_test;", "DOWN")
-            case.server("--redact-info-log", "marker", "--logsuffix", "_marker_blackhole")
-            case.call(
-                "cdc_cli_changefeed",
-                "create",
-                f"--sink-uri={blackhole_sink_uri}",
-                "--changefeed-id=blackhole-marker-test",
-                f"--config={case.directory}/conf/changefeed.toml",
-            )
-            case.sql_file("data/test.sql")
+            run_workload(case, "blackhole", "marker")
             print("  Waiting for BlackHole sink to process events...", flush=True)
             wait_for_log_content(
                 f"{case.work}/cdc_marker_blackhole.log", "BlackHoleSink: WriteEvents", "DMLEvent logs", "30"
@@ -248,19 +264,7 @@ def main():
             # ==========================================================================
             print("", flush=True)
             print("=== Test 3: Redaction ON mode (BlackHole sink) ===", flush=True)
-            case.sql("DROP DATABASE IF EXISTS log_redaction_test;")
-            case.sql("DROP DATABASE IF EXISTS log_redaction_test;", "DOWN")
-            case.sql("CREATE DATABASE log_redaction_test;")
-            case.sql("CREATE DATABASE log_redaction_test;", "DOWN")
-            case.server("--redact-info-log", "on", "--logsuffix", "_on_blackhole")
-            case.call(
-                "cdc_cli_changefeed",
-                "create",
-                f"--sink-uri={blackhole_sink_uri}",
-                "--changefeed-id=blackhole-on-test",
-                f"--config={case.directory}/conf/changefeed.toml",
-            )
-            case.sql_file("data/test.sql")
+            run_workload(case, "blackhole", "on")
             print("  Waiting for BlackHole sink to process events...", flush=True)
             wait_for_log_content(
                 f"{case.work}/cdc_on_blackhole.log", "BlackHoleSink: WriteEvents", "DMLEvent logs", "30"
@@ -323,28 +327,9 @@ def main():
             if case.sink == "mysql":
                 print("", flush=True)
                 print("=== Test 4: MySQL sink redaction validation ===", flush=True)
-                case.sql("DROP DATABASE IF EXISTS log_redaction_test;")
-                case.sql("DROP DATABASE IF EXISTS log_redaction_test;", "DOWN")
-                case.sql("CREATE DATABASE log_redaction_test;")
-                case.sql("CREATE DATABASE log_redaction_test;", "DOWN")
-
-                def run_mysql_workload():
-                    # Capture logs only after the sink has applied all test rows.
-                    case.sql_file("data/test.sql")
-                    case.downstream_table("log_redaction_test.users")
-                    case.compare("conf/diff_config.toml")
-
                 # Test OFF mode with MySQL sink
                 print("  [4a] OFF mode with MySQL sink:", flush=True)
-                case.server("--redact-info-log", "off", "--logsuffix", "_off_mysql")
-                sink_uri = "mysql://normal:123456@127.0.0.1:3306/"
-                case.call(
-                    "cdc_cli_changefeed",
-                    "create",
-                    f"--sink-uri={sink_uri}",
-                    f"--config={case.directory}/conf/changefeed.toml",
-                )
-                run_mysql_workload()
+                run_workload(case, "mysql", "off")
                 # Capture MySQL logs once for all validations
                 captured_logs = case.pipeline(
                     [(("grep", "-E", "(Query:|Args:)", f"{case.work}/cdc_off_mysql.log"), {"stderr": "/dev/null"})],
@@ -364,18 +349,7 @@ def main():
                 # Test MARKER mode with MySQL sink
                 print("", flush=True)
                 print("  [4b] MARKER mode with MySQL sink:", flush=True)
-                case.sql("DROP DATABASE IF EXISTS log_redaction_test;")
-                case.sql("DROP DATABASE IF EXISTS log_redaction_test;", "DOWN")
-                case.sql("CREATE DATABASE log_redaction_test;")
-                case.sql("CREATE DATABASE log_redaction_test;", "DOWN")
-                case.server("--redact-info-log", "marker", "--logsuffix", "_marker_mysql")
-                case.call(
-                    "cdc_cli_changefeed",
-                    "create",
-                    f"--sink-uri={sink_uri}",
-                    f"--config={case.directory}/conf/changefeed.toml",
-                )
-                run_mysql_workload()
+                run_workload(case, "mysql", "marker")
                 # Capture MySQL logs once for all validations
                 captured_logs = case.pipeline(
                     [(("grep", "-E", "(Query:|Args:)", f"{case.work}/cdc_marker_mysql.log"), {"stderr": "/dev/null"})],
@@ -397,18 +371,7 @@ def main():
                 # Test ON mode with MySQL sink
                 print("", flush=True)
                 print("  [4c] ON mode with MySQL sink:", flush=True)
-                case.sql("DROP DATABASE IF EXISTS log_redaction_test;")
-                case.sql("DROP DATABASE IF EXISTS log_redaction_test;", "DOWN")
-                case.sql("CREATE DATABASE log_redaction_test;")
-                case.sql("CREATE DATABASE log_redaction_test;", "DOWN")
-                case.server("--redact-info-log", "on", "--logsuffix", "_on_mysql")
-                case.call(
-                    "cdc_cli_changefeed",
-                    "create",
-                    f"--sink-uri={sink_uri}",
-                    f"--config={case.directory}/conf/changefeed.toml",
-                )
-                run_mysql_workload()
+                run_workload(case, "mysql", "on")
                 # Capture MySQL logs once for all validations
                 captured_logs = case.pipeline(
                     [(("grep", "-E", "(Query:|Args:)", f"{case.work}/cdc_on_mysql.log"), {"stderr": "/dev/null"})],

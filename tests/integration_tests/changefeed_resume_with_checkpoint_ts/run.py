@@ -1,8 +1,23 @@
 import base64
+import json
 import random
 
 from harness import Case
 from sql import cdc_tables, connect, endpoint, rows
+
+
+def transaction_safe_point(case, pd_addr):
+    # Service leases can be newer than the actual transaction safe point. PD 9
+    # keeps the GC worker's point separately from the service list.
+    info = json.loads(case.call("pd-ctl", f"-u={pd_addr}", "service-gc-safepoint", capture=True))
+    point = next((row["safe_point"] for row in info["service_gc_safe_points"]
+                  if row["service_id"] == "gc_worker"), None)
+    if point is None:
+        point = case.call("etcdctl", f"--endpoints={pd_addr}", "get", "--print-value-only",
+                          "/tidb/store/gcworker/saved_safe_point", capture=True)
+    if not point or int(point) <= 0:
+        raise AssertionError(f"missing transaction GC safe point: {point!r}")
+    return int(point)
 
 
 def main():
@@ -184,88 +199,18 @@ def main():
                 case.downstream_table(table)
             case.compare("conf/diff_config3.toml")
             case.call("cdc_cli_changefeed", "pause", f"--changefeed-id={changefeed_id}", f"--pd={pd_addr}")
-            result = case.pipeline(
-                [
-                    (
-                        (
-                            "cdc_cli_changefeed",
-                            "resume",
-                            f"--changefeed-id={changefeed_id}",
-                            f"--pd={pd_addr}",
-                            "--overwrite-checkpoint-ts=18446744073709551615",
-                            "--no-confirm=true",
-                        ),
-                        {"stderr": -2},
-                    )
-                ],
-                capture=True,
-                check=False,
-            )
-            if "ErrCliCheckpointTsIsInFuture" not in str(result):
-                print(
-                    f"changefeeed resume result is expected to contain 'ErrCliCheckpointTsIsInFuture',           but actually got {result}",
-                    flush=True,
-                )
-                raise SystemExit(1)
-            result = case.pipeline(
-                [
-                    (
-                        (
-                            "cdc_cli_changefeed",
-                            "resume",
-                            f"--changefeed-id={changefeed_id}",
-                            f"--pd={pd_addr}",
-                            "--overwrite-checkpoint-ts=100",
-                            "--no-confirm=true",
-                        ),
-                        {"stderr": -2},
-                    )
-                ],
-                capture=True,
-                check=False,
-            )
-            if "ErrStartTsBeforeGC" not in str(result):
-                print(
-                    f"changefeeed resume result is expected to contain 'ErrStartTsBeforeGC', \t\t\t    but actually got {result}",
-                    flush=True,
-                )
-                raise SystemExit(1)
+
+            def expect_rejection(checkpoint, error):
+                result = case.result("cdc_cli_changefeed", "resume", f"--changefeed-id={changefeed_id}",
+                                     f"--pd={pd_addr}", f"--overwrite-checkpoint-ts={checkpoint}", "--no-confirm=true")
+                if result.returncode == 0 or error not in result.stdout:
+                    raise AssertionError(f"expected {error} at {checkpoint}, got {result.returncode}: {result.stdout}")
+                print(f"Resume at {checkpoint} rejected with {error}", flush=True)
+
+            expect_rejection(2**64 - 1, "ErrCliCheckpointTsIsInFuture")
+            expect_rejection(100, "ErrStartTsBeforeGC")
             if case.env["NEXT_GEN"] != "1":
-                # TODO tenfyzhong 2025-10-10 19:15:57 compitable with next gen
-                # the gc_safepoint is always 0
-                gc_safepoint = case.pipeline(
-                    [
-                        (("pd-ctl", f"-u={pd_addr}", "service-gc-safepoint"), {}),
-                        (("grep", "-oE", '"safe_point": [0-9]+'), {}),
-                        (("grep", "-oE", "[0-9]+"), {}),
-                        (("sort",), {}),
-                        (("head", "-n1"), {}),
-                    ],
-                    capture=True,
-                )
-                result = case.pipeline(
-                    [
-                        (
-                            (
-                                "cdc_cli_changefeed",
-                                "resume",
-                                f"--changefeed-id={changefeed_id}",
-                                f"--pd={pd_addr}",
-                                f"--overwrite-checkpoint-ts={gc_safepoint}",
-                                "--no-confirm=true",
-                            ),
-                            {"stderr": -2},
-                        )
-                    ],
-                    capture=True,
-                    check=False,
-                )
-                if "ErrStartTsBeforeGC" not in str(result):
-                    print(
-                        f"changefeeed resume result is expected to contain 'ErrStartTsBeforeGC', \t\t\t    but actually got {result}-gc-safepointt",
-                        flush=True,
-                    )
-                    raise SystemExit(1)
+                expect_rejection(transaction_safe_point(case, pd_addr), "ErrStartTsBeforeGC")
             resume_large_catalog()
             resume_filtered_route()
             case.call("cleanup_process", case.binary)

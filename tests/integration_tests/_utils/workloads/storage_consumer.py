@@ -61,7 +61,10 @@ class Bucket:
                 for item in page.get("Contents", [])}
 
     def open(self, key):
-        return closing(self.client.get_object(Bucket=self.bucket, Key=self.prefix + key)["Body"])
+        try:
+            return closing(self.client.get_object(Bucket=self.bucket, Key=self.prefix + key)["Body"])
+        except self.client.exceptions.NoSuchKey as error:
+            raise FileNotFoundError(key) from error
 
 
 def read(storage, key):
@@ -216,11 +219,16 @@ def replay(storage, db, options, sink, workspace, stop, interval):
     extension = str(options.get("enable-tidb-extension", sink.get("enable-tidb-extension", False))).lower()
     canal = [os.environ.get("CDC_BINARY", "cdc"), "decode-canal", "--extension", extension]
     while not stop.is_set():
-        keys = storage.keys()
-        if "metadata" not in keys:
+        # The sink publishes the checkpoint after its indexes and schema
+        # files. A directory walk or paginated list is not a snapshot. Pin
+        # the checkpoint first so a rename cannot overtake an older row
+        # published in a directory the scanner already visited.
+        try:
+            checkpoint = int(json.loads(read(storage, "metadata"))["checkpoint-ts"])
+        except FileNotFoundError:
             stop.wait(interval)
             continue
-        checkpoint = int(json.loads(read(storage, "metadata"))["checkpoint-ts"])
+        keys = storage.keys()
         for version, phase, path, index in entries(storage, keys, checkpoint, completed, progress, settings):
             if phase == 0:
                 value = json.loads(read(storage, path))
@@ -241,6 +249,7 @@ def replay(storage, db, options, sink, workspace, stop, interval):
                             apply.write(event, raw_csv=csv and raw and not settings.get("output_old_value"))
                 progress[index[0]] = index[1]
                 logging.info("applied indexed object %s", path)
+        logging.info("storage scan done checkpoint=%d", checkpoint)
         stop.wait(interval)
 
 

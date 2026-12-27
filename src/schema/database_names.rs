@@ -70,6 +70,51 @@ impl Names {
         Ok(job)
     }
 
+    /// RecoverSchema may omit the table list entirely. Read the objects at
+    /// the Done commit, never from the current SQL schema or a later DDL.
+    /// Carry the result in the durable job so recovery needs no new snapshot.
+    pub(crate) async fn catalog_job(
+        &mut self,
+        job: Value,
+        pd: &Pd,
+        filter: &crate::filter::Filter,
+    ) -> Result<Value> {
+        let mut job = self.job(job)?;
+        if job["type"] == 63 {
+            let Some(db) = crate::catalog::object_job(filter, &job) else {
+                return Ok(job);
+            };
+            let id = job["binlog"]["DBInfo"]["id"]
+                .as_i64()
+                .context("missing recovered schema ID")?;
+            let ts = job["binlog"]["FinishedTS"]
+                .as_u64()
+                .context("missing recovery commit timestamp")?;
+            let objects = tokio::time::timeout(Duration::from_secs(30), async {
+                let mut snapshot = Snapshot::open(pd.clone(), ts).await?;
+                snapshot.hash(format!("DB:{id}").as_bytes()).await
+            })
+            .await
+            .context("recovered schema metadata read timed out")??;
+            let mut tables = Vec::new();
+            for (field, bytes) in objects {
+                if field.starts_with(b"Table") {
+                    let info: Value =
+                        serde_json::from_slice(&bytes).context("decode recovered object")?;
+                    let name = info["name"]["O"]
+                        .as_str()
+                        .context("missing recovered object name")?;
+                    if filter.matches(db, name) && info["sequence"].is_null() {
+                        tables.push(info);
+                    }
+                }
+            }
+            tables.sort_by_key(|table| table["id"].as_i64());
+            job["binlog"]["MultipleTableInfos"] = Value::Array(tables);
+        }
+        Ok(job)
+    }
+
     fn resolve(&mut self, job: &mut Value) -> Result<()> {
         let schema = crate::schema_ddl::is_schema(job);
         if schema && !job["binlog"]["DBInfo"].is_null() {
@@ -86,13 +131,20 @@ impl Names {
         } else if let Some(name) = job["schema_name"].as_str().filter(|name| !name.is_empty()) {
             job["schema_name"] = self.name(name)?.to_owned().into();
         }
+        // FLASHBACK DATABASE old TO new involves both names, but DROP
+        // already retired old. Its spelling belongs to this recovery job
+        // only and must not become an alias of the restored database.
+        let recovered = crate::schema_ddl::recovered_from(job).cloned();
         if let Some(references) = job["involving_schema_info"].as_array_mut() {
             for reference in references {
                 if let Some(name) = reference["database"]
                     .as_str()
                     .filter(|name| !name.is_empty() && *name != "*")
                 {
-                    reference["database"] = self.name(name)?.to_owned().into();
+                    reference["database"] = match &recovered {
+                        Some(old) if old["O"] == name || old["L"] == name => old["O"].clone(),
+                        _ => self.name(name)?.to_owned().into(),
+                    };
                 }
             }
         }
@@ -150,6 +202,24 @@ mod tests {
             names.job(json!({"type":3,"schema_id":30})).unwrap()["schema_name"],
             "MIXED_库"
         );
+    }
+
+    #[test]
+    fn flashback_to_resolves_only_the_retired_name_from_job_metadata() {
+        let recovery = json!({"OldSchemaName":{"O":"Old_DB","L":"old_db"}});
+        for args in [json!({"recover_info":recovery}), json!([recovery])] {
+            let mut names = Names::default();
+            let job = json!({"type":63,"schema_id":10,"raw_args":args,
+                "binlog":{"DBInfo":info(10,"New_DB","new_db")},
+                "involving_schema_info":[{"database":"new_db"},{"database":"old_db"}]});
+            let mut restored = names.job(job).unwrap();
+            assert_eq!(restored["schema_name"], "New_DB");
+            assert_eq!(restored["involving_schema_info"][0]["database"], "New_DB");
+            assert_eq!(restored["involving_schema_info"][1]["database"], "Old_DB");
+            assert!(names.name("old_db").is_err());
+            restored["involving_schema_info"][1]["database"] = json!("missing");
+            assert!(names.job(restored).is_err());
+        }
     }
 
     #[test]

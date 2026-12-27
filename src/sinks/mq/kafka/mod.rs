@@ -29,6 +29,7 @@ use crate::{
     mq::topic_group::{Broker, Member, Topic},
     mq::Route,
     open::Frame,
+    replica_validation::DdlDispatchRule,
 };
 use anyhow::{ensure, Context, Result};
 use futures_util::{stream::FuturesUnordered, TryStreamExt};
@@ -147,6 +148,21 @@ pub(crate) async fn probe_native_options(spec: &Spec) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn oversized_delivery(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<KafkaError>()
+        .and_then(KafkaError::rdkafka_error_code)
+        == Some(RDKafkaErrorCode::MessageSizeTooLarge)
+}
+
+fn delivery_error(error: anyhow::Error) -> anyhow::Error {
+    if oversized_delivery(&error) {
+        error.context("[CDC:ErrKafkaSendMessage]Kafka rejected an oversized message")
+    } else {
+        error
+    }
+}
+
 pub fn unavailable(error: &anyhow::Error) -> bool {
     error
         .downcast_ref::<KafkaError>()
@@ -201,7 +217,7 @@ pub struct Spec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub canal: Option<crate::canal::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) broadcast_ddl: Option<bool>,
+    ddl_dispatch_rule: Option<DdlDispatchRule>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_large_message: Option<crate::large_message::Spec>,
     #[serde(default, skip_serializing_if = "crate::open::Config::is_default")]
@@ -228,7 +244,7 @@ pub struct Spec {
 }
 impl Spec {
     pub fn parse(uri: &str, routes: Vec<Route>) -> Result<Self> {
-        Self::parse_options(uri, routes, None, None)
+        Self::parse_options(uri, routes, None, None, None)
     }
 
     pub(crate) fn parse_native(uri: &str, replica: &Value) -> Result<Self> {
@@ -242,18 +258,13 @@ impl Spec {
         };
         let protocol =
             crate::replica_validation::protocol(protocol).context("unknown Kafka protocol")?;
-        let mut spec = Self::parse_options(
+        Self::parse_options(
             uri,
             vec![],
             Some(protocol),
             Some(&replica["sink"]["kafka_config"]),
-        )?;
-        if spec.broadcast_ddl.is_none() {
-            if let Some(rule) = replica["sink"]["ddl_dispatch_rule"].as_str() {
-                spec.broadcast_ddl = Some(ddl_route::broadcast(protocol, rule)?);
-            }
-        }
-        Ok(spec)
+            replica["sink"]["ddl_dispatch_rule"].as_str(),
+        )
     }
 
     fn parse_options(
@@ -261,6 +272,7 @@ impl Spec {
         routes: Vec<Route>,
         native_protocol: Option<&str>,
         configured: Option<&Value>,
+        configured_ddl_rule: Option<&str>,
     ) -> Result<Self> {
         let rest = uri
             .strip_prefix("kafka://")
@@ -314,7 +326,7 @@ impl Spec {
             tls: security::Spec::parse(uri, configured)?,
             sasl: sasl.enabled().then_some(sasl),
             canal: None,
-            broadcast_ddl: None,
+            ddl_dispatch_rule: None,
             open_large_message: None,
             open: crate::open::Config::default(),
             simple: None,
@@ -335,6 +347,22 @@ impl Spec {
         canal.bind_output_row_key(uri)?;
         let mut simple = crate::simple::Config::default();
         let mut avro = crate::avro::Config::default();
+        if let Some(codec) = configured
+            .map(|kafka| &kafka["codec_config"])
+            .filter(|_| protocol == "avro")
+        {
+            avro.include_before_value = codec["avro_include_before_value"]
+                .as_bool()
+                .unwrap_or(false);
+            avro.watermark = codec["avro_enable_watermark"].as_bool().unwrap_or(false);
+            canal.enable_tidb_extension = codec["enable_tidb_extension"].as_bool().unwrap_or(false);
+            if let Some(mode) = codec["avro_decimal_handling_mode"].as_str() {
+                avro.decimal = mode.into();
+            }
+            if let Some(mode) = codec["avro_bigint_unsigned_handling_mode"].as_str() {
+                avro.unsigned = mode.into();
+            }
+        }
         let mut debezium = crate::debezium::Config::default();
         let native_limits = if native_protocol.is_some() {
             let mut limits = crate::codec_config::Limits::default();
@@ -348,10 +376,7 @@ impl Spec {
         };
         let mut seen = BTreeSet::new();
         for (key, value) in url.query_pairs() {
-            if key == "ddl-dispatch-rule" {
-                continue;
-            }
-            if key == "output-row-key" {
+            if matches!(key.as_ref(), "output-row-key" | "ddl-dispatch-rule") {
                 continue;
             }
             if timeouts::KEYS.contains(&key.as_ref())
@@ -401,9 +426,13 @@ impl Spec {
                 "protocol" => protocol = value.to_string(),
                 "schema-registry" => avro.registry = value.to_string(),
                 "debezium-disable-schema" => debezium.disable_schema = value.parse()?,
+                "debezium-binary-handling-mode"
+                | "debezium-decimal-handling-mode"
+                | "debezium-bigint-unsigned-handling-mode" => {}
                 "avro-decimal-handling-mode" => avro.decimal = value.to_string(),
                 "avro-bigint-unsigned-handling-mode" => avro.unsigned = value.to_string(),
                 "avro-enable-watermark" => avro.watermark = value.parse()?,
+                "avro-include-before-value" => avro.include_before_value = value.parse()?,
                 "simple-include-start-ts" => simple.include_start_ts = Some(value.parse()?),
                 "encoding-format" if !value.is_empty() => {
                     simple.encoding_format = value.to_string()
@@ -420,12 +449,15 @@ impl Spec {
                 _ => anyhow::bail!("unsupported Kafka sink option {key}"),
             }
         }
-        if parsed.query.contains_key("ddl-dispatch-rule".as_bytes()) {
-            spec.broadcast_ddl = Some(ddl_route::broadcast(
-                &protocol,
-                std::str::from_utf8(parsed.get("ddl-dispatch-rule"))?,
-            )?);
-        }
+        debezium.handling =
+            crate::debezium::Handling::configured(&parsed, &Value::Null, protocol == "debezium")?;
+        let rule = match parsed.query.get(b"ddl-dispatch-rule".as_slice()) {
+            Some(_) => Some(std::str::from_utf8(parsed.get("ddl-dispatch-rule"))?),
+            None => configured_ddl_rule,
+        };
+        spec.ddl_dispatch_rule = rule
+            .map(|rule| DdlDispatchRule::parse(rule, &parsed.scheme, &protocol))
+            .transpose()?;
         let simple = simple.for_protocol(Some(protocol.as_str()));
         match protocol.as_str() {
             "canal-json" => spec.canal = Some(canal),
@@ -457,6 +489,10 @@ impl Spec {
         ensure!(
             protocol == "debezium" || !seen.contains("debezium-disable-schema"),
             "debezium-disable-schema requires protocol=debezium"
+        );
+        ensure!(
+            protocol == "avro" || !seen.contains("avro-include-before-value"),
+            "avro-include-before-value requires protocol=avro"
         );
         ensure!(
             matches!(protocol.as_str(), "avro" | "debezium-avro")
@@ -508,6 +544,10 @@ impl Spec {
         }
     }
     pub fn validate(&self) -> Result<()> {
+        ensure!(
+            self.ddl_dispatch_rule.is_none() || self.canal.is_some(),
+            "ddl-dispatch-rule requires protocol=canal-json"
+        );
         ensure!(
             self.open.is_default()
                 || (self.canal.is_none()
@@ -940,11 +980,7 @@ impl Kafka {
             .map(|s| s.compile(spec.native_router.as_ref()))
             .transpose()?;
         let claim_publisher = match spec
-            .canal
-            .as_ref()
-            .and_then(|c| c.large_message.as_ref())
-            .or(spec.open_large_message.as_ref())
-            .or(spec.simple.as_ref().and_then(|s| s.large_message.as_ref()))
+            .large_message_policy()
             .and_then(|c| c.claim_check.clone())
         {
             Some(spec) => Some(crate::claim_check::Publisher::open(spec).await?),
@@ -1127,6 +1163,12 @@ impl Kafka {
                 self.spec.max_message_bytes
             );
         }
+        // Tests can change the topic limit after encoding a single wide row
+        // but before the broker receives it, even on a fresh assignment.
+        #[cfg(feature = "failpoints")]
+        if packet.value.len() > self.requested.max_message_bytes {
+            crate::failpoints::value("ticdc-rs/kafka/BeforeSendLargeRecord").await;
+        }
         let clients = self.clients();
         let pending = crate::ticdc_metrics::operations::BrokerMessage::new("kafka");
         let producer = match clients.as_ref() {
@@ -1152,7 +1194,7 @@ impl Kafka {
                 if result.is_ok() && self.spec.required_acks != Some(0) {
                     pending.acknowledged();
                 }
-                return result;
+                return result.map_err(delivery_error);
             }
             Clients::Auto { producer, .. } => producer,
         };
@@ -1167,7 +1209,7 @@ impl Kafka {
             packet.log_delivery_error("Kafka", topic, error);
             self.reconnect(&clients, error)?;
         }
-        result?;
+        result.map_err(delivery_error)?;
         pending.acknowledged();
         Ok(())
     }
@@ -1343,9 +1385,10 @@ impl Kafka {
             }
             prepared.push(pending.finish(self.spec.max_message_bytes)?);
         }
-        crate::open::packets(
+        crate::open::batched_packets(
             prepared,
             self.spec.max_message_bytes,
+            self.requested.max_message_bytes,
             self.spec.max_batch_size,
         )
     }
@@ -3059,6 +3102,10 @@ mod codec_config_tests {
             .err()
             .expect("actual row exceeds one-byte codec budget");
         assert!(error.is::<crate::large_message::TooLarge>());
+        let separate =
+            crate::open::batched_packets(vec![frame(1), frame(2)], 4096, 1, 10001).unwrap();
+        assert_eq!(separate.len(), 2);
+        assert!(separate.iter().all(|p| p.rows_count == 1));
         let packets =
             crate::open::packets(vec![frame(1), frame(2)], i64::MAX as usize, 10001).unwrap();
         assert_eq!(packets.len(), 1);

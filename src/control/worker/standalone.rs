@@ -10,6 +10,28 @@ pub(crate) struct Standalone {
     flushed: Instant,
 }
 
+#[cfg(test)]
+impl Standalone {
+    // Use the same feed, sink and snapshot binding as a restarted worker.
+    pub(crate) async fn for_test(config: &Config, feed: &str) -> Result<Self> {
+        let pd = config.bound_pd().await?;
+        let mut down = crate::sql_sink::connect(&config.downstream).await?;
+        let state = Self::open(&mut down, &pd, feed).await?;
+        down.close().await?;
+        Ok(state)
+    }
+
+    pub(crate) async fn read_saved(&mut self) -> Result<u64> {
+        Ok(self
+            .store
+            .load()
+            .await?
+            .map(|value| serde_json::from_slice(&value))
+            .transpose()?
+            .unwrap_or(0))
+    }
+}
+
 pub(super) async fn claim(down: &mut MySqlConnection, feed: &str) -> Result<()> {
     let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,0)")
         .bind(crate::sql_session::name(feed))

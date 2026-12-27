@@ -105,7 +105,7 @@ def drop_table(case):
     case.call('kill_cdc_pid', cdc_pid_2)
     case.env['TICDC_RS_FAILPOINTS'] = ''
     # restart cdc server
-    case.server('--logsuffix', '0-2', '--addr', '127.0.0.1:8300')
+    case.server('--logsuffix', '1-2', '--addr', '127.0.0.1:8301')
 
     wait_sql(case, 'use fail_over_ddl_test;show tables;', contains=('test2',), excludes=('test1',), attempts=30)
 

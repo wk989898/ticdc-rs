@@ -94,6 +94,7 @@ pub(crate) const EVENTS: &[&str] = &[
     "modify table comment",
     "multi schema change",
     "rebase auto id",
+    "recover database",
     "recover table",
     "remove table partitioning",
     "rename index",

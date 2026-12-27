@@ -97,6 +97,7 @@ mod native_test {
     struct Running {
         stop: watch::Sender<bool>,
         task: JoinHandle<Result<()>>,
+        checkpoint: crate::worker::Standalone,
     }
     impl Drop for Running {
         fn drop(&mut self) {
@@ -112,10 +113,13 @@ mod native_test {
             let mut config = manager.config(id);
             config.authority = None;
             config.gc_revision = None;
+            config.sql_progress = None;
             let feed = manager.key(id);
-            let engine = Engine::open(config.clone(), None, feed, None).await?;
+            let engine = Engine::open(config.clone(), None, feed.clone(), None).await?;
+            let checkpoint = crate::worker::Standalone::for_test(&config, &feed).await?;
             let (stop, control) = Control::new(config.upstream);
             Ok(Self {
+                checkpoint,
                 stop,
                 task: tokio::spawn(engine.run(control, None)),
             })
@@ -144,17 +148,13 @@ mod native_test {
                     ))
                     .fetch_all(&mut *down)
                     .await?;
-                    let cp: u64 =
-                        sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
-                            .bind(feed)
-                            .fetch_one(&mut *down)
-                            .await?;
+                    let cp = self.checkpoint.read_saved().await?;
                     let done: bool =
                         sqlx::query_scalar("SELECT done FROM tidb_cdc.snapshots WHERE feed=?")
                             .bind(feed)
                             .fetch_one(&mut *down)
                             .await?;
-                    if done && cp >= ts && rows == expected {
+                    if done && cp > 0 && cp >= ts && rows == expected {
                         return Ok(cp);
                     }
                     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -256,7 +256,7 @@ mod native_test {
         let system_cp=system_run.wait(&mut down,&system.table,&system_feed,boundary,&[(1,121),(3,113)]).await?;
         ensure!(user_cp>user_start&&system_cp>system_start,"same-name checkpoints did not advance");
         user_run.stop().await?;
-        let stopped_user_cp:u64=sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?").bind(&user_feed).fetch_one(&mut down).await?;
+        let stopped_user_cp=user_run.checkpoint.read_saved().await?;
         ensure!(stopped_user_cp>=user_cp,"stopped worker checkpoint regressed");
         let user_cp=stopped_user_cp;
         let mut removed=manager.manifest.clone();removed.feeds.remove(&user_slot);removed.feeds.remove(&native_user_slot);manager.persist(removed).await?;
@@ -265,7 +265,7 @@ mod native_test {
         ensure!(shared.read_record(system_record.key.clone()).await?.value==system_record.value,"deleting user metadata changed SYSTEM native record");
         sys.execute("UPDATE x209_system.items SET v=122 WHERE id=1").await?;let after=tso(&mut pd).await?;
         let advanced=system_run.wait(&mut down,&system.table,&system_feed,after,&[(1,122),(3,113)]).await?;system_run.stop().await?;
-        let unchanged:u64=sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?").bind(&user_feed).fetch_one(&mut down).await?;
+        let unchanged=user_run.checkpoint.read_saved().await?;
         println!("NEXTGEN_FEED_IDENTITY_REMOVAL stopped_user_checkpoint={user_cp} after_system_update={unchanged} system_before={system_cp} system_after={advanced}");
         ensure!(unchanged==user_cp&&advanced>system_cp,"scope removal changed the other checkpoint namespace");
         let directory=manager.directory.clone();let base=manager.base.clone();drop(manager);

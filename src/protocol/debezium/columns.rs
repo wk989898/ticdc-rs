@@ -189,7 +189,7 @@ pub(super) fn bit_default(meta: &Value) -> Result<Option<Vec<u8>>> {
     }
     Ok(meta["default"].as_str().map(|s| s.as_bytes().to_vec()))
 }
-fn cell(col: &crate::codec::Column, value: &Value) -> Result<Value> {
+fn cell(col: &crate::codec::Column, value: &Value, handling: &Handling) -> Result<Value> {
     let meta = col.metadata();
     let ft = &meta["type"];
     let from_default = value.is_null();
@@ -203,6 +203,7 @@ fn cell(col: &crate::codec::Column, value: &Value) -> Result<Value> {
         .map(str::to_owned)
         .unwrap_or_else(|| value.to_string());
     Ok(match col.tp {
+        tp if handling.string_number(tp, col.flag) => json!(text),
         1 | 2 | 3 | 8 | 9 | 13 => {
             if col.flag & 32 != 0 && col.tp != 13 {
                 let n = text.parse::<u64>()?;
@@ -311,7 +312,7 @@ fn cell(col: &crate::codec::Column, value: &Value) -> Result<Value> {
                 text.into_bytes()
             };
             json!(if col.flag & 128 != 0 {
-                STANDARD.encode(raw)
+                handling.binary_value(&raw)
             } else {
                 String::from_utf8_lossy(&raw).into_owned()
             })
@@ -348,7 +349,7 @@ pub(super) fn values(
                     .map(String::from)
                     .unwrap_or_else(|| values[i].to_string()))
             }
-            _ => cell(col, &values[i])?,
+            _ => cell(col, &values[i], &cfg.handling)?,
         };
         out.insert(col.name.clone(), value);
     }

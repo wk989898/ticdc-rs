@@ -1,4 +1,4 @@
-"""Leave 10,000 uncommitted TiKV prewrites and split the locked table."""
+"""Leave expired prewrites on a split table and behind live shared readers."""
 
 from contextlib import ExitStack
 from importlib import import_module
@@ -35,7 +35,77 @@ def rpc(channel, path, response, *, stream=False):
     return bind(path, request_serializer=lambda msg: msg.SerializeToString(), response_deserializer=response.FromString)
 
 
-def create_locks(pb, table_id):
+def shared_readers(pb, pd, header, tso, region, store, table_id):
+    if os.environ.get("NEXT_GEN") == "1":
+        return
+    stores = rpc(pd, "/pdpb.PD/GetAllStores", pb.GetAllStoresResponse)(
+        pb.GetAllStoresRequest(header=header, exclude_tombstone_stores=True), timeout=5).stores
+    versions = [s.version for s in stores if not any(
+        label.key == "engine" and label.value == "tiflash" for label in s.labels)]
+    if not versions:
+        raise AssertionError("no TiKV stores in PD")
+    if any(int(version.lstrip("v").split(".")[0]) < 9 for version in versions):
+        print(f"Shared readers require Classic TiKV 9+, stores: {versions}", flush=True)
+        return
+
+    prefix = b"t" + encoded_integer(table_id) + b"_r"
+    first, marker = prefix + encoded_integer(0), prefix + encoded_integer(20_000)
+    # A page of 1,024 holders ends partway through row 12. All holders,
+    # the short-lived Put and the marker must share a Region.
+    count = 16 * 80
+    timestamp = next(tso(iter([pb.TsoRequest(header=header, count=count)]), timeout=5)).timestamp
+    last = (timestamp.physical << 18) | timestamp.logical
+    start = time.monotonic()
+    index = 0
+    while index <= count:
+        if time.monotonic() - start > 90:
+            raise TimeoutError(f"shared lock setup stalled at {index}/{count}")
+        location = region(pb.GetRegionRequest(header=header, region_key=memcomparable(first)), timeout=5)
+        if not location.leader.store_id:
+            time.sleep(0.1)
+            continue
+        if location.region.end_key and location.region.end_key <= memcomparable(marker):
+            raise AssertionError("shared reader and marker keys span multiple Regions")
+        context = pb.Context(region_id=location.region.id, region_epoch=location.region.region_epoch,
+                             peer=location.leader)
+        address = store(pb.GetStoreRequest(header=header, store_id=location.leader.store_id), timeout=5).store.address
+        with grpc.insecure_channel(address) as channel:
+            lock = rpc(channel, "/tikvpb.Tikv/KvPessimisticLock", pb.PessimisticLockResponse)
+            put = rpc(channel, "/tikvpb.Tikv/KvPrewrite", pb.PrewriteResponse)
+            while index <= count:
+                if index < count:
+                    ts = last - count + index + 1
+                    key = prefix + encoded_integer(index // 80)
+                    response = lock(pb.PessimisticLockRequest(
+                        context=context, mutations=[pb.Mutation(key=key, op=pb.SharedPessimisticLock)],
+                        primary_lock=key, start_version=ts, for_update_ts=ts, lock_ttl=300_000, is_first_lock=True),
+                        timeout=20)
+                else:
+                    timestamp = next(tso(iter([pb.TsoRequest(header=header, count=1)]), timeout=5)).timestamp
+                    ts = (timestamp.physical << 18) | timestamp.logical
+                    key = prefix + encoded_integer(10_000)
+                    response = put(pb.PrewriteRequest(
+                        context=context, mutations=[pb.Mutation(key=key, value=b"pending")],
+                        primary_lock=key, start_version=ts, lock_ttl=10_000), timeout=20)
+                if response.HasField("region_error"):
+                    time.sleep(0.1)
+                    break
+                if response.errors:
+                    raise AssertionError(f"shared lock workload failed at {index}: {response.errors}")
+                index += 1
+            if index > count:
+                scan = rpc(channel, "/tikvpb.Tikv/KvScanLock", pb.ScanLockResponse)
+                page = scan(pb.ScanLockRequest(context=context, max_version=ts, start_key=first,
+                                               end_key=marker, limit=count + 1), timeout=20)
+                if page.HasField("region_error") or page.HasField("error"):
+                    raise AssertionError(f"shared lock scan failed: {page.region_error} {page.error}")
+                readers = sum(len(item.shared_lock_infos) for item in page.locks)
+                if readers != count or page.locks[-1].key != key or page.locks[-1].lock_version != ts:
+                    raise AssertionError(f"expected {count} live readers followed by a Put, saw {readers} readers")
+    print(f"Created {count} shared readers before a short-lived Put in Region {context.region_id}", flush=True)
+
+
+def create_locks(pb, table_id, shared_table_id):
     prefix = b"t" + encoded_integer(table_id) + b"_r"
     pd_address = f"{os.environ['UP_PD_HOST_1']}:{os.environ['UP_PD_PORT_1']}"
     deadline = time.monotonic() + 120
@@ -88,6 +158,7 @@ def create_locks(pb, table_id):
                 if response.errors:
                     raise AssertionError(f"TiKV prewrite failed for row {index}: {response.errors}")
                 index += len(request.mutations)
+        shared_readers(pb, pd, header, tso, region, store, shared_table_id)
     print(f"generateLocks done: {index} successful prewrites", flush=True)
 
 
@@ -98,13 +169,17 @@ def main():
         sys.path.insert(0, generated)
         pb = import_module("lock_fixture_pb2")
         cursor.execute("CREATE TABLE t1 (a INT PRIMARY KEY)")
+        cursor.execute("CREATE TABLE t_shared (a INT PRIMARY KEY)")
         cursor.execute("SPLIT TABLE t1 BETWEEN (0) AND (10000) REGIONS 10")
         host, port = endpoint("UP")[0], os.environ["UP_TIDB_STATUS"]
-        with urlopen(f"http://{host}:{port}/schema/test/t1", timeout=10) as response:
-            table_id = json.load(response)["id"]
-        create_locks(pb, table_id)
+        def table_id(name):
+            with urlopen(f"http://{host}:{port}/schema/test/{name}", timeout=10) as response:
+                return json.load(response)["id"]
+
+        create_locks(pb, table_id("t1"), table_id("t_shared"))
         cursor.execute("SPLIT TABLE test.t1 BETWEEN (0) AND (20000) REGIONS 20")
         time.sleep(12)
+        cursor.execute("INSERT INTO t_shared VALUES (20000)")
         cursor.execute("CREATE TABLE finish_mark (a INT PRIMARY KEY)")
         cursor.execute("INSERT INTO finish_mark VALUES (1)")
         cursor.execute("CREATE TABLE t2 (a INT PRIMARY KEY)")

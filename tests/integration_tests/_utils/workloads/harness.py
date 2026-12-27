@@ -4,9 +4,11 @@ from contextlib import ExitStack, contextmanager
 from glob import glob
 import json
 from multiprocessing import get_context
+from multiprocessing.connection import wait as wait_for_workers
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -70,6 +72,12 @@ class Case:
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+        # Some fixtures stop workers themselves with TERM or KILL and never
+        # call wait(). An uncaught exception in such a worker must fail the case.
+        if exception_type is None:
+            for worker in self.workers:
+                if worker.exitcode not in (0, -signal.SIGTERM, -signal.SIGKILL):
+                    raise RuntimeError(f"fixture worker {worker.name} exited with {worker.exitcode}")
 
     def call(self, name, *arguments, capture=False, check=True):
         process = subprocess.run([name, *map(str, arguments)], env=self.env, cwd=self.cwd,
@@ -176,6 +184,26 @@ class Case:
         self.workers.append(worker)
         return worker
 
+    def run_workers_for(self, seconds, *jobs):
+        """Require every continuous workload to stay alive for the full interval."""
+        workers = []
+        try:
+            for job in jobs:
+                workers.append(self.background(*job))
+            exited = wait_for_workers([worker.sentinel for worker in workers], timeout=seconds)
+        finally:
+            # A kill by PID can succeed for a zombie. Join each worker and
+            # distinguish our scheduled shutdown from an earlier SQL failure.
+            for worker in workers:
+                if worker.is_alive():
+                    worker.kill()
+            for worker in workers:
+                worker.join()
+        for worker, job in zip(workers, jobs):
+            if worker.sentinel in exited or worker.exitcode != -signal.SIGKILL:
+                raise RuntimeError(f"{job[0].__name__}{job[1:]} exited early with status {worker.exitcode}")
+        print(f"Ran {len(workers)} background workers for {seconds} seconds", flush=True)
+
     def write_security_config(self, *, tls_dir=None, require_user=False):
         lines = ["[security]"]
         if tls_dir:
@@ -235,7 +263,7 @@ class Case:
 
     def open_replication(self, topic_prefix, mysql, *, timestamp=None, consumer_config="",
                          versioned=True, max_bytes=10485760, retry=False, feed_id=None, changefeed_config=None,
-                         consumer_use_sink_uri=False):
+                         consumer_use_sink_uri=False, target_ts=None):
         topic = f"{topic_prefix}-{uuid.uuid4().hex[:8]}"
         kafka = f"kafka://127.0.0.1:9092/{topic}?protocol=open-protocol&partition-num=4"
         if max_bytes is not None:
@@ -250,6 +278,8 @@ class Case:
             self.call("run_pulsar_cluster", self.work, "normal")
         start = [] if timestamp is None else [f"--start-ts={timestamp}"]
         command = ["cdc_cli_changefeed", "create", *start, f"--sink-uri={uri}"]
+        if target_ts is not None:
+            command.append(f"--target-ts={target_ts}")
         if changefeed_config is not None:
             command.append(f"--config={changefeed_config}")
         if feed_id is not None:

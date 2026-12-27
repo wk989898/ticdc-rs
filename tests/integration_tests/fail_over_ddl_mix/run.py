@@ -243,8 +243,6 @@ def main():
 
         def main_with_consistent():
             nonlocal dml_pid_1, dml_pid_2, dml_pid_3, dml_pid_4, dml_pid_5, normal_table_ddl_pid
-            if case.sink != "mysql":
-                return
             prepare("consistent_changefeed")
             create_tables()
             last_process = case.background(execute_ddl_for_normal_tables)
@@ -313,12 +311,13 @@ def main():
                 case.call("cleanup_process", case.binary)
 
         run_case()
-        case.call("check_logs", case.work)
+        mixed_dml.check_capture_logs(case, (0, 1))
         case.success()
         case.call("stop_tidb_cluster")
-        main_with_consistent()
-        case.call("check_logs", case.work)
-        print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
+        if case.sink == "mysql":
+            main_with_consistent()
+            mixed_dml.check_capture_logs(case, (0, 1))
+            print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
 if __name__ == "__main__":

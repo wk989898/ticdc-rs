@@ -24,6 +24,64 @@ fn group(prefix: &str) -> Result<String> {
     })
 }
 
+fn recovery_identity(group: &str) -> Result<crate::ddl_ts::Identity> {
+    // A keyspace may contain underscores, a changefeed ID cannot.
+    let (keyspace, name) = group
+        .rsplit_once('_')
+        .context("missing native redo keyspace")?;
+    ensure!(
+        !keyspace.is_empty()
+            && keyspace
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            && crate::native_create::valid_id(name),
+        "invalid native redo recovery identity"
+    );
+    Ok(crate::ddl_ts::Identity {
+        cluster: "default".into(),
+        changefeed: format!("{keyspace}/{name}"),
+    })
+}
+
+/// Only the private replay index is filtered. A table's recovery timestamp
+/// cannot advance the checkpoint of other tables in the same transaction.
+pub(super) async fn filter_recovered_rows(
+    index: &mut sqlx::SqliteConnection,
+    down: &mut sqlx::MySqlConnection,
+    group: &str,
+) -> Result<()> {
+    let identity = recovery_identity(group)?;
+    sqlx::query("CREATE INDEX native_tables ON events(physical_id,ts) WHERE kind=1")
+        .execute(&mut *index)
+        .await?;
+    let mut last = 0_i64;
+    loop {
+        let ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT DISTINCT physical_id FROM events WHERE kind=1 AND physical_id>? ORDER BY physical_id LIMIT 256",
+        )
+        .bind(last)
+        .fetch_all(&mut *index)
+        .await?;
+        let Some(&end) = ids.last() else {
+            return Ok(());
+        };
+        last = end;
+        let markers = crate::ddl_ts::recovery(down, &identity, &ids).await?;
+        for (table, marker) in ids.into_iter().zip(markers) {
+            // An unfinished DDL resumes one tick earlier, but DML at the
+            // original DDL timestamp is already durable.
+            let cutoff = marker.ts.saturating_add(i64::from(marker.skip_dml));
+            if cutoff > 0 {
+                sqlx::query("DELETE FROM events WHERE kind=1 AND physical_id=? AND ts<=?")
+                    .bind(table)
+                    .bind(crate::sorter::stamp(cutoff as u64))
+                    .execute(&mut *index)
+                    .await?;
+            }
+        }
+    }
+}
+
 fn entries(root: &Path) -> Result<Vec<PathBuf>> {
     fn visit(root: &Path, depth: usize, files: &mut Vec<PathBuf>) -> Result<()> {
         ensure!(depth <= 16, "native redo directory exceeds 16 levels");
@@ -57,6 +115,7 @@ pub(super) struct Metadata {
     identity: Option<String>,
     checkpoint: u64,
     resolved: u64,
+    versioned: bool,
 }
 impl Metadata {
     pub fn add(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
@@ -79,6 +138,7 @@ impl Metadata {
             value.get("version").is_nil() || value.get("version").uint()? == codec::META_VERSION,
             "unsupported native redo metadata version"
         );
+        self.versioned |= !value.get("version").is_nil();
         self.checkpoint = self.checkpoint.max(value.get("checkpointTs").uint()?);
         self.resolved = self.resolved.max(value.get("resolvedTs").uint()?);
         Ok(())
@@ -111,7 +171,8 @@ impl Metadata {
             checkpoint,
             resolved,
             retained_from: None,
-            capture: serde_json::json!({"native":true,"native_group":identity,"baseline":checkpoint}),
+            capture: serde_json::json!({"native":true,"native_group":identity,"baseline":checkpoint,
+                "native_recovery":self.versioned}),
         })
     }
 }
@@ -203,6 +264,27 @@ pub(super) mod tests {
 
     const DDL_TS: u64 = 20;
 
+    #[test]
+    fn recovery_uses_the_last_separator_after_the_keyspace() {
+        for (prefix, expected) in [
+            ("capture_redo_tenant_a_orders-1", "redo_tenant_a/orders-1"),
+            ("capture_legacy", "default/legacy"),
+        ] {
+            let id = recovery_identity(&group(prefix).unwrap()).unwrap();
+            assert_eq!(id.cluster, "default");
+            assert_eq!(id.changefeed, expected);
+        }
+        for invalid in [
+            "_feed",
+            "missing",
+            "default_",
+            "keyspace_a/feed",
+            "keyspace_a--b",
+        ] {
+            assert!(recovery_identity(invalid).is_err());
+        }
+    }
+
     pub(in crate::redo) fn without_rust_extension(mut record: Record) -> Record {
         if let M::Map(fields) = &mut record.value {
             fields.retain(|(key, _)| !matches!(key, M::String(key) if key == "_ticdc_rs"));
@@ -272,6 +354,7 @@ pub(super) mod tests {
             identity: Some("default_feed".into()),
             checkpoint: 10,
             resolved: 20,
+            versioned: true,
         }
         .finish(b"storage")
         .unwrap();

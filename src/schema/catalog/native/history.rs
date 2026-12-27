@@ -30,6 +30,9 @@ struct Head {
 struct Intent {
     ts: u64,
     job: String,
+    // Keep the participating tables with the intent across witness updates and takeovers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    blocked: Vec<i64>,
     witness: Option<Value>,
 }
 
@@ -340,13 +343,17 @@ pub(crate) async fn ready_catalog(config: &Config, feed: &str) -> Result<Option<
 
 pub(super) async fn read(config: &Config, store: &ManifestStore, raw: &[u8]) -> Result<State> {
     let head = Head::parse(raw)?;
-    let intent = head.pending(store).await?;
+    let (pending, blocked) = match head.pending(store).await? {
+        Some(i) => (Some((i.ts, i.job)), i.blocked),
+        None => (None, vec![]),
+    };
     let catalog = head.catalog(config, store, head.ts).await?;
     Ok(State {
         ts: head.ts,
         catalog,
         reset: head.reset,
-        pending: intent.map(|i| (i.ts, i.job)),
+        pending,
+        blocked,
     })
 }
 
@@ -393,7 +400,7 @@ pub(super) async fn snapshot(
     old: Option<&[u8]>,
 ) -> Result<()> {
     ensure!(
-        state.ts > 0 && state.pending.is_none(),
+        state.ts > 0 && state.pending.is_none() && state.blocked.is_empty(),
         "invalid schema baseline"
     );
     let previous = old.map(Head::parse).transpose()?;
@@ -423,6 +430,7 @@ pub(in crate::catalog) async fn begin(
     feed: &str,
     ts: u64,
     job: String,
+    blocked: &[i64],
 ) -> Result<()> {
     let (mut store, mut head) = load_head(config, feed)
         .await?
@@ -436,6 +444,7 @@ pub(in crate::catalog) async fn begin(
         Intent {
             ts,
             job,
+            blocked: blocked.to_vec(),
             witness: None,
         },
     )
@@ -596,11 +605,30 @@ mod tests {
         let bytes = encode(&Intent {
             ts: 42,
             job: "job".into(),
+            blocked: vec![0, 13, 17],
             witness: Some(json!(123)),
         })?;
         let pending = decode_intent(41, &bytes)?;
         assert_eq!(pending.job, "job");
         assert_eq!(pending.witness, Some(json!(123)));
+        let mut state = State {
+            ts: 41,
+            catalog: catalog(),
+            pending: Some((pending.ts, pending.job)),
+            blocked: pending.blocked,
+            reset: None,
+        };
+        state.check_pending(42)?;
+        assert!(state.check_pending(41).is_err());
+        assert!(state.check_pending(43).is_err());
+        assert_eq!(state.pending_for(13), Some(42));
+        assert_eq!(state.pending_for(17), Some(42));
+        assert_eq!(state.pending_for(14), None);
+        state.ts = 42;
+        state.pending = None;
+        assert!(state.check_pending(42).is_err());
+        assert!(state.check_pending(43).is_err());
+        assert_eq!(state.pending_for(13), None);
         for ts in [40, 42, u64::MAX] {
             assert!(decode_intent(ts, &bytes).is_err());
         }
@@ -700,17 +728,22 @@ mod tests {
             ts: 10,
             catalog: original,
             pending: None,
+            blocked: vec![],
             reset: None,
         };
         assert!(encode(&state.catalog)?.len() > crate::presence::MANIFEST_BYTES);
         snapshot(&config, &mut storage, &state, None).await?;
         let mut stale = storage.clone();
-        begin(&config, feed, 20, "ALTER".into()).await?;
+        begin(&config, feed, 20, "ALTER".into(), &[0, 13, 17]).await?;
         assert!(snapshot(&config, &mut stale, &state, None).await.is_err());
         assert_eq!(witness(&config, feed, 20, json!(123)).await?, json!(123));
         assert_eq!(witness(&config, feed, 20, json!(456)).await?, json!(123));
         let pending = super::super::read(&config, feed).await?.unwrap();
         assert_eq!(pending.ts, 19);
+        pending.check_pending(20)?;
+        assert_eq!(pending.pending_for(13), Some(20));
+        assert_eq!(pending.pending_for(17), Some(20));
+        assert_eq!(pending.pending_for(14), None);
         assert_eq!(pending_ts(&config, feed).await?, Some(20));
         assert!(physical_catalog(&config, feed, 20).await.is_err());
         assert_eq!(pending.pending, Some((20, "ALTER".to_string())));
@@ -733,6 +766,8 @@ mod tests {
         assert_eq!(head.versions.len(), 2);
         assert!(head.versions[1].data.bytes < 1024);
         assert!(head.intent.is_none());
+        let completed = super::super::read(&config, feed).await?.unwrap();
+        assert!(completed.blocked.is_empty() && completed.pending_for(13).is_none());
         assert_eq!(pending_ts(&config, feed).await?, None);
         assert!(ready_catalog(&config, feed).await?.is_some());
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
@@ -758,7 +793,7 @@ mod tests {
         let mut current = state.catalog;
         let first = Head::parse(&storage.load().await?.unwrap())?.versions[0].clone();
         for ts in 12..=139 {
-            begin(&config, feed, ts, "change".into()).await?;
+            begin(&config, feed, ts, "change".into(), &[]).await?;
             let mut next = current.clone();
             next.tables[0].schema["revision"] = json!(ts);
             finish(&config, feed, &current, &next, ts).await?;

@@ -202,7 +202,7 @@ impl Kafka {
                 }
             }
         }
-        if current.is_none() && !native_view && !matches!(kind, 1 | 2 | 26) {
+        if current.is_none() && !native_view && !crate::schema_ddl::is_schema_kind(kind) {
             current = self.simple_state.lock().await.named(db, name);
         }
         if previous.is_none() {

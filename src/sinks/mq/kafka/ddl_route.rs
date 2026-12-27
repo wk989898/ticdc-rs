@@ -1,27 +1,28 @@
 //! Native DDLs choose one source topic independently of their delivery barriers.
 use super::*;
 
-pub(super) fn broadcast(protocol: &str, rule: &str) -> Result<bool> {
-    ensure!(
-        protocol == "canal-json",
-        "ddl-dispatch-rule requires Kafka Canal-JSON"
-    );
-    match rule {
-        "partition-zero" => Ok(false),
-        "partition-all" => Ok(true),
-        _ => anyhow::bail!("invalid ddl-dispatch-rule {rule}"),
+pub(super) fn partition_count(spec: &Spec, count: i32) -> i32 {
+    match spec.ddl_dispatch_rule {
+        Some(DdlDispatchRule::PartitionAll) => count,
+        Some(DdlDispatchRule::PartitionZero) => 1,
+        None if spec.native_router.is_some() && spec.canal.is_some() => 1,
+        None => count,
     }
 }
 
-pub(super) fn partition_count(spec: &Spec, count: i32) -> i32 {
-    if !spec
-        .broadcast_ddl
-        .unwrap_or(spec.native_router.is_none() || spec.canal.is_none())
-    {
-        1
-    } else {
-        count
-    }
+#[test]
+fn ddl_dispatch_honors_uri_over_config_and_rejects_invalid_rules() {
+    let config =
+        serde_json::json!({"sink":{"protocol":"canal-json","ddl_dispatch_rule":"partition-zero"}});
+    let uri = "kafka://host/topic";
+    let parsed = |suffix: &str| Spec::parse_native(&format!("{uri}{suffix}"), &config);
+    assert_eq!(partition_count(&parsed("").unwrap(), 4), 1);
+    let spec = parsed("?ddl-dispatch-rule=partition-all").unwrap();
+    assert_eq!(partition_count(&spec, 4), 4);
+    assert!(parsed("?ddl-dispatch-rule=").is_err());
+    assert!(parsed("?ddl-dispatch-rule=unknown").is_err());
+    assert!(parsed("?protocol=open-protocol").is_err());
+    assert!(DdlDispatchRule::parse("partition-all", "pulsar", "canal-json").is_err());
 }
 
 fn native_topic(

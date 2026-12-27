@@ -15,10 +15,6 @@ from harness import Case
 
 def main():
     with Case(__file__) as case:
-        move_table_pid = ""
-        normal_table_ddl_pid = ""
-        i = ""
-        pids = ""
         port = ""
         table_id = ""
         table_name = ""
@@ -131,40 +127,20 @@ def main():
                 case.call("move_split_table_with_retry", f"127.0.0.1:{port}", table_id, "test", "10", "1", check=False)
                 time.sleep(1)
 
+        def run_workload(operator):
+            writes = [(execute_dml, i) for i in range(1, 6)]
+            case.run_workers_for(500, (execute_ddls,), *writes, (operator,))
+
         def run_case():
-            nonlocal move_table_pid, normal_table_ddl_pid, i, pids
             prepare("changefeed")
-            last_process = case.background(execute_ddls)
-            normal_table_ddl_pid = last_process.pid
-            # do execute dml for 100 tables, and store the pid for each thread
-            pids = []
-            for i in range(1, 6):
-                last_process = case.background(execute_dml, i)
-                pids += [last_process.pid]
-            last_process = case.background(move_split_table)
-            move_table_pid = last_process.pid
-            time.sleep(500)
-            case.call("kill", "-9", normal_table_ddl_pid, *pids, move_table_pid)
+            run_workload(move_split_table)
             time.sleep(10)
             case.compare("conf/diff_config.toml", "300")
             case.call("cleanup_process", case.binary)
 
         def main_with_consistent():
-            nonlocal move_table_pid, normal_table_ddl_pid, i, pids
-            if case.sink != "mysql":
-                return
             prepare("consistent_changefeed")
-            last_process = case.background(execute_ddls)
-            normal_table_ddl_pid = last_process.pid
-            # do execute dml for 100 tables, and store the pid for each thread
-            pids = []
-            for i in range(1, 6):
-                last_process = case.background(execute_dml, i)
-                pids += [last_process.pid]
-            last_process = case.background(move_split_table_consistent)
-            move_table_pid = last_process.pid
-            time.sleep(500)
-            case.call("kill", "-9", normal_table_ddl_pid, *pids, move_table_pid)
+            run_workload(move_split_table_consistent)
             # to ensure row changed events have been replicated to ticdc-rs
             time.sleep(20)
             if bool((int(random.randrange(32768)) % 2)):
@@ -202,12 +178,13 @@ def main():
                 case.call("cleanup_process", case.binary)
 
         run_case()
-        case.call("check_logs", case.work)
+        mixed_dml.check_capture_logs(case, (0, 1, 2))
         case.success()
         case.call("stop_tidb_cluster")
-        main_with_consistent()
-        case.call("check_logs", case.work)
-        print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
+        if case.sink == "mysql":
+            main_with_consistent()
+            mixed_dml.check_capture_logs(case, (0, 1, 2))
+            print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
 if __name__ == "__main__":

@@ -288,47 +288,110 @@ async fn watch_session(
 pub(super) fn start(
     presence: &crate::presence::Presence,
     client: reqwest::Client,
-    mut stop: watch::Receiver<bool>,
-) {
+    stop: watch::Receiver<bool>,
+) -> tokio::task::JoinHandle<()> {
     let state = GATE.get_or_init(WriteGate::new);
     let etcd = presence.client.clone();
     let authority = presence.registration();
     let (lease_client, lease) = presence.session_lease();
-    let mut failed = authority.subscribe();
+    let failed = authority.subscribe();
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(HEARTBEAT);
-        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        let mut requests = tokio::task::JoinSet::new();
-        let mut seq = 0;
         let session = watch_session(state, lease_client, lease, &authority);
-        tokio::pin!(session);
-        loop {
-            tokio::select! {
-                biased;
-                _ = crate::presence::fenced(&mut stop) => break,
-                _ = crate::presence::fenced(&mut failed) => break,
-                _ = &mut session => break,
-                _ = tick.tick() => {
-                    seq += 1;
-                    let etcd = etcd.clone();
-                    let (authority, client) = (authority.clone(),client.clone());
-                    requests.spawn(async move {
-                        if let Ok(Err(error)) = tokio::time::timeout(Duration::from_secs(10), renew(etcd,&authority,&client,seq)).await {
-                            log::debug!("capture write lease renewal failed: {error}");
-                        }
-                    });
-                }
-                _ = requests.join_next(), if !requests.is_empty() => {}
+        run_renewals(state, stop, failed, session, |seq| {
+            let (etcd, authority, client) = (etcd.clone(), authority.clone(), client.clone());
+            async move { renew(etcd, &authority, &client, seq).await }
+        })
+        .await;
+    })
+}
+
+async fn run_renewals<F>(
+    state: &WriteGate,
+    mut stop: watch::Receiver<bool>,
+    mut failed: watch::Receiver<bool>,
+    session: impl std::future::Future<Output = ()>,
+    request: impl Fn(u64) -> F,
+) where
+    F: std::future::Future<Output = Result<()>> + Send + 'static,
+{
+    tokio::pin!(session);
+    let mut tick = tokio::time::interval(HEARTBEAT);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut requests = tokio::task::JoinSet::new();
+    let mut seq = 0;
+    loop {
+        tokio::select! {
+            biased;
+            _ = crate::presence::fenced(&mut stop) => break,
+            _ = crate::presence::fenced(&mut failed) => break,
+            _ = &mut session => break,
+            _ = tick.tick() => {
+                seq += 1;
+                let renewal = request(seq);
+                requests.spawn(async move {
+                    if let Ok(Err(error)) = tokio::time::timeout(Duration::from_secs(10), renewal).await {
+                        log::debug!("capture write lease renewal failed: {error}");
+                    }
+                });
             }
+            _ = requests.join_next(), if !requests.is_empty() => {}
         }
-        state.update(|gate| gate.stopped = true);
-        requests.shutdown().await;
-    });
+    }
+    state.update(|gate| gate.stopped = true);
+    requests.shutdown().await;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn stopping_or_fencing_drains_pending_renewals_before_revocation() {
+        for reason in ["stop", "fence", "session"] {
+            let (stop, stopping) = watch::channel(false);
+            let (fail, failed) = watch::channel(false);
+            let (end, mut session) = watch::channel(false);
+            let state = WriteGate::new();
+            let now = Instant::now();
+            state.update(|gate| {
+                gate.receive(1, now, 1, now);
+                gate.confirm_session(now, 10);
+            });
+            assert!(state.until.valid());
+            let (started, mut pending) = tokio::sync::mpsc::unbounded_channel();
+            let run = run_renewals(
+                &state,
+                stopping,
+                failed,
+                crate::presence::fenced(&mut session),
+                move |seq| {
+                    let started = started.clone();
+                    async move {
+                        started.send(seq).unwrap();
+                        std::future::pending().await
+                    }
+                },
+            );
+            let interrupt = async {
+                assert_eq!(pending.recv().await, Some(1));
+                match reason {
+                    "fence" => fail.send_replace(true),
+                    "session" => end.send_replace(true),
+                    _ => stop.send_replace(true),
+                };
+            };
+            tokio::time::timeout(Duration::from_secs(3), async {
+                tokio::join!(run, interrupt);
+            })
+            .await
+            .unwrap();
+            // An in-flight registration check must not survive this join.
+            assert!(pending.is_closed());
+            assert!(state.state.borrow().stopped);
+            assert!(!state.until.valid());
+            assert_eq!(*fail.borrow(), reason == "fence");
+        }
+    }
+
     #[tokio::test]
     async fn admission_requires_both_proofs_and_cannot_revive_a_fenced_session() {
         let gate = WriteGate::new();

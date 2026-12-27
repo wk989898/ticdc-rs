@@ -270,6 +270,22 @@ fn api_replica(value: &Value) -> Result<Value> {
         crate::config_binding::bind_update(&serde_json::to_vec(&json!({"replica_config":value}))?)?;
     Ok(bound["replica_config"].clone())
 }
+fn update_replica(value: &Value) -> Result<Value> {
+    let mut replica = api_replica(value)?;
+    // The pinned projection uses omitempty for both lists. Carry explicit
+    // clears across the PUT boundary so they aren't merged as omissions.
+    let sink = &value["sink"];
+    if sink["dispatchers"].as_array().is_some_and(Vec::is_empty) {
+        replica["sink"]["dispatchers"] = json!([]);
+    }
+    if sink["mysql_config"]["txn_order_tables"]
+        .as_array()
+        .is_some_and(Vec::is_empty)
+    {
+        replica["sink"]["mysql_config"]["txn_order_tables"] = json!([]);
+    }
+    Ok(replica)
+}
 fn internal_replica(value: &Value) -> Result<Value> {
     if value.is_null() {
         return Ok(crate::config_binding::replica_defaults());
@@ -584,7 +600,7 @@ pub(super) fn apply_changes(previous: &Value, options: &Options, io: &mut Io<'_>
             "--config" => {
                 let before = internal_replica(&next["config"])?;
                 match strict_config(&options.contents()?, Some(&before)) {
-                    Ok(value) => next["config"] = api_replica(&value)?,
+                    Ok(value) => next["config"] = update_replica(&value)?,
                     Err(error) => decode_error = Some(error),
                 }
             }
@@ -691,7 +707,8 @@ async fn update(client: &Client, options: &Options, io: &mut Io<'_>) -> Result<(
     if next["sink_uri"] == "" {
         previous["sink_uri"] = json!("");
     }
-    if previous == next {
+    // An explicitly supplied password may literally equal the display mask.
+    if previous == next && next["sink_uri"] == "" {
         writeln!(
             io.output,
             "changefeed config is the same with the old one, do nothing"
@@ -699,7 +716,12 @@ async fn update(client: &Client, options: &Options, io: &mut Io<'_>) -> Result<(
         return Ok(());
     }
     writeln!(io.output, "Diff of changefeed config:")?;
-    writeln!(io.output, "{}", serde_json::to_string_pretty(&next)?)?;
+    let mut display = next.clone();
+    crate::native_create::redact_config(&mut display["config"], false);
+    if let Some(uri) = next["sink_uri"].as_str().filter(|uri| !uri.is_empty()) {
+        display["sink_uri"] = json!(crate::native_create::mask(uri));
+    }
+    writeln!(io.output, "{}", serde_json::to_string_pretty(&display)?)?;
     if !options.flag("--no-confirm")? {
         writeln!(
             io.output,
@@ -1062,6 +1084,42 @@ mod original_tests {
         sync::{Arc, Mutex},
         time::Duration,
     };
+
+    #[test]
+    fn update_distinguishes_omitted_routing_and_ordering_rules_from_explicit_clears() {
+        let original = strict_config(
+            "[[sink.dispatchers]]\nmatcher=['app.*']\ntarget-schema='dst'\n\
+             [sink.mysql-config]\ntxn-order-tables=['app.t']",
+            None,
+        )
+        .unwrap();
+        let previous = json!({"config":api_replica(&original).unwrap()});
+        let apply = |config: &str| {
+            let mut options = Options::parsed(
+                "update",
+                BTreeMap::from([("--config".into(), "feed.toml".into())]),
+            );
+            options.config = Some(config.into());
+            let mut io = Io {
+                input: &mut Cursor::new(Vec::new()),
+                output: &mut Vec::new(),
+                warnings: &mut Vec::new(),
+            };
+            let next = apply_changes(&previous, &options, &mut io).unwrap();
+            let request = serde_json::to_vec(&json!({"replica_config":next["config"]})).unwrap();
+            let stored =
+                crate::config_binding::updated_replica(&request, &previous["config"]).unwrap();
+            (next["config"]["sink"].clone(), stored["sink"].clone())
+        };
+        let (wire, stored) = apply("[sink]\ndispatchers = []");
+        assert_eq!(wire["dispatchers"], json!([]));
+        assert!(stored["dispatchers"].is_null());
+        assert_eq!(stored["mysql_config"]["txn_order_tables"], json!(["app.t"]));
+        let (wire, stored) = apply("[sink.mysql-config]\ntxn-order-tables = []");
+        assert_eq!(wire["mysql_config"]["txn_order_tables"], json!([]));
+        assert!(stored["mysql_config"]["txn_order_tables"].is_null());
+        assert_eq!(stored["dispatchers"], original["sink"]["dispatchers"]);
+    }
 
     #[derive(Default)]
     struct Wire {

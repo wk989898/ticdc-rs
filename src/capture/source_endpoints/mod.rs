@@ -242,6 +242,7 @@ mod native_test {
     struct Running {
         stop: tokio::sync::watch::Sender<bool>,
         task: tokio::task::JoinHandle<Result<()>>,
+        checkpoint: crate::worker::Standalone,
     }
     impl Drop for Running {
         fn drop(&mut self) {
@@ -252,8 +253,10 @@ mod native_test {
     impl Running {
         async fn start(config: &Config, feed: &str) -> Result<Self> {
             let worker = Worker::open(config.clone(), Some(feed)).await?;
+            let checkpoint = crate::worker::Standalone::for_test(config, feed).await?;
             let (stop, control) = Control::new(config.upstream.clone());
             Ok(Self {
+                checkpoint,
                 stop,
                 task: tokio::spawn(worker.run(control)),
             })
@@ -281,9 +284,9 @@ mod native_test {
             loop {
                 self.check().await?;
                 let rows: Vec<(i64,i64)> = sqlx::query_as("SELECT CAST(id AS SIGNED), CAST(v AS SIGNED) FROM x208_source_binding.items ORDER BY id").fetch_all(&mut *down).await?;
-                let checkpoint: u64 = sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?").bind(feed).fetch_one(&mut *down).await?;
+                let checkpoint = self.checkpoint.read_saved().await?;
                 let done: bool = sqlx::query_scalar("SELECT done FROM tidb_cdc.snapshots WHERE feed=?").bind(feed).fetch_one(&mut *down).await?;
-                if done && rows == expected && checkpoint >= ts { return Ok(checkpoint); }
+                if done && rows == expected && checkpoint > 0 && checkpoint >= ts { return Ok(checkpoint); }
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         }).await.context("waiting for actual worker snapshot/DML and durable checkpoint")?

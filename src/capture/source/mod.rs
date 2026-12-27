@@ -45,6 +45,7 @@ mod range;
 pub(crate) mod regions;
 pub(crate) mod remote;
 mod scheduling;
+pub(crate) mod span_split;
 pub(crate) use range::Span;
 
 /// Raw CDC subscriptions are bound to physical keys and old-value interests.
@@ -1302,12 +1303,11 @@ pub struct Puller {
     _tasks: JoinSet<()>,
     refresh_tasks: JoinSet<(BTreeSet<u64>, Result<Vec<Subscription>>)>,
     lock_resolver: locks::background::Background,
+    puller_spans: Option<span_split::Subscriptions>,
     prefixes: RecordPrefixes,
     data_prefixes: Vec<Vec<u8>>,
     storage_window: Option<crate::storage::Window>,
     spans: Vec<(Vec<u8>, Vec<u8>)>,
-    // Fixed internal ranges for concurrent PD refresh and independent lock fences.
-    lookup_spans: Option<Vec<(Vec<u8>, Vec<u8>)>>,
     // Each bounded puller owns one logical span, even if another puller uses
     // the same physical Region ID. Topology refreshes keep these bounds.
     span: Option<Span>,
@@ -1396,6 +1396,7 @@ impl Puller {
 
     pub(crate) fn can_extend(&self) -> bool {
         self.span.is_none()
+            && self.puller_spans.as_ref().is_none_or(|s| !s.split())
             && self.refresh_tasks.is_empty()
             && !self
                 .subscriptions
@@ -1491,6 +1492,11 @@ impl Puller {
         } else {
             self.pd.regions_for_spans(&added).await?
         };
+        if !regions.is_empty() && puller_options::split().await.may_split(regions.len()) {
+            // Rebind so initial discovery also plans children for newly added
+            // tables. Existing requests must keep their own generations.
+            return Ok(false);
+        }
         if regions.iter().any(|new| {
             self.subscriptions.contains_key(&new.region.id)
                 || self.subscriptions.values().any(|old| {
@@ -1512,16 +1518,17 @@ impl Puller {
         for table in tables.iter().filter(|t| t.present()) {
             control.table_replicating_ts.entry(table.id).or_insert(now);
         }
-        if let Some(parts) = puller_options::split(&added, &regions) {
-            self.lookup_spans
-                .get_or_insert_with(|| self.spans.clone())
-                .extend(parts);
-        } else if let Some(parts) = &mut self.lookup_spans {
-            parts.extend(added);
-        }
         self.set_tables(tables, checkpoint, control);
         for (table, birth) in &future {
             self.add_table(table, *birth, control);
+        }
+        if !added.is_empty() {
+            if let Some(spans) = &mut self.puller_spans {
+                spans.extend(
+                    tables.iter().copied().chain(future.iter().map(|(t, _)| t)),
+                    &added,
+                );
+            }
         }
         self.future = future;
         if !regions.is_empty() {
@@ -1721,7 +1728,18 @@ impl Puller {
             )];
             puller.span = Some(span);
         }
-        puller.lookup_spans = puller_options::split(&puller.spans, &regions);
+        puller.puller_spans = span_split::Subscriptions::new(
+            tables,
+            puller.span.as_ref(),
+            &regions,
+            pd.keyspace_identity(),
+            puller_options::split().await,
+        );
+        if let Some(children) = puller.puller_spans.as_ref().filter(|s| s.split()) {
+            // Region reloads and lock resolution retain these bounds. Sink
+            // ownership, row filtering and the checkpoint use the parent.
+            puller.spans = children.bounds();
+        }
         for Subscription {
             region,
             address,
@@ -1733,13 +1751,18 @@ impl Puller {
             if !control.recovery.positions.is_empty() {
                 log::info!("native region startup region={} checkpoint={start_ts} global_checkpoint={checkpoint}", region.id);
             }
+            let request_id = puller
+                .puller_spans
+                .as_ref()
+                .and_then(|s| s.child_request(&start))
+                .unwrap_or(region.id);
             let request = cdcpb::ChangeDataRequest {
                 region_id: region.id,
                 region_epoch: region.region_epoch,
                 checkpoint_ts: start_ts,
                 start_key: start,
                 end_key: end,
-                request_id: region.id,
+                request_id,
                 ..puller.template.clone()
             };
             puller.last_request_id = puller.last_request_id.max(request.request_id);
@@ -1835,11 +1858,11 @@ impl Puller {
             _tasks: JoinSet::new(),
             refresh_tasks: JoinSet::new(),
             lock_resolver: locks::background::Background::default(),
+            puller_spans: None,
             prefixes: RecordPrefixes::default(),
             data_prefixes: Vec::new(),
             storage_window: control.mq.as_ref().and_then(|sink| sink.storage_window()),
             spans: Vec::new(),
-            lookup_spans: None,
             span: None,
             starts: Vec::new(),
             future: Vec::new(),
@@ -2082,7 +2105,7 @@ impl Puller {
             return Ok(());
         }
         let mut pd = self.pd.clone();
-        let spans = self.lookup_spans.as_ref().unwrap_or(&self.spans).clone();
+        let spans = self.spans.clone();
         self.refresh_tasks.spawn(async move {
             let discovered =
                 tokio::time::timeout(Duration::from_secs(10), pd.regions_for_spans(&spans))
@@ -2400,7 +2423,10 @@ impl Puller {
                     // Remote readers own the physical subscriptions and their
                     // lock cleanup. Synthetic range IDs are not TiKV regions.
                     if self.source_ranges.is_empty() {
-                        self.lock_resolver.poll(&self.pd, self.lookup_spans.as_deref().unwrap_or(&self.spans), self.subscriptions.iter().map(|(&id, subscription)| locks::background::RegionState {
+                        if let Some(spans) = &mut self.puller_spans {
+                            spans.inspect(&self.subscriptions, &self.pipeline);
+                        }
+                        self.lock_resolver.poll(&self.pd, &self.spans, self.subscriptions.iter().map(|(&id, subscription)| locks::background::RegionState {
                             id, request: subscription.request.request_id,
                             resolved: self.pipeline.region_resolved(id).unwrap(),
                             initialized: subscription.retry_at.is_none() && !subscription.reload && self.pipeline.region_initialized(id),
@@ -2894,6 +2920,7 @@ pub(crate) mod tests {
         lookup_gate: Arc<tokio::sync::Mutex<Option<Arc<tokio::sync::Notify>>>>,
         lookup_calls: Arc<std::sync::atomic::AtomicUsize>,
         member_calls: Arc<std::sync::atomic::AtomicUsize>,
+        member_delay_ms: Arc<std::sync::atomic::AtomicU64>,
         gc_actual: Arc<std::sync::atomic::AtomicU64>,
         gc_service_actual: Arc<std::sync::atomic::AtomicU64>,
         gc_points: Arc<std::sync::Mutex<Vec<u64>>>,
@@ -2958,6 +2985,10 @@ pub(crate) mod tests {
             _: tonic::Request<pdpb::GetMembersRequest>,
         ) -> Result<tonic::Response<pdpb::GetMembersResponse>, tonic::Status> {
             self.pd.member_calls.fetch_add(1, Ordering::SeqCst);
+            let delay = self.pd.member_delay_ms.load(Ordering::SeqCst);
+            if delay > 0 {
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
             if self.pd.unavailable.load(Ordering::SeqCst) {
                 return Err(tonic::Status::unavailable("PD unavailable"));
             }
@@ -3199,6 +3230,32 @@ pub(crate) mod tests {
             _tasks: tasks,
         }
     }
+    #[tokio::test]
+    async fn single_pd_seed_allows_slow_discovery_and_channel_setup() {
+        let slow = wire().await;
+        slow.pd.member_delay_ms.store(850, Ordering::SeqCst);
+        let pd = Pd::connect(&format!("http://{}", slow.address))
+            .await
+            .unwrap();
+        assert_eq!(pd.cluster_id, 42);
+        // Discovery and the new transport each verified the same PD member.
+        assert_eq!(slow.pd.member_calls.load(Ordering::SeqCst), 2);
+        assert!(pd.connections.verified_url().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn slow_pd_seed_yields_to_a_healthy_alternative() {
+        let slow = wire().await;
+        let healthy = wire().await;
+        slow.pd.member_delay_ms.store(850, Ordering::SeqCst);
+        let seeds = format!("http://{},http://{}", slow.address, healthy.address);
+        let pd = Pd::connect(&seeds).await.unwrap();
+        let selected = format!("http://{}/", healthy.address);
+        assert_eq!(pd.connections.connected(), Some(selected));
+        assert_eq!(slow.pd.member_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(healthy.pd.member_calls.load(Ordering::SeqCst), 2);
+    }
+
     #[tokio::test]
     async fn configured_request_queue_preserves_pending_registrations() {
         const NAME: &str =
@@ -3572,6 +3629,49 @@ pub(crate) mod tests {
         let mut info = job["binlog"]["TableInfo"].clone();
         info["id"] = id.into();
         Table::from_value(&info, "test", &format!("t{id}")).unwrap()
+    }
+
+    #[test]
+    fn split_keeps_outer_bounds_and_counts_each_parent_separately() {
+        let tables = [extension_table(1), extension_table(2)];
+        let spans = tables.each_ref().map(|t| t.spans().remove(0));
+        let mut regions = Vec::new();
+        let mut expected = Vec::new();
+        for ((start, end), count) in spans.iter().zip([5_u8, 2]) {
+            let mut keys = vec![start.clone()];
+            for n in 1..count {
+                let mut key = start.clone();
+                key.push(n);
+                keys.push(key);
+            }
+            keys.push(end.clone());
+            for pair in keys.windows(2) {
+                regions.push(Subscription {
+                    region: Default::default(),
+                    address: String::new(),
+                    start: pair[0].clone(),
+                    end: pair[1].clone(),
+                });
+            }
+            for i in (0..usize::from(count)).step_by(2) {
+                expected.push((keys[i].clone(), keys[(i + 2).min(count.into())].clone()));
+            }
+        }
+        regions.reverse();
+        let mut config = puller_options::Split {
+            enabled: true,
+            region_threshold: 3,
+            region_count_per_span: 2,
+        };
+        let tables = tables.each_ref();
+        let plan =
+            |config| span_split::Subscriptions::new(&tables, None, &regions, None, config).unwrap();
+        let children = plan(config);
+        assert_eq!(children.bounds(), expected);
+        assert!(children.child_request(&spans[0].0).is_some());
+        assert!(children.child_request(&spans[1].0).is_none());
+        config.enabled = false;
+        assert_eq!(plan(config).bounds(), spans);
     }
 
     #[test]
@@ -5334,10 +5434,10 @@ pub(crate) mod tests {
                 keys: [b"r".to_vec()].into(),
             },
             lock_resolver: locks::background::Background::default(),
+            puller_spans: None,
             data_prefixes: Vec::new(),
             storage_window: None,
             spans: vec![(b"r".to_vec(), b"s".to_vec())],
-            lookup_spans: None,
             span: None,
             tick: tokio::time::interval_at(
                 tokio::time::Instant::now() + Duration::from_millis(1),
@@ -6084,6 +6184,8 @@ pub(crate) mod tests {
                 let mut config = crate::worker::Config::from_env()?;
                 config.authority = Some(parent.clone());
                 config.gc_revision = None; // No desired or retired table actors in this empty catalog.
+                let progress = crate::server::SqlProgress::for_test_feed(&feed);
+                config.sql_progress = Some(progress.clone());
                 config.pd = endpoint.clone();
                 config.downstream = format!(
                     "{target}{}worker-count=1",
@@ -6120,8 +6222,12 @@ pub(crate) mod tests {
                 let pending=puller.receiver.try_recv().context("cached DDL consumed the ready source probe")?;
                 ensure!(pending.err().is_some_and(|e|e.to_string().contains(PROBE)),"ready source probe changed");
             }
-            let durable:u64=sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?").bind(&feed).fetch_one(&mut down).await?;
+            let reported = control.stats.sink_checkpoint_ts.load(std::sync::atomic::Ordering::Relaxed);
+            progress.publish_for_test(&root, &feed, reported).await?;
+            let durable = progress.load(&parent, &feed).await?;
             ensure!(durable==puller.pipeline.checkpoint && durable<ddl_ts,"durable root crossed unresolved DDL");
+            let barrier:u64=sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?").bind(&feed).fetch_one(&mut down).await?;
+            ensure!(barrier==checkpoint,"unapplied cached DDL moved the SQL barrier");
             let stamps=puller.pipeline.store.prefix_stamps(durable,complete,&jobs.prefix).await?;
             ensure!(stamps.contains(&ddl_ts),"cached DDL disappeared before catalog application");
             parent.check().await?;

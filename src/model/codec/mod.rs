@@ -108,6 +108,9 @@ fn fingerprint(v: &Value, db: &str, name: &str) -> String {
     if let Some(keys) = v.get("ticdc_rs_target_fk_info") {
         schema.insert("ticdc_rs_target_fk_info", Cow::Borrowed(keys));
     }
+    if let Some(ids) = v.get("ticdc_rs_ignored_adds") {
+        schema.insert("ticdc_rs_ignored_adds", Cow::Borrowed(ids));
+    }
     for key in ["ticdc_rs_deferred_validation", "ticdc_rs_filtered_data"] {
         if v[key] == true {
             schema.insert(key, Cow::Borrowed(&v[key]));
@@ -1079,23 +1082,24 @@ impl Table {
     /// Native event scanning splits updates changing any unique-index column,
     /// including nullable indexes which cannot serve as replication handles.
     pub fn unique_changed(&self, row: &crate::cdcpb::event::Row) -> Result<bool> {
-        self.changed_columns(row, |_| true, false)
+        self.changed_outside(row, |_| true, false)
     }
 
-    /// Unique columns must always be delivered, even when explicitly ignored.
-    pub(crate) fn changed_outside(
+    /// Keep updates to the inputs of generated and partial keys. These
+    /// inputs need not themselves be direct keys for update splitting.
+    pub(crate) fn changed_outside_filter(
         &self,
         row: &crate::cdcpb::event::Row,
         ignored: impl Fn(&Column) -> bool,
     ) -> Result<bool> {
-        self.changed_columns(row, ignored, true)
+        self.changed_outside(row, ignored, true)
     }
 
-    fn changed_columns(
+    fn changed_outside(
         &self,
         row: &crate::cdcpb::event::Row,
         ignored: impl Fn(&Column) -> bool,
-        protect_inputs: bool,
+        include_inputs: bool,
     ) -> Result<bool> {
         if row.op_type != 1 || row.old_value.is_empty() {
             return Ok(false);
@@ -1139,12 +1143,7 @@ impl Table {
                 }
             }
             // Even after finding a changed index, validate later SET columns.
-            if changed
-                || (ignored(column)
-                    && !column.in_unique_index(&indexed.direct)
-                    && !(protect_inputs
-                        && (column.flag & 2 != 0 || indexed.protected.contains(&column.id))))
-            {
+            if changed || (ignored(column) && !column.in_unique_index(&indexed, include_inputs)) {
                 continue;
             }
             // decodeRow does not fill an absent ordinary column with its DDL
@@ -1302,7 +1301,7 @@ impl Table {
                             // Keep the delivery decoder's type checks, then apply
                             // native JSON formatting without building SQL.
                             let text = crate::json::binary_text(data)?;
-                            Value::String(crate::json::checksum_from_text(&text)?)
+                            Value::String(crate::json::wire_text(&text)?)
                         }
                         Some(None) => Value::Null,
                         None if col.meta["origin_default"].is_null() => {
@@ -1579,9 +1578,7 @@ impl Table {
                     } else {
                         ""
                     },
-                    index["partial_condition_expr_string"]
-                        .as_str()
-                        .filter(|s| !s.is_empty())
+                    index_predicate(index)
                         .map(|s| crate::expression::render_generated(s, mode)
                             .map(|s| format!(" WHERE {s}")))
                         .transpose()?
@@ -1711,6 +1708,14 @@ impl Table {
             changes.join(",")
         ))
     }
+}
+
+/// TiDB renamed the JSON field on IndexInfo. Snapshots and older DDL jobs
+/// can still carry the original name, including alongside empty defaults.
+pub(crate) fn index_predicate(index: &Value) -> Option<&str> {
+    ["condition_expr_string", "partial_condition_expr_string"]
+        .into_iter()
+        .find_map(|key| index[key].as_str().filter(|expr| !expr.is_empty()))
 }
 
 /// Index offsets include internal expression columns. Resolve by name rather
@@ -4216,6 +4221,29 @@ mod unique_schema_tests {
             repetitions * inputs.len(),
             start.elapsed().as_nanos()
         );
+    }
+
+    #[test]
+    fn update_filter_preserves_transitive_virtual_and_partial_key_inputs() {
+        use serde_json::json;
+        let (mut table, row) = changed_integer();
+        let mut schema: Value = serde_json::from_str(&table.fingerprint).unwrap();
+        schema["index_info"][0]["idx_cols"][0]["name"]["O"] = json!("expr");
+        let columns = schema["cols"].as_array_mut().unwrap();
+        columns.push(json!({"name":{"O":"expr"},"hidden":true,"dependences":{"lower":{}}}));
+        columns.push(json!({"name":{"O":"Lower"},"dependences":{"u":{}}}));
+        table.fingerprint = schema.to_string();
+        assert!(!table.unique_changed(&row).unwrap());
+        assert!(table.changed_outside_filter(&row, |_| true).unwrap());
+        schema["cols"][3]["generated_stored"] = json!(true);
+        table.fingerprint = schema.to_string();
+        assert!(!table.changed_outside_filter(&row, |_| true).unwrap());
+        schema["index_info"][0]["affect_column"] = json!([{"offset":1}]);
+        table.fingerprint = schema.to_string();
+        assert!(table.changed_outside_filter(&row, |_| true).unwrap());
+        schema["index_info"][0]["is_unique"] = json!(false);
+        table.fingerprint = schema.to_string();
+        assert!(!table.changed_outside_filter(&row, |_| true).unwrap());
     }
 
     #[test]

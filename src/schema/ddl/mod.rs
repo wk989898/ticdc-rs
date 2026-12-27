@@ -10,6 +10,7 @@ use sqlx::{Connection, Executor, MySqlConnection, Row as _};
 use std::fmt;
 
 mod create_tables;
+mod delivery_filter;
 pub(crate) mod schema_store_options;
 mod validation_snapshot;
 
@@ -822,9 +823,7 @@ impl Ddl {
         mut rows: Option<(&mut crate::pipeline::Pipeline, &Table)>,
     ) -> Result<Table> {
         let ddl_started = std::time::Instant::now();
-        let ignored = control
-            .event_filter
-            .ddl(&before.db, &before.name, &self.job)?;
+        let ignored = self.filter_delivery(before, &control.event_filter)?;
         self.table.delivery(
             ignored,
             ignored
@@ -1063,16 +1062,15 @@ impl Ddl {
         feed: &str,
         replay: bool,
     ) -> Result<()> {
-        crate::sql_timestamp::project(down, self)
-            .await?
-            .execute_sql(down, feed, replay)
+        let ddl = crate::sql_timestamp::project(down, self).await?;
+        ddl.execute_sql(down, &crate::worker::ddl_sql(feed, &ddl.query), replay)
             .await
     }
 
     async fn execute_sql(
         &self,
         down: &mut MySqlConnection,
-        feed: &str,
+        statement: &str,
         replay: bool,
     ) -> Result<()> {
         if crate::schema_ddl::is_object(&self.job) {
@@ -1093,7 +1091,7 @@ impl Ddl {
                 .bind(sql_mode((self.sql_mode & !(3 << 23)) | (1 << 25)))
                 .execute(&mut *down)
                 .await?;
-            let result = crate::sql_timestamp::execute(down, self, feed).await;
+            let result = crate::sql_timestamp::execute(down, self, statement).await;
             sqlx::query("SET SESSION sql_mode=?")
                 .bind(previous_mode)
                 .execute(&mut *down)
@@ -1168,7 +1166,7 @@ impl Ddl {
         let result = if already_applied {
             Ok(())
         } else {
-            crate::sql_timestamp::execute(down, self, feed)
+            crate::sql_timestamp::execute(down, self, statement)
                 .await?
                 .map(|_| ())
         };
@@ -1265,7 +1263,24 @@ impl Ddl {
                     down.execute(database.as_str()).await?;
                 }
             }
-            ddl.execute_sql(down, feed, replay).await?;
+            if control.native_sql()
+                && matches!(ddl.job["type"].as_u64(), Some(7 | 12 | 61))
+                && feed.contains(":managed:")
+                && crate::sql_batch::tidb(down, control).await
+            {
+                let statement = crate::ddl_job::native::statement(feed, ddl.ts, &ddl.query);
+                if replay
+                    && crate::ddl_job::native::reconcile(down, feed, &ddl, &statement, control, pd)
+                        .await?
+                {
+                    return Ok(false);
+                }
+                ddl.execute_sql(down, &statement, replay).await?;
+                log::info!("DDL replicate success feed={feed} source_ts={}", ddl.ts);
+            } else {
+                ddl.execute_sql(down, &crate::worker::ddl_sql(feed, &ddl.query), replay)
+                    .await?;
+            }
             return Ok(false);
         }
         use sha2::Digest;
@@ -1352,7 +1367,8 @@ impl Ddl {
             }
             down.execute(database.as_str()).await?;
         }
-        self.execute_sql(down, feed, replay).await?;
+        self.execute_sql(down, &crate::worker::ddl_sql(feed, &self.query), replay)
+            .await?;
         Ok(false)
     }
 }
@@ -1468,8 +1484,8 @@ async fn validate_snapshot(
         "partition definition mismatch: expected {expected:?}, actual {actual:?}"
     );
     let rows = metadata.columns;
-    ensure!(rows.len() == table.columns.len(), "column count mismatch");
     let schema: Value = serde_json::from_str(&table.fingerprint)?;
+    let columns = delivery_filter::validation_columns(table, &schema, &rows)?;
     let has_expression_indexes = schema["cols"]
         .as_array()
         .into_iter()
@@ -1548,7 +1564,7 @@ async fn validate_snapshot(
     }
     let vector_fallback =
         table.columns.iter().any(|c| c.tp == 225) && crate::vector::fallback(down).await?;
-    for (i, (row, col)) in rows.iter().zip(&table.columns).enumerate() {
+    for (row, (i, col)) in rows.iter().zip(columns) {
         let projected_vector = vector_fallback && col.tp == 225;
         let extra = &row.extra;
         let actual_generated =
@@ -1822,9 +1838,7 @@ async fn validate_snapshot(
             if ignored.contains(&name.to_ascii_lowercase()) {
                 return None;
             }
-            i["partial_condition_expr_string"]
-                .as_str()
-                .filter(|p| !p.is_empty())
+            crate::codec::index_predicate(i)
                 .map(|p| crate::expression::parse(p).map(|p| (name.to_ascii_lowercase(), p)))
         })
         .collect::<Result<std::collections::HashMap<_, _>>>()?;

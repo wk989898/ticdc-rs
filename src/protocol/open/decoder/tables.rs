@@ -125,7 +125,7 @@ impl Tables {
             ids.extend(self.blocked(&exchanged.0, &exchanged.1));
         }
         let (influence, table_ids) = match action {
-            1 | 3 => (Influence::Normal, Vec::new()),
+            1 | 3 | 63 => (Influence::Normal, Vec::new()),
             2 | 26 => (Influence::Database, Vec::new()),
             21 => (Influence::All, Vec::new()),
             4..=15 | 18..=20 | 22..=25 | 32 | 33 | 41 | 42 | 61 | 64 | 65 | 67 | 71 | 72 => {

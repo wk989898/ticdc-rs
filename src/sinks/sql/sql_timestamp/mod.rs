@@ -405,7 +405,7 @@ pub(crate) struct Session {
 pub(crate) async fn execute(
     down: &mut MySqlConnection,
     ddl: &Ddl,
-    feed: &str,
+    statement: &str,
 ) -> Result<std::result::Result<sqlx::mysql::MySqlQueryResult, sqlx::Error>> {
     let session = Session::begin(down, ddl).await?;
     #[cfg(test)]
@@ -413,9 +413,7 @@ pub(crate) async fn execute(
         let _ = session.finish(down).await;
         return Ok(Err(error));
     }
-    let result = down
-        .execute(crate::worker::ddl_sql(feed, &ddl.query).as_str())
-        .await;
+    let result = down.execute(statement).await;
     let reset = session.finish(down).await;
     if result.is_ok() {
         reset?;

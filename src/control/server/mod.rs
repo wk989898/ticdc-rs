@@ -148,6 +148,8 @@ pub(crate) fn running_error_code(error: &anyhow::Error) -> &str {
         "CDC:ErrDispatcherFailed"
     } else if error.is::<crate::large_message::TooLarge>() {
         "CDC:ErrMessageTooLarge"
+    } else if crate::kafka::oversized_delivery(error) {
+        "CDC:ErrKafkaSendMessage"
     } else if let Some(route) = error.downcast_ref::<crate::table_route::Error>() {
         route.native_code()
     } else {
@@ -2284,6 +2286,9 @@ async fn create_native(
                     .parse::<u64>()
                     .context("invalid downstream cluster ID")?
                     == pd.cluster_id
+                    && crate::table_route::Isolation::from_replica(&prepared.replica)
+                        .map_err(|e| PreflightError::new("CDC:ErrInvalidReplicaConfig", e))?
+                        .is_none()
                 {
                     return Err(PreflightError::new(
                         "CDC:ErrSameUpstreamDownstream",
@@ -2755,7 +2760,23 @@ async fn get_feed(
             manager.info_target(&id)?,
         )
     };
-    let info = target.read(info).await?;
+    // As in list_native, SQL changefeed detail reports the coordinator's
+    // published checkpoint. Neither the catalog nor a downstream handshake
+    // contributes fields to this model.
+    let info = if entry
+        .native
+        .as_ref()
+        .is_some_and(|n| crate::sql_sink::is_sql(&n.sink_uri))
+        && matches!(
+            target,
+            InfoTarget::Sql { .. } | InfoTarget::NativeSql { .. }
+        )
+        && info["coordinator_checkpoint_tso"].is_u64()
+    {
+        info
+    } else {
+        target.read(info).await?
+    };
     Ok(if let Some(native) = &entry.native {
         let item = crate::native_create::model(
             native,
@@ -3369,9 +3390,14 @@ async fn resume_native_reserved(
             let mut down = crate::sql_sink::connect(&dsn)
                 .await
                 .map_err(anyhow::Error::from)?;
-            crate::resume::check_target(&mut down, cluster)
-                .await
-                .map_err(resume_error)?;
+            if crate::table_route::Isolation::from_replica(&replica)
+                .map_err(|e| bad(format!("[CDC:ErrInvalidReplicaConfig]{e}")))?
+                .is_none()
+            {
+                crate::resume::check_target(&mut down, cluster)
+                    .await
+                    .map_err(resume_error)?;
+            }
             down.close().await.map_err(anyhow::Error::from)?;
         }
     }
@@ -3409,9 +3435,9 @@ async fn resume_native_reserved(
     if pd.cluster_id != cluster {
         return Err(bad("[CDC:ErrAPIInvalidParam]source cluster changed"));
     }
-    if entry.mq().is_none() {
+    if let Some(source) = config.sql_source(pd.cluster_id) {
         let mut down = connect_feed(&downstream).await?;
-        crate::resume::check_target(&mut down, pd.cluster_id)
+        crate::resume::check_target(&mut down, source)
             .await
             .map_err(resume_error)?;
     }
@@ -3681,13 +3707,14 @@ async fn update(
             let mut bound = bound;
             let current = manager.manifest.feeds[&id].native.as_ref().unwrap();
             if bound["replica_config"].is_object() {
-                crate::native_create::preserve_private(
-                    &mut bound["replica_config"],
-                    &current.replica,
-                );
-            }
-            if bound["sink_uri"] == crate::native_create::mask(&current.sink_uri) {
-                bound["sink_uri"] = json!(current.sink_uri);
+                bound["replica_config"] =
+                    crate::config_binding::updated_replica(&input, &current.replica).map_err(
+                        |e| {
+                            bad(format!(
+                                "[CDC:ErrAPIInvalidParam]invalid api parameter: {e}"
+                            ))
+                        },
+                    )?;
             }
             let reservation = manager.reserve_lifecycle(&id)?;
             let mut fatal = manager.fatal.subscribe();
@@ -4257,6 +4284,9 @@ impl Controller {
         self.maintenance.abort();
         self.progress.abort();
         self.gc.abort();
+        // Await cancellation before draining workers and withdrawing the
+        // candidate. An aborted task can still be polling on another thread.
+        let _ = tokio::join!(self.maintenance, self.progress, self.gc);
         self.state.lock().await.shutdown().await;
     }
 }
@@ -4410,6 +4440,10 @@ async fn start_controller(
         )
         .route("/status", get(status))
         .route("/debug/info", get(debug_info).layer(list_auth.clone()))
+        .route(
+            "/debug/puller",
+            get(crate::source::span_split::debug).layer(list_auth.clone()),
+        )
         .route(
             "/api/v2/changefeeds",
             get(list_native)
@@ -5929,6 +5963,30 @@ mod tests {
         fs::remove_dir_all(directory).unwrap();
     }
 
+    #[tokio::test]
+    async fn controller_shutdown_joins_all_background_tasks() {
+        let (manager, _failed) = manager();
+        let directory = manager.directory.clone();
+        let (alive, liveness) = watch::channel(true);
+        let controller = Controller {
+            state: Arc::new(Mutex::new(manager)),
+            router: Router::new(),
+            maintenance: tokio::spawn(std::future::pending()),
+            progress: tokio::spawn(std::future::pending()),
+            gc: tokio::spawn(std::future::pending()),
+            alive,
+        };
+        let tasks = [
+            controller.maintenance.abort_handle(),
+            controller.progress.abort_handle(),
+            controller.gc.abort_handle(),
+        ];
+        controller.shutdown().await;
+        assert!(!*liveness.borrow());
+        assert!(tasks.iter().all(|task| task.is_finished()));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
     pub(super) fn manager() -> (Manager, watch::Receiver<bool>) {
         let directory = std::env::temp_dir().join(format!(
             "ticdc-rs-control-{}-{}",
@@ -5980,6 +6038,7 @@ mod tests {
             redo_table_scheduling: false,
             redo_flush_interval: None,
             redo_collector_batch_count: None,
+            isolation: None,
             allow_missing_targets: false,
             output_raw_change_event: false,
             bdr_mode: false,
@@ -7338,6 +7397,29 @@ mod scoped_gc_test {
 mod gc_ttl_test {
     use super::*;
 
+    // A GC worker tick can stop at an older service's point. Check the result
+    // of the tick, not just whether PD accepted the request.
+    async fn advance_gc_worker(
+        client: &mut crate::pdpb::pd_client::PdClient<tonic::transport::Channel>,
+        cluster_id: u64,
+        target: u64,
+    ) -> u64 {
+        let response = client
+            .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
+                header: Some(crate::pdpb::RequestHeader { cluster_id }),
+                service_id: b"gc_worker".to_vec(),
+                ttl: i64::MAX,
+                safe_point: target,
+            })
+            .await
+            .unwrap()
+            .into_inner();
+        let header = response.header.unwrap();
+        assert!(header.error.is_none(), "{header:?}");
+        assert_eq!(header.cluster_id, cluster_id);
+        response.min_safe_point
+    }
+
     #[tokio::test]
     #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned Classic PD/etcd"]
     async fn queued_gc_errors_do_not_block_a_healthy_feeds_native_lease_renewal() {
@@ -7368,14 +7450,8 @@ mod gc_ttl_test {
         next.feeds.insert("healthy".into(), healthy);
         manager.persist(next).await.unwrap();
         let channel = tonic::transport::Endpoint::from_shared(endpoint.clone()).unwrap().connect().await.unwrap();
-        let response = crate::pdpb::pd_client::PdClient::new(channel)
-            .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
-                header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
-                service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: old - 1,
-                ..Default::default()
-            }).await.unwrap().into_inner();
-        let header = response.header.unwrap();
-        assert!(header.error.is_none(), "{header:?}");
+        let mut client = crate::pdpb::pd_client::PdClient::new(channel);
+        assert_eq!(advance_gc_worker(&mut client, pd.cluster_id, old - 1).await, old - 1);
         let state = GcState { manifest: manager.manifest.clone(), revision: Some(manager.shared.as_ref().unwrap().revision()) };
         let (_updates, updates) = watch::channel(Some(state));
         let (reports, mut blocked_controller) = tokio::sync::mpsc::channel(1);
@@ -7391,10 +7467,16 @@ mod gc_ttl_test {
             .find(|record| record["service_id"].as_str().unwrap().contains(&key))
             .unwrap()["expired_at"].as_i64().unwrap();
         let initial = expiry(&points(&endpoint).await);
-        let until = tokio::time::Instant::now() + Duration::from_secs(12);
+        // Default builds ignore the failpoint and renew private leases every
+        // ten seconds. Observe a renewal *after* the queue is already full.
+        let mut expiry_when_full = None;
+        let until = tokio::time::Instant::now() + Duration::from_secs(35);
         loop {
             let latest = expiry(&points(&endpoint).await);
-            if latest >= initial + 4 { break; }
+            if !blocked_controller.is_empty() {
+                let queued = *expiry_when_full.get_or_insert(latest);
+                if latest > queued && latest >= initial + 4 { break; }
+            }
             assert!(!task.is_finished());
             assert!(tokio::time::Instant::now() < until,
                 "healthy feed GC renewal stalled behind queued errors: initial_expiry={initial} latest_expiry={latest} queued={}", blocked_controller.len());
@@ -7502,37 +7584,39 @@ mod gc_ttl_test {
             }).await.unwrap().into_inner();
         let header = response.header.unwrap();
         assert!(header.error.is_none(), "{header:?}");
-        // A fresh PD initializes gc_worker at zero forever. Model the real GC
-        // worker advancing past this old checkpoint; the separate external
-        // service remains the minimum until it is explicitly removed below.
-        let response = client.update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
-            header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
-            service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: checkpoint - 1,
-            ..Default::default()
-        }).await.unwrap().into_inner();
-        let header = response.header.unwrap();
-        assert!(header.error.is_none(), "{header:?}");
+        let blocked = advance_gc_worker(&mut client, pd.cluster_id, checkpoint - 1).await;
         let mut publisher = gc::Publisher::default();
-        // Age alone cannot fail a feed if another service protects an older point.
-        assert!(publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await.is_empty());
+        let started = pd.tso().await.unwrap().0 / 1000;
+        let protected = publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await;
+        let records = points(&endpoint).await;
+        let sampled = pd.tso().await.unwrap().0 / 1000;
+        // Release the long-lived external barrier before checking the sample
+        // so an assertion failure cannot leave later GC tests blocked by it.
+        pd.delete_service(&external).await.unwrap();
+        assert_eq!(blocked, checkpoint - 2);
+        assert!(protected.is_empty(), "{protected:?}");
         let native = crate::source::gc_compat::service(&tag, authority.etcd_cluster);
         let key = manager.key("ttl");
-        let records = points(&endpoint).await;
         let services = records["service_gc_safe_points"].as_array().unwrap();
         let own = services.iter().filter(|item| {
             item["service_id"].as_str().is_some_and(|id| id == native || id.contains(&key))
         }).collect::<Vec<_>>();
         assert_eq!(own.len(), 2, "{records}");
-        let sampled = pd.tso().await.unwrap().0 / 1000;
+        // PD exposes whole seconds. Older PD truncates the grant time,
+        // while GC barriers round the expiration up to the next second.
+        let ttl = manager.base.gc_ttl;
         for item in own {
             assert_eq!(item["safe_point"].as_u64(), Some(checkpoint - 1));
-            let remaining = item["expired_at"].as_i64().unwrap() - sampled;
-            assert!((55..=60).contains(&remaining), "{item}");
+            let expiry = item["expired_at"].as_i64().unwrap();
+            assert!((started + ttl..=sampled + ttl + 1).contains(&expiry), "{item}");
+            assert!(expiry - sampled >= ttl - 5, "{item}");
         }
         // Failures from a superseded manifest cannot stop a current feed.
         manager.fail_stale_gc(state.revision.map(|r| r + 1), vec![("ttl".into(), crate::source::gc_ttl::Exceeded(checkpoint).into())]).await.unwrap();
         assert_eq!(manager.manifest.feeds["ttl"].state, "stopped");
-        pd.delete_service(&external).await.unwrap();
+        // Removing a barrier permits advancement on the next GC tick. It
+        // does not itself advance the transaction safe point on newer PD.
+        assert_eq!(advance_gc_worker(&mut client, pd.cluster_id, checkpoint - 1).await, checkpoint - 1);
         let failures = publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await;
         assert_eq!(failures.len(), 1);
         assert_eq!(running_error_code(&failures[0].1), "CDC:ErrGCTTLExceeded");

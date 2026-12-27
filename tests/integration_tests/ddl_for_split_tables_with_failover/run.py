@@ -15,10 +15,6 @@ from harness import Case
 
 def main():
     with Case(__file__) as case:
-        kill_server_pid = ""
-        normal_table_ddl_pid = ""
-        i = ""
-        pids = ""
         table_name = ""
 
         def prepare(*args):
@@ -123,38 +119,20 @@ def main():
                 count = int(count) + 1
                 time.sleep(15)
 
+        def run_workload(operator):
+            writes = [(execute_dml, i) for i in range(1, 6)]
+            case.run_workers_for(500, (execute_ddls,), *writes, (operator,))
+
         def run_case():
-            nonlocal kill_server_pid, normal_table_ddl_pid, i, pids
             prepare("changefeed")
-            last_process = case.background(execute_ddls)
-            normal_table_ddl_pid = last_process.pid
-            pids = []
-            for i in range(1, 6):
-                last_process = case.background(execute_dml, i)
-                pids += [last_process.pid]
-            last_process = case.background(kill_server)
-            kill_server_pid = last_process.pid
-            time.sleep(500)
-            case.call("kill", "-9", normal_table_ddl_pid, *pids, kill_server_pid)
+            run_workload(kill_server)
             time.sleep(10)
             case.compare("conf/diff_config.toml", "300")
             case.call("cleanup_process", case.binary)
 
         def main_with_consistent():
-            nonlocal kill_server_pid, normal_table_ddl_pid, i, pids
-            if case.sink != "mysql":
-                return
             prepare("consistent_changefeed")
-            last_process = case.background(execute_ddls)
-            normal_table_ddl_pid = last_process.pid
-            pids = []
-            for i in range(1, 6):
-                last_process = case.background(execute_dml, i)
-                pids += [last_process.pid]
-            last_process = case.background(kill_server)
-            kill_server_pid = last_process.pid
-            time.sleep(500)
-            case.call("kill", "-9", normal_table_ddl_pid, *pids, kill_server_pid)
+            run_workload(kill_server)
             # to ensure row changed events have been replicated to ticdc-rs
             time.sleep(20)
             if bool((int(random.randrange(32768)) % 2)):
@@ -192,12 +170,13 @@ def main():
                 case.call("cleanup_process", case.binary)
 
         run_case()
-        case.call("check_logs", case.work)
+        mixed_dml.check_capture_logs(case, (0, 1))
         case.success()
         case.call("stop_tidb_cluster")
-        main_with_consistent()
-        case.call("check_logs", case.work)
-        print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
+        if case.sink == "mysql":
+            main_with_consistent()
+            mixed_dml.check_capture_logs(case, (0, 1))
+            print(f"[{time.strftime('%c')}] <<<<<< run consistent test case {case.name} success! >>>>>>", flush=True)
 
 
 if __name__ == "__main__":
