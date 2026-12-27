@@ -434,6 +434,28 @@ impl Store {
         Ok(())
     }
 
+    // Only fresh writers bind span boundaries. A reconnected collector can
+    // retain old rows and must continue to use its original mapping.
+    pub(crate) fn bind_spans<'a>(
+        &mut self,
+        codec: crate::keyspace::Codec,
+        spans: impl Iterator<Item = &'a crate::source::Span>,
+    ) -> Result<()> {
+        #[cfg(not(feature = "sorter-btree"))]
+        if self.db.node().is_some() {
+            ensure!(
+                self.usage.written == 0 && self.tx.is_none(),
+                "span routing requires a fresh writer"
+            );
+            Arc::get_mut(&mut self.db)
+                .context("sorter already shared")?
+                .bind_spans(codec, spans)?;
+        }
+        #[cfg(feature = "sorter-btree")]
+        let _ = (codec, spans);
+        Ok(())
+    }
+
     pub(crate) fn track_event_store(&self) {
         self._files.event_store_usage.get_or_init(Default::default);
     }
@@ -1377,7 +1399,7 @@ impl Store {
         if from > upper {
             return Ok(None);
         }
-        let view = self.db.view(self.tx.as_mut())?;
+        let view = self.inputs.view(&self.db, self.tx.as_mut())?;
         let mut entries = self.inputs.range(
             &self.db,
             &view,
@@ -1419,7 +1441,7 @@ impl Store {
                 .map(|id| id as u64)
         });
         storage::blocking(|| {
-            let view = self.db.view(self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let mut stamps = Vec::new();
             for entry in self.inputs.range(&self.db, &view, scan)? {
                 let (event, _) = entry?;
@@ -1506,7 +1528,7 @@ impl Store {
             "invalid transaction window"
         );
         storage::blocking(|| {
-            let view = self.db.view(self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let bounds = Scan::new(self.transaction_order, checkpoint + 1, end);
             let mut stamps = Vec::new();
             let limit = (self.spec.memory_quota_bytes / 2048).min(65536) as usize;
@@ -1582,7 +1604,7 @@ impl Store {
             "invalid ordered range"
         );
         storage::blocking(|| {
-            let mut view = self.db.view(self.tx.as_mut())?;
+            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let bounds = Scan::new(self.transaction_order, checkpoint + 1, end);
             let mut digest = Sha256::new();
             let mut rows = 0;
@@ -1612,7 +1634,7 @@ impl Store {
     ) -> Result<u64> {
         let budget = (self.spec.batch_bytes() as u64).min(self.spec.disk_budget() / 8);
         storage::blocking(|| {
-            let mut view = self.db.view(self.tx.as_mut())?;
+            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let mut end = first;
             let mut previous = first;
             let mut start = None;
@@ -1680,7 +1702,7 @@ impl Store {
         }
         storage::blocking(|| {
             let scan = Scan::new(self.transaction_order, after + 1, through);
-            let view = self.db.view(self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             for item in self.inputs.range(&self.db, &view, scan)? {
                 let (event, _) = item?;
                 visit(event.raw(), event.size);
@@ -1693,7 +1715,7 @@ impl Store {
         let mut scan = Scan::new(self.transaction_order, ts, ts);
         scan.table = self.dispatch_table();
         storage::blocking(|| {
-            let mut view = self.db.view(self.tx.as_mut())?;
+            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let mut count = 0;
             let mut bytes = 0;
             for entry in self.inputs.range(&self.db, &mut view, scan)? {
@@ -1726,7 +1748,7 @@ impl Store {
         let lookup = (prefixes.len() > 4)
             .then(|| prefixes.iter().map(Vec::as_slice).collect::<HashSet<_>>());
         storage::blocking(|| {
-            let mut view = self.db.view(self.tx.as_mut())?;
+            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
             for entry in self.inputs.range(
                 &self.db,
                 &mut view,
@@ -1864,7 +1886,7 @@ impl Store {
                         let db = self.inputs.database(&self.db, ts, after);
                         cursor = events::lookup(
                             db,
-                            &mut self.db.view(self.tx.as_mut())?,
+                            &mut self.inputs.view(&self.db, self.tx.as_mut())?,
                             self.transaction_order,
                             ts,
                             after,
@@ -1880,7 +1902,7 @@ impl Store {
             decisions: BTreeMap::new(),
         });
         let (selected, exhausted) = storage::blocking(|| -> Result<_> {
-            let view = self.db.view(self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let mut entries = Vec::new();
             let mut bytes = 0usize;
             let mut exhausted = true;
@@ -4861,6 +4883,63 @@ mod transaction_tests {
             assert_eq!(store.first(20).await?, Some(20));
             store.acknowledge(20).await?;
             assert_eq!(store.usage.live, 0);
+        }
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[cfg(not(feature = "sorter-btree"))]
+    #[tokio::test]
+    async fn split_span_pages_and_retirement_merge_all_shards() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        for txn in [false, true] {
+            let node = Node::start_with_layout(&root, txn)?;
+            let mut store = Store::open_on(
+                &root,
+                "split",
+                Spec::default(),
+                Arc::default(),
+                None,
+                Some(node),
+            )
+            .await?;
+            let spans = (0..4)
+                .map(|n| crate::source::Span {
+                    table_id: 2,
+                    start: crate::codec::comparable(&record(2, 42, n).key),
+                    end: crate::codec::comparable(&record(2, 42, n + 1).key),
+                })
+                .collect::<Vec<_>>();
+            store.bind_spans(Default::default(), spans.iter())?;
+            let rows = (0..4)
+                .map(|n| {
+                    let mut row = record(2, 42, n);
+                    row.value = vec![n as u8; 800];
+                    row
+                })
+                .collect::<Vec<_>>();
+            store.begin().await?;
+            for row in rows.iter().rev() {
+                store.committed(row).await?;
+            }
+            assert_eq!(store.transaction_size(42).await?.0, 4);
+            store.finish().await?;
+            let mut after = Vec::new();
+            for row in &rows {
+                let mut reader = store.reader(4096).await?;
+                assert_eq!(
+                    reader.batch(42, &after, None).await?,
+                    std::slice::from_ref(row)
+                );
+                after.clone_from(&row.key);
+            }
+            if !txn {
+                store.acknowledge_span(&spans[2], 42, |_| {}).await?;
+                assert_eq!(store.transaction_size(42).await?.0, 3);
+            }
+            store.acknowledge(42).await?;
+            assert_eq!(store.usage.live, 0);
+            assert!(store.entries(vec![0]..vec![255], 1)?.is_empty());
         }
         fs::remove_dir_all(root)?;
         Ok(())

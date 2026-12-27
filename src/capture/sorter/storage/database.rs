@@ -1,7 +1,7 @@
-//! A capture owns one disposable engine. Each live writer owns a distinct
+//! A capture owns a disposable event store. Each live writer owns a distinct
 //! key prefix until the last reader releases it. The engine never exposes
 //! physical keys to the sorter, including cursors and range tombstones.
-use super::{backend, failure, Memory, Slice, Transaction, Usage};
+use super::{backend, failure, Memory, Routing, Slice, Transaction, Usage};
 use anyhow::Result;
 use std::{
     cmp::Ordering,
@@ -94,7 +94,7 @@ impl Node {
         let Some(engine) = self.schema.get() else {
             return Ok(None);
         };
-        Ok(backend::Engine::get(&engine.view()?, key)?.map(Vec::from))
+        Ok(backend::Engine::get(&engine.view()?, key, &Routing::default())?.map(Vec::from))
     }
 
     pub(crate) fn schema_write(&self, key: Vec<u8>, data: Option<Vec<u8>>) -> Result<()> {
@@ -110,6 +110,7 @@ impl Node {
         serde_json::json!({
             "backend": if cfg!(feature="sorter-btree") {"redb"} else {"rocksdb"},
             "sorter_txn": self.transaction_order,
+            "db_count": self.engine.shard_count(),
             "active_namespaces": self.active.load(Relaxed),
             "live_bytes": self.live.load(Relaxed),
             "spill_bytes": self.spills.load(Relaxed),
@@ -150,6 +151,10 @@ impl Node {
 pub(in crate::sorter) struct Database {
     node: Arc<Node>,
     prefix: [u8; 8],
+    route: Routing,
+    // A failed shard can leave a partial physical batch. Fence this namespace
+    // until the last reader drops it and recovery allocates a fresh prefix.
+    failed: std::sync::RwLock<bool>,
     pub(in crate::sorter) tables: std::sync::RwLock<std::collections::BTreeSet<u64>>,
     live: AtomicU64,
     shared: bool,
@@ -162,12 +167,12 @@ impl Drop for Database {
             self.node.writers.lock().unwrap().remove(writer);
         }
         self.node.active.fetch_sub(1, Relaxed);
-        if self.shared && *self.live.get_mut() != 0 {
+        if self.shared && (*self.live.get_mut() != 0 || *self.failed.get_mut().unwrap()) {
             // No other writer can use this prefix, even if cleanup fails.
             let mut tx = WriteTransaction::default();
             tx.retirement
                 .push(self.prefix.to_vec()..super::end(self.prefix.to_vec()));
-            if let Err(error) = self.node.engine.write(tx) {
+            if let Err(error) = self.node.engine.write(tx, &self.route) {
                 log::error!("cannot retire node sorter namespace: {error:#}");
                 return;
             }
@@ -210,6 +215,11 @@ impl Database {
             .map_err(|_| failure("node sorter namespace exhausted"))?;
         node.active.fetch_add(1, Relaxed);
         Ok(Self {
+            #[cfg(not(feature = "sorter-btree"))]
+            route: Routing::new(node.transaction_order),
+            #[cfg(feature = "sorter-btree")]
+            route: Routing,
+            failed: Default::default(),
             node,
             prefix: id.to_be_bytes(),
             tables: Default::default(),
@@ -221,6 +231,25 @@ impl Database {
 
     pub(in crate::sorter) fn node(&self) -> Option<&Arc<Node>> {
         self.shared.then_some(&self.node)
+    }
+
+    #[cfg(not(feature = "sorter-btree"))]
+    pub(in crate::sorter) fn bind_spans<'a>(
+        &mut self,
+        codec: crate::keyspace::Codec,
+        spans: impl Iterator<Item = &'a crate::source::Span>,
+    ) -> Result<()> {
+        self.route.bind(codec, spans)
+    }
+
+    fn readable(&self) -> Result<std::sync::RwLockReadGuard<'_, bool>> {
+        let guard = self.failed.read().unwrap();
+        if *guard {
+            return Err(failure(
+                "incomplete event store write, rebuild sorter namespace",
+            ));
+        }
+        Ok(guard)
     }
 
     fn key(&self, key: &[u8]) -> Vec<u8> {
@@ -242,13 +271,18 @@ impl Database {
     pub(in crate::sorter) async fn commit(&self, transaction: Transaction) -> Result<Usage> {
         // Each namespace has exactly one writer. Reserve before the physical
         // write, and only release space after the batch is committed.
+        let mut failed = self.failed.write().unwrap();
+        if *failed {
+            return Err(failure("cannot commit to a failed sorter namespace"));
+        }
         let old = self.live.load(Relaxed);
         let new = transaction.usage.live;
         let growth = new.saturating_sub(old);
         if growth > 0 {
             self.node.reserve(growth)?;
         }
-        if let Err(err) = self.node.engine.write(transaction.tx) {
+        if let Err(err) = self.node.engine.write(transaction.tx, &self.route) {
+            *failed = true;
             self.node.live.fetch_sub(growth, Relaxed);
             return Err(err);
         }
@@ -261,10 +295,29 @@ impl Database {
         &'a self,
         transaction: Option<&'a mut Transaction>,
     ) -> Result<View<'a>> {
+        let _guard = self.readable()?;
         Ok(View {
             snapshot: self.node.engine.view()?,
             pending: transaction.map(|tx| &tx.tx),
         })
+    }
+
+    // Local intervals borrow other namespaces on the same capture. Exclude
+    // commits only while taking the shared snapshot, never during iteration.
+    pub(in crate::sorter) fn view_with_sources<'a>(
+        &'a self,
+        transaction: Option<&'a mut Transaction>,
+        sources: impl Iterator<Item = &'a Database>,
+    ) -> Result<View<'a>> {
+        let mut owners = sources.collect::<Vec<_>>();
+        owners.sort_unstable_by_key(|db| db.prefix);
+        owners.dedup_by_key(|db| db.prefix);
+        let _guards = owners
+            .into_iter()
+            .filter(|db| db.prefix != self.prefix)
+            .map(Self::readable)
+            .collect::<Result<Vec<_>>>()?;
+        self.view(transaction)
     }
 
     pub(in crate::sorter) fn get(&self, view: &View<'_>, key: &[u8]) -> Result<Option<Slice>> {
@@ -272,7 +325,7 @@ impl Database {
         if let Some(value) = view.pending.and_then(|tx| tx.changes.get(&key)) {
             return Ok(value.clone());
         }
-        backend::Engine::get(&view.snapshot, &key)
+        backend::Engine::get(&view.snapshot, &key, &self.route)
     }
 
     pub(in crate::sorter) fn range<'a>(
@@ -308,7 +361,8 @@ impl Database {
             (None, None)
         } else {
             let bounds = self.key(&bounds.start)..self.key(&bounds.end);
-            let committed = backend::Engine::range(&view.snapshot, bounds.clone(), value_limit)?;
+            let committed =
+                backend::Engine::range(&view.snapshot, bounds.clone(), value_limit, &self.route)?;
             (
                 Some(committed),
                 view.pending.map(|tx| tx.changes.range(bounds)),
@@ -370,7 +424,12 @@ impl Database {
         if let Some(value) = transaction.and_then(|tx| tx.tx.changes.get(&physical)) {
             return Ok(value.is_some());
         }
-        Ok(self.node.engine.value_len(&physical)?.is_some())
+        let _guard = self.readable()?;
+        Ok(self
+            .node
+            .engine
+            .value_len(&physical, &self.route)?
+            .is_some())
     }
 
     pub(in crate::sorter) fn value_len(
@@ -385,7 +444,8 @@ impl Database {
         if let Some(value) = transaction.tx.changes.get(key) {
             return Ok(value.as_ref().map(|value| value.len()));
         }
-        self.node.engine.value_len(key)
+        let _guard = self.readable()?;
+        self.node.engine.value_len(key, &self.route)
     }
 
     pub(in crate::sorter) fn put(
@@ -526,5 +586,90 @@ mod tests {
         drop(previous);
         drop(db);
         std::fs::remove_dir_all(path).unwrap();
+    }
+
+    #[cfg(not(feature = "sorter-btree"))]
+    #[tokio::test]
+    async fn capture_shards_publish_snapshots_and_fence_partial_writes() -> Result<()> {
+        use crate::sorter::{events, EventRow};
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        for txn in [false, true] {
+            let node = Node::start_with_layout(&root, txn)?;
+            let db = Database::attach(node.clone())?;
+            let peer = Database::attach(node.clone())?;
+            assert_eq!(node.snapshot()["db_count"], 4);
+            let path = std::fs::read_dir(&root)?
+                .next()
+                .unwrap()?
+                .path()
+                .join("rocksdb");
+            let mut tx = db.begin(Usage::default())?;
+            let mut keys = Vec::new();
+            // Expected slots from native HashTableSpan on physical tables 1..4.
+            for (id, slot) in (1u64..=4).zip([1, 3, 2, 0]) {
+                assert!(path.join(format!("{slot:04}/CURRENT")).is_file());
+                let mut raw = vec![b't'];
+                raw.extend_from_slice(&(id ^ (1 << 63)).to_be_bytes());
+                raw.extend_from_slice(b"_r00000000");
+                let key = events::key(
+                    txn,
+                    &EventRow {
+                        key: raw,
+                        commit_ts: 3,
+                        start_ts: 2,
+                        ..Default::default()
+                    },
+                );
+                assert_eq!(db.route.point(&db.key(&key)), slot);
+                db.put(&mut tx, key.clone(), vec![id as u8; 80], 4096)?;
+                keys.push(key);
+            }
+            let prior = db.view(None)?;
+            let usage = db.commit(tx).await?;
+            let snapshot = db.view(None)?;
+            let read = |view: &View<'_>| {
+                db.range_with_len(view, vec![0]..vec![255], 1)?
+                    .collect::<Result<Vec<_>>>()
+            };
+            assert!(read(&prior)?.is_empty());
+            let rows = read(&snapshot)?;
+            assert_eq!(rows.len(), 4);
+            for (i, (key, value, len)) in rows.iter().enumerate() {
+                assert_eq!(key.as_ref(), keys[i]);
+                let physical = db.key(key);
+                for (slot, shard) in snapshot.snapshot.iter().enumerate() {
+                    assert_eq!(shard.get(&physical)?.is_some(), [1, 3, 2, 0][i] == slot);
+                }
+                assert_eq!(value.as_ref(), [i as u8 + 1]);
+                assert_eq!(*len, 80);
+            }
+            let mut tx = db.begin(usage)?;
+            for key in &keys {
+                db.put(&mut tx, key.clone(), vec![9; 120], 4096)?;
+            }
+            node.engine.fail_next(2);
+            assert!(db.commit(tx).await.is_err());
+            assert_eq!(node.live.load(Relaxed), usage.live);
+            assert_eq!(read(&snapshot)?, rows);
+            assert!(db.view(None).is_err());
+            assert!(peer.view_with_sources(None, std::iter::once(&db)).is_err());
+            assert!(peer.view(None).is_ok());
+            assert!(db.contains(None, &keys[0]).is_err());
+            let prefix = db.prefix;
+            drop((prior, snapshot));
+            drop(db);
+            assert_eq!(node.live.load(Relaxed), 0);
+            let after = node.engine.view()?;
+            assert!(backend::Engine::range(
+                &after,
+                prefix.to_vec()..super::super::end(prefix.to_vec()),
+                1,
+                &Routing::new(txn)
+            )?
+            .next()
+            .is_none());
+        }
+        std::fs::remove_dir_all(root)?;
+        Ok(())
     }
 }

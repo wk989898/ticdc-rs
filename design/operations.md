@@ -445,10 +445,11 @@ Each new sorter session rebuilds its local cache from the changefeed checkpoint,
 
 Each managed capture owns one [event store](architecture.md#capture-local-event-store) in
 `<data-dir>/event-store/session-<uuid>`. Standalone runs use isolated sorter directories.
-The default `sorter-lsm` backend uses atomic RocksDB batches with WAL disabled. Builds with
+The default `sorter-lsm` backend uses four RocksDB shards with WAL disabled for event data.
+Each shard commits its own batch. The capture publishes the batch after all shards succeed. Builds with
 `sorter-btree` select redb. Preserve the confirmed checkpoint and required source history.
 The capture sizes the event store internally. RocksDB uses a shared 1 GiB block cache and up to
-sixteen 64 MiB write buffers. The redb backend uses a 1 GiB cache. Queues, connections
+four 64 MiB write buffers per shard (1 GiB total). The redb backend uses a 1 GiB cache. Queues, connections
 and other process allocations use additional memory. Large values can spill to disk
 without an additional resident payload cache.
 
@@ -459,7 +460,7 @@ Monitor free space in the data directory and allow headroom for compaction and s
 A full filesystem can affect all feeds on that capture.
 
 Inspect `GET /api/rust/source/subscriptions` on each capture. The `node_store` object reports
-`backend`, `active_namespaces`, `live_bytes` (including `spill_bytes`) and
+`backend`, `db_count`, `active_namespaces`, `live_bytes` (including `spill_bytes`) and
 cumulative `local_dispatches`. Several namespaces can occupy the same database. The cumulative
 `local_source_rows` and `local_source_bytes` count references admitted by each local reader.
 Two feeds borrowing 100 rows each add 200 to the row counter. The node charges the raw data once.
@@ -470,7 +471,7 @@ When a downstream stalls, `shared_producers[].pinned_intervals` shows how many l
 protect raw data from reclamation. Check each subscriber's progress when investigating disk growth.
 Setting `enable-data-sharing = false`
 in the server's `[debug.event-store]` section disables upstream subscription sharing. The capture
-continues to use one database and can still dispatch local SQL reads directly.
+continues to share its event store and can still dispatch local SQL reads directly.
 
 Keep the SQL metadata schema and any required redo archive when restarting or moving a workload. For managed
 failover the manifest can be recovered from PD's etcd. The local sorter and remote redo cache have different

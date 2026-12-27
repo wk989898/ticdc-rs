@@ -2585,6 +2585,17 @@ impl Service {
                     config.sorter.clone(),
                 )
                 .await?;
+                let codec = config
+                    .keyspace
+                    .as_ref()
+                    .map(|scope| crate::keyspace::Codec::txn(scope.id))
+                    .transpose()?
+                    .unwrap_or_default();
+                let span = match &header.operation {
+                    Operation::Span { route, .. } => Some(&route.span),
+                    _ => None,
+                };
+                pipeline.store.bind_spans(codec, span.into_iter())?;
                 if let Some(manager) = &config.encryption {
                     pipeline.store.enable_encryption(manager, &config.source_pd().await?).await?;
                 }

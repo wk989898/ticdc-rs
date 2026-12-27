@@ -414,6 +414,7 @@ pub(super) async fn connect(
         .copied()
         .collect::<Vec<_>>();
 
+    let fresh = cached.is_none();
     let mut puller = Puller::empty_reusing(
         pd,
         tables,
@@ -425,6 +426,12 @@ pub(super) async fn connect(
         cached,
     )
     .await?;
+    if fresh {
+        puller.pipeline.store.bind_spans(
+            pd.codec(),
+            subscriptions.iter().filter_map(|group| group.span.as_ref()),
+        )?;
+    }
     if !new_ids.is_empty() {
         // Lower only new paths before any initialized marker is admitted.
         // Until those paths resolve, publication cannot cross the CREATE.

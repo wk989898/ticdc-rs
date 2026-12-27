@@ -138,6 +138,17 @@ pub(super) struct Inputs {
 }
 
 impl Inputs {
+    pub(super) fn view<'a>(
+        &'a self,
+        db: &'a Database,
+        transaction: Option<&'a mut storage::Transaction>,
+    ) -> Result<View<'a>> {
+        if self.parts.is_empty() {
+            return db.view(transaction);
+        }
+        db.view_with_sources(transaction, self.parts.iter().map(|p| p.source.db.as_ref()))
+    }
+
     pub(super) fn owner(&self, ts: u64, key: &[u8]) -> Option<&Interval> {
         self.parts
             .iter()
