@@ -2081,6 +2081,22 @@ async fn read_ownership(
     }).await.context("worker ownership check timed out")?
 }
 
+// After readiness the read-only comparison may use the time before the next
+// renewal. Bound it even for long custom TTLs. It never supplies a DML proof.
+fn keepalive_check_deadline(
+    started: Instant,
+    next: Instant,
+    expires: Instant,
+    initial: bool,
+) -> Instant {
+    let deadline = if initial {
+        started + RPC
+    } else {
+        next.clamp(started + RPC, started + RPC * 2)
+    };
+    expires.min(deadline)
+}
+
 async fn keep_alive(
     mut lease_client: LeaseClient<Channel>,
     mut client: KvClient<Channel>,
@@ -2120,8 +2136,16 @@ async fn keep_alive(
                     let next = sent_at + Duration::from_secs((confirmed_ttl.min(ttl) / 3).max(1) as u64);
                     let ownership = checks.lock().await;
                     let started = Instant::now();
-                    read_ownership(&mut client, &ownership, etcd_cluster, expires.min(Instant::now() + RPC)).await?;
-                    crate::ticdc_metrics::CAPTURE.etcd_health.observe(started.elapsed().as_secs_f64());
+                    let deadline =
+                        keepalive_check_deadline(started, next, expires, ready.is_some());
+                    read_ownership(&mut client, &ownership, etcd_cluster, deadline).await?;
+                    ensure!(
+                        Instant::now() < expires,
+                        "etcd lease confirmation deadline elapsed"
+                    );
+                    crate::ticdc_metrics::CAPTURE
+                        .etcd_health
+                        .observe(started.elapsed().as_secs_f64());
                     drop(ownership);
                     if let Some(ready) = ready.take() {
                         let _ = ready.send(());
@@ -2447,6 +2471,44 @@ mod failover_tests {
 #[cfg(test)]
 mod resignation_tests {
     use super::*;
+
+    #[test]
+    fn periodic_ownership_reads_can_use_the_remaining_renewal_interval() {
+        let sent = Instant::now();
+        let next = sent + Duration::from_secs(3);
+        let expires = sent + Duration::from_secs(10);
+        let started = sent + Duration::from_millis(50);
+        assert_eq!(
+            keepalive_check_deadline(started, next, expires, true),
+            started + RPC
+        );
+        // The default ten-second lease can tolerate a 2.3 s linearizable
+        // read after renewal without postponing the next heartbeat.
+        let periodic = keepalive_check_deadline(started, next, expires, false);
+        assert!(periodic > started + Duration::from_millis(2300));
+        assert_eq!(periodic, next);
+    }
+
+    #[test]
+    fn renewal_checks_bound_long_intervals_and_never_extend_the_lease() {
+        let now = Instant::now();
+        let next = now + Duration::from_secs(20);
+        let expires = now + Duration::from_secs(60);
+        assert_eq!(
+            keepalive_check_deadline(now, next, expires, false),
+            now + RPC * 2
+        );
+        // A delayed keepalive response still leaves the normal RPC budget,
+        // unless the lease itself runs out first.
+        assert_eq!(
+            keepalive_check_deadline(now, now, expires, false),
+            now + RPC
+        );
+        let short = now + Duration::from_millis(100);
+        for initial in [false, true] {
+            assert_eq!(keepalive_check_deadline(now, now, short, initial), short);
+        }
+    }
 
     #[test]
     fn keepalive_acknowledgements_preserve_distinct_fencing_causes() {
