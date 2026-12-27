@@ -13,6 +13,17 @@ impl serde_json::ser::Formatter for JsonFormatter {
         writer: &mut W,
         fragment: &str,
     ) -> std::io::Result<()> {
+        let bytes = fragment.as_bytes();
+        // Skip UTF-8 decoding on long fragments without HTML escapes or the
+        // leading byte of U+2028/U+2029. Short keys use the scalar loop below.
+        if bytes.len() >= 32
+            && !bytes.contains(&b'&')
+            && !bytes.contains(&b'<')
+            && !bytes.contains(&b'>')
+            && !bytes.contains(&0xe2)
+        {
+            return writer.write_all(bytes);
+        }
         let mut start = 0;
         for (index, c) in fragment.char_indices() {
             let escaped = match c {
@@ -23,11 +34,11 @@ impl serde_json::ser::Formatter for JsonFormatter {
                 '\u{2029}' => b"\\u2029",
                 _ => continue,
             };
-            writer.write_all(&fragment.as_bytes()[start..index])?;
+            writer.write_all(&bytes[start..index])?;
             writer.write_all(escaped)?;
             start = index + c.len_utf8();
         }
-        writer.write_all(&fragment.as_bytes()[start..])
+        writer.write_all(&bytes[start..])
     }
 }
 
@@ -99,4 +110,29 @@ pub(crate) fn offsets(table: &Table, selector: Option<&crate::filter::ColumnFilt
         .collect::<std::collections::BTreeMap<_, _>>()
         .into_values()
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_fragments_preserve_go_escaping_at_byte_boundaries() -> Result<()> {
+        for len in [0, 30, 31, 32, 33, 128] {
+            let prefix = "x".repeat(len);
+            for (input, expected) in [
+                ("文字", "文字"),
+                ("€", "€"),
+                ("<&>", r"\u003c\u0026\u003e"),
+                ("\u{2028}\u{2029}", r"\u2028\u2029"),
+            ] {
+                let text = format!("{prefix}{input}\\\"{prefix}");
+                assert_eq!(
+                    String::from_utf8(bytes(&text)?)?,
+                    format!(r#""{prefix}{expected}\\\"{prefix}""#)
+                );
+            }
+        }
+        Ok(())
+    }
 }
