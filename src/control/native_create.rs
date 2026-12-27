@@ -1562,11 +1562,14 @@ mod tests {
             unsupported["consistent"]["flush_interval"] = json!(750);
             assert_layout_admission(&unsupported, uri).await;
             unsupported["consistent"]["flush_worker_num"] = json!(2);
-            assert!(runtime_guard(&unsupported, uri)
-                .await
-                .unwrap_err()
-                .to_string()
-                .contains("flush-worker-num=2"));
+            // Transaction ordering rejects SQL redo before individual options are checked.
+            let expected = if crate::sorter::SORTER_TXN {
+                "ordered transactions require a MySQL or TiDB sink without redo"
+            } else {
+                "flush-worker-num=2"
+            };
+            let error = runtime_guard(&unsupported, uri).await.unwrap_err();
+            assert!(error.to_string().contains(expected), "{error:#}");
         }
     }
     #[tokio::test]
