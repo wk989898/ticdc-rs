@@ -12,13 +12,21 @@ mod backend;
 #[cfg(not(any(feature = "sorter-lsm", feature = "sorter-btree")))]
 compile_error!("enable sorter-lsm or sorter-btree to build ticdc-rs");
 
+#[cfg(not(feature = "sorter-btree"))]
+mod routing;
+#[cfg(not(feature = "sorter-btree"))]
+use routing::Routing;
+#[cfg(feature = "sorter-btree")]
+#[derive(Default)]
+struct Routing;
+
 mod database;
 pub(crate) use database::Node;
 use database::WriteTransaction;
 pub(super) use database::{Database, View};
 pub(super) type Slice = Box<[u8]>;
 
-/// A capture shares one engine across all feeds. Keep its cache independent
+/// A capture shares its event store across all feeds. Keep its cache independent
 /// of changefeed flow control, as in the TiCDC event store.
 #[derive(Clone, Copy)]
 enum Memory {
@@ -38,8 +46,7 @@ impl Memory {
     fn write_buffers(self) -> (usize, i32) {
         match self {
             // Native Pebble splits 1 GiB of 64 MiB memtables across its DBs.
-            // The capture here owns a single RocksDB instance.
-            Self::Capture => (64 << 20, 16),
+            Self::Capture => (64 << 20, 16 / routing::SHARDS as i32),
             Self::Standalone(bytes) => ((bytes / 8).clamp(256 << 10, 8 << 20) as usize, 2),
         }
     }

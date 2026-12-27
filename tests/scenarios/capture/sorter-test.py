@@ -57,7 +57,9 @@ def unlock_row(connection,proc):
 
 try:
     print(f'Disk sorter integration artifacts: {run}',flush=True)
-    # Limit glibc arena retention on hosts with many CPU cores during the RSS check.
+    # Keep debug worker stacks and glibc arenas from scaling with host CPU
+    # count during the RSS check. The RocksDB write pools are independent.
+    base.setdefault('TOKIO_WORKER_THREADS', '8')
     base.setdefault('MALLOC_ARENA_MAX', '2')
     base.pop('SINK_URI',None);base.pop('KAFKA_ROUTES_JSON',None)
     if not is_mysql:
@@ -76,11 +78,12 @@ try:
     caught(feed)
     memory_before=rss(server.pid)
     connection,held=row_lock(f'{db}.b')
-    # Exceed one native-sized 64 MiB memtable with data and index entries.
-    payload_size = 16 << 10
-    payload_bytes = 4096 * payload_size
-    values=','.join(f"({i},{i},REPEAT('q',{payload_size}))" for i in range(2,2049))
-    txn=json.loads(sql(f"SET tidb_enable_1pc=OFF; SET tidb_enable_async_commit=OFF; BEGIN; UPDATE {db}.a SET n=11,payload=REPEAT('q',{payload_size}) WHERE id=1; INSERT INTO {db}.a VALUES {values}; UPDATE {db}.b SET n=12,payload=REPEAT('q',{payload_size}) WHERE id=1; INSERT INTO {db}.b VALUES {values}; COMMIT; SELECT @@tidb_last_txn_info"))
+    # Exceed a 64 MiB memtable on table A even if B hashes to a different DB.
+    a_size, b_size = 32 << 10, 1 << 10
+    payload_bytes = 2048 * (a_size + b_size)
+    def values(size):
+        return ','.join(f"({i},{i},REPEAT('q',{size}))" for i in range(2,2049))
+    txn=json.loads(sql(f"SET tidb_enable_1pc=OFF; SET tidb_enable_async_commit=OFF; BEGIN; UPDATE {db}.a SET n=11,payload=REPEAT('q',{a_size}) WHERE id=1; INSERT INTO {db}.a VALUES {values(a_size)}; UPDATE {db}.b SET n=12,payload=REPEAT('q',{b_size}) WHERE id=1; INSERT INTO {db}.b VALUES {values(b_size)}; COMMIT; SELECT @@tidb_last_txn_info"))
     wait(lambda:blocked('b', connection),'large cross-region transaction blocked after writing A')
     state=info(feed);stats=state['sorter_stats'];(run/'blocked-stats.json').write_text(json.dumps(stats,indent=2))
     assert state['checkpoint_tso']<txn['commit_ts']
@@ -93,12 +96,14 @@ try:
         node = json.load(response)['node_store']
     assert node['live_bytes'] >= payload_bytes and 'disk_quota_bytes' not in node, node
     session = sessions[0]
-    wait(lambda: any((session / 'rocksdb').glob('*.sst')) or (session / 'events.redb').is_file(),
+    expected = 4 if node['backend'] == 'rocksdb' else 1
+    assert node['db_count'] == expected, node
+    wait(lambda: any((session / 'rocksdb').glob('*/*.sst')) or (session / 'events.redb').is_file(),
          'event store flushes the large transaction to disk')
     assert stats['max_batch_bytes']<=limits['memory_quota_bytes']//4 and stats['max_batch_rows']<=256,stats
     memory_peak=rss(server.pid)
     (run/'memory.json').write_text(json.dumps(dict(before=memory_before,peak=memory_peak,payload_bytes=payload_bytes)))
-    check('spills a 64 MiB cross-region transaction and reads bounded batches without exposing partial rows or advancing its checkpoint')
+    check('spills a 66 MiB cross-region transaction and reads bounded batches without exposing partial rows or advancing its checkpoint')
     stop(server,crash=True)
     assert sql(f'SELECT COUNT(*) FROM {db}.a',True)=='1'
     unlock_row(connection,held)
@@ -108,12 +113,11 @@ try:
     assert sessions, 'a killed worker must leave its node cache for this recovery test'
     damaged = []
     for session in sessions:
-        cache = session / 'rocksdb' / 'CURRENT'
-        if not cache.is_file():
-            cache = session / 'events.redb'
-        assert cache.is_file(), f'missing sorter backend files in {session}'
-        cache.write_bytes(b'crashed cache is deliberately invalid\n')
-        damaged.append(cache)
+        caches = list((session / 'rocksdb').glob('*/CURRENT')) + list(session.glob('events.redb'))
+        assert len(caches) == expected, caches
+        for cache in caches:
+            cache.write_bytes(b'crashed cache is deliberately invalid\n')
+            damaged.append(cache)
     (run/'corrupted-cache.txt').write_text('\n'.join(str(p) for p in damaged))
     server=launch();same(feed,f'{db}.a');same(feed,f'{db}.b')
     assert all(not session.exists() for session in sessions), sessions
@@ -174,8 +178,8 @@ try:
     assert info('quota')['state']=='stopped'
     for id in [feed,'quota','snap']:api('DELETE',f'/{id}')
     assert len(sorter_sessions()) == 1
-    assert len(list((run / 'state').rglob('rocksdb/CURRENT'))) + len(list((run / 'state').rglob('events.redb'))) == 1
-    check('retains just one node engine after removing the feeds')
+    assert len(list((run / 'state').rglob('rocksdb/*/CURRENT'))) + len(list((run / 'state').rglob('events.redb'))) == expected
+    check('retains only the capture event store after removing the feeds')
     if memory_before is not None and memory_peak is not None:
         # The shared engine can retain prewrites, committed records and one
         # cached read of this batch. Keep the original 64 MiB allowance for

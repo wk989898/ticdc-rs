@@ -1711,6 +1711,7 @@ impl Puller {
         )
         .await?;
         puller.template.filter_loop = filter_loop;
+        puller.pipeline.store.bind_spans(pd.codec(), span.iter())?;
         if let Some(span) = span {
             puller.spans = vec![(span.start.clone(), span.end.clone())];
             puller.starts = vec![(

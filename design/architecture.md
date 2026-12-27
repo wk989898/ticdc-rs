@@ -121,7 +121,20 @@ validated recovery state, and can rescan TiKV while the required MVCC history re
 
 ### Capture-local event store
 
-Each managed capture opens one sorter database under `<data-dir>/event-store/session-<uuid>`.
+Each managed capture opens one event store under `<data-dir>/event-store/session-<uuid>`.
+With RocksDB, the store opens four databases in `rocksdb/0000` through `rocksdb/0003`.
+Each has a write queue and two workers. As in TiCDC's EventStore, the shard is
+`SeaHash(little-endian physical table ID || comparable span start) % 4`.
+A whole table uses the comparable record prefix. The NextGen hash includes the transactional
+keyspace prefix in the encoded start key. A writer keeps its original routing
+when it reuses buffered rows across a reconnect. The redb backend uses one database.
+
+A writer submits one batch to each affected shard and waits for every result. Readers
+take the shard snapshots together under the publication locks of the namespaces they
+read, including borrowed sources. Scans merge the ordered shard iterators before applying
+pending edits. A failed write makes that namespace unavailable for new reads and writes.
+Existing snapshots stay valid. Recovery uses a new namespace and the confirmed checkpoint.
+
 Source producers, maintainers and dispatcher staging areas lease separate eight-byte key prefixes.
 The storage layer scopes point reads, scans, writes and range deletion to the lease. The last reader
 releases the prefix. A restart opens a new session and recovers from confirmed progress.
@@ -130,7 +143,7 @@ A producer stores each committed event once for compatible subscriptions. The up
 keyspace, before-image requirements, loop filter and sorter settings must agree. The producer's
 physical ranges must cover the request and its retained interval must include the requested start TSO.
 Nonuniform recovery positions use a private producer. The capture fixes one index layout when
-it opens its database. All namespaces and their readers inherit that layout, regardless of
+it opens its event store. All namespaces and their readers inherit that layout, regardless of
 which changefeed subscribes first. Transaction-mode range probes filter raw keys within the commit window.
 
 For a local subscription, the capture verifies a single-use offer bound to the subscription. It sends
@@ -223,7 +236,7 @@ A scan for timestamps, counts or logical sizes copies only the length header
 from the value. A row scan reads the payload from the same iterator. Delivery
 decisions are stored only when needed and belong to the consuming writer.
 Pending two-phase commit records and large payload reference tracking are
-separate. The Rust encoding, namespace leases and shared RocksDB or redb instance
+separate. The Rust encoding, namespace leases and shared event store
 are private to a capture session. They do not provide Pebble file compatibility.
 
 [Event keys and ranges](../src/capture/sorter/events.rs) · [Reader merge](../src/capture/sorter/inputs.rs)

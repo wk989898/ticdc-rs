@@ -1,109 +1,309 @@
-//! Physical RocksDB instance shared by all namespaces in a capture.
-use super::{blocking, failure, Slice, WriteTransaction};
+//! Capture-local RocksDB shards share a block cache and own their write queues.
+//! Standalone sorters and the durable schema store each use one unsharded DB.
+use super::{
+    blocking, failure,
+    routing::{Routing, SHARDS},
+    Memory, Slice, WriteTransaction,
+};
 use anyhow::Result;
 use rocksdb::{
     BlockBasedOptions, Cache, DBCompressionType, Options, ReadOptions, Snapshot, WriteBatch,
     WriteOptions, DB,
 };
-use std::{ops::Range, path::Path};
+use std::{
+    ops::Range,
+    path::Path,
+    sync::{mpsc, Arc, Mutex},
+    thread,
+};
 
-pub(super) struct Engine(DB);
-pub(super) type View<'a> = Snapshot<'a>;
+const WRITERS: usize = 2;
+
+struct Job {
+    batch: WriteBatch,
+    done: mpsc::Sender<Result<()>>,
+}
+
+struct Shard {
+    db: Arc<DB>,
+    #[cfg(test)]
+    fail_next: std::sync::atomic::AtomicBool,
+    queue: Option<mpsc::Sender<Job>>,
+    workers: Vec<thread::JoinHandle<()>>,
+}
+
+impl Shard {
+    fn open(db: DB, index: Option<usize>) -> Result<Self> {
+        let mut shard = Self {
+            #[cfg(test)]
+            fail_next: Default::default(),
+            db: Arc::new(db),
+            queue: None,
+            workers: Vec::new(),
+        };
+        if let Some(index) = index {
+            let (sender, receiver) = mpsc::channel::<Job>();
+            shard.queue = Some(sender);
+            let receiver = Arc::new(Mutex::new(receiver));
+            for worker in 0..WRITERS {
+                let receiver = receiver.clone();
+                let db = shard.db.clone();
+                shard.workers.push(
+                    thread::Builder::new()
+                        .name(format!("event-{index}-{worker}"))
+                        .spawn(move || {
+                            let mut options = WriteOptions::default();
+                            options.disable_wal(true);
+                            loop {
+                                let job = receiver.lock().unwrap().recv();
+                                let Ok(job) = job else { break };
+                                let result = db.write_opt(job.batch, &options).map_err(failure);
+                                let _ = job.done.send(result);
+                            }
+                        })
+                        .map_err(failure)?,
+                );
+            }
+        }
+        Ok(shard)
+    }
+}
+
+impl Drop for Shard {
+    fn drop(&mut self) {
+        drop(self.queue.take());
+        for worker in self.workers.drain(..) {
+            let _ = worker.join();
+        }
+    }
+}
+
+pub(super) struct Engine(Vec<Shard>);
+pub(super) type View<'a> = Vec<Snapshot<'a>>;
 
 impl Engine {
-    #[cfg(feature = "failpoints")]
-    pub(super) fn flush_for_inspection(&self) -> Result<()> {
-        blocking(|| self.0.flush()).map_err(failure)
+    #[cfg(test)]
+    pub(super) fn fail_next(&self, index: usize) {
+        self.0[index]
+            .fail_next
+            .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
-    pub(super) fn open(path: &Path, memory: super::Memory) -> Result<Self> {
+    pub(super) fn shard_count(&self) -> usize {
+        self.0.len()
+    }
+
+    #[cfg(feature = "failpoints")]
+    pub(super) fn flush_for_inspection(&self) -> Result<()> {
+        blocking(|| {
+            self.0
+                .iter()
+                .try_for_each(|s| s.db.flush().map_err(failure))
+        })
+    }
+
+    pub(super) fn open(path: &Path, memory: Memory) -> Result<Self> {
         blocking(|| {
             let (buffer_bytes, buffers) = memory.write_buffers();
             let cache = Cache::new_lru_cache(memory.cache_bytes());
             let mut blocks = BlockBasedOptions::default();
             blocks.set_block_size(32 << 10);
             blocks.set_block_cache(&cache);
-
+            let capture = matches!(memory, Memory::Capture);
             let mut options = Options::default();
+            if capture {
+                blocks.set_bloom_filter(10.0, false);
+                options.set_max_open_files(10_000);
+                // RocksDB assigns two of eight jobs to flushes and six to compaction.
+                options.set_max_background_jobs(8);
+                options.set_level_zero_file_num_compaction_trigger(20);
+                options.set_level_zero_slowdown_writes_trigger(-1);
+                options.set_level_zero_stop_writes_trigger(i32::MAX);
+                options.set_target_file_size_base(64 << 20);
+            } else {
+                options.set_max_background_jobs(2);
+            }
             options.create_if_missing(true);
             options.set_block_based_table_factory(&blocks);
-            // RocksDB's default 4 MiB allocation exceeds the smallest feed quotas.
             options.set_manifest_preallocation_size(64 << 10);
             options.set_write_buffer_size(buffer_bytes);
             options.set_max_write_buffer_number(buffers);
-            options.set_max_background_jobs(2);
             options.set_compression_type(DBCompressionType::Snappy);
-            DB::open(&options, path.join("rocksdb"))
-                .map(Self)
-                .map_err(failure)
+            let root = path.join("rocksdb");
+            if !capture {
+                return Ok(Self(vec![Shard::open(
+                    DB::open(&options, root).map_err(failure)?,
+                    None,
+                )?]));
+            }
+            std::fs::create_dir_all(&root).map_err(failure)?;
+            let mut shards = Vec::with_capacity(SHARDS);
+            for i in 0..SHARDS {
+                let db = DB::open(&options, root.join(format!("{i:04}"))).map_err(failure)?;
+                shards.push(Shard::open(db, Some(i))?);
+            }
+            Ok(Self(shards))
         })
     }
 
-    pub(super) fn write(&self, tx: WriteTransaction) -> Result<()> {
-        self.write_batch(tx, false)
-    }
-
     pub(super) fn write_schema(&self, tx: WriteTransaction) -> Result<()> {
-        self.write_batch(tx, true)
+        self.write_batch(tx, &Routing::default(), true)
     }
 
-    fn write_batch(&self, tx: WriteTransaction, durable: bool) -> Result<()> {
-        let mut batch = WriteBatch::default();
+    pub(super) fn write(&self, tx: WriteTransaction, route: &Routing) -> Result<()> {
+        self.write_batch(tx, route, false)
+    }
+
+    fn write_batch(&self, tx: WriteTransaction, route: &Routing, durable: bool) -> Result<()> {
+        let mut batches: Vec<Option<WriteBatch>> = (0..self.0.len()).map(|_| None).collect();
         for (key, value) in tx.changes {
+            let index = if batches.len() == 1 {
+                0
+            } else {
+                route.point(&key)
+            };
+            let batch = batches[index].get_or_insert_default();
             match value {
                 Some(value) => batch.put(key, value),
                 None => batch.delete(key),
             }
         }
         for range in tx.retirement {
-            batch.delete_range(range.start, range.end);
+            // Namespace retirement and transaction-order ranges can span DBs.
+            let affected = if batches.len() == 1 {
+                &mut batches[..]
+            } else if let Some(i) = route.single_shard(&range) {
+                &mut batches[i..=i]
+            } else {
+                &mut batches[..]
+            };
+            for batch in affected {
+                batch
+                    .get_or_insert_default()
+                    .delete_range(&range.start, &range.end);
+            }
         }
-        if !batch.is_empty() {
-            // A new sorter session rebuilds from the durable changefeed checkpoint.
-            let mut options = WriteOptions::default();
-            options.disable_wal(!durable);
-            blocking(|| self.0.write_opt(batch, &options)).map_err(failure)?;
+        if batches.iter().all(Option::is_none) {
+            return Ok(());
         }
-        Ok(())
+        blocking(|| {
+            if batches.len() == 1 {
+                let mut options = WriteOptions::default();
+                options.disable_wal(!durable);
+                return self.0[0]
+                    .db
+                    .write_opt(batches.pop().unwrap().unwrap(), &options)
+                    .map_err(failure);
+            }
+            // One outstanding batch per namespace per DB. Drain all completions
+            // even on failure so retirement can never race a late write.
+            let (done, results) = mpsc::channel();
+            let mut pending = 0;
+            let mut outcome = Ok(());
+            for (shard, batch) in self.0.iter().zip(batches) {
+                if let Some(batch) = batch {
+                    #[cfg(test)]
+                    if shard
+                        .fail_next
+                        .swap(false, std::sync::atomic::Ordering::Relaxed)
+                    {
+                        outcome = Err(failure("injected shard write failure"));
+                        continue;
+                    }
+                    let job = Job {
+                        batch,
+                        done: done.clone(),
+                    };
+                    if shard.queue.as_ref().unwrap().send(job).is_err() {
+                        outcome = Err(failure("event store write queue closed"));
+                        break;
+                    }
+                    pending += 1;
+                }
+            }
+            drop(done);
+            for _ in 0..pending {
+                outcome = outcome.and(results.recv().map_err(failure)?);
+            }
+            outcome
+        })
     }
 
     pub(super) fn view(&self) -> Result<View<'_>> {
-        Ok(self.0.snapshot())
+        Ok(self.0.iter().map(|s| s.db.snapshot()).collect())
     }
 
-    pub(super) fn get(view: &View<'_>, key: &[u8]) -> Result<Option<Slice>> {
-        Ok(view.get(key).map_err(failure)?.map(Vec::into_boxed_slice))
+    pub(super) fn get(view: &View<'_>, key: &[u8], route: &Routing) -> Result<Option<Slice>> {
+        let i = if view.len() == 1 { 0 } else { route.point(key) };
+        Ok(view[i]
+            .get(key)
+            .map_err(failure)?
+            .map(Vec::into_boxed_slice))
     }
 
-    pub(super) fn value_len(&self, key: &[u8]) -> Result<Option<usize>> {
-        Ok(self.0.get_pinned(key).map_err(failure)?.map(|v| v.len()))
+    pub(super) fn value_len(&self, key: &[u8], route: &Routing) -> Result<Option<usize>> {
+        let i = if self.0.len() == 1 {
+            0
+        } else {
+            route.point(key)
+        };
+        Ok(self.0[i]
+            .db
+            .get_pinned(key)
+            .map_err(failure)?
+            .map(|v| v.len()))
     }
 
     pub(super) fn range<'a>(
         view: &'a View<'_>,
         bounds: Range<Vec<u8>>,
         value_limit: usize,
+        route: &Routing,
     ) -> Result<impl Iterator<Item = Result<(Slice, Slice, usize)>> + 'a> {
-        let mut options = ReadOptions::default();
-        options.set_iterate_upper_bound(bounds.end);
-        let mut iter = view.raw_iterator_opt(options);
-        iter.seek(bounds.start);
+        let views = if view.len() == 1 {
+            &view[..]
+        } else if let Some(i) = route.single_shard(&bounds) {
+            &view[i..=i]
+        } else {
+            &view[..]
+        };
+        let mut iters = Vec::with_capacity(views.len());
+        for snapshot in views {
+            let mut options = ReadOptions::default();
+            options.set_iterate_upper_bound(bounds.end.clone());
+            let mut iter = snapshot.raw_iterator_opt(options);
+            iter.seek(&bounds.start);
+            iter.status().map_err(failure)?;
+            iters.push(iter);
+        }
+        // Compare borrowed heads and copy only the winner. Keep the projection
+        // limit even for a transaction containing rows from every shard.
+        let mut advance: Option<usize> = None;
         let mut done = false;
         Ok(std::iter::from_fn(move || {
             if done {
                 return None;
             }
-            let Some((key, value)) = iter.item() else {
-                done = true;
-                return iter.status().err().map(|err| Err(failure(err)));
-            };
-            let item = (
+            if let Some(i) = advance.take() {
+                iters[i].next();
+                if !iters[i].valid() {
+                    if let Err(err) = iters[i].status() {
+                        done = true;
+                        return Some(Err(failure(err)));
+                    }
+                }
+            }
+            let (i, (key, value)) = iters
+                .iter()
+                .enumerate()
+                .filter_map(|(i, iter)| iter.item().map(|item| (i, item)))
+                .min_by_key(|(_, (key, _))| *key)?;
+            advance = Some(i);
+            Some(Ok((
                 key.into(),
                 value[..value.len().min(value_limit)].into(),
                 value.len(),
-            );
-            iter.next();
-            Some(Ok(item))
+            )))
         }))
     }
 }

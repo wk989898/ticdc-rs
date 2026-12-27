@@ -706,9 +706,11 @@ try:
     assert any(p["pinned_intervals"] for p in subscriptions["shared_producers"]), subscriptions
     assert store["local_dispatches"] > 0 and store["active_namespaces"] > 1, store
     state = c.run / "state"
-    engines = list(state.rglob("rocksdb/CURRENT")) + list(state.rglob("events.redb"))
-    assert len(engines) == 1 and engines[0].is_relative_to(state / "event-store"), engines
-    print("PASS local ordered dispatch reads the capture's single sorter database", flush=True)
+    engines = list(state.rglob("rocksdb/*/CURRENT")) + list(state.rglob("events.redb"))
+    assert store["db_count"] == (4 if store["backend"] == "rocksdb" else 1), store
+    assert len(engines) == store["db_count"], engines
+    assert all(path.is_relative_to(state / "event-store") for path in engines), engines
+    print("PASS local ordered dispatch reads the capture's shared event store", flush=True)
     if c.is_mysql:
         parallel_locks(session)
     assert values() == "0\t0\t0\t0" and checkpoint() < t1
