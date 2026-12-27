@@ -1,4 +1,5 @@
 //! Encoded MQ record, shared by the wire protocols and transports.
+pub(crate) mod json;
 mod log_info;
 pub use log_info::{
     attach_message_log_info, build_message_log_info, set_checkpoint_message_log_info,

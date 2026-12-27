@@ -74,6 +74,39 @@ cargo test --locked streamed_images_match_sorted_payload_bytes
 make integration SINK=kafka CASES=wide_table
 ```
 
+Canal JSON and Simple JSON share sorted column offsets and serialize integer and
+text datums directly. Canal still determines JDBC types per row, since unsigned
+values can cross a type boundary. Simple uses the same escaping as Debezium.
+Run the following checks for these paths.
+
+```sh
+cargo test --locked cached_columns_preserve_per_row_unsigned_types_and_changed_values
+cargo test --locked typed_and_snapshot_rows_preserve_escaped_bytes_and_schema_version
+```
+
+## Kafka replication timing
+
+After [setting up the Classic cluster binaries](integration_tests/README.md),
+build a release binary and run the same case for each revision.
+
+```sh
+make release
+make integration SINK=kafka CASES=codec_throughput \
+  INTEGRATION_ARGS="--binary $PWD/target/release/ticdc-rs --timeout 520"
+```
+
+The case runs Canal JSON and Simple JSON on separate topics with one partition.
+Each table has a BIGINT primary key, a revision and 24 VARCHAR columns. After
+1,500 warm-up inserts, three waves each update all rows in batches of 100.
+Every wave compares the full upstream and downstream rows outside the timer.
+
+Each `codec_e2e` line in `runner.log` reports the upstream write time (`write_s`)
+and time from the first write until all downstream rows reach the expected
+revision (`total_s`, polled every 100 ms). Throughput uses `total_s`. Kafka,
+the consumer and downstream writes all contribute to this measurement. Use
+the microbenchmarks above to isolate CPU costs. The case checks correctness
+without imposing a throughput threshold.
+
 ## Failpoints
 
 Build with `cargo build --locked --features failpoints` to inject faults through

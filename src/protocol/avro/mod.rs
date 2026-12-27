@@ -242,7 +242,7 @@ impl Encoder {
         } else {
             self.encode(
                 topic,
-                plans.version(table)?,
+                table.schema_version,
                 key_plan,
                 values,
                 ts,
@@ -265,7 +265,7 @@ impl Encoder {
             let value = self
                 .encode(
                     topic,
-                    plans.version(table)?,
+                    table.schema_version,
                     plan,
                     values,
                     ts,

@@ -81,6 +81,7 @@ pub struct Table {
     pub deferred_validation: bool,
     pub filtered_data: bool,
     pub fingerprint: String,
+    pub(crate) schema_version: u64,
     wire_indexes: std::sync::Arc<[WireIndex]>,
     unique_schema: std::sync::Arc<std::sync::OnceLock<unique_schema::Parsed>>,
     pub(crate) sql_info: std::sync::Arc<std::sync::OnceLock<crate::sql_batch::CachedTable>>,
@@ -293,6 +294,7 @@ impl Table {
         ensure!(id > 0, "invalid view table ID");
         let mut table = Self::absent(db, name);
         table.id = id;
+        table.schema_version = v["update_timestamp"].as_u64().unwrap_or(0);
         let mut schema: Value = serde_json::from_str(&fingerprint(v, db, name))?;
         schema["view"] = v["view"].clone();
         table.fingerprint = schema.to_string();
@@ -321,6 +323,7 @@ impl Table {
             global_unique: false,
             virtual_unique: false,
             audit: Vec::new(),
+            schema_version: 0,
             wire_indexes: Default::default(),
             unique_schema: Default::default(),
             sql_info: Default::default(),
@@ -642,6 +645,7 @@ impl Table {
             force_replicate: v["force_replicate"] == true,
             deferred_validation: v["ticdc_rs_deferred_validation"] == true,
             filtered_data: v["ticdc_rs_filtered_data"] == true,
+            schema_version: v["update_timestamp"].as_u64().unwrap_or(0),
             wire_indexes: WireIndex::parse(v),
             unique_schema: Default::default(),
             sql_info: Default::default(),
@@ -3272,6 +3276,7 @@ mod tests {
             primary: true,
             integer: true,
             common: false,
+            schema_version: 0,
             wire_indexes: Default::default(),
             unique_schema: Default::default(),
             sql_info: Default::default(),

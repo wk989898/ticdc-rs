@@ -1036,7 +1036,7 @@ impl Pulsar {
                         let encoder =
                             canal::RowEncoder::new(table, &self.spec.canal, selector, &plans)?;
                         let plan = router.cached_plan(table, &plans)?;
-                        let mut buffers = crate::codec::WireBuffers::default();
+                        let mut buffers = crate::codec::TypedBuffers::default();
                         for row in rows {
                             let raw = if row.op_type == 2 { &row.old_value } else { &row.value };
                             if raw.is_empty() {

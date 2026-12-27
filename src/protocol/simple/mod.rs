@@ -4,9 +4,12 @@ pub(crate) mod bootstrap;
 pub(crate) mod decoder;
 mod schema;
 use crate::{
-    codec::Table,
+    codec::{Table, WireCell},
     large_message::{Compression, Spec as Large, TooLarge, RECORD_OVERHEAD},
-    message::Message,
+    message::{
+        json::{bytes as json_bytes, offsets, plain_text},
+        Message,
+    },
 };
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -104,14 +107,59 @@ pub struct Checksum {
     pub current: u32,
     pub previous: u32,
 }
+pub(crate) struct Projection {
+    selected: Vec<usize>,
+    keys: Vec<usize>,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Columns<'a, T: WireCell> {
+    Json(Image<'a, T>),
+    #[serde(skip_serializing)]
+    Avro(BTreeMap<String, avro::Datum>),
+}
+
+struct Image<'a, T> {
+    table: &'a Table,
+    values: &'a [T],
+    offsets: &'a [usize],
+}
+
+impl<T: WireCell> Serialize for Image<'_, T> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::{Error, SerializeMap};
+        let mut out = serializer.serialize_map(Some(self.offsets.len()))?;
+        for &i in self.offsets {
+            let col = &self.table.columns[i];
+            let value = &self.values[i];
+            if value.is_null() {
+                out.serialize_entry(&col.name, &())?;
+            } else if matches!(col.tp, 4 | 5 | 7 | 245 | 249..=252)
+                || (matches!(col.tp, 15 | 253 | 254) && col.flag & 128 != 0)
+            {
+                let cell = converted(col, value).map_err(S::Error::custom)?;
+                out.serialize_entry(&col.name, &cell)?;
+            } else if let Some(text) = plain_text(value) {
+                out.serialize_entry(&col.name, &text)?;
+            } else {
+                out.serialize_entry(&col.name, &value.json().to_string())?;
+            }
+        }
+        out.end()
+    }
+}
+
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Cell {
     Value(Value),
     Raw(Box<serde_json::value::RawValue>),
-    #[serde(skip_serializing)]
-    Avro(avro::Datum),
 }
+
 fn json_byte_string(mut bytes: &[u8]) -> Result<Box<serde_json::value::RawValue>> {
     let mut out = String::from("\"");
     while !bytes.is_empty() {
@@ -127,7 +175,8 @@ fn json_byte_string(mut bytes: &[u8]) -> Result<Box<serde_json::value::RawValue>
             ),
         };
         if valid > 0 {
-            let part = serde_json::to_string(std::str::from_utf8(&bytes[..valid])?)?;
+            // RawValue bypasses the outer formatter, so escape valid fragments here.
+            let part = String::from_utf8(json_bytes(&std::str::from_utf8(&bytes[..valid])?)?)?;
             out.push_str(&part[1..part.len() - 1]);
         }
         for _ in 0..bad {
@@ -140,7 +189,7 @@ fn json_byte_string(mut bytes: &[u8]) -> Result<Box<serde_json::value::RawValue>
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Envelope {
+struct Envelope<'a, T: WireCell = Value> {
     version: u8,
     #[serde(rename = "database", skip_serializing_if = "String::is_empty")]
     schema: String,
@@ -165,9 +214,9 @@ struct Envelope {
     #[serde(skip_serializing_if = "Option::is_none")]
     checksum: Option<Checksum>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    data: Option<BTreeMap<String, Cell>>,
+    data: Option<Columns<'a, T>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    old: Option<BTreeMap<String, Cell>>,
+    old: Option<Columns<'a, T>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     table_schema: Option<schema::TableSchema>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -182,7 +231,7 @@ fn zero_u64(v: &u64) -> bool {
 fn false_value(v: &bool) -> bool {
     !*v
 }
-impl Envelope {
+impl<T: WireCell> Envelope<'_, T> {
     fn new(kind: &str, ts: u64, build_ts: i64) -> Self {
         Self {
             version: 1,
@@ -211,30 +260,17 @@ pub fn now_ms() -> i64 {
         .unwrap_or_default()
         .as_millis() as i64
 }
-pub fn version(table: &Table) -> Result<u64> {
-    let v: Value = serde_json::from_str(&table.fingerprint)?;
-    Ok(v["update_timestamp"].as_u64().unwrap_or(0))
-}
-fn json_bytes(value: &impl Serialize) -> Result<Vec<u8>> {
-    Ok(String::from_utf8(serde_json::to_vec(value)?)?
-        .replace('&', "\\u0026")
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029")
-        .into_bytes())
-}
-fn native_marshal(value: &Envelope, cfg: &Config) -> Result<Vec<u8>> {
+fn native_marshal<T: WireCell>(value: &Envelope<'_, T>, cfg: &Config) -> Result<Vec<u8>> {
     cfg.compression().encode(if cfg.encoding_format == "avro" {
         avro::encode(value)?
     } else {
         json_bytes(value)?
     })
 }
-fn packet_with(
-    value: &Envelope,
+fn packet_with<'a, T: WireCell>(
+    value: &Envelope<'a, T>,
     cfg: &Config,
-    marshal: &impl Fn(&Envelope, &Config) -> Result<Vec<u8>>,
+    marshal: &impl Fn(&Envelope<'a, T>, &Config) -> Result<Vec<u8>>,
 ) -> Result<Message> {
     Ok(Message {
         value: marshal(value, cfg)?,
@@ -350,80 +386,83 @@ fn timestamp(text: &str) -> Result<Value> {
     };
     Ok(json!({"location":zone.name(),"value":value}))
 }
-fn columns(
-    table: &Table,
-    values: &[Value],
+fn converted(col: &crate::codec::Column, value: &impl WireCell) -> Result<Cell> {
+    let converted = match col.tp {
+        7 => timestamp(value.text().context("Simple timestamp is not text")?)?,
+        249..=252 => {
+            let raw = STANDARD.decode(value.text().context("Simple BLOB wire value")?)?;
+            if col.flag & 128 != 0 {
+                Value::String(STANDARD.encode(raw))
+            } else {
+                match String::from_utf8(raw) {
+                    Ok(text) => Value::String(text),
+                    Err(err) => return Ok(Cell::Raw(json_byte_string(err.as_bytes())?)),
+                }
+            }
+        }
+        15 | 253 | 254 => {
+            let escaped = value.text().context("Simple binary wire value")?;
+            let bytes = escaped
+                .split("\\x")
+                .skip(1)
+                .map(|b| u8::from_str_radix(b, 16))
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            Value::String(STANDARD.encode(bytes))
+        }
+        245 => Value::String(crate::json::checksum_from_text(
+            value.text().context("Simple JSON wire value")?,
+        )?),
+        4 => Value::String(
+            (value.json().as_f64().context("Simple FLOAT wire value")? as f32).to_string(),
+        ),
+        5 => Value::String(
+            value
+                .json()
+                .as_f64()
+                .context("Simple DOUBLE wire value")?
+                .to_string(),
+        ),
+        _ => unreachable!(),
+    };
+    Ok(Cell::Value(converted))
+}
+
+fn columns<'a, T: WireCell>(
+    table: &'a Table,
+    values: &'a [T],
     only_keys: bool,
     selector: Option<&crate::filter::ColumnFilter>,
     cfg: &Config,
-) -> Result<Option<BTreeMap<String, Cell>>> {
+    plans: &'a crate::mq::plans::Plans,
+) -> Result<Option<Columns<'a, T>>> {
     if cfg.encoding_format == "avro" {
-        return avro::columns(table, values, only_keys, selector);
+        return Ok(Some(Columns::Avro(avro::columns(
+            table, values, only_keys, selector,
+        )?)));
     }
     ensure!(
         values.len() == table.columns.len(),
         "Simple column count mismatch"
     );
-    let mut out = BTreeMap::new();
-    for (i, (col, value)) in table.columns.iter().zip(values).enumerate() {
-        if col.virtual_generated()
-            || selector.is_some_and(|s| !s.matches(&col.name))
-            || only_keys && !table.keys.iter().any(|(k, _)| *k == i)
-        {
-            continue;
-        }
-        if matches!(col.tp, 249..=252) && col.flag & 128 == 0 && !value.is_null() {
-            let raw = STANDARD.decode(value.as_str().context("Simple BLOB wire value")?)?;
-            if std::str::from_utf8(&raw).is_err() {
-                out.insert(col.name.clone(), Cell::Raw(json_byte_string(&raw)?));
-                continue;
-            }
-        }
-        let value = if value.is_null() {
-            Value::Null
-        } else {
-            match col.tp {
-                7 => timestamp(value.as_str().context("Simple timestamp is not text")?)?,
-                249..=252 => {
-                    let raw = STANDARD.decode(value.as_str().context("Simple BLOB wire value")?)?;
-                    Value::String(if col.flag & 128 != 0 {
-                        STANDARD.encode(raw)
-                    } else {
-                        String::from_utf8_lossy(&raw).into_owned()
-                    })
-                }
-                15 | 253 | 254 if col.flag & 128 != 0 => {
-                    let escaped = value.as_str().context("Simple binary wire value")?;
-                    let bytes = escaped
-                        .split("\\x")
-                        .skip(1)
-                        .map(|b| u8::from_str_radix(b, 16))
-                        .collect::<std::result::Result<Vec<_>, _>>()?;
-                    Value::String(STANDARD.encode(bytes))
-                }
-                245 => Value::String(crate::json::checksum_from_text(
-                    value.as_str().context("Simple JSON wire value")?,
-                )?),
-                4 => Value::String(
-                    (value.as_f64().context("Simple FLOAT wire value")? as f32).to_string(),
-                ),
-                5 => Value::String(
-                    value
-                        .as_f64()
-                        .context("Simple DOUBLE wire value")?
-                        .to_string(),
-                ),
-                _ => Value::String(
-                    value
-                        .as_str()
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| value.to_string()),
-                ),
-            }
-        };
-        out.insert(col.name.clone(), Cell::Value(value));
-    }
-    Ok((!out.is_empty()).then_some(out))
+    let projection = plans.simple.get_or_init(|| {
+        let selected = offsets(table, selector);
+        let keys = selected
+            .iter()
+            .copied()
+            .filter(|i| table.keys.iter().any(|(k, _)| k == i))
+            .collect();
+        Projection { selected, keys }
+    });
+    let offsets = if only_keys {
+        &projection.keys
+    } else {
+        &projection.selected
+    };
+    Ok((!offsets.is_empty()).then_some(Columns::Json(Image {
+        table,
+        values,
+        offsets,
+    })))
 }
 #[allow(clippy::too_many_arguments)]
 #[cfg(test)]
@@ -484,20 +523,20 @@ pub(crate) fn cached_row_values(
     )
 }
 #[allow(clippy::too_many_arguments)]
-fn row_values_with(
-    table: &Table,
+fn row_values_with<'a, T: WireCell>(
+    table: &'a Table,
     start_ts: u64,
     physical: i64,
     ts: u64,
-    after: Option<&[Value]>,
-    before: Option<&[Value]>,
+    after: Option<&'a [T]>,
+    before: Option<&'a [T]>,
     checksum: Option<Checksum>,
     cfg: &Config,
     max: usize,
     selector: Option<&crate::filter::ColumnFilter>,
     build_ts: i64,
-    marshal: &impl Fn(&Envelope, &Config) -> Result<Vec<u8>>,
-    plans: &crate::mq::plans::Plans,
+    marshal: &impl Fn(&Envelope<'a, T>, &Config) -> Result<Vec<u8>>,
+    plans: &'a crate::mq::plans::Plans,
 ) -> Result<Message> {
     let log_info = crate::message::RowLogInfo::from_values(table, start_ts, ts, after, before)?;
     let mut env = Envelope::new(
@@ -517,14 +556,14 @@ fn row_values_with(
     env.schema = table.target_db().into();
     env.table = table.target_name().into();
     env.table_id = physical;
-    env.schema_version = plans.version(table)?;
+    env.schema_version = table.schema_version;
     env.checksum = checksum;
     env.data = after
-        .map(|r| columns(table, r, false, selector, cfg))
+        .map(|r| columns(table, r, false, selector, cfg, plans))
         .transpose()?
         .flatten();
     env.old = before
-        .map(|r| columns(table, r, false, selector, cfg))
+        .map(|r| columns(table, r, false, selector, cfg, plans))
         .transpose()?
         .flatten();
     let full = packet_with(&env, cfg, marshal)?;
@@ -546,11 +585,11 @@ fn row_values_with(
     env.handle_key_only = true;
     env.claim_check_location = claim.as_ref().map_or(String::new(), |c| c.location.clone());
     env.data = after
-        .map(|r| columns(table, r, true, selector, cfg))
+        .map(|r| columns(table, r, true, selector, cfg, plans))
         .transpose()?
         .flatten();
     env.old = before
-        .map(|r| columns(table, r, true, selector, cfg))
+        .map(|r| columns(table, r, true, selector, cfg, plans))
         .transpose()?
         .flatten();
     let mut packet = packet_with(&env, cfg, marshal)?;
@@ -611,15 +650,15 @@ pub fn row(
     max: usize,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
-    let mut buffers = crate::codec::WireBuffers::default();
+    let mut buffers = crate::codec::TypedBuffers::default();
     let images = buffers.decode(table, row)?;
     decoded_row(table, row, images, cfg, max, selector, &Default::default())
 }
 
-pub(crate) fn decoded_row(
+pub(crate) fn decoded_row<T: WireCell>(
     table: &Table,
     row: &crate::cdcpb::event::Row,
-    images: crate::codec::WireImages<'_>,
+    images: crate::codec::WireImages<'_, T>,
     cfg: &Config,
     max: usize,
     selector: Option<&crate::filter::ColumnFilter>,
@@ -711,6 +750,66 @@ mod tests {
             checked += 1;
         }
         checked
+    }
+
+    #[test]
+    fn typed_and_snapshot_rows_preserve_escaped_bytes_and_schema_version() -> Result<()> {
+        use crate::codec::Datum;
+        let mut schema = serde_json::from_str::<Value>(include_str!(
+            "../../../tests/fixtures/sql-batch-native.json"
+        ))?["tables"]["pk"]
+            .take();
+        schema["update_timestamp"] = json!(123);
+        schema["cols"][1]["type"]["Tp"] = json!(253);
+        schema["cols"][2]["type"]["Tp"] = json!(252);
+        let table = Table::from_value(&schema, "db", "t")?;
+        let cfg = Config::default();
+        let plans = Default::default();
+        let data = [
+            Datum::Signed(i64::MIN),
+            Datum::Text("<&>\u{2028}\u{2029}".into()),
+            Datum::Text(STANDARD.encode(b"<\xff&").into()),
+        ];
+        let old = [Datum::Signed(i64::MIN), Datum::Null, Datum::Null];
+        let packet = row_values_with(
+            &table,
+            0,
+            8,
+            9,
+            Some(&data),
+            Some(&old),
+            None,
+            &cfg,
+            usize::MAX,
+            None,
+            10,
+            &native_marshal,
+            &plans,
+        )?;
+        let snapshot = cached_row_values(
+            &table,
+            8,
+            9,
+            Some(&data.map(Value::from)),
+            Some(&old.map(Value::from)),
+            None,
+            &cfg,
+            usize::MAX,
+            None,
+            10,
+            &plans,
+        )?;
+        assert_eq!(packet.value, snapshot.value);
+        assert_eq!(
+            std::str::from_utf8(&packet.value)?,
+            concat!(
+                r#"{"version":1,"database":"db","table":"t","tableID":8,"type":"UPDATE","#,
+                r#""commitTs":9,"buildTs":10,"schemaVersion":123,"data":{"id":"-9223372036854775808","#,
+                r#""u":"\u003c\u0026\u003e\u2028\u2029","v":"\u003c\ufffd\u0026"},"#,
+                r#""old":{"id":"-9223372036854775808","u":null,"v":null}}"#,
+            )
+        );
+        Ok(())
     }
 
     #[test]

@@ -1464,8 +1464,11 @@ impl Kafka {
             .map(|cfg| crate::canal::RowEncoder::new(table, cfg, selector, &plans))
             .transpose()?;
         let max = self.spec.max_message_bytes;
-        let typed = self.avro.is_none()
-            && (debezium.is_some() || (self.spec.simple.is_none() && canal.is_none()));
+        let simple_avro = self
+            .spec
+            .simple
+            .as_ref()
+            .filter(|c| c.encoding_format == "avro" && debezium.is_none());
         let mut datums = crate::codec::TypedBuffers::default();
         let mut buffers = crate::codec::WireBuffers::default();
         // Keep only encoded output, never clones of raw events or decoded columns.
@@ -1495,34 +1498,44 @@ impl Kafka {
             if routing.is_some() && routing_image_empty(row) {
                 continue;
             }
-            if typed {
+            let (batch, packet) = if self.avro.is_some() || simple_avro.is_some() {
+                let images = buffers.decode(table, row)?;
+                let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
+                    continue;
+                };
+                let packet = if let Some(avro) = &self.avro {
+                    avro.decoded_row(&topic, table, row, images, max, selector, &plans)
+                        .await?
+                } else {
+                    crate::simple::decoded_row(
+                        table,
+                        row,
+                        images,
+                        simple_avro.context("missing Simple Avro configuration")?,
+                        max,
+                        selector,
+                        &plans,
+                    )?
+                };
+                (batch, packet)
+            } else {
                 let images = datums.decode(table, row)?;
                 let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
                     continue;
                 };
-                if let Some(encoder) = &debezium {
-                    if let Some(packet) = encoder.row(row, images)? {
-                        batch.packets.push(packet);
+                let packet = if let Some(encoder) = &debezium {
+                    encoder.row(row, images)?
+                } else if let Some(config) = &self.spec.simple {
+                    crate::simple::decoded_row(table, row, images, config, max, selector, &plans)?
+                } else if let Some(encoder) = &canal {
+                    encoder.event(row, images, max)?
+                } else {
+                    if let Some(frame) = open.row(row, images)? {
+                        batch.frames.push(frame);
                     }
-                } else if let Some(frame) = open.row(row, images)? {
-                    batch.frames.push(frame);
-                }
-                continue;
-            }
-            let images = buffers.decode(table, row)?;
-            let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
-                continue;
-            };
-            let packet = if let Some(avro) = &self.avro {
-                avro.decoded_row(&topic, table, row, images, max, selector, &plans)
-                    .await?
-            } else if let Some(config) = &self.spec.simple {
-                crate::simple::decoded_row(table, row, images, config, max, selector, &plans)?
-            } else {
-                canal
-                    .as_ref()
-                    .context("missing Canal encoder")?
-                    .event(row, images, max)?
+                    continue;
+                };
+                (batch, packet)
             };
             if let Some(packet) = packet {
                 batch.packets.push(packet);

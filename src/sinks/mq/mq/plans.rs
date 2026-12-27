@@ -87,14 +87,9 @@ pub(crate) struct Plans {
     pub routing: OnceLock<PartitionPlan>,
     pub open: OnceLock<crate::open::Projection>,
     pub canal: OnceLock<crate::canal::Columns>,
+    pub simple: OnceLock<crate::simple::Projection>,
     pub debezium: OnceLock<crate::debezium::Schemas>,
     pub avro: crate::avro::Plans,
-    version: OnceLock<u64>,
-}
-impl Plans {
-    pub(crate) fn version(&self, table: &Table) -> Result<u64> {
-        Ok(*prepare(&self.version, || crate::simple::version(table))?)
-    }
 }
 pub(crate) fn prepare<T>(cell: &OnceLock<T>, build: impl FnOnce() -> Result<T>) -> Result<&T> {
     if let Some(value) = cell.get() {
@@ -125,9 +120,9 @@ mod tests {
         let second = table(20)?;
         assert_eq!(first.id, second.id);
         let old = cache.get(&first);
-        assert_eq!(old.version(&first)?, 10);
+        assert_eq!(first.schema_version, 10);
         let new = cache.get(&second);
-        assert_eq!(new.version(&second)?, 20);
+        assert_eq!(second.schema_version, 20);
         assert!(!Arc::ptr_eq(&new, &old));
         assert!(Arc::ptr_eq(&old, &cache.get(&table(10)?)));
         let mut changed = first.clone();
@@ -198,8 +193,10 @@ mod tests {
         let cache = Cache::default();
         let first = table(1)?;
         let active = cache.get(&first);
-        assert!(prepare(&active.version, || anyhow::bail!("incomplete schema")).is_err());
-        assert_eq!(active.version(&first)?, 1);
+        assert!(prepare(&active.canal, || anyhow::bail!("incomplete schema")).is_err());
+        let cfg = crate::canal::Config::default();
+        let _ = crate::canal::RowEncoder::new(&first, &cfg, None, &active)?;
+        let columns = active.canal.get().unwrap();
         for i in 2..=CAPACITY {
             cache.get(&table(i as u64)?);
         }
@@ -211,7 +208,7 @@ mod tests {
             cache.get(&table(1000 + i as u64)?);
         }
         assert!(!Arc::ptr_eq(&active, &cache.get(&first)));
-        assert_eq!(active.version(&first)?, 1);
+        assert!(std::ptr::eq(columns, active.canal.get().unwrap()));
         Ok(())
     }
 }
