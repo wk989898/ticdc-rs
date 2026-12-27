@@ -17,6 +17,23 @@ python3 -B tests/scenarios/run.py --list
 python3 -B tests/scenarios/run.py integration-resource-test.py
 ```
 
+## Row codec microbenchmarks
+
+Run the ignored benchmark on an otherwise idle host. Use the same Rust toolchain, build profile,
+features and CPU for both runs.
+
+```sh
+cargo test --locked --release codec_throughput -- --ignored --nocapture --test-threads=1
+```
+
+Each line reports the median nanoseconds per operation over seven samples after warm-up.
+The inputs contain 8, 64 or 256 integer columns. The 256-column case uses large row v2 offsets.
+`wire` and `wire_nulls` project one row into wire values, with every third stored column NULL in
+the second case. `sql` decodes one row into SQL literals. `route_open_update` includes decoding
+both images, column dispatch and Open Protocol framing. `debezium_update` includes both images
+and Debezium JSON with schemas enabled. Batch setup is outside the timed loop. These measurements
+exclude broker I/O, transaction scheduling and checkpoint advancement.
+
 ## Failpoints
 
 Build with `cargo build --locked --features failpoints` to inject faults through

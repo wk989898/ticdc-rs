@@ -1,0 +1,120 @@
+//! CPU-only microbenchmarks. Run with --release --ignored --nocapture --test-threads=1.
+use super::*;
+use crate::{cdcpb::event::Row, mq_route};
+use serde_json::json;
+use std::{hint::black_box, time::Instant};
+
+pub(super) fn fixture(width: usize, sparse: bool) -> Result<(Table, Row)> {
+    let mut schema = serde_json::from_str::<Value>(include_str!(
+        "../../../tests/fixtures/sql-batch-native.json"
+    ))?["tables"]["pk"]
+        .take();
+    let template = schema["cols"][2].clone();
+    for i in 3..width {
+        let mut column = template.clone();
+        column["id"] = json!(i + 1);
+        column["offset"] = json!(i);
+        column["name"] = json!({"O":format!("c{i}"),"L":format!("c{i}")});
+        schema["cols"].as_array_mut().unwrap().push(column);
+    }
+    schema["max_col_id"] = json!(width);
+    let table = Table::from_value(&schema, "bench", "items")?;
+    let mut key = table.prefix.clone();
+    key.extend_from_slice(&(42u64 ^ (1 << 63)).to_be_bytes());
+    let image = |seed: u8| {
+        let large = width > 255;
+        let (ids, nulls): (Vec<_>, Vec<_>) = (2..=width).partition(|i| !sparse || i % 3 != 0);
+        let mut raw = vec![128, u8::from(large)];
+        raw.extend_from_slice(&(ids.len() as u16).to_le_bytes());
+        raw.extend_from_slice(&(nulls.len() as u16).to_le_bytes());
+        for &id in ids.iter().chain(&nulls) {
+            raw.extend_from_slice(&(id as u32).to_le_bytes()[..if large { 4 } else { 1 }]);
+        }
+        for end in 1..=ids.len() {
+            raw.extend_from_slice(&(end as u32).to_le_bytes()[..if large { 4 } else { 2 }]);
+        }
+        raw.extend((0..ids.len()).map(|i| seed.wrapping_add(i as u8)));
+        raw
+    };
+    Ok((
+        table,
+        Row {
+            key,
+            value: image(1),
+            old_value: image(2),
+            op_type: 1,
+            commit_ts: 42,
+            ..Default::default()
+        },
+    ))
+}
+
+fn measure<T>(name: &str, width: usize, iterations: usize, mut f: impl FnMut() -> T) {
+    for _ in 0..32 {
+        black_box(f());
+    }
+    let mut samples = [0u128; 7];
+    for elapsed in &mut samples {
+        let start = Instant::now();
+        for _ in 0..iterations {
+            black_box(f());
+        }
+        *elapsed = start.elapsed().as_nanos() / iterations as u128;
+    }
+    samples.sort_unstable();
+    println!(
+        "codec_bench {name} width={width} median_ns={} iterations={iterations}",
+        samples[3]
+    );
+}
+
+#[test]
+#[ignore = "CPU microbenchmark, use --release --nocapture --test-threads=1"]
+fn codec_throughput() -> Result<()> {
+    let router = mq_route::Spec {
+        case_sensitive: true,
+        rules: vec![mq_route::Rule {
+            matcher: vec!["*.*".into()],
+            topic: String::new(),
+            partition: "columns".into(),
+            index: String::new(),
+            columns: vec!["u".into()],
+        }],
+    }
+    .compile(false)?;
+    for width in [8, 64, 256] {
+        let (table, row) = fixture(width, false)?;
+        let (_, sparse) = fixture(width, true)?;
+        let n = 300_000 / width;
+        for (name, raw) in [("wire", &row.value), ("wire_nulls", &sparse.value)] {
+            assert_eq!(table.wire_values(&row.key, raw)?.len(), width);
+            measure(name, width, n, || {
+                table.wire_values(&row.key, black_box(raw)).unwrap()
+            });
+        }
+        measure("sql", width, n, || {
+            table
+                .decode(black_box(&row.value), table.handle(&row.key).unwrap())
+                .unwrap()
+        });
+        let plan = router.plan(&table)?;
+        let mut buffers = WireBuffers::default();
+        let mut open = crate::open::RowEncoder::new(&table, None);
+        measure("route_open_update", width, n / 8, || {
+            let images = buffers.decode(&table, black_box(&row)).unwrap();
+            let partition = plan
+                .partition(images.routing_values().unwrap(), row.commit_ts)
+                .unwrap();
+            (partition, open.row(&row, images).unwrap().unwrap())
+        });
+        let cfg = crate::debezium::Config::default();
+        let encoder = crate::debezium::RowEncoder::new(&table, &cfg, None)?;
+        measure("debezium_update", width, n / 64, || {
+            encoder
+                .row(&row, buffers.decode(&table, black_box(&row)).unwrap())
+                .unwrap()
+                .unwrap()
+        });
+    }
+    Ok(())
+}

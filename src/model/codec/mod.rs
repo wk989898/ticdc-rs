@@ -5,9 +5,12 @@ use serde_json::Value;
 use std::{borrow::Cow, collections::HashMap};
 
 mod column_value;
+mod images;
+pub(crate) use images::{WireBuffers, WireImages};
 mod dml;
 pub(crate) mod global_index;
 mod identity;
+mod row_v2;
 mod unique_schema;
 pub(crate) use identity::schema_primary_keys;
 
@@ -1263,12 +1266,22 @@ impl Table {
     }
 
     pub fn wire_values(&self, key: &[u8], raw: &[u8]) -> Result<Vec<Value>> {
-        let handle = self.handle(key)?;
+        let mut values = Vec::with_capacity(self.columns.len());
+        self.wire_into(&self.handle(key)?, raw, &mut values)?;
+        Ok(values)
+    }
+
+    fn wire_into(
+        &self,
+        handle: &[Option<String>],
+        raw: &[u8],
+        values: &mut Vec<Value>,
+    ) -> Result<()> {
         let row = user_row(raw)?;
-        self.columns
-            .iter()
-            .enumerate()
-            .map(|(i, col)| {
+        values.clear();
+        values.reserve(self.columns.len());
+        for (i, col) in self.columns.iter().enumerate() {
+            let result = (|| -> Result<Value> {
                 if col.virtual_generated() {
                     return Ok(Value::Null);
                 }
@@ -1298,18 +1311,27 @@ impl Table {
                         }
                     });
                 }
-                if matches!(col.tp, 15 | 249..=254) {
-                    if let Some(Some(bytes)) = row.get(&col.id) {
-                        return col
-                            .wire_bytes(bytes)
-                            .with_context(|| format!("decode wire column {}", col.name));
+                if let Some(cell) = row.get(&col.id) {
+                    let Some(data) = cell else {
+                        return Ok(Value::Null);
+                    };
+                    // Preserve native signedness and avoid a SQL text roundtrip.
+                    match col.tp {
+                        1 | 2 | 3 | 8 | 9 if col.flag & 32 == 0 => {
+                            return Ok(Value::from(sint(data)?))
+                        }
+                        1 | 2 | 3 | 8 | 9 | 16 | 247 | 248 => return Ok(Value::from(uint(data)?)),
+                        15 | 249..=254 => return col.wire_bytes(data),
+                        246 => return Ok(Value::String(decimal(data)?)),
+                        _ => {}
                     }
                 }
-                let literal = self.projected_literal(i, col, &row, &handle, false)?;
+                let literal = self.projected_literal(i, col, &row, handle, false)?;
                 col.wire_literal(&literal)
-                    .with_context(|| format!("decode wire column {}", col.name))
-            })
-            .collect()
+            })();
+            values.push(result.with_context(|| format!("decode wire column {}", col.name))?);
+        }
+        Ok(())
     }
     /// Native chunk.Row.ToString uses unquoted comma-separated field values.
     pub(crate) fn log_row(&self, values: &[Value]) -> Result<String> {
@@ -2691,54 +2713,8 @@ pub fn decode_row(raw: &[u8]) -> Result<std::collections::HashMap<u64, Option<&[
     Ok(decode_row_parts(raw)?.values)
 }
 pub fn decode_row_parts(input: &[u8]) -> Result<DecodedRow<'_>> {
-    let mut raw = input;
-    let header = take(&mut raw, 6)?;
-    ensure!(
-        header[0] == 128,
-        "requires TiDB row format v2 (tidb_row_format_version=2)"
-    );
-    ensure!(header[1] & !3 == 0, "unknown rowcodec flags");
-    let count = u16::from_le_bytes(header[2..4].try_into()?) as usize;
-    let nulls = u16::from_le_bytes(header[4..6].try_into()?) as usize;
-    let (id_size, offset_size) = if header[1] & 1 != 0 { (4, 4) } else { (1, 2) };
-    let ids = take(&mut raw, (count + nulls) * id_size)?;
-    let offsets = take(&mut raw, count * offset_size)?;
-    let mut values = HashMap::with_capacity(count + nulls);
-    let mut start = 0;
-    for i in 0..count + nulls {
-        let id = uint(&ids[i * id_size..(i + 1) * id_size])?;
-        let data = if i < count {
-            let end = uint(&offsets[i * offset_size..(i + 1) * offset_size])? as usize;
-            ensure!(end >= start && end <= raw.len(), "invalid rowcodec offset");
-            let data = &raw[start..end];
-            start = end;
-            Some(data)
-        } else {
-            None
-        };
-        ensure!(values.insert(id, data).is_none(), "duplicate column id");
-    }
-    let trailer = &raw[start..];
-    let checksum = if header[1] & 2 != 0 {
-        ensure!(
-            !trailer.is_empty() && trailer[0] & 7 <= 2,
-            "invalid row checksum header"
-        );
-        ensure!(
-            trailer.len() == if trailer[0] & 8 != 0 { 9 } else { 5 },
-            "invalid row checksum length"
-        );
-        Some(RowChecksum {
-            version: trailer[0] & 7,
-            prefix: &input[..input.len() - trailer.len() + 1],
-            current: u32::from_le_bytes(trailer[1..5].try_into()?),
-            extra: (trailer.len() == 9)
-                .then(|| u32::from_le_bytes(trailer[5..9].try_into().unwrap())),
-        })
-    } else {
-        ensure!(trailer.is_empty(), "unexpected rowcodec trailing data");
-        None
-    };
+    let (view, checksum) = row_v2::View::parse(input)?;
+    let values = view.materialize()?;
     Ok(DecodedRow { values, checksum })
 }
 
@@ -2747,18 +2723,20 @@ struct LegacyDatum<'a> {
     value: Option<Cow<'a, [u8]>>,
 }
 enum RowValues<'a> {
+    View(row_v2::View<'a>),
     Current(std::collections::HashMap<u64, Option<&'a [u8]>>),
     Legacy(std::collections::HashMap<u64, LegacyDatum<'a>>),
 }
 impl RowValues<'_> {
     fn kind(&self, id: &u64) -> Option<u8> {
         match self {
-            Self::Current(_) => None,
+            Self::View(_) | Self::Current(_) => None,
             Self::Legacy(row) => row.get(id).map(|datum| datum.kind),
         }
     }
     fn get(&self, id: &u64) -> Option<Option<&[u8]>> {
         match self {
+            Self::View(view) => view.get(*id),
             Self::Current(row) => row.get(id).copied(),
             Self::Legacy(row) => row.get(id).map(|datum| datum.value.as_deref()),
         }
@@ -2766,7 +2744,12 @@ impl RowValues<'_> {
 }
 fn user_row(raw: &[u8]) -> Result<RowValues<'_>> {
     if raw.first() == Some(&128) {
-        Ok(RowValues::Current(decode_row(raw)?))
+        let (view, _) = row_v2::View::parse(raw)?;
+        if view.ordered() {
+            Ok(RowValues::View(view))
+        } else {
+            Ok(RowValues::Current(view.materialize()?))
+        }
     } else {
         Ok(RowValues::Legacy(legacy_row(raw)?))
     }
@@ -4672,3 +4655,6 @@ mod pinned_mq_partition_metadata_tests {
         assert_eq!(metadata.to_string(), strict.to_string());
     }
 }
+
+#[cfg(test)]
+mod bench;

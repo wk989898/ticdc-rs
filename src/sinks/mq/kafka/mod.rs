@@ -709,6 +709,14 @@ struct ReadyTopic {
 
 const PRODUCE_CONCURRENCY: usize = 8;
 
+fn routing_image_empty(row: &crate::cdcpb::event::Row) -> bool {
+    if row.op_type == 2 {
+        row.old_value.is_empty()
+    } else {
+        row.value.is_empty()
+    }
+}
+
 // Bound both producer queue residency and retry scope per partition.
 // Reserve space for record headers, compression overhead and the batch.
 fn batch_count(packets: &[Message], limit: usize) -> usize {
@@ -1339,67 +1347,6 @@ impl Kafka {
             self.spec.max_batch_size,
         )
     }
-    async fn row_packets(
-        &self,
-        table: &Table,
-        rows: &[crate::cdcpb::event::Row],
-    ) -> Result<Vec<Message>> {
-        if let Some(avro) = &self.avro {
-            let topic = self.route(&table.db, &table.name)?;
-            let mut packets = Vec::new();
-            for row in rows {
-                if let Some(packet) = avro
-                    .row(
-                        &topic,
-                        table,
-                        row,
-                        self.spec.max_message_bytes,
-                        self.selector(table)?,
-                    )
-                    .await?
-                {
-                    packets.push(packet);
-                }
-            }
-            return Ok(packets);
-        }
-        let selector = self.selector(table)?;
-        let packets = if let Some(config) = &self.spec.debezium {
-            rows.iter()
-                .map(|row| crate::debezium::row(table, row, config, selector))
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .flatten()
-                .collect()
-        } else if let Some(config) = &self.spec.simple {
-            rows.iter()
-                .map(|row| {
-                    crate::simple::row(table, row, config, self.spec.max_message_bytes, selector)
-                })
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .flatten()
-                .collect()
-        } else if let Some(config) = &self.spec.canal {
-            crate::canal::row_batch::events(
-                table,
-                rows,
-                config,
-                self.spec.max_message_bytes,
-                selector,
-            )?
-        } else {
-            let frames = rows
-                .iter()
-                .map(|row| crate::open::row(table, row, selector))
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .flatten()
-                .collect();
-            self.open_packets(frames).await?
-        };
-        Ok(packets)
-    }
     pub(crate) fn supports_open_window(&self) -> bool {
         self.spec.canal.is_none()
             && self.spec.debezium.is_none()
@@ -1436,24 +1383,27 @@ impl Kafka {
                 }
             };
             let selector = self.selector(table)?;
+            let mut open = crate::open::RowEncoder::new(table, selector);
+            let plan = self
+                .native_router
+                .as_ref()
+                .map(|r| r.plan(table))
+                .transpose()?;
+            let mut buffers = crate::codec::WireBuffers::default();
             for row in rows {
-                let partition = if let Some(router) = &self.native_router {
-                    let raw = if row.op_type == 2 {
-                        &row.old_value
-                    } else {
-                        &row.value
-                    };
-                    if raw.is_empty() {
+                if plan.is_some() && routing_image_empty(&row) {
+                    continue;
+                }
+                let images = buffers.decode(table, &row)?;
+                let partition = if let Some(plan) = &plan {
+                    let Some(values) = images.routing_values() else {
                         continue;
-                    }
-                    let values = table.wire_values(&row.key, raw)?;
-                    router
-                        .partition(table, &values, row.commit_ts)?
-                        .index(count as usize, false) as i32
+                    };
+                    plan.kafka_index(values, row.commit_ts, count as usize)? as i32
                 } else {
                     (table_hash(&table.db, &table.name) % count as u32) as i32
                 };
-                if let Some(frame) = crate::open::row(table, &row, selector)? {
+                if let Some(frame) = open.row(&row, images)? {
                     // All frames headed for the same broker partition remain
                     // in original delivery order, even across table switches.
                     partitions
@@ -1483,37 +1433,87 @@ impl Kafka {
 
     pub async fn rows(&self, table: &Table, rows: &[crate::cdcpb::event::Row]) -> Result<()> {
         self.simple_rows(table, rows.len()).await?;
-        if let Some(router) = &self.native_router {
-            if rows.is_empty() {
-                return Ok(());
-            }
-            let topic = self.route(&table.db, &table.name)?;
-            let ready = self.ready_topic(&topic).await?;
-            let mut groups = std::collections::BTreeMap::<usize, Vec<_>>::new();
-            for row in rows {
-                let raw = if row.op_type == 2 {
-                    &row.old_value
-                } else {
-                    &row.value
-                };
-                if raw.is_empty() {
-                    continue;
-                }
-                let values = table.wire_values(&row.key, raw)?;
-                let partition = router
-                    .partition(table, &values, row.commit_ts)?
-                    .index(ready.count as usize, false);
-                groups.entry(partition).or_default().push(row.clone());
-            }
-            for (partition, group) in groups {
-                let packets = self.row_packets(table, &group).await?;
-                self.send_packets(&topic, partition as i32, &packets, &ready)
-                    .await?;
-            }
+        if rows.is_empty() {
             return Ok(());
         }
-        self.messages(table, self.row_packets(table, rows).await?)
-            .await
+        let selector = self.selector(table)?;
+        let mut open = crate::open::RowEncoder::new(table, selector);
+        let topic = self.route(&table.db, &table.name)?;
+        let routing = if let Some(router) = &self.native_router {
+            Some((router.plan(table)?, self.ready_topic(&topic).await?))
+        } else {
+            None
+        };
+        let debezium = self
+            .spec
+            .debezium
+            .as_ref()
+            .map(|cfg| crate::debezium::RowEncoder::new(table, cfg, selector))
+            .transpose()?;
+        let canal = self
+            .spec
+            .canal
+            .as_ref()
+            .map(|cfg| crate::canal::RowEncoder::new(table, cfg, selector))
+            .transpose()?;
+        let max = self.spec.max_message_bytes;
+        let mut buffers = crate::codec::WireBuffers::default();
+        // Keep only encoded output, never clones of raw events or decoded columns.
+        // Open Protocol must still batch frames separately for each partition.
+        #[derive(Default)]
+        struct Batch {
+            frames: Vec<Frame>,
+            packets: Vec<Message>,
+        }
+        let mut groups = BTreeMap::<usize, Batch>::new();
+        for row in rows {
+            if routing.is_some() && routing_image_empty(row) {
+                continue;
+            }
+            let images = buffers.decode(table, row)?;
+            let Some(values) = images.routing_values() else {
+                continue;
+            };
+            let partition = match &routing {
+                Some((plan, ready)) => {
+                    plan.kafka_index(values, row.commit_ts, ready.count as usize)?
+                }
+                None => 0,
+            };
+            let batch = groups.entry(partition).or_default();
+            let packet = if let Some(avro) = &self.avro {
+                avro.decoded_row(&topic, table, row, images, max, selector)
+                    .await?
+            } else if let Some(encoder) = &debezium {
+                encoder.row(row, images)?
+            } else if let Some(config) = &self.spec.simple {
+                crate::simple::decoded_row(table, row, images, config, max, selector)?
+            } else if let Some(encoder) = &canal {
+                encoder.event(row, images, max)?
+            } else {
+                if let Some(frame) = open.row(row, images)? {
+                    batch.frames.push(frame);
+                }
+                continue;
+            };
+            if let Some(packet) = packet {
+                batch.packets.push(packet);
+            }
+        }
+        for (partition, batch) in groups {
+            let packets = if batch.frames.is_empty() {
+                batch.packets
+            } else {
+                self.open_packets(batch.frames).await?
+            };
+            if let Some((_, ready)) = &routing {
+                self.send_packets(&topic, partition as i32, &packets, ready)
+                    .await?;
+            } else {
+                self.messages(table, packets).await?;
+            }
+        }
+        Ok(())
     }
     pub(crate) fn snapshot_row_keys(&self) -> bool {
         self.spec
@@ -1529,7 +1529,14 @@ impl Kafka {
         rows: &[crate::mq::SnapshotRow<'_>],
     ) -> Result<()> {
         let selector = self.selector(table)?;
+        let mut open = crate::open::RowEncoder::new(table, selector);
         self.simple_rows(table, rows.len()).await?;
+        let debezium = self
+            .spec
+            .debezium
+            .as_ref()
+            .map(|cfg| crate::debezium::RowEncoder::new(table, cfg, selector))
+            .transpose()?;
         if let Some(router) = &self.native_router {
             if rows.is_empty() {
                 return Ok(());
@@ -1538,10 +1545,9 @@ impl Kafka {
             let ready = self.ready_topic(&topic).await?;
             let mut groups =
                 std::collections::BTreeMap::<usize, Vec<crate::mq::SnapshotRow<'_>>>::new();
+            let plan = router.plan(table)?;
             for values in rows {
-                let destination = router
-                    .partition(table, values.values, ts)?
-                    .index(ready.count as usize, false);
+                let destination = plan.kafka_index(values.values, ts, ready.count as usize)?;
                 groups.entry(destination).or_default().push(*values);
             }
             for (destination, values) in groups {
@@ -1563,19 +1569,11 @@ impl Kafka {
                         );
                     }
                     packets
-                } else if let Some(config) = &self.spec.debezium {
+                } else if let Some(encoder) = &debezium {
                     values
                         .iter()
                         .map(|row| {
-                            crate::debezium::row_values(
-                                table,
-                                ts,
-                                Some(row.values),
-                                None,
-                                config,
-                                selector,
-                                crate::simple::now_ms(),
-                            )
+                            encoder.encode(ts, Some(row.values), None, crate::simple::now_ms())
                         })
                         .collect::<Result<Vec<_>>>()?
                 } else if let Some(config) = &self.spec.simple {
@@ -1608,7 +1606,7 @@ impl Kafka {
                 } else {
                     let frames = values
                         .iter()
-                        .map(|r| Frame::row(table, ts, partition, Some(r.values), None, selector))
+                        .map(|r| open.encode(ts, partition, Some(r.values), None))
                         .collect::<Result<Vec<_>>>()?;
                     self.open_packets(frames).await?
                 };
@@ -1639,19 +1637,9 @@ impl Kafka {
                 );
             }
             packets
-        } else if let Some(config) = &self.spec.debezium {
+        } else if let Some(encoder) = &debezium {
             rows.iter()
-                .map(|row| {
-                    crate::debezium::row_values(
-                        table,
-                        ts,
-                        Some(row.values),
-                        None,
-                        config,
-                        selector,
-                        crate::simple::now_ms(),
-                    )
-                })
+                .map(|row| encoder.encode(ts, Some(row.values), None, crate::simple::now_ms()))
                 .collect::<Result<Vec<_>>>()?
         } else if let Some(config) = &self.spec.simple {
             rows.iter()
@@ -1682,7 +1670,7 @@ impl Kafka {
         } else {
             let frames = rows
                 .iter()
-                .map(|row| Frame::row(table, ts, partition, Some(row.values), None, selector))
+                .map(|row| open.encode(ts, partition, Some(row.values), None))
                 .collect::<Result<_>>()?;
             self.open_packets(frames).await?
         };

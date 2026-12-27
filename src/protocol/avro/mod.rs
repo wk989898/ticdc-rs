@@ -261,25 +261,16 @@ impl Encoder {
             .await?;
         Ok(id.envelope(&plan.encode(values, ts, update, checksum)?))
     }
-    pub async fn row(
+    pub(crate) async fn decoded_row(
         &self,
         topic: &str,
         table: &Table,
         row: &crate::cdcpb::event::Row,
+        images: crate::codec::WireImages<'_>,
         max: usize,
         selector: Option<&crate::filter::ColumnFilter>,
     ) -> Result<Option<Message>> {
-        let before = if row.old_value.is_empty() {
-            None
-        } else {
-            Some(table.wire_values(&row.key, &row.old_value)?)
-        };
-        let after = if row.op_type == 2 {
-            None
-        } else {
-            ensure!(row.op_type == 1, "unknown Avro row operation");
-            Some(table.wire_values(&row.key, &row.value)?)
-        };
+        let crate::codec::WireImages { before, after } = images;
         if after.is_none() && before.is_none() {
             return Ok(None);
         }
@@ -293,8 +284,8 @@ impl Encoder {
                 topic,
                 table,
                 row.commit_ts,
-                after.as_deref(),
-                before.as_deref(),
+                after,
+                before,
                 checksum.as_ref(),
                 max,
                 selector,

@@ -6,7 +6,8 @@ use crate::{codec::Table, message::Message};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -70,7 +71,7 @@ fn envelope(db: &str, table: &str, ts: u64, kind: &str, ddl: bool) -> Result<Val
     }))
 }
 
-fn packet(value: &Value, config: &Config) -> Result<Message> {
+fn packet(value: &impl Serialize, config: &Config) -> Result<Message> {
     let bytes = serde_json::to_vec(value)?;
     let value = config
         .large_message
@@ -244,111 +245,208 @@ pub(crate) fn row_selected_with_key(
     selector: Option<&crate::filter::ColumnFilter>,
     row_key: Option<&[u8]>,
 ) -> Result<Message> {
-    let values = after.or(before).context("Canal-JSON row has no data")?;
-    ensure!(
-        values.len() == table.columns.len() && before.is_none_or(|v| v.len() == values.len()),
-        "Canal-JSON column count mismatch"
-    );
-    let log_info = crate::message::RowLogInfo::from_values(table, 0, ts, after, before)?;
-    let kind = if after.is_none() {
-        "DELETE"
-    } else if before.is_none() {
-        "INSERT"
-    } else {
-        "UPDATE"
-    };
-    let mut message = envelope(table.target_db(), table.target_name(), ts, kind, false)?;
-    // RowEvent.PrimaryKeyColumnNames walks schema columns, including when the
-    // primary index order differs. An implicit UNIQUE is not a primary key.
-    message["pkNames"] = json!(table
-        .columns
-        .iter()
-        .filter(|c| c.flag & 2 != 0)
-        .map(|c| &c.name)
-        .collect::<Vec<_>>());
-    let (mut data, mut old, mut types, mut mysql) =
-        (Map::new(), Map::new(), Map::new(), Map::new());
-    for (i, col) in table.columns.iter().enumerate() {
-        if col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)) {
-            continue;
-        }
-        let (value, java) = column(col, &values[i])?;
-        if let (Some(_), Some(before)) = (after, before) {
-            let (previous, _) = column(col, &before[i])?;
-            if !(config.only_output_updated_columns || config.content_compatible)
-                || previous != value
-            {
-                old.insert(col.name.clone(), previous);
+    RowEncoder::new(table, config, selector)?.encode(ts, after, before, max_bytes, row_key)
+}
+
+// Fields follow serde_json::Map's lexical order for byte-compatible packets.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RowPayload<'a> {
+    #[serde(rename = "_tidb", skip_serializing_if = "Option::is_none")]
+    extension: Option<Value>,
+    data: [BTreeMap<&'a str, Value>; 1],
+    database: &'a str,
+    es: u64,
+    id: u64,
+    is_ddl: bool,
+    mysql_type: &'a BTreeMap<&'a str, String>,
+    old: Option<[BTreeMap<&'a str, Value>; 1]>,
+    pk_names: &'a [&'a str],
+    sql: &'a str,
+    sql_type: BTreeMap<&'a str, i32>,
+    table: &'a str,
+    ts: u64,
+    #[serde(rename = "type")]
+    kind: &'a str,
+}
+
+pub(crate) struct RowEncoder<'a> {
+    table: &'a Table,
+    config: &'a Config,
+    selected: Vec<usize>,
+    mysql: BTreeMap<&'a str, String>,
+    primary: Vec<&'a str>,
+}
+
+impl<'a> RowEncoder<'a> {
+    pub(crate) fn new(
+        table: &'a Table,
+        config: &'a Config,
+        selector: Option<&crate::filter::ColumnFilter>,
+    ) -> Result<Self> {
+        let mut selected = Vec::new();
+        let mut mysql = BTreeMap::new();
+        let mut primary = Vec::new();
+        for (i, col) in table.columns.iter().enumerate() {
+            if col.flag & 2 != 0 {
+                primary.push(col.name.as_str());
             }
+            if col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)) {
+                continue;
+            }
+            selected.push(i);
+            mysql.insert(
+                col.name.as_str(),
+                col.canal_type(config.content_compatible)?,
+            );
         }
-        data.insert(col.name.clone(), value);
-        types.insert(col.name.clone(), json!(java));
-        mysql.insert(
-            col.name.clone(),
-            json!(col.canal_type(config.content_compatible)?),
+        Ok(Self {
+            table,
+            config,
+            selected,
+            mysql,
+            primary,
+        })
+    }
+    fn encode(
+        &self,
+        ts: u64,
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
+        max_bytes: usize,
+        row_key: Option<&[u8]>,
+    ) -> Result<Message> {
+        let (table, config) = (self.table, self.config);
+        let values = after.or(before).context("Canal-JSON row has no data")?;
+        ensure!(
+            values.len() == table.columns.len() && before.is_none_or(|v| v.len() == values.len()),
+            "Canal-JSON column count mismatch"
         );
-    }
-    ensure!(!data.is_empty(), "Canal-JSON row has no stored columns");
-    message["data"] = json!([data]);
-    if kind == "UPDATE" {
-        message["old"] = json!([old]);
-    }
-    message["sqlType"] = Value::Object(types);
-    message["mysqlType"] = Value::Object(mysql);
-    if kind == "DELETE" && config.delete_only_handle_key_columns {
-        handle_projection(&mut message, table);
-    }
-    if config.enable_tidb_extension {
-        message["_tidb"] = json!({"commitTs":ts});
-        if config.output_row_key {
-            message["_tidb"]["rowkey"] = json!(row_key.map(|key| STANDARD.encode(key)));
+        let log_info = crate::message::RowLogInfo::from_values(table, 0, ts, after, before)?;
+        let kind = if after.is_none() {
+            "DELETE"
+        } else if before.is_none() {
+            "INSERT"
+        } else {
+            "UPDATE"
+        };
+
+        let (mut data, mut old, mut types) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        for &i in &self.selected {
+            let col = &table.columns[i];
+            let (value, java) = column(col, &values[i])?;
+            if let (Some(_), Some(before)) = (after, before) {
+                let (previous, _) = column(col, &before[i])?;
+                if !(config.only_output_updated_columns || config.content_compatible)
+                    || previous != value
+                {
+                    old.insert(col.name.as_str(), previous);
+                }
+            }
+            data.insert(col.name.as_str(), value);
+            types.insert(col.name.as_str(), java);
         }
-    }
-    let full = packet(&message, config)?;
-    if full.value.len() + crate::large_message::RECORD_OVERHEAD <= max_bytes {
-        return Ok(full.with_row(log_info));
-    }
-    if config
-        .large_message
-        .as_ref()
-        .is_some_and(|spec| spec.handle_key_only)
-    {
-        config
+        ensure!(!data.is_empty(), "Canal-JSON row has no stored columns");
+        let extension = config.enable_tidb_extension.then(|| {
+            let mut tidb = json!({"commitTs":ts});
+            if config.output_row_key {
+                tidb["rowkey"] = json!(row_key.map(|key| STANDARD.encode(key)));
+            }
+            tidb
+        });
+        let payload = RowPayload {
+            extension,
+            data: [data],
+            database: table.target_db(),
+            es: ts >> 18,
+            id: 0,
+            is_ddl: false,
+            mysql_type: &self.mysql,
+            old: (kind == "UPDATE").then_some([old]),
+            pk_names: &self.primary,
+            sql: "",
+            sql_type: types,
+            table: table.target_name(),
+            ts: SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64,
+            kind,
+        };
+        // Only messages needing handle projection or claim-check need a mutable tree.
+        let mut projected = None;
+        let full = if kind == "DELETE" && config.delete_only_handle_key_columns {
+            let mut message = serde_json::to_value(&payload)?;
+            handle_projection(&mut message, table);
+            let full = packet(&message, config)?;
+            projected = Some(message);
+            full
+        } else {
+            packet(&payload, config)?
+        };
+        if full.value.len() + crate::large_message::RECORD_OVERHEAD <= max_bytes {
+            return Ok(full.with_row(log_info));
+        }
+
+        let mut message = match projected {
+            Some(message) => message,
+            None => serde_json::to_value(payload)?,
+        };
+        if config
             .large_message
             .as_ref()
-            .unwrap()
-            .validate(config.enable_tidb_extension)?;
-        handle_projection(&mut message, table);
-        message["_tidb"]["onlyHandleKey"] = json!(true);
-        let reduced = checked(packet(&message, config)?, max_bytes)?;
-        log::warn!(
-            "Canal-JSON oversized row uses handle-key-only table={} original_length={} length={} max_message_bytes={max_bytes}",
-            table.qualified,
-            full.value.len() + crate::large_message::RECORD_OVERHEAD,
-            reduced.value.len() + crate::large_message::RECORD_OVERHEAD,
-        );
-        return Ok(reduced.with_row(log_info));
-    }
-    if let Some(claim_spec) = config
-        .large_message
-        .as_ref()
-        .and_then(|spec| spec.claim_check.as_ref())
-    {
-        config
+            .is_some_and(|spec| spec.handle_key_only)
+        {
+            config
+                .large_message
+                .as_ref()
+                .unwrap()
+                .validate(config.enable_tidb_extension)?;
+            handle_projection(&mut message, table);
+            message["_tidb"]["onlyHandleKey"] = json!(true);
+            let reduced = checked(packet(&message, config)?, max_bytes)?;
+            log::warn!(
+                "Canal-JSON oversized row uses handle-key-only table={} original_length={} length={} max_message_bytes={max_bytes}",
+                table.qualified,
+                full.value.len() + crate::large_message::RECORD_OVERHEAD,
+                reduced.value.len() + crate::large_message::RECORD_OVERHEAD,
+            );
+            return Ok(reduced.with_row(log_info));
+        }
+        if let Some(claim_spec) = config
             .large_message
             .as_ref()
-            .unwrap()
-            .validate(config.enable_tidb_extension)?;
-        let claim = claim_spec.prepare(&full)?;
-        handle_projection(&mut message, table);
-        message["_tidb"]["claimCheckLocation"] = json!(claim.location);
-        let mut pointer = packet(&message, config)?;
-        pointer.claim = Some(claim);
-        // The transport publishes the object first, then checks reference size,
-        // matching native claim-check's publication-before-encoding-error order.
-        return Ok(pointer.with_row(log_info));
+            .and_then(|spec| spec.claim_check.as_ref())
+        {
+            config
+                .large_message
+                .as_ref()
+                .unwrap()
+                .validate(config.enable_tidb_extension)?;
+            let claim = claim_spec.prepare(&full)?;
+            handle_projection(&mut message, table);
+            message["_tidb"]["claimCheckLocation"] = json!(claim.location);
+            let mut pointer = packet(&message, config)?;
+            pointer.claim = Some(claim);
+            // The transport publishes the object first, then checks reference size,
+            // matching native claim-check's publication-before-encoding-error order.
+            return Ok(pointer.with_row(log_info));
+        }
+        Ok(checked(full, max_bytes)?.with_row(log_info))
     }
-    Ok(checked(full, max_bytes)?.with_row(log_info))
+
+    pub(crate) fn event(
+        &self,
+        row: &crate::cdcpb::event::Row,
+        images: crate::codec::WireImages<'_>,
+        max: usize,
+    ) -> Result<Option<Message>> {
+        let crate::codec::WireImages { before, after } = images;
+        if before == after {
+            return Ok(None);
+        }
+        Ok(Some(
+            self.encode(row.commit_ts, after, before, max, Some(&row.key))?
+                .with_start_ts(row.start_ts),
+        ))
+    }
 }
 
 pub(crate) fn check_reference(message: &Message, max_bytes: usize) -> Result<()> {
@@ -368,6 +466,7 @@ pub fn event(
 ) -> Result<Option<Message>> {
     event_selected(table, row, config, max_bytes, None)
 }
+#[cfg(test)]
 pub(crate) fn event_selected(
     table: &Table,
     row: &crate::cdcpb::event::Row,
@@ -375,33 +474,9 @@ pub(crate) fn event_selected(
     max_bytes: usize,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
-    let before = if row.old_value.is_empty() {
-        None
-    } else {
-        Some(table.wire_values(&row.key, &row.old_value)?)
-    };
-    let after = if row.op_type == 2 {
-        None
-    } else {
-        ensure!(row.op_type == 1, "unknown row operation");
-        Some(table.wire_values(&row.key, &row.value)?)
-    };
-    if after.is_none() && before.is_none() || before.is_some() && before == after {
-        return Ok(None);
-    }
-    Ok(Some(
-        self::row_selected_with_key(
-            table,
-            row.commit_ts,
-            after.as_deref(),
-            before.as_deref(),
-            config,
-            max_bytes,
-            selector,
-            Some(&row.key),
-        )?
-        .with_start_ts(row.start_ts),
-    ))
+    let mut buffers = crate::codec::WireBuffers::default();
+    let images = buffers.decode(table, row)?;
+    RowEncoder::new(table, config, selector)?.event(row, images, max_bytes)
 }
 
 pub fn ddl(

@@ -76,21 +76,6 @@ impl<'a> Encoder<'a> {
         Ok(())
     }
 
-    pub fn append_record(
-        &mut self,
-        table: &Table,
-        row: &crate::cdcpb::event::Row,
-        selector: Option<&ColumnFilter>,
-        callback: Option<Callback>,
-    ) -> Result<()> {
-        if let Some(packet) =
-            super::event_selected(table, row, self.config, self.max_message_bytes, selector)?
-        {
-            self.push(packet, callback);
-        }
-        Ok(())
-    }
-
     pub fn build(&mut self) -> Vec<Message> {
         std::mem::take(&mut self.messages)
     }
@@ -103,15 +88,15 @@ pub fn events(
     max_message_bytes: usize,
     selector: Option<&ColumnFilter>,
 ) -> Result<Vec<crate::message::Message>> {
-    let mut encoder = Encoder::new(config, max_message_bytes);
+    let encoder = super::RowEncoder::new(table, config, selector)?;
+    let mut buffers = crate::codec::WireBuffers::default();
+    let mut packets = Vec::with_capacity(rows.len());
     for row in rows {
-        encoder.append_record(table, row, selector, None)?;
+        if let Some(packet) = encoder.event(row, buffers.decode(table, row)?, max_message_bytes)? {
+            packets.push(packet);
+        }
     }
-    Ok(encoder
-        .build()
-        .into_iter()
-        .map(|message| message.packet)
-        .collect())
+    Ok(packets)
 }
 
 pub fn snapshots(

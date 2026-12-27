@@ -295,19 +295,15 @@ impl Router {
         Ok(topics)
     }
 
+    #[cfg(test)]
     pub fn partition(&self, table: &Table, values: &[Value], ts: u64) -> Result<Partition> {
-        ensure!(
-            values.len() == table.columns.len(),
-            "native partition column count mismatch"
-        );
+        self.plan(table)?.partition(values, ts)
+    }
+
+    // A batch borrows a single schema. Rebuilding the plan at the next batch
+    // boundary keeps offsets local to that exact schema and router.
+    pub(crate) fn plan<'a>(&self, table: &'a Table) -> Result<PartitionPlan<'a>> {
         let (rule, kind) = self.partition_rule(&table.db, &table.name);
-        if kind == PartitionKind::Ts {
-            return Ok(Partition {
-                hash: ts,
-                key: ts.to_string(),
-            });
-        }
-        let mut hash = crate::kafka::table_hash(&table.db, &table.name);
         let offsets = match kind {
             PartitionKind::IndexValue => {
                 let index = rule.map(|r| r.index.as_str()).unwrap_or_default();
@@ -377,52 +373,87 @@ impl Router {
                         })
                 })
                 .collect::<Result<Vec<_>>>()?,
-            PartitionKind::Table => Vec::new(),
-            PartitionKind::Key => {
-                return Ok(Partition {
-                    hash: 0,
-                    key: rule.unwrap().partition.clone(),
-                })
-            }
-            PartitionKind::Ts => unreachable!("timestamp dispatch returned above"),
+            PartitionKind::Table | PartitionKind::Key | PartitionKind::Ts => Vec::new(),
         };
-        for (offset, name) in offsets {
-            let column = table
-                .columns
-                .get(offset)
-                .context("native index offset outside schema")?;
-            if let Some(value) = column_bytes(column, &values[offset])? {
-                hash ^= crc32(name.as_bytes().iter().copied().chain(value));
-            }
-        }
-        let key = if matches!(kind, PartitionKind::IndexValue | PartitionKind::Columns) {
-            hash.to_string()
-        } else {
-            format!("{}.{}", table.db, table.name)
+        let hash = match kind {
+            PartitionKind::Key | PartitionKind::Ts => 0,
+            _ => crate::kafka::table_hash(&table.db, &table.name),
         };
-        Ok(Partition {
-            hash: u64::from(hash),
+        let key = match kind {
+            PartitionKind::Table => Some(format!("{}.{}", table.db, table.name)),
+            PartitionKind::Key => Some(rule.unwrap().partition.clone()),
+            _ => None,
+        };
+        Ok(PartitionPlan {
+            table,
+            kind,
+            hash,
             key,
+            offsets,
         })
     }
 }
-fn crc32(bytes: impl Iterator<Item = u8>) -> u32 {
-    let mut crc = !0_u32;
-    for byte in bytes {
-        crc ^= u32::from(byte);
-        for _ in 0..8 {
-            crc = (crc >> 1) ^ if crc & 1 == 1 { 0xedb88320 } else { 0 };
-        }
-    }
-    !crc
+
+pub(crate) struct PartitionPlan<'a> {
+    table: &'a Table,
+    kind: PartitionKind,
+    hash: u32,
+    key: Option<String>,
+    offsets: Vec<(usize, String)>,
 }
-fn column_bytes(column: &crate::codec::Column, value: &Value) -> Result<Option<Vec<u8>>> {
+
+impl PartitionPlan<'_> {
+    fn hash(&self, values: &[Value], ts: u64) -> Result<u64> {
+        ensure!(
+            values.len() == self.table.columns.len(),
+            "native partition column count mismatch"
+        );
+        if self.kind == PartitionKind::Ts {
+            return Ok(ts);
+        }
+        let mut hash = self.hash;
+        const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC);
+        for (offset, name) in &self.offsets {
+            let column = self
+                .table
+                .columns
+                .get(*offset)
+                .context("native index offset outside schema")?;
+            if let Some(value) = column_bytes(column, &values[*offset])? {
+                let mut crc = CRC.digest();
+                crc.update(name.as_bytes());
+                crc.update(&value);
+                hash ^= crc.finalize();
+            }
+        }
+        Ok(u64::from(hash))
+    }
+
+    pub(crate) fn partition(&self, values: &[Value], ts: u64) -> Result<Partition> {
+        let hash = self.hash(values, ts)?;
+        Ok(Partition {
+            hash,
+            key: self.key.clone().unwrap_or_else(|| hash.to_string()),
+        })
+    }
+
+    pub(crate) fn kafka_index(&self, values: &[Value], ts: u64, count: usize) -> Result<usize> {
+        ensure!(count > 0, "Kafka topic has no partitions");
+        Ok((self.hash(values, ts)? % count as u64) as usize)
+    }
+}
+fn column_bytes<'a>(
+    column: &crate::codec::Column,
+    value: &'a Value,
+) -> Result<Option<std::borrow::Cow<'a, [u8]>>> {
     if value.is_null() {
         return Ok(None);
     }
     if matches!(column.tp, 249..=252) {
         return Ok(Some(
-            STANDARD.decode(value.as_str().context("invalid blob dispatch value")?)?,
+            STANDARD
+                .decode(value.as_str().context("invalid blob dispatch value")?)?
+                .into(),
         ));
     }
     if matches!(column.tp, 15 | 253 | 254) && column.flag & 128 != 0 {
@@ -435,7 +466,8 @@ fn column_bytes(column: &crate::codec::Column, value: &Value) -> Result<Option<V
                     ensure!(&b[..2] == b"\\x", "invalid binary dispatch escape");
                     Ok(u8::from_str_radix(std::str::from_utf8(&b[2..])?, 16)?)
                 })
-                .collect::<Result<Vec<_>>>()?,
+                .collect::<Result<Vec<_>>>()?
+                .into(),
         ));
     }
     let text = if column.tp == 4 {
@@ -446,13 +478,13 @@ fn column_bytes(column: &crate::codec::Column, value: &Value) -> Result<Option<V
             .context("invalid DOUBLE dispatch value")?
             .to_string()
     } else if let Some(text) = value.as_str() {
-        text.to_owned()
+        return Ok(Some(std::borrow::Cow::Borrowed(text.as_bytes())));
     } else if let Some(value) = value.as_bool() {
         u8::from(value).to_string()
     } else {
         value.to_string()
     };
-    Ok(Some(text.into_bytes()))
+    Ok(Some(text.into_bytes().into()))
 }
 
 #[cfg(test)]
@@ -522,6 +554,14 @@ mod tests {
                 assert_eq!(actual.key, case["key"], "case {number}: {case}");
                 let count = case["count"].as_u64().unwrap() as usize;
                 if !pulsar {
+                    let plan = router.plan(&table).unwrap();
+                    let values = input["values"].as_array().unwrap();
+                    let ts = case["ts"].as_u64().unwrap();
+                    assert_eq!(
+                        plan.kafka_index(values, ts, count).unwrap(),
+                        actual.index(count, false),
+                        "case {number}"
+                    );
                     assert_eq!(
                         actual.index(count, false) as u64,
                         case["partition"],

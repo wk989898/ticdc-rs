@@ -87,6 +87,7 @@ pub struct Frame {
     pub log_info: Option<crate::message::MessageLogInfo>,
 }
 impl Frame {
+    #[cfg(test)]
     pub fn row(
         table: &Table,
         ts: u64,
@@ -95,8 +96,10 @@ impl Frame {
         before: Option<&[Value]>,
         selector: Option<&crate::filter::ColumnFilter>,
     ) -> Result<Self> {
-        Self::row_with_column_flags(table, ts, partition, after, before, selector, None)
+        RowEncoder::new(table, selector).encode(ts, partition, after, before)
     }
+
+    #[cfg(test)]
     pub(crate) fn row_with_column_flags(
         table: &Table,
         ts: u64,
@@ -106,32 +109,15 @@ impl Frame {
         selector: Option<&crate::filter::ColumnFilter>,
         column_flags: Option<&std::collections::BTreeMap<String, u64>>,
     ) -> Result<Self> {
-        let key = Header {
-            ts,
-            scm: Some(table.target_db().into()),
-            tbl: Some(table.target_name().into()),
-            t: 1,
-            ohk: None,
-            ptn: partition,
-        };
-        let mut value = RowValue::default();
-        if let Some(after) = after {
-            value.u = Some(columns(table, after, selector, column_flags)?);
-            if let Some(before) = before {
-                value.p = Some(columns(table, before, selector, column_flags)?);
-            }
-        } else if let Some(before) = before {
-            value.d = Some(columns(table, before, selector, column_flags)?);
-        } else {
-            anyhow::bail!("row frame has no data");
-        }
-        Ok(Self {
-            key: serde_json::to_vec(&key)?,
-            value: serde_json::to_vec(&value)?,
-            log_info: crate::message::build_message_log_info(&[Some(
-                crate::message::RowLogInfo::from_values(table, 0, ts, after, before)?,
-            )]),
-        })
+        let mut encoder = RowEncoder::new(table, selector);
+        encoder.flags = column_flags.map(|flags| {
+            table
+                .columns
+                .iter()
+                .map(|c| flags.get(&c.name).copied().unwrap_or(0))
+                .collect()
+        });
+        encoder.encode(ts, partition, after, before)
     }
     pub(crate) fn prepare(self, spec: Option<&Spec>, max: usize) -> Result<Prepared> {
         let method = spec.map_or(Compression::None, |s| s.compression);
@@ -325,21 +311,13 @@ fn columns(
     table: &Table,
     values: &[Value],
     selector: Option<&crate::filter::ColumnFilter>,
-    column_flags: Option<&std::collections::BTreeMap<String, u64>>,
+    flags: &[u64],
 ) -> Result<Columns> {
     ensure!(
         values.len() == table.columns.len(),
         "wire column count mismatch"
     );
-    let flags = match column_flags {
-        Some(flags) => table
-            .columns
-            .iter()
-            .map(|c| flags.get(&c.name).copied().unwrap_or(0))
-            .collect(),
-        None => table.wire_flags()?,
-    };
-    let mut columns = Vec::new();
+    let mut columns = Vec::with_capacity(values.len());
     for (i, (column, value)) in table.columns.iter().zip(values).enumerate() {
         if column.virtual_generated() || selector.is_some_and(|s| !s.matches(&column.name)) {
             continue;
@@ -357,48 +335,100 @@ fn columns(
     ensure!(!columns.is_empty(), "row has no visible stored columns");
     Ok(Columns(columns))
 }
+#[cfg(test)]
 pub fn row(
     table: &Table,
     row: &Row,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Frame>> {
-    let before = if row.old_value.is_empty() {
-        None
-    } else {
-        Some(table.wire_values(&row.key, &row.old_value)?)
-    };
-    let after = if row.op_type == 2 {
-        None
-    } else {
-        ensure!(row.op_type == 1, "unknown row operation");
-        Some(table.wire_values(&row.key, &row.value)?)
-    };
-    if after.is_none() && before.is_none() {
-        return Ok(None);
-    }
-    if before.is_some() && before == after {
-        return Ok(None);
-    }
-    let partition = if table.partition.is_some() {
-        ensure!(row.key.len() >= 9, "missing physical table ID");
-        Some((u64::from_be_bytes(row.key[1..9].try_into()?) ^ (1 << 63)) as i64)
-    } else {
-        None
-    };
-    let mut frame = Frame::row(
-        table,
-        row.commit_ts,
-        partition,
-        after.as_deref(),
-        before.as_deref(),
-        selector,
-    )?;
-    if let Some(rows) = frame.log_info.as_mut().and_then(|info| info.rows.as_mut()) {
-        for info in rows {
-            info.start_ts = row.start_ts;
+    let mut buffers = crate::codec::WireBuffers::default();
+    let images = buffers.decode(table, row)?;
+    RowEncoder::new(table, selector).row(row, images)
+}
+
+/// Scope flags to a single batch and table version. Defer schema parsing until
+/// a row survives filtering, including in sinks shared by multiple protocols.
+pub(crate) struct RowEncoder<'a> {
+    table: &'a Table,
+    selector: Option<&'a crate::filter::ColumnFilter>,
+    flags: Option<Vec<u64>>,
+}
+
+impl<'a> RowEncoder<'a> {
+    pub(crate) fn new(table: &'a Table, selector: Option<&'a crate::filter::ColumnFilter>) -> Self {
+        Self {
+            table,
+            selector,
+            flags: None,
         }
     }
-    Ok(Some(frame))
+    pub(crate) fn encode(
+        &mut self,
+        ts: u64,
+        partition: Option<i64>,
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
+    ) -> Result<Frame> {
+        let (table, selector) = (self.table, self.selector);
+        let flags = match &mut self.flags {
+            Some(flags) => flags,
+            slot => slot.insert(table.wire_flags()?),
+        };
+        let key = Header {
+            ts,
+            scm: Some(table.target_db().into()),
+            tbl: Some(table.target_name().into()),
+            t: 1,
+            ohk: None,
+            ptn: partition,
+        };
+        let mut value = RowValue::default();
+        if let Some(after) = after {
+            value.u = Some(columns(table, after, selector, flags)?);
+            if let Some(before) = before {
+                value.p = Some(columns(table, before, selector, flags)?);
+            }
+        } else if let Some(before) = before {
+            value.d = Some(columns(table, before, selector, flags)?);
+        } else {
+            anyhow::bail!("row frame has no data");
+        }
+        Ok(Frame {
+            key: serde_json::to_vec(&key)?,
+            value: serde_json::to_vec(&value)?,
+            log_info: crate::message::build_message_log_info(&[Some(
+                crate::message::RowLogInfo::from_values(table, 0, ts, after, before)?,
+            )]),
+        })
+    }
+
+    pub(crate) fn row(
+        &mut self,
+        row: &Row,
+        images: crate::codec::WireImages<'_>,
+    ) -> Result<Option<Frame>> {
+        let table = self.table;
+        let crate::codec::WireImages { before, after } = images;
+        if after.is_none() && before.is_none() {
+            return Ok(None);
+        }
+        if before.is_some() && before == after {
+            return Ok(None);
+        }
+        let partition = if table.partition.is_some() {
+            ensure!(row.key.len() >= 9, "missing physical table ID");
+            Some((u64::from_be_bytes(row.key[1..9].try_into()?) ^ (1 << 63)) as i64)
+        } else {
+            None
+        };
+        let mut frame = self.encode(row.commit_ts, partition, after, before)?;
+        if let Some(rows) = frame.log_info.as_mut().and_then(|info| info.rows.as_mut()) {
+            for info in rows {
+                info.start_ts = row.start_ts;
+            }
+        }
+        Ok(Some(frame))
+    }
 }
 /// One Kafka record starts with a version. Every row has independent key/value
 /// length prefixes; only data frames may be batched by the caller.

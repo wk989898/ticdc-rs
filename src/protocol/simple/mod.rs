@@ -572,6 +572,7 @@ pub(crate) fn row_checksum(
     }
     Ok(checksum)
 }
+#[cfg(test)]
 pub fn row(
     table: &Table,
     row: &crate::cdcpb::event::Row,
@@ -579,17 +580,20 @@ pub fn row(
     max: usize,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
-    let before = if row.old_value.is_empty() {
-        None
-    } else {
-        Some(table.wire_values(&row.key, &row.old_value)?)
-    };
-    let after = if row.op_type == 2 {
-        None
-    } else {
-        ensure!(row.op_type == 1, "unknown Simple row operation");
-        Some(table.wire_values(&row.key, &row.value)?)
-    };
+    let mut buffers = crate::codec::WireBuffers::default();
+    let images = buffers.decode(table, row)?;
+    decoded_row(table, row, images, cfg, max, selector)
+}
+
+pub(crate) fn decoded_row(
+    table: &Table,
+    row: &crate::cdcpb::event::Row,
+    images: crate::codec::WireImages<'_>,
+    cfg: &Config,
+    max: usize,
+    selector: Option<&crate::filter::ColumnFilter>,
+) -> Result<Option<Message>> {
+    let crate::codec::WireImages { before, after } = images;
     if after.is_none() && before.is_none() {
         return Ok(None);
     }
@@ -608,8 +612,8 @@ pub fn row(
         row.start_ts,
         physical,
         row.commit_ts,
-        after.as_deref(),
-        before.as_deref(),
+        after,
+        before,
         checksum,
         cfg,
         max,

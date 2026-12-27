@@ -79,14 +79,40 @@ impl Config {
         Ok(())
     }
 }
-fn bytes(value: &Value) -> Result<Vec<u8>> {
-    Ok(serde_json::to_string(value)?
-        .replace('&', "\\u0026")
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029")
-        .into_bytes())
+// Go JSON escaping used by TiCDC. Escaping during serialization avoids
+// copying the entire message once for every special character.
+struct JsonFormatter;
+impl serde_json::ser::Formatter for JsonFormatter {
+    fn write_string_fragment<W: std::io::Write + ?Sized>(
+        &mut self,
+        writer: &mut W,
+        fragment: &str,
+    ) -> std::io::Result<()> {
+        let mut start = 0;
+        for (index, c) in fragment.char_indices() {
+            let escaped = match c {
+                '&' => b"\\u0026",
+                '<' => b"\\u003c",
+                '>' => b"\\u003e",
+                '\u{2028}' => b"\\u2028",
+                '\u{2029}' => b"\\u2029",
+                _ => continue,
+            };
+            writer.write_all(&fragment.as_bytes()[start..index])?;
+            writer.write_all(escaped)?;
+            start = index + c.len_utf8();
+        }
+        writer.write_all(&fragment.as_bytes()[start..])
+    }
+}
+
+fn bytes(value: &impl Serialize) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(512);
+    value.serialize(&mut serde_json::Serializer::with_formatter(
+        &mut out,
+        JsonFormatter,
+    ))?;
+    Ok(out)
 }
 fn packet(key: Value, value: Value, cfg: &Config) -> Result<Message> {
     Ok(Message {
@@ -140,6 +166,7 @@ fn topic_name(table: &Table, cfg: &Config) -> String {
         sanitize(table.target_name(), true)
     )
 }
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub fn row_values(
     table: &Table,
@@ -150,24 +177,41 @@ pub fn row_values(
     selector: Option<&crate::filter::ColumnFilter>,
     now: i64,
 ) -> Result<Message> {
-    let values = after
-        .or(before)
-        .ok_or_else(|| anyhow::anyhow!("Debezium row has no data"))?;
-    let mut key = json!({"payload":columns::values(table,values,true,None,cfg)?});
-    let mut value = json!({"payload":{"source":source(table.target_db(),table.target_name(),ts,cfg),"ts_ms":now,"transaction":null,"op":if after.is_none(){"d"}else if before.is_some(){"u"}else{"c"}}});
-    value["payload"]["after"] = if let Some(after) = after {
-        columns::values(table, after, false, selector, cfg)?
-    } else {
-        Value::Null
-    };
-    match before {
-        None => value["payload"]["before"] = Value::Null,
-        Some(before) if after.is_none() || cfg.old_value => {
-            value["payload"]["before"] = columns::values(table, before, false, selector, cfg)?;
+    RowEncoder::new(table, cfg, selector)?.encode(ts, after, before, now)
+}
+
+#[derive(Serialize)]
+struct Envelope<'a> {
+    payload: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    schema: Option<&'a serde_json::value::RawValue>,
+}
+
+// Bound to this table, selector and configuration. A new batch cannot
+// accidentally inherit another schema after a DDL or route update.
+pub(crate) struct RowEncoder<'a> {
+    table: &'a Table,
+    cfg: &'a Config,
+    selector: Option<&'a crate::filter::ColumnFilter>,
+    key_schema: Option<Box<serde_json::value::RawValue>>,
+    value_schema: Option<Box<serde_json::value::RawValue>>,
+}
+impl<'a> RowEncoder<'a> {
+    pub(crate) fn new(
+        table: &'a Table,
+        cfg: &'a Config,
+        selector: Option<&'a crate::filter::ColumnFilter>,
+    ) -> Result<Self> {
+        let mut encoder = Self {
+            table,
+            cfg,
+            selector,
+            key_schema: None,
+            value_schema: None,
+        };
+        if cfg.disable_schema {
+            return Ok(encoder);
         }
-        Some(_) => {}
-    }
-    if !cfg.disable_schema {
         let name = topic_name(table, cfg);
         let (key_name, row_name, envelope_name) = if cfg.avro.is_some() {
             (
@@ -182,7 +226,7 @@ pub fn row_values(
                 format!("{name}.Envelope"),
             )
         };
-        key["schema"] = json!({"type":"struct","name":key_name,"optional":false,"fields":schema::fields(table,cfg,true,None)?});
+        let key = json!({"type":"struct","name":key_name,"optional":false,"fields":schema::fields(table,cfg,true,None)?});
         let fields = schema::fields(table, cfg, false, selector)?;
         let before = json!({"type":"struct","optional":true,"name":row_name,"field":"before","fields":fields});
         let mut after = before.clone();
@@ -191,46 +235,91 @@ pub fn row_values(
         let tail = envelope["fields"].as_array_mut().unwrap();
         tail.insert(0, after);
         tail.insert(0, before);
-        value["schema"] = envelope;
+
+        // Raw fragments bypass the formatter, so cache the already escaped bytes.
+        let raw = |schema: &Value| -> Result<_> {
+            Ok(serde_json::value::RawValue::from_string(
+                String::from_utf8(bytes(schema)?)?,
+            )?)
+        };
+        encoder.key_schema = Some(raw(&key)?);
+        encoder.value_schema = Some(raw(&envelope)?);
+        Ok(encoder)
     }
-    Ok(
-        packet(key, value, cfg)?.with_row(crate::message::RowLogInfo::from_values(
+
+    pub(crate) fn encode(
+        &self,
+        ts: u64,
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
+        now: i64,
+    ) -> Result<Message> {
+        let (table, cfg, selector) = (self.table, self.cfg, self.selector);
+        let values = after
+            .or(before)
+            .ok_or_else(|| anyhow::anyhow!("Debezium row has no data"))?;
+        let key = columns::values(table, values, true, None, cfg)?;
+        let mut value = json!({"source":source(table.target_db(),table.target_name(),ts,cfg),"ts_ms":now,"transaction":null,"op":if after.is_none(){"d"}else if before.is_some(){"u"}else{"c"}});
+        value["after"] = if let Some(after) = after {
+            columns::values(table, after, false, selector, cfg)?
+        } else {
+            Value::Null
+        };
+        match before {
+            None => value["before"] = Value::Null,
+            Some(before) if after.is_none() || cfg.old_value => {
+                value["before"] = columns::values(table, before, false, selector, cfg)?;
+            }
+            Some(_) => {}
+        }
+
+        let key = Envelope {
+            payload: key,
+            schema: self.key_schema.as_deref(),
+        };
+        let value = Envelope {
+            payload: value,
+            schema: self.value_schema.as_deref(),
+        };
+        Ok(Message {
+            key: cfg.compression.encode(bytes(&key)?)?,
+            value: cfg.compression.encode(bytes(&value)?)?,
+            ..Default::default()
+        }
+        .with_row(crate::message::RowLogInfo::from_values(
             table, 0, ts, after, before,
-        )?),
-    )
+        )?))
+    }
+
+    pub(crate) fn row(
+        &self,
+        row: &crate::cdcpb::event::Row,
+        images: crate::codec::WireImages<'_>,
+    ) -> Result<Option<Message>> {
+        if images.routing_values().is_none() {
+            return Ok(None);
+        }
+        Ok(Some(
+            self.encode(
+                row.commit_ts,
+                images.after,
+                images.before,
+                crate::simple::now_ms(),
+            )?
+            .with_start_ts(row.start_ts),
+        ))
+    }
 }
+
+#[cfg(test)]
 pub fn row(
     table: &Table,
     row: &crate::cdcpb::event::Row,
     cfg: &Config,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
-    let before = if row.old_value.is_empty() {
-        None
-    } else {
-        Some(table.wire_values(&row.key, &row.old_value)?)
-    };
-    let after = if row.op_type == 2 {
-        None
-    } else {
-        ensure!(row.op_type == 1, "unknown Debezium row operation");
-        Some(table.wire_values(&row.key, &row.value)?)
-    };
-    if after.is_none() && before.is_none() {
-        return Ok(None);
-    }
-    Ok(Some(
-        row_values(
-            table,
-            row.commit_ts,
-            after.as_deref(),
-            before.as_deref(),
-            cfg,
-            selector,
-            crate::simple::now_ms(),
-        )?
-        .with_start_ts(row.start_ts),
-    ))
+    let mut buffers = crate::codec::WireBuffers::default();
+    RowEncoder::new(table, cfg, selector)?.row(row, buffers.decode(table, row)?)
 }
 pub fn watermark(ts: u64, cfg: &Config, now: i64) -> Result<Option<Message>> {
     if !cfg.extension {
@@ -253,6 +342,27 @@ pub use ddl::ddl;
 mod tests {
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
+    #[test]
+    fn cached_schema_and_payload_escape_json_strings_identically() -> Result<()> {
+        let value = json!({"<key&>":"文字\\\"\n<&>\u{2028}\u{2029}"});
+        let reference = serde_json::to_string(&value)?
+            .replace('&', "\\u0026")
+            .replace('<', "\\u003c")
+            .replace('>', "\\u003e")
+            .replace('\u{2028}', "\\u2028")
+            .replace('\u{2029}', "\\u2029");
+        let raw = serde_json::value::RawValue::from_string(String::from_utf8(bytes(&value)?)?)?;
+        let envelope = Envelope {
+            payload: value,
+            schema: Some(&raw),
+        };
+        assert_eq!(
+            String::from_utf8(bytes(&envelope)?)?,
+            format!("{{\"payload\":{reference},\"schema\":{reference}}}")
+        );
+        Ok(())
+    }
+
     fn diff(a: &Value, b: &Value, path: &str) -> String {
         if let (Some(a), Some(b)) = (a.as_object(), b.as_object()) {
             for k in a.keys().chain(b.keys()) {

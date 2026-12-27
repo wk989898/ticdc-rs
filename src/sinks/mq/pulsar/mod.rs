@@ -1025,16 +1025,22 @@ impl Pulsar {
                     }
                     let names = &topics[&topic];
                     if let Some(router) = &self.native_router {
+                        let encoder = canal::RowEncoder::new(table, &self.spec.canal, selector)?;
+                        let plan = router.plan(table)?;
+                        let mut buffers = crate::codec::WireBuffers::default();
                         for row in rows {
                             let raw = if row.op_type == 2 { &row.old_value } else { &row.value };
                             if raw.is_empty() {
                                 continue;
                             }
-                            let values = table.wire_values(&row.key, raw)?;
-                            let partition = router.partition(table, &values, row.commit_ts)?;
-                            if let Some(message) = canal::event_selected(
-                                table, row, &self.spec.canal, self.spec.max_message_bytes, selector,
-                            )? {
+                            let images = buffers.decode(table, row)?;
+                            let Some(values) = images.routing_values() else {
+                                continue;
+                            };
+                            let partition = plan.partition(values, row.commit_ts)?;
+                            if let Some(message) =
+                                encoder.event(row, images, self.spec.max_message_bytes)?
+                            {
                                 let index = if partition.key.is_empty() {
                                     let p = state.next_partition % names.len();
                                     state.next_partition = state.next_partition.wrapping_add(1);
@@ -1099,8 +1105,9 @@ impl Pulsar {
                     let state = self.state(&mut guard).await?;
                     let names = self.ensure_topic(state, &topic).await?;
                     let mut receipts = receipts::Queue::default();
+                    let plan = router.plan(table)?;
                     for values in rows {
-                        let partition = router.partition(table, values.values, ts)?;
+                        let partition = plan.partition(values.values, ts)?;
                         let message = canal::row_selected_with_key(
                             table,
                             ts,
