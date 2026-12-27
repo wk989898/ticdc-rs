@@ -1,6 +1,7 @@
 //! Shared external delivery entry point. The untagged Kafka representation keeps
 //! existing durable sink bindings byte-for-byte compatible.
 pub(crate) mod checkpoint;
+pub(crate) mod plans;
 use crate::{
     codec::Table,
     sink_plugin::{self, Binding, Connect, Ddl, EventSink, Extension},

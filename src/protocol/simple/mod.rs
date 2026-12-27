@@ -426,6 +426,7 @@ fn columns(
     Ok((!out.is_empty()).then_some(out))
 }
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub fn row_values(
     table: &Table,
     physical: i64,
@@ -437,6 +438,34 @@ pub fn row_values(
     max: usize,
     selector: Option<&crate::filter::ColumnFilter>,
     build_ts: i64,
+) -> Result<Message> {
+    cached_row_values(
+        table,
+        physical,
+        ts,
+        after,
+        before,
+        checksum,
+        cfg,
+        max,
+        selector,
+        build_ts,
+        &Default::default(),
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cached_row_values(
+    table: &Table,
+    physical: i64,
+    ts: u64,
+    after: Option<&[Value]>,
+    before: Option<&[Value]>,
+    checksum: Option<Checksum>,
+    cfg: &Config,
+    max: usize,
+    selector: Option<&crate::filter::ColumnFilter>,
+    build_ts: i64,
+    plans: &crate::mq::plans::Plans,
 ) -> Result<Message> {
     row_values_with(
         table,
@@ -451,6 +480,7 @@ pub fn row_values(
         selector,
         build_ts,
         &native_marshal,
+        plans,
     )
 }
 #[allow(clippy::too_many_arguments)]
@@ -467,6 +497,7 @@ fn row_values_with(
     selector: Option<&crate::filter::ColumnFilter>,
     build_ts: i64,
     marshal: &impl Fn(&Envelope, &Config) -> Result<Vec<u8>>,
+    plans: &crate::mq::plans::Plans,
 ) -> Result<Message> {
     let log_info = crate::message::RowLogInfo::from_values(table, start_ts, ts, after, before)?;
     let mut env = Envelope::new(
@@ -486,7 +517,7 @@ fn row_values_with(
     env.schema = table.target_db().into();
     env.table = table.target_name().into();
     env.table_id = physical;
-    env.schema_version = version(table)?;
+    env.schema_version = plans.version(table)?;
     env.checksum = checksum;
     env.data = after
         .map(|r| columns(table, r, false, selector, cfg))
@@ -582,7 +613,7 @@ pub fn row(
 ) -> Result<Option<Message>> {
     let mut buffers = crate::codec::WireBuffers::default();
     let images = buffers.decode(table, row)?;
-    decoded_row(table, row, images, cfg, max, selector)
+    decoded_row(table, row, images, cfg, max, selector, &Default::default())
 }
 
 pub(crate) fn decoded_row(
@@ -592,6 +623,7 @@ pub(crate) fn decoded_row(
     cfg: &Config,
     max: usize,
     selector: Option<&crate::filter::ColumnFilter>,
+    plans: &crate::mq::plans::Plans,
 ) -> Result<Option<Message>> {
     let crate::codec::WireImages { before, after } = images;
     if after.is_none() && before.is_none() {
@@ -620,6 +652,7 @@ pub(crate) fn decoded_row(
         selector,
         now_ms(),
         &native_marshal,
+        plans,
     )?))
 }
 

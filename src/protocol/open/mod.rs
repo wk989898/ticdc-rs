@@ -96,7 +96,7 @@ impl Frame {
         before: Option<&[Value]>,
         selector: Option<&crate::filter::ColumnFilter>,
     ) -> Result<Self> {
-        RowEncoder::new(table, selector).encode(ts, partition, after, before)
+        RowEncoder::new(table, selector, &Default::default()).encode(ts, partition, after, before)
     }
 
     #[cfg(test)]
@@ -109,14 +109,17 @@ impl Frame {
         selector: Option<&crate::filter::ColumnFilter>,
         column_flags: Option<&std::collections::BTreeMap<String, u64>>,
     ) -> Result<Self> {
-        let mut encoder = RowEncoder::new(table, selector);
-        encoder.flags = column_flags.map(|flags| {
-            table
-                .columns
-                .iter()
-                .map(|c| flags.get(&c.name).copied().unwrap_or(0))
-                .collect()
-        });
+        let plans = crate::mq::plans::Plans::default();
+        if let Some(flags) = column_flags {
+            let _ = plans.flags.set(
+                table
+                    .columns
+                    .iter()
+                    .map(|c| flags.get(&c.name).copied().unwrap_or(0))
+                    .collect(),
+            );
+        }
+        let mut encoder = RowEncoder::new(table, selector, &plans);
         encoder.encode(ts, partition, after, before)
     }
     pub(crate) fn prepare(self, spec: Option<&Spec>, max: usize) -> Result<Prepared> {
@@ -343,23 +346,26 @@ pub fn row(
 ) -> Result<Option<Frame>> {
     let mut buffers = crate::codec::WireBuffers::default();
     let images = buffers.decode(table, row)?;
-    RowEncoder::new(table, selector).row(row, images)
+    RowEncoder::new(table, selector, &Default::default()).row(row, images)
 }
 
-/// Scope flags to a single batch and table version. Defer schema parsing until
-/// a row survives filtering, including in sinks shared by multiple protocols.
+/// Only build the version's flags once a row survives filtering.
 pub(crate) struct RowEncoder<'a> {
     table: &'a Table,
     selector: Option<&'a crate::filter::ColumnFilter>,
-    flags: Option<Vec<u64>>,
+    plans: &'a crate::mq::plans::Plans,
 }
 
 impl<'a> RowEncoder<'a> {
-    pub(crate) fn new(table: &'a Table, selector: Option<&'a crate::filter::ColumnFilter>) -> Self {
+    pub(crate) fn new(
+        table: &'a Table,
+        selector: Option<&'a crate::filter::ColumnFilter>,
+        plans: &'a crate::mq::plans::Plans,
+    ) -> Self {
         Self {
             table,
             selector,
-            flags: None,
+            plans,
         }
     }
     pub(crate) fn encode(
@@ -370,10 +376,7 @@ impl<'a> RowEncoder<'a> {
         before: Option<&[Value]>,
     ) -> Result<Frame> {
         let (table, selector) = (self.table, self.selector);
-        let flags = match &mut self.flags {
-            Some(flags) => flags,
-            slot => slot.insert(table.wire_flags()?),
-        };
+        let flags = crate::mq::plans::prepare(&self.plans.flags, || table.wire_flags())?;
         let key = Header {
             ts,
             scm: Some(table.target_db().into()),

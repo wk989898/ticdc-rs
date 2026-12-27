@@ -28,7 +28,7 @@ impl WireBuffers {
         let old = !row.old_value.is_empty();
         let new = row.op_type == 1;
         if old || new {
-            let handle = table.handle(&row.key)?;
+            let handle = table.wire_handle(&row.key)?;
             if old {
                 table.wire_into(&handle, &row.old_value, &mut self.before)?;
             }
@@ -66,6 +66,24 @@ mod tests {
         let insert = buffers.decode(&table, &row)?;
         assert!(insert.before.is_none());
         assert_eq!(insert.after, Some(new.as_slice()));
+        Ok(())
+    }
+
+    #[test]
+    fn integer_handle_skips_text_and_restored_image_has_precedence() -> Result<()> {
+        let (mut table, mut row) = super::super::bench::fixture(3, false)?;
+        let end = table.prefix.len();
+        row.key[end..].copy_from_slice(&(u64::MAX ^ (1 << 63)).to_be_bytes());
+        assert_eq!(table.wire_values(&row.key, &row.value)?[0], Value::from(-1));
+        table.columns[0].flag |= 32;
+        assert_eq!(
+            table.wire_values(&row.key, &row.value)?[0],
+            Value::from(u64::MAX)
+        );
+        let restored = [128, 0, 3, 0, 0, 0, 1, 2, 3, 1, 0, 2, 0, 3, 0, 9, 1, 2];
+        assert_eq!(table.wire_values(&row.key, &restored)?[0], Value::from(9));
+        row.key.pop();
+        assert!(table.wire_values(&row.key, &restored).is_err());
         Ok(())
     }
 }

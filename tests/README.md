@@ -34,6 +34,19 @@ both images, column dispatch and Open Protocol framing. `debezium_update` includ
 and Debezium JSON with schemas enabled. Batch setup is outside the timed loop. These measurements
 exclude broker I/O, transaction scheduling and checkpoint advancement.
 
+To include per-batch costs, run the single-row benchmark.
+
+```sh
+cargo test --locked --release codec_single_row_batches -- --ignored --nocapture --test-threads=1
+```
+
+Each operation decodes one UPDATE, routes it to a Kafka partition and encodes it.
+The `fresh` case initializes a new plan on each operation. The `reuse` case includes
+the sink cache lookup against the same table version, after warm-up. Compare the two
+cases within one build. Both use the same typed column decoder. Neither includes
+broker I/O or schema registry requests. Workloads that alternate among more than
+64 active table versions per sink can see fewer hits.
+
 ## Failpoints
 
 Build with `cargo build --locked --features failpoints` to inject faults through

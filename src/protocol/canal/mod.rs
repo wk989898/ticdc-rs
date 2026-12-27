@@ -245,7 +245,8 @@ pub(crate) fn row_selected_with_key(
     selector: Option<&crate::filter::ColumnFilter>,
     row_key: Option<&[u8]>,
 ) -> Result<Message> {
-    RowEncoder::new(table, config, selector)?.encode(ts, after, before, max_bytes, row_key)
+    RowEncoder::new(table, config, selector, &Default::default())?
+        .encode(ts, after, before, max_bytes, row_key)
 }
 
 // Fields follow serde_json::Map's lexical order for byte-compatible packets.
@@ -259,9 +260,9 @@ struct RowPayload<'a> {
     es: u64,
     id: u64,
     is_ddl: bool,
-    mysql_type: &'a BTreeMap<&'a str, String>,
+    mysql_type: &'a BTreeMap<String, String>,
     old: Option<[BTreeMap<&'a str, Value>; 1]>,
-    pk_names: &'a [&'a str],
+    pk_names: &'a [String],
     sql: &'a str,
     sql_type: BTreeMap<&'a str, i32>,
     table: &'a str,
@@ -273,9 +274,13 @@ struct RowPayload<'a> {
 pub(crate) struct RowEncoder<'a> {
     table: &'a Table,
     config: &'a Config,
+    columns: &'a Columns,
+}
+
+pub(crate) struct Columns {
     selected: Vec<usize>,
-    mysql: BTreeMap<&'a str, String>,
-    primary: Vec<&'a str>,
+    mysql: BTreeMap<String, String>,
+    primary: Vec<String>,
 }
 
 impl<'a> RowEncoder<'a> {
@@ -283,32 +288,35 @@ impl<'a> RowEncoder<'a> {
         table: &'a Table,
         config: &'a Config,
         selector: Option<&crate::filter::ColumnFilter>,
+        plans: &'a crate::mq::plans::Plans,
     ) -> Result<Self> {
-        let mut selected = Vec::new();
-        let mut mysql = BTreeMap::new();
-        let mut primary = Vec::new();
-        for (i, col) in table.columns.iter().enumerate() {
-            if col.flag & 2 != 0 {
-                primary.push(col.name.as_str());
+        let columns = crate::mq::plans::prepare(&plans.canal, || {
+            let mut selected = Vec::new();
+            let mut mysql = BTreeMap::new();
+            let mut primary = Vec::new();
+            for (i, col) in table.columns.iter().enumerate() {
+                if col.flag & 2 != 0 {
+                    primary.push(col.name.clone());
+                }
+                if col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)) {
+                    continue;
+                }
+                selected.push(i);
+                mysql.insert(col.name.clone(), col.canal_type(config.content_compatible)?);
             }
-            if col.virtual_generated() || selector.is_some_and(|s| !s.matches(&col.name)) {
-                continue;
-            }
-            selected.push(i);
-            mysql.insert(
-                col.name.as_str(),
-                col.canal_type(config.content_compatible)?,
-            );
-        }
+            Ok(Columns {
+                selected,
+                mysql,
+                primary,
+            })
+        })?;
         Ok(Self {
             table,
             config,
-            selected,
-            mysql,
-            primary,
+            columns,
         })
     }
-    fn encode(
+    pub(crate) fn encode(
         &self,
         ts: u64,
         after: Option<&[Value]>,
@@ -332,7 +340,7 @@ impl<'a> RowEncoder<'a> {
         };
 
         let (mut data, mut old, mut types) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
-        for &i in &self.selected {
+        for &i in &self.columns.selected {
             let col = &table.columns[i];
             let (value, java) = column(col, &values[i])?;
             if let (Some(_), Some(before)) = (after, before) {
@@ -361,9 +369,9 @@ impl<'a> RowEncoder<'a> {
             es: ts >> 18,
             id: 0,
             is_ddl: false,
-            mysql_type: &self.mysql,
+            mysql_type: &self.columns.mysql,
             old: (kind == "UPDATE").then_some([old]),
-            pk_names: &self.primary,
+            pk_names: &self.columns.primary,
             sql: "",
             sql_type: types,
             table: table.target_name(),
@@ -476,7 +484,7 @@ pub(crate) fn event_selected(
 ) -> Result<Option<Message>> {
     let mut buffers = crate::codec::WireBuffers::default();
     let images = buffers.decode(table, row)?;
-    RowEncoder::new(table, config, selector)?.event(row, images, max_bytes)
+    RowEncoder::new(table, config, selector, &Default::default())?.event(row, images, max_bytes)
 }
 
 pub fn ddl(

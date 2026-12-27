@@ -116,6 +116,11 @@ fn fingerprint(v: &Value, db: &str, name: &str) -> String {
     serde_json::to_string(&schema).expect("JSON schema values are serializable")
 }
 
+enum WireHandle {
+    Integer(usize, u64),
+    Other(Vec<Option<String>>),
+}
+
 impl Table {
     pub(crate) fn source_table(&self) -> Result<Cow<'_, Self>> {
         if self.target.is_none() && self.target_fk_info.is_none() {
@@ -925,15 +930,26 @@ impl Table {
             .join(",")
     }
 
+    fn wire_handle(&self, key: &[u8]) -> Result<WireHandle> {
+        if self.common {
+            return Ok(WireHandle::Other(self.handle(key)?));
+        }
+        ensure!(self.matches_key(key), "invalid record key prefix");
+        let bits = integer_handle(&key[self.prefix.len()..])?;
+        Ok(if self.integer {
+            WireHandle::Integer(self.keys[0].0, bits)
+        } else {
+            WireHandle::Other(Vec::new())
+        })
+    }
     pub fn handle(&self, key: &[u8]) -> Result<Vec<Option<String>>> {
         ensure!(self.matches_key(key), "invalid record key prefix");
         let mut raw = &key[self.prefix.len()..];
         if !self.common {
-            ensure!(raw.len() == 8, "invalid integer record key");
+            let bits = integer_handle(raw)?;
             if !self.integer {
                 return Ok(vec![None; self.keys.len()]);
             }
-            let bits = u64::from_be_bytes(raw.try_into()?) ^ (1 << 63);
             let col = &self.columns[self.keys[0].0];
             return Ok(vec![Some(if col.flag & 32 != 0 {
                 bits.to_string()
@@ -1267,16 +1283,11 @@ impl Table {
 
     pub fn wire_values(&self, key: &[u8], raw: &[u8]) -> Result<Vec<Value>> {
         let mut values = Vec::with_capacity(self.columns.len());
-        self.wire_into(&self.handle(key)?, raw, &mut values)?;
+        self.wire_into(&self.wire_handle(key)?, raw, &mut values)?;
         Ok(values)
     }
 
-    fn wire_into(
-        &self,
-        handle: &[Option<String>],
-        raw: &[u8],
-        values: &mut Vec<Value>,
-    ) -> Result<()> {
+    fn wire_into(&self, handle: &WireHandle, raw: &[u8], values: &mut Vec<Value>) -> Result<()> {
         let row = user_row(raw)?;
         values.clear();
         values.reserve(self.columns.len());
@@ -1315,19 +1326,21 @@ impl Table {
                     let Some(data) = cell else {
                         return Ok(Value::Null);
                     };
-                    // Preserve native signedness and avoid a SQL text roundtrip.
-                    match col.tp {
-                        1 | 2 | 3 | 8 | 9 if col.flag & 32 == 0 => {
-                            return Ok(Value::from(sint(data)?))
-                        }
-                        1 | 2 | 3 | 8 | 9 | 16 | 247 | 248 => return Ok(Value::from(uint(data)?)),
-                        15 | 249..=254 => return col.wire_bytes(data),
-                        246 => return Ok(Value::String(decimal(data)?)),
-                        _ => {}
+                    return col.wire_cell(data);
+                }
+                // A restored column in the image always wins over its handle.
+                match handle {
+                    WireHandle::Integer(index, bits) if *index == i => Ok(if col.flag & 32 != 0 {
+                        Value::from(*bits)
+                    } else {
+                        Value::from(*bits as i64)
+                    }),
+                    WireHandle::Integer(..) => col.wire_literal(&col.original_default()?),
+                    WireHandle::Other(values) => {
+                        let literal = self.projected_literal(i, col, &row, values, false)?;
+                        col.wire_literal(&literal)
                     }
                 }
-                let literal = self.projected_literal(i, col, &row, handle, false)?;
-                col.wire_literal(&literal)
             })();
             values.push(result.with_context(|| format!("decode wire column {}", col.name))?);
         }
@@ -2495,9 +2508,9 @@ pub fn temporal_literal(text: &str) -> Result<String> {
     Ok(format!("'{text}'"))
 }
 
-fn temporal(raw: &[u8], tp: u64, fsp: u32) -> Result<String> {
+fn temporal_text(raw: &[u8], tp: u64, fsp: u32) -> Result<String> {
     ensure!(fsp <= 6, "invalid temporal precision");
-    let (text, micro) = if tp == 11 {
+    let (mut text, micro) = if tp == 11 {
         let nanos = sint(raw)?;
         let value = nanos.unsigned_abs();
         ensure!(
@@ -2530,21 +2543,26 @@ fn temporal(raw: &[u8], tp: u64, fsp: u32) -> Result<String> {
         let mut text = format!("{year:04}-{month:02}-{day:02}");
         if tp == 10 {
             ensure!(hms == 0 && micro == 0, "DATE contains a time component");
-            return temporal_literal(&text);
+            return Ok(text);
         }
         text += &format!(" {hour:02}:{minute:02}:{second:02}");
         (text, micro)
     };
-    let fraction = if fsp == 0 {
-        String::new()
-    } else {
-        format!(
+    if fsp > 0 {
+        use std::fmt::Write;
+        write!(
+            text,
             ".{:0width$}",
             micro / 10u64.pow(6 - fsp),
             width = fsp as usize
-        )
-    };
-    temporal_literal(&format!("{text}{fraction}"))
+        )?;
+    }
+    Ok(text)
+}
+
+fn integer_handle(raw: &[u8]) -> Result<u64> {
+    ensure!(raw.len() == 8, "invalid integer record key");
+    Ok(u64::from_be_bytes(raw.try_into()?) ^ (1 << 63))
 }
 
 fn sint(raw: &[u8]) -> Result<i64> {
@@ -3412,7 +3430,7 @@ mod tests {
             ((63u64 << 24).to_le_bytes().to_vec(), 12, 6),
             ((1u64 << 24).to_le_bytes().to_vec(), 10, 0),
         ] {
-            assert!(temporal(&raw, tp, fsp).is_err());
+            assert!(temporal_text(&raw, tp, fsp).is_err());
         }
         for text in [
             "",

@@ -1,6 +1,6 @@
 //! Native chunk column values, before SQL quoting or JSON transport projection.
-use super::{decimal, sint, temporal, uint, Column};
-use anyhow::{ensure, Context, Result};
+use super::{decimal, sint, temporal_text, uint, Column};
+use anyhow::{ensure, Result};
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum ColumnValue {
@@ -61,14 +61,11 @@ impl Column {
                 } else {
                     self.fsp()?
                 };
-                let literal = temporal(raw, if self.tp == 14 { 10 } else { self.tp }, fsp)?;
-                text(
-                    literal
-                        .strip_prefix('\'')
-                        .and_then(|v| v.strip_suffix('\''))
-                        .context("invalid extracted temporal literal")?
-                        .to_owned(),
-                )
+                text(temporal_text(
+                    raw,
+                    if self.tp == 14 { 10 } else { self.tp },
+                    fsp,
+                )?)
             }
             245 => text(crate::json::checksum_text(raw)?),
             246 => text(decimal(raw)?),
@@ -83,6 +80,31 @@ impl Column {
                 }
             }
         }
+    }
+
+    /// Project a stored cell directly. Keep the JSON number representation
+    /// of FLOAT (the shortest f32 decimal) distinct from that of DOUBLE.
+    pub(super) fn wire_cell(&self, raw: &[u8]) -> Result<serde_json::Value> {
+        use serde_json::Value;
+        match self.tp {
+            1 | 2 | 3 | 8 | 9 if self.flag & 32 == 0 => return Ok(Value::from(sint(raw)?)),
+            1 | 2 | 3 | 8 | 9 | 16 | 247 | 248 => return Ok(Value::from(uint(raw)?)),
+            15 | 249..=254 => return self.wire_bytes(raw),
+            246 => return Ok(Value::String(decimal(raw)?)),
+            13 if self.flag & 32 != 0 => return Ok(Value::from(u64::try_from(sint(raw)?)?)),
+            _ => {}
+        }
+        Ok(match self.extract_col_value(Some(raw))? {
+            ColumnValue::Null => Value::Null,
+            ColumnValue::Signed(v) => Value::from(v),
+            ColumnValue::Unsigned(v) => Value::from(v),
+            ColumnValue::Float(v) => serde_json::from_str(&v.to_string())?,
+            ColumnValue::Double(v) => Value::from(v),
+            ColumnValue::Text(v) if matches!(self.tp, 7 | 10 | 11 | 12 | 225) => {
+                Value::String(String::from_utf8(v)?)
+            }
+            other => self.wire_literal(&self.value_literal(other)?)?,
+        })
     }
 
     pub(super) fn value_optional(&self, raw: Option<&[u8]>) -> Result<String> {
@@ -322,4 +344,62 @@ mod original_tests {
         test_extract_col_val_default_datum_value,
         "TestExtractColValDefaultDatumValue"
     );
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn typed_projection_matches_sql_conversion_for_temporal_vector_and_floats() -> Result<()> {
+        let column = |tp| Column {
+            id: 1,
+            name: "value".into(),
+            tp,
+            flag: 0,
+            meta: json!({"type":{"Decimal":6, "Flen":3}}),
+        };
+        let check = |tp, data: &[u8]| -> Result<()> {
+            let c = column(tp);
+            let legacy = c.wire_literal(&c.value(data)?)?;
+            assert_eq!(
+                serde_json::to_vec(&c.wire_cell(data)?)?,
+                serde_json::to_vec(&legacy)?,
+                "type {tp}"
+            );
+            Ok(())
+        };
+        for x in [
+            0.0_f64,
+            -0.0,
+            0.1,
+            -17.25,
+            1e-20,
+            f64::MIN_POSITIVE,
+            f64::MAX,
+            f64::INFINITY,
+            f64::NAN,
+        ] {
+            let bits = x.to_bits();
+            let packed = if bits >> 63 == 1 {
+                !bits
+            } else {
+                bits ^ (1 << 63)
+            };
+            for tp in [4, 5] {
+                check(tp, &packed.to_be_bytes())?;
+            }
+        }
+        let date = ((2024u64 * 13 + 2) << 46) | (29 << 41);
+        check(10, &date.to_le_bytes())?;
+        for tp in [7, 12] {
+            check(tp, &(date | (13 << 36) | 654321).to_le_bytes())?;
+        }
+        check(11, &(-123456789000i64).to_le_bytes())?;
+        check(225, &crate::vector::encode("[1.0,-0.25,3]")?)?;
+        assert!(column(225).wire_cell(&[0; 3]).is_err());
+        assert!(column(5).wire_cell(&[0; 4]).is_err());
+        Ok(())
+    }
 }

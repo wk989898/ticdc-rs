@@ -177,7 +177,7 @@ pub fn row_values(
     selector: Option<&crate::filter::ColumnFilter>,
     now: i64,
 ) -> Result<Message> {
-    RowEncoder::new(table, cfg, selector)?.encode(ts, after, before, now)
+    RowEncoder::new(table, cfg, selector, &Default::default())?.encode(ts, after, before, now)
 }
 
 #[derive(Serialize)]
@@ -193,6 +193,11 @@ pub(crate) struct RowEncoder<'a> {
     table: &'a Table,
     cfg: &'a Config,
     selector: Option<&'a crate::filter::ColumnFilter>,
+    schemas: &'a Schemas,
+}
+
+#[derive(Default)]
+pub(crate) struct Schemas {
     key_schema: Option<Box<serde_json::value::RawValue>>,
     value_schema: Option<Box<serde_json::value::RawValue>>,
 }
@@ -201,50 +206,53 @@ impl<'a> RowEncoder<'a> {
         table: &'a Table,
         cfg: &'a Config,
         selector: Option<&'a crate::filter::ColumnFilter>,
+        plans: &'a crate::mq::plans::Plans,
     ) -> Result<Self> {
-        let mut encoder = Self {
+        let schemas = crate::mq::plans::prepare(&plans.debezium, || {
+            if cfg.disable_schema {
+                return Ok(Schemas::default());
+            }
+            let name = topic_name(table, cfg);
+            let (key_name, row_name, envelope_name) = if cfg.avro.is_some() {
+                (
+                    format!("{name}Key"),
+                    name.clone(),
+                    format!("{name}Envelope"),
+                )
+            } else {
+                (
+                    format!("{name}.Key"),
+                    format!("{name}.Value"),
+                    format!("{name}.Envelope"),
+                )
+            };
+            let key = json!({"type":"struct","name":key_name,"optional":false,"fields":schema::fields(table,cfg,true,None)?});
+            let fields = schema::fields(table, cfg, false, selector)?;
+            let before = json!({"type":"struct","optional":true,"name":row_name,"field":"before","fields":fields});
+            let mut after = before.clone();
+            after["field"] = json!("after");
+            let mut envelope = schema::envelope(&envelope_name);
+            let tail = envelope["fields"].as_array_mut().unwrap();
+            tail.insert(0, after);
+            tail.insert(0, before);
+
+            // Raw fragments bypass the formatter, so cache the already escaped bytes.
+            let raw = |schema: &Value| -> Result<_> {
+                Ok(serde_json::value::RawValue::from_string(
+                    String::from_utf8(bytes(schema)?)?,
+                )?)
+            };
+            Ok(Schemas {
+                key_schema: Some(raw(&key)?),
+                value_schema: Some(raw(&envelope)?),
+            })
+        })?;
+        Ok(Self {
             table,
             cfg,
             selector,
-            key_schema: None,
-            value_schema: None,
-        };
-        if cfg.disable_schema {
-            return Ok(encoder);
-        }
-        let name = topic_name(table, cfg);
-        let (key_name, row_name, envelope_name) = if cfg.avro.is_some() {
-            (
-                format!("{name}Key"),
-                name.clone(),
-                format!("{name}Envelope"),
-            )
-        } else {
-            (
-                format!("{name}.Key"),
-                format!("{name}.Value"),
-                format!("{name}.Envelope"),
-            )
-        };
-        let key = json!({"type":"struct","name":key_name,"optional":false,"fields":schema::fields(table,cfg,true,None)?});
-        let fields = schema::fields(table, cfg, false, selector)?;
-        let before = json!({"type":"struct","optional":true,"name":row_name,"field":"before","fields":fields});
-        let mut after = before.clone();
-        after["field"] = json!("after");
-        let mut envelope = schema::envelope(&envelope_name);
-        let tail = envelope["fields"].as_array_mut().unwrap();
-        tail.insert(0, after);
-        tail.insert(0, before);
-
-        // Raw fragments bypass the formatter, so cache the already escaped bytes.
-        let raw = |schema: &Value| -> Result<_> {
-            Ok(serde_json::value::RawValue::from_string(
-                String::from_utf8(bytes(schema)?)?,
-            )?)
-        };
-        encoder.key_schema = Some(raw(&key)?);
-        encoder.value_schema = Some(raw(&envelope)?);
-        Ok(encoder)
+            schemas,
+        })
     }
 
     pub(crate) fn encode(
@@ -275,11 +283,11 @@ impl<'a> RowEncoder<'a> {
 
         let key = Envelope {
             payload: key,
-            schema: self.key_schema.as_deref(),
+            schema: self.schemas.key_schema.as_deref(),
         };
         let value = Envelope {
             payload: value,
-            schema: self.value_schema.as_deref(),
+            schema: self.schemas.value_schema.as_deref(),
         };
         Ok(Message {
             key: cfg.compression.encode(bytes(&key)?)?,
@@ -319,7 +327,8 @@ pub fn row(
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
     let mut buffers = crate::codec::WireBuffers::default();
-    RowEncoder::new(table, cfg, selector)?.row(row, buffers.decode(table, row)?)
+    RowEncoder::new(table, cfg, selector, &Default::default())?
+        .row(row, buffers.decode(table, row)?)
 }
 pub fn watermark(ts: u64, cfg: &Config, now: i64) -> Result<Option<Message>> {
     if !cfg.extension {

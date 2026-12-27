@@ -947,6 +947,7 @@ mod producer_tests {
                 None,
                 0,
                 &fail,
+                &Default::default(),
             )
             .err()
             .unwrap(),

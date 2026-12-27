@@ -97,9 +97,10 @@ fn codec_throughput() -> Result<()> {
                 .decode(black_box(&row.value), table.handle(&row.key).unwrap())
                 .unwrap()
         });
-        let plan = router.plan(&table)?;
+        let plans = crate::mq::plans::Plans::default();
+        let plan = router.cached_plan(&table, &plans)?;
         let mut buffers = WireBuffers::default();
-        let mut open = crate::open::RowEncoder::new(&table, None);
+        let mut open = crate::open::RowEncoder::new(&table, None, &plans);
         measure("route_open_update", width, n / 8, || {
             let images = buffers.decode(&table, black_box(&row)).unwrap();
             let partition = plan
@@ -108,13 +109,102 @@ fn codec_throughput() -> Result<()> {
             (partition, open.row(&row, images).unwrap().unwrap())
         });
         let cfg = crate::debezium::Config::default();
-        let encoder = crate::debezium::RowEncoder::new(&table, &cfg, None)?;
+        let encoder = crate::debezium::RowEncoder::new(&table, &cfg, None, &plans)?;
         measure("debezium_update", width, n / 64, || {
             encoder
                 .row(&row, buffers.decode(&table, black_box(&row)).unwrap())
                 .unwrap()
                 .unwrap()
         });
+    }
+    Ok(())
+}
+
+/// Include plan lookup and construction in the timed loop to expose the
+/// fixed cost of small batches. Each operation is a single UPDATE batch.
+#[test]
+#[ignore = "CPU microbenchmark, use --release --nocapture --test-threads=1"]
+fn codec_single_row_batches() -> Result<()> {
+    use crate::mq::plans::{Cache, Plans};
+    let router = mq_route::Spec {
+        case_sensitive: true,
+        rules: vec![mq_route::Rule {
+            matcher: vec!["*.*".into()],
+            topic: String::new(),
+            partition: "columns".into(),
+            index: String::new(),
+            columns: vec!["u".into()],
+        }],
+    }
+    .compile(false)?;
+    for width in [8, 64, 256] {
+        let (table, row) = fixture(width, false)?;
+        let dbz = crate::debezium::Config::default();
+        let canal = crate::canal::Config::default();
+        let simple = crate::simple::Config::default();
+        for protocol in ["open", "debezium", "canal", "simple"] {
+            let cache = Cache::default();
+            for mode in ["fresh", "reuse"] {
+                measure(
+                    &format!("{protocol}_{mode}"),
+                    width,
+                    8000 / width,
+                    || -> () {
+                        let fresh;
+                        let cached;
+                        let plans = if mode == "fresh" {
+                            fresh = Plans::default();
+                            &fresh
+                        } else {
+                            cached = cache.get(black_box(&table));
+                            &*cached
+                        };
+                        let mut buffers = WireBuffers::default();
+                        let images = buffers.decode(&table, black_box(&row)).unwrap();
+                        let plan = router.cached_plan(&table, plans).unwrap();
+                        black_box(
+                            plan.kafka_index(images.routing_values().unwrap(), row.commit_ts, 16)
+                                .unwrap(),
+                        );
+                        match protocol {
+                            "open" => {
+                                let mut encoder = crate::open::RowEncoder::new(&table, None, plans);
+                                black_box(encoder.row(&row, images).unwrap().unwrap());
+                            }
+                            "debezium" => {
+                                let encoder =
+                                    crate::debezium::RowEncoder::new(&table, &dbz, None, plans)
+                                        .unwrap();
+                                black_box(encoder.row(&row, images).unwrap().unwrap());
+                            }
+                            "canal" => {
+                                let encoder =
+                                    crate::canal::RowEncoder::new(&table, &canal, None, plans)
+                                        .unwrap();
+                                black_box(
+                                    encoder.event(&row, images, usize::MAX).unwrap().unwrap(),
+                                );
+                            }
+                            _ => {
+                                black_box(
+                                    crate::simple::decoded_row(
+                                        &table,
+                                        &row,
+                                        images,
+                                        &simple,
+                                        usize::MAX,
+                                        None,
+                                        plans,
+                                    )
+                                    .unwrap()
+                                    .unwrap(),
+                                );
+                            }
+                        }
+                    },
+                );
+            }
+        }
     }
     Ok(())
 }

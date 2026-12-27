@@ -826,6 +826,7 @@ pub struct Kafka {
     registry: MySqlPool,
     routes: Vec<(Filter, String)>,
     native_router: Option<crate::mq_route::Router>,
+    plans: crate::mq::plans::Cache,
     claim_publisher: Option<crate::claim_check::Publisher>,
     column_selectors: Option<crate::column_selector::Selectors>,
     simple_state: tokio::sync::Mutex<crate::simple::bootstrap::State>,
@@ -961,6 +962,7 @@ impl Kafka {
             registry,
             routes,
             native_router,
+            plans: Default::default(),
             claim_publisher,
             column_selectors,
             simple_state: Default::default(),
@@ -1383,11 +1385,12 @@ impl Kafka {
                 }
             };
             let selector = self.selector(table)?;
-            let mut open = crate::open::RowEncoder::new(table, selector);
+            let plans = self.plans.get(table);
+            let mut open = crate::open::RowEncoder::new(table, selector, &plans);
             let plan = self
                 .native_router
                 .as_ref()
-                .map(|r| r.plan(table))
+                .map(|r| r.cached_plan(table, &plans))
                 .transpose()?;
             let mut buffers = crate::codec::WireBuffers::default();
             for row in rows {
@@ -1437,10 +1440,14 @@ impl Kafka {
             return Ok(());
         }
         let selector = self.selector(table)?;
-        let mut open = crate::open::RowEncoder::new(table, selector);
+        let plans = self.plans.get(table);
+        let mut open = crate::open::RowEncoder::new(table, selector, &plans);
         let topic = self.route(&table.db, &table.name)?;
         let routing = if let Some(router) = &self.native_router {
-            Some((router.plan(table)?, self.ready_topic(&topic).await?))
+            Some((
+                router.cached_plan(table, &plans)?,
+                self.ready_topic(&topic).await?,
+            ))
         } else {
             None
         };
@@ -1448,13 +1455,13 @@ impl Kafka {
             .spec
             .debezium
             .as_ref()
-            .map(|cfg| crate::debezium::RowEncoder::new(table, cfg, selector))
+            .map(|cfg| crate::debezium::RowEncoder::new(table, cfg, selector, &plans))
             .transpose()?;
         let canal = self
             .spec
             .canal
             .as_ref()
-            .map(|cfg| crate::canal::RowEncoder::new(table, cfg, selector))
+            .map(|cfg| crate::canal::RowEncoder::new(table, cfg, selector, &plans))
             .transpose()?;
         let max = self.spec.max_message_bytes;
         let mut buffers = crate::codec::WireBuffers::default();
@@ -1482,12 +1489,12 @@ impl Kafka {
             };
             let batch = groups.entry(partition).or_default();
             let packet = if let Some(avro) = &self.avro {
-                avro.decoded_row(&topic, table, row, images, max, selector)
+                avro.decoded_row(&topic, table, row, images, max, selector, &plans)
                     .await?
             } else if let Some(encoder) = &debezium {
                 encoder.row(row, images)?
             } else if let Some(config) = &self.spec.simple {
-                crate::simple::decoded_row(table, row, images, config, max, selector)?
+                crate::simple::decoded_row(table, row, images, config, max, selector, &plans)?
             } else if let Some(encoder) = &canal {
                 encoder.event(row, images, max)?
             } else {
@@ -1529,13 +1536,14 @@ impl Kafka {
         rows: &[crate::mq::SnapshotRow<'_>],
     ) -> Result<()> {
         let selector = self.selector(table)?;
-        let mut open = crate::open::RowEncoder::new(table, selector);
+        let plans = self.plans.get(table);
+        let mut open = crate::open::RowEncoder::new(table, selector, &plans);
         self.simple_rows(table, rows.len()).await?;
         let debezium = self
             .spec
             .debezium
             .as_ref()
-            .map(|cfg| crate::debezium::RowEncoder::new(table, cfg, selector))
+            .map(|cfg| crate::debezium::RowEncoder::new(table, cfg, selector, &plans))
             .transpose()?;
         if let Some(router) = &self.native_router {
             if rows.is_empty() {
@@ -1545,7 +1553,7 @@ impl Kafka {
             let ready = self.ready_topic(&topic).await?;
             let mut groups =
                 std::collections::BTreeMap::<usize, Vec<crate::mq::SnapshotRow<'_>>>::new();
-            let plan = router.plan(table)?;
+            let plan = router.cached_plan(table, &plans)?;
             for values in rows {
                 let destination = plan.kafka_index(values.values, ts, ready.count as usize)?;
                 groups.entry(destination).or_default().push(*values);
@@ -1555,7 +1563,7 @@ impl Kafka {
                     let mut packets = Vec::new();
                     for row in &values {
                         packets.push(
-                            avro.row_values(
+                            avro.cached_row_values(
                                 &topic,
                                 table,
                                 ts,
@@ -1564,6 +1572,7 @@ impl Kafka {
                                 None,
                                 self.spec.max_message_bytes,
                                 selector,
+                                &plans,
                             )
                             .await?,
                         );
@@ -1580,7 +1589,7 @@ impl Kafka {
                     values
                         .iter()
                         .map(|row| {
-                            crate::simple::row_values(
+                            crate::simple::cached_row_values(
                                 table,
                                 partition.unwrap_or(table.id),
                                 ts,
@@ -1591,6 +1600,7 @@ impl Kafka {
                                 self.spec.max_message_bytes,
                                 selector,
                                 crate::simple::now_ms(),
+                                &plans,
                             )
                         })
                         .collect::<Result<Vec<_>>>()?
@@ -1602,6 +1612,7 @@ impl Kafka {
                         config,
                         self.spec.max_message_bytes,
                         selector,
+                        &plans,
                     )?
                 } else {
                     let frames = values
@@ -1623,7 +1634,7 @@ impl Kafka {
             let mut packets = Vec::new();
             for row in rows {
                 packets.push(
-                    avro.row_values(
+                    avro.cached_row_values(
                         &topic,
                         table,
                         ts,
@@ -1632,6 +1643,7 @@ impl Kafka {
                         None,
                         self.spec.max_message_bytes,
                         selector,
+                        &plans,
                     )
                     .await?,
                 );
@@ -1644,7 +1656,7 @@ impl Kafka {
         } else if let Some(config) = &self.spec.simple {
             rows.iter()
                 .map(|row| {
-                    crate::simple::row_values(
+                    crate::simple::cached_row_values(
                         table,
                         partition.unwrap_or(table.id),
                         ts,
@@ -1655,6 +1667,7 @@ impl Kafka {
                         self.spec.max_message_bytes,
                         selector,
                         crate::simple::now_ms(),
+                        &plans,
                     )
                 })
                 .collect::<Result<Vec<_>>>()?
@@ -1666,6 +1679,7 @@ impl Kafka {
                 config,
                 self.spec.max_message_bytes,
                 selector,
+                &plans,
             )?
         } else {
             let frames = rows

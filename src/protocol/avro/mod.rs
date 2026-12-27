@@ -153,6 +153,12 @@ pub fn ddl(
     Ok(Some(packet(vec![], value, false).with_ddl(query, 0, ts)))
 }
 
+#[derive(Default)]
+pub(crate) struct Plans {
+    key: std::sync::OnceLock<schema::Plan>,
+    value: std::sync::OnceLock<schema::Plan>,
+}
+
 pub struct Encoder {
     cfg: Config,
     registry: Registry,
@@ -186,6 +192,7 @@ impl Encoder {
             .await?
             .with_callback(callback))
     }
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub async fn row_values(
         &self,
@@ -198,15 +205,52 @@ impl Encoder {
         max: usize,
         selector: Option<&crate::filter::ColumnFilter>,
     ) -> Result<Message> {
+        self.cached_row_values(
+            topic,
+            table,
+            ts,
+            after,
+            before,
+            checksum,
+            max,
+            selector,
+            &Default::default(),
+        )
+        .await
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn cached_row_values(
+        &self,
+        topic: &str,
+        table: &Table,
+        ts: u64,
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
+        checksum: Option<&Checksum>,
+        max: usize,
+        selector: Option<&crate::filter::ColumnFilter>,
+        plans: &crate::mq::plans::Plans,
+    ) -> Result<Message> {
         let values = after
             .or(before)
             .ok_or_else(|| anyhow::anyhow!("Avro row has no data"))?;
-        let key_plan = schema::Plan::new(table, &self.cfg, true, selector)?;
+        let key_plan = crate::mq::plans::prepare(&plans.avro.key, || {
+            schema::Plan::new(table, &self.cfg, true, selector)
+        })?;
         let key = if key_plan.empty() {
             Vec::new()
         } else {
-            self.encode(topic, table, &key_plan, values, ts, false, None, true)
-                .await?
+            self.encode(
+                topic,
+                plans.version(table)?,
+                key_plan,
+                values,
+                ts,
+                false,
+                None,
+                true,
+            )
+            .await?
         };
         let packet = if after.is_none() {
             if self.cfg.controls() {
@@ -215,12 +259,14 @@ impl Encoder {
                 packet(key, vec![], true)
             }
         } else {
-            let plan = schema::Plan::new(table, &self.cfg, false, selector)?;
+            let plan = crate::mq::plans::prepare(&plans.avro.value, || {
+                schema::Plan::new(table, &self.cfg, false, selector)
+            })?;
             let value = self
                 .encode(
                     topic,
-                    table,
-                    &plan,
+                    plans.version(table)?,
+                    plan,
                     values,
                     ts,
                     before.is_some(),
@@ -242,7 +288,7 @@ impl Encoder {
     async fn encode(
         &self,
         topic: &str,
-        table: &Table,
+        version: u64,
         plan: &schema::Plan,
         values: &[Value],
         ts: u64,
@@ -257,10 +303,11 @@ impl Encoder {
         );
         let id = self
             .registry
-            .register(&subject, crate::simple::version(table)?, &plan.schema)
+            .register(&subject, version, &plan.schema)
             .await?;
         Ok(id.envelope(&plan.encode(values, ts, update, checksum)?))
     }
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn decoded_row(
         &self,
         topic: &str,
@@ -269,6 +316,7 @@ impl Encoder {
         images: crate::codec::WireImages<'_>,
         max: usize,
         selector: Option<&crate::filter::ColumnFilter>,
+        plans: &crate::mq::plans::Plans,
     ) -> Result<Option<Message>> {
         let crate::codec::WireImages { before, after } = images;
         if after.is_none() && before.is_none() {
@@ -280,7 +328,7 @@ impl Encoder {
             None
         };
         Ok(Some(
-            self.row_values(
+            self.cached_row_values(
                 topic,
                 table,
                 row.commit_ts,
@@ -289,6 +337,7 @@ impl Encoder {
                 checksum.as_ref(),
                 max,
                 selector,
+                plans,
             )
             .await?
             .with_start_ts(row.start_ts),

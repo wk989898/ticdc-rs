@@ -300,9 +300,15 @@ impl Router {
         self.plan(table)?.partition(values, ts)
     }
 
-    // A batch borrows a single schema. Rebuilding the plan at the next batch
-    // boundary keeps offsets local to that exact schema and router.
-    pub(crate) fn plan<'a>(&self, table: &'a Table) -> Result<PartitionPlan<'a>> {
+    pub(crate) fn cached_plan<'a>(
+        &self,
+        table: &Table,
+        plans: &'a crate::mq::plans::Plans,
+    ) -> Result<&'a PartitionPlan> {
+        crate::mq::plans::prepare(&plans.routing, || self.plan(table))
+    }
+
+    pub(crate) fn plan(&self, table: &Table) -> Result<PartitionPlan> {
         let (rule, kind) = self.partition_rule(&table.db, &table.name);
         let offsets = match kind {
             PartitionKind::IndexValue => {
@@ -384,8 +390,18 @@ impl Router {
             PartitionKind::Key => Some(rule.unwrap().partition.clone()),
             _ => None,
         };
+        let offsets = offsets
+            .into_iter()
+            .map(|(offset, name)| {
+                let col = table
+                    .columns
+                    .get(offset)
+                    .context("native index offset outside schema")?;
+                Ok((offset, name, col.tp, col.flag))
+            })
+            .collect::<Result<Vec<_>>>()?;
         Ok(PartitionPlan {
-            table,
+            width: table.columns.len(),
             kind,
             hash,
             key,
@@ -394,18 +410,18 @@ impl Router {
     }
 }
 
-pub(crate) struct PartitionPlan<'a> {
-    table: &'a Table,
+pub(crate) struct PartitionPlan {
+    width: usize,
     kind: PartitionKind,
     hash: u32,
     key: Option<String>,
-    offsets: Vec<(usize, String)>,
+    offsets: Vec<(usize, String, u64, u64)>,
 }
 
-impl PartitionPlan<'_> {
+impl PartitionPlan {
     fn hash(&self, values: &[Value], ts: u64) -> Result<u64> {
         ensure!(
-            values.len() == self.table.columns.len(),
+            values.len() == self.width,
             "native partition column count mismatch"
         );
         if self.kind == PartitionKind::Ts {
@@ -413,13 +429,8 @@ impl PartitionPlan<'_> {
         }
         let mut hash = self.hash;
         const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC);
-        for (offset, name) in &self.offsets {
-            let column = self
-                .table
-                .columns
-                .get(*offset)
-                .context("native index offset outside schema")?;
-            if let Some(value) = column_bytes(column, &values[*offset])? {
+        for (offset, name, tp, flag) in &self.offsets {
+            if let Some(value) = column_bytes(*tp, *flag, &values[*offset])? {
                 let mut crc = CRC.digest();
                 crc.update(name.as_bytes());
                 crc.update(&value);
@@ -443,20 +454,21 @@ impl PartitionPlan<'_> {
     }
 }
 fn column_bytes<'a>(
-    column: &crate::codec::Column,
+    tp: u64,
+    flag: u64,
     value: &'a Value,
 ) -> Result<Option<std::borrow::Cow<'a, [u8]>>> {
     if value.is_null() {
         return Ok(None);
     }
-    if matches!(column.tp, 249..=252) {
+    if matches!(tp, 249..=252) {
         return Ok(Some(
             STANDARD
                 .decode(value.as_str().context("invalid blob dispatch value")?)?
                 .into(),
         ));
     }
-    if matches!(column.tp, 15 | 253 | 254) && column.flag & 128 != 0 {
+    if matches!(tp, 15 | 253 | 254) && flag & 128 != 0 {
         let text = value.as_str().context("invalid binary dispatch value")?;
         ensure!(text.len() % 4 == 0, "invalid binary dispatch length");
         return Ok(Some(
@@ -470,9 +482,9 @@ fn column_bytes<'a>(
                 .into(),
         ));
     }
-    let text = if column.tp == 4 {
+    let text = if tp == 4 {
         (value.as_f64().context("invalid FLOAT dispatch value")? as f32).to_string()
-    } else if column.tp == 5 {
+    } else if tp == 5 {
         value
             .as_f64()
             .context("invalid DOUBLE dispatch value")?

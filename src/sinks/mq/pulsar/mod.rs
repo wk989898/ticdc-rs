@@ -614,6 +614,7 @@ pub struct Pulsar {
     registry: MySqlPool,
     routes: Vec<(Filter, String)>,
     native_router: Option<crate::mq_route::Router>,
+    plans: crate::mq::plans::Cache,
     column_selectors: Option<crate::column_selector::Selectors>,
     state: Arc<Mutex<Option<State>>>,
 }
@@ -678,6 +679,7 @@ impl Pulsar {
             registry,
             routes,
             native_router,
+            plans: Default::default(),
             column_selectors,
             state: transport.map_or_else(|| Arc::new(Mutex::new(None)), |value| value.0),
         });
@@ -996,9 +998,15 @@ impl Pulsar {
             let mut prepared = Vec::with_capacity(groups.len());
             for (table, rows) in groups {
                 let selector = self.selector(table)?;
+                let plans = self.plans.get(table);
                 let messages = if self.native_router.is_none() {
                     let messages = canal::row_batch::events(
-                        table, rows, &self.spec.canal, self.spec.max_message_bytes, selector,
+                        table,
+                        rows,
+                        &self.spec.canal,
+                        self.spec.max_message_bytes,
+                        selector,
+                        &plans,
                     )?;
                     if messages.is_empty() {
                         continue;
@@ -1008,7 +1016,7 @@ impl Pulsar {
                     Vec::new()
                 };
                 let topic = self.route(&table.db, &table.name)?;
-                prepared.push((table, rows, selector, messages, topic));
+                prepared.push((table, rows, selector, messages, topic, plans));
             }
             if prepared.is_empty() {
                 return Ok(());
@@ -1018,15 +1026,16 @@ impl Pulsar {
                 let state = self.state(&mut guard).await?;
                 let mut topics = BTreeMap::<String, Vec<String>>::new();
                 let mut receipts = receipts::Queue::default();
-                for (table, rows, selector, messages, topic) in prepared {
+                for (table, rows, selector, messages, topic, plans) in prepared {
                     if !topics.contains_key(&topic) {
                         let names = self.ensure_topic(state, &topic).await?;
                         topics.insert(topic.clone(), names);
                     }
                     let names = &topics[&topic];
                     if let Some(router) = &self.native_router {
-                        let encoder = canal::RowEncoder::new(table, &self.spec.canal, selector)?;
-                        let plan = router.plan(table)?;
+                        let encoder =
+                            canal::RowEncoder::new(table, &self.spec.canal, selector, &plans)?;
+                        let plan = router.cached_plan(table, &plans)?;
                         let mut buffers = crate::codec::WireBuffers::default();
                         for row in rows {
                             let raw = if row.op_type == 2 { &row.old_value } else { &row.value };
@@ -1098,6 +1107,7 @@ impl Pulsar {
         // catalog DDL/row pipeline on Tokio's default worker stack.
         Box::pin(async move {
             let selector = self.selector(table)?;
+            let plans = self.plans.get(table);
             if let Some(router) = &self.native_router {
                 let topic = self.route(&table.db, &table.name)?;
                 let mut guard = self.state.lock().await;
@@ -1105,17 +1115,16 @@ impl Pulsar {
                     let state = self.state(&mut guard).await?;
                     let names = self.ensure_topic(state, &topic).await?;
                     let mut receipts = receipts::Queue::default();
-                    let plan = router.plan(table)?;
+                    let plan = router.cached_plan(table, &plans)?;
+                    let encoder =
+                        canal::RowEncoder::new(table, &self.spec.canal, selector, &plans)?;
                     for values in rows {
                         let partition = plan.partition(values.values, ts)?;
-                        let message = canal::row_selected_with_key(
-                            table,
+                        let message = encoder.encode(
                             ts,
                             Some(values.values),
                             None,
-                            &self.spec.canal,
                             self.spec.max_message_bytes,
-                            selector,
                             values.row_key,
                         )?;
                         let index = if partition.key.is_empty() {
@@ -1149,6 +1158,7 @@ impl Pulsar {
                 &self.spec.canal,
                 self.spec.max_message_bytes,
                 selector,
+                &plans,
             )?;
             self.messages(table, messages).await
         })
@@ -2914,6 +2924,7 @@ mod tests {
                 .unwrap(),
             routes: Vec::new(),
             native_router,
+            plans: Default::default(),
             column_selectors,
             state: Arc::new(Mutex::new(None)),
         }
