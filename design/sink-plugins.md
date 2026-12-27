@@ -25,8 +25,8 @@ Implement `Plugin` and `EventSink` for an external destination. [Sink plugin int
 | Method | What to implement |
 | --- | --- |
 | `Plugin::name`, `Plugin::schemes` | Choose a stable name for persisted bindings and one or more unique URI schemes. |
-| `Plugin::bind` | Parse and normalize the URI and return `Binding::External(Spec::Plugin(Extension { ... }))`. This step runs before delivery starts, so keep it free of destination I/O. Native create supplies `replica` as `Some`. Standalone and Rust snapshot creation supply `None`. Accept or explicitly reject any legacy `routes` passed in. |
-| `Plugin::validate_config` | Validate the saved JSON shape and values. The registry can call this on restored bindings as well as new ones. Keep older saved configurations readable when evolving the format. |
+| `Plugin::bind` | Parse and normalize the URI and return `Binding::External(Spec::Plugin(Extension { ... }))`. This step runs before delivery starts, so keep it free of destination I/O. Native create supplies `replica` as `Some`. Standalone and Rust snapshot creation supply `None`. Accept or explicitly reject any supplied `routes`. |
+| `Plugin::validate_config` | Validate the saved JSON shape and values. The registry can call this on restored bindings as well as new ones. |
 | `Plugin::connect` | Read the saved binding and open the destination. The supplied `Connect` carries the feed identity and a fenced SQL registry pool if you need them. |
 | `EventSink::snapshot_batch` | Write snapshot rows. `SnapshotRow::values` follows the table's column order. The batch has a snapshot TSO and may have a physical partition ID. Implement `snapshot_row_keys` to request keys where available. |
 | `EventSink::rows` | Write the supplied committed changes for a table. Each `Row` carries a key, operation, start and commit TSOs, and TiKV value and old-value bytes where available. |

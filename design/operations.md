@@ -175,7 +175,7 @@ error text associated with current error codes.
 Native SQL catalog commits log the version count, compressed record size,
 head size, head encoding time and remaining head capacity. The 1 MiB limit
 applies to the head. Below 10% free space the log level rises to WARN.
-See [SQL schema history](#sql-schema-history) for recovery and upgrade details.
+See [SQL schema history](#sql-schema-history) for details on recovery.
 
 The coordinator batches up to 64 due checkpoints per etcd transaction. A failed
 batch triggers individual reads before retry. Use
@@ -261,7 +261,7 @@ paths are resolved on the capture host.
 | Kafka Canal-JSON | `kafka://127.0.0.1:9092/items-canal?protocol=canal-json` |
 | Pulsar Canal-JSON | `pulsar://127.0.0.1:6650/items?protocol=canal-json` |
 | Local CSV | `file:///absolute/path/to/items-export?protocol=csv` |
-| S3-compatible Canal-JSON | `s3://my-bucket/items-export?protocol=canal-json` |
+| Canal-JSON via the S3 API | `s3://my-bucket/items-export?protocol=canal-json` |
 
 Quote sink URIs in the shell, especially when they include `&`. Kafka Confluent Avro also requires the corresponding
 schema registry configuration. The `decode-open`, `decode-canal`, `decode-simple`, `decode-avro`, `decode-debezium`,
@@ -344,16 +344,9 @@ Check the active layout in `node_store.sorter_txn` at `GET /api/rust/source/subs
 | `cargo build --locked --release` | Physical table, then commit TSO | Table dispatchers may commit independently. |
 | `cargo build --locked --release --features sorter-txn` | Commit TSO, then start TSO and DML rank | DML may execute concurrently. Complete transactions commit in ascending commit TSO order per changefeed. |
 
-The server rejects the former `--sorter-txn` flag and top-level `sorter-txn` TOML key.
-Remove `transaction-atomicity=ordered` from the sink URI and changefeed configuration.
+The build must match the sorter mode of every SQL changefeed in the cluster, including paused feeds.
 Transaction mode requires SQL redo disabled and `scheduler.enable-table-across-nodes = false`.
 Other sink protocols retain their delivery semantics.
-
-Upgrade all captures together. To change modes, establish a consistent downstream baseline
-and retire the old SQL feeds under their original mode. Stop all captures and allow their
-leases to expire before starting the new mode. A restart with incompatible persisted SQL
-feeds fails, including paused feeds. When upgrading a legacy cluster with mixed feed modes,
-separate the two groups before upgrading. Preserve source history during the cutover.
 
 For [ordered SQL transactions](architecture.md#ordered-sql-transactions), use a transactional target.
 Use ROW binlogging on MySQL. STATEMENT can reject sink metadata writes with error 1665.
@@ -435,13 +428,6 @@ SQL bootstrap reads the catalog head and confirmed coordinator checkpoint to
 choose a retry point. If either read fails, recovery retries the lookup. A
 missing catalog uses the configured checkpoint override or start timestamp
 as the baseline.
-
-The coordinator requires a versioned SQL catalog and a chunk reference for
-each pending checkpoint reset. Single-value catalogs and inline reset plans
-cannot be loaded. Finish pending resets before switching binaries. For feeds
-with single-value catalogs, record a confirmed checkpoint and recreate the
-feed at that point with the corresponding downstream schema and data in place.
-Use the same format on all captures that can own the feed.
 
 A table that has skipped row changes can remain different from the source even
 after removing the filter. Selection changes preserve that information for

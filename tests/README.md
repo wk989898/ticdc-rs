@@ -8,7 +8,16 @@
   source TiDB on 4000 and 10080, and downstream TiDB on 4001 by default. Scenarios that support
   `PORT_OFFSET` can shift those ports together.
 
-Run unit tests with `make test`.
+Run unit tests with `make test`. Rust skips tests marked `#[ignore]` by default.
+Most need isolated services, external tools or recorded inputs. Some write to SQL
+or etcd, or change the GC safe point. The [scenario scripts](scenarios/) select
+individual tests and supply their environment. Benchmarks and subprocess helpers
+also use this marker.
+
+List the skipped tests for the default build with `cargo test --locked -- --ignored --list`.
+Check each test's `#[ignore]` annotation for its prerequisites before running it.
+
+## Focused checks
 
 ```sh
 cargo test --locked --features failpoints,pprof -- --test-threads=1 failpoint pprof
