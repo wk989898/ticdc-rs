@@ -503,7 +503,7 @@ pub(crate) mod routing_tests {
         let source = table.source_table().unwrap();
         assert_eq!(source.id, table.id);
         assert_eq!(source.prefix, table.prefix);
-        assert_eq!(crate::simple::version(&table).unwrap(), 470232271400000001);
+        assert_eq!(table.update_timestamp, 470232271400000001);
         let spec = crate::mq_route::Spec::from_replica(&replica(&fixture))
             .unwrap()
             .unwrap();

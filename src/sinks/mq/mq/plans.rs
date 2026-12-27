@@ -93,7 +93,7 @@ pub(crate) struct Plans {
 }
 impl Plans {
     pub(crate) fn version(&self, table: &Table) -> Result<u64> {
-        Ok(*prepare(&self.version, || crate::simple::version(table))?)
+        Ok(*prepare(&self.version, || Ok(table.update_timestamp))?)
     }
 }
 pub(crate) fn prepare<T>(cell: &OnceLock<T>, build: impl FnOnce() -> Result<T>) -> Result<&T> {

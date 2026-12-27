@@ -210,10 +210,6 @@ pub fn now_ms() -> i64 {
         .unwrap_or_default()
         .as_millis() as i64
 }
-pub fn version(table: &Table) -> Result<u64> {
-    let v: Value = serde_json::from_str(&table.fingerprint)?;
-    Ok(v["update_timestamp"].as_u64().unwrap_or(0))
-}
 fn json_bytes(value: &impl Serialize) -> Result<Vec<u8>> {
     Ok(String::from_utf8(serde_json::to_vec(value)?)?
         .replace('&', "\\u0026")
