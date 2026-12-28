@@ -400,6 +400,14 @@ impl<T: crate::codec::WireCell> Serialize for Image<'_, T> {
         for &i in &self.projection.offsets {
             let col = &self.table.columns[i];
             let input = &self.values[i];
+            if let Some(raw) = input.raw_bytes() {
+                if col.flag & 128 != 0 {
+                    map.serialize_entry(&col.name, &self.cfg.handling.binary_value(raw))?;
+                } else {
+                    map.serialize_entry(&col.name, &String::from_utf8_lossy(raw))?;
+                }
+                continue;
+            }
             if matches!(col.tp, 15 | 253 | 254) && col.flag & 128 == 0 {
                 if let Some(text) = input.text() {
                     map.serialize_entry(&col.name, text)?;

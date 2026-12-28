@@ -4,7 +4,7 @@ use crate::cdcpb::event::Row;
 
 /// One scalar, including borrowed text from a validated row-v2 cell.
 /// Keep signed and unsigned integers distinct until the protocol boundary.
-#[derive(Debug, PartialEq, serde::Serialize)]
+#[derive(Debug, serde::Serialize)]
 #[serde(untagged)]
 pub(crate) enum Datum<'a> {
     Null,
@@ -12,6 +12,51 @@ pub(crate) enum Datum<'a> {
     Unsigned(u64),
     Float(serde_json::Number),
     Text(Cow<'a, str>),
+    Bytes(RawBytes<'a>),
+}
+
+/// Row V2 binary cells stay borrowed until the protocol boundary. Generic
+/// JSON consumers still see the same base64 or hexadecimal wire strings.
+#[derive(Debug, PartialEq)]
+pub(crate) struct RawBytes<'a> {
+    pub data: &'a [u8],
+    pub blob: bool,
+}
+impl RawBytes<'_> {
+    pub(super) fn wire_text(&self) -> String {
+        if self.blob {
+            return STANDARD.encode(self.data);
+        }
+        let mut text = String::with_capacity(self.data.len() * 4);
+        for &byte in self.data {
+            text.push_str(r"\x");
+            text.push(HEX[(byte >> 4) as usize] as char);
+            text.push(HEX[(byte & 15) as usize] as char);
+        }
+        text
+    }
+}
+impl serde::Serialize for RawBytes<'_> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_str(&self.wire_text())
+    }
+}
+impl PartialEq for Datum<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Null, Self::Null) => true,
+            (Self::Signed(a), Self::Signed(b)) => a == b,
+            (Self::Unsigned(a), Self::Unsigned(b)) => a == b,
+            (Self::Float(a), Self::Float(b)) => a == b,
+            (Self::Text(a), Self::Text(b)) => a == b,
+            (Self::Bytes(a), Self::Bytes(b)) => a == b,
+            // V1 rows and restored defaults have already been formatted.
+            (Self::Bytes(a), Self::Text(b)) | (Self::Text(b), Self::Bytes(a)) => {
+                a.wire_text() == b.as_ref()
+            }
+            _ => false,
+        }
+    }
 }
 
 impl Datum<'_> {
@@ -37,6 +82,7 @@ impl From<Datum<'_>> for Value {
             Datum::Unsigned(u) => Self::from(u),
             Datum::Float(n) => Self::Number(n),
             Datum::Text(s) => Self::String(s.into_owned()),
+            Datum::Bytes(raw) => Self::String(raw.wire_text()),
         }
     }
 }
@@ -45,12 +91,19 @@ impl From<Datum<'_>> for Value {
 /// datums directly, converting individual cells only for protocol-specific rules.
 pub(crate) trait WireCell: serde::Serialize {
     fn json(&self) -> Cow<'_, Value>;
+    fn raw_bytes(&self) -> Option<&[u8]> {
+        None
+    }
+    fn float(&self) -> Option<f64>;
     fn text(&self) -> Option<&str>;
     fn is_null(&self) -> bool;
     fn signed(&self) -> Option<i64>;
     fn unsigned(&self) -> Option<u64>;
 }
 impl WireCell for Value {
+    fn float(&self) -> Option<f64> {
+        self.as_f64()
+    }
     fn json(&self) -> Cow<'_, Value> {
         Cow::Borrowed(self)
     }
@@ -68,6 +121,18 @@ impl WireCell for Value {
     }
 }
 impl WireCell for Datum<'_> {
+    fn raw_bytes(&self) -> Option<&[u8]> {
+        match self {
+            Self::Bytes(raw) => Some(raw.data),
+            _ => None,
+        }
+    }
+    fn float(&self) -> Option<f64> {
+        match self {
+            Self::Float(n) => n.as_f64(),
+            _ => self.json().as_f64(),
+        }
+    }
     fn json(&self) -> Cow<'_, Value> {
         Cow::Owned(match self {
             Self::Null => Value::Null,
@@ -75,6 +140,7 @@ impl WireCell for Datum<'_> {
             Self::Unsigned(u) => Value::from(*u),
             Self::Float(n) => Value::Number(n.clone()),
             Self::Text(s) => Value::String(s.to_string()),
+            Self::Bytes(raw) => Value::String(raw.wire_text()),
         })
     }
     fn is_null(&self) -> bool {
@@ -103,6 +169,7 @@ impl WireCell for Datum<'_> {
     }
 }
 
+#[cfg(test)]
 pub(crate) type WireBuffers = Buffers<Value>;
 pub(crate) type TypedBuffers<'r> = Buffers<Datum<'r>>;
 
@@ -131,9 +198,23 @@ impl<T> WireImages<'_, T> {
 }
 
 impl<T> Buffers<T> {
+    #[cfg(test)]
     pub fn decode<'r>(&mut self, table: &Table, row: &'r Row) -> Result<WireImages<'_, T>>
     where
-        T: From<Datum<'r>>,
+        T: From<Datum<'r>> + PartialEq,
+    {
+        self.decode_selected(table, row, None, false)
+    }
+
+    pub fn decode_selected<'r>(
+        &mut self,
+        table: &Table,
+        row: &'r Row,
+        mask: Option<&[bool]>,
+        suppress_unchanged: bool,
+    ) -> Result<WireImages<'_, T>>
+    where
+        T: From<Datum<'r>> + PartialEq,
     {
         self.before.clear();
         self.after.clear();
@@ -142,11 +223,29 @@ impl<T> Buffers<T> {
         let new = row.op_type == 1;
         if old || new {
             let handle = table.wire_handle(&row.key)?;
+            if let Some(mask) = mask {
+                ensure!(
+                    mask.len() == table.columns.len(),
+                    "decode mask width mismatch"
+                );
+            }
             if old {
-                table.wire_into(&handle, &row.old_value, &mut self.before)?;
+                table.wire_into(&handle, &row.old_value, &mut self.before, mask)?;
             }
             if new {
-                table.wire_into(&handle, &row.value, &mut self.after)?;
+                table.wire_into(&handle, &row.value, &mut self.after, mask)?;
+            }
+            // Open and Canal suppress no-op updates before projection. If the
+            // visible fields tie, compare the full row to preserve that rule.
+            if suppress_unchanged
+                && mask.is_some()
+                && old
+                && new
+                && self.before == self.after
+                && row.value != row.old_value
+            {
+                table.wire_into(&handle, &row.old_value, &mut self.before, None)?;
+                table.wire_into(&handle, &row.value, &mut self.after, None)?;
             }
         }
         Ok(WireImages {
@@ -159,6 +258,114 @@ impl<T> Buffers<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn binary_views_keep_routing_and_protocol_bytes() -> Result<()> {
+        let (table, row) = crate::codec::bench::binary_fixture(8)?;
+        let plans = crate::mq::plans::Plans::default();
+        let router = crate::mq_route::Spec {
+            case_sensitive: true,
+            rules: vec![crate::mq_route::Rule {
+                matcher: vec!["*.*".into()],
+                topic: String::new(),
+                partition: "columns".into(),
+                index: String::new(),
+                columns: vec!["u".into(), "v".into()],
+            }],
+        }
+        .compile(false)?;
+        let plan = router.cached_plan(&table, &plans)?;
+        let mut buffers = TypedBuffers::default();
+        let images = buffers.decode(&table, &row)?;
+        let after = images.after.unwrap();
+        let before = images.before.unwrap();
+        let new = table.wire_values(&row.key, &row.value)?;
+        let old = table.wire_values(&row.key, &row.old_value)?;
+        let payload = &row.value[6 + 7 * 8..];
+        assert_eq!(after[1].raw_bytes().unwrap().as_ptr(), payload.as_ptr());
+        assert_eq!(after[2].raw_bytes().unwrap(), &payload[128..256]);
+        assert_eq!(
+            after[1],
+            Datum::Text(Cow::Borrowed(new[1].as_str().unwrap()))
+        );
+        assert_eq!(serde_json::to_vec(after)?, serde_json::to_vec(&new)?);
+        assert_eq!(
+            plan.partition(after, 42)?.key,
+            plan.partition(&new, 42)?.key
+        );
+        let mut open = crate::open::RowEncoder::new(&table, None, &plans);
+        let typed = open.encode(42, None, Some(after), Some(before))?;
+        let snapshot = open.encode(42, None, Some(&new), Some(&old))?;
+        assert_eq!(typed.value, snapshot.value);
+        let cfg = crate::debezium::Config::default();
+        let dbz = crate::debezium::RowEncoder::new(&table, &cfg, None, &plans)?;
+        let typed = dbz.encode(42, Some(after), Some(before), 1)?;
+        let snapshot = dbz.encode(42, Some(&new), Some(&old), 1)?;
+        assert_eq!(typed.key, snapshot.key);
+        assert_eq!(typed.value, snapshot.value);
+        let cfg = crate::canal::Config::default();
+        let canal = crate::canal::RowEncoder::new(&table, &cfg, None, &plans)?;
+        let normalized = |packet: crate::message::Message| -> Result<Value> {
+            let mut document: Value = serde_json::from_slice(&packet.value)?;
+            document["ts"] = Value::Null;
+            Ok(document)
+        };
+        assert_eq!(
+            normalized(canal.encode(42, Some(after), Some(before), usize::MAX, None)?)?,
+            normalized(canal.encode(42, Some(&new), Some(&old), usize::MAX, None)?)?
+        );
+        let selector = crate::filter::ColumnFilter::compile(&["id".into()])?;
+        let mask = plans.decode_mask(&table, Some(&selector), Some(plan));
+        let projected = buffers.decode_selected(&table, &row, mask, false)?;
+        let values = projected.after.unwrap();
+        assert_eq!(
+            plan.partition(values, 42)?.key,
+            plan.partition(&new, 42)?.key
+        );
+        assert!(values[3..].iter().all(WireCell::is_null));
+        Ok(())
+    }
+
+    #[test]
+    fn identical_reordered_preimage_is_still_a_noop_after_selection() -> Result<()> {
+        let (table, mut row) = crate::codec::bench::fixture(4, false)?;
+        row.old_value = row.value.clone();
+        // Swap the first two column IDs and their one-byte values.
+        row.old_value.swap(6, 7);
+        let data = row.old_value.len() - 3;
+        row.old_value.swap(data, data + 1);
+        assert_eq!(
+            table.wire_values(&row.key, &row.value)?,
+            table.wire_values(&row.key, &row.old_value)?
+        );
+        let selector = crate::filter::ColumnFilter::compile(&["id".into()])?;
+        let plans = crate::mq::plans::Plans::default();
+        let mask = plans.decode_mask(&table, Some(&selector), None);
+        let mut buffers = TypedBuffers::default();
+        let images = buffers.decode_selected(&table, &row, mask, true)?;
+        assert_eq!(images.before, images.after);
+        Ok(())
+    }
+
+    #[test]
+    fn filtered_updates_preserve_noop_detection_and_validate_offsets() -> Result<()> {
+        let (table, mut row) = crate::codec::bench::fixture(4, false)?;
+        let selector = crate::filter::ColumnFilter::compile(&["id".into()])?;
+        let plans = crate::mq::plans::Plans::default();
+        let mask = plans.decode_mask(&table, Some(&selector), None);
+        let mut buffers = TypedBuffers::default();
+        let images = buffers.decode_selected(&table, &row, mask, true)?;
+        assert_ne!(images.before, images.after);
+        row.old_value = row.value.clone();
+        let mut buffers = TypedBuffers::default();
+        let images = buffers.decode_selected(&table, &row, mask, true)?;
+        assert_eq!(images.before, images.after);
+        row.value.pop();
+        assert!(TypedBuffers::default()
+            .decode_selected(&table, &row, mask, false)
+            .is_err());
+        Ok(())
+    }
 
     #[test]
     fn borrowed_text_and_integer_images_match_snapshot_bytes_and_routing() -> Result<()> {

@@ -1,9 +1,12 @@
 //! Encoded MQ record, shared by the wire protocols and transports.
+pub(crate) mod buffer;
 pub(crate) mod json;
 mod log_info;
+#[cfg(test)]
+use log_info::{attach_message_log_info, build_message_log_info};
 pub use log_info::{
-    attach_message_log_info, build_message_log_info, set_checkpoint_message_log_info,
-    set_ddl_message_log_info, CheckpointLogInfo, DdlLogInfo, MessageLogInfo, RowLogInfo,
+    set_checkpoint_message_log_info, set_ddl_message_log_info, CheckpointLogInfo, DdlLogInfo,
+    MessageLogInfo, RowLogInfo,
 };
 
 #[derive(Default)]
@@ -46,7 +49,10 @@ impl Message {
 
     pub fn with_row(mut self, row: RowLogInfo) -> Self {
         self.rows_count = 1;
-        let _ = attach_message_log_info(std::slice::from_mut(&mut self), &[Some(row)]);
+        self.log_info = Some(MessageLogInfo {
+            rows: Some(vec![row]),
+            ..Default::default()
+        });
         self
     }
 

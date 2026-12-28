@@ -4,7 +4,7 @@ use crate::{cdcpb::event::Row, mq_route};
 use serde_json::json;
 use std::{hint::black_box, time::Instant};
 
-pub(super) fn fixture(width: usize, sparse: bool) -> Result<(Table, Row)> {
+pub(crate) fn fixture(width: usize, sparse: bool) -> Result<(Table, Row)> {
     let mut schema = serde_json::from_str::<Value>(include_str!(
         "../../../tests/fixtures/sql-batch-native.json"
     ))?["tables"]["pk"]
@@ -49,7 +49,7 @@ pub(super) fn fixture(width: usize, sparse: bool) -> Result<(Table, Row)> {
     ))
 }
 
-fn measure<T>(name: &str, width: usize, iterations: usize, mut f: impl FnMut() -> T) {
+pub(crate) fn measure<T>(name: &str, width: usize, iterations: usize, mut f: impl FnMut() -> T) {
     for _ in 0..32 {
         black_box(f());
     }
@@ -254,6 +254,136 @@ fn codec_text_updates() -> Result<()> {
         measure("debezium_text_update", width, 28000 / width, || {
             dbz.row(&row, buffers.decode(&table, black_box(&row)).unwrap())
                 .unwrap()
+                .unwrap()
+        });
+    }
+    Ok(())
+}
+
+pub(crate) fn binary_fixture(width: usize) -> Result<(Table, Row)> {
+    let (table, mut row) = fixture(width, false)?;
+    let mut schema: Value = serde_json::from_str(&table.fingerprint)?;
+    for (i, col) in schema["cols"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+        .skip(1)
+    {
+        col["type"]["Tp"] = json!(if i % 2 == 0 { 252 } else { 253 });
+        col["type"]["Flag"] = json!(128);
+        col["type"]["Charset"] = json!("binary");
+        col["type"]["Collate"] = json!("binary");
+        col["type"]["Flen"] = json!(256);
+    }
+    let table = Table::from_value(&schema, "bench", "items")?;
+    let image = |seed: u8| {
+        let mut raw = vec![128, 1];
+        raw.extend_from_slice(&((width - 1) as u16).to_le_bytes());
+        raw.extend_from_slice(&0u16.to_le_bytes());
+        for id in 2..=width {
+            raw.extend_from_slice(&(id as u32).to_le_bytes());
+        }
+        for i in 1..width {
+            raw.extend_from_slice(&((i * 128) as u32).to_le_bytes());
+        }
+        raw.extend((0..(width - 1) * 128).map(|i| (i as u8).wrapping_add(seed)));
+        raw
+    };
+    row.value = image(4);
+    row.old_value = image(1);
+    Ok((table, row))
+}
+
+#[test]
+#[ignore = "CPU microbenchmark, use --release --nocapture --test-threads=1"]
+fn codec_binary_updates() -> Result<()> {
+    for width in [8, 64, 256] {
+        let (table, row) = binary_fixture(width)?;
+        let plans = crate::mq::plans::Plans::default();
+        let dbz = crate::debezium::Config::default();
+        let dbz = crate::debezium::RowEncoder::new(&table, &dbz, None, &plans)?;
+        let canal = crate::canal::Config::default();
+        let canal = crate::canal::RowEncoder::new(&table, &canal, None, &plans)?;
+        let mut open = crate::open::RowEncoder::new(&table, None, &plans);
+        let mut buffers = TypedBuffers::default();
+        let n = 3500 / width;
+        measure("binary_open", width, n, || {
+            open.row(&row, buffers.decode(&table, black_box(&row)).unwrap())
+                .unwrap()
+                .unwrap()
+        });
+        measure("binary_debezium", width, n, || {
+            dbz.row(&row, buffers.decode(&table, black_box(&row)).unwrap())
+                .unwrap()
+                .unwrap()
+        });
+        measure("binary_canal", width, n, || {
+            canal
+                .event(
+                    &row,
+                    buffers.decode(&table, black_box(&row)).unwrap(),
+                    usize::MAX,
+                )
+                .unwrap()
+                .unwrap()
+        });
+        let selector = crate::filter::ColumnFilter::compile(&["id".into(), "u".into()])?;
+        for (name, format, selected) in [
+            ("binary_simple", "json", None),
+            ("binary_selected", "json", Some(&selector)),
+            ("binary_simple_avro", "avro", None),
+        ] {
+            let plans = crate::mq::plans::Plans::default();
+            let cfg = crate::simple::Config {
+                encoding_format: format.into(),
+                ..Default::default()
+            };
+            let mut buffers = TypedBuffers::default();
+            let mask = plans.decode_mask(&table, selected, None);
+            measure(name, width, n, || {
+                let images = buffers
+                    .decode_selected(&table, black_box(&row), mask, false)
+                    .unwrap();
+                crate::simple::decoded_row(&table, &row, images, &cfg, usize::MAX, selected, &plans)
+                    .unwrap()
+                    .unwrap()
+            });
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "CPU microbenchmark, use --release --nocapture --test-threads=1"]
+fn codec_plan_rotation() -> Result<()> {
+    let (table, row) = fixture(16, false)?;
+    let tables = (1..=512)
+        .map(|i| {
+            let mut t = table.clone();
+            t.id = i;
+            t
+        })
+        .collect::<Vec<_>>();
+    let cfg = crate::canal::Config::default();
+    let mut buffers = TypedBuffers::default();
+    let images = buffers.decode(&table, &row)?;
+    for count in [1, 64, 128, 256, 512] {
+        let cache = crate::mq::plans::Cache::default();
+        let mut index = 0;
+        let mut next = || {
+            index = (index + 1) % count;
+            &tables[index]
+        };
+        for t in &tables[..count] {
+            let _ = crate::canal::RowEncoder::new(t, &cfg, None, &cache.get(t))?;
+        }
+        measure("tables_canal", count, 1024, || {
+            let t = next();
+            let plans = cache.get(t);
+            let encoder = crate::canal::RowEncoder::new(t, &cfg, None, &plans).unwrap();
+            encoder
+                .encode(42, images.after, images.before, usize::MAX, None)
                 .unwrap()
         });
     }

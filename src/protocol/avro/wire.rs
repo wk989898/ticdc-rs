@@ -2,9 +2,10 @@ use super::{
     schema::{Field, Plan},
     Checksum,
 };
+use crate::codec::WireCell;
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use serde_json::Value;
+use std::borrow::Cow;
 
 pub(super) struct Writer(pub(super) Vec<u8>);
 impl Writer {
@@ -23,7 +24,7 @@ impl Writer {
     pub(super) fn string(&mut self, text: &str) {
         self.bytes(text.as_bytes());
     }
-    fn field(&mut self, field: &Field, value: &Value) -> Result<()> {
+    fn field(&mut self, field: &Field, value: &impl WireCell) -> Result<()> {
         if field.nullable {
             self.long(i64::from(value.is_null() != field.null_first));
         }
@@ -31,32 +32,60 @@ impl Writer {
             ensure!(field.nullable, "null in nonnullable Avro column");
             return Ok(());
         }
+        if let Some(bytes) = value.raw_bytes() {
+            self.bytes(bytes);
+            return Ok(());
+        }
         let text = || {
             value
-                .as_str()
-                .map(str::to_owned)
-                .unwrap_or_else(|| value.to_string())
+                .text()
+                .map(Cow::Borrowed)
+                .unwrap_or_else(|| Cow::Owned(value.json().to_string()))
+        };
+        let signed = || -> Result<i64> {
+            match value.signed() {
+                Some(n) => Ok(n),
+                None => Ok(text().parse()?),
+            }
+        };
+        let unsigned = || -> Result<u64> {
+            match value.unsigned() {
+                Some(n) => Ok(n),
+                None => Ok(text().parse()?),
+            }
         };
         match field.kind.as_str() {
-            "int" => self.long(text().parse::<i64>()? as i32 as i64),
+            "int" => self.long(signed()? as i32 as i64),
             "long" => self.long(if field.flag & 32 != 0 {
-                text().parse::<u64>()? as i64
+                unsigned()? as i64
             } else {
-                text().parse::<i64>()?
+                signed()?
             }),
-            "float" => self.0.extend(text().parse::<f32>()?.to_le_bytes()),
-            "double" => self.0.extend(text().parse::<f64>()?.to_le_bytes()),
+            "float" => {
+                let n = match value.float() {
+                    Some(n) => n as f32,
+                    None => text().parse()?,
+                };
+                self.0.extend(n.to_le_bytes());
+            }
+            "double" => {
+                let n = match value.float() {
+                    Some(n) => n,
+                    None => text().parse()?,
+                };
+                self.0.extend(n.to_le_bytes());
+            }
             "decimal" => self.bytes(&decimal(&text(), field.scale)?),
             _ => {
                 let bytes = match field.tp {
                     16 => {
-                        let n = text().parse::<u64>()?;
+                        let n = unsigned()?;
                         ensure!(field.length <= 64, "Avro BIT width exceeds 64");
                         n.to_be_bytes()[8 - field.length.div_ceil(8)..].to_vec()
                     }
-                    249..=252 => STANDARD.decode(value.as_str().context("Avro BLOB value")?)?,
+                    249..=252 => STANDARD.decode(value.text().context("Avro BLOB value")?)?,
                     15 | 253 | 254 if field.flag & 128 != 0 => value
-                        .as_str()
+                        .text()
                         .context("Avro binary value")?
                         .split("\\x")
                         .skip(1)
@@ -76,7 +105,7 @@ impl Writer {
                         }
                     }
                     248 => {
-                        let n = text().parse::<u64>()?;
+                        let n = unsigned()?;
                         ensure!(
                             field.elements.len() == 64 || n >> field.elements.len() == 0,
                             "invalid Avro set ordinal"
@@ -92,10 +121,13 @@ impl Writer {
                             .into_bytes()
                     }
                     245 => {
-                        crate::json::checksum_from_text(value.as_str().context("Avro JSON value")?)?
+                        crate::json::checksum_from_text(value.text().context("Avro JSON value")?)?
                             .into_bytes()
                     }
-                    _ => text().into_bytes(),
+                    _ => {
+                        self.string(&text());
+                        return Ok(());
+                    }
                 };
                 self.bytes(&bytes);
             }
@@ -104,7 +136,7 @@ impl Writer {
     }
 }
 impl Plan {
-    fn write_columns(&self, out: &mut Writer, values: &[Value]) -> Result<()> {
+    fn write_columns(&self, out: &mut Writer, values: &[impl WireCell]) -> Result<()> {
         for field in &self.fields {
             out.field(
                 field,
@@ -115,14 +147,25 @@ impl Plan {
         }
         Ok(())
     }
-    pub fn encode(
+    #[cfg(test)]
+    pub fn encode<T: WireCell>(
         &self,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
         ts: u64,
         checksum: Option<&Checksum>,
     ) -> Result<Vec<u8>> {
-        let mut out = Writer(Vec::new());
+        self.encode_into(Vec::new(), after, before, ts, checksum)
+    }
+    pub(super) fn encode_into<T: WireCell>(
+        &self,
+        prefix: Vec<u8>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
+        ts: u64,
+        checksum: Option<&Checksum>,
+    ) -> Result<Vec<u8>> {
+        let mut out = Writer(prefix);
         self.write_columns(&mut out, after.or(before).context("Avro row has no data")?)?;
         if self.include_before_value {
             out.long(i64::from(before.is_some()));

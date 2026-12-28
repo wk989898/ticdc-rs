@@ -47,7 +47,7 @@ pub(crate) fn bytes(value: &impl Serialize) -> Result<Vec<u8>> {
 }
 
 pub(crate) fn bytes_with_capacity(value: &impl Serialize, capacity: usize) -> Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(capacity);
+    let mut out = super::buffer::take(capacity);
     value.serialize(&mut serde_json::Serializer::with_formatter(
         &mut out,
         JsonFormatter,

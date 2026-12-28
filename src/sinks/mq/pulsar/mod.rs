@@ -1036,13 +1036,14 @@ impl Pulsar {
                         let encoder =
                             canal::RowEncoder::new(table, &self.spec.canal, selector, &plans)?;
                         let plan = router.cached_plan(table, &plans)?;
+                        let mask = plans.decode_mask(table, selector, Some(plan));
                         let mut buffers = crate::codec::TypedBuffers::default();
                         for row in rows {
                             let raw = if row.op_type == 2 { &row.old_value } else { &row.value };
                             if raw.is_empty() {
                                 continue;
                             }
-                            let images = buffers.decode(table, row)?;
+                            let images = buffers.decode_selected(table, row, mask, true)?;
                             let Some(values) = images.routing_values() else {
                                 continue;
                             };

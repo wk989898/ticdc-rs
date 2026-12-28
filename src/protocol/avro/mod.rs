@@ -227,13 +227,13 @@ impl Encoder {
         .await
     }
     #[allow(clippy::too_many_arguments)]
-    pub(crate) async fn cached_row_values(
+    pub(crate) async fn cached_row_values<T: crate::codec::WireCell>(
         &self,
         topic: &str,
         table: &Table,
         ts: u64,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
         checksum: Option<&Checksum>,
         max: usize,
         selector: Option<&crate::filter::ColumnFilter>,
@@ -293,13 +293,13 @@ impl Encoder {
         )?))
     }
     #[allow(clippy::too_many_arguments)]
-    async fn encode(
+    async fn encode<T: crate::codec::WireCell>(
         &self,
         topic: &str,
         version: u64,
         plan: &schema::Plan,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
         ts: u64,
         checksum: Option<&Checksum>,
         key: bool,
@@ -313,7 +313,7 @@ impl Encoder {
             .registry
             .register(&subject, version, &plan.schema)
             .await?;
-        Ok(id.envelope(&plan.encode(after, before, ts, checksum)?))
+        plan.encode_into(id.header(), after, before, ts, checksum)
     }
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn decoded_row(
@@ -321,7 +321,7 @@ impl Encoder {
         topic: &str,
         table: &Table,
         row: &crate::cdcpb::event::Row,
-        images: crate::codec::WireImages<'_>,
+        images: crate::codec::WireImages<'_, crate::codec::Datum<'_>>,
         max: usize,
         selector: Option<&crate::filter::ColumnFilter>,
         plans: &crate::mq::plans::Plans,
@@ -2098,4 +2098,58 @@ mod tests {
             }
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "CPU microbenchmark, use --release --nocapture --test-threads=1"]
+fn codec_avro_updates() -> Result<()> {
+    use crate::codec::bench::{binary_fixture, fixture, measure};
+    for width in [8, 64, 256] {
+        for (name, (table, row)) in [
+            ("avro_integer", fixture(width, false)?),
+            ("avro_binary", binary_fixture(width)?),
+        ] {
+            let cfg = Config {
+                include_before_value: true,
+                ..Default::default()
+            };
+            let plan = schema::Plan::new(&table, &cfg, false, None)?;
+            let mut buffers = crate::codec::TypedBuffers::default();
+            measure(name, width, 6500 / width, || {
+                let images = buffers.decode(&table, std::hint::black_box(&row)).unwrap();
+                plan.encode(images.after, images.before, 42, None).unwrap()
+            });
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn typed_avro_images_match_snapshot_and_registry_header() -> Result<()> {
+    for (table, row) in [
+        crate::codec::bench::fixture(8, true)?,
+        crate::codec::bench::binary_fixture(8)?,
+    ] {
+        let cfg = Config {
+            include_before_value: true,
+            ..Default::default()
+        };
+        let mut buffers = crate::codec::TypedBuffers::default();
+        let images = buffers.decode(&table, &row)?;
+        let new = table.wire_values(&row.key, &row.value)?;
+        let old = table.wire_values(&row.key, &row.old_value)?;
+        for key in [false, true] {
+            let plan = schema::Plan::new(&table, &cfg, key, None)?;
+            let expected = plan.encode(Some(&new), Some(&old), 42, None)?;
+            for id in [SchemaId::Confluent(23), SchemaId::Glue(uuid::Uuid::nil())] {
+                assert_eq!(
+                    plan.encode_into(id.header(), images.after, images.before, 42, None)?,
+                    id.envelope(&expected)
+                );
+            }
+        }
+    }
+    Ok(())
 }

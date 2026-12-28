@@ -32,7 +32,7 @@ use crate::{
     replica_validation::DdlDispatchRule,
 };
 use anyhow::{ensure, Context, Result};
-use futures_util::{stream::FuturesUnordered, TryStreamExt};
+use futures_util::{stream::FuturesUnordered, StreamExt, TryStreamExt};
 use rdkafka::{
     admin::{AdminClient, AdminOptions, NewTopic, TopicReplication},
     client::{ClientContext, DefaultClientContext},
@@ -1239,9 +1239,12 @@ impl Kafka {
         &self,
         topic: &str,
         partition: i32,
-        mut packets: &[Message],
+        owned: Vec<Message>,
         ready: &ReadyTopic,
     ) -> Result<()> {
+        let mut packets = owned.as_slice();
+        let mut pending = Vec::new();
+        let mut deliveries = Vec::new();
         while let Some(first) = packets.first() {
             let count = if self.connect_registry.is_some() || self.spec.required_acks == Some(0) {
                 1
@@ -1256,7 +1259,7 @@ impl Kafka {
             }
             let batch = &packets[..count];
             let clients = self.clients();
-            let mut pending = Vec::with_capacity(count);
+            pending.reserve(count);
             let result = match clients.as_ref() {
                 Clients::Wire(client) => {
                     let metadata = ready
@@ -1281,7 +1284,7 @@ impl Kafka {
                     // Enqueue synchronously in source order. Never let a later
                     // record pass a queue-full error. Drain accepted records
                     // before using the normal bounded queue wait on the suffix.
-                    let mut deliveries = Vec::with_capacity(count);
+                    deliveries.reserve(count);
                     for packet in batch {
                         match producer.send_result(Self::record(topic, partition, packet)) {
                             Ok(delivery) => {
@@ -1300,7 +1303,7 @@ impl Kafka {
                         continue;
                     }
                     let mut result = Ok(());
-                    for delivery in deliveries {
+                    for delivery in deliveries.drain(..) {
                         let delivered =
                             delivery
                                 .await
@@ -1322,10 +1325,15 @@ impl Kafka {
                 return Err(error);
             }
             packets = &packets[pending.len()..];
-            for (packet, metric) in batch.iter().zip(pending) {
+            for (packet, metric) in batch.iter().zip(pending.drain(..)) {
                 metric.acknowledged();
                 packet.acknowledge();
             }
+        }
+        // The producer no longer borrows any payload and callbacks have run.
+        for packet in owned {
+            crate::message::buffer::recycle(packet.key);
+            crate::message::buffer::recycle(packet.value);
         }
         Ok(())
     }
@@ -1337,7 +1345,7 @@ impl Kafka {
         let topic = self.route(&table.db, &table.name)?;
         let ready = self.ready_topic(&topic).await?;
         let partition = (table_hash(&table.db, &table.name) % ready.count as u32) as i32;
-        self.send_packets(&topic, partition, &packets, &ready).await
+        self.send_packets(&topic, partition, packets, &ready).await
     }
     fn selector(&self, table: &Table) -> Result<Option<&crate::filter::ColumnFilter>> {
         let Some(selectors) = &self.column_selectors else {
@@ -1371,7 +1379,11 @@ impl Kafka {
         Ok(())
     }
     async fn open_packets(&self, frames: Vec<Frame>) -> Result<Vec<Message>> {
-        let mut prepared = Vec::with_capacity(frames.len());
+        let mut packets = crate::open::PacketBuilder::new(
+            self.spec.max_message_bytes,
+            self.requested.max_message_bytes,
+            self.spec.max_batch_size,
+        )?;
         for frame in frames {
             let frame = frame.configured(&self.spec.open)?;
             let pending = frame.prepare(
@@ -1385,15 +1397,11 @@ impl Kafka {
                     .publish(claim)
                     .await?;
             }
-            prepared.push(pending.finish(self.spec.max_message_bytes)?);
+            packets.push(pending.finish(self.spec.max_message_bytes)?)?;
         }
-        crate::open::batched_packets(
-            prepared,
-            self.spec.max_message_bytes,
-            self.requested.max_message_bytes,
-            self.spec.max_batch_size,
-        )
+        Ok(packets.finish())
     }
+
     pub(crate) fn supports_partition_window(&self) -> bool {
         self.spec.canal.as_ref().is_none_or(|canal| {
             canal
@@ -1451,12 +1459,13 @@ impl Kafka {
                 .as_ref()
                 .map(|r| r.cached_plan(table, &plans))
                 .transpose()?;
+            let mask = plans.decode_mask(table, selector, plan);
             let mut buffers = crate::codec::TypedBuffers::default();
             for row in &rows {
                 if plan.is_some() && routing_image_empty(row) {
                     continue;
                 }
-                let images = buffers.decode(table, row)?;
+                let images = buffers.decode_selected(table, row, mask, true)?;
                 let partition = if let Some(plan) = &plan {
                     let Some(values) = images.routing_values() else {
                         continue;
@@ -1498,7 +1507,7 @@ impl Kafka {
                     PartitionRows::Open(frames) => self.open_packets(frames).await?,
                     PartitionRows::Canal(packets) => packets,
                 };
-                self.send_packets(&topic, partition, &packets, ready).await
+                self.send_packets(&topic, partition, packets, ready).await
             });
             if sends.len() == PRODUCE_CONCURRENCY {
                 sends.try_next().await?;
@@ -1538,13 +1547,10 @@ impl Kafka {
             .map(|cfg| crate::canal::RowEncoder::new(table, cfg, selector, &plans))
             .transpose()?;
         let max = self.spec.max_message_bytes;
-        let simple_avro = self
-            .spec
-            .simple
-            .as_ref()
-            .filter(|c| c.encoding_format == "avro" && debezium.is_none());
-        let mut datums = crate::codec::TypedBuffers::default();
-        let mut buffers = crate::codec::WireBuffers::default();
+        let mask = plans.decode_mask(table, selector, routing.as_ref().map(|(plan, _)| *plan));
+        let suppress_unchanged =
+            self.avro.is_none() && debezium.is_none() && self.spec.simple.is_none();
+        let mut buffers = crate::codec::TypedBuffers::default();
         // Keep only encoded output, never clones of raw events or decoded columns.
         // Open Protocol must still batch frames separately for each partition.
         #[derive(Default)]
@@ -1572,63 +1578,79 @@ impl Kafka {
             if routing.is_some() && routing_image_empty(row) {
                 continue;
             }
-            let (batch, packet) = if self.avro.is_some() || simple_avro.is_some() {
-                let images = buffers.decode(table, row)?;
-                let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
-                    continue;
-                };
-                let packet = if let Some(avro) = &self.avro {
-                    avro.decoded_row(&topic, table, row, images, max, selector, &plans)
-                        .await?
-                } else {
-                    crate::simple::decoded_row(
-                        table,
-                        row,
-                        images,
-                        simple_avro.context("missing Simple Avro configuration")?,
-                        max,
-                        selector,
-                        &plans,
-                    )?
-                };
-                (batch, packet)
+            let images = buffers.decode_selected(table, row, mask, suppress_unchanged)?;
+            let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
+                continue;
+            };
+            let packet = if let Some(avro) = &self.avro {
+                avro.decoded_row(&topic, table, row, images, max, selector, &plans)
+                    .await?
+            } else if let Some(encoder) = &debezium {
+                encoder.row(row, images)?
+            } else if let Some(config) = &self.spec.simple {
+                crate::simple::decoded_row(table, row, images, config, max, selector, &plans)?
+            } else if let Some(encoder) = &canal {
+                encoder.event(row, images, max)?
             } else {
-                let images = datums.decode(table, row)?;
-                let Some(batch) = batch_for(&mut groups, &routing, row.commit_ts, &images)? else {
-                    continue;
-                };
-                let packet = if let Some(encoder) = &debezium {
-                    encoder.row(row, images)?
-                } else if let Some(config) = &self.spec.simple {
-                    crate::simple::decoded_row(table, row, images, config, max, selector, &plans)?
-                } else if let Some(encoder) = &canal {
-                    encoder.event(row, images, max)?
-                } else {
-                    if let Some(frame) = open.row(row, images)? {
-                        batch.frames.push(frame);
-                    }
-                    continue;
-                };
-                (batch, packet)
+                if let Some(frame) = open.row(row, images)? {
+                    batch.frames.push(frame);
+                }
+                continue;
             };
             if let Some(packet) = packet {
                 batch.packets.push(packet);
             }
         }
+        // Keep publication of claims and schema registration ordered. For
+        // ordinary DML, a partition has a single sender and its own FIFO.
+        let parallel = groups.len() > 1
+            && self.connect_registry.is_none()
+            && self.spec.required_acks != Some(0)
+            && self
+                .spec
+                .open_large_message
+                .as_ref()
+                .is_none_or(|p| p.claim_check.is_none())
+            && groups
+                .values()
+                .all(|batch| batch.packets.iter().all(|p| p.claim.is_none()));
+        let mut sends = FuturesUnordered::new();
+        let mut result = Ok(());
         for (partition, batch) in groups {
             let packets = if batch.frames.is_empty() {
                 batch.packets
             } else {
-                self.open_packets(batch.frames).await?
+                match self.open_packets(batch.frames).await {
+                    Ok(packets) => packets,
+                    Err(error) => {
+                        result = Err(error);
+                        break;
+                    }
+                }
             };
             if let Some((_, ready)) = &routing {
-                self.send_packets(&topic, partition as i32, &packets, ready)
-                    .await?;
+                let send = self.send_packets(&topic, partition as i32, packets, ready);
+                if !parallel {
+                    send.await?;
+                    continue;
+                }
+                sends.push(send);
+                if sends.len() == PRODUCE_CONCURRENCY {
+                    if let Err(error) = sends.try_next().await {
+                        result = Err(error);
+                        break;
+                    }
+                }
             } else {
                 self.messages(table, packets).await?;
             }
         }
-        Ok(())
+        // Drain already started partitions even on error. A later barrier may
+        // advance only after the entire window was positively acknowledged.
+        while let Some(sent) = sends.next().await {
+            result = result.and(sent);
+        }
+        result
     }
     pub(crate) fn snapshot_row_keys(&self) -> bool {
         self.spec
@@ -1729,11 +1751,8 @@ impl Kafka {
                         .collect::<Result<Vec<_>>>()?;
                     self.open_packets(frames).await?
                 };
-                for packet in packets {
-                    self.send_to_topic(&topic, destination as i32, &packet, &ready)
-                        .await?;
-                    packet.acknowledge();
-                }
+                self.send_packets(&topic, destination as i32, packets, &ready)
+                    .await?;
             }
             return Ok(());
         }
