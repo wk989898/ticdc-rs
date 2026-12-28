@@ -83,6 +83,7 @@ impl Engine {
         view: &'a View<'_>,
         bounds: Range<Vec<u8>>,
         value_limit: usize,
+        prefix: [u8; 8],
     ) -> Result<impl Iterator<Item = Result<(Slice, Slice, usize)>> + 'a> {
         let mut options = ReadOptions::default();
         options.set_iterate_upper_bound(bounds.end);
@@ -97,13 +98,15 @@ impl Engine {
                 done = true;
                 return iter.status().err().map(|err| Err(failure(err)));
             };
-            let item = (
-                key.into(),
-                value[..value.len().min(value_limit)].into(),
-                value.len(),
-            );
+            let item = super::logical_key(key, &prefix).map(|key| {
+                (
+                    key.into(),
+                    value[..value.len().min(value_limit)].into(),
+                    value.len(),
+                )
+            });
             iter.next();
-            Some(Ok(item))
+            Some(item)
         }))
     }
 }

@@ -311,6 +311,9 @@ impl ScanWindow {
 // contains region, start TSO and record key, just like the disk matcher.
 #[derive(Default)]
 struct LivePrewrites {
+    // Set before every disk prewrite, including initialization and spills.
+    // A rollback can only make this hint more conservative.
+    may_have_disk_rows: bool,
     rows: BTreeMap<Vec<u8>, EventRow>,
     bytes: usize,
 }
@@ -343,6 +346,16 @@ fn keep_prewrite(old: &EventRow, new: &EventRow) -> bool {
         || new.value.is_empty() && (!old.value.is_empty() || new.old_value.is_empty())
 }
 
+/// Zero leaves a dimension unbounded. Limits apply between whole source TSOs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct WindowLimits {
+    pub rows: u64,
+    pub bytes: u64,
+    pub interval_ms: u64,
+    pub commits: u64,
+    pub row_overhead: u64,
+}
+
 pub struct Store {
     inputs: inputs::Inputs,
     input_plans: bool,
@@ -350,7 +363,9 @@ pub struct Store {
     // plan is attempted, conservatively check for it through rollback/replay.
     may_have_plans: bool,
     dispatch: Option<Arc<DispatchView>>,
-    plan_writer: bool,
+    // Only the sole writer of a fresh dispatcher namespace can prove
+    // that later commits have no saved plans. Readers always consult storage.
+    plan_writer_through: Option<u64>,
     tx: Option<storage::Transaction>,
     db: Arc<storage::Database>,
     usage: storage::Usage,
@@ -358,6 +373,9 @@ pub struct Store {
     // Only the most recent commit can use the single-group duplicate fast path.
     latest_group: Option<(u64, Option<(u64, u8)>)>,
     frame_max: Option<u64>,
+    // Owned by the active transaction between begin and finish. Discard
+    // its hints with the transaction on any failed write or rollback.
+    recent: events::RecentKeys,
     live_prewrites: LivePrewrites,
     // The committed range strictly below this TSO has already been cleaned.
     cleaned_before: u64,
@@ -416,8 +434,8 @@ impl RangeKeys {
     }
 }
 
-pub(crate) fn order_key(row: &EventRow) -> Vec<u8> {
-    events::order(SORTER_TXN, row)
+pub(crate) fn order_key(row: &EventRow, key: &mut Vec<u8>) {
+    events::order(SORTER_TXN, row, key)
 }
 
 impl Store {
@@ -794,11 +812,12 @@ impl Store {
             input_plans: false,
             may_have_plans: false,
             dispatch: None,
-            plan_writer: false,
+            plan_writer_through: None,
             usage: Default::default(),
             disk_sample: None,
             latest_group: None,
             frame_max: None,
+            recent: Default::default(),
             live_prewrites: LivePrewrites::default(),
             cleaned_before: 0,
             spec,
@@ -832,11 +851,12 @@ impl Store {
             input_plans: false,
             may_have_plans: false,
             dispatch: self.dispatch.clone(),
-            plan_writer: false,
+            plan_writer_through: None,
             usage: Default::default(),
             disk_sample: None,
             latest_group: None,
             frame_max: None,
+            recent: Default::default(),
             live_prewrites: LivePrewrites::default(),
             cleaned_before: 0,
             spec: Spec {
@@ -894,7 +914,11 @@ impl Store {
         let budget = (self.spec.memory_quota_bytes / 16).min(8 << 20) as usize;
         // A prewrite from initialization or an earlier spill must keep
         // matching on disk, even if memory has since become available.
-        if bytes <= budget && (previous.is_some() || !self.db.contains(self.tx.as_ref(), &key)?) {
+        if bytes <= budget
+            && (previous.is_some()
+                || !self.live_prewrites.may_have_disk_rows
+                || !self.db.contains(self.tx.as_ref(), &key)?)
+        {
             self.live_prewrites.rows.insert(key, row);
             self.live_prewrites.bytes = bytes;
             return Ok(());
@@ -905,6 +929,7 @@ impl Store {
     }
 
     pub async fn prewrite(&mut self, region: u64, row: &EventRow) -> Result<()> {
+        self.live_prewrites.may_have_disk_rows = true;
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         let key = Self::region_key(Index::Prewrite, region, row);
         let old = self.get(&key)?;
@@ -939,7 +964,7 @@ impl Store {
             span,
             jobs,
         }));
-        self.plan_writer = true;
+        self.plan_writer_through = Some(0);
         self.select(commits);
         Ok(())
     }
@@ -953,6 +978,12 @@ impl Store {
     }
 
     pub async fn delivery_plan(&mut self, row: &EventRow) -> Result<Option<u8>> {
+        if self
+            .plan_writer_through
+            .is_some_and(|ts| row.commit_ts > ts)
+        {
+            return Ok(None);
+        }
         let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
         if let Some(saved) = self
             .delivery_page
@@ -1011,13 +1042,29 @@ impl Store {
         if let Some(local) = &self.dispatch {
             // Only the receiving dispatcher writes plans. SQL lanes read
             // them after preparation and must never mutate the namespace.
-            ensure!(self.plan_writer, "dispatcher plans are read-only");
+            let through = self
+                .plan_writer_through
+                .context("dispatcher plans are read-only")?;
+            let mut high = through;
             let db = &local.plans;
             let mut tx = db.begin(self.usage)?;
             for &(row, plan) in plans {
                 let key = Self::row_key(Index::Delivery, row.commit_ts, &row.key);
-                db.put(&mut tx, key, vec![plan], self.spec.disk_budget())?;
+                high = high.max(row.commit_ts);
+                if row.commit_ts > through {
+                    let old = db.pending_value(&tx, &key);
+                    db.put_known(
+                        &mut tx,
+                        &key,
+                        old.as_ref().map(|v| v.len()),
+                        vec![plan],
+                        self.spec.disk_budget(),
+                    )?;
+                } else {
+                    db.put(&mut tx, key, vec![plan], self.spec.disk_budget())?;
+                }
             }
+            self.plan_writer_through = Some(high);
             self.usage = db.commit(tx).await?;
             return Ok(());
         }
@@ -1116,47 +1163,60 @@ impl Store {
         self.cleaned_before = self.cleaned_before.min(ts);
         self.cursor = None;
         let txn = self.transaction_order;
-        if !txn {
-            let id = events::table(&row.key);
-            if !self.db.tables.read().unwrap().contains(&id) {
-                self.db.tables.write().unwrap().insert(id);
-            }
+        let table = if txn { 0 } else { events::table(&row.key) };
+        if !txn && !self.db.tables.read().unwrap().contains(&table) {
+            self.db.tables.write().unwrap().insert(table);
         }
         let key = events::key(txn, row);
         let group = (row.start_ts, events::operation(row));
-        let old = match self.latest_group {
-            Some((max, sole)) if ts <= max => {
-                if ts == max && sole == Some(group) {
-                    self.get(&key)?.map(|v| (key.clone(), v))
-                } else {
-                    if ts == max {
-                        self.latest_group = Some((ts, None));
-                    }
-                    // Above the high watermark at begin(), only the pending
-                    // overlay can contain this (table, commit) prefix.
-                    let prefix = &key[..if txn { 9 } else { 17 }];
-                    let fresh = self.frame_max.is_none_or(|max| ts > max)
-                        && self
-                            .tx
-                            .as_ref()
-                            .is_some_and(|tx| !self.db.pending_prefix(tx, prefix));
-                    if fresh {
-                        None
-                    } else {
-                        events::lookup(
-                            &self.db,
-                            &mut self.db.view(self.tx.as_mut())?,
-                            txn,
-                            ts,
-                            &row.key,
-                        )?
-                    }
+        let fresh = self.latest_group.is_none_or(|(max, _)| ts > max);
+        let single_group = self.latest_group == Some((ts, Some(group)));
+        if fresh {
+            self.latest_group = Some((ts, Some(group)));
+        } else if !single_group && self.latest_group.is_some_and(|(max, _)| max == ts) {
+            self.latest_group = Some((ts, None));
+        }
+        let prefix = (table, ts);
+        let unseen = match &mut self.tx {
+            Some(tx) => tx.recent.observe(prefix, &row.key, fresh),
+            // Standalone writes must also mark keys so that the next frame
+            // cannot mistake a committed row for an unseen key.
+            None => self.recent.observe(prefix, &row.key, fresh),
+        };
+        let old = if fresh || unseen {
+            None
+        } else if single_group {
+            let value = match &self.tx {
+                Some(tx) if self.frame_max.is_none_or(|max| ts > max) => {
+                    self.db.pending_value(tx, &key)
+                }
+                _ => self.get(&key)?,
+            };
+            value.map(|v| (key.clone(), v))
+        } else {
+            // Only a complete prefix miss can initialize the filter. A miss
+            // for one record alone says nothing about other keys at this TSO.
+            let empty = self.frame_max.is_none_or(|max| ts > max)
+                && self.tx.as_ref().is_some_and(|tx| {
+                    !self.db.pending_prefix(tx, &key[..if txn { 9 } else { 17 }])
+                });
+            let lookup = if empty {
+                events::Lookup::EmptyPrefix
+            } else {
+                events::lookup(
+                    &self.db,
+                    &mut self.db.view(self.tx.as_mut())?,
+                    txn,
+                    ts,
+                    &row.key,
+                )?
+            };
+            if matches!(lookup, events::Lookup::EmptyPrefix) {
+                if let Some(tx) = &mut self.tx {
+                    tx.recent.observe(prefix, &row.key, true);
                 }
             }
-            _ => {
-                self.latest_group = Some((ts, Some(group)));
-                None
-            }
+            lookup.row()
         };
         if !replacing && old.is_some() {
             return Err(failure(
@@ -1232,6 +1292,75 @@ impl Store {
         Ok(())
     }
 
+    // Scan markers match a later COMMIT without a PREWRITE during Region
+    // initialization. For 19-byte record keys, retain the Region, start TSO
+    // and first 18 bytes in the key. Store the final byte exactly, promoting
+    // a singleton to a 256-bit set only when a second suffix arrives.
+    fn scan_marker(region: u64, row: &EventRow) -> (Vec<u8>, Option<u8>) {
+        let mut key = Self::region_key(Index::Scanned, region, row);
+        let suffix =
+            if row.key.len() == 19 && crate::codec::Table::record_table_id(&row.key).is_some() {
+                Some(std::mem::take(key.last_mut().unwrap()))
+            } else {
+                None
+            };
+        (key, suffix)
+    }
+
+    fn was_scanned(&mut self, region: u64, row: &EventRow) -> Result<bool> {
+        let (key, suffix) = Self::scan_marker(region, row);
+        let Some(value) = self.get(&key)? else {
+            return Ok(false);
+        };
+        match (suffix, value.as_ref()) {
+            (None, []) => Ok(true),
+            (Some(n), [only]) => Ok(n == *only),
+            (Some(n), bits) if bits.len() == 32 => Ok(bits[n as usize / 8] & (1 << (n % 8)) != 0),
+            _ => Err(failure("invalid scanned record marker")),
+        }
+    }
+
+    async fn remember_scanned(&mut self, region: u64, row: &EventRow) -> Result<()> {
+        ensure!(!self.read_only, "attempt to write a read-only source cache");
+        let (key, suffix) = Self::scan_marker(region, row);
+        let Some(n) = suffix else {
+            return self
+                .mutate(|db, tx, budget| db.put(tx, key, vec![], budget))
+                .await;
+        };
+        let mark = |bits: &mut [u8]| bits[n as usize / 8] |= 1 << (n % 8);
+        if let Some(tx) = &mut self.tx {
+            if let Some(bits) = self.db.pending_value_mut(tx, &key) {
+                if bits.len() == 32 {
+                    mark(bits);
+                    return Ok(());
+                }
+            }
+        }
+        let previous = self.get(&key)?;
+        let len = previous.as_ref().map(|v| v.len());
+        let value = match previous {
+            None => vec![n],
+            Some(v) if v.len() == 1 => {
+                let first = v[0];
+                if first == n {
+                    return Ok(());
+                }
+                let mut bits = vec![0; 32];
+                bits[first as usize / 8] |= 1 << (first % 8);
+                mark(&mut bits);
+                bits
+            }
+            Some(mut bits) if bits.len() == 32 => {
+                mark(&mut bits);
+                bits.into_vec()
+            }
+            _ => return Err(failure("invalid scanned record marker")),
+        };
+        self.mutate(|db, tx, budget| db.put_known(tx, &key, len, value, budget))
+            .await
+    }
+
     pub async fn commit(&mut self, region: u64, mut row: EventRow) -> Result<Option<EventRow>> {
         let key = Self::region_key(Index::Prewrite, region, &row);
         if let Some(prewrite) = self.live_prewrites.take(&key) {
@@ -1247,8 +1376,7 @@ impl Store {
             return Ok(Some(row));
         }
         ensure!(
-            self.get(&Self::region_key(Index::Scanned, region, &row))?
-                .is_some(),
+            self.was_scanned(region, &row)?,
             "commit without prewrite after initialization"
         );
         Ok(None)
@@ -1266,7 +1394,7 @@ impl Store {
     pub async fn remember(&mut self, table: &str, region: u64, row: &EventRow) -> Result<()> {
         let index = match table {
             "commits" => Index::Commit,
-            "scanned" => Index::Scanned,
+            "scanned" => return self.remember_scanned(region, row).await,
             "rollbacks" => Index::Rollback,
             _ => return Err(failure("invalid cache table")),
         };
@@ -1292,10 +1420,10 @@ impl Store {
         Fut: std::future::Future<Output = bool>,
     {
         let prefix = storage::key(Index::Commit, &[&region.to_be_bytes()]);
-        while let Some((key, raw)) = self
-            .entries(prefix.clone()..storage::end(prefix.clone()), 1)?
-            .pop()
-        {
+        let mut commits = prefix.clone()..storage::end(prefix);
+        while let Some((key, raw)) = self.entries(commits.clone(), 1)?.pop() {
+            commits.start = key.to_vec();
+            commits.start.push(0);
             let row = self.decode_row(&raw)?;
             if let Some(ready) = self.commit(region, row).await? {
                 if ready.commit_ts > checkpoint {
@@ -1309,19 +1437,22 @@ impl Store {
                 .await?;
         }
         let prefix = storage::key(Index::Rollback, &[&region.to_be_bytes()]);
+        let mut rollbacks = prefix.clone()..storage::end(prefix);
         loop {
-            let entries = self.entries(prefix.clone()..storage::end(prefix.clone()), 256)?;
-            if entries.is_empty() {
+            let entries = self.entries(rollbacks.clone(), CLEANUP_BATCH_ROWS)?;
+            let Some((last, _)) = entries.last() else {
                 break;
-            }
-            for (key, _) in entries {
+            };
+            rollbacks.start = last.to_vec();
+            rollbacks.start.push(0);
+            for (key, value) in entries {
                 let prewrite = storage::key(Index::Prewrite, &[&key[1..]]);
                 let raw = self.get(&prewrite)?;
                 self.mutate(|db, tx, _| {
                     Self::remove_raw(db, tx, prewrite, raw.as_deref())?;
-                    db.remove(tx, key.to_vec())
+                    db.remove_known(tx, key.into_vec(), value.len())
                 })
-                    .await?;
+                .await?;
             }
         }
         self.clear_index(storage::key(Index::Scanned, &[&region.to_be_bytes()]), false)
@@ -1330,21 +1461,32 @@ impl Store {
     }
 
     async fn clear_index(&mut self, prefix: Vec<u8>, raw: bool) -> Result<()> {
+        let mut bounds = prefix.clone()..storage::end(prefix);
         loop {
-            let entries = self.entries(
-                prefix.clone()..storage::end(prefix.clone()),
-                if raw { 1 } else { 256 },
-            )?;
-            if entries.is_empty() {
+            // Deletions remain in the frame overlay until finish(). Seeking from
+            // the prefix again would walk all earlier tombstones on every page.
+            let entries = {
+                let view = self.db.view(self.tx.as_mut())?;
+                let limit = if raw { payloads::REFERENCE_KEY_END } else { 0 };
+                let page = self.db.range_with_len(&view, bounds.clone(), limit)?;
+                page.take(CLEANUP_BATCH_ROWS).collect::<Result<Vec<_>>>()?
+            };
+            let Some((last, _, _)) = entries.last() else {
                 return Ok(());
-            }
+            };
+            // A longer record key may extend the last key with a zero byte.
+            bounds.start = last.to_vec();
+            bounds.start.push(0);
             self.mutate(|db, tx, _| {
-                for (key, value) in entries {
-                    Self::remove_raw(db, tx, key.to_vec(), raw.then_some(value.as_ref()))?;
+                for (key, value, len) in entries {
+                    if let Some(reference) = Self::reference(&key, &value) {
+                        db.remove_known(tx, reference, 0)?;
+                    }
+                    db.remove_known(tx, key.into_vec(), len)?;
                 }
                 Ok(())
             })
-                .await?;
+            .await?;
         }
     }
 
@@ -1445,6 +1587,68 @@ impl Store {
                 }
             }
             Ok(stamps)
+        })
+    }
+
+    /// Scan the size headers once, without decoding values or seeking per commit.
+    /// A first oversized commit always progresses. A later commit that would
+    /// overflow the budget is deferred in full, including rows already counted.
+    pub(crate) fn window_end(
+        &mut self,
+        first: u64,
+        upper: u64,
+        span: Option<&crate::source::Span>,
+        limits: WindowLimits,
+    ) -> Result<Option<u64>> {
+        let mut scan = Scan::new(self.transaction_order, first, upper);
+        scan.table = span
+            .map(|s| s.table_id as u64)
+            .or_else(|| self.dispatch_table());
+        storage::blocking(|| {
+            let view = self.db.view(self.tx.as_mut())?;
+            let (mut rows, mut bytes, mut commits) = (0u64, 0u64, 0u64);
+            let mut start_ms = 0;
+            let mut last = None;
+            for entry in self.inputs.range(&self.db, &view, scan)? {
+                let (event, _) = entry?;
+                let ts = event.ts;
+                if span.is_some_and(|s| !s.contains(event.raw()))
+                    || self
+                        .dispatch
+                        .as_ref()
+                        .is_some_and(|d| !d.includes(event.raw()))
+                    || self
+                        .selection
+                        .as_ref()
+                        .is_some_and(|s| s.binary_search(&ts).is_err())
+                {
+                    continue;
+                }
+                if last != Some(ts) {
+                    if last.is_none() {
+                        start_ms = ts >> 18;
+                    } else if (limits.commits > 0 && commits >= limits.commits)
+                        || (limits.rows > 0 && rows >= limits.rows)
+                        || (limits.bytes > 0 && bytes >= limits.bytes)
+                        || (limits.interval_ms > 0 && (ts >> 18) - start_ms >= limits.interval_ms)
+                    {
+                        return Ok(last);
+                    }
+                    last = Some(ts);
+                    commits += 1;
+                }
+                rows += 1;
+                bytes = bytes
+                    .saturating_add(event.size)
+                    .saturating_add(limits.row_overhead);
+                if commits > 1
+                    && ((limits.rows > 0 && rows > limits.rows)
+                        || (limits.bytes > 0 && bytes > limits.bytes))
+                {
+                    return Ok(Some(ts - 1));
+                }
+            }
+            Ok(last.map(|_| upper))
         })
     }
 
@@ -1869,6 +2073,7 @@ impl Store {
                             ts,
                             after,
                         )?
+                        .row()
                         .context("source cache scan cursor is absent")?
                         .0;
                         &cursor
@@ -1986,9 +2191,10 @@ impl Store {
         let mut retired = 0;
         for mut bounds in scan.bounds(&self.db) {
             loop {
-                let rows = storage::blocking(|| -> Result<_> {
+                let (rows, contiguous) = storage::blocking(|| -> Result<_> {
                     let view = self.db.view(self.tx.as_mut())?;
                     let mut rows = Vec::new();
+                    let mut contiguous = true;
                     for pair in self.db.range_with_len(
                         &view,
                         bounds.clone(),
@@ -1997,6 +2203,11 @@ impl Store {
                         let (key, value, physical_len) = pair?;
                         let event = Event::parse(scan.txn, key, value)?;
                         if span.is_some_and(|s| !s.contains(event.raw())) {
+                            // Span membership can alternate across commits. A
+                            // range tombstone must never cover a skipped key.
+                            if !rows.is_empty() {
+                                contiguous = false;
+                            }
                             continue;
                         }
                         let plan = self
@@ -2015,7 +2226,7 @@ impl Store {
                             break;
                         }
                     }
-                    Ok(rows)
+                    Ok((rows, contiguous))
                 })?;
                 let Some(last) = rows.last() else { break };
                 before_remove(last.0);
@@ -2027,8 +2238,10 @@ impl Store {
                     ensure!(*remaining > 0, "injected later cleanup failure");
                     *remaining -= 1;
                 }
+                #[cfg(feature = "sorter-btree")]
+                let _ = contiguous;
                 #[cfg(not(feature = "sorter-btree"))]
-                let retirement = (span.is_none() && self.tx.is_none() && count > 1)
+                let retirement = (contiguous && self.tx.is_none() && count > 1)
                     .then(|| rows[0].1.clone()..bounds.start.clone());
                 self.mutate(|db, tx, _| {
                     for (_, key, len, size, plan, reference) in rows {
@@ -2178,12 +2391,15 @@ impl Store {
         );
         self.delivery_page = None;
         self.frame_max = self.latest_group.map(|(ts, _)| ts);
-        self.tx = Some(self.db.begin(self.usage)?);
+        let mut tx = self.db.begin(self.usage)?;
+        tx.recent = std::mem::take(&mut self.recent);
+        self.tx = Some(tx);
         Ok(())
     }
 
     pub async fn finish(&mut self) -> Result<()> {
-        let tx = self.tx.take().context("no active source sorter batch")?;
+        let mut tx = self.tx.take().context("no active source sorter batch")?;
+        let recent = std::mem::take(&mut tx.recent);
         let started = Instant::now();
         let committed = self.db.commit(tx).await;
         let bytes = committed.as_ref().map_or(0, |usage| usage.written.saturating_sub(self.usage.written));
@@ -2196,6 +2412,7 @@ impl Store {
         }
         self.stats.telemetry.record("sorter_write", started.elapsed(), committed.is_ok(), 0, bytes);
         self.usage = committed?;
+        self.recent = recent;
         #[cfg(feature = "failpoints")]
         if self._files.encryption.is_some()
             && self.usage.bytes >= *LARGE_TXN_THRESHOLD.get().unwrap_or(&usize::MAX) as u64
@@ -2543,6 +2760,151 @@ mod tests {
                 .as_nanos()
         ))
     }
+    fn scanned_record(start_ts: u64, handle: u64) -> EventRow {
+        let mut key = b"t".to_vec();
+        key.extend_from_slice(&(1_u64 << 63 | 7).to_be_bytes());
+        key.extend_from_slice(b"_r");
+        key.extend_from_slice(&handle.to_be_bytes());
+        EventRow {
+            key,
+            start_ts,
+            ..row(100, handle, 1)
+        }
+    }
+
+    #[tokio::test]
+    async fn scanned_suffixes_preserve_exact_membership_and_release_region_quota() -> Result<()> {
+        let root = directory();
+        let mut store = Store::open(&root, "markers", Spec::default(), Arc::default()).await?;
+        let first = scanned_record(42, 255);
+        store.remember("scanned", 1, &first).await?;
+        let singleton = store.usage.live;
+        store.remember("scanned", 1, &first).await?;
+        assert_eq!(store.usage.live, singleton);
+        assert!(store.was_scanned(1, &first)?);
+        assert!(!store.was_scanned(1, &scanned_record(42, 0))?);
+        let mut reader = store.reader(4096).await?;
+        assert!(reader.remember("scanned", 1, &first).await.is_err());
+        drop(reader);
+
+        for offsets in [0..128, 128..256] {
+            store.begin().await?;
+            for i in offsets.filter(|n| n % 3 != 1) {
+                store.remember("scanned", 1, &scanned_record(42, i)).await?;
+            }
+            assert!(store.was_scanned(1, &first)?);
+            store.finish().await?;
+            assert_eq!(store.usage.live, singleton + 31);
+        }
+        for i in 0..256 {
+            let entry = scanned_record(42, i);
+            assert_eq!(store.was_scanned(1, &entry)?, i % 3 != 1);
+        }
+        assert!(store.commit(1, first.clone()).await?.is_none());
+        assert!(store.commit(1, scanned_record(42, 1)).await.is_err());
+        assert!(!store.was_scanned(1, &scanned_record(43, 255))?);
+        assert!(!store.was_scanned(1, &scanned_record(42, 256))?);
+        assert!(!store.was_scanned(2, &first)?);
+        let mut different_table = first.clone();
+        different_table.key[8] += 1;
+        assert!(!store.was_scanned(1, &different_table)?);
+
+        store.remember("scanned", 2, &first).await?;
+        store.restart_region(1).await?;
+        assert!(!store.was_scanned(1, &first)?);
+        assert!(store.was_scanned(2, &first)?);
+        assert_eq!(store.usage.live, singleton);
+        store.restart_region(2).await?;
+        assert_eq!(store.usage.live, 0);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn scan_marker_rollback_and_reinitialization_do_not_hide_missing_prewrites() -> Result<()>
+    {
+        let root = directory();
+        let mut store = Store::open(&root, "scan-retry", Spec::default(), Arc::default()).await?;
+        let entry = scanned_record(42, 0);
+        let other = scanned_record(42, 2);
+        store.remember("scanned", 7, &entry).await?;
+        store.begin().await?;
+        store.remember("scanned", 7, &other).await?;
+        assert!(store.was_scanned(7, &other)?);
+        store.tx = None;
+        assert!(!store.was_scanned(7, &other)?);
+        assert!(store.was_scanned(7, &entry)?);
+
+        store.begin().await?;
+        store.remember("commits", 7, &other).await?;
+        store.remember("scanned", 7, &other).await?;
+        store.remember("scanned", 7, &scanned_record(42, 3)).await?;
+        assert!(
+            store
+                .initialize_admitted(7, 0, &mut || std::future::ready(true))
+                .await?
+        );
+        store.finish().await?;
+        assert_eq!(store.pending_count(), 0);
+        assert_eq!(store.usage.live, 0);
+        assert!(store.commit(7, entry).await.is_err());
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn region_cleanup_resumes_after_exact_key_across_persisted_and_pending_pages(
+    ) -> Result<()> {
+        let root = directory();
+        let mut store =
+            Store::open(&root, "region-cleanup", Spec::default(), Arc::default()).await?;
+        let neighbor = row(10, 1, 16);
+        store.remember("scanned", 8, &neighbor).await?;
+        let baseline = store.usage.live;
+        store.begin().await?;
+        for i in 0..CLEANUP_BATCH_ROWS * 2 {
+            if i == CLEANUP_BATCH_ROWS + 1 {
+                store.finish().await?;
+                store.begin().await?;
+            }
+            let mut entry = row(10, i as u64, 16);
+            store.remember("scanned", 7, &entry).await?;
+            store.prewrite(7, &entry).await?;
+            store.remember("rollbacks", 7, &entry).await?;
+            if i == CLEANUP_BATCH_ROWS - 1 {
+                entry.key.push(0);
+                store.remember("scanned", 7, &entry).await?;
+                store.prewrite(7, &entry).await?;
+                store.remember("rollbacks", 7, &entry).await?;
+            }
+        }
+        assert!(
+            store
+                .initialize_admitted(7, 0, &mut || std::future::ready(true))
+                .await?
+        );
+        store.finish().await?;
+        assert_eq!(store.usage.live, baseline);
+        assert!(store
+            .get(&Store::region_key(Index::Scanned, 8, &neighbor))?
+            .is_some());
+
+        store.begin().await?;
+        for i in 0..=CLEANUP_BATCH_ROWS {
+            let entry = row(10, i as u64, 512);
+            store.prewrite(7, &entry).await?;
+            store.remember("commits", 7, &entry).await?;
+        }
+        store.restart_region(7).await?;
+        store.finish().await?;
+        assert_eq!(store.usage.live, baseline);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
     #[tokio::test]
     async fn range_acknowledgement_does_not_remove_another_readers_scan_cursor() {
         let root = directory();
@@ -2662,6 +3024,42 @@ mod tests {
 
         drop(store);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn span_retirement_preserves_interleaved_keys_across_cleanup_batches() -> Result<()> {
+        let root = directory();
+        let mut store = Store::open(&root, "interleaved", Spec::default(), Arc::default()).await?;
+        let span = crate::source::Span {
+            table_id: 1,
+            start: crate::codec::comparable(&2_u64.to_be_bytes()),
+            end: crate::codec::comparable(&4_u64.to_be_bytes()),
+        };
+        let through = CLEANUP_BATCH_ROWS as u64 + 4;
+        store.begin().await?;
+        for ts in 1..=through {
+            store.committed(&row(ts, 2, 7)).await?;
+            if ts == through - 2 {
+                store.committed(&row(ts, 4, 9)).await?;
+            }
+        }
+        store.finish().await?;
+        store.acknowledge_span(&span, through, |_| {}).await?;
+        let keep = row(through - 2, 4, 9);
+        assert_eq!(
+            store.batch(through - 2, &[], None).await?,
+            vec![keep.clone()]
+        );
+        assert_eq!(store.stats.pending_rows.load(Ordering::Relaxed), 1);
+        assert_eq!(
+            store.stats.pending_bytes.load(Ordering::Relaxed),
+            keep.encoded_len() as u64
+        );
+        store.acknowledge(through).await?;
+        assert_eq!(store.stats.pending_rows.load(Ordering::Relaxed), 0);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     #[tokio::test]
@@ -4007,6 +4405,139 @@ mod presence_tests {
     }
 
     #[tokio::test]
+    async fn delivery_windows_keep_whole_tsos_and_filter_before_counting() -> Result<()> {
+        let root = directory();
+        let mut store = Store::open(&root, "window", Spec::default(), Arc::default()).await?;
+        let a = 10 << 18;
+        let b = (15 << 18) + 7;
+        let c = 20 << 18;
+        let range = span(10, 50);
+        for (key, ts) in [(1, a - 1), (10, a), (11, a), (20, b), (21, b), (30, c)] {
+            store.committed(&row(key, ts)).await?;
+        }
+        let mut limits = WindowLimits {
+            rows: 3,
+            ..Default::default()
+        };
+        // The first row of b fits, but the second would cross the limit.
+        assert_eq!(store.window_end(0, c, Some(&range), limits)?, Some(b - 1));
+        limits.rows = 1;
+        assert_eq!(store.window_end(a, c, Some(&range), limits)?, Some(a));
+        assert_eq!(store.window_end(a + 1, c, Some(&range), limits)?, Some(b));
+        assert_eq!(
+            store.window_end(b + 1, c + 1, Some(&range), limits)?,
+            Some(c + 1)
+        );
+        assert_eq!(store.window_end(c + 1, c + 1, Some(&range), limits)?, None);
+        limits = WindowLimits {
+            bytes: (row(10, a).encoded_len() * 3) as u64,
+            ..Default::default()
+        };
+        assert_eq!(store.window_end(0, c, Some(&range), limits)?, Some(b - 1));
+        limits = WindowLimits {
+            interval_ms: 5,
+            ..Default::default()
+        };
+        assert_eq!(store.window_end(0, c, Some(&range), limits)?, Some(a));
+        limits.interval_ms = 6;
+        assert_eq!(store.window_end(0, c, Some(&range), limits)?, Some(b));
+        store.select(vec![b]);
+        assert_eq!(store.window_end(0, c, Some(&range), limits)?, Some(c));
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn recent_keys_survive_commits_but_not_rejected_frames() -> Result<()> {
+        let root = directory();
+        let mut store = Store::open(&root, "frames", Spec::default(), Arc::default()).await?;
+        let first = row(1, 100);
+        store.received_batch(std::slice::from_ref(&first)).await?;
+        // The committed prefix is still tracked between frames.
+        assert!(store.recent.observe((0, 100), &row(2, 100).key, false));
+        let mut standalone = row(3, 100);
+        standalone.start_ts = 10;
+        store.received(&standalone).await?;
+        let mut replay = standalone.clone();
+        replay.start_ts = 11;
+        replay.op_type = 2;
+        let rejected = row(4, 100);
+        assert!(store
+            .received_batch(&[rejected.clone(), replay])
+            .await
+            .is_err());
+        assert!(store.tx.is_none());
+        assert!(!store.recent.observe((0, 100), &row(5, 100).key, false));
+        store
+            .received_batch(std::slice::from_ref(&rejected))
+            .await?;
+        assert!(store.received_batch(&[first]).await.is_err());
+        let batch = store.batch(100, &[], None).await?;
+        assert_eq!(batch.len(), 3);
+        assert!(batch.contains(&standalone));
+        assert!(batch.contains(&rejected));
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn interleaved_groups_detect_pending_and_persisted_duplicates() -> Result<()> {
+        let root = directory();
+        let mut store = Store::open(&root, "interleaved", Spec::default(), Arc::default()).await?;
+        store.begin().await?;
+        for (key, ts) in [(1, 100), (2, 100), (3, 102), (4, 100), (5, 99), (6, 99)] {
+            let mut entry = row(key, ts);
+            entry.start_ts = key;
+            store.write_pending(&entry, false).await?;
+        }
+        let mut duplicate = row(1, 100);
+        duplicate.op_type = 2;
+        duplicate.start_ts = 80;
+        assert!(store.write_pending(&duplicate, false).await.is_err());
+        store.committed(&duplicate).await?;
+        store.finish().await?;
+        let batch = store.batch(100, &[], None).await?;
+        assert_eq!(batch.len(), 3);
+        assert!(batch.contains(&duplicate));
+
+        // A miss for one key in an existing prefix must not seed an empty filter.
+        store.begin().await?;
+        store.write_pending(&row(7, 100), false).await?;
+        assert!(store.write_pending(&row(2, 100), false).await.is_err());
+        assert!(store.write_pending(&row(5, 99), false).await.is_err());
+        store.finish().await?;
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn pending_duplicate_detection_survives_frame_and_operation_changes() -> Result<()> {
+        let root = directory();
+        let mut store = Store::open(&root, "duplicate", Spec::default(), Arc::default()).await?;
+        let mut entry = row(10, 100);
+        store.begin().await?;
+        store.committed(&entry).await?;
+        assert!(store.write_pending(&entry, false).await.is_err());
+        entry.value.push(1);
+        store.committed(&entry).await?;
+        store.finish().await?;
+        store.begin().await?;
+        assert!(store.write_pending(&entry, false).await.is_err());
+        entry.op_type = 2;
+        entry.start_ts = 80;
+        assert!(store.write_pending(&entry, false).await.is_err());
+        store.committed(&entry).await?;
+        store.finish().await?;
+        assert_eq!(store.batch(100, &[], None).await?, vec![entry]);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn range_presence_matches_stamps_and_respects_selection() {
         let root = directory();
         let mut store = Store::open(&root, "presence", Spec::default(), Arc::default())
@@ -4598,10 +5129,19 @@ mod transaction_tests {
         assert_eq!(a.next_stamp(10, 11).await?, None);
         assert!(a.batch(11, &[], None).await.is_err());
         assert_eq!(a.delivery_plan(&row).await?, None);
+        a.set_delivery_plans(&[(&row, 2), (&row, 1)]).await?;
+        let live = a.usage.live;
+        assert_eq!(a.delivery_plan(&row).await?, Some(1));
         a.set_delivery_plan(&row, 1).await?;
+        assert_eq!(a.usage.live, live);
         b.set_delivery_plan(&row, 0).await?;
         let mut child = a.reader(4096).await?;
         assert_eq!(child.delivery_plan(&row).await?, Some(1));
+        let later = record(2, 11, 2);
+        assert_eq!(a.delivery_plan(&later).await?, None);
+        a.set_delivery_plan(&later, 4).await?;
+        assert_eq!(child.delivery_plan(&later).await?, Some(4));
+        assert_eq!(a.delivery_plan(&row).await?, Some(1));
         assert!(child.set_delivery_plan(&row, 4).await.is_err());
         assert_eq!(b.delivery_plan(&row).await?, Some(0));
         assert_eq!(source.delivery_plan(&row).await?, Some(2));

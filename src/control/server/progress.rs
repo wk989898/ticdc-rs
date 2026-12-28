@@ -91,6 +91,24 @@ pub(super) fn seed(entry: &Entry) -> u64 {
 }
 
 impl Published {
+    fn flush_due(&self, observed: u64, frozen: bool) -> bool {
+        let elapsed = self.flush_at.elapsed();
+        if frozen || elapsed >= Duration::from_secs(1) {
+            return true;
+        }
+        // A delayed sink may confirm several seconds of source progress
+        // in one round. Catch up sooner only for newly covered data. Keep
+        // idle heartbeats on the normal cadence and bound metadata writes.
+        elapsed >= Duration::from_millis(400)
+            && self.persisted.as_ref().is_some_and(|saved| {
+                saved.identity == self.current.identity
+                    && self.current.last_synced > saved.checkpoint
+                    && (observed.max(self.current.checkpoint) >> 18)
+                        .saturating_sub(saved.checkpoint >> 18)
+                        >= 1000
+            })
+    }
+
     async fn publish(
         &mut self,
         observed: u64,
@@ -118,9 +136,7 @@ impl Published {
         if !frozen {
             self.current.checkpoint = self.current.checkpoint.max(observed);
         }
-        if self.persisted.as_ref() != Some(&self.current)
-            && (frozen || self.flush_at.elapsed() >= Duration::from_secs(1))
-        {
+        if self.persisted.as_ref() != Some(&self.current) && self.flush_due(observed, frozen) {
             if let Some(store) = &mut self.store {
                 // A failed reply can hide a successful CAS. Reload before retrying.
                 if let Err(error) = store
@@ -141,10 +157,8 @@ impl Published {
         self.flush_at = Instant::now();
     }
 
-    fn batchable(&self, frozen: bool) -> bool {
-        self.store.is_some()
-            && !self.reload
-            && (frozen || self.flush_at.elapsed() >= Duration::from_secs(1))
+    fn batchable(&self, observed: u64, frozen: bool) -> bool {
+        self.store.is_some() && !self.reload && self.flush_due(observed, frozen)
     }
 }
 
@@ -270,7 +284,7 @@ pub(super) async fn round(state: &Shared) -> Result<()> {
     let mut ready = VecDeque::new();
     let mut singles = VecDeque::new();
     for job in jobs.drain(..) {
-        if job.1.batchable(frozen) {
+        if job.1.batchable(job.2, frozen) {
             ready.push_back(job);
         } else {
             singles.push_back(job);
@@ -396,6 +410,39 @@ impl Manager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn early_publication_requires_new_data_and_a_large_confirmed_advance() {
+        let saved = Record {
+            identity: "feed".to_owned(),
+            checkpoint: (1000 << 18) + 1,
+            last_synced: 900 << 18,
+        };
+        let mut progress = Published {
+            current: saved.clone(),
+            persisted: Some(saved.clone()),
+            store: None,
+            flush_at: Instant::now() - Duration::from_millis(500),
+            reload: false,
+        };
+        let caught_up = 2000 << 18;
+        assert!(!progress.flush_due(caught_up, false)); // idle
+        progress.current.last_synced = 1500 << 18;
+        assert!(!progress.flush_due(caught_up - 1, false));
+        assert!(progress.flush_due(caught_up, false));
+        progress.flush_at = Instant::now();
+        progress.publish(caught_up, false, None).await.unwrap();
+        assert_eq!(progress.current.checkpoint, caught_up);
+        assert_eq!(
+            progress.persisted.as_ref().unwrap().checkpoint,
+            saved.checkpoint
+        );
+        progress.flush_at -= Duration::from_millis(500);
+        progress.publish(caught_up, false, None).await.unwrap();
+        assert_eq!(progress.persisted.as_ref().unwrap().checkpoint, caught_up);
+        progress.publish(4000 << 18, true, None).await.unwrap();
+        assert_eq!(progress.persisted.as_ref().unwrap().checkpoint, caught_up);
+    }
 
     #[tokio::test]
     async fn coordinator_exposes_only_confirmed_progress_for_the_current_incarnation() {

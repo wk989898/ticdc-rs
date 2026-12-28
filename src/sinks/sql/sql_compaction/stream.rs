@@ -36,12 +36,35 @@ type Group = (usize, i64);
 // Once the range exceeds its share, the original sorter and its persisted
 // decisions remain the source of truth for the entire execution pass.
 #[derive(Default)]
-struct PlannedRows {
+pub(crate) struct PlannedRows {
     rows: VecDeque<(Raw, Plan)>,
     bytes: usize,
 }
 
 impl PlannedRows {
+    // Only a new local span can use this shortcut. A retry reopens the
+    // immutable input and evaluates the normal planning path. Filtered rows,
+    // checksum checks and receipt-based selection always use that path.
+    pub(crate) fn for_inserts(control: &Control) -> Option<Self> {
+        (control.sql_batch.enabled
+            && control.event_filter.spec.is_default()
+            && !control.integrity.enabled()
+            && !control.recovery.legacy_commits)
+            .then(Self::default)
+    }
+
+    pub(crate) fn keep_insert(&mut self, row: Raw, control: &Control) -> bool {
+        row.op_type == 1
+            && row.old_value.is_empty()
+            && !row.value.is_empty()
+            && control.recovery.accepts(&row)
+            && self.push(
+                row,
+                Plan::ORIGINAL,
+                control.sorter.memory_quota_bytes as usize / 16,
+            )
+    }
+
     fn push(&mut self, row: Raw, plan: Plan, budget: usize) -> bool {
         let cost = row
             .key
@@ -83,12 +106,7 @@ fn bytes(row: &Change, table: &Table) -> usize {
         + row.row.bytes(table, row.kind)
 }
 
-async fn change(
-    row: &Raw,
-    table: &Table,
-    source: &mut Option<MySqlConnection>,
-    control: &Control,
-) -> Result<Change> {
+fn decode_change(row: &Raw, table: &Table) -> Result<Change> {
     let kind = if row.op_type == 2 {
         Kind::Delete
     } else if row.old_value.is_empty() {
@@ -114,17 +132,7 @@ async fn change(
     let after = if kind == Kind::Delete {
         Vec::new()
     } else {
-        table.compaction_key(&table.key_literals(&values)?)?
-    };
-    let expected = if kind != Kind::Delete && !table.audit.is_empty() {
-        if source.is_none() {
-            let mut connection = control.connect_upstream().await?;
-            crate::configure_session(&mut connection).await?;
-            *source = Some(connection);
-        }
-        audit::at_row(source.as_mut().unwrap(), table, row).await?
-    } else {
-        None
+        table.compaction_key_from_values(&values)?
     };
     Ok(Change {
         kind,
@@ -133,9 +141,166 @@ async fn change(
         row: Row {
             keys,
             values,
-            audit: expected,
+            audit: None,
         },
     })
+}
+
+async fn change(
+    row: &Raw,
+    table: &Table,
+    source: &mut Option<MySqlConnection>,
+    control: &Control,
+) -> Result<Change> {
+    let mut change = decode_change(row, table)?;
+    if change.kind != Kind::Delete && !table.audit.is_empty() {
+        if source.is_none() {
+            let mut connection = control.connect_upstream().await?;
+            crate::configure_session(&mut connection).await?;
+            *source = Some(connection);
+        }
+        change.row.audit = audit::at_row(source.as_mut().unwrap(), table, row).await?;
+    }
+    Ok(change)
+}
+
+fn decode_insert(row: &Raw, table: &Table, remaining: &mut usize) -> Option<Change> {
+    if row.value.len() > *remaining {
+        return None;
+    }
+    let change = decode_change(row, table).ok()?;
+    let cost = 2 * std::mem::size_of::<Change>()
+        + change.after.capacity()
+        + change.row.values.capacity() * std::mem::size_of::<String>()
+        + change
+            .row
+            .values
+            .iter()
+            .map(String::capacity)
+            .sum::<usize>();
+    *remaining = remaining.checked_sub(cost)?;
+    Some(change)
+}
+
+// Decode a contiguous prefix without consuming its source rows. The regular
+// event loop still owns transaction grouping, compaction, and oversized rows.
+// Stop on decode errors so that the foreground path reports them in order.
+async fn decode_inserts(
+    cache: &PlannedRows,
+    table: &Table,
+    mut remaining: usize,
+) -> VecDeque<Change> {
+    let mut ready = VecDeque::new();
+    for (row, _) in &cache.rows {
+        let Some(change) = decode_insert(row, table, &mut remaining) else {
+            break;
+        };
+        ready.push_back(change);
+        if ready.len() % 256 == 0 {
+            tokio::task::yield_now().await;
+        }
+    }
+    ready
+}
+
+// Match prepare()'s greedy packing of whole events. Look at most one
+// row beyond the limit, even when a source transaction is very large.
+fn insert_window_end(cache: &PlannedRows, start: usize, limit: usize) -> Option<usize> {
+    let mut end = start;
+    while end < cache.rows.len() && end - start < limit {
+        let first = &cache.rows[end].0;
+        let mut next = end + 1;
+        while let Some((row, _)) = cache.rows.get(next) {
+            if (row.commit_ts, row.start_ts) != (first.commit_ts, first.start_ts) {
+                break;
+            }
+            if next - start == limit {
+                return (end > start).then_some(end);
+            }
+            next += 1;
+        }
+        end = next;
+    }
+    (end > start).then_some(end)
+}
+
+fn commit_boundary(cache: &PlannedRows, end: usize) -> bool {
+    end == cache.rows.len() || cache.rows[end - 1].0.commit_ts != cache.rows[end].0.commit_ts
+}
+
+struct InsertBatch {
+    count: usize,
+    commands: Vec<crate::sql_transport::Command>,
+}
+
+// Read without consuming. On an unsupported shape, a rendering error or
+// budget exhaustion, the foreground loop still owns the untouched input.
+async fn render_inserts(
+    cache: &PlannedRows,
+    table: &Table,
+    spec: &Spec,
+    replicating: u64,
+    forced: bool,
+    error_safe: bool,
+    mut decode_budget: usize,
+) -> Option<InsertBatch> {
+    let mut commands = Vec::new();
+    let mut remaining = 4usize << 20;
+    let mut complete = (0, 0);
+    let mut start = 0;
+    let mut since_yield = 0;
+    // Release decoded rows after each window. The next request only needs
+    // the SQL commands, not the entire decoded prefix alongside them.
+    'windows: while let Some(end) = insert_window_end(cache, start, spec.max_rows) {
+        let mut events = Vec::<Event>::new();
+        let mut previous = None;
+        for (row, _) in cache.rows.range(start..end) {
+            let Some(change) = decode_insert(row, table, &mut decode_budget) else {
+                break 'windows;
+            };
+            let identity = (row.commit_ts, row.start_ts);
+            if previous != Some(identity) {
+                events.push(Event {
+                    commit: row.commit_ts,
+                    replicating,
+                    rows: Vec::new(),
+                });
+                previous = Some(identity);
+            }
+            events.last_mut()?.rows.push(change);
+            since_yield += 1;
+            if since_yield == 256 {
+                tokio::task::yield_now().await;
+                since_yield = 0;
+            }
+        }
+        for batch in super::prepare(events, table, spec, forced, error_safe, Some(true)).ok()? {
+            let rows = batch.rows.into_iter().map(|c| c.row).collect::<Vec<_>>();
+            let cmd = crate::sql_transport::Command::grouped(
+                table,
+                &rows,
+                Kind::Insert,
+                batch.safe,
+                spec.where_v2,
+                false,
+            )
+            .ok()?;
+            let Some(left) = remaining.checked_sub(cmd.bytes()) else {
+                break 'windows;
+            };
+            remaining = left;
+            commands.push(cmd);
+        }
+        // One commit TSO can span multiple windows with different start
+        // TSOs. Only advance the resumable prefix after its last event.
+        if commit_boundary(cache, end) {
+            complete = (end, commands.len());
+        }
+        start = end;
+    }
+    let (count, keep) = complete;
+    commands.truncate(keep);
+    (count > 0).then_some(InsertBatch { count, commands })
 }
 
 pub(crate) async fn execute(
@@ -302,53 +467,77 @@ pub(crate) async fn stream(
     let index = Table::record_table_index(tables.iter().copied());
     let mut summaries = BTreeMap::<Group, Summary>::new();
     let budget = control.sorter.memory_quota_bytes as usize / 16;
-    let mut planned = Some(PlannedRows::default());
+    let mut planned = control.sql_writer.local_inserts.take();
+    let original_inserts = planned.is_some();
     let mut scan = crate::sorter::ScanWindow::new(Some(start), end);
     let mut total = 0;
     let mut size = 0u64;
     let prior_bytes = control.sink_batch_bytes;
-    while let Some(mut rows) = scan.next(&mut pipeline.store, None).await? {
-        if control.stopped() {
-            return Err(Stopped.into());
+    let mut observe = |key: Group, row: &Raw, plan: Plan, replicating: u64, synced_ts: &mut u64| {
+        size = size.saturating_add(crate::sql_writer::raw_kv_size(row));
+        *synced_ts = (*synced_ts).max(row.commit_ts);
+        let summary = summaries.entry(key).or_default();
+        summary.count += plan.count();
+        total += plan.count();
+        let mode = row.commit_ts > replicating;
+        summary.mixed |= summary.mode.is_some_and(|previous| previous != mode);
+        summary.mode = Some(mode);
+    };
+    if let Some(cache) = &planned {
+        for (row, plan) in &cache.rows {
+            let key = group(&index, row)?;
+            observe(
+                key,
+                row,
+                *plan,
+                stamp(control, tables[key.0]),
+                &mut control.synced_ts,
+            );
         }
-        control
-            .maintain(pd, &pipeline.feed, pipeline.checkpoint)
-            .await?;
-        rows.retain(|row| !row.key.starts_with(&jobs.prefix) && control.recovery.accepts(row));
-        let groups = rows
-            .iter()
-            .map(|row| group(&index, row))
-            .collect::<Result<Vec<_>>>()?;
-        let routed = groups
-            .iter()
-            .zip(&rows)
-            .map(|(key, row)| (tables[key.0], row))
-            .collect::<Vec<_>>();
-        let plans = control
-            .event_filter
-            .plan_page(
-                &routed,
-                &mut pipeline.store,
-                &control.integrity,
-                &control.upstream,
-                control.output_raw_change_event,
-            )
-            .await?;
-        for ((key, row), plan) in groups.into_iter().zip(rows).zip(plans) {
-            if plan.is_empty() {
-                continue;
+    } else {
+        planned = Some(PlannedRows::default());
+        while let Some(mut rows) = scan.next(&mut pipeline.store, None).await? {
+            if control.stopped() {
+                return Err(Stopped.into());
             }
-            size = size.saturating_add(crate::sql_writer::raw_kv_size(&row));
-            control.synced_ts = control.synced_ts.max(row.commit_ts);
-            let summary = summaries.entry(key).or_default();
-            summary.count += plan.count();
-            total += plan.count();
-            let mode = row.commit_ts > stamp(control, tables[key.0]);
-            summary.mixed |= summary.mode.is_some_and(|previous| previous != mode);
-            summary.mode = Some(mode);
-            if let Some(cache) = &mut planned {
-                if !cache.push(row, plan, budget) {
-                    planned = None;
+            control
+                .maintain(pd, &pipeline.feed, pipeline.checkpoint)
+                .await?;
+            rows.retain(|row| !row.key.starts_with(&jobs.prefix) && control.recovery.accepts(row));
+            let groups = rows
+                .iter()
+                .map(|row| group(&index, row))
+                .collect::<Result<Vec<_>>>()?;
+            let routed = groups
+                .iter()
+                .zip(&rows)
+                .map(|(key, row)| (tables[key.0], row))
+                .collect::<Vec<_>>();
+            let plans = control
+                .event_filter
+                .plan_page(
+                    &routed,
+                    &mut pipeline.store,
+                    &control.integrity,
+                    &control.upstream,
+                    control.output_raw_change_event,
+                )
+                .await?;
+            for ((key, row), plan) in groups.into_iter().zip(rows).zip(plans) {
+                if plan.is_empty() {
+                    continue;
+                }
+                observe(
+                    key,
+                    &row,
+                    plan,
+                    stamp(control, tables[key.0]),
+                    &mut control.synced_ts,
+                );
+                if let Some(cache) = &mut planned {
+                    if !cache.push(row, plan, budget) {
+                        planned = None;
+                    }
                 }
             }
         }
@@ -398,6 +587,54 @@ pub(crate) async fn stream(
     let mut held = 0usize;
     let mut source = None;
     let mut cursor = start;
+    // Only local, unfiltered pure inserts on one physical table have a
+    // one-to-one correspondence between the raw cache and emitted changes.
+    let decode_table = if original_inserts && summaries.len() == 1 && weak.is_empty() {
+        let &(i, _) = summaries.keys().next().unwrap();
+        tables[i].audit.is_empty().then_some(tables[i])
+    } else {
+        None
+    };
+    // A single writer owns the connection and the transaction. While it
+    // waits for the previous request, build the next text commands using
+    // the same grouping, collision handling and safe-mode decisions.
+    if let (Some(table), Some(cache)) = (decode_table, &mut planned) {
+        let eligible =
+            strong.values().next() == Some(&true) && !preserve_events(table, &control.event_filter);
+        while eligible && cache.rows.len() >= 2048 && control.sql_transport.can_render_inserts() {
+            control
+                .maintain(pd, &pipeline.feed, pipeline.checkpoint)
+                .await?;
+            if control.stopped() {
+                return Err(Stopped.into());
+            }
+            // The first request has no preceding network wait to hide its
+            // preparation. Start long replays with a smaller prefix.
+            let decode_budget = if cursor == start && cache.rows.len() >= 16_384 {
+                1 << 20
+            } else {
+                4 << 20
+            };
+            let next = render_inserts(
+                cache,
+                table,
+                &spec,
+                stamp(control, table),
+                control.safe_mode,
+                control.sql_writer.safe(false, 0, 0),
+                decode_budget,
+            );
+            let (sent, batch) = tokio::join!(biased; control.sql_transport.flush(down), next);
+            sent?;
+            let Some(batch) = batch else { break };
+            for command in batch.commands {
+                control.sql_transport.enqueue(down, command).await?;
+            }
+            cursor = cache.rows[batch.count - 1].0.commit_ts;
+            cache.rows.drain(..batch.count);
+        }
+    }
+    let mut decoded = VecDeque::new();
     while !strong.is_empty() {
         let next = match &planned {
             Some(cache) => cache.first(),
@@ -411,6 +648,20 @@ pub(crate) async fn stream(
             .await?;
         if control.stopped() {
             return Err(Stopped.into());
+        }
+        if let (Some(table), Some(cache)) = (decode_table, &planned) {
+            let available = control.sql_transport.decode_ahead_budget();
+            if available > 0 && decoded.is_empty() && cache.rows.len() >= 2048 {
+                // Poll the only SQL writer first. Await its full response
+                // even if speculative decoding stops early. No extra COMMIT.
+                let (sent, ready) = tokio::join!(
+                    biased;
+                    control.sql_transport.flush(down),
+                    decode_inserts(cache, table, available),
+                );
+                sent?;
+                decoded = ready;
+            }
         }
         let mut bounded = if planned.is_some() {
             true
@@ -451,6 +702,9 @@ pub(crate) async fn stream(
                     }
                     let plan = match cached {
                         Some(plan) => plan,
+                        // Decoded output can overflow the planning budget
+                        // even when all validated raw inserts fit in memory.
+                        None if original_inserts => Plan::ORIGINAL,
                         None => Plan::from_bits(
                             pipeline
                                 .store
@@ -460,7 +714,10 @@ pub(crate) async fn stream(
                         )?,
                     };
                     if let Some(part) = plan.emitted(&row, false) {
-                        let change = change(&part, tables[key.0], &mut source, control).await?;
+                        let change = match decoded.pop_front() {
+                            Some(change) => change,
+                            None => change(&part, tables[key.0], &mut source, control).await?,
+                        };
                         needed = needed.saturating_add(bytes(&change, tables[key.0]));
                         events
                             .entry((key, row.start_ts))
@@ -525,6 +782,7 @@ pub(crate) async fn stream(
             // A decoded transaction can exceed the budget even when its
             // raw rows fit. Resume from the sorter for this and later commits.
             planned = None;
+            decoded = VecDeque::new();
             drop(events);
             sql_batch::stream_selected(
                 down,
@@ -616,6 +874,192 @@ mod schema_version_tests {
     use crate::sorter;
     use serde_json::{json, Value};
     use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn rendering_prefix_never_splits_a_commit_or_an_open_window() {
+        let mut cache = PlannedRows::default();
+        for (commit, rows) in [(10, 3), (20, 2), (30, 2), (40, 2), (50, 1)] {
+            for _ in 0..rows {
+                cache.rows.push_back((
+                    Raw {
+                        commit_ts: commit,
+                        start_ts: commit - 1,
+                        ..Default::default()
+                    },
+                    Plan::ORIGINAL,
+                ));
+            }
+        }
+        // Windows of at most four rows contain 3, 2+2, and 2+1 rows.
+        assert_eq!(insert_window_end(&cache, 0, 4), Some(3));
+        assert_eq!(insert_window_end(&cache, 3, 4), Some(7));
+        assert_eq!(insert_window_end(&cache, 7, 4), Some(10));
+        assert_eq!(insert_window_end(&cache, 10, 4), None);
+        assert_eq!(insert_window_end(&cache, 0, 2), None);
+        assert!(commit_boundary(&cache, 7));
+        // Two distinct transactions share the commit at the 7-row
+        // window boundary. A short prefix cannot resume halfway through it.
+        for i in 5..7 {
+            cache.rows[i].0.start_ts = 28;
+        }
+        for i in 7..9 {
+            cache.rows[i].0.commit_ts = 30;
+            cache.rows[i].0.start_ts = 29;
+        }
+        assert!(commit_boundary(&cache, 3));
+        assert!(!commit_boundary(&cache, 7));
+        assert!(commit_boundary(&cache, 10));
+    }
+
+    #[tokio::test]
+    async fn decode_ahead_preserves_input_and_stops_at_the_first_error() -> Result<()> {
+        let table = Table::from_value(
+            &json!({
+                "id":120,"pk_is_handle":true,"cols":[
+                    {"id":1,"state":5,"name":{"O":"id","L":"id"},"type":{"Tp":3,"Flag":3}},
+                    {"id":2,"state":5,"name":{"O":"v","L":"v"},"type":{"Tp":3,"Flag":1}}
+                ]
+            }),
+            "test",
+            "items",
+        )?;
+        let mut cache = PlannedRows::default();
+        let (_stop, control) = Control::new(String::new());
+        for i in 1..=260 {
+            let row = Raw {
+                key: key(120, i),
+                value: if i == 259 {
+                    vec![0x80]
+                } else {
+                    vec![0x80, 0, 1, 0, 0, 0, 2, 1, 0, 42]
+                },
+                op_type: 1,
+                start_ts: i as u64,
+                commit_ts: i as u64 + 1,
+                ..Default::default()
+            };
+            assert!(cache.keep_insert(row, &control));
+        }
+        assert!(decode_inserts(&cache, &table, 16).await.is_empty());
+        let few = decode_inserts(&cache, &table, 1024).await;
+        assert!(!few.is_empty() && few.len() < 258);
+        let changes = decode_inserts(&cache, &table, 4 << 20).await;
+        assert_eq!(changes.len(), 258);
+        for (i, change) in changes.iter().enumerate() {
+            assert_eq!(change.kind, Kind::Insert);
+            assert_eq!(change.row.values, [(i + 1).to_string(), "42".to_owned()]);
+            assert_eq!(change.after, format!("{}\0", i + 1).as_bytes());
+        }
+        assert_eq!(cache.rows.len(), 260);
+        assert_eq!(cache.first(), Some(2));
+        assert!(decode_change(&cache.rows[258].0, &table).is_err());
+
+        let batch = render_inserts(&cache, &table, &Spec::default(), 300, false, false, 4 << 20)
+            .await
+            .expect("first complete window");
+        assert_eq!(batch.count, 256);
+        assert_eq!(batch.commands.len(), 1);
+        assert_eq!(cache.rows.len(), 260);
+        // Four source transactions with the same commit TSO. The first
+        // three fill one window and the fourth starts the next. Only the
+        // complete commit may be consumed, with both statements intact.
+        let mut tied = PlannedRows::default();
+        for (index, (raw, _)) in cache.rows.iter().take(12).enumerate() {
+            let mut raw = raw.clone();
+            raw.commit_ts = 20;
+            raw.start_ts = 10 + (index / 3) as u64;
+            assert!(tied.keep_insert(raw, &control));
+        }
+        let spec = Spec {
+            max_rows: 9,
+            ..Default::default()
+        };
+        let mut remaining = 4 << 20;
+        for (row, _) in tied.rows.iter().take(9) {
+            decode_insert(row, &table, &mut remaining).unwrap();
+        }
+        let budget = (4 << 20) - remaining;
+        assert!(
+            render_inserts(&tied, &table, &spec, 30, false, false, budget)
+                .await
+                .is_none()
+        );
+        // The first window now ends at a distinct commit. The incomplete
+        // second window must not add a command or consume any of its rows.
+        for i in 9..12 {
+            tied.rows[i].0.commit_ts = 21;
+        }
+        let prefix = render_inserts(&tied, &table, &spec, 30, false, false, budget)
+            .await
+            .unwrap();
+        assert_eq!((prefix.count, prefix.commands.len()), (9, 1));
+        for i in 9..12 {
+            tied.rows[i].0.commit_ts = 20;
+        }
+        let ready = render_inserts(&tied, &table, &spec, 30, false, false, 4 << 20)
+            .await
+            .expect("all transactions with one commit TSO");
+        assert_eq!(ready.count, 12);
+        assert_eq!(ready.commands.len(), 2);
+        assert_eq!(tied.rows.len(), 12);
+        cache.rows.drain(..batch.count);
+        assert!(
+            render_inserts(&cache, &table, &Spec::default(), 300, false, false, 4 << 20)
+                .await
+                .is_none()
+        );
+        assert_eq!(cache.first(), Some(258));
+        Ok(())
+    }
+
+    #[test]
+    fn local_insert_reuse_requires_unfiltered_rows_within_budget() {
+        let (_stop, mut control) = Control::new(String::new());
+        control.sql_batch.enabled = true;
+        control.sorter.memory_quota_bytes = 65536;
+        let row = Raw {
+            op_type: 1,
+            value: vec![1],
+            start_ts: 5,
+            commit_ts: 10,
+            ..Default::default()
+        };
+        let mut cache = PlannedRows::for_inserts(&control).unwrap();
+        assert!(cache.keep_insert(row.clone(), &control));
+        for other in [
+            Raw {
+                op_type: 2,
+                ..row.clone()
+            },
+            Raw {
+                old_value: vec![2],
+                ..row.clone()
+            },
+            Raw {
+                value: vec![],
+                ..row.clone()
+            },
+            Raw {
+                value: vec![1; 4096],
+                ..row
+            },
+        ] {
+            assert!(!cache.keep_insert(other, &control));
+        }
+        assert_eq!(cache.rows.len(), 1);
+
+        control.recovery.legacy_commits = true;
+        assert!(PlannedRows::for_inserts(&control).is_none());
+        control.recovery.legacy_commits = false;
+        control.event_filter.spec.ignore_txn_start_ts.push(5);
+        assert!(PlannedRows::for_inserts(&control).is_none());
+        control.event_filter.spec.ignore_txn_start_ts.clear();
+        control.integrity.integrity_check_level = "correctness".into();
+        assert!(PlannedRows::for_inserts(&control).is_none());
+        control.integrity.integrity_check_level.clear();
+        control.sql_batch.enabled = false;
+        assert!(PlannedRows::for_inserts(&control).is_none());
+    }
 
     #[test]
     fn planned_rows_charge_owned_buffers_and_preserve_commit_order() {

@@ -621,7 +621,7 @@ impl Command {
             crate::redaction::log_text(&args)
         );
     }
-    fn bytes(&self) -> usize {
+    pub(crate) fn bytes(&self) -> usize {
         std::mem::size_of::<Self>()
             + self.literal.len()
             + self.template.len()
@@ -884,6 +884,30 @@ impl State {
                 .max_packet;
         self.budget = (memory as usize / 16).max(1);
     }
+    // Reserve space for two copies of the outgoing text, the next decoded
+    // prefix and its rendered statements. Keep prepared and retry execution
+    // on the sequential path.
+    pub(crate) fn can_render_inserts(&self) -> bool {
+        self.active
+            && self.spec.multi
+            && !self.fallback
+            && self.budget >= 16 << 20
+            && self.bytes <= 4 << 20
+            && !log::log_enabled!(log::Level::Debug)
+    }
+
+    // Leave room for both the current SQL text and the decoded prefix
+    // of the following batch. Never split prepared or fallback execution.
+    pub(crate) fn decode_ahead_budget(&self) -> usize {
+        const TEXT_BATCH: usize = 1 << 20;
+        if !self.active || !self.spec.multi || self.fallback || self.bytes < TEXT_BATCH {
+            return 0;
+        }
+        self.budget
+            .saturating_sub(self.bytes.saturating_mul(2))
+            .min(4 << 20)
+    }
+
     pub async fn enqueue(&mut self, down: &mut MySqlConnection, command: Command) -> Result<()> {
         if command.is_empty() {
             return Ok(());
@@ -1032,6 +1056,49 @@ mod tests {
         .unwrap();
         Table::from_value(&value["tables"]["pk"], "test", "items").unwrap()
     }
+    #[test]
+    fn rendering_needs_bounded_text_batches_without_fallback() {
+        let mut state = State::default();
+        state.budget = 16 << 20;
+        assert!(!state.can_render_inserts());
+        state.active = true;
+        assert!(state.can_render_inserts());
+        state.bytes = (4 << 20) + 1;
+        assert!(!state.can_render_inserts());
+        state.bytes = 4 << 20;
+        state.budget -= 1;
+        assert!(!state.can_render_inserts());
+        state.budget += 1;
+        state.fallback = true;
+        assert!(!state.can_render_inserts());
+        state.fallback = false;
+        state.spec.multi = false;
+        assert!(!state.can_render_inserts());
+    }
+
+    #[test]
+    fn decode_ahead_requires_room_for_a_large_active_text_batch() {
+        let mut state = State::default();
+        state.budget = 16 << 20;
+        state.bytes = 1 << 20;
+        assert_eq!(state.decode_ahead_budget(), 0);
+        state.active = true;
+        assert_eq!(state.decode_ahead_budget(), 4 << 20);
+        state.bytes -= 1;
+        assert_eq!(state.decode_ahead_budget(), 0);
+        state.bytes += 1;
+        state.budget = 3 << 20;
+        assert_eq!(state.decode_ahead_budget(), 1 << 20);
+        state.budget = 2 << 20;
+        assert_eq!(state.decode_ahead_budget(), 0);
+        state.budget = 16 << 20;
+        state.fallback = true;
+        assert_eq!(state.decode_ahead_budget(), 0);
+        state.fallback = false;
+        state.spec.multi = false;
+        assert_eq!(state.decode_ahead_budget(), 0);
+    }
+
     #[test]
     fn native_scalar_argument_logs_and_redaction_keep_transport_bytes() {
         let samples: serde_json::Value = serde_json::from_str(include_str!(

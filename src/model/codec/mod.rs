@@ -16,16 +16,40 @@ pub fn quote(s: &str) -> String {
 }
 
 pub fn comparable(raw: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity((raw.len() / 8 + 1) * 9);
-    for chunk in raw.chunks_exact(8) {
-        out.extend_from_slice(chunk);
-        out.push(255);
-    }
-    let rem = &raw[raw.len() / 8 * 8..];
-    out.extend_from_slice(rem);
-    out.resize(out.len() + 8 - rem.len(), 0);
-    out.push(255 - (8 - rem.len()) as u8);
+    let mut out = vec![0; (raw.len() / 8 + 1) * 9];
+    encode_comparable(raw, &mut out);
     out
+}
+
+// Each full eight-byte group is followed by 0xff. The last group
+// always carries padding, even for a key with a multiple of eight bytes.
+fn encode_comparable(raw: &[u8], out: &mut [u8]) {
+    let mut groups = out.chunks_exact_mut(9);
+    let mut chunks = raw.chunks_exact(8);
+    for chunk in &mut chunks {
+        let group = groups.next().unwrap();
+        group[..8].copy_from_slice(chunk);
+        group[8] = 255;
+    }
+    let rem = chunks.remainder();
+    let last = groups.next().unwrap();
+    last[..rem.len()].copy_from_slice(rem);
+    last[rem.len()..8].fill(0);
+    last[8] = 247 + rem.len() as u8;
+}
+
+pub(crate) fn comparable_in_range(raw: &[u8], start: &[u8], end: &[u8]) -> bool {
+    // A record with an integer handle is 19 bytes. Keep common keys on
+    // the stack while still comparing arbitrary encoded split boundaries.
+    let mut scratch = [0; 27];
+    let len = (raw.len() / 8 + 1) * 9;
+    if let Some(key) = scratch.get_mut(..len) {
+        encode_comparable(raw, key);
+        start <= &*key && &*key < end
+    } else {
+        let key = comparable(raw);
+        start <= key.as_slice() && key.as_slice() < end
+    }
 }
 
 #[derive(Clone)]
@@ -662,6 +686,24 @@ impl Table {
         self.keys
             .iter()
             .all(|&(i, prefix)| prefix.is_none() && self.columns[i].exact_key_bytes())
+    }
+
+    pub(crate) fn compaction_key_from_values(&self, values: &[String]) -> Result<Vec<u8>> {
+        // Integer literals are normalized to decimal by Column::literal.
+        // Build that encoding and its single-column terminator in one buffer.
+        if let [(index, _)] = self.keys.as_slice() {
+            if matches!(
+                self.columns[*index].tp,
+                1 | 2 | 3 | 8 | 9 | 13 | 16 | 247 | 248
+            ) {
+                use std::fmt::Write;
+                let text = &values[*index];
+                let mut key = String::with_capacity(text.len() + 1);
+                write!(&mut key, "{}\0", text.parse::<i128>()?)?;
+                return Ok(key.into_bytes());
+            }
+        }
+        self.compaction_key(&self.key_literals(values)?)
     }
 
     /// Keep the single-column encoding used by the native writer. Frame
@@ -1876,6 +1918,10 @@ impl Column {
     }
 
     pub(crate) fn sql_parameter(&self, literal: &str, parameter: &str) -> String {
+        self.sql_parameter_ref(literal, parameter).into_owned()
+    }
+
+    pub(crate) fn sql_parameter_ref<'a>(&self, literal: &str, parameter: &'a str) -> Cow<'a, str> {
         let charset = self.meta["type"]["Charset"].as_str().unwrap_or("binary");
         if matches!(self.tp, 15 | 249..=254)
             && literal.starts_with("X'")
@@ -1883,9 +1929,9 @@ impl Column {
             && charset != "binary"
             && !utf8_charset(charset)
         {
-            format!("CONVERT({parameter} USING utf8mb4)")
+            Cow::Owned(format!("CONVERT({parameter} USING utf8mb4)"))
         } else {
-            parameter.into()
+            Cow::Borrowed(parameter)
         }
     }
 
@@ -3117,6 +3163,31 @@ mod tests {
         assert!(legacy_row(&[0]).unwrap().is_empty());
     }
     #[test]
+    fn comparable_ranges_match_encoded_keys_at_partial_group_boundaries() {
+        for len in 0..=64 {
+            let raw: Vec<u8> = (0..len).map(|i| [0, 127, 255][i % 3]).collect();
+            let mut encoded = Vec::new();
+            for chunk in raw.chunks_exact(8) {
+                encoded.extend_from_slice(chunk);
+                encoded.push(255);
+            }
+            let rem = &raw[len / 8 * 8..];
+            encoded.extend_from_slice(rem);
+            encoded.resize(encoded.len() + 8 - rem.len(), 0);
+            encoded.push(247 + rem.len() as u8);
+            assert_eq!(comparable(&raw), encoded);
+            let mut after = encoded.clone();
+            after.push(0);
+            for end in 0..=encoded.len() {
+                let prefix = &encoded[..end];
+                assert!(comparable_in_range(&raw, prefix, &after));
+                assert!(!comparable_in_range(&raw, &[], prefix));
+            }
+            assert!(!comparable_in_range(&raw, &after, &[255; 100]));
+        }
+    }
+
+    #[test]
     fn memcomparable_has_terminal_group_even_for_exact_multiple() {
         assert_eq!(comparable(b""), [0, 0, 0, 0, 0, 0, 0, 0, 247]);
         assert_eq!(
@@ -4170,6 +4241,31 @@ mod unique_schema_tests {
             Table::from_value(&case["table_info"], "test", "items").unwrap(),
             row(&case),
         )
+    }
+
+    #[test]
+    fn mounted_integer_keys_keep_the_native_compaction_encoding() {
+        let (mut table, _) = changed_integer();
+        table.keys = vec![(0, None)];
+        for tp in [1, 2, 3, 8, 9, 13, 16, 247, 248] {
+            table.columns[0].tp = tp;
+            for text in ["0", "0002", "-0", "-42", "18446744073709551615"] {
+                let values = vec![text.to_owned()];
+                let expected = table
+                    .compaction_key(&table.key_literals(&values).unwrap())
+                    .unwrap();
+                assert_eq!(table.compaction_key_from_values(&values).unwrap(), expected);
+            }
+            assert!(table.compaction_key_from_values(&["NULL".into()]).is_err());
+        }
+        table.keys.push((0, None));
+        let values = vec!["72".into()];
+        assert_eq!(
+            table.compaction_key_from_values(&values).unwrap(),
+            table
+                .compaction_key(&table.key_literals(&values).unwrap())
+                .unwrap()
+        );
     }
 
     fn remove_unique(table: &mut Table) {

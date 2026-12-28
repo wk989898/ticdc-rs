@@ -234,6 +234,7 @@ impl Database {
 
     pub(in crate::sorter) fn begin(&self, usage: Usage) -> Result<Transaction> {
         Ok(Transaction {
+            recent: Default::default(),
             tx: WriteTransaction::default(),
             usage,
         })
@@ -308,7 +309,8 @@ impl Database {
             (None, None)
         } else {
             let bounds = self.key(&bounds.start)..self.key(&bounds.end);
-            let committed = backend::Engine::range(&view.snapshot, bounds.clone(), value_limit)?;
+            let committed =
+                backend::Engine::range(&view.snapshot, bounds.clone(), value_limit, self.prefix)?;
             (
                 Some(committed),
                 view.pending.map(|tx| tx.changes.range(bounds)),
@@ -317,10 +319,12 @@ impl Database {
         let mut committed = committed.into_iter().flatten().peekable();
         let mut pending = pending.into_iter().flatten().peekable();
         Ok(std::iter::from_fn(move || loop {
+            // Both bounds have this namespace, so pending keys necessarily
+            // have the same prefix. Compare without copying the physical key.
             match (committed.peek(), pending.peek()) {
                 (Some(Err(_)), _) | (_, None) => return committed.next(),
                 (Some(Ok((stored, _, _))), Some((key, _))) => {
-                    match stored.as_ref().cmp(key.as_slice()) {
+                    match stored.as_ref().cmp(&key[self.prefix.len()..]) {
                         Ordering::Less => return committed.next(),
                         Ordering::Equal => {
                             committed.next();
@@ -332,19 +336,26 @@ impl Database {
             }
             if let Some((key, Some(value))) = pending.next() {
                 return Some(Ok((
-                    key.as_slice().into(),
+                    key[self.prefix.len()..].into(),
                     value[..value.len().min(value_limit)].into(),
                     value.len(),
                 )));
             }
-        })
-        .map(|item| {
-            let (key, value, len) = item?;
-            let key = key
-                .strip_prefix(self.prefix.as_slice())
-                .ok_or_else(|| failure("node sorter namespace mismatch"))?;
-            Ok((key.into(), value, len))
         }))
+    }
+
+    pub(in crate::sorter) fn pending_value(&self, tx: &Transaction, key: &[u8]) -> Option<Slice> {
+        tx.tx.changes.get(&self.key(key)).and_then(Clone::clone)
+    }
+
+    // Only the current frame's owned buffer may be edited in place. A
+    // fixed-length slice preserves the quota charged by the original put.
+    pub(in crate::sorter) fn pending_value_mut<'a>(
+        &self,
+        tx: &'a mut Transaction,
+        key: &[u8],
+    ) -> Option<&'a mut [u8]> {
+        tx.tx.changes.get_mut(&self.key(key))?.as_deref_mut()
     }
 
     pub(in crate::sorter) fn pending_prefix(&self, tx: &Transaction, prefix: &[u8]) -> bool {

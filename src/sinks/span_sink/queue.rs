@@ -40,6 +40,7 @@ struct Queue {
     lanes: Vec<Lane>,
     cursor: usize,
     next_progress: u64,
+    limits: crate::sorter::WindowLimits,
 }
 impl Queue {
     fn new(routes: Vec<Route>, checkpoint: u64) -> Self {
@@ -56,8 +57,33 @@ impl Queue {
                 .collect(),
             cursor: 0,
             next_progress: 0,
+            limits: Default::default(),
         }
     }
+    // A large initial backlog on one span can otherwise keep every row
+    // invisible until the entire resolved range commits. Bound only the
+    // first data flight. The normal completion and recovery paths still
+    // own the acknowledged frontier, including after empty progress RPCs.
+    fn delivery_limits(
+        &self,
+        index: usize,
+        pending_rows: u64,
+        pending_bytes: u64,
+    ) -> crate::sorter::WindowLimits {
+        if self.limits != Default::default()
+            || self.lanes.len() != 1
+            || self.lanes[index].bytes != 0
+            || (pending_rows < 65_536 && pending_bytes < 32 << 20)
+        {
+            return self.limits;
+        }
+        crate::sorter::WindowLimits {
+            rows: 8192,
+            bytes: 8 << 20,
+            ..Default::default()
+        }
+    }
+
     fn through(&self, scanned: u64) -> u64 {
         self.lanes
             .iter()
@@ -252,13 +278,28 @@ async fn admit(
     let mut empty = BTreeMap::<String, Vec<_>>::new();
     for (index, after, end, route) in ready {
         let after = after.max(puller.pipeline.checkpoint);
+        let store = &mut puller.pipeline.store;
+        let limits = queue.delivery_limits(
+            index,
+            store.stats.pending_rows.load(Ordering::Relaxed),
+            store.stats.pending_bytes.load(Ordering::Relaxed),
+        );
+        let window = if limits == Default::default() {
+            store
+                .span_has_rows(Some(after), end, &route.span)
+                .await?
+                .then_some(end)
+        } else {
+            store.window_end(after + 1, end, Some(&route.span), limits)?
+        };
+        let end = window.unwrap_or(end);
+        if window.is_some() {
+            let lane = &mut queue.lanes[index];
+            ensure!(end > lane.acknowledged, "SQL window did not advance");
+            lane.in_flight.as_mut().context("missing SQL flight")?.end = end;
+        }
         let delivery = puller.sink_delivery(&route.span, after, end).await?;
-        if !puller
-            .pipeline
-            .store
-            .span_has_rows(Some(after), end, &route.span)
-            .await?
-        {
+        if window.is_none() {
             empty
                 .entry(route.capture.clone())
                 .or_default()
@@ -365,6 +406,8 @@ pub(crate) async fn pump(
         routes(config, feed, catalog).await?,
         puller.pipeline.checkpoint,
     );
+    queue.limits =
+        crate::sql_batch::commit_limits(&crate::compat::uri::Uri::parse(&config.downstream)?)?;
     let memory = (control.sorter.memory_quota_bytes / queue.lanes.len().max(1) as u64).max(4096);
     let mut tasks = JoinSet::<Result<Vec<(usize, u64, u64)>>>::new();
     let mut adaptive =
@@ -515,6 +558,31 @@ mod tests {
             hint_revision: None,
         }
     }
+    #[test]
+    fn initial_window_applies_only_to_large_single_span_backlogs() {
+        let mut queue = Queue::new(vec![route("one", "a")], 10);
+        let full = crate::sorter::WindowLimits::default();
+        let initial = crate::sorter::WindowLimits {
+            rows: 8192,
+            bytes: 8 << 20,
+            ..full
+        };
+        assert_eq!(queue.delivery_limits(0, 65_535, (32 << 20) - 1), full);
+        assert_eq!(queue.delivery_limits(0, 65_536, 0), initial);
+        assert_eq!(queue.delivery_limits(0, 1, 32 << 20), initial);
+        queue.limits.rows = 100_000;
+        assert_eq!(queue.delivery_limits(0, 120_000, 0), queue.limits);
+        queue.limits = full;
+        queue.ready(&[20], 1);
+        queue.finish(0, 20, 0).unwrap();
+        assert_eq!(queue.delivery_limits(0, 120_000, 0), initial);
+        queue.ready(&[30], 1);
+        queue.finish(0, 30, 100).unwrap();
+        assert_eq!(queue.delivery_limits(0, 120_000, 0), full);
+        let multi = Queue::new(vec![route("one", "a"), route("two", "a")], 10);
+        assert_eq!(multi.delivery_limits(0, 120_000, 64 << 20), full);
+    }
+
     #[test]
     fn progress_batches_charge_one_rpc_and_preserve_the_data_worker_limit() {
         let workers = crate::dispatcher::MAX_PROGRESS_BATCH;

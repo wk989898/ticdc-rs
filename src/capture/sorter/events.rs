@@ -42,15 +42,15 @@ pub(super) fn key(txn: bool, row: &EventRow) -> Vec<u8> {
 
 // The dispatcher compares commit TSO separately. Keep this projection in
 // lockstep with the physical key, including the tie-break inside one TSO.
-pub(super) fn order(txn: bool, row: &EventRow) -> Vec<u8> {
-    let mut order = Vec::with_capacity(17 + row.key.len());
+pub(super) fn order(txn: bool, row: &EventRow, order: &mut Vec<u8>) {
+    order.clear();
+    order.reserve(17 + row.key.len());
     if !txn {
         order.extend_from_slice(&table(&row.key).to_be_bytes());
     }
     order.extend_from_slice(&row.start_ts.to_be_bytes());
     order.push(operation(row));
     order.extend_from_slice(&row.key);
-    order
 }
 
 pub(super) struct Event {
@@ -175,6 +175,72 @@ impl<'k> Scan<'k> {
     }
 }
 
+/// Tracks commit prefixes from the point the sole writer observed them empty.
+/// An unset bit proves absence across *all* start TSOs and operation ranks.
+/// Collisions and eviction only cost an ordinary lookup. No row data is retained.
+#[derive(Default)]
+pub(super) struct RecentKeys {
+    slots: Vec<CommitKeys>,
+}
+
+#[derive(Default)]
+struct CommitKeys {
+    prefix: Option<(u64, u64)>,
+    bits: [u64; 32],
+}
+
+impl RecentKeys {
+    const SLOTS: usize = 64;
+
+    fn slot(&mut self, prefix: (u64, u64)) -> &mut CommitKeys {
+        if self.slots.is_empty() {
+            self.slots.resize_with(Self::SLOTS, Default::default);
+        }
+        &mut self.slots[(prefix.1 ^ (prefix.1 >> 18) ^ prefix.0) as usize % Self::SLOTS]
+    }
+
+    // Call before every attempted insert into a tracked prefix. Even a
+    // failed insert can only introduce a false positive.
+    pub(super) fn observe(&mut self, prefix: (u64, u64), raw: &[u8], empty: bool) -> bool {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let slot = self.slot(prefix);
+        if empty {
+            slot.prefix = Some(prefix);
+            slot.bits.fill(0);
+        } else if slot.prefix != Some(prefix) {
+            return false;
+        }
+        let mut hash = DefaultHasher::new();
+        raw.hash(&mut hash);
+        let hash = hash.finish();
+        // Two independent bit positions from the same hash reduce expensive
+        // false positives when several transactions share one commit TSO.
+        let mut absent = false;
+        for bits in [hash, hash >> 32] {
+            let word = &mut slot.bits[(bits as usize >> 6) % slot.bits.len()];
+            let mask = 1u64 << (bits & 63);
+            absent |= *word & mask == 0;
+            *word |= mask;
+        }
+        absent
+    }
+}
+
+pub(super) enum Lookup {
+    EmptyPrefix,
+    Missing,
+    Found(Vec<u8>, Slice),
+}
+
+impl Lookup {
+    pub(super) fn row(self) -> Option<(Vec<u8>, Slice)> {
+        match self {
+            Self::Found(key, value) => Some((key, value)),
+            Self::EmptyPrefix | Self::Missing => None,
+        }
+    }
+}
+
 // A different start TSO or DML rank must not bypass duplicate detection.
 // Seek directly to the requested row in each (start, rank) group. In normal
 // traffic there is one start TSO and at most three ranks. Never retain a
@@ -185,25 +251,49 @@ pub(super) fn lookup(
     txn: bool,
     ts: u64,
     raw: &[u8],
-) -> Result<Option<(Vec<u8>, Slice)>> {
+) -> Result<Lookup> {
     let mut lo = prefix((!txn).then(|| table(raw)), ts);
     let end = storage::end(lo.clone());
     let group_len = lo.len() + 9;
+    let mut missing = Lookup::EmptyPrefix;
     loop {
         let Some((key, value)) = db.range(view, lo..end.clone())?.next().transpose()? else {
-            return Ok(None);
+            return Ok(missing);
         };
+        missing = Lookup::Missing;
         ensure!(key.len() >= group_len, "short sorter event key");
         if &key[group_len..] == raw {
-            return Ok(Some((key.into_vec(), value)));
+            return Ok(Lookup::Found(key.into_vec(), value));
         }
         let group = &key[..group_len];
         if &key[group_len..] < raw {
             let target = [group, raw].concat();
             if let Some(value) = db.get(view, &target)? {
-                return Ok(Some((target, value)));
+                return Ok(Lookup::Found(target, value));
             }
         }
         lo = storage::end(group.to_vec());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_evicted_and_colliding_keys_require_lookup() {
+        let mut recent = RecentKeys::default();
+        let prefix = (7, 9);
+        assert!(!recent.observe(prefix, b"a", false));
+        assert!(recent.observe(prefix, b"a", true));
+        assert!(!recent.observe(prefix, b"a", false));
+        recent.slot(prefix).bits.fill(u64::MAX);
+        assert!(!recent.observe(prefix, b"other", false));
+
+        let next = (7, 9 + RecentKeys::SLOTS as u64);
+        assert!(recent.observe(next, b"other", true));
+        assert!(!recent.observe(prefix, b"a", false));
+        assert!(!recent.observe(next, b"other", false));
+        assert_eq!(recent.slots.len(), RecentKeys::SLOTS);
     }
 }

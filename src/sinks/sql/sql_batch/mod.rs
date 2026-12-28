@@ -16,8 +16,33 @@ const OPTIONS: [(&str, &str); 4] = [
     ("max-multi-update-row-size", "max_multi_update_row_size"),
     ("batch-dml-enable", "enable_batch_dml"),
 ];
+pub(crate) const COMMIT_OPTIONS: [&str; 3] = [
+    "max-commit-rows",
+    "max-commit-bytes",
+    "max-commit-interval-ms",
+];
+
+pub(crate) fn commit_limits(uri: &crate::compat::uri::Uri) -> Result<crate::sorter::WindowLimits> {
+    let mut limits = crate::sorter::WindowLimits::default();
+    for (name, target) in COMMIT_OPTIONS.into_iter().zip([
+        &mut limits.rows,
+        &mut limits.bytes,
+        &mut limits.interval_ms,
+    ]) {
+        let raw = uri.get(name);
+        if !raw.is_empty() {
+            *target = std::str::from_utf8(raw)?
+                .parse()
+                .with_context(|| format!("invalid {name}"))?;
+            ensure!(*target > 0, "invalid {name}");
+        }
+    }
+    Ok(limits)
+}
+
 pub(crate) fn option(name: &str) -> bool {
     OPTIONS.iter().any(|(key, _)| *key == name)
+        || COMMIT_OPTIONS.contains(&name)
         || crate::sql_transport::option(name)
         || crate::sql_timeout::option(name)
         || name == "where-clause"
@@ -51,6 +76,7 @@ impl Default for Spec {
 impl Spec {
     pub fn parse(uri: &str) -> Result<Self> {
         let uri = crate::compat::uri::Uri::parse(uri)?;
+        commit_limits(&uri)?;
         let mut spec = Self::default();
         for (key, target, cap, zero) in [
             ("max-txn-row", &mut spec.max_rows, 2048, false),
@@ -183,6 +209,11 @@ pub(crate) fn statement(
     safe: bool,
     v2: bool,
 ) -> Result<String> {
+    if kind == Kind::Insert {
+        if let Some(sql) = model::literal_insert(table, rows, safe)? {
+            return Ok(sql);
+        }
+    }
     statement_using(
         table,
         rows,
@@ -1061,6 +1092,60 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn literal_insert_matches_model_for_quoted_names_and_wide_binary_values() -> Result<()> {
+        let schema = serde_json::json!({"id":120,"pk_is_handle":true,"cols":[
+            {"id":1,"state":5,"name":{"O":"i`d","L":"i`d"},"type":{"Tp":3,"Flag":3}},
+            {"id":2,"state":5,"name":{"O":"v?","L":"v?"},"type":{"Tp":253,"Flag":1,"Charset":"latin1"}}
+        ]});
+        let table = Table::from_value(&schema, "db?", "t`1")?;
+        let mut rows = vec![
+            Row {
+                keys: vec![],
+                values: vec!["1".into(), format!("X'{}'", "ff".repeat(4096))],
+                audit: None,
+            },
+            Row {
+                keys: vec![],
+                values: vec!["2".into(), "NULL".into()],
+                audit: None,
+            },
+        ];
+        for safe in [false, true] {
+            let model = statement_using(&table, &rows, Kind::Insert, safe, true, &mut |_, v| {
+                Ok(v.into())
+            })?;
+            assert_eq!(model::literal_insert(&table, &rows, safe)?, Some(model));
+        }
+        rows[1].values.pop();
+        assert!(statement(&table, &rows, Kind::Insert, false, true).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn commit_limits_are_projected_separately_from_statement_and_driver_options() -> Result<()> {
+        let base = "mysql://root@localhost/";
+        let uri = format!("{base}?max-commit-rows=5000&max-commit-bytes=8192&max-commit-interval-ms=250&max-txn-row=32");
+        let projected = project(&uri, &Value::Null)?;
+        let limits = commit_limits(&crate::compat::uri::Uri::parse(&projected)?)?;
+        assert_eq!(
+            (limits.rows, limits.bytes, limits.interval_ms),
+            (5000, 8192, 250)
+        );
+        assert_eq!(Spec::parse(&projected)?.max_rows, 32);
+        assert!(!crate::sql_sink::driver_uri(&projected)?.contains("max-commit"));
+        assert_eq!(
+            commit_limits(&crate::compat::uri::Uri::parse(base)?)?,
+            Default::default()
+        );
+        for name in COMMIT_OPTIONS {
+            for value in ["0", "-1", "many", "18446744073709551616"] {
+                assert!(project(&format!("{base}?{name}={value}"), &Value::Null).is_err());
+            }
+        }
+        Ok(())
+    }
+
     #[tokio::test]
     async fn typed_native_batch_config_is_projected_from_json_and_toml() {
         let uri = "mysql://root@localhost/?max-txn-row=4";

@@ -2481,8 +2481,10 @@ impl Puller {
                     // Publish only after the whole frame and collector receipt.
                     // Even an idle table must promptly advance its remote range:
                     // it may be the last one holding back a cross-table commit.
-                    // The maintainer keeps idle checkpoint writes on the tick.
-                    if control.ordered_transactions {
+                    // Span writers also need the DDL and table frontiers before
+                    // they can admit data. Don't wait for a producer tick followed
+                    // by a collector tick. Idle collectors still wake on the tick.
+                    if !control.source_collector || control.ordered_transactions || control.span_sinks {
                         let frontier = control.delivery_frontier(self.pipeline.frontier());
                         if frontier > previous && frontier > self.pipeline.checkpoint
                             && (!control.source_collector
@@ -5507,11 +5509,21 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn ordered_delivery_wakes_only_for_complete_commits_but_publishes_idle_ranges() {
+        verify_delivery_wakeup(true).await;
+    }
+
+    #[tokio::test]
+    async fn span_delivery_wakes_on_complete_data_without_waiting_for_idle_ticks() {
+        verify_delivery_wakeup(false).await;
+    }
+
+    async fn verify_delivery_wakeup(ordered: bool) {
         for producer in [true, false] {
             let (mut puller, sender, root) = with_regions(&[1, 2]).await;
             puller.tick.reset_after(Duration::from_secs(60));
             let (_stop, mut control) = crate::worker::Control::new(String::new());
-            control.ordered_transactions = true;
+            control.ordered_transactions = ordered;
+            control.span_sinks = !ordered && !producer;
             control.source_collector = !producer;
             // At 15 there is no ready row. The remote producer must still
             // unblock its peers. The maintainer should wait for both ranges.
@@ -5547,7 +5559,7 @@ pub(crate) mod tests {
             }
             let next = tokio::time::timeout(Duration::from_secs(3), puller.next(&mut control))
                 .await
-                .expect("ordered progress cannot depend on a maintenance tick")
+                .expect("delivery cannot depend on a maintenance tick")
                 .unwrap();
             if producer {
                 assert_eq!(next, Some(15));

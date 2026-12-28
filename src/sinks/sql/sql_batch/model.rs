@@ -79,6 +79,49 @@ fn table_info(table: &Table) -> Result<Arc<TableInfo>> {
     Ok(info)
 }
 
+// Literal INSERT batches already have SQL values in projection order. Append
+// them directly, leaving generated column selection and parameter binding to
+// the general renderer.
+pub(super) fn literal_insert(table: &Table, rows: &[Row], safe: bool) -> Result<Option<String>> {
+    ensure!(!rows.is_empty(), "empty SQL batch");
+    let info = table_info(table)?;
+    if !info.generated_names().is_empty() {
+        return Ok(None);
+    }
+    let names = table
+        .columns
+        .iter()
+        .map(|col| crate::codec::quote(&col.name))
+        .collect::<Vec<_>>();
+    let mut sql = format!(
+        "{} INTO {} ({}) VALUES ",
+        if safe { "REPLACE" } else { "INSERT" },
+        table.target_qualified(),
+        names.join(",")
+    );
+    let size = rows
+        .iter()
+        .flat_map(|r| &r.values)
+        .map(String::len)
+        .sum::<usize>();
+    sql.reserve(size + rows.len() * (names.len() + 3));
+    for (i, row) in rows.iter().enumerate() {
+        ensure!(row.values.len() == names.len(), "row value count mismatch");
+        if i != 0 {
+            sql.push(',');
+        }
+        sql.push('(');
+        for (j, (column, literal)) in table.columns.iter().zip(&row.values).enumerate() {
+            if j != 0 {
+                sql.push(',');
+            }
+            sql.push_str(&column.sql_parameter_ref(literal, literal));
+        }
+        sql.push(')');
+    }
+    Ok(Some(sql))
+}
+
 pub(super) fn statement(
     table: &Table,
     rows: &[Row],

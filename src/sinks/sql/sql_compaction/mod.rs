@@ -8,7 +8,7 @@ use std::collections::HashMap;
 mod stream;
 #[cfg(test)]
 pub(crate) use stream::execute as execute_prepared;
-pub(crate) use stream::stream;
+pub(crate) use stream::{stream, PlannedRows};
 
 /// SQL can combine resolved transactions only before the next foreign/DDL row.
 pub(crate) async fn batch_end(
@@ -103,10 +103,10 @@ fn hash(key: &[u8]) -> u32 {
         (h ^ u32::from(*b)).wrapping_mul(16_777_619)
     })
 }
-fn safe(rows: Vec<Change>) -> Result<Compacted> {
+fn safe(mut rows: Vec<Change>) -> Result<Compacted> {
     // A hash collision makes the native writer retain each complete event.
     // Check before consuming rows so that fallback keeps all event boundaries.
-    let mut keys = HashMap::<u32, &[u8]>::new();
+    let mut keys = HashMap::<u32, &[u8]>::with_capacity(rows.len());
     let mut collision = false;
     'scan: for change in &rows {
         for key in [
@@ -124,6 +124,14 @@ fn safe(rows: Vec<Change>) -> Result<Compacted> {
                 }
             }
         }
+    }
+    // A pure insert window with distinct hashes already has one survivor
+    // per handle. Keep the same hash order without building a second map.
+    // Repeated handles still use the normal transition checks below.
+    if !collision && keys.len() == rows.len() && rows.iter().all(|c| c.kind == Kind::Insert) {
+        drop(keys);
+        rows.sort_by_cached_key(|change| hash(&change.after));
+        return Ok(Compacted::Rows(rows));
     }
     drop(keys);
     if collision {
@@ -504,6 +512,32 @@ mod tests {
             std::fs::remove_dir_all(root)?;
         }
         result
+    }
+
+    #[test]
+    fn safe_insert_window_preserves_hash_order_and_duplicate_checks() {
+        let insert = |key: &[u8]| Change {
+            kind: Kind::Insert,
+            before: Vec::new(),
+            after: key.to_vec(),
+            row: Row {
+                keys: Vec::new(),
+                values: Vec::new(),
+                audit: None,
+            },
+        };
+        let Compacted::Rows(output) = safe(vec![insert(b"c"), insert(b"a"), insert(b"b")]).unwrap()
+        else {
+            panic!("distinct handles");
+        };
+        assert_eq!(output.len(), 3);
+        assert!(output
+            .windows(2)
+            .all(|w| hash(&w[0].after) < hash(&w[1].after)));
+        assert!(safe(vec![insert(b"a"), insert(b"a")]).is_err());
+        let rows = vec![insert(b"costarring"), insert(b"liquid")];
+        assert_eq!(hash(&rows[0].after), hash(&rows[1].after));
+        assert!(matches!(safe(rows).unwrap(), Compacted::Collision(_)));
     }
 
     #[test]

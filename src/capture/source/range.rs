@@ -53,8 +53,7 @@ impl Span {
     }
 
     pub(crate) fn contains(&self, raw_key: &[u8]) -> bool {
-        let key = crate::codec::comparable(raw_key);
-        self.start <= key && key < self.end
+        crate::codec::comparable_in_range(raw_key, &self.start, &self.end)
     }
 }
 

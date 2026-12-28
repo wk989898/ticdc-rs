@@ -18,6 +18,11 @@ use database::WriteTransaction;
 pub(super) use database::{Database, View};
 pub(super) type Slice = Box<[u8]>;
 
+fn logical_key<'a>(key: &'a [u8], prefix: &[u8; 8]) -> Result<&'a [u8]> {
+    key.strip_prefix(prefix.as_slice())
+        .ok_or_else(|| failure("node sorter namespace mismatch"))
+}
+
 /// A capture shares one engine across all feeds. Keep its cache independent
 /// of changefeed flow control, as in the TiCDC event store.
 #[derive(Clone, Copy)]
@@ -92,6 +97,7 @@ pub(super) struct Usage {
 }
 
 pub(super) struct Transaction {
+    pub(super) recent: super::events::RecentKeys,
     tx: WriteTransaction,
     pub(super) usage: Usage,
 }

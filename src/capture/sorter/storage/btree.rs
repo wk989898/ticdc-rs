@@ -74,6 +74,7 @@ impl Engine {
         view: &'a View<'_>,
         bounds: Range<Vec<u8>>,
         value_limit: usize,
+        prefix: [u8; 8],
     ) -> Result<impl Iterator<Item = Result<(Slice, Slice, usize)>> + 'a> {
         let cursor = view
             .range(bounds.start.as_slice()..bounds.end.as_slice())
@@ -82,7 +83,7 @@ impl Engine {
             let (key, value) = entry.map_err(failure)?;
             let v = value.value();
             Ok((
-                key.value().into(),
+                super::logical_key(key.value(), &prefix)?.into(),
                 v[..v.len().min(value_limit)].into(),
                 v.len(),
             ))

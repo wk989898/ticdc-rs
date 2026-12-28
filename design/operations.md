@@ -121,6 +121,12 @@ Pipeline counters and histogram series exist for stages the worker has exercised
 or coordinator changes. The error series uses the current error code and state as labels. The dashboard calculates
 batch P95 from the Prometheus histogram buckets and shows sorter usage against the configured disk quota.
 
+During Region initialization, the sorter groups scan markers for 19-byte record keys that share a Region,
+start TSO and first 18 bytes. It stores a single suffix or a bitmap of the exact suffixes seen. To compare
+workloads with different key distributions, divide the increase in `ticdc_event_store_write_bytes` by the
+increase in `ticdc_event_store_kv_entry_count` across all operations over the same interval. This estimates
+logical bytes written per entry, including indexes. Physical disk traffic also depends on the storage backend.
+
 In Grafana, import [ticdc-rs.json](../monitoring/grafana/ticdc-rs.json), then choose the **Prometheus** data source and
 **CDC cluster**. The cluster selector uses the server's `--cluster-id`. Match the Prometheus data source's scrape
 interval to the job's interval so the CPU and pipeline panels can calculate rates.
@@ -176,6 +182,12 @@ Native SQL catalog commits log the version count, compressed record size,
 head size, head encoding time and remaining head capacity. The 1 MiB limit
 applies to the head. Below 10% free space the log level rises to WARN.
 See [SQL schema history](#sql-schema-history) for recovery and upgrade details.
+
+The coordinator normally waits one second between checkpoint writes. When a feed
+catches up by at least one second of source time and covers newly synced data,
+the coordinator can persist progress after 400 ms. Idle feeds keep the normal
+cadence. Compare `ticdc_maintainer_checkpoint_ts` with `ticdc_owner_checkpoint_ts`
+to distinguish sink progress from confirmed coordinator progress.
 
 The coordinator batches up to 64 due checkpoints per etcd transaction. A failed
 batch triggers individual reads before retry. Use
@@ -248,6 +260,49 @@ For an existing table with writes in progress, take a consistent baseline at a k
 `--start-ts`. Use `--target-ts` for finite replication through a chosen source timestamp. Use
 `cli changefeed query`, `pause`, `resume`, or `remove` with the server and changefeed ID to manage a
 incremental feed.
+
+### Limiting MySQL replay transactions
+
+The default managed, table-based MySQL sink can commit a resolved range of upstream transactions together.
+To make partial progress visible earlier during catch-up, add one or more of these optional ticdc-rs parameters
+to the sink URI. For example, use
+`mysql://root@127.0.0.1:4001/?max-commit-rows=10000&max-commit-bytes=8388608&max-commit-interval-ms=500`.
+
+| Parameter | What it limits within one table span |
+| --- | --- |
+| `max-commit-rows` | Source row events before filtering and compaction |
+| `max-commit-bytes` | Logical encoded source event bytes before SQL rendering |
+| `max-commit-interval-ms` | Difference between physical commit times in the source TSOs, measured from the first included commit. A commit at the interval boundary starts the next range. |
+
+Use positive integers. Explicit settings replace the automatic first batch described below.
+The first applicable limit ends
+the range at a source commit boundary. One oversized source commit is delivered intact. The interval does
+not start a wall-clock timer, and the byte limit cannot guarantee a particular SQL packet or binlog size.
+Smaller ranges may increase checkpoint and commit overhead. Use `max-txn-row` separately for SQL statement
+batching. These range limits apply to incremental span delivery only. Snapshots, redo, standalone replication
+and ordered transaction scheduling keep their existing commit policies.
+
+With all three options omitted, a managed MySQL sink with a single table span can make part of a
+large backlog visible before it finishes replaying the resolved range. When the sorter reports at least
+65,536 pending rows or 32 MiB of logical events, the first data batch targets at most 8,192 rows or
+8 MiB, whichever comes first. Rows sharing a commit TSO stay together, even if the first group exceeds
+both targets. Empty progress updates do not consume the first data batch. After the first successful
+data delivery, the sink uses full resolved ranges. A restart or routing change can initialize a new
+queue and apply the first batch policy again. Multiple spans retain full resolved ranges by default.
+
+After a complete source frame, the event service can publish a higher resolved timestamp immediately.
+The managed SQL span writer can wake when the resolved range contains data. It still waits for the
+required table and DDL progress before admitting writes. Idle collectors keep their periodic checks.
+
+During large insert-only replays on one physical table, the multi-statement writer can send several
+requests on the same connection within a single transaction. While MySQL executes a request, the
+writer can decode upcoming rows using up to 4 MiB of its memory budget. For unfiltered local inserts
+with exact handles, it can also prepare up to 4 MiB of SQL commands in advance when its transport
+budget is at least 16 MiB. It releases decoded rows after rendering each compaction window. For
+prefixes of at least 16,384 cached rows, the first request uses a smaller 1 MiB decode budget.
+Only complete windows ending at a commit timestamp boundary are sent ahead. The regular path
+handles rows that exceed the budget. Splitting requests leaves the commit boundaries unchanged.
+Additional round trips can affect throughput on high-latency links.
 
 ### Broker and storage sinks
 

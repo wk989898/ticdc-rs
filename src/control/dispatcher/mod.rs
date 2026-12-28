@@ -504,15 +504,23 @@ impl Header {
     }
 }
 
-fn receive_order(row: &crate::cdcpb::event::Row, after: &mut (u64, Vec<u8>)) -> Result<()> {
+#[derive(Default)]
+struct ReceiveOrder {
+    commit: u64,
+    last: Vec<u8>,
+    scratch: Vec<u8>,
+}
+
+fn receive_order(row: &crate::cdcpb::event::Row, after: &mut ReceiveOrder) -> Result<()> {
     // Match the sender's sorter index, including start TSO and D/U/I order.
     // Mixed updates/inserts at one commit TSO need not have increasing keys.
-    let key = crate::sorter::order_key(row);
+    crate::sorter::order_key(row, &mut after.scratch);
     ensure!(
-        (row.commit_ts, key.as_slice()) > (after.0, after.1.as_slice()),
+        (row.commit_ts, &after.scratch) > (after.commit, &after.last),
         "invalid dispatcher row order"
     );
-    *after = (row.commit_ts, key);
+    after.commit = row.commit_ts;
+    std::mem::swap(&mut after.last, &mut after.scratch);
     Ok(())
 }
 fn encode(bytes: &[u8]) -> Result<Bytes> {
@@ -713,40 +721,32 @@ async fn mq_metadata_safe_end(
     Ok(from - 1)
 }
 
-/// Bound a default-placement MQ prefix by whole commits and input bytes. An
-/// individual oversized commit still progresses; a completed DDL is never crossed.
-pub(crate) async fn pulsar_window_end(
+/// Bound the input before checking metadata so later windows do not
+/// repeatedly scan the entire remaining backlog for DDL barriers.
+pub(crate) async fn mq_window_end(
     tables: &[&Table],
     jobs: Option<&Table>,
     first: u64,
     upper: u64,
     store: &mut crate::sorter::Store,
+    limits: crate::sorter::WindowLimits,
 ) -> Result<u64> {
-    let upper = match jobs {
-        Some(jobs) => mq_metadata_safe_end(tables, jobs, first, upper, store).await?,
-        None => crate::sql_compaction::batch_end(tables, first, upper, store).await?,
-    };
-    let mut end = first;
-    let mut bytes = 0usize;
-    for count in 0..MQ_WINDOW_COMMITS {
-        let (rows, size) = store.transaction_size(end).await?;
-        let next_bytes = bytes
-            .saturating_add(size)
-            .saturating_add(rows.saturating_mul(16));
-        if count > 0 && next_bytes > MQ_WINDOW_BYTES {
-            return Ok(end - 1);
-        }
-        bytes = next_bytes;
-        let Some(next) = store.next_stamp(end, upper).await? else {
-            return Ok(upper);
-        };
-        if count + 1 == MQ_WINDOW_COMMITS || bytes >= MQ_WINDOW_BYTES {
-            return Ok(end);
-        }
-        end = next;
+    let upper = store
+        .window_end(first, upper, None, limits)?
+        .unwrap_or(upper);
+    match jobs {
+        Some(jobs) => mq_metadata_safe_end(tables, jobs, first, upper, store).await,
+        None => crate::sql_compaction::batch_end(tables, first, upper, store).await,
     }
-    unreachable!()
 }
+
+pub(crate) const MQ_LIMITS: crate::sorter::WindowLimits = crate::sorter::WindowLimits {
+    rows: 0,
+    bytes: MQ_WINDOW_BYTES as u64,
+    interval_ms: 0,
+    commits: MQ_WINDOW_COMMITS as u64,
+    row_overhead: 16,
+};
 
 /// Managed ordered MQ windows pin every table placement revision, including
 /// absent hints. A source topology change retires the whole ordered window.
@@ -769,7 +769,22 @@ pub(crate) async fn batch_end(
         tables.retain(|t| !rules.matches(&t.db, &t.name));
     }
     if mq_window_tables(config, &tables).is_some() {
-        return pulsar_window_end(&tables.iter().collect::<Vec<_>>(), jobs, first, upper, store).await;
+        let mut limits = MQ_LIMITS;
+        if matches!(config.mq, Some(crate::mq::Spec::Kafka(_))) {
+            // Amortize Kafka assignment and topic setup over more small commits.
+            // The streaming buffer and broker request limits remain independent.
+            limits.bytes = (config.sorter.memory_quota_bytes / 16).clamp(limits.bytes, 8 << 20);
+            limits.commits = 1024;
+        }
+        return mq_window_end(
+            &tables.iter().collect::<Vec<_>>(),
+            jobs,
+            first,
+            upper,
+            store,
+            limits,
+        )
+        .await;
     }
     if config
         .authority
@@ -2597,7 +2612,10 @@ impl Service {
             let mut prepare = None;
             let mut next = (!local).then_some(first);
             let mut pages = local::Pages::default();
-            let mut after = (header.checkpoint, Vec::new());
+            let mut after = ReceiveOrder {
+                commit: header.checkpoint,
+                ..Default::default()
+            };
             let mut count = 0;
             let mut traffic_bytes = 0_u64;
             let mut schedule = match header.operation {
@@ -2608,6 +2626,12 @@ impl Service {
                 )),
                 _ => None,
             };
+            // Reuse rows already validated by this local span. A partial
+            // cache must never stand in for the ordered assignment.
+            let mut inserts = (local
+                && matches!(header.operation, Operation::Span { block: None, .. }))
+            .then(|| crate::sql_compaction::PlannedRows::for_inserts(&control))
+            .flatten();
             let mut stamps = BTreeSet::new();
             let mut start_ts = 0;
             let mut touched = BTreeSet::new();
@@ -2667,7 +2691,7 @@ impl Service {
                             pipeline.store.check_local_row(&row)?;
                         }
                         ensure!(
-                            if row.commit_ts == after.0 {
+                            if row.commit_ts == after.commit {
                                 row.start_ts == start_ts
                             } else {
                                 stamps.len() < crate::sorter::ORDERED_COMMITS
@@ -2676,6 +2700,7 @@ impl Service {
                         );
                         start_ts = row.start_ts;
                     }
+                    let new_commit = row.commit_ts != after.commit;
                     receive_order(&row, &mut after)?;
                     let index = Table::record_table_id(&row.key)
                         .and_then(|id| physical.get(&id))
@@ -2685,11 +2710,18 @@ impl Service {
                     }
                     touched.insert(tables[*index].id);
                     traffic_bytes = traffic_bytes.saturating_add(row.encoded_len() as u64);
-                    stamps.insert(row.commit_ts);
+                    // receive_order rejects decreasing commit timestamps.
+                    if new_commit {
+                        stamps.insert(row.commit_ts);
+                    }
                     if !local {
                         pending.push(&mut pipeline.store, row).await?;
                     } else if let Some(plan) = &mut schedule {
                         plan.keep_local(row);
+                    } else if let Some(cache) = &mut inserts {
+                        if !cache.keep_insert(row, &control) {
+                            inserts = None;
+                        }
                     }
                     count += 1;
                 }
@@ -2875,6 +2907,9 @@ impl Service {
                 let hash = sha2::Sha256::digest(serde_json::to_vec(&header.catalog)?).into();
                 let refs = tables.iter().map(Arc::as_ref).collect::<Vec<_>>();
                 let commits = stamps.iter().copied().collect::<Vec<_>>();
+                if commits.len() > 1 {
+                    control.sql_writer.local_inserts = inserts;
+                }
                 let mut batch = crate::sql_writer::Rows {
                     children: Some(&commits),
                     feed: &header.feed,
@@ -4083,7 +4118,10 @@ mod tests {
                 vec![7, 3, 2, 1, 0]
             }
         );
-        let mut after = (19, Vec::new());
+        let mut after = ReceiveOrder {
+            commit: 19,
+            ..Default::default()
+        };
         // Keep the same cursor across frame boundaries, as the real receiver.
         for frame in rows.chunks(2) {
             for event in frame {
@@ -4102,7 +4140,10 @@ mod tests {
         let next = row(1, 0, 10, 21, b'D');
         receive_order(&next, &mut after).unwrap();
         receiver.received(&next).await.unwrap();
-        let mut reordered = (19, Vec::new());
+        let mut reordered = ReceiveOrder {
+            commit: 19,
+            ..Default::default()
+        };
         receive_order(&rows[2], &mut reordered).unwrap();
         assert!(receive_order(&rows[1], &mut reordered).is_err());
         drop(sender);

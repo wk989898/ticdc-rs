@@ -1400,9 +1400,13 @@ impl Kafka {
         };
         Ok(packets)
     }
-    pub(crate) fn supports_open_window(&self) -> bool {
-        self.spec.canal.is_none()
-            && self.spec.debezium.is_none()
+    pub(crate) fn supports_partition_window(&self) -> bool {
+        self.spec.canal.as_ref().is_none_or(|canal| {
+            canal
+                .large_message
+                .as_ref()
+                .is_none_or(|large| large.claim_check.is_none())
+        }) && self.spec.debezium.is_none()
             && self.spec.avro.is_none()
             && self.spec.simple.is_none()
             && self
@@ -1412,17 +1416,21 @@ impl Kafka {
                 .is_none_or(|spec| spec.claim_check.is_none())
     }
 
-    pub(crate) async fn rows_open_window(
+    pub(crate) async fn rows_partition_window(
         &self,
         tables: &[&Table],
         groups: Vec<(usize, Vec<crate::cdcpb::event::Row>)>,
     ) -> Result<()> {
         ensure!(
-            self.supports_open_window(),
-            "mixed-table window requires Open Protocol"
+            self.supports_partition_window(),
+            "unsupported Kafka partition window"
         );
         let mut dimensions = BTreeMap::<String, ReadyTopic>::new();
-        let mut partitions = BTreeMap::<(String, i32), Vec<Frame>>::new();
+        enum PartitionRows {
+            Open(Vec<Frame>),
+            Canal(Vec<Message>),
+        }
+        let mut partitions = BTreeMap::<(String, i32), PartitionRows>::new();
         for (index, rows) in groups {
             let table = tables.get(index).context("unknown MQ window table")?;
             let topic = self.route(&table.db, &table.name)?;
@@ -1453,13 +1461,31 @@ impl Kafka {
                 } else {
                     (table_hash(&table.db, &table.name) % count as u32) as i32
                 };
-                if let Some(frame) = crate::open::row(table, &row, selector)? {
-                    // All frames headed for the same broker partition remain
-                    // in original delivery order, even across table switches.
-                    partitions
-                        .entry((topic.clone(), partition))
-                        .or_default()
-                        .push(frame);
+                // Preserve encounter order within a partition, including
+                // table switches. Canal keeps one Kafka record per row.
+                let group = partitions.entry((topic.clone(), partition));
+                if let Some(canal) = &self.spec.canal {
+                    if let Some(packet) = crate::canal::event_selected(
+                        table,
+                        &row,
+                        canal,
+                        self.spec.max_message_bytes,
+                        selector,
+                    )? {
+                        let PartitionRows::Canal(packets) =
+                            group.or_insert_with(|| PartitionRows::Canal(Vec::new()))
+                        else {
+                            unreachable!()
+                        };
+                        packets.push(packet);
+                    }
+                } else if let Some(frame) = crate::open::row(table, &row, selector)? {
+                    let PartitionRows::Open(frames) =
+                        group.or_insert_with(|| PartitionRows::Open(Vec::new()))
+                    else {
+                        unreachable!()
+                    };
+                    frames.push(frame);
                 }
             }
         }
@@ -1467,10 +1493,13 @@ impl Kafka {
         // The caller cannot publish the global resolved timestamp until *all*
         // packets in this window are acknowledged.
         let mut sends = FuturesUnordered::new();
-        for ((topic, partition), frames) in partitions {
+        for ((topic, partition), rows) in partitions {
             let ready = &dimensions[&topic];
             sends.push(async move {
-                let packets = self.open_packets(frames).await?;
+                let packets = match rows {
+                    PartitionRows::Open(frames) => self.open_packets(frames).await?,
+                    PartitionRows::Canal(packets) => packets,
+                };
                 self.send_packets(&topic, partition, &packets, ready).await
             });
             if sends.len() == PRODUCE_CONCURRENCY {

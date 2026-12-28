@@ -588,36 +588,39 @@ mod tests {
         assert!(crate::ddl::read_job(&done, &f.jobs).unwrap().is_some());
         let refs = f.tables[..2].iter().collect::<Vec<_>>();
         assert_eq!(
-            crate::dispatcher::pulsar_window_end(
+            crate::dispatcher::mq_window_end(
                 &refs,
                 Some(&f.jobs),
                 10,
                 100,
-                &mut f.pipeline.store
+                &mut f.pipeline.store,
+                crate::dispatcher::MQ_LIMITS,
             )
             .await
             .unwrap(),
             39
         );
         assert_eq!(
-            crate::dispatcher::pulsar_window_end(
+            crate::dispatcher::mq_window_end(
                 &refs,
                 Some(&f.jobs),
                 40,
                 100,
-                &mut f.pipeline.store
+                &mut f.pipeline.store,
+                crate::dispatcher::MQ_LIMITS,
             )
             .await
             .unwrap(),
             40
         );
         assert_eq!(
-            crate::dispatcher::pulsar_window_end(
+            crate::dispatcher::mq_window_end(
                 &refs,
                 Some(&f.jobs),
                 45,
                 100,
-                &mut f.pipeline.store
+                &mut f.pipeline.store,
+                crate::dispatcher::MQ_LIMITS,
             )
             .await
             .unwrap(),
@@ -638,9 +641,16 @@ mod tests {
         input.push((row(99, 1, 30), Plan::ORIGINAL));
         let mut f = Fixture::new(input).await;
         let refs = f.tables[..2].iter().collect::<Vec<_>>();
-        let end = crate::dispatcher::pulsar_window_end(&refs, None, 10, 100, &mut f.pipeline.store)
-            .await
-            .unwrap();
+        let end = crate::dispatcher::mq_window_end(
+            &refs,
+            None,
+            10,
+            100,
+            &mut f.pipeline.store,
+            crate::dispatcher::MQ_LIMITS,
+        )
+        .await
+        .unwrap();
         assert_eq!(end, 29);
         let mut actual = Vec::new();
         let count = stream_with(
@@ -690,9 +700,16 @@ mod tests {
         ])
         .await;
         let refs = f.tables[..2].iter().collect::<Vec<_>>();
-        let end = crate::dispatcher::pulsar_window_end(&refs, None, 10, 100, &mut f.pipeline.store)
-            .await
-            .unwrap();
+        let end = crate::dispatcher::mq_window_end(
+            &refs,
+            None,
+            10,
+            100,
+            &mut f.pipeline.store,
+            crate::dispatcher::MQ_LIMITS,
+        )
+        .await
+        .unwrap();
         assert_eq!(end, 29);
         let mut emitted = Vec::new();
         let count = stream_with(
@@ -741,9 +758,16 @@ mod tests {
         ])
         .await;
         let refs = f.tables[..2].iter().collect::<Vec<_>>();
-        let end = crate::dispatcher::pulsar_window_end(&refs, None, 10, 100, &mut f.pipeline.store)
-            .await
-            .unwrap();
+        let end = crate::dispatcher::mq_window_end(
+            &refs,
+            None,
+            10,
+            100,
+            &mut f.pipeline.store,
+            crate::dispatcher::MQ_LIMITS,
+        )
+        .await
+        .unwrap();
         assert_eq!(end, 29);
         let mut emitted = Vec::new();
         let applied = stream_with(
@@ -784,9 +808,16 @@ mod tests {
         .await;
         let refs = f.tables[..2].iter().collect::<Vec<_>>();
         assert_eq!(
-            crate::dispatcher::pulsar_window_end(&refs, None, 10, 200, &mut f.pipeline.store)
-                .await
-                .unwrap(),
+            crate::dispatcher::mq_window_end(
+                &refs,
+                None,
+                10,
+                200,
+                &mut f.pipeline.store,
+                crate::dispatcher::MQ_LIMITS
+            )
+            .await
+            .unwrap(),
             137
         );
         drop(refs);
@@ -800,9 +831,16 @@ mod tests {
             Fixture::new(vec![(big.clone(), Plan::ORIGINAL), (other, Plan::ORIGINAL)]).await;
         let refs = f.tables[..2].iter().collect::<Vec<_>>();
         assert_eq!(
-            crate::dispatcher::pulsar_window_end(&refs, None, 10, 100, &mut f.pipeline.store)
-                .await
-                .unwrap(),
+            crate::dispatcher::mq_window_end(
+                &refs,
+                None,
+                10,
+                100,
+                &mut f.pipeline.store,
+                crate::dispatcher::MQ_LIMITS
+            )
+            .await
+            .unwrap(),
             19
         );
         drop(refs);
@@ -818,9 +856,16 @@ mod tests {
         .await;
         let refs = f.tables[..2].iter().collect::<Vec<_>>();
         assert_eq!(
-            crate::dispatcher::pulsar_window_end(&refs, None, 10, 100, &mut f.pipeline.store)
-                .await
-                .unwrap(),
+            crate::dispatcher::mq_window_end(
+                &refs,
+                None,
+                10,
+                100,
+                &mut f.pipeline.store,
+                crate::dispatcher::MQ_LIMITS
+            )
+            .await
+            .unwrap(),
             10
         );
         assert_eq!(f.pipeline.store.transaction_size(10).await.unwrap().0, 2);

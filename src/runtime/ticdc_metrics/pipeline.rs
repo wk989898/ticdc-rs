@@ -241,16 +241,28 @@ pub(crate) fn received_events(
 }
 
 pub(crate) fn store_row(row: &crate::cdcpb::event::Row) {
+    // These process-wide label sets never change. Resolve each child
+    // lazily so unused operation types still have no exported series.
+    static EVENTS: LazyLock<IntCounter> =
+        LazyLock::new(|| CAPTURE.pull_events.with_label_values(&["event"]));
+    static INPUT: LazyLock<IntCounter> =
+        LazyLock::new(|| CAPTURE.store_input.with_label_values(&["kv"]));
+    static INSERT: LazyLock<IntCounter> =
+        LazyLock::new(|| METRICS.kv_entries.with_label_values(&["insert"]));
+    static UPDATE: LazyLock<IntCounter> =
+        LazyLock::new(|| METRICS.kv_entries.with_label_values(&["update"]));
+    static DELETE: LazyLock<IntCounter> =
+        LazyLock::new(|| METRICS.kv_entries.with_label_values(&["delete"]));
     let kind = if row.op_type == 2 {
-        "delete"
+        &DELETE
     } else if row.old_value.is_empty() {
-        "insert"
+        &INSERT
     } else {
-        "update"
+        &UPDATE
     };
-    CAPTURE.pull_events.with_label_values(&["event"]).inc();
-    CAPTURE.store_input.with_label_values(&["kv"]).inc();
-    METRICS.kv_entries.with_label_values(&[kind]).inc();
+    EVENTS.inc();
+    INPUT.inc();
+    kind.inc();
 }
 
 pub(crate) fn sent_source_frame(resolved: bool, elapsed: Duration) {

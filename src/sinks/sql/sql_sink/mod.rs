@@ -350,7 +350,10 @@ pub(crate) fn connection_uri(raw: &str) -> Result<String> {
         "write-timeout",
         "timeout",
         "enable-ddl-ts",
-    ] {
+    ]
+    .into_iter()
+    .chain(crate::sql_batch::COMMIT_OPTIONS)
+    {
         if !uri.get(name).is_empty() {
             url.query_pairs_mut()
                 .append_pair(name, std::str::from_utf8(uri.get(name))?);

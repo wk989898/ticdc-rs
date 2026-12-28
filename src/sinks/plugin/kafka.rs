@@ -141,10 +141,10 @@ impl EventSink for kafka::Kafka {
     }
 
     fn supports_rows_window(&self) -> bool {
-        self.supports_open_window()
+        self.supports_partition_window()
     }
 
     async fn rows_window(&self, tables: &[&Table], groups: Vec<(usize, Vec<Row>)>) -> Result<()> {
-        self.rows_open_window(tables, groups).await
+        self.rows_partition_window(tables, groups).await
     }
 }
