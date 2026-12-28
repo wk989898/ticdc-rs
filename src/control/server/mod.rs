@@ -148,6 +148,8 @@ pub(crate) fn running_error_code(error: &anyhow::Error) -> &str {
         "CDC:ErrDispatcherFailed"
     } else if error.is::<crate::large_message::TooLarge>() {
         "CDC:ErrMessageTooLarge"
+    } else if crate::kafka::oversized_delivery(error) {
+        "CDC:ErrKafkaSendMessage"
     } else if let Some(route) = error.downcast_ref::<crate::table_route::Error>() {
         route.native_code()
     } else {
@@ -540,6 +542,9 @@ struct Manager {
     address: String,
     manifest: Manifest,
     shared: Option<crate::presence::ManifestStore>,
+    // Also true on takeover: a previous owner may have staged chunks
+    // without publishing an intent at the current manifest revision.
+    resume_staging: bool,
     native_records: BTreeMap<String, crate::presence::Record>,
     gc_updates: watch::Sender<Option<GcState>>,
     directory: PathBuf,
@@ -818,6 +823,7 @@ impl Manager {
             address,
             manifest,
             shared: Some(shared),
+            resume_staging: true,
             native_records: BTreeMap::new(),
             gc_updates: watch::channel(None).0,
             directory,
@@ -882,7 +888,21 @@ impl Manager {
                 ensure!(record.value.is_some(), "observed native status is missing");
                 records.push((record.clone(), record.value));
             }
-            Some(shared.prepare_records(&bytes, records)?)
+            let mut request = shared.prepare_records(&bytes, records)?;
+            let retired = self.manifest.feeds.iter().filter_map(|(id, entry)| {
+                let old = entry.resume.as_ref()?;
+                let data = &old.schema_ref;
+                let current = next.feeds.get(id).and_then(|feed| feed.resume.as_ref());
+                (!current.is_some_and(|plan| plan.token == old.token)).then_some(data.epoch)
+            });
+            let publish = next
+                .feeds
+                .values()
+                .filter_map(|entry| entry.resume.as_ref())
+                .map(|plan| &plan.schema_ref)
+                .find(|record| record.epoch == shared.revision());
+            shared.prepare_resume(&mut request, publish, retired, self.resume_staging)?;
+            Some(request)
         } else {
             None
         };
@@ -942,6 +962,7 @@ impl Manager {
                         && entry.generation == previous.generation
                 })
             });
+            self.resume_staging = false;
             self.manifest = next;
         }
         pending.0 = None;
@@ -1377,6 +1398,7 @@ impl Manager {
         source.gc_revision = self.shared.as_ref().map(|shared| shared.revision());
         Ok(recovery::ResumeReset {
             plan: entry.resume.clone().context("missing resume intent")?,
+            shared: self.shared.clone().context("missing shared resume store")?,
             config: self.config(id),
             source,
             storage: entry.storage.clone(),
@@ -1507,6 +1529,22 @@ impl Manager {
         let error = failure.error.clone();
         let gc = failure.gc;
         let bootstrap_capture = failure.bootstrap_capture.clone();
+        // Resolve the boundary before consuming the failure. Transient read
+        // errors leave it queued for the next recovery round.
+        let bootstrap =
+            if let (Some(capture), Some(authority)) = (bootstrap_capture, &self.base.authority) {
+                if bootstrap::schema_failure(&error) {
+                    Some((
+                        capture,
+                        authority.captures().await?,
+                        self.bootstrap_checkpoint(id).await?,
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
         let mut next = self.manifest.clone();
         let feed = next.feeds.get_mut(id).context("missing failed changefeed")?;
         feed.draining = feed.redo.is_some();
@@ -1519,11 +1557,9 @@ impl Manager {
             self.coordinator_operations.complete(&operation);
         }
         self.recovery.failures.remove(id);
-        if let (Some(capture), Some(authority)) = (bootstrap_capture, &self.base.authority) {
-            if bootstrap::schema_failure(&error) {
-                let members = authority.captures().await?;
-                self.retain_bootstrap(id, capture, members).await?;
-            }
+        if let Some((capture, members, checkpoint)) = bootstrap {
+            self.retain_bootstrap(id, capture, members, checkpoint)
+                .await?;
         }
         Ok(())
     }
@@ -2250,6 +2286,9 @@ async fn create_native(
                     .parse::<u64>()
                     .context("invalid downstream cluster ID")?
                     == pd.cluster_id
+                    && crate::table_route::Isolation::from_replica(&prepared.replica)
+                        .map_err(|e| PreflightError::new("CDC:ErrInvalidReplicaConfig", e))?
+                        .is_none()
                 {
                     return Err(PreflightError::new(
                         "CDC:ErrSameUpstreamDownstream",
@@ -2721,7 +2760,23 @@ async fn get_feed(
             manager.info_target(&id)?,
         )
     };
-    let info = target.read(info).await?;
+    // As in list_native, SQL changefeed detail reports the coordinator's
+    // published checkpoint. Neither the catalog nor a downstream handshake
+    // contributes fields to this model.
+    let info = if entry
+        .native
+        .as_ref()
+        .is_some_and(|n| crate::sql_sink::is_sql(&n.sink_uri))
+        && matches!(
+            target,
+            InfoTarget::Sql { .. } | InfoTarget::NativeSql { .. }
+        )
+        && info["coordinator_checkpoint_tso"].is_u64()
+    {
+        info
+    } else {
+        target.read(info).await?
+    };
     Ok(if let Some(native) = &entry.native {
         let item = crate::native_create::model(
             native,
@@ -3335,9 +3390,14 @@ async fn resume_native_reserved(
             let mut down = crate::sql_sink::connect(&dsn)
                 .await
                 .map_err(anyhow::Error::from)?;
-            crate::resume::check_target(&mut down, cluster)
-                .await
-                .map_err(resume_error)?;
+            if crate::table_route::Isolation::from_replica(&replica)
+                .map_err(|e| bad(format!("[CDC:ErrInvalidReplicaConfig]{e}")))?
+                .is_none()
+            {
+                crate::resume::check_target(&mut down, cluster)
+                    .await
+                    .map_err(resume_error)?;
+            }
             down.close().await.map_err(anyhow::Error::from)?;
         }
     }
@@ -3375,9 +3435,9 @@ async fn resume_native_reserved(
     if pd.cluster_id != cluster {
         return Err(bad("[CDC:ErrAPIInvalidParam]source cluster changed"));
     }
-    if entry.mq().is_none() {
+    if let Some(source) = config.sql_source(pd.cluster_id) {
         let mut down = connect_feed(&downstream).await?;
-        crate::resume::check_target(&mut down, pd.cluster_id)
+        crate::resume::check_target(&mut down, source)
             .await
             .map_err(resume_error)?;
     }
@@ -3470,32 +3530,53 @@ async fn resume_native_reserved(
         });
     let prepared = async {
         let snapshot = crate::catalog::snapshot(&config, &spec, &mut pd, &owner, overwrite).await?;
-        crate::resume::Plan::new(
-            token,
+        let encoded = crate::resume::encode_snapshot(
+            &token,
             overwrite,
-            snapshot.tables,
-            snapshot.views,
-            entry.filter.clone(),
+            snapshot,
+            entry.filter.as_ref(),
             &config,
-        )
+        )?;
+        // No coordinator lock during compression or chunk I/O. An unrelated
+        // manifest commit retires this staging epoch, so retry at its successor.
+        loop {
+            let shared = {
+                let mut manager = state.lock().await;
+                manager.resume_staging = true;
+                manager
+                    .shared
+                    .clone()
+                    .context("missing shared resume store")?
+            };
+            let staged = shared.stage_resume(&encoded).await;
+            let manager = state.lock().await;
+            if manager.shared.as_ref().map(|s| s.revision()) == Some(shared.revision()) {
+                return Ok((manager, staged?));
+            }
+        }
     }
     .await;
-    let plan = match prepared {
-        Ok(plan) => plan,
+    let (mut manager, schema_ref) = match prepared {
+        Ok(staged) => staged,
         Err(error) => {
+            // No intent was published. Do not pin the snapshot until GC TTL.
             let _ = pd.release(&owner).await;
             return Err(resume_error(error));
         }
     };
-    let target = {
-        let mut manager = state.lock().await;
-        let mut next = manager.manifest.clone();
-        next.feeds.get_mut(id).unwrap().resume = Some(plan);
-        // An ambiguous manifest write leaves bounded temporary GC protection.
-        manager.persist(next).await?;
-        manager.resume_target(id)?
-    };
-    finish_reserved_reset(state, id, target).await.map_err(resume_error)?;
+    let mut next = manager.manifest.clone();
+    next.feeds.get_mut(id).unwrap().resume = Some(crate::resume::Plan {
+        token,
+        ts: overwrite,
+        schema_ref,
+    });
+    // An ambiguous manifest write leaves bounded temporary GC protection.
+    manager.persist(next).await?;
+    let target = manager.resume_target(id)?;
+    drop(manager);
+    finish_reserved_reset(state, id, target)
+        .await
+        .map_err(resume_error)?;
     Ok(Json(json!({})))
 }
 
@@ -3626,13 +3707,14 @@ async fn update(
             let mut bound = bound;
             let current = manager.manifest.feeds[&id].native.as_ref().unwrap();
             if bound["replica_config"].is_object() {
-                crate::native_create::preserve_private(
-                    &mut bound["replica_config"],
-                    &current.replica,
-                );
-            }
-            if bound["sink_uri"] == crate::native_create::mask(&current.sink_uri) {
-                bound["sink_uri"] = json!(current.sink_uri);
+                bound["replica_config"] =
+                    crate::config_binding::updated_replica(&input, &current.replica).map_err(
+                        |e| {
+                            bad(format!(
+                                "[CDC:ErrAPIInvalidParam]invalid api parameter: {e}"
+                            ))
+                        },
+                    )?;
             }
             let reservation = manager.reserve_lifecycle(&id)?;
             let mut fatal = manager.fatal.subscribe();
@@ -4202,6 +4284,9 @@ impl Controller {
         self.maintenance.abort();
         self.progress.abort();
         self.gc.abort();
+        // Await cancellation before draining workers and withdrawing the
+        // candidate. An aborted task can still be polling on another thread.
+        let _ = tokio::join!(self.maintenance, self.progress, self.gc);
         self.state.lock().await.shutdown().await;
     }
 }
@@ -4355,6 +4440,10 @@ async fn start_controller(
         )
         .route("/status", get(status))
         .route("/debug/info", get(debug_info).layer(list_auth.clone()))
+        .route(
+            "/debug/puller",
+            get(crate::source::span_split::debug).layer(list_auth.clone()),
+        )
         .route(
             "/api/v2/changefeeds",
             get(list_native)
@@ -5874,6 +5963,30 @@ mod tests {
         fs::remove_dir_all(directory).unwrap();
     }
 
+    #[tokio::test]
+    async fn controller_shutdown_joins_all_background_tasks() {
+        let (manager, _failed) = manager();
+        let directory = manager.directory.clone();
+        let (alive, liveness) = watch::channel(true);
+        let controller = Controller {
+            state: Arc::new(Mutex::new(manager)),
+            router: Router::new(),
+            maintenance: tokio::spawn(std::future::pending()),
+            progress: tokio::spawn(std::future::pending()),
+            gc: tokio::spawn(std::future::pending()),
+            alive,
+        };
+        let tasks = [
+            controller.maintenance.abort_handle(),
+            controller.progress.abort_handle(),
+            controller.gc.abort_handle(),
+        ];
+        controller.shutdown().await;
+        assert!(!*liveness.borrow());
+        assert!(tasks.iter().all(|task| task.is_finished()));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
     pub(super) fn manager() -> (Manager, watch::Receiver<bool>) {
         let directory = std::env::temp_dir().join(format!(
             "ticdc-rs-control-{}-{}",
@@ -5925,6 +6038,7 @@ mod tests {
             redo_table_scheduling: false,
             redo_flush_interval: None,
             redo_collector_batch_count: None,
+            isolation: None,
             allow_missing_targets: false,
             output_raw_change_event: false,
             bdr_mode: false,
@@ -5974,6 +6088,7 @@ mod tests {
                     feeds: BTreeMap::new(),
                 },
                 shared: None,
+                resume_staging: false,
                 native_records: BTreeMap::new(),
                 gc_updates: watch::channel(None).0,
                 directory,
@@ -5995,6 +6110,111 @@ mod tests {
             rx,
         )
     }
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn versioned_catalog_recovers_staged_resume_after_coordinator_change() -> Result<()> {
+        use crate::presence::Presence;
+        use rand::{RngCore, SeedableRng};
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD")?;
+        let cluster = format!("resume-{}", uuid::Uuid::new_v4());
+        let (mut manager, _rx) = manager();
+        let directory = manager.directory.clone();
+        let (failed, _old) = watch::channel(false);
+        let mut owner = Presence::register(&endpoint, &cluster, "127.0.0.1:1", failed).await?;
+        assert!(owner.try_lead().await?);
+        manager.shared = Some(owner.manifest(&cluster, 1));
+        manager.manifest.binding.cdc_cluster_id = cluster.clone();
+        let mut next = manager.manifest.clone();
+        for id in ["feed", "other"] {
+            next.feeds.insert(
+                id.into(),
+                serde_json::from_value(json!({
+                    "id":id,"table":"test.items","snapshot":false,"start_ts":5,
+                    "batch_size":8,"state":"stopped","error":null
+                }))?,
+            );
+        }
+        manager.persist(next).await?;
+        let old_store = manager.shared.clone().unwrap();
+        let abandoned = old_store.stage_resume(b"interrupted").await?;
+        let mut noise = vec![0; 1200 * 1024];
+        rand::rngs::StdRng::seed_from_u64(52).fill_bytes(&mut noise);
+        let schema = json!({"comment":hex::encode(noise)});
+        let inline = json!({"token":"first","ts":7,"schema":schema});
+        assert!(serde_json::from_value::<crate::resume::Plan>(inline).is_err());
+        let encoded = crate::catalog::native::encode_snapshot(&("first", 7, &schema))?;
+        assert!(encoded.len() > crate::presence::MANIFEST_BYTES);
+        let published = old_store.stage_resume(&encoded).await?;
+        let plan = crate::resume::Plan {
+            token: "first".into(),
+            ts: 7,
+            schema_ref: published.clone(),
+        };
+        let mut next = manager.manifest.clone();
+        next.feeds.get_mut("feed").unwrap().resume = Some(plan);
+        assert!(serde_json::to_vec_pretty(&next)?.len() < 8192);
+        manager.persist(next).await?;
+        let manifest_prefix = format!("/tidb/ticdc-rs/{cluster}/manifest/");
+        let (keys, _) = manager
+            .shared
+            .as_ref()
+            .unwrap()
+            .native_key_page(manifest_prefix.as_bytes(), None)
+            .await?;
+        assert_eq!(keys.len(), 1, "staging leaked into manifest discovery");
+        assert!(old_store.stage_resume(b"stale").await.is_err());
+        assert!(old_store.resume_snapshot(&abandoned).await.is_err());
+        owner.close().await;
+        let (failed, _new) = watch::channel(false);
+        let mut successor = Presence::register(&endpoint, &cluster, "127.0.0.1:2", failed).await?;
+        assert!(successor.try_lead().await?);
+        let mut store = successor.manifest(&cluster, 1);
+        manager.manifest = serde_json::from_slice(&store.load().await?.unwrap())?;
+        manager.shared = Some(store.clone());
+        manager.resume_staging = true;
+        let reset = manager.resume_target("feed")?;
+        let interrupted = store.stage_resume(b"never published").await?;
+        manager.persist(manager.manifest.clone()).await?;
+        assert!(store.resume_snapshot(&interrupted).await.is_err());
+        let loaded: Value = reset.plan.load_schema(&reset.shared).await?;
+        assert_eq!(loaded, schema);
+        let mut wrong = reset.plan.clone();
+        wrong.ts += 1;
+        assert!(wrong.load_schema::<Value>(&store).await.is_err());
+        // Replacing a plan must keep the previous one available until CAS.
+        let encoded_replacement =
+            crate::catalog::native::encode_snapshot(&("replacement", 9, json!({"id":42})))?;
+        let data = manager
+            .shared
+            .as_ref()
+            .unwrap()
+            .stage_resume(&encoded_replacement)
+            .await?;
+        let replacement = crate::resume::Plan {
+            token: "replacement".into(),
+            ts: 9,
+            schema_ref: data.clone(),
+        };
+        let mut next = manager.manifest.clone();
+        next.feeds.get_mut("feed").unwrap().resume = Some(replacement.clone());
+        assert_eq!(store.resume_snapshot(&published).await?, encoded);
+        manager.persist(next).await?;
+        assert!(store.resume_snapshot(&published).await.is_err());
+        assert_eq!(
+            replacement.load_schema::<Value>(&store).await?,
+            json!({"id":42})
+        );
+        manager.complete_resume("feed", &replacement, false).await?;
+        assert!(store.resume_snapshot(&data).await.is_err());
+        assert!(manager.manifest.feeds["feed"].resume.is_none());
+        assert_eq!(manager.manifest.feeds["feed"].checkpoint_override, Some(9));
+        assert!(manager.manifest.feeds.contains_key("other"));
+        successor.close().await;
+        drop(manager);
+        fs::remove_dir_all(directory)?;
+        Ok(())
+    }
+
     #[tokio::test]
     #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
     async fn shared_sink_admission_releases_manager_and_rechecks_create_name() {
@@ -6871,7 +7091,7 @@ mod scoped_gc_test {
         }
     }
     fn entry(id: &str, keyspace: Option<crate::source::KeyspaceIdentity>, point: u64) -> Entry {
-        serde_json::from_value(json!({"id":id,"keyspace":keyspace,"table":"test.items","snapshot":false,"start_ts":point,"resume":{"token":"test","ts":point,"schema":null},"batch_size":8,"state":"stopped","error":null})).unwrap()
+        serde_json::from_value(json!({"id":id,"keyspace":keyspace,"table":"test.items","snapshot":false,"start_ts":point,"resume":{"token":"test","ts":point,"schema_ref":crate::presence::SchemaRecord::new(0, b"gc")},"batch_size":8,"state":"stopped","error":null})).unwrap()
     }
 
     #[test]
@@ -7124,9 +7344,12 @@ mod scoped_gc_test {
         assert!(presence.try_lead().await.unwrap());let authority=presence.authority().unwrap();
         let (mut manager,_)=super::tests::manager();manager.base.pd=endpoint.clone();manager.base.authority=Some(authority.clone());
         manager.manifest.binding.cluster_id=pd.cluster_id;manager.manifest.binding.cdc_cluster_id=tag.clone();
-        manager.shared=Some(authority.checkpoint_store("coordinator-gc-manifest"));
+        manager.shared=Some(presence.manifest(&manager.manifest.binding.cdc_cluster_id, pd.cluster_id));
         let mut first=manager.manifest.clone();let a=entry("a",Some(user.clone()),checkpoint);let user_slot=a.storage_key();first.feeds.insert(user_slot.clone(),a);
-        let b=entry("b",Some(system.clone()),checkpoint);let system_slot=b.storage_key();first.feeds.insert(system_slot.clone(),b);manager.persist(first).await.unwrap();
+        manager.persist(first.clone()).await.unwrap();
+        let mut b=entry("b",Some(system.clone()),checkpoint);
+        b.resume.as_mut().unwrap().schema_ref = manager.shared.as_ref().unwrap().stage_resume(b"gc").await.unwrap();
+        let system_slot=b.storage_key();first.feeds.insert(system_slot.clone(),b);manager.persist(first).await.unwrap();
         let state=GcState {manifest:manager.manifest.clone(),revision:Some(manager.shared.as_ref().unwrap().revision())};
         assert!(state.revision.unwrap()>0);
         let mut publisher=gc::Publisher::default();publisher.round(&manager.base,&state,true,Duration::from_secs(60)).await;
@@ -7151,7 +7374,7 @@ mod scoped_gc_test {
         let user_key=manager.key(&user_slot);
         let mut user_source=manager.feed_pd(&user_slot).await.unwrap();user_source.release(&user_key).await.unwrap();
         let mut removed=manager.manifest.clone();removed.feeds.remove(&user_slot);manager.persist(removed).await.unwrap();
-        let mut reopened=authority.checkpoint_store("coordinator-gc-manifest");
+        let mut reopened=presence.manifest(&tag, pd.cluster_id);
         let restored:Manifest=serde_json::from_slice(&reopened.load().await.unwrap().unwrap()).unwrap();
         assert!(restored.gc_keyspaces.contains(&user)&&restored.gc_keyspaces.contains(&system));
         assert!(!restored.feeds.contains_key(&user_slot));
@@ -7174,6 +7397,29 @@ mod scoped_gc_test {
 mod gc_ttl_test {
     use super::*;
 
+    // A GC worker tick can stop at an older service's point. Check the result
+    // of the tick, not just whether PD accepted the request.
+    async fn advance_gc_worker(
+        client: &mut crate::pdpb::pd_client::PdClient<tonic::transport::Channel>,
+        cluster_id: u64,
+        target: u64,
+    ) -> u64 {
+        let response = client
+            .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
+                header: Some(crate::pdpb::RequestHeader { cluster_id }),
+                service_id: b"gc_worker".to_vec(),
+                ttl: i64::MAX,
+                safe_point: target,
+            })
+            .await
+            .unwrap()
+            .into_inner();
+        let header = response.header.unwrap();
+        assert!(header.error.is_none(), "{header:?}");
+        assert_eq!(header.cluster_id, cluster_id);
+        response.min_safe_point
+    }
+
     #[tokio::test]
     #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned Classic PD/etcd"]
     async fn queued_gc_errors_do_not_block_a_healthy_feeds_native_lease_renewal() {
@@ -7194,22 +7440,18 @@ mod gc_ttl_test {
         manager.base.authority = Some(authority.clone());
         manager.manifest.binding.cluster_id = pd.cluster_id;
         manager.manifest.binding.cdc_cluster_id = tag;
-        manager.shared = Some(authority.checkpoint_store("gc-error-queue-manifest"));
+        manager.shared = Some(presence.manifest(&manager.manifest.binding.cdc_cluster_id, pd.cluster_id));
         let mut next = manager.manifest.clone();
         next.feeds.insert("ttl".into(), stopped(old));
+        manager.persist(next.clone()).await.unwrap();
         let mut healthy = stopped(recent);
+        healthy.resume.as_mut().unwrap().schema_ref = manager.shared.as_ref().unwrap().stage_resume(b"gc").await.unwrap();
         healthy.id = "healthy".into();
         next.feeds.insert("healthy".into(), healthy);
         manager.persist(next).await.unwrap();
         let channel = tonic::transport::Endpoint::from_shared(endpoint.clone()).unwrap().connect().await.unwrap();
-        let response = crate::pdpb::pd_client::PdClient::new(channel)
-            .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
-                header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
-                service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: old - 1,
-                ..Default::default()
-            }).await.unwrap().into_inner();
-        let header = response.header.unwrap();
-        assert!(header.error.is_none(), "{header:?}");
+        let mut client = crate::pdpb::pd_client::PdClient::new(channel);
+        assert_eq!(advance_gc_worker(&mut client, pd.cluster_id, old - 1).await, old - 1);
         let state = GcState { manifest: manager.manifest.clone(), revision: Some(manager.shared.as_ref().unwrap().revision()) };
         let (_updates, updates) = watch::channel(Some(state));
         let (reports, mut blocked_controller) = tokio::sync::mpsc::channel(1);
@@ -7225,10 +7467,16 @@ mod gc_ttl_test {
             .find(|record| record["service_id"].as_str().unwrap().contains(&key))
             .unwrap()["expired_at"].as_i64().unwrap();
         let initial = expiry(&points(&endpoint).await);
-        let until = tokio::time::Instant::now() + Duration::from_secs(12);
+        // Default builds ignore the failpoint and renew private leases every
+        // ten seconds. Observe a renewal *after* the queue is already full.
+        let mut expiry_when_full = None;
+        let until = tokio::time::Instant::now() + Duration::from_secs(35);
         loop {
             let latest = expiry(&points(&endpoint).await);
-            if latest >= initial + 4 { break; }
+            if !blocked_controller.is_empty() {
+                let queued = *expiry_when_full.get_or_insert(latest);
+                if latest > queued && latest >= initial + 4 { break; }
+            }
             assert!(!task.is_finished());
             assert!(tokio::time::Instant::now() < until,
                 "healthy feed GC renewal stalled behind queued errors: initial_expiry={initial} latest_expiry={latest} queued={}", blocked_controller.len());
@@ -7256,7 +7504,7 @@ mod gc_ttl_test {
 
     fn stopped(checkpoint: u64) -> Entry {
         serde_json::from_value(json!({"id":"ttl","table":"test.items","snapshot":false,
-        "start_ts":checkpoint,"resume":{"token":"test","ts":checkpoint,"schema":null},
+        "start_ts":checkpoint,"resume":{"token":"test","ts":checkpoint,"schema_ref":crate::presence::SchemaRecord::new(0, b"gc")},
         "batch_size":8,"state":"stopped","error":null}))
         .unwrap()
     }
@@ -7319,7 +7567,7 @@ mod gc_ttl_test {
         manager.base.authority = Some(authority.clone());
         manager.manifest.binding.cluster_id = pd.cluster_id;
         manager.manifest.binding.cdc_cluster_id = tag.clone();
-        manager.shared = Some(authority.checkpoint_store("gc-ttl-manifest"));
+        manager.shared = Some(presence.manifest(&manager.manifest.binding.cdc_cluster_id, pd.cluster_id));
         let mut next = manager.manifest.clone();
         next.feeds.insert("ttl".into(), stopped(checkpoint));
         manager.persist(next).await.unwrap();
@@ -7336,37 +7584,39 @@ mod gc_ttl_test {
             }).await.unwrap().into_inner();
         let header = response.header.unwrap();
         assert!(header.error.is_none(), "{header:?}");
-        // A fresh PD initializes gc_worker at zero forever. Model the real GC
-        // worker advancing past this old checkpoint; the separate external
-        // service remains the minimum until it is explicitly removed below.
-        let response = client.update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
-            header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
-            service_id: b"gc_worker".to_vec(), ttl: i64::MAX, safe_point: checkpoint - 1,
-            ..Default::default()
-        }).await.unwrap().into_inner();
-        let header = response.header.unwrap();
-        assert!(header.error.is_none(), "{header:?}");
+        let blocked = advance_gc_worker(&mut client, pd.cluster_id, checkpoint - 1).await;
         let mut publisher = gc::Publisher::default();
-        // Age alone cannot fail a feed if another service protects an older point.
-        assert!(publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await.is_empty());
+        let started = pd.tso().await.unwrap().0 / 1000;
+        let protected = publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await;
+        let records = points(&endpoint).await;
+        let sampled = pd.tso().await.unwrap().0 / 1000;
+        // Release the long-lived external barrier before checking the sample
+        // so an assertion failure cannot leave later GC tests blocked by it.
+        pd.delete_service(&external).await.unwrap();
+        assert_eq!(blocked, checkpoint - 2);
+        assert!(protected.is_empty(), "{protected:?}");
         let native = crate::source::gc_compat::service(&tag, authority.etcd_cluster);
         let key = manager.key("ttl");
-        let records = points(&endpoint).await;
         let services = records["service_gc_safe_points"].as_array().unwrap();
         let own = services.iter().filter(|item| {
             item["service_id"].as_str().is_some_and(|id| id == native || id.contains(&key))
         }).collect::<Vec<_>>();
         assert_eq!(own.len(), 2, "{records}");
-        let sampled = pd.tso().await.unwrap().0 / 1000;
+        // PD exposes whole seconds. Older PD truncates the grant time,
+        // while GC barriers round the expiration up to the next second.
+        let ttl = manager.base.gc_ttl;
         for item in own {
             assert_eq!(item["safe_point"].as_u64(), Some(checkpoint - 1));
-            let remaining = item["expired_at"].as_i64().unwrap() - sampled;
-            assert!((55..=60).contains(&remaining), "{item}");
+            let expiry = item["expired_at"].as_i64().unwrap();
+            assert!((started + ttl..=sampled + ttl + 1).contains(&expiry), "{item}");
+            assert!(expiry - sampled >= ttl - 5, "{item}");
         }
         // Failures from a superseded manifest cannot stop a current feed.
         manager.fail_stale_gc(state.revision.map(|r| r + 1), vec![("ttl".into(), crate::source::gc_ttl::Exceeded(checkpoint).into())]).await.unwrap();
         assert_eq!(manager.manifest.feeds["ttl"].state, "stopped");
-        pd.delete_service(&external).await.unwrap();
+        // Removing a barrier permits advancement on the next GC tick. It
+        // does not itself advance the transaction safe point on newer PD.
+        assert_eq!(advance_gc_worker(&mut client, pd.cluster_id, checkpoint - 1).await, checkpoint - 1);
         let failures = publisher.round(&manager.base, &state, true, Duration::from_secs(60)).await;
         assert_eq!(failures.len(), 1);
         assert_eq!(running_error_code(&failures[0].1), "CDC:ErrGCTTLExceeded");

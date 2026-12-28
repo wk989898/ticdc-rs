@@ -16,10 +16,7 @@ with Case(__file__) as case:
     start = case.timestamp()
     case.server()
     mysql = "mysql://normal:123456@127.0.0.1:3306/"
-    if case.sink == "pulsar":
-        case.call("cdc_cli_changefeed", "create", f"--start-ts={start}", f"--sink-uri={mysql}")
-    else:
-        case.open_replication("vector", mysql, timestamp=start)
+    case.open_replication("vector", mysql, timestamp=start)
     case.sql_file("data/data.sql")
     time.sleep(3)
     case.downstream_table("test.finish_mark")

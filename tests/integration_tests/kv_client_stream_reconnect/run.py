@@ -1,4 +1,3 @@
-from pathlib import Path
 import random
 import time
 
@@ -7,32 +6,11 @@ from harness import Case
 
 def main():
     with Case(__file__) as case:
-        i = ""
-        table_count = "10"
+        table_count = 10
         failpoint_api_test_name = "ticdc-rs/collector/FailpointAPITestValue"
         failpoint_api_test_value = "kv_client_stream_reconnect"
 
-        def check_failpoint_log_value(value):
-            nonlocal i
-
-            log_file = f"{case.work}/cdc.log"
-            for i in range(0, 60):
-                if (
-                    (Path(log_file).is_file())
-                    and (case.call("grep", "-q", "failpoint api test value", log_file, check=False) == 0)
-                ) and (case.call("grep", "-q", value, log_file, check=False) == 0):
-                    return 0
-                time.sleep(1)
-            print(f"failpoint log value not found: {value}", flush=True)
-            if Path(log_file).is_file():
-                case.call("tail", "-n", "200", log_file)
-            return 1
-
-        # This test mainly verifies kv client force reconnect can work
-        # Trigger force reconnect by failpoint injection
-
         def run():
-            nonlocal i
             case.reset_workdir()
             case.call("start_tidb_cluster", "--workdir", case.work)
             pd_addr = f"http://{case.env['UP_PD_HOST_1']}:{case.env['UP_PD_PORT_1']}"
@@ -49,7 +27,6 @@ def main():
                     sink_uri = f"pulsar://127.0.0.1:6650/{topic_name}?protocol=canal-json&enable-tidb-extension=true"
                 case _:
                     sink_uri = "mysql://normal:123456@127.0.0.1:3306/?max-txn-row=1"
-            # this will be triggered every 5s in logpuller
             case.env["TICDC_RS_FAILPOINTS"] = (
                 "ticdc-rs/capture/InjectForceReconnect=return(true)"
             )
@@ -58,7 +35,7 @@ def main():
                 "enable_failpoint", "--name", failpoint_api_test_name, "--expr", f'return("{failpoint_api_test_value}")'
             )
             if case.sink == "pulsar":
-                with Path(f"{case.work}/pulsar_test.toml").open("a") as stream:
+                with (case.work / "pulsar_test.toml").open("a") as stream:
                     stream.write(
                         f'[sink.pulsar-config.oauth2]\n          oauth2-issuer-url="http://localhost:9096"\n          oauth2-audience="cdc-api-uri"\n          oauth2-client-id="1234"\n          oauth2-private-key="{case.work}/credential.json"\n'
                     )
@@ -108,15 +85,21 @@ def main():
                         "1234",
                     )
             case.sql("CREATE DATABASE kv_client_stream_reconnect;")
-            for i in range(1, int(table_count) + 1):
+            for i in range(1, table_count + 1):
                 case.sql(
                     f"create table kv_client_stream_reconnect.t{i} (id int primary key auto_increment, a int default 10);"
                 )
-            for i in range(1, 60 + 1):
-                tbl = f"t{1 + int(random.randrange(32768)) % int(table_count)}"
+            for _ in range(60):
+                tbl = f"t{random.randint(1, table_count)}"
                 case.sql(f"insert into kv_client_stream_reconnect.{tbl} values (),(),();")
                 time.sleep(1)
-            check_failpoint_log_value(failpoint_api_test_value)
+            # The case receipt independently ties injection, retry and the
+            # new connection to the same store, in order.
+            def echoed():
+                with (case.work / "cdc.log").open(errors="replace") as stream:
+                    return any(f'failpoint api test value: "{failpoint_api_test_value}"' in line for line in stream)
+
+            case.wait_for(60, echoed, interval=1)
             case.call("disable_failpoint", "--name", failpoint_api_test_name)
             case.retry(20, "check_changefeed_state", pd_addr, changefeed_id, "normal", "null", "")
             case.compare("conf/diff_config.toml")

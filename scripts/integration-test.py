@@ -117,7 +117,7 @@ def command(*args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
 
-def start_kafka(name, image, cpuset_cpus, *, tls=False):
+def start_kafka(name, image, cpuset_cpus, *, tls=False, credential_updates=False):
     """Start a broker at localhost:9092 in the case's network namespace."""
     controller_port = 9094 if tls else 9093
     environment = dict(KAFKA_CFG_MESSAGE_MAX_BYTES=str(KAFKA_MESSAGE_MAX_BYTES),
@@ -143,6 +143,20 @@ def start_kafka(name, image, cpuset_cpus, *, tls=False):
         environment["KAFKA_CFG_ADVERTISED_LISTENERS"] += ",SSL://127.0.0.1:9093"
         environment["KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP"] += ",SSL:SSL"
         environment["KAFKA_CFG_SSL_KEY_PASSWORD"] = "test1234"
+    if credential_updates:
+        # Keep the topic and broker fixed throughout the test. Each fixture
+        # user requires a different password, including two literal masks.
+        environment["KAFKA_CFG_LISTENERS"] += ",FIXTURE://127.0.0.1:19092"
+        environment["KAFKA_CFG_ADVERTISED_LISTENERS"] += ",FIXTURE://127.0.0.1:19092"
+        environment["KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP"] += ",FIXTURE:SASL_PLAINTEXT"
+        environment["KAFKA_CFG_SASL_ENABLED_MECHANISMS"] = "PLAIN,OAUTHBEARER"
+        environment["KAFKA_CFG_LISTENER_NAME_FIXTURE_PLAIN_SASL_JAAS_CONFIG"] = (
+            'org.apache.kafka.common.security.plain.PlainLoginModule required '
+            'user_alice="credential-sentinel-p1" user_bob="credential-sentinel-p2" '
+            'user_stars="******" user_mask="xxxxx";')
+        environment["KAFKA_CFG_LISTENER_NAME_FIXTURE_OAUTHBEARER_SASL_JAAS_CONFIG"] = (
+            'org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required '
+            'unsecuredLoginStringClaim_sub="fixture";')
     if cpuset_cpus is not None:
         args += ['--cpuset-cpus=' + cpuset_cpus]
     for key, value in environment.items():
@@ -316,8 +330,7 @@ def changefeed_listing_evidence(runner_log):
 
 
 def sql_execution_evidence(case, artifacts):
-    # These cases require each SQL statement to succeed. Inspect the SQL logs
-    # because the helper pipes mysql through tee.
+    # Check the retained SQL logs even when a stage's exit status is lost.
     if case not in {'move_table','consistent_replicate_ddl','consistent_replicate_nfs',
                     'complex_transaction','multi_changefeeds','changefeed_error',
                     'consistent_replicate_storage_file','consistent_replicate_storage_file_large_value',
@@ -335,7 +348,8 @@ def sql_execution_evidence(case, artifacts):
     for path in logs:
         with path.open(errors='replace') as lines:
             for number,line in enumerate(lines,1):
-                if re.search(r'^\[[^\]]+\]\s+ERROR\s+\d+\s+\(',line):
+                # mysql -vv can interleave its separator with stderr.
+                if re.search(r'^\[[^\]]+\]\s+(?:-+\s*)?ERROR\s+\d+\s+\(',line):
                     errors.append(dict(path=str(path),line=number,message=line[:1000].rstrip()))
     return dict(logs=[str(p) for p in logs],errors=errors,passed=bool(logs) and not errors)
 
@@ -412,8 +426,10 @@ def ddl_wait_evidence(case, artifacts, log):
                 for n,line in enumerate(lines,1) if 'DDL replicate success' in line)
     text=log.read_text(errors='replace')
     diff_rounds=text.count('check diff successfully')
+    modify_jobs = re.findall(r"^verified a single synced downstream MODIFY COLUMN job: (\d+)$", text, re.M)
     return dict(loader=counts,loader_file=str(path),job_completions=completions,sync_diff_rounds=diff_rounds,
-        passed=bool(counts and counts['passed'] and completions and diff_rounds>=3))
+        synced_modify_jobs=modify_jobs,
+        passed=bool(counts and counts['passed'] and completions and diff_rounds>=3 and len(modify_jobs)==1))
 
 
 def generated_conflict_evidence(case, artifacts):
@@ -441,23 +457,27 @@ def stream_reconnect_evidence(case, artifacts):
     echoes=[]; injections=[]; recoveries=[]; reopened=[]
     logs=sorted(artifacts.rglob('cdc.log'))
     for path in logs:
+        interrupted={}
         waiting={}
         with path.open(errors='replace') as lines:
             for number,line in enumerate(lines,1):
                 entry=dict(path=str(path),line=number,message=line[:2000].rstrip())
-                if 'failpoint api test value' in line and 'kv_client_stream_reconnect' in line:
+                if 'failpoint api test value: "kv_client_stream_reconnect"' in line:
                     echoes.append(entry)
                 injected=re.search(r'inject force reconnect: store=(\S+)',line)
                 if injected:
+                    interrupted[injected[1]]=entry
                     injections.append(dict(**entry,address=injected.group(1)))
                 recovered=re.search(r'retry CDC subscriptions after TiKV store (\S+): inject force reconnect',line)
-                if recovered:
-                    address=recovered.group(1); waiting[address]=entry
+                if recovered and recovered[1] in interrupted:
+                    address=recovered[1]
+                    waiting[address]=(interrupted.pop(address),entry)
                     recoveries.append(dict(**entry,address=address))
                 connected=re.search(r'TiKV CDC stream connected to (\S+)',line)
                 if connected and connected.group(1) in waiting:
                     address=connected.group(1)
-                    reopened.append(dict(address=address,recovery=waiting.pop(address),connected=entry))
+                    injection,recovery=waiting.pop(address)
+                    reopened.append(dict(address=address,injection=injection,recovery=recovery,connected=entry))
     return dict(logs=[str(p) for p in logs],echoes=echoes,injections=injections,
                 recoveries=recoveries,reopened=reopened,
                 passed=bool(echoes and injections and recoveries and reopened))
@@ -517,9 +537,16 @@ def ddl_reentrant_evidence(case, artifacts, log):
         phases.append(dict(**item,events=found,passed=valid))
     text=log.read_text(errors='replace')
     rewinds=[int(n) for n in re.findall(r'resume changefeed \S+ from (\d+)',text)]
-    return dict(phases=phases,rewind_commit_tso=rewinds,
+    progress=[tuple(map(int, values)) for values in re.findall(
+        r'Verified DDL replay from=(\d+) commit=(\d+) target=(\d+) initial=(\d+) replayed=(\d+)', text)]
+    sentinels=re.findall(r'Verified sentinel counts t3=(\d+) t4=(\d+)',text)
+    return dict(phases=phases,rewind_commit_tso=[row[1] for row in progress],
+                rewind_checkpoints=rewinds,progress=progress,sentinels=sentinels,
                 passed=len(phases)==4 and all(v['passed'] for v in phases)
-                and rewinds==[v['events'][0]['commit_ts'] for v in phases])
+                and len(progress)==4 and rewinds==[row[0] for row in progress]
+                and all(0<start<commit==phase['events'][0]['commit_ts']<target<min(initial,replayed)
+                        for phase,(start,commit,target,initial,replayed) in zip(phases,progress))
+                and sentinels==[('1','0'),('0','1'),('1','0')])
 
 
 def ddl_timestamp_evidence(case, artifacts, log):
@@ -738,7 +765,8 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
     try:
         if broker:
             start_kafka(broker, args.kafka_image_id, args.cpuset_cpus,
-                        tls=case in {"cli_with_auth", "cli_tls_with_auth"})
+                        tls=case in {"cli_with_auth", "cli_tls_with_auth"},
+                        credential_updates=case == "changefeed_update_config")
             if reference_services:
                 receipt['debezium_connect'] = debezium_services.create(broker, args.cpuset_cpus)
         with (out / "runner.log").open("w") as log:
@@ -804,6 +832,11 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
         receipt['ddl_wait']=ddl_wait_evidence(case,artifacts,out/'runner.log')
         receipt['generated_conflict']=generated_conflict_evidence(case,artifacts)
         receipt['syncpoint']=syncpoint_evidence(case,out/'runner.log')
+        if case == "kafka_messages":
+            # Both message limits exercise five downstream comparisons.
+            with (out / "runner.log").open(errors="replace") as logs:
+                receipt["kafka_message_comparisons"] = sum(
+                    line.strip() == "check diff successfully" for line in logs)
         memory_events=artifacts/'cgroup-memory.events'
         receipt['memory_events'] = dict((k,int(v)) for k,v in
             (line.split() for line in memory_events.read_text().splitlines())) if memory_events.exists() else None
@@ -824,6 +857,7 @@ PYTHONPATH=/work/tests/integration_tests/_utils/workloads python3 -B "$case_dir/
                                  set(receipt.get("debezium_cleanup", {})) == {"connect", "mysql"}
                                  and all(item["removed"] for item in receipt["debezium_cleanup"].values())))
                              and receipt["case_assertions_reported"]
+                             and (case != "kafka_messages" or receipt["kafka_message_comparisons"] == 10)
                              and not receipt["skip_messages"]
                              and (receipt['workload'] is None or receipt['workload']['passed'])
                              and (receipt['complex_workload'] is None or receipt['complex_workload']['passed'])

@@ -545,7 +545,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             .build()?,
         security: options.security.clone(),
     };
-    write_lease::start(&presence, node.client.clone(), stop.subscribe());
+    let renewals = write_lease::start(&presence, node.client.clone(), stop.subscribe());
     let http_fence = HttpFence {
         tls: tls.clone(),
         failed: failed.clone(),
@@ -557,6 +557,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     let task_fatal = fatal.clone();
     let mut task_failed = failed.clone();
     let election_drain = capture_drain.clone();
+    let (drained, requests_done) = oneshot::channel();
     let metrics = (node.routes.clone(), metrics::Scraper::new(&node.cluster, dispatchers.clone())?);
     let elected = tokio::spawn(async move {
         let mut lifecycle = PendingManifest(Some(task_fatal.clone()));
@@ -581,6 +582,7 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
                 }
             }
             log::info!("capture {} became coordinator",presence.capture_id);
+            let epoch = presence.authority()?.coordinator_epoch;
             let coordinator_fatal = presence.coordinator_failure();
             let mut coordinator_failed = coordinator_fatal.subscribe();
             let recovery_failed = coordinator_failed.clone();
@@ -604,7 +606,6 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
                     }
                 },
             };
-            let epoch = presence.authority()?.coordinator_epoch;
             publish.send_replace(Some(ElectedRoutes {
                 router: controller.router.clone(),
                 epoch,
@@ -613,41 +614,56 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             let mut ownership = tokio::time::interval(Duration::from_millis(250));
             ownership.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             let mut owner_tick = std::time::Instant::now();
-            let resign = loop {
-                tokio::select! {biased;
-                    _=crate::presence::fenced(&mut stopping)=>break None,
-                    _=crate::presence::fenced(&mut task_failed)=>break None,
-                    _=crate::presence::fenced(&mut coordinator_failed)=>break None,
-                    _=ownership.tick()=>{
-                        if !super::capture_drain::campaign_allowed(&presence, pd.cluster_id, &election_drain).await? {
-                            log::info!("draining capture withdraws from coordinator election");
-                            break None;
+            // A failed ownership RPC must go through the same teardown as
+            // resignation. Dropping a JoinHandle detaches the coordinator
+            // for the duration of the capture's HTTP diagnostics.
+            let outcome: Result<_> = async {
+                loop {
+                    tokio::select! {
+                        biased;
+                        _ = crate::presence::fenced(&mut stopping) => return Ok(None),
+                        _ = crate::presence::fenced(&mut task_failed) => return Ok(None),
+                        _ = crate::presence::fenced(&mut coordinator_failed) => return Ok(None),
+                        _ = ownership.tick() => {
+                            if !super::capture_drain::campaign_allowed(
+                                &presence, pd.cluster_id, &election_drain,
+                            ).await? {
+                                log::info!("draining capture withdraws from coordinator election");
+                                return Ok(None);
+                            }
+                            if crate::failpoints::active("ticdc-rs/coordinator/coordinator-run-with-error").await {
+                                log::warn!("failpoint injected coordinator run failure");
+                                coordinator_fatal.send_replace(true);
+                                return Ok(None);
+                            }
+                            if !presence.candidate_current().await? {
+                                log::warn!("coordinator candidate lost; retaining capture registration");
+                                coordinator_fatal.send_replace(true);
+                                return Ok(None);
+                            }
+                            let seconds = owner_tick.elapsed().as_secs();
+                            if seconds > 0 {
+                                crate::ticdc_metrics::CAPTURE.ownership.inc_by(seconds);
+                                owner_tick += Duration::from_secs(seconds);
+                            }
                         }
-                        if crate::failpoints::active("ticdc-rs/coordinator/coordinator-run-with-error").await {
-                            log::warn!("failpoint injected coordinator run failure");
-                            coordinator_fatal.send_replace(true);
-                            break None;
-                        }
-                        if !presence.candidate_current().await? {
-                            log::warn!("coordinator candidate lost; retaining capture registration");
-                            coordinator_fatal.send_replace(true);
-                            break None;
-                        }
-                        let seconds = owner_tick.elapsed().as_secs();
-                        if seconds > 0 {
-                            crate::ticdc_metrics::CAPTURE.ownership.inc_by(seconds);
-                            owner_tick += Duration::from_secs(seconds);
-                        }
-                    }
-                    request=resigning.recv()=>{
-                        if let Some(reply) = request.context("coordinator request channel closed")?.accept(epoch) {
-                            break Some(reply);
+                        request = resigning.recv() => {
+                            if let Some(reply) = request.context("coordinator request channel closed")?.accept(epoch) {
+                                return Ok(Some(reply));
+                            }
                         }
                     }
                 }
-            };
+            }
+            .await;
+            if outcome.is_err() {
+                task_fatal.send_replace(true);
+                coordinator_fatal.send_replace(true);
+            }
             publish.send_replace(None);
             controller.shutdown().await;
+            log::info!("coordinator tasks stopped; epoch={epoch}");
+            let resign = outcome?;
             ensure!(!*task_failed.borrow(),"coordinator ownership lost or persistence was fenced");
             if *stopping.borrow() {return Ok(());}
             // Drain under the old authority, then withdraw its candidate. A
@@ -661,10 +677,21 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             }
           }
         }.await;
-        presence.close().await;
+        // An election error can end this task before the HTTP shutdown signal.
         if result.is_err() {
             task_fatal.send_replace(true);
+        }
+        // A renewal checks our own registration and fences the whole capture
+        // on a failed compare. Drain the requests before revoking that lease.
+        let result = result.and(renewals.await.context("write lease renewal task panicked"));
+        // The HTTP server and its source/dispatcher tasks can still be
+        // verifying the registration after the election loop observes stop.
+        if result.is_ok() {
+            presence.close_after(requests_done).await;
         } else {
+            presence.close().await;
+        }
+        if result.is_ok() {
             lifecycle.0.take();
         }
         result
@@ -714,12 +741,13 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         request_stop.send_replace(true);
     }).await;
     stop.send_replace(true);
-    let lifecycle = elected.await.context("coordinator lifecycle task panicked");
     let (actors, pools, ()) = tokio::join!(
         maintainers.wait_closed(),
         draining.wait_closed(),
         event_service.wait_closed(),
     );
+    let _ = drained.send(());
+    let lifecycle = elected.await.context("coordinator lifecycle task panicked");
     log::info!("server closed");
     lifecycle??;
     ensure!(

@@ -1,6 +1,7 @@
 //! Shared external delivery entry point. The untagged Kafka representation keeps
 //! existing durable sink bindings byte-for-byte compatible.
 pub(crate) mod checkpoint;
+pub(crate) mod plans;
 use crate::{
     codec::Table,
     sink_plugin::{self, Binding, Connect, Ddl, EventSink, Extension},
@@ -502,7 +503,7 @@ pub(crate) mod routing_tests {
         let source = table.source_table().unwrap();
         assert_eq!(source.id, table.id);
         assert_eq!(source.prefix, table.prefix);
-        assert_eq!(crate::simple::version(&table).unwrap(), 470232271400000001);
+        assert_eq!(table.schema_version, 470232271400000001);
         let spec = crate::mq_route::Spec::from_replica(&replica(&fixture))
             .unwrap()
             .unwrap();

@@ -162,6 +162,7 @@ def replay(db, queue, stop, ordered, reconstruct=None):
             if frontier > checkpoint:
                 checkpoint = frontier
                 ddl = {key for key in ddl if key[0] > checkpoint}
+                logging.info("consumer checkpoint %d across %d partitions", checkpoint, len(partitions))
             continue
         timestamp = event["commit_ts"]
         if event["type"] == "ddl":

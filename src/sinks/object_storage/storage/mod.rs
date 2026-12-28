@@ -1465,12 +1465,12 @@ impl Storage {
             }
             return Ok(());
         }
-        if matches!(kind, 1 | 2 | 26) {
+        if crate::schema_ddl::is_schema_kind(kind) {
             let db = &names.first().context("database DDL has no schema")?.0;
             return self.schema(None, db, "", ts, kind, query).await;
         }
-        if matches!(kind, 21 | 24) {
-            let (db, name) = names.first().context("view DDL has no name")?;
+        if matches!(kind, 21 | 24) || (matches!(kind, 14 | 47) && tables.is_empty()) {
+            let (db, name) = names.last().context("view DDL has no name")?;
             return self.schema(None, db, name, ts, kind, query).await;
         }
         // Atomic multi-table RENAME is executed from one schema file only.

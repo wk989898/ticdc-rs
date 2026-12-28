@@ -431,7 +431,7 @@ pub(crate) async fn pump(
             publish(down, pd, feed, catalog, queue.through(safe).min(global), puller, control).await?;
             if barrier.is_some_and(|ts|queue.through(safe)>=safe && global>=ts) { return Ok(Some(global)); }
             if control.stopped() { return Err(Stopped.into()); }
-            control.maintain(pd, feed, puller.pipeline.checkpoint).await?;
+            control.maintain_catalog(pd, feed, puller.pipeline.checkpoint, down).await?;
             if barrier.is_none() {
                 let mut resolved=u64::MAX;
                 for (id,(start,end)) in jobs.physical.iter().zip(jobs.spans()) {

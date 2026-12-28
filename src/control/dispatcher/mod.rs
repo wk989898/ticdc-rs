@@ -33,6 +33,7 @@ mod cohort;
 mod ddl_batch;
 pub(crate) mod operators;
 mod progress_batch;
+mod receipt;
 mod recovery;
 pub(crate) mod removal;
 mod routing;
@@ -402,6 +403,8 @@ struct Work {
     checkpoint_override: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     allow_missing_targets: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    allow_same_cluster: bool,
 }
 impl Work {
     fn verify_scope(&self) -> Result<()> {
@@ -1022,6 +1025,7 @@ fn make_work(
         integrity: config.integrity.clone(),
         checkpoint_override: config.checkpoint_override,
         allow_missing_targets: config.allow_missing_targets,
+        allow_same_cluster: config.isolation.is_some(),
     };
     work.verify_scope()?;
     Ok(work)
@@ -1264,7 +1268,7 @@ pub(crate) async fn recover(config: &Config, feed: &str, source: u64) -> Result<
         &mut down,
         Some(&assigned),
         &slot(feed),
-        config.mq.is_none().then_some(source),
+        config.sql_source(source),
     )
     .await?;
     if config.mq.is_some() {
@@ -1326,15 +1330,15 @@ pub(crate) async fn recover_spans(config: &Config, feed: &str, source: u64) -> R
     .await?;
     roles.sort();
     if roles.len() <= 1 {
-        recovery::drain(&mut down, parent, &roles, source).await?;
+        recovery::drain(&mut down, parent, &roles, config.sql_source(source)).await?;
     } else {
         // Independent roles may drain concurrently. Two connections bound SQL
         // pressure while each keeps its original fresh admission and witness.
         let (left, right) = roles.split_at(roles.len().div_ceil(2));
         let mut peer = crate::sql_sink::connect(&config.downstream).await?;
         tokio::try_join!(
-            recovery::drain(&mut down, parent, left, source),
-            recovery::drain(&mut peer, parent, right, source),
+            recovery::drain(&mut down, parent, left, config.sql_source(source)),
+            recovery::drain(&mut peer, parent, right, config.sql_source(source)),
         )?;
         peer.close().await?;
     }
@@ -1475,8 +1479,13 @@ pub(crate) async fn fence_parallel(
         );
         let mut admission = parent.admit(&role).await?;
         let result = async {
-            crate::sql_session::claim(&mut down, Some(&admission.authority), &role, Some(source))
-                .await?;
+            crate::sql_session::claim(
+                &mut down,
+                Some(&admission.authority),
+                &role,
+                config.sql_source(source),
+            )
+            .await?;
             crate::sql_session::release(&mut down, &role).await
         }
         .await;
@@ -1682,6 +1691,9 @@ async fn dispatch_bound(
         _ => None,
     };
     let mut stopping = control.stop_receiver();
+    let remote_span = target.capture != assigned.local_capture_id
+        && matches!(header.operation, Operation::Span { block: None, .. });
+    let delivery = remote_span.then(uuid::Uuid::new_v4);
     let mut retries = 0;
     loop {
         let (sender, receiver) = mpsc::channel::<std::io::Result<Bytes>>(1);
@@ -1721,22 +1733,30 @@ async fn dispatch_bound(
             let outgoing = client
                 .post(config.tls.uri(&target.address, PATH))
                 .body(reqwest::Body::wrap_stream(ReceiverStream::new(receiver)));
+            let outgoing = match delivery {
+                Some(id) => outgoing.header(receipt::HEADER, id.to_string()),
+                None => outgoing,
+            };
             let response =
                 crate::messaging::request(outgoing, &assigned, &target.capture, "dispatcher/apply")
                     .await?
                     .send()
                     .await?;
-            let response = if config.mq.is_some() && header.operation.mq_rows() {
-                crate::messaging::Reply::read_small(response).await?
-            } else {
-                crate::messaging::Reply::read(response).await?
-            };
             let success = response.status().is_success();
-            let value: Value = response.json()?;
+            let reply = if config.mq.is_some() && header.operation.mq_rows() {
+                crate::messaging::Reply::read_small(response).await
+            } else {
+                crate::messaging::Reply::read(response).await
+            };
+            let value: Value = match (reply, delivery) {
+                (Ok(response), _) => response.json()?,
+                (Err(error), Some(id)) if success && error.is::<crate::messaging::LostReply>() => {
+                    receipt::recover(&client, &assigned, &target, &header, id).await?
+                }
+                (Err(error), _) => return Err(error),
+            };
             if !success {
                 assigned.check().await?;
-            }
-            if !success {
                 return Err(remote_error(&value));
             }
             ensure!(
@@ -1776,7 +1796,7 @@ async fn dispatch_bound(
                     Operation::Ddl { .. } | Operation::Span { block: Some(_), .. }
                 )
             {
-                // Only DDL has a durable intent. A lost DML reply requires a
+                // Only DDL has a durable intent. Unconfirmed DML requires a
                 // fresh writer fence and safe-mode replay from confirmed progress.
                 assigned.check().await?;
                 retries += 1;
@@ -1843,6 +1863,7 @@ struct Prepared {
     namespace: String,
 }
 struct SpanActor {
+    receipt: Option<receipt::Receipt>,
     revision: u64,
     instance: u64,
     update: watch::Sender<operators::Factory>,
@@ -2127,6 +2148,10 @@ impl Service {
         let local = self.registration.local_capture_id.clone();
         Router::new()
             .route(PATH, post(apply))
+            .route(
+                receipt::PATH,
+                post(receipt::receive).layer(axum::extract::DefaultBodyLimit::max(4096)),
+            )
             .route(DDL_BATCH_PATH, post(ddl_batch::apply))
             .route(progress_batch::PATH, post(progress_batch::apply))
             .route(removal::PATH, post(removal::receive))
@@ -2321,6 +2346,12 @@ impl Service {
         work.configure(&mut config);
         config.force_replicate = header.catalog.force_replicate;
         config.table_route = header.catalog.table_route.clone();
+        config.isolation = work
+            .allow_same_cluster
+            .then(|| {
+                crate::table_route::Isolation::validate(&header.catalog.filter, &config.table_route)
+            })
+            .transpose()?;
         config.sorter_dir = Some(self.directory.join("dispatchers"));
         config.validate()?;
         crate::sink_plugin::require_for_config(&config)?;
@@ -2392,7 +2423,7 @@ impl Service {
         };
         self.prepare_bound(header, work, authority, tables, jobs)
     }
-    async fn apply(&self, body: Body) -> Result<Value> {
+    async fn apply(&self, body: Body, delivery: Option<uuid::Uuid>) -> Result<Value> {
         let started = std::time::Instant::now();
         ensure!(
             !*self.failed.borrow() && !*self.stopped.borrow(),
@@ -2496,30 +2527,16 @@ impl Service {
                     )
                     .await?;
                 }
-                // DDL participants carry no rows. Retain their real SQL
-                // intent/pass, without creating an empty disposable sorter.
-                // Queue short metadata admissions locally before competing
-                // for the distributed gate. Release this setup lane before
-                // waiting for pass, so every participant can report its block.
-                let setup = self.lane(&header.feed);
-                let admission_queue = setup.lock().await;
-                let pools = self
-                    .sql_pools
-                    .get(&header.feed, work.parent, &config.downstream)
-                    .await?;
-                control.sql_control = Some(pools.control.clone());
-                let pool = control.control_pool().await?;
-                let mut session = crate::sql_control::Session::open(
-                    pool,
-                    Some(&authority),
-                    &header.feed,
-                    format!("{role}/block"),
+                let participants = [(role.as_str(), route.id())];
+                self.ddl_admission(
+                    &header,
+                    &config,
+                    &authority,
+                    work.parent,
+                    &participants,
+                    false,
                 )
                 .await?;
-                crate::ddl_block::accept(&mut session, &header.feed, &route.id(), header.ts)
-                    .await?;
-                session.finish().await?;
-                drop(admission_queue);
                 if let Some(actor) = &span_actor {
                     set_actor_state(actor, "pending_ddl");
                 }
@@ -2535,25 +2552,15 @@ impl Service {
                         "BlockOrWaitBeforePass",
                     )
                     .await?;
-                    let admission_queue = setup.lock().await;
-                    let pool = control.control_pool().await?;
-                    let mut session = crate::sql_control::Session::open(
-                        pool,
-                        Some(&authority),
-                        &header.feed,
-                        format!("{role}/block-done"),
+                    self.ddl_admission(
+                        &header,
+                        &config,
+                        &authority,
+                        work.parent,
+                        &participants,
+                        true,
                     )
                     .await?;
-                    sqlx::query(
-                        "DELETE FROM tidb_cdc.span_blocks WHERE feed=? AND span=? AND ts=?",
-                    )
-                    .bind(&header.feed)
-                    .bind(route.id())
-                    .bind(header.ts)
-                    .execute(&mut *session)
-                    .await?;
-                    session.finish().await?;
-                    drop(admission_queue);
                     crate::ddl_block::wait(
                         &mut control,
                         &mut pd,
@@ -2600,6 +2607,17 @@ impl Service {
                     config.sorter.clone(),
                 )
                 .await?;
+                let codec = config
+                    .keyspace
+                    .as_ref()
+                    .map(|scope| crate::keyspace::Codec::txn(scope.id))
+                    .transpose()?
+                    .unwrap_or_default();
+                let span = match &header.operation {
+                    Operation::Span { route, .. } => Some(&route.span),
+                    _ => None,
+                };
+                pipeline.store.bind_spans(codec, span.into_iter())?;
                 if let Some(manager) = &config.encryption {
                     pipeline.store.enable_encryption(manager, &config.source_pd().await?).await?;
                 }
@@ -2827,7 +2845,7 @@ impl Service {
                     &authority,
                     &header.feed,
                     &role,
-                    self.source,
+                    config.sql_source(self.source),
                 )
                 .await?
             } else if retain_role {
@@ -2835,7 +2853,7 @@ impl Service {
                     &mut down,
                     &authority,
                     &role,
-                    self.source,
+                    config.sql_source(self.source),
                     held_role,
                 )
                 .await?
@@ -2844,7 +2862,7 @@ impl Service {
                     &mut down,
                     Some(&authority),
                     &role,
-                    config.mq.is_none().then_some(self.source),
+                    config.sql_source(self.source),
                 )
                 .await?
                 .context("managed dispatcher has no claimed SQL connection")?
@@ -3227,6 +3245,19 @@ impl Service {
             ) {
                 status["state"] = json!("idle");
             }
+            drop(status);
+            if let (Some(id), Ok(reply), Operation::Span { block: None, .. }) =
+                (delivery, &result, &header.operation)
+            {
+                // Publish only after the terminal frame, COMMIT, sorter acknowledgement
+                // and lane release. A replacement actor never inherits the receipt.
+                let mut registry = self.span_actors.lock().unwrap();
+                if let Some(current) = registry.actors.get_mut(&role) {
+                    if current.revision == revision && Arc::ptr_eq(&current.status, &actor) {
+                        current.receipt = Some(receipt::Receipt::new(id, reply));
+                    }
+                }
+            }
         }
         result
     }
@@ -3293,8 +3324,15 @@ pub(crate) fn remote_error(value: &Value) -> anyhow::Error {
     anyhow::anyhow!("remote dispatcher failed: {}", value["error"])
 }
 
-async fn apply(State(service): State<Service>, body: Body) -> Response {
-    match service.apply(body).await {
+async fn apply(
+    State(service): State<Service>,
+    headers: axum::http::HeaderMap,
+    body: Body,
+) -> Response {
+    let delivery = headers
+        .get(receipt::HEADER)
+        .and_then(|v| uuid::Uuid::try_parse_ascii(v.as_bytes()).ok());
+    match service.apply(body, delivery).await {
         Ok(value) => Json(value).into_response(),
         Err(error) => failure_response(error),
     }
@@ -3470,6 +3508,7 @@ mod dml_preparation_test {
         let mut config = Config::from_env()?;
         config.authority = Some(parent.clone());
         config.gc_revision = Some(parent.epoch);
+        config.sql_progress = Some(crate::server::SqlProgress::for_test_feed(&feed));
         config.pd = endpoint;
         config.downstream = target.clone();
         config.span_sinks = true;
@@ -3557,6 +3596,7 @@ mod dml_preparation_test {
         let mut full_samples = Vec::new();
         let mut expected = Vec::<i64>::new();
         let mut duplicate_body = None;
+        let mut covered_body = None;
         let mut expected_raw_bytes = 0;
         crate::sql_writer::RANGE_SIZE_SCANS.store(0, Ordering::Relaxed);
         crate::sql_transport::RANGE_RAW_BYTES.store(0, Ordering::Relaxed);
@@ -3566,6 +3606,9 @@ mod dml_preparation_test {
             let started = std::time::Instant::now();
             for (index, mut header) in clone_headers(&headers)?.into_iter().enumerate() {
                 header.ts = end;
+                if sample > 0 {
+                    header.after = Some(end - commits);
+                }
                 let mut rows = Vec::new();
                 for ordinal in 0..commits {
                     let handle = index as u64 * 1000 + sample * commits + ordinal + 1;
@@ -3591,18 +3634,26 @@ mod dml_preparation_test {
                     rows.push(row);
                 }
                 let entries = crate::cdcpb::event::Entries { entries: rows }.encode_to_vec();
-                let mut bytes = Vec::new();
-                for frame in [serde_json::to_vec(&header)?, entries, Vec::new()] {
-                    bytes.extend_from_slice(&(frame.len() as u32).to_be_bytes());
-                    bytes.extend(frame);
-                }
+                let encode = |header: &Header| -> Result<Vec<u8>> {
+                    let mut bytes = Vec::new();
+                    for frame in [serde_json::to_vec(header)?.as_slice(), &entries, &[]] {
+                        bytes.extend_from_slice(&(frame.len() as u32).to_be_bytes());
+                        bytes.extend_from_slice(frame);
+                    }
+                    Ok(bytes)
+                };
+                let bytes = encode(&header)?;
                 if sample == 5 && index == 0 {
                     duplicate_body = Some(bytes.clone());
+                    // The same rows are invalid after their prefix was acknowledged.
+                    header.after = Some(end);
+                    header.ts = end + 1;
+                    covered_body = Some(encode(&header)?);
                 }
                 let service = service.clone();
                 tasks.spawn(async move {
                     service
-                        .apply(Body::from(bytes))
+                        .apply(Body::from(bytes), None)
                         .await
                         .context("apply nonempty DML")
                 });
@@ -3637,7 +3688,9 @@ mod dml_preparation_test {
             .bind(&feed)
             .fetch_all(&mut observer)
             .await?;
-            ensure!(spans == vec![end; 8], "DML span progress differs");
+            // Each revision acknowledged exactly `end` above. New deliveries
+            // must not create legacy SQL range cursors.
+            ensure!(spans.is_empty(), "post-flush DML wrote SQL range cursors");
             let checkpoint: u64 =
                 sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
                     .bind(&feed)
@@ -3656,15 +3709,37 @@ mod dml_preparation_test {
         );
         let duplicate_point = "ticdc-rs/sql/MySQLDuplicateEntryError";
         crate::failpoints::enable(duplicate_point, "1*return(true)").await?;
-        let replayed = service
-            .apply(Body::from(duplicate_body.context("missing replay body")?))
+        let covered = service
+            .apply(
+                Body::from(covered_body.context("missing covered body")?),
+                None,
+            )
             .await;
         let injection_preserved = crate::failpoints::active(duplicate_point).await;
         crate::failpoints::disable(duplicate_point).await?;
-        let replayed = replayed?;
         ensure!(
-            replayed["checkpoint"] == ts + 6 * commits - 1 && injection_preserved,
-            "acknowledged span replay consumed a DML injection"
+            covered
+                .unwrap_err()
+                .to_string()
+                .contains("invalid dispatcher row or order"),
+            "dispatcher accepted rows at or below its acknowledged prefix"
+        );
+        ensure!(
+            injection_preserved == cfg!(feature = "failpoints"),
+            "rejected span rows consumed a DML injection"
+        );
+        // A lost reply can instead cause a retry with the original prefix.
+        // It must acknowledge the same end and preserve the exact rows.
+        let delivery = uuid::Uuid::new_v4();
+        let replayed = service
+            .apply(
+                Body::from(duplicate_body.context("missing replay body")?),
+                Some(delivery),
+            )
+            .await?;
+        ensure!(
+            replayed["checkpoint"] == ts + 6 * commits - 1 && replayed["rows"] == commits,
+            "span replay acknowledged a different prefix"
         );
         let replay_rows: Vec<i64> = sqlx::query_scalar(&format!(
             "SELECT id FROM {} ORDER BY id",
@@ -3680,6 +3755,57 @@ mod dml_preparation_test {
             .prepare_span_cohort(clone_headers(&headers)?)
             .await
             .context("prepare DML cohort")?;
+        // A lost reply may be queried without executing DML a second time.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let peer = Target {
+            address: listener.local_addr()?.to_string(),
+            capture: root.local_capture_id.clone(),
+        };
+        let router = service.clone().router();
+        let server = tokio::spawn(async move { axum::serve(listener, router).await });
+        let client = http_client(&config.tls)?;
+        let mut written = clone_headers(&headers)?.remove(0);
+        written.ts = ts + 6 * commits - 1;
+        let assigned = &members[0].authority;
+        let confirmed = receipt::recover(&client, assigned, &peer, &written, delivery).await?;
+        ensure!(
+            confirmed == replayed,
+            "span receipt changed the SQL response"
+        );
+        let unknown =
+            receipt::recover(&client, assigned, &peer, &written, uuid::Uuid::new_v4()).await;
+        ensure!(
+            unknown.unwrap_err().is::<crate::messaging::LostReply>(),
+            "another write reused a span receipt"
+        );
+        // Hold the same lane past one GET_LOCK interval. The waiter must
+        // recheck its assignment and acquire it only after release.
+        let role = &members[0].role;
+        let mut waiter = crate::sql_sink::connect(&target).await?;
+        observer.execute("SET SESSION wait_timeout=600").await?;
+        waiter.execute("SET SESSION wait_timeout=37").await?;
+        crate::catalog::native::claim_lane(&mut observer, assigned, &feed, role, None).await?;
+        let timeout = "SELECT CAST(@@SESSION.wait_timeout AS UNSIGNED)";
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>(timeout)
+                .fetch_one(&mut observer)
+                .await?,
+            crate::catalog::native::LOCK_IDLE_LIMIT.as_secs()
+        );
+        let wait = crate::catalog::native::claim_lane(&mut waiter, assigned, &feed, role, None);
+        let release = async {
+            tokio::time::sleep(Duration::from_millis(5300)).await;
+            crate::catalog::native::release_lane(&mut observer, &feed, role).await
+        };
+        tokio::try_join!(wait, release)?;
+        assert_eq!(
+            sqlx::query_scalar::<_, u64>(timeout)
+                .fetch_one(&mut waiter)
+                .await?,
+            37
+        );
+        crate::catalog::native::release_lane(&mut waiter, &feed, role).await?;
+        waiter.close().await?;
         let changed_role = members[1].role.clone();
         parent
             .assign(
@@ -3701,6 +3827,21 @@ mod dml_preparation_test {
             "cohort reused stale observations"
         );
         service.prepare(clone_headers(&headers)?.remove(0)).await?;
+        parent
+            .assign(
+                &members[0].role,
+                b"{\"replaced\":true}".to_vec(),
+                &root.capture_id,
+            )
+            .await?;
+        ensure!(
+            receipt::recover(&client, assigned, &peer, &written, delivery)
+                .await
+                .is_err(),
+            "a lost assignment confirmed stale DML"
+        );
+        server.abort();
+        let _ = server.await;
         let scope_for_output = scope.clone();
         observer
             .execute(format!("DROP DATABASE {}", crate::codec::quote(&scope)).as_str())
@@ -3716,7 +3857,7 @@ mod dml_preparation_test {
         "groups_per_metadata_sample":25,"concurrent_prepare_seconds":baseline_samples,
         "cohort_prepare_seconds":cohort_samples,"full_nonempty_group_seconds":full_samples,
         "real_rows":expected.len(),"commits_per_request":commits,"standalone_sizing_scans":sizing_scans,
-        "raw_range_bytes":raw_bytes,"rows_exact":true,"acknowledged_replay_preserved_injection":true,"range_checkpoints_exact":true,"global_checkpoint_unchanged":true,
+        "raw_range_bytes":raw_bytes,"rows_exact":true,"covered_rows_rejected":true,"acknowledged_replay_preserved_injection":injection_preserved,"range_checkpoints_exact":true,"global_checkpoint_unchanged":true,
         "independent_epochs":true,"stale_sibling_rejected":true,"healthy_sibling_live":true,"scope":scope_for_output,
         "measurement_scope":"Fresh real etcd preparation in eight concurrent individual requests versus existing cohort helper; full baseline uses the real Service::apply with controlled committed rows and real SQL/PD. No candidate DML wire path or TiKV network producer."})
         );

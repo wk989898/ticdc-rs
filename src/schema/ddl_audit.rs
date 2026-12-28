@@ -213,12 +213,48 @@ pub async fn live(
     if !required(before, after)? {
         return Ok(());
     }
-    live_table(down, after, ts, feed, control, pd).await
+    live_table(down, after, ts, ts - 1, feed, control, pd).await
 }
-pub async fn live_table(
+
+/// An explicit rewind redelivers a completed EXCHANGE. Its physical swap is
+/// still checked by exchange::execute, but an even number of deliveries puts
+/// both sets of rows back in their original tables. Require a complete proof
+/// of one snapshot for the pair, never a mixture of the two.
+pub async fn live_exchange(
     down: &mut MySqlConnection,
-    after: &Table,
+    tables: &[(Table, &Table)],
     ts: u64,
+    feed: &str,
+    control: &mut Control,
+    pd: &mut Pd,
+) -> Result<()> {
+    let checkpoint = ts - 1;
+    for (_, after) in tables {
+        if let Err(error) = live_table(down, after, ts, checkpoint, feed, control, pd).await {
+            if !error.is::<Fatal>()
+                || !control.checkpoint_override
+                || tables.len() != 2
+                || !crate::synced_status::delivered_ddl(down, feed, ts).await?
+            {
+                return Err(error);
+            }
+            for (before, _) in tables {
+                live_table(down, before, checkpoint, checkpoint, feed, control, pd).await?;
+            }
+            log::info!(
+                "Verified both tables before EXCHANGE after checkpoint rewind commitTs={ts}"
+            );
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+async fn live_table(
+    down: &mut MySqlConnection,
+    table: &Table,
+    snapshot: u64,
+    checkpoint: u64,
     feed: &str,
     control: &mut Control,
     pd: &mut Pd,
@@ -226,16 +262,16 @@ pub async fn live_table(
     let mut up = control.connect_upstream().await?;
     crate::configure_session(&mut up).await?;
     sqlx::query("SET SESSION tidb_snapshot=?")
-        .bind(ts.to_string())
+        .bind(snapshot.to_string())
         .execute(&mut up)
         .await?;
-    let mut scan = Scan::new(after, control.sorter.batch_bytes())?;
+    let mut scan = Scan::new(table, control.sorter.batch_bytes())?;
     let mut seen = 0;
     loop {
         if control.stopped() {
             return Err(Stopped.into());
         }
-        control.maintain(pd, feed, ts - 1).await?;
+        control.maintain(pd, feed, checkpoint).await?;
         let Some(chunk) = scan.next(&mut up).await? else {
             break;
         };

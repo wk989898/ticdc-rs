@@ -62,7 +62,8 @@ pub(super) async fn execute(
     if let Some(error) = crate::sql_timestamp::native_driver_fault::error(&ddl.query) {
         return Ok(Some(Err(error)));
     }
-    let sql = crate::worker::ddl_sql(feed, &ddl.query);
+    let pinned = super::recover::pinned_query(job);
+    let sql = crate::worker::ddl_sql(feed, pinned.as_deref().unwrap_or(&ddl.query));
     // Some target versions omit SQL comments from job history. Early
     // observation then yields to the original command and its recovery path.
     let tag = crate::worker::ddl_sql(feed, "");

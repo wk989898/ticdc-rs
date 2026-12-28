@@ -16,6 +16,69 @@ pub(crate) struct Spec {
     log_regions: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(super) struct Split {
+    pub enabled: bool,
+    pub region_threshold: usize,
+    pub region_count_per_span: usize,
+}
+
+impl Default for Split {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            region_threshold: 500_000,
+            region_count_per_span: 100_000,
+        }
+    }
+}
+
+impl Split {
+    pub(super) fn may_split(self, regions: usize) -> bool {
+        self.enabled && regions > self.region_threshold.max(self.region_count_per_span)
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    fn apply(&mut self, item: &toml_edit::Item) -> Result<()> {
+        let table = item
+            .as_table_like()
+            .context("debug.puller.span-split must be a table")?;
+        for (key, value) in table.iter() {
+            let path = format!("debug.puller.span-split.{key}");
+            let count = |min| -> Result<usize> {
+                let n = value
+                    .as_integer()
+                    .with_context(|| format!("{path} must be an integer"))?;
+                ensure!(n >= min, "{path} must be at least {min}");
+                Ok(usize::try_from(n)?)
+            };
+            match key.to_ascii_lowercase().as_str() {
+                "enabled" => {
+                    self.enabled = value
+                        .as_bool()
+                        .with_context(|| format!("{path} must be a boolean"))?
+                }
+                "region-threshold" => self.region_threshold = count(200_000)?,
+                "region-count-per-span" => self.region_count_per_span = count(100_000)?,
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(super) async fn split() -> Split {
+    let mut spec = CONFIG.get().copied().unwrap_or_default().span_split;
+    if crate::failpoints::active("ticdc-rs/logpuller/scaleDownSpanSplitRegionCounts").await {
+        spec.region_threshold /= 50_000;
+        spec.region_count_per_span /= 50_000;
+    }
+    spec
+}
+
 impl Default for Spec {
     fn default() -> Self {
         Self {
@@ -114,148 +177,45 @@ pub(super) fn store_budget(address: &str) -> Result<Arc<Semaphore>> {
     Ok(budget)
 }
 
-type Bounds = (Vec<u8>, Vec<u8>);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-struct Split {
-    enabled: bool,
-    region_threshold: usize,
-    region_count_per_span: usize,
-}
-
-impl Default for Split {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            region_threshold: 500_000,
-            region_count_per_span: 100_000,
-        }
-    }
-}
-
-impl Split {
-    fn is_default(&self) -> bool {
-        *self == Self::default()
-    }
-
-    fn apply(&mut self, item: &toml_edit::Item) -> Result<()> {
-        for (key, value) in item
-            .as_table_like()
-            .context("debug.puller.span-split must be a table")?
-            .iter()
-        {
-            let path = format!("debug.puller.span-split.{key}");
-            let number = |minimum: i64| -> Result<usize> {
-                let n = value
-                    .as_integer()
-                    .with_context(|| format!("{path} must be an integer"))?;
-                ensure!(n >= minimum, "{path} must be at least {minimum}");
-                Ok(usize::try_from(n)?)
-            };
-            match key.to_ascii_lowercase().as_str() {
-                "enabled" => {
-                    self.enabled = value
-                        .as_bool()
-                        .with_context(|| format!("{path} must be a boolean"))?
-                }
-                "region-threshold" => self.region_threshold = number(200_000)?,
-                "region-count-per-span" => self.region_count_per_span = number(100_000)?,
-                _ => {}
-            }
-        }
-        Ok(())
-    }
-
-    // Fix boundaries at subscription creation. The physical Region subscriptions
-    // already advance independently. The parent still uses Pipeline::frontier.
-    fn plan(&self, spans: &[Bounds], regions: &[super::Subscription]) -> Option<Vec<Bounds>> {
-        let limit = self.region_threshold.max(self.region_count_per_span);
-        if !self.enabled || regions.len() <= limit {
-            return None;
-        }
-        let mut sorted = regions.iter().collect::<Vec<_>>();
-        sorted.sort_unstable_by(|a, b| a.start.cmp(&b.start));
-        let mut parts = Vec::new();
-        for (start, end) in spans {
-            let first = sorted.partition_point(|r| &r.end <= start);
-            let last = sorted.partition_point(|r| &r.start < end);
-            let mut left = start;
-            if last.saturating_sub(first) > limit {
-                for chunk in sorted[first..last]
-                    .chunks(self.region_count_per_span)
-                    .skip(1)
-                {
-                    let right = &chunk[0].start;
-                    parts.push((left.clone(), right.clone()));
-                    left = right;
-                }
-            }
-            parts.push((left.clone(), end.clone()));
-        }
-        (parts.len() > spans.len()).then_some(parts)
-    }
-}
-
-pub(super) fn split(spans: &[Bounds], regions: &[super::Subscription]) -> Option<Vec<Bounds>> {
-    CONFIG
-        .get()
-        .copied()
-        .unwrap_or_default()
-        .span_split
-        .plan(spans, regions)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn split_keeps_outer_bounds_and_counts_each_parent_separately() {
-        let mut regions = (0..7)
-            .rev()
-            .map(|i| super::super::Subscription {
-                region: Default::default(),
-                address: String::new(),
-                start: vec![i],
-                end: vec![i + 1],
-            })
-            .collect::<Vec<_>>();
-        let mut split = Split {
-            enabled: true,
-            region_threshold: 3,
-            region_count_per_span: 2,
-        };
-        let spans = [(vec![0], vec![5]), (vec![5], vec![7])];
-        let parts = split.plan(&spans, &regions).unwrap();
+    fn span_split_requires_native_minimum_region_counts_and_a_boolean_switch() {
+        fn parse(options: &str) -> Result<Split> {
+            let doc = format!("[debug.puller.span-split]\n{options}")
+                .parse::<toml_edit::DocumentMut>()?;
+            let mut spec = Spec::default();
+            spec.apply_toml(&doc["debug"]["puller"])?;
+            Ok(spec.span_split)
+        }
+        assert_eq!(parse("").unwrap(), Split::default());
         assert_eq!(
-            parts,
-            [
-                (vec![0], vec![2]),
-                (vec![2], vec![4]),
-                (vec![4], vec![5]),
-                (vec![5], vec![7])
-            ]
+            parse("region-threshold=200000").unwrap().region_threshold,
+            200_000
         );
-        regions.truncate(3);
-        assert!(split.plan(&spans, &regions).is_none());
-        split.enabled = false;
-        assert!(split.plan(&spans, &regions).is_none());
-    }
-
-    #[test]
-    fn split_validates_native_minimums() {
-        for (input, valid) in [
-            ("enabled=false", true),
-            ("region-threshold=200000", true),
-            ("region-count-per-span=100000", true),
-            ("region-threshold=199999", false),
-            ("region-count-per-span=99999", false),
-            ("enabled=1", false),
+        assert_eq!(
+            parse("region-count-per-span=100000")
+                .unwrap()
+                .region_count_per_span,
+            100_000
+        );
+        assert_eq!(
+            parse("enabled=false\nregion-threshold=200000\nregion-count-per-span=100000").unwrap(),
+            Split {
+                enabled: false,
+                region_threshold: 200_000,
+                region_count_per_span: 100_000
+            }
+        );
+        for options in [
+            "enabled=1",
+            "region-threshold=199999",
+            "region-count-per-span=99999",
+            "region-count-per-span='100000'",
         ] {
-            let doc = format!("[puller.span-split]\n{input}")
-                .parse::<toml_edit::DocumentMut>()
-                .unwrap();
-            assert_eq!(Spec::default().apply_toml(&doc["puller"]).is_ok(), valid);
+            assert!(parse(options).is_err(), "{options}");
         }
     }
 }

@@ -35,7 +35,6 @@ restart=
 failpoint=$TICDC_RS_FAILPOINTS
 config_path=
 data_dir=
-curl_status_cmd=
 supposed_to_fail="no"
 cluster_id="default"
 
@@ -202,30 +201,38 @@ else
 	fi
 fi
 
-# Make sure cdc is ready to serve
+server_pid=$!
+set +x
+url="http://$addr_url"
+probe=(curl -s --max-time 20 --user ticdc:ticdc_secret)
+if [[ -n "$tls_dir" ]]; then
+	url="https://$addr_url"
+	probe+=(--cacert "$tls_dir/ca.pem" --cert "$tls_dir/$certcn_name.pem" --key "$tls_dir/$certcn_name-key.pem")
+fi
 
-# Because curl may encounter errors,
-# it is acceptable and will retry, so you cannot quit.
-set +e
-
-# get_info_fail_msg="failed to get info:"
-# etcd_info_msg="etcd info"
-# # If tls is set, then we need to pass the certificate and use https.
-# # Note that the certificate name may be specified.
-# if [ -z "$tls_dir" ]; then
-# 	curl_status_cmd="curl -vsL --max-time 20 http://$addr_url/api/v2/changefeeds --user ticdc-rs:ticdc_secret -vsL"
-# else
-# 	curl_status_cmd="curl --cacert $tls_dir/ca.pem --cert $tls_dir/$certcn_name.pem --key $tls_dir/$certcn_name-key.pem --user ticdc-rs:ticdc_secret -vsL --max-time 20 https://$addr_url/api/v2/changefeeds"
-# fi
-
+# A previous capture may still be serving this address. The changefeed
+# endpoint checks readiness, while /status identifies the local process.
 for ((i = 0; i <= 50; i++)); do
-	# Check if curl returns HTTP 200 OK status code
-	if [ -z "$tls_dir" ]; then
-		http_code=$(curl -o /dev/null -s -w "%{http_code}" --max-time 20 "http://$addr_url/api/v2/changefeeds?keyspace=$KEYSPACE_NAME" --user ticdc:ticdc_secret)
-	else
-		http_code=$(curl -o /dev/null -s -w "%{http_code}" --cacert $tls_dir/ca.pem --cert $tls_dir/$certcn_name.pem --key $tls_dir/$certcn_name-key.pem --user ticdc:ticdc_secret --max-time 20 "https://$addr_url/api/v2/changefeeds?keyspace=$KEYSPACE_NAME")
+	if ! kill -0 "$server_pid" 2>/dev/null; then
+		result=0
+		wait "$server_pid" || result=$?
+		echo "TiCDC PID $server_pid exited before readiness on $addr_url (exit $result)" >&2
+		exit 1
 	fi
-	if [ "$http_code" = "200" ]; then
+	if http_code=$("${probe[@]}" -o /dev/null -w "%{http_code}" "$url/api/v2/changefeeds?keyspace=$KEYSPACE_NAME") &&
+		[[ "$http_code" == 200 ]] &&
+		ready_pid=$("${probe[@]}" -f "$url/status" | jq -er '.pid') &&
+		[[ "$ready_pid" =~ ^[1-9][0-9]*$ ]]; then
+		launcher_pid=$ready_pid
+		if [[ "$restart" == true ]]; then
+			# In restart mode $! is the shell supervising the server.
+			launcher_pid=$(ps -p "$ready_pid" -o ppid= | tr -d ' ')
+		fi
+		if [[ "$launcher_pid" != "$server_pid" ]]; then
+			echo "Unexpected TiCDC PID $ready_pid on $addr_url (launched $server_pid)" >&2
+			exit 1
+		fi
+		echo "TiCDC ready on $addr_url (PID $ready_pid)"
 		break
 	fi
 	if [ "$i" -eq 50 ]; then
@@ -234,7 +241,5 @@ for ((i = 0; i <= 50; i++)); do
 	fi
 	sleep 3
 done
-
-set +x
 
 cd $pwd

@@ -92,6 +92,7 @@ pub(crate) struct Pool {
 }
 struct Idle {
     connection: MySqlConnection,
+    since: std::time::Instant,
     held: Option<crate::sql_session::HeldRole>,
 }
 fn disconnected(error: &sqlx::Error) -> bool {
@@ -161,6 +162,7 @@ impl Lease {
         self.ping().await?;
         let entry = Idle {
             connection: self.connection.take().unwrap(),
+            since: std::time::Instant::now(),
             held: self.held.take(),
         };
         let retired = {
@@ -313,6 +315,10 @@ impl Pool {
             } else {
                 entry.clear_role().await
             }
+        } else if entry.since.elapsed() >= crate::catalog::native::LOCK_IDLE_LIMIT / 2 {
+            // Native writers release the role before pooling their socket,
+            // but the server still enforces its session idle timeout.
+            entry.connection.ping().await
         } else {
             Ok(())
         };
@@ -336,6 +342,7 @@ impl Pool {
             })?;
         Ok(Idle {
             connection,
+            since: std::time::Instant::now(),
             held: None,
         })
     }

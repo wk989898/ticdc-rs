@@ -2,11 +2,15 @@
 use super::Config;
 use crate::{codec::Table, filter::ColumnFilter};
 use anyhow::Result;
+#[cfg(test)]
 use serde_json::Value;
+#[cfg(test)]
 use std::sync::Arc;
 
+#[cfg(test)]
 pub type Callback = Arc<dyn Fn() + Send + Sync>;
 
+#[cfg(test)]
 pub struct Event<'a> {
     pub table: &'a Table,
     pub commit_ts: u64,
@@ -17,10 +21,7 @@ pub struct Event<'a> {
     pub callback: Option<Callback>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "batch tests check row counts and callbacks")
-)]
+#[cfg(test)]
 pub struct Message {
     pub packet: crate::message::Message,
     pub rows: usize,
@@ -38,12 +39,14 @@ impl Message {
     }
 }
 
+#[cfg(test)]
 pub struct Encoder<'a> {
     config: &'a Config,
     max_message_bytes: usize,
     messages: Vec<Message>,
 }
 
+#[cfg(test)]
 impl<'a> Encoder<'a> {
     pub fn new(config: &'a Config, max_message_bytes: usize) -> Self {
         Self {
@@ -76,21 +79,6 @@ impl<'a> Encoder<'a> {
         Ok(())
     }
 
-    pub fn append_record(
-        &mut self,
-        table: &Table,
-        row: &crate::cdcpb::event::Row,
-        selector: Option<&ColumnFilter>,
-        callback: Option<Callback>,
-    ) -> Result<()> {
-        if let Some(packet) =
-            super::event_selected(table, row, self.config, self.max_message_bytes, selector)?
-        {
-            self.push(packet, callback);
-        }
-        Ok(())
-    }
-
     pub fn build(&mut self) -> Vec<Message> {
         std::mem::take(&mut self.messages)
     }
@@ -102,16 +90,17 @@ pub fn events(
     config: &Config,
     max_message_bytes: usize,
     selector: Option<&ColumnFilter>,
+    plans: &crate::mq::plans::Plans,
 ) -> Result<Vec<crate::message::Message>> {
-    let mut encoder = Encoder::new(config, max_message_bytes);
+    let encoder = super::RowEncoder::new(table, config, selector, plans)?;
+    let mut buffers = crate::codec::TypedBuffers::default();
+    let mut packets = Vec::with_capacity(rows.len());
     for row in rows {
-        encoder.append_record(table, row, selector, None)?;
+        if let Some(packet) = encoder.event(row, buffers.decode(table, row)?, max_message_bytes)? {
+            packets.push(packet);
+        }
     }
-    Ok(encoder
-        .build()
-        .into_iter()
-        .map(|message| message.packet)
-        .collect())
+    Ok(packets)
 }
 
 pub fn snapshots(
@@ -121,24 +110,12 @@ pub fn snapshots(
     config: &Config,
     max_message_bytes: usize,
     selector: Option<&ColumnFilter>,
+    plans: &crate::mq::plans::Plans,
 ) -> Result<Vec<crate::message::Message>> {
-    let mut encoder = Encoder::new(config, max_message_bytes);
-    for row in rows {
-        encoder.append(Event {
-            table,
-            commit_ts: ts,
-            after: Some(row.values),
-            before: None,
-            row_key: row.row_key,
-            selector,
-            callback: None,
-        })?;
-    }
-    Ok(encoder
-        .build()
-        .into_iter()
-        .map(|message| message.packet)
-        .collect())
+    let encoder = super::RowEncoder::new(table, config, selector, plans)?;
+    rows.iter()
+        .map(|row| encoder.encode(ts, Some(row.values), None, max_message_bytes, row.row_key))
+        .collect()
 }
 
 #[cfg(test)]
@@ -541,6 +518,7 @@ mod tests {
             &config,
             10 << 20,
             Some(&selector),
+            &Default::default(),
         )
         .unwrap();
         assert_eq!(packets.len(), 1);
@@ -557,7 +535,16 @@ mod tests {
                 row_key: None,
             },
         ];
-        let packets = snapshots(&table, 10, &rows, &config, 10 << 20, Some(&selector)).unwrap();
+        let packets = snapshots(
+            &table,
+            10,
+            &rows,
+            &config,
+            10 << 20,
+            Some(&selector),
+            &Default::default(),
+        )
+        .unwrap();
         assert_eq!(packets.len(), 2);
         assert_eq!(document(&packets[0].value), value);
         let missing_key = document(&packets[1].value);

@@ -104,14 +104,7 @@ impl Writer {
     }
 }
 impl Plan {
-    pub fn encode(
-        &self,
-        values: &[Value],
-        ts: u64,
-        update: bool,
-        checksum: Option<&Checksum>,
-    ) -> Result<Vec<u8>> {
-        let mut out = Writer(Vec::new());
+    fn write_columns(&self, out: &mut Writer, values: &[Value]) -> Result<()> {
         for field in &self.fields {
             out.field(
                 field,
@@ -120,12 +113,42 @@ impl Plan {
                     .context("Avro column count mismatch")?,
             )?;
         }
+        Ok(())
+    }
+    pub fn encode(
+        &self,
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
+        ts: u64,
+        checksum: Option<&Checksum>,
+    ) -> Result<Vec<u8>> {
+        let mut out = Writer(Vec::new());
+        self.write_columns(&mut out, after.or(before).context("Avro row has no data")?)?;
+        if self.include_before_value {
+            out.long(i64::from(before.is_some()));
+            if let Some(values) = before {
+                self.write_columns(&mut out, values)?;
+            }
+        }
+        if self.extension || self.include_before_value {
+            out.string(match (after, before) {
+                (None, _) => "d",
+                (_, Some(_)) => "u",
+                _ => "c",
+            });
+        }
         if self.extension {
-            out.string(if update { "u" } else { "c" });
             out.long(ts as i64);
             out.long((ts >> 18) as i64);
             if self.checksum {
-                out.string(&checksum.map_or(String::new(), |c| c.current.to_string()));
+                let value = checksum.map(|c| {
+                    if after.is_some() {
+                        c.current
+                    } else {
+                        c.previous
+                    }
+                });
+                out.string(&value.map(|v| v.to_string()).unwrap_or_default());
                 out.0.push(u8::from(checksum.is_some_and(|c| c.corrupted)));
                 out.long(checksum.map_or(0, |c| i64::from(c.version)));
             }

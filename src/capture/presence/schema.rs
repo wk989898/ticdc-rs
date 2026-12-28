@@ -60,6 +60,92 @@ impl ManifestStore {
         Ok(bytes)
     }
 
+    // A controller manifest revision is one staging epoch. Compare the parent
+    // revision on writes only. A published plan must survive unrelated edits
+    // to the manifest while it is being applied on this or a successor node.
+    fn resume_store(&self) -> Result<Self> {
+        // Unsafe GC enumerates every value below /manifest/ as a JSON
+        // controller manifest. Use a sibling namespace for binary chunks.
+        let (root, source) = std::str::from_utf8(&self.key)?
+            .rsplit_once("/manifest/")
+            .context("resume snapshots require a controller manifest")?;
+        let mut chunks = self.clone();
+        chunks.key = format!("{root}/resume/{source}").into_bytes();
+        chunks.revision = 0;
+        Ok(chunks)
+    }
+
+    // Delete all other digests in the same epoch, including partial writes
+    // left by a failed upload. Never include the winning put in a delete range.
+    fn discard_competitors(&self, request: &mut TxnRequest, data: &SchemaRecord) {
+        let start = self.schema_prefix(data.epoch);
+        let end = crate::discovery::prefix_end(&start);
+        let mut keep = start.clone();
+        keep.extend_from_slice(&data.digest);
+        request.success.push(delete_schema(start, keep.clone()));
+        request
+            .success
+            .push(delete_schema(crate::discovery::prefix_end(&keep), end));
+    }
+
+    pub(crate) async fn stage_resume(&self, bytes: &[u8]) -> Result<SchemaRecord> {
+        ensure!(!bytes.is_empty(), "empty resume snapshot");
+        let data = SchemaRecord::new(self.revision(), bytes);
+        let chunks = self.resume_store()?;
+        let mut request = self.prepare_records(&[], vec![])?;
+        for (index, part) in bytes.chunks(CHUNK).enumerate() {
+            request.success = vec![put(&chunks.schema_key(&data, index), part, 0)];
+            self.clone().commit_prepared(request.clone()).await?;
+        }
+        Ok(data)
+    }
+
+    pub(crate) async fn resume_snapshot(&self, data: &SchemaRecord) -> Result<Vec<u8>> {
+        self.resume_store()?.schema_record(data).await
+    }
+
+    // Staged chunks become reachable only through the manifest CAS. Discard
+    // losing writers in this epoch and previously published, retired plans
+    // in that same transaction. A crash before CAS leaves the epoch open
+    // for the next owner to finish cleaning up.
+    pub(crate) fn prepare_resume(
+        &self,
+        request: &mut TxnRequest,
+        publish: Option<&SchemaRecord>,
+        retired: impl IntoIterator<Item = u64>,
+        staging: bool,
+    ) -> Result<()> {
+        let mut retired = retired.into_iter().peekable();
+        if !staging && publish.is_none() && retired.peek().is_none() {
+            return Ok(());
+        }
+        let chunks = self.resume_store()?;
+        if let Some(data) = publish {
+            ensure!(
+                data.epoch == self.revision(),
+                "resume staging revision changed"
+            );
+            chunks.discard_competitors(request, data);
+        } else if staging {
+            let start = chunks.schema_prefix(self.revision());
+            let end = crate::discovery::prefix_end(&start);
+            request.success.push(delete_schema(start, end));
+        }
+        for epoch in retired {
+            ensure!(epoch < self.revision(), "invalid retired resume epoch");
+            let prefix = chunks.schema_prefix(epoch);
+            request.success.push(delete_schema(
+                prefix.clone(),
+                crate::discovery::prefix_end(&prefix),
+            ));
+        }
+        ensure!(
+            request.success.len() <= 128,
+            ManifestCapacity("resume cleanup exceeds etcd transaction limits")
+        );
+        Ok(())
+    }
+
     // All puts compare the assignment and old head revision. Concurrent
     // writers at that revision can only overwrite identical chunk contents.
     // After publication no writer can stage anything into the same epoch.
@@ -75,6 +161,7 @@ impl ManifestStore {
             "schema history publication changed"
         );
         let mut publish = self.prepare_records(&head, vec![])?;
+        self.discard_competitors(&mut publish, record);
         for range in retire.into_iter().filter(|r| !r.is_empty()) {
             ensure!(
                 range.end <= record.epoch,
@@ -147,11 +234,17 @@ mod tests {
         store.clone().commit_prepared(request).await?;
         assert_eq!(store.load().await?, Some(b"old".to_vec()));
         assert!(store.schema_record(&data).await.is_err());
+        let abandoned = SchemaRecord::new(store.revision(), b"other");
+        let mut request = store.prepare_records(&[], vec![])?;
+        request.success = vec![put(&store.schema_key(&abandoned, 0), b"other", 0)];
+        store.clone().commit_prepared(request).await?;
+        assert_eq!(store.schema_record(&abandoned).await?, b"other");
         store
             .publish_schema(b"new".to_vec(), &data, &bytes, vec![])
             .await?;
         assert_eq!(store.load().await?, Some(b"new".to_vec()));
         assert_eq!(store.schema_record(&data).await?, bytes);
+        assert!(store.schema_record(&abandoned).await.is_err());
         store.clear_schema().await?;
         assert!(store.schema_record(&data).await.is_err());
         presence.close().await;

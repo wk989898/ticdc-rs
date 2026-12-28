@@ -156,6 +156,7 @@ fn ddl_type(kind: u64) -> Option<(&'static str, bool)> {
         11 => "truncate table",
         14 | 47 => "rename table",
         25 => "recover table",
+        63 => "recover database",
         17 => "modify table comment",
         22 => "modify table charset and collate",
         21 => "create view",
@@ -189,7 +190,7 @@ fn ddl_type(kind: u64) -> Option<(&'static str, bool)> {
     };
     Some((
         name,
-        !matches!(kind, 1..=4 | 9..=11 | 21 | 24..=26 | 60 | 230 | 231),
+        !matches!(kind, 1..=4 | 9..=11 | 21 | 24..=26 | 60 | 63 | 230 | 231),
     ))
 }
 fn event_matches(events: &[String], event: &str, ddl: bool, alter: bool) -> bool {
@@ -216,6 +217,23 @@ impl Engine {
         self.binding = binding;
     }
     pub fn ddl(&self, db: &str, table: &str, job: &Value) -> Result<bool> {
+        // DROP jobs can carry one statement listing several objects. Match
+        // each object separately, before applying any downstream routes.
+        let query = match job["type"].as_u64() {
+            Some(4) => format!("DROP TABLE {}.{}", quote(db), quote(table)),
+            Some(24) => format!("DROP VIEW {}.{}", quote(db), quote(table)),
+            _ => return self.ddl_query(db, table, job, job["query"].as_str().unwrap_or("")),
+        };
+        self.ddl_query(db, table, job, &query)
+    }
+
+    pub(crate) fn ddl_query(
+        &self,
+        db: &str,
+        table: &str,
+        job: &Value,
+        query: &str,
+    ) -> Result<bool> {
         if self
             .spec
             .ignore_txn_start_ts
@@ -226,7 +244,6 @@ impl Engine {
         let Some((event, alter)) = job["type"].as_u64().and_then(ddl_type) else {
             return Ok(false);
         };
-        let query = job["query"].as_str().unwrap_or("");
         let matching = self
             .rules
             .iter()
@@ -440,7 +457,7 @@ impl Engine {
                             })
                     };
                     if table.columns.iter().any(ignored_column)
-                        && !table.changed_outside(row, ignored_column)?
+                        && !table.changed_outside_filter(row, ignored_column)?
                     {
                         return Ok(true);
                     }
@@ -645,12 +662,36 @@ mod tests {
             if check.get("error").is_some() {
                 assert!(ignored.is_err(), "{check}");
             } else {
-                assert_eq!(
-                    ignored.unwrap(),
-                    check["ignored"].as_bool().unwrap(),
-                    "{check}"
-                );
+                // The pinned fixture predates ActionRecoverSchema in TiCDC's
+                // DDL allowlist. Its generic DDL rule now includes this action.
+                let expected = check["ignored"].as_bool().unwrap()
+                    || (check["kind"] == 63 && check["event"] == "all ddl");
+                assert_eq!(ignored.unwrap(), expected, "{check}");
             }
+        }
+    }
+
+    #[test]
+    fn flashback_database_is_a_schema_event() {
+        for (event, ignored) in [
+            ("all ddl", true),
+            ("recover database", true),
+            ("recover table", false),
+            ("alter table", false),
+        ] {
+            let engine = Spec {
+                event_filters: vec![Rule {
+                    matcher: vec!["d.*".into()],
+                    ignore_event: vec![event.into()],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }
+            .compile()
+            .unwrap();
+            let job = json!({"type":63,"query":"FLASHBACK DATABASE d"});
+            assert_eq!(engine.ddl("d", "", &job).unwrap(), ignored, "{event}");
+            assert!(!engine.ddl("other", "", &job).unwrap());
         }
     }
     #[test]

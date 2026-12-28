@@ -215,6 +215,16 @@ pub fn checksum_text(raw: &[u8]) -> Result<String> {
     checksum_from_text(&decode_mode(raw, true)?.0)
 }
 pub fn checksum_from_text(text: &str) -> Result<String> {
+    format_text(text, false)
+}
+
+/// A JSON consumer infers the numeric type from the token. The legacy
+/// checksum spelling of integral doubles would turn them into integers.
+pub(crate) fn wire_text(text: &str) -> Result<String> {
+    format_text(text, true)
+}
+
+fn format_text(text: &str, preserve_double: bool) -> Result<String> {
     fn string(text: &str) -> String {
         let mut out = String::from("\"");
         for c in text.chars() {
@@ -233,7 +243,7 @@ pub fn checksum_from_text(text: &str) -> Result<String> {
         out.push('"');
         out
     }
-    fn render(value: &Value) -> String {
+    fn render(value: &Value, preserve_double: bool) -> String {
         match value {
             Value::String(text) => string(text),
             Value::Number(n) if n.is_f64() => {
@@ -244,26 +254,32 @@ pub fn checksum_from_text(text: &str) -> Result<String> {
                     let (m, e) = text.split_once('e').unwrap();
                     let e = e.parse::<i32>().unwrap();
                     format!("{m}e{e:+}")
+                } else if preserve_double && f.fract() == 0.0 {
+                    format!("{f}.0")
                 } else {
                     f.to_string()
                 }
             }
             Value::Array(values) => format!(
                 "[{}]",
-                values.iter().map(render).collect::<Vec<_>>().join(", ")
+                values
+                    .iter()
+                    .map(|v| render(v, preserve_double))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
             Value::Object(values) => format!(
                 "{{{}}}",
                 values
                     .iter()
-                    .map(|(k, v)| format!("{}: {}", string(k), render(v)))
+                    .map(|(k, v)| format!("{}: {}", string(k), render(v, preserve_double)))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
             _ => value.to_string(),
         }
     }
-    Ok(render(&serde_json::from_str(text)?))
+    Ok(render(&serde_json::from_str(text)?, preserve_double))
 }
 
 pub fn binary_sql(raw: &[u8]) -> Result<String> {
@@ -417,6 +433,18 @@ pub fn snapshot_text(text: &str, kinds: &[String]) -> Result<String> {
 mod tests {
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
+
+    #[test]
+    fn wire_json_preserves_nested_integral_doubles_without_changing_checksums() {
+        let input = r#"{"n":[2500,2500.0,1.5,-0.0,1e21]}"#;
+        let wire = wire_text(input).unwrap();
+        assert_eq!(wire, r#"{"n": [2500, 2500.0, 1.5, -0.0, 1e+21]}"#);
+        assert_eq!(wire_text(&wire).unwrap(), wire);
+        assert_eq!(
+            checksum_from_text(input).unwrap(),
+            r#"{"n": [2500, 2500, 1.5, -0, 1e+21]}"#
+        );
+    }
 
     #[test]
     fn real_tikv_json_preserves_nested_values_and_numeric_extremes() {

@@ -43,6 +43,7 @@ pub struct Config {
     pub(crate) redo_table_scheduling: bool,
     pub(crate) redo_flush_interval: Option<Duration>,
     pub(crate) redo_collector_batch_count: Option<u32>,
+    pub(crate) isolation: Option<crate::table_route::Isolation>,
     pub(crate) allow_missing_targets: bool,
     pub integrity: crate::integrity::Spec,
     pub batch_size: usize,
@@ -56,6 +57,12 @@ pub struct Config {
 }
 
 impl Config {
+    /// Genuine SQL targets must differ from the source unless the effective
+    /// filter and routes prove schema isolation. MQ uses a metadata registry.
+    pub(crate) fn sql_source(&self, source: u64) -> Option<u64> {
+        (self.mq.is_none() && self.isolation.is_none()).then_some(source)
+    }
+
     pub(crate) fn native_sql(&self) -> bool {
         self.mq.is_none() && self.sql_progress.as_ref().is_some_and(|p| p.native())
     }
@@ -220,6 +227,7 @@ impl Config {
             redo_table_scheduling: false,
             redo_flush_interval: None,
             redo_collector_batch_count: None,
+            isolation: None,
             allow_missing_targets: false,
             event_filter: serde_json::from_str(&crate::setting("EVENT_FILTER_JSON", "{}"))?,
             table_route: Default::default(),
@@ -314,7 +322,7 @@ impl Config {
 /// operations. Dropping an in-flight MySQL DDL cannot prove that it stopped.
 mod standalone;
 pub(crate) use standalone::sink_identity;
-use standalone::Standalone;
+pub(crate) use standalone::Standalone;
 
 pub struct Control {
     pub(crate) standalone: Option<Box<Standalone>>,
@@ -324,6 +332,7 @@ pub struct Control {
     pub(crate) span_sinks: bool,
     pub(crate) region_split: Option<source::regions::Split>,
     pub(crate) target_validation_table: Option<i64>,
+    pub(crate) isolation: Option<crate::table_route::Isolation>,
     pub(crate) allow_missing_targets: bool,
     pub(crate) recovery: crate::ddl_ts::Startup,
     pub(crate) syncpoint: crate::syncpoint::State,
@@ -367,6 +376,7 @@ pub struct Control {
     pub(crate) source_collector: bool,
     pub(crate) collector_sql: bool,
     last_gc: std::time::Instant,
+    last_catalog_ping: std::time::Instant,
     stop: watch::Receiver<bool>,
 }
 impl Control {
@@ -380,6 +390,7 @@ impl Control {
                 span_sinks: false,
                 region_split: None,
                 target_validation_table: None,
+                isolation: None,
                 allow_missing_targets: false,
                 recovery: Default::default(),
                 syncpoint: Default::default(),
@@ -426,6 +437,7 @@ impl Control {
                 source_collector: true,
                 collector_sql: true,
                 last_gc: std::time::Instant::now(),
+                last_catalog_ping: std::time::Instant::now(),
             },
         )
     }
@@ -482,6 +494,7 @@ impl Control {
         }
         self.event_filter.bind_source(self.source_binding.clone());
         self.event_filter.tls = config.tls.clone();
+        self.isolation = config.isolation;
         self.allow_missing_targets = config.allow_missing_targets;
         self.output_raw_change_event = config.output_raw_change_event;
         self.bdr_mode = config.bdr_mode;
@@ -570,6 +583,25 @@ impl Control {
             .as_ref()
             .map_or(point, |state| point.min(state.saved.max(self.sql_floor)));
         pd.protect(feed, point).await
+    }
+
+    /// The catalog socket owns the root lock even while all writes run on
+    /// dispatcher sockets. Only a live maintainer should keep it open.
+    pub(crate) async fn maintain_catalog(
+        &mut self,
+        pd: &mut source::Pd,
+        feed: &str,
+        checkpoint: u64,
+        down: &mut MySqlConnection,
+    ) -> Result<()> {
+        self.maintain(pd, feed, checkpoint).await?;
+        if self.native_sql()
+            && self.last_catalog_ping.elapsed() >= crate::catalog::native::LOCK_IDLE_LIMIT / 3
+        {
+            down.ping().await?;
+            self.last_catalog_ping = std::time::Instant::now();
+        }
+        Ok(())
     }
 
     pub async fn maintain(
@@ -783,6 +815,7 @@ impl Control {
         child.table_replicating_ts = self.table_replicating_ts.clone();
         child.deferred_tables = self.deferred_tables.clone();
         child.filtered_tables = self.filtered_tables.clone();
+        child.isolation = self.isolation;
         child.allow_missing_targets = self.allow_missing_targets;
         child.sql_writer.windows = self.sql_writer.windows.clone();
         child.sql_writer.max_tries = self.sql_writer.max_tries;
@@ -969,7 +1002,7 @@ impl Worker {
             &mut down,
             config.authority.as_ref(),
             &feed,
-            config.mq.is_none().then_some(cluster_id),
+            config.sql_source(cluster_id),
         )
         .await?;
         if config.authority.is_none() {
@@ -1196,7 +1229,7 @@ impl Worker {
                         &mut down,
                         config.authority.as_ref(),
                         &feed,
-                        config.mq.is_none().then_some(cluster_id),
+                        config.sql_source(cluster_id),
                     )
                     .await?;
                     let connected = config.source_pd().await?;
@@ -1401,7 +1434,7 @@ pub async fn metadata(down: &mut MySqlConnection) -> Result<()> {
         ("schema_history","CREATE TABLE IF NOT EXISTS tidb_cdc.schema_history (feed VARBINARY(512), ts BIGINT UNSIGNED, schema_json LONGTEXT NOT NULL, PRIMARY KEY(feed,ts)) ENGINE=InnoDB"),
         ("snapshots","CREATE TABLE IF NOT EXISTS tidb_cdc.snapshots (feed VARBINARY(512) PRIMARY KEY, ts BIGINT UNSIGNED NOT NULL, last_key LONGTEXT, done BOOLEAN NOT NULL, rows_copied BIGINT UNSIGNED NOT NULL DEFAULT 0) ENGINE=InnoDB"),
     ]).await?;
-    crate::ddl_job::ensure_truncate_metadata(down).await?;
+    crate::ddl_job::ensure_table_replay_metadata(down).await?;
     migrate_table_members(down).await?;
     let cursor_type: Option<String> = sqlx::query_scalar("SELECT CAST(DATA_TYPE AS CHAR) FROM information_schema.columns WHERE table_schema='tidb_cdc' AND table_name='snapshots' AND column_name='last_key'").fetch_optional(&mut *down).await.context("read snapshot cursor column type")?;
     // The column view can be empty after concurrent metadata CREATEs. Confirm
@@ -1620,6 +1653,34 @@ mod retry_tests {
 mod metadata_tests {
     use super::*;
     use sqlx::Connection;
+
+    #[tokio::test]
+    #[ignore = "requires an owned disposable TiDB or MySQL database"]
+    async fn acknowledged_metadata_ddl_must_make_the_requested_table_visible() {
+        let uri = std::env::var("CONCURRENT_METADATA_TARGET").unwrap();
+        let mut connection = crate::sql_sink::connect(&uri).await.unwrap();
+        metadata(&mut connection).await.unwrap();
+        // Model the successful no-op returned to a member of a cancelled
+        // multi-create job. Existing tables must not be issued DDL again.
+        let error = crate::sql_metadata::ensure(
+            &mut connection,
+            &[
+                ("snapshots", "unexpected DDL on an existing table"),
+                (
+                    "missing_member",
+                    "SET @create_attempts = IFNULL(@create_attempts, 0) + 1",
+                ),
+            ],
+        )
+        .await
+        .unwrap_err();
+        assert!(error.to_string().contains("tidb_cdc.missing_member"));
+        let attempts: i64 = sqlx::query_scalar("SELECT CAST(@create_attempts AS SIGNED)")
+            .fetch_one(&mut connection)
+            .await
+            .unwrap();
+        assert_eq!(attempts, 3);
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     #[ignore = "requires an owned disposable TiDB or MySQL database"]

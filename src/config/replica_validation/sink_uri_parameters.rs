@@ -1,4 +1,4 @@
-//! Native URI parameter mutation reports conflicts after applying both values.
+//! Native URI parameter mutation reports conflicts after applying URI values.
 use super::*;
 
 pub(super) fn apply(value: &mut Value, uri: Option<&Uri>) -> Result<()> {
@@ -99,7 +99,7 @@ pub(super) fn check_compatibility(
     };
     // Non-nil string pointers in separately owned configs are distinct even
     // when their contents are equal. The upstream path flag compares pointed values.
-    let config_changed = ["protocol", "transaction_atomicity"]
+    let config_changed = ["protocol", "transaction_atomicity", "ddl_dispatch_rule"]
         .iter()
         .any(|key| !value[*key].is_null() || !previous[*key].is_null())
         || use_table_id(value) != use_table_id(previous);

@@ -59,7 +59,7 @@ pub(crate) async fn finish_move(config: &Config, feed: &str, source: u64) -> Res
                 &mut down,
                 Some(&guard),
                 &slot(feed),
-                config.mq.is_none().then_some(source),
+                config.sql_source(source),
             )
             .await?;
             if config.mq.is_some() {

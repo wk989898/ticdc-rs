@@ -226,7 +226,7 @@ impl TableSchema {
             schema: table.target_db().into(),
             table: table.target_name().into(),
             table_id: table.id,
-            version: super::version(table)?,
+            version: table.schema_version,
             columns,
             indexes,
             raw_columns: cols.clone(),

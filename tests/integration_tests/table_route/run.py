@@ -6,6 +6,89 @@ from harness import Case
 from kafka_selection import registry
 
 
+def query(case, side, database, sql):
+    return case.call("mysql", "-uroot", "-NB", "-h", case.env[f"{side}_TIDB_HOST"],
+                     "-P", case.env[f"{side}_TIDB_PORT"], "-D", database, "-e", sql, capture=True)
+
+
+def verify_views(case, target, extra):
+    users = f"`{target}`.`users_routed`"
+    orders = f"`{target}`.`orders_routed`"
+    views = {
+        "correlated_users_view": [f"{orders}.`user_id`", f"{users}.`id`"],
+        "aliased_correlated_view": [f"FROM {users} AS `u`", "`o`.`user_id`=`u`.`id`"],
+        "nested_correlated_view": [f"{users}.`id`", f"`o1`.`user_id`={users}.`id`"],
+    }
+    for view, fragments in views.items():
+        case.call("check_table_not_exists", f"source_extra_db.{view}",
+                  case.env["DOWN_TIDB_HOST"], case.env["DOWN_TIDB_PORT"])
+        definition = query(case, "DOWN", extra, f"SHOW CREATE VIEW {view}_routed")
+        for fragment in fragments:
+            if fragment not in definition:
+                raise AssertionError(f"{view} lacks {fragment}: {definition}")
+        sql = f"SELECT GROUP_CONCAT(id ORDER BY id) FROM {view}"
+        for side, db, text in [("UP", "source_extra_db", sql), ("DOWN", extra, sql + "_routed")]:
+            ids = query(case, side, db, text)
+            if ids != "1,3":
+                raise AssertionError(f"{side} {db}.{view} matched {ids!r}, expected '1,3'")
+
+    # A wrong scope can silently bind a CTE, alias or LATERAL reference to
+    # another real table. Check both ends against the ordered reference rows.
+    sql = (case.directory / "data/cte_query.sql").read_text()
+    expected = (case.directory / "data/cte_query.result").read_text().strip()
+    for side, db, text in [("UP", "source_db", sql.replace("_routed", "")), ("DOWN", target, sql)]:
+        actual = query(case, side, db, text)
+        if actual != expected:
+            raise AssertionError(f"{db} scoped views returned {actual!r}, expected {expected!r}")
+    print(f"verified 3 correlated views and 11 scoped view queries in {target}", flush=True)
+
+
+def check_flashback_database(case, uri):
+    feed = "table-route-flashback-database"
+    cases = [
+        ("source_db", "target_db", "t1", "source_db", "target_db"),
+        ("table_only_db", "table_only_db", "t2", "table_only_db", "table_only_db"),
+        ("old_db", "old_target_db", "t2", "new_db", "new_target_db"),
+    ]
+
+    def cleanup():
+        for side, indices in [("UP", (0, 3)), ("DOWN", (1, 4))]:
+            for database in sorted({row[i] for row in cases for i in indices}):
+                case.sql(f"DROP DATABASE IF EXISTS {database}", side)
+
+    def dropped(database):
+        case.call("check_db_not_exists", database, case.env["DOWN_TIDB_HOST"], case.env["DOWN_TIDB_PORT"], 120)
+
+    def check_feed():
+        status = case.cdc_json("cdc_cli_changefeed", "query", "-s", "-c", feed)
+        return status["state"] == "normal" and not status.get("error")
+
+    cleanup()
+    case.call("cdc_cli_changefeed", "create", "-c", feed, f"--start-ts={case.timestamp()}",
+              "--sink-uri", uri, "--config", case.directory / "conf/flashback_changefeed.toml")
+    case.wait_for(30, check_feed, interval=1)
+    for old, target, table, new, restored in cases:
+        case.sql(f"CREATE DATABASE {old}; CREATE TABLE {old}.{table} (id INT PRIMARY KEY, value VARCHAR(50)); "
+                 f"INSERT INTO {old}.{table} VALUES (1,'before')")
+        routed = f"{table}_routed"
+        read = f"SELECT GROUP_CONCAT(value ORDER BY id) FROM {routed}"
+        case.downstream_table(f"{target}.{routed}", 120)
+        case.wait_for(90, lambda: query(case, "DOWN", target, read) == "before", interval=1)
+        case.sql(f"DROP DATABASE {old}")
+        dropped(target)
+        case.sql(f"FLASHBACK DATABASE {old}" + (f" TO {new}" if old != new else ""))
+        case.downstream_table(f"{restored}.{routed}", 120)
+        if restored != target:
+            dropped(target)
+        case.wait_for(90, lambda: query(case, "DOWN", restored, read) == "before", interval=1)
+        case.sql(f"INSERT INTO {new}.{table} VALUES (2,'after')")
+        case.wait_for(90, lambda: query(case, "DOWN", restored, read) == "before,after", interval=1)
+        print(f"verified FLASHBACK DATABASE {old} to {new} routed into {restored}", flush=True)
+    case.wait_for(30, check_feed, interval=1)
+    case.call("cdc_cli_changefeed", "remove", "-c", feed)
+    cleanup()
+
+
 def main():
     with Case(__file__) as case:
         sink_uri = ""
@@ -109,6 +192,8 @@ def main():
                 case.env["DOWN_TIDB_HOST"],
                 case.env["DOWN_TIDB_PORT"],
             )
+
+            verify_views(case, target_db, target_extra_db)
 
         def drop_table_route_source_databases():
             case.sql("DROP DATABASE source_extra_db")
@@ -362,21 +447,17 @@ def main():
             for i in range(0, 30):
                 new_addr = ""
                 new_addr = get_table_route_maintainer_addr(api_addr, changefeed_id)
-                if ((bool(new_addr)) and (new_addr != "null")) and (new_addr != old_addr):
-                    return str(new_addr)
-                    return 0
+                if new_addr in route_cdc_addrs and new_addr != old_addr:
+                    return new_addr
                 time.sleep(2)
-            case.pipeline([(("echo", f"maintainer did not move from {old_addr}"), {"output": ("/dev/stderr", "wb")})])
-            return 1
+            raise AssertionError(f"maintainer did not move from {old_addr}")
 
         def pick_table_route_addr_excluding(excluded_addr):
 
-            addr = ""
-            for addr in (*route_cdc_addrs,):
-                if addr != excluded_addr:
-                    return str(addr)
-                    return 0
-            return 1
+            if excluded_addr not in route_cdc_addrs:
+                raise AssertionError(f"unexpected maintainer address {excluded_addr}")
+            other, = (addr for addr in route_cdc_addrs if addr != excluded_addr)
+            return other
 
         def enable_route_write_failpoint_on_all_addrs():
             addr = ""
@@ -512,6 +593,9 @@ def main():
             )
             case.sql_file("data/test.sql")
             verify_table_route_result(case.work)
+            case.sql_file("data/exchange_partition.sql")
+            case.compare("conf/diff_config.toml", "120")
+            print("verified routed partition exchange and subsequent writes", flush=True)
             drop_table_route_source_databases()
             verify_table_route_drop_database()
             case.call("cdc_cli_changefeed", "remove", "-c", normal_changefeed_id)
@@ -535,6 +619,7 @@ def main():
             verify_table_route_drop_database()
             case.call("cdc_cli_changefeed", "remove", "-c", split_changefeed_id)
             run_pause_resume_name_change_case()
+            check_flashback_database(case, sink_uri)
             run_route_admission_failover_case()
             case.call("cleanup_process", case.binary)
             case.call("check_logs", case.work)

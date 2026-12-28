@@ -65,7 +65,7 @@ The default build dispatches SQL writes by table. For cross-table transactions, 
 `cargo build --release --locked --features sorter-txn` and use that build on every capture.
 Each SQL changefeed then commits in upstream commit TSO order. The same server command works
 for both builds. See [sorter build feature](design/operations.md#sorter-build-feature)
-for compatibility and upgrade requirements.
+for the event ordering and configuration requirements of each build.
 
 In another terminal, create a source table and then create a managed changefeed. Leave the target table absent or
 empty for the initial snapshot.

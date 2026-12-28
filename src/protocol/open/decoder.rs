@@ -1189,7 +1189,7 @@ mod tests {
             let wire = column.wire_literal(&format!("X'{hex}'")).unwrap();
             let quoted = case["quoted"].as_str().unwrap();
             assert_eq!(
-                open::wire_value(column, &wire).unwrap(),
+                *open::wire_value(column, &wire).unwrap(),
                 Value::String(quoted[1..quoted.len() - 1].to_owned())
             );
         }

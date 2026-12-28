@@ -12,6 +12,9 @@ use tonic::transport::Channel;
 
 const PAGE: usize = 1024;
 const MAX_ROUTES: usize = 256;
+const WHOLE_REGION_THRESHOLD: u64 = 16;
+const MAX_LITE_KEYS: usize = 256;
+const MAX_LITE_KEY_BYTES: usize = 16 * 1024;
 type RegionRoute = (metapb::Region, metapb::Peer, String);
 pub(super) mod background;
 mod wire;
@@ -51,6 +54,75 @@ fn expired(start: u64, ttl: u64, now: u64) -> bool {
 }
 fn pessimistic(lock: &kv::LockInfo) -> bool {
     matches!(lock.lock_type, 5 | 8)
+}
+
+/// A background resolved-ts repair needs only data locks. Shared readers
+/// and pure locks can remain live across many repair intervals.
+fn blocks_progress(lock: &kv::LockInfo) -> bool {
+    !matches!(lock.lock_type, 2 | 5 | 7 | 8)
+}
+
+enum ResolveTarget<'a> {
+    Scanned { following: &'a [kv::LockInfo] },
+    Exact(&'a [u8]),
+}
+
+// ResolveLockLite accepts several explicit keys of one final transaction.
+// The txn_size hint can be zero even for hundreds of consecutive prewrites.
+// Keep the request bounded and rebuild it on every route refresh after a split.
+fn classic_lite_keys(
+    lock: &kv::LockInfo,
+    following: &[kv::LockInfo],
+    region_end: &[u8],
+) -> Vec<Vec<u8>> {
+    let mut keys = vec![lock.key.clone()];
+    let ordinary =
+        |info: &kv::LockInfo| matches!(info.lock_type, 0 | 1 | 4) && !info.use_async_commit;
+    if !ordinary(lock) {
+        return keys;
+    }
+    let mut bytes = lock.key.len();
+    for next in following.iter().take(MAX_LITE_KEYS - 1) {
+        if next.lock_version != lock.lock_version
+            || next.primary_lock != lock.primary_lock
+            || next.txn_size >= WHOLE_REGION_THRESHOLD
+            || !ordinary(next)
+            || next.key <= *keys.last().unwrap()
+            || bytes + next.key.len() > MAX_LITE_KEY_BYTES
+            || (!region_end.is_empty() && codec::comparable(&next.key).as_slice() >= region_end)
+        {
+            break;
+        }
+        bytes += next.key.len();
+        keys.push(next.key.clone());
+    }
+    keys
+}
+
+// The limit counts holders. A page may end inside a shared key, so
+// derive the next scan boundary before discarding read-only locks.
+fn progress_cursor(
+    scope: crate::keyspace::Codec,
+    locks: &[kv::LockInfo],
+    start: &[u8],
+    end: &[u8],
+) -> Result<Option<Vec<u8>>> {
+    let scanned: usize = locks
+        .iter()
+        .map(|lock| lock.shared_lock_infos.len().max(1))
+        .sum();
+    if scanned < PAGE {
+        return Ok(None);
+    }
+    let last = locks.last().context("missing scan tail")?;
+    let tail = last.shared_lock_infos.first().unwrap_or(last);
+    let mut next = scope.decode_key(&tail.key)?.to_vec();
+    ensure!(
+        next.as_slice() >= start && (end.is_empty() || next.as_slice() < end),
+        "invalid lock page boundary"
+    );
+    next.push(0);
+    Ok((end.is_empty() || next.as_slice() < end).then_some(next))
 }
 fn flatten(locks: Vec<kv::LockInfo>) -> Result<Vec<kv::LockInfo>> {
     let mut result = vec![];
@@ -205,13 +277,16 @@ impl Resolver {
             return Ok(response);
         }
     }
-    async fn resolve_key(
+    async fn resolve_keys(
         &mut self,
         lock: &kv::LockInfo,
-        key: &[u8],
+        target: ResolveTarget<'_>,
         commit: u64,
-        exact: bool,
-    ) -> Result<()> {
+    ) -> Result<usize> {
+        let key = match target {
+            ResolveTarget::Exact(key) => key,
+            ResolveTarget::Scanned { .. } => &lock.key,
+        };
         loop {
             let (region, peer, address) = self.locate(key).await?;
             let epoch = region
@@ -221,10 +296,21 @@ impl Resolver {
             let identity = (lock.lock_version, region.id, epoch.version, epoch.conf_ver);
             // An empty key list resolves the entire physical Region. A Region
             // can overlap another keyspace, so scoped cleanup stays explicit.
-            let whole_region = self.pd.codec().id().is_none() && !exact && lock.txn_size >= 16;
-            if whole_region && self.cleaned.contains(&identity) {
-                return Ok(());
-            }
+            let scope = self.pd.codec();
+            let keys = match target {
+                ResolveTarget::Scanned { following } if scope.id().is_none() => {
+                    if lock.txn_size >= WHOLE_REGION_THRESHOLD {
+                        if self.cleaned.contains(&identity) {
+                            return Ok(1);
+                        }
+                        vec![]
+                    } else {
+                        classic_lite_keys(lock, following, &region.end_key)
+                    }
+                }
+                _ => vec![scope.encode_key(key).into_owned()],
+            };
+            let explicit = keys.len();
             let mut response = self
                 .client(&address)
                 .await?
@@ -232,11 +318,7 @@ impl Resolver {
                     context: context(self.pd.codec(), &region, peer),
                     start_version: lock.lock_version,
                     commit_version: commit,
-                    keys: if whole_region {
-                        vec![]
-                    } else {
-                        vec![self.pd.codec().encode_key(key).into_owned()]
-                    },
+                    keys,
                 })
                 .await?
                 .into_inner();
@@ -251,10 +333,10 @@ impl Resolver {
                 "TiKV resolve lock error: {:?}",
                 response.error
             );
-            if whole_region {
+            if explicit == 0 {
                 self.cleaned.insert(identity);
             }
-            return Ok(());
+            return Ok(explicit.max(1));
         }
     }
     async fn rollback_pessimistic(&mut self, lock: &kv::LockInfo) -> Result<()> {
@@ -370,10 +452,12 @@ impl Resolver {
         );
         Ok(Some((commit, keys)))
     }
-    async fn resolve(&mut self, lock: &kv::LockInfo) -> Result<bool> {
+    // A live lock consumes one scan entry and resolves zero. Only a final
+    // status permits consuming more entries with the same transaction ID.
+    async fn resolve(&mut self, lock: &kv::LockInfo, following: &[kv::LockInfo]) -> Result<usize> {
+        let target = ResolveTarget::Scanned { following };
         if let Some(commit) = self.final_status.get(&lock.lock_version).copied() {
-            self.resolve_key(lock, &lock.key, commit, false).await?;
-            return Ok(false);
+            return self.resolve_keys(lock, target, commit).await;
         }
         let mut force = false;
         loop {
@@ -386,7 +470,7 @@ impl Resolver {
                     .is_some_and(|primary| primary.use_async_commit)
                 && expired(lock.lock_version, status.lock_ttl, now);
             if status.lock_ttl != 0 && !async_expired {
-                return Ok(true);
+                return Ok(0);
             }
             if async_expired {
                 let primary = status.lock_info.as_ref().unwrap();
@@ -395,17 +479,20 @@ impl Resolver {
                     continue;
                 };
                 for key in keys {
-                    self.resolve_key(lock, &key, commit, true).await?;
+                    self.resolve_keys(lock, ResolveTarget::Exact(&key), commit)
+                        .await?;
                 }
             } else if pessimistic(lock) {
                 self.rollback_pessimistic(lock).await?;
             } else {
-                self.resolve_key(lock, &lock.key, status.commit_version, false)
+                let resolved = self
+                    .resolve_keys(lock, target, status.commit_version)
                     .await?;
                 self.final_status
                     .insert(lock.lock_version, status.commit_version);
+                return Ok(resolved);
             }
-            return Ok(false);
+            return Ok(1);
         }
     }
     async fn scan(
@@ -460,31 +547,11 @@ impl Resolver {
                 "TiKV scan lock error: {:?}",
                 response.error
             );
-            // TiKV counts shared holders towards the page limit. The last
-            // wrapper can be truncated. Track its physical key before dropping
-            // read-only locks, even on a page containing no data locks.
             if background {
-                let scanned: usize = response
+                counts.next_key = progress_cursor(scope, &response.locks, &start, &end)?;
+                response
                     .locks
-                    .iter()
-                    .map(|lock| lock.shared_lock_infos.len().max(1))
-                    .sum();
-                if scanned >= PAGE {
-                    let last = response.locks.last().context("missing scan tail")?;
-                    let tail = last.shared_lock_infos.first().unwrap_or(last);
-                    let mut key = scope.decode_key(&tail.key)?.to_vec();
-                    ensure!(
-                        key >= start && (end.is_empty() || key < end),
-                        "invalid lock page boundary"
-                    );
-                    key.push(0);
-                    if end.is_empty() || key < end {
-                        counts.next_key = Some(key);
-                    }
-                }
-                response.locks.retain(|lock| {
-                    lock.shared_lock_infos.is_empty() && !matches!(lock.lock_type, 2 | 5 | 7 | 8)
-                });
+                    .retain(|lock| lock.shared_lock_infos.is_empty() && blocks_progress(lock));
             }
             let mut locks = flatten(response.locks)?;
             // Validate the complete page before issuing any mutating request.
@@ -503,26 +570,29 @@ impl Resolver {
             self.final_status.clear();
             self.cleaned.clear();
             let mut live = false;
-            // A live result is only a hint to defer work on this page. Never
-            // carry it to another page, primary, zero-TTL or manual request.
+            // Defer live primary groups for this repair page only. A final
+            // transaction can instead consume several consecutive lite keys.
             let mut pending_groups = BTreeSet::new();
-            for lock in &locks {
+            let mut remaining = locks.as_slice();
+            while let Some((lock, following)) = remaining.split_first() {
                 let resolve_started = std::time::Instant::now();
                 let group = (lock.lock_version, lock.primary_lock.as_slice());
                 let foldable = background && lock.lock_ttl > 0 && !lock.use_async_commit;
-                let pending = if foldable && pending_groups.contains(&group) {
-                    true
+                let resolved = if foldable && pending_groups.contains(&group) {
+                    0
                 } else {
-                    let pending = self.resolve(lock).await?;
-                    if foldable && pending {
+                    let resolved = self.resolve(lock, following).await?;
+                    if foldable && resolved == 0 {
                         pending_groups.insert(group);
                     }
-                    pending
+                    resolved
                 };
-                crate::ticdc_metrics::pipeline::lock_resolve(!pending, resolve_started.elapsed());
-                counts.scanned += 1;
-                counts.resolved += u64::from(!pending);
-                live |= pending;
+                crate::ticdc_metrics::pipeline::lock_resolve(resolved, resolve_started.elapsed());
+                let consumed = resolved.max(1);
+                remaining = &remaining[consumed..];
+                counts.scanned += consumed as u64;
+                counts.resolved += resolved as u64;
+                live |= resolved == 0;
             }
             if background || live || locks.len() < PAGE {
                 return Ok(counts);
@@ -624,6 +694,48 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn progress_repair_advances_past_a_truncated_shared_key() {
+        let wrapper = kv::LockInfo {
+            lock_type: 7,
+            shared_lock_infos: (0..PAGE)
+                .map(|i| kv::LockInfo {
+                    key: b"read".to_vec(),
+                    lock_type: 8,
+                    lock_version: i as u64 + 1,
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let scope = crate::keyspace::Codec::default();
+        let wrapped = std::slice::from_ref(&wrapper);
+        assert_eq!(
+            progress_cursor(scope, wrapped, b"", b"z").unwrap(),
+            Some(b"read\0".to_vec())
+        );
+        assert_eq!(
+            progress_cursor(scope, wrapped, b"", b"read\0").unwrap(),
+            None
+        );
+        assert!(progress_cursor(scope, wrapped, b"s", b"").is_err());
+        let page = flatten(vec![wrapper]).unwrap();
+        assert!(!page.iter().any(blocks_progress));
+        assert_eq!(
+            progress_cursor(scope, &page[..PAGE - 1], b"", b"").unwrap(),
+            None
+        );
+        for op in [0, 1, 2, 4, 5, 8] {
+            assert_eq!(
+                blocks_progress(&kv::LockInfo {
+                    lock_type: op,
+                    ..Default::default()
+                }),
+                matches!(op, 0 | 1 | 4)
+            );
+        }
+    }
+
     #[test]
     fn active_locks_expire_at_physical_time_and_shared_holders_keep_their_identity() {
         let start = (1000 << 18) | 123;
@@ -1070,6 +1182,9 @@ mod route_test {
         Commit,
         StatusLeader,
         ResolveSplit,
+        LiteRollback,
+        LiteSplit,
+        LiteMixed,
         PessimisticLeader,
         AsyncSplit,
         AsyncMerge,
@@ -1395,6 +1510,11 @@ mod route_test {
                 }));
             }
             let mut response = match self.0.mode {
+                Mode::LiteRollback => kv::CheckTxnStatusResponse::default(),
+                Mode::LiteMixed if r.lock_ts != START => kv::CheckTxnStatusResponse {
+                    lock_ttl: 60_000,
+                    ..Default::default()
+                },
                 Mode::Live | Mode::StatusLeader => kv::CheckTxnStatusResponse {
                     lock_ttl: 60_000,
                     ..Default::default()
@@ -1523,7 +1643,12 @@ mod route_test {
                     ..Default::default()
                 }));
             }
-            if self.0.mode == Mode::ResolveSplit && !self.0.faulted.swap(true, Ordering::SeqCst) {
+            if matches!(self.0.mode, Mode::ResolveSplit | Mode::LiteSplit)
+                && !self.0.faulted.swap(true, Ordering::SeqCst)
+            {
+                if self.0.mode == Mode::LiteSplit {
+                    assert_eq!(r.keys.len(), self.0.locks.len());
+                }
                 self.0.split.store(true, Ordering::SeqCst);
                 return Ok(Response::new(kv::ResolveLockResponse {
                     region_error: Some(self.0.stale(false).map_err(Status::failed_precondition)?),
@@ -1531,7 +1656,14 @@ mod route_test {
                 }));
             }
             assert_eq!(r.start_version, START);
-            assert_eq!(r.commit_version, COMMIT);
+            if self.0.mode == Mode::LiteRollback {
+                assert_eq!(r.commit_version, 0);
+            } else {
+                assert_eq!(r.commit_version, COMMIT);
+            }
+            for key in &r.keys {
+                assert!(self.0.check(&r.context, key).unwrap().is_none());
+            }
             self.0.applied(r.context, r.keys, r.commit_version);
             Ok(Response::new(kv::ResolveLockResponse::default()))
         }
@@ -1593,9 +1725,16 @@ mod route_test {
                         .encode_key(format!("key-{id:04}").as_bytes())
                         .into_owned(),
                     primary_lock: codec.encode_key(PRIMARY).into_owned(),
-                    lock_version: START,
+                    lock_version: if mode == Mode::LiteMixed && id == 2 {
+                        START + 1
+                    } else {
+                        START
+                    },
                     lock_ttl: ttl,
-                    txn_size: 200,
+                    txn_size: match mode {
+                        Mode::LiteRollback | Mode::LiteSplit | Mode::LiteMixed => 0,
+                        _ => 200,
+                    },
                     lock_type: if mode == Mode::PessimisticLeader {
                         5
                     } else {
@@ -1725,6 +1864,106 @@ mod route_test {
             .iter()
             .all(|r| r.keys.is_empty() && r.commit == COMMIT));
     }
+    #[tokio::test]
+    async fn expired_prewrite_page_batches_bounded_explicit_rollbacks() {
+        let fixture = Fixture::new(Mode::LiteRollback, 1000).await;
+        let result = resolve_scan(fixture.pd.clone(), 2, 20_000 << 18, Some(vec![]))
+            .await
+            .unwrap();
+        assert_eq!((result.scanned, result.resolved), (1000, 1000));
+        assert_eq!(fixture.state.statuses.lock().unwrap().len(), 1);
+        let applied = fixture.state.applied.lock().unwrap();
+        assert_eq!(applied.len(), 1000_usize.div_ceil(MAX_LITE_KEYS));
+        assert!(applied
+            .iter()
+            .all(|r| r.commit == 0 && (1..=MAX_LITE_KEYS).contains(&r.keys.len())));
+        assert!(applied.iter().flat_map(|r| &r.keys).eq(fixture
+            .state
+            .locks
+            .iter()
+            .map(|l| &l.key)));
+    }
+
+    #[tokio::test]
+    async fn explicit_batches_follow_new_region_boundaries_on_split() {
+        let fixture = Fixture::new(Mode::LiteSplit, 4).await;
+        let result = fixture.run().await;
+        assert_eq!((result.scanned, result.resolved), (4, 4));
+        assert_eq!(fixture.state.statuses.lock().unwrap().len(), 1);
+        let applied = fixture.state.applied.lock().unwrap();
+        assert_eq!(
+            applied
+                .iter()
+                .map(|r| (r.region, r.version, r.keys.len()))
+                .collect::<Vec<_>>(),
+            [(3, 2, 1), (4, 2, 3)]
+        );
+        assert!(applied.iter().flat_map(|r| &r.keys).eq(fixture
+            .state
+            .locks
+            .iter()
+            .map(|l| &l.key)));
+    }
+
+    #[tokio::test]
+    async fn explicit_batches_leave_interleaved_live_locks_untouched() {
+        let fixture = Fixture::new(Mode::LiteMixed, 5).await;
+        let result = fixture.run().await;
+        assert_eq!((result.scanned, result.resolved), (5, 4));
+        assert_eq!(fixture.state.statuses.lock().unwrap().len(), 2);
+        let applied = fixture.state.applied.lock().unwrap();
+        assert_eq!(applied.len(), 2);
+        for (batch, start) in applied.iter().zip([0, 3]) {
+            assert_eq!(batch.commit, COMMIT);
+            assert!(batch
+                .keys
+                .iter()
+                .eq(fixture.state.locks[start..start + 2].iter().map(|l| &l.key)));
+        }
+    }
+
+    #[test]
+    fn lite_batches_stop_at_bytes_and_ineligible_locks() {
+        let first = kv::LockInfo {
+            key: vec![1],
+            ..Default::default()
+        };
+        let second = kv::LockInfo {
+            key: vec![2; MAX_LITE_KEY_BYTES - 1],
+            ..Default::default()
+        };
+        let third = kv::LockInfo {
+            key: vec![3],
+            ..Default::default()
+        };
+        let keys = classic_lite_keys(&first, &[second.clone(), third.clone()], b"");
+        assert_eq!(keys, [first.key.clone(), second.key]);
+        for barrier in [
+            kv::LockInfo {
+                primary_lock: vec![2],
+                ..third.clone()
+            },
+            kv::LockInfo {
+                txn_size: WHOLE_REGION_THRESHOLD,
+                ..third.clone()
+            },
+            kv::LockInfo {
+                lock_type: 8,
+                ..third.clone()
+            },
+            kv::LockInfo {
+                use_async_commit: true,
+                ..third.clone()
+            },
+            first.clone(),
+        ] {
+            assert_eq!(
+                classic_lite_keys(&first, &[barrier], b""),
+                [first.key.clone()]
+            );
+        }
+    }
+
     #[tokio::test]
     async fn pessimistic_rollback_refreshes_the_failed_leader_and_keeps_for_update_ts() {
         let fixture = Fixture::new(Mode::PessimisticLeader, 1).await;

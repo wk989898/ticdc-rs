@@ -24,6 +24,8 @@ pub struct Config {
     pub unsigned: String,
     pub extension: bool,
     pub watermark: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub include_before_value: bool,
     pub checksum: bool,
     pub keyspace: String,
 }
@@ -36,6 +38,7 @@ impl Default for Config {
             unsigned: "long".into(),
             extension: false,
             watermark: false,
+            include_before_value: false,
             checksum: false,
             keyspace: "default".into(),
         }
@@ -69,6 +72,15 @@ impl Config {
         Ok(())
     }
     pub fn apply_replica(&mut self, replica: &Value) -> Result<()> {
+        self.checksum = replica["integrity"]["integrity_check_level"] == "correctness";
+        ensure!(
+            !self.checksum || (self.extension && self.decimal == "string" && self.unsigned == "string"),
+            "Avro row checksums require enable-tidb-extension=true, avro-decimal-handling-mode=string and avro-bigint-unsigned-handling-mode=string"
+        );
+        self.apply_registry(replica)
+    }
+    // Debezium Avro shares the registry settings but has its own envelope.
+    pub(crate) fn apply_registry(&mut self, replica: &Value) -> Result<()> {
         if self.registry.is_empty() {
             self.registry = replica["sink"]["schema_registry"]
                 .as_str()
@@ -79,10 +91,6 @@ impl Config {
         if !glue.is_null() {
             self.glue = Some(serde_json::from_value(glue.clone())?);
         }
-        // Native v2 retains legacy integrity metadata. Its sink DTO omits
-        // SinkConfig.Integrity, which the new-architecture codec consumes.
-        // Explicit codec configurations retain their checksum setting.
-        self.checksum = false;
         ensure!(
             !self.registry.is_empty() || self.glue.is_some(),
             "Avro requires a schema registry"
@@ -153,6 +161,12 @@ pub fn ddl(
     Ok(Some(packet(vec![], value, false).with_ddl(query, 0, ts)))
 }
 
+#[derive(Default)]
+pub(crate) struct Plans {
+    key: std::sync::OnceLock<schema::Plan>,
+    value: std::sync::OnceLock<schema::Plan>,
+}
+
 pub struct Encoder {
     cfg: Config,
     registry: Registry,
@@ -186,6 +200,7 @@ impl Encoder {
             .await?
             .with_callback(callback))
     }
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub async fn row_values(
         &self,
@@ -198,32 +213,71 @@ impl Encoder {
         max: usize,
         selector: Option<&crate::filter::ColumnFilter>,
     ) -> Result<Message> {
+        self.cached_row_values(
+            topic,
+            table,
+            ts,
+            after,
+            before,
+            checksum,
+            max,
+            selector,
+            &Default::default(),
+        )
+        .await
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn cached_row_values(
+        &self,
+        topic: &str,
+        table: &Table,
+        ts: u64,
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
+        checksum: Option<&Checksum>,
+        max: usize,
+        selector: Option<&crate::filter::ColumnFilter>,
+        plans: &crate::mq::plans::Plans,
+    ) -> Result<Message> {
         let values = after
             .or(before)
             .ok_or_else(|| anyhow::anyhow!("Avro row has no data"))?;
-        let key_plan = schema::Plan::new(table, &self.cfg, true, selector)?;
+        let key_plan = crate::mq::plans::prepare(&plans.avro.key, || {
+            schema::Plan::new(table, &self.cfg, true, selector)
+        })?;
         let key = if key_plan.empty() {
             Vec::new()
         } else {
-            self.encode(topic, table, &key_plan, values, ts, false, None, true)
-                .await?
+            self.encode(
+                topic,
+                table.schema_version,
+                key_plan,
+                Some(values),
+                None,
+                ts,
+                None,
+                true,
+            )
+            .await?
         };
-        let packet = if after.is_none() {
+        let packet = if after.is_none() && !self.cfg.include_before_value {
             if self.cfg.controls() {
                 marker(3, ts, key)
             } else {
                 packet(key, vec![], true)
             }
         } else {
-            let plan = schema::Plan::new(table, &self.cfg, false, selector)?;
+            let plan = crate::mq::plans::prepare(&plans.avro.value, || {
+                schema::Plan::new(table, &self.cfg, false, selector)
+            })?;
             let value = self
                 .encode(
                     topic,
-                    table,
-                    &plan,
-                    values,
+                    table.schema_version,
+                    plan,
+                    after,
+                    before,
                     ts,
-                    before.is_some(),
                     checksum,
                     false,
                 )
@@ -242,11 +296,11 @@ impl Encoder {
     async fn encode(
         &self,
         topic: &str,
-        table: &Table,
+        version: u64,
         plan: &schema::Plan,
-        values: &[Value],
+        after: Option<&[Value]>,
+        before: Option<&[Value]>,
         ts: u64,
-        update: bool,
         checksum: Option<&Checksum>,
         key: bool,
     ) -> Result<Vec<u8>> {
@@ -257,29 +311,22 @@ impl Encoder {
         );
         let id = self
             .registry
-            .register(&subject, crate::simple::version(table)?, &plan.schema)
+            .register(&subject, version, &plan.schema)
             .await?;
-        Ok(id.envelope(&plan.encode(values, ts, update, checksum)?))
+        Ok(id.envelope(&plan.encode(after, before, ts, checksum)?))
     }
-    pub async fn row(
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn decoded_row(
         &self,
         topic: &str,
         table: &Table,
         row: &crate::cdcpb::event::Row,
+        images: crate::codec::WireImages<'_>,
         max: usize,
         selector: Option<&crate::filter::ColumnFilter>,
+        plans: &crate::mq::plans::Plans,
     ) -> Result<Option<Message>> {
-        let before = if row.old_value.is_empty() {
-            None
-        } else {
-            Some(table.wire_values(&row.key, &row.old_value)?)
-        };
-        let after = if row.op_type == 2 {
-            None
-        } else {
-            ensure!(row.op_type == 1, "unknown Avro row operation");
-            Some(table.wire_values(&row.key, &row.value)?)
-        };
+        let crate::codec::WireImages { before, after } = images;
         if after.is_none() && before.is_none() {
             return Ok(None);
         }
@@ -289,15 +336,16 @@ impl Encoder {
             None
         };
         Ok(Some(
-            self.row_values(
+            self.cached_row_values(
                 topic,
                 table,
                 row.commit_ts,
-                after.as_deref(),
-                before.as_deref(),
+                after,
+                before,
                 checksum.as_ref(),
                 max,
                 selector,
+                plans,
             )
             .await?
             .with_start_ts(row.start_ts),
@@ -1229,6 +1277,165 @@ mod tests {
     use serde_json::json;
     use std::sync::{Arc, Mutex};
 
+    #[tokio::test]
+    async fn shared_topic_distinguishes_tables_with_the_same_schema_version() {
+        use crate::mq::routing_tests::{fixture, values, TS};
+
+        let peer = original_registry_tests::Peer::new().await;
+        let encoder = Encoder::open(Config {
+            registry: peer.url.clone(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let mut info = fixture()["table_info"].take();
+        info["update_timestamp"] = Value::Null;
+        let first = Table::from_value(&info, "db", "items").unwrap();
+        info["id"] = json!(43);
+        info["cols"].as_array_mut().unwrap().pop();
+        let second = Table::from_value(&info, "db", "orders").unwrap();
+        let row = values("INSERT").0.unwrap();
+        let encode = |table, values| {
+            encoder.row_values("shared", table, TS, Some(values), None, None, 4096, None)
+        };
+        let a = encode(&first, &row).await.unwrap();
+        let b = encode(&second, &row[..2]).await.unwrap();
+        let (id, offset) = SchemaId::from_header(&b.value, false).unwrap();
+        assert_ne!(SchemaId::from_header(&a.value, false).unwrap().0, id);
+        assert_ne!(
+            SchemaId::from_header(&a.key, false).unwrap().0,
+            SchemaId::from_header(&b.key, false).unwrap().0
+        );
+        let reader = Registry::open(&peer.url).await.unwrap();
+        let codec = reader.lookup("shared-value", &id).await.unwrap();
+        assert_eq!(codec.schema()["name"], "orders");
+        let (_, consumed) = codec.decode(&b.value[offset..]).unwrap();
+        assert_eq!(consumed, b.value.len() - offset);
+    }
+
+    #[tokio::test]
+    async fn before_images_round_trip_routed_inserts_updates_and_deletes() {
+        use crate::mq::routing_tests::{fixture, table, values, TS};
+        use decoder::{RowKind, Scalar};
+
+        let table = table(&fixture());
+        for extension in [false, true] {
+            let peer = original_registry_tests::Peer::new().await;
+            let cfg = Config {
+                registry: peer.url.clone(),
+                include_before_value: true,
+                extension,
+                watermark: true,
+                ..Default::default()
+            };
+            let plan = schema::Plan::new(&table, &cfg, false, None).unwrap();
+            let fields = &plan.schema["fields"];
+            let nested = &fields[3]["type"][1];
+            assert_eq!(fields[3]["name"], "_ticdc_before");
+            assert_eq!(fields[3]["type"][0], "null");
+            assert_eq!(nested["name"], "items_mirror_before");
+            assert_eq!(nested["namespace"], "default.SourceDB_dst");
+            assert_eq!(nested["fields"], json!(&fields.as_array().unwrap()[..3]));
+            assert_eq!(fields[4]["name"], "_tidb_op");
+            let encoder = Encoder::open(cfg.clone()).await.unwrap();
+            let registry = Arc::new(Registry::open(&cfg.registry).await.unwrap());
+            let mut decoder =
+                decoder::Decoder::new(cfg, 0, Some(registry), "rows".into(), 1 << 20).unwrap();
+            for (op, kind) in [
+                ("INSERT", RowKind::Insert),
+                ("UPDATE", RowKind::Update),
+                ("DELETE", RowKind::Delete),
+            ] {
+                let (after, before) = values(op);
+                let msg = encoder
+                    .row_values(
+                        "rows",
+                        &table,
+                        TS,
+                        after.as_deref(),
+                        before.as_deref(),
+                        None,
+                        1 << 20,
+                        None,
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(msg.value[0], 0);
+                decoder
+                    .add_key_value(Some(&msg.key), Some(&msg.value))
+                    .unwrap();
+                let event = decoder
+                    .next_dml()
+                    .await
+                    .unwrap()
+                    .materialize()
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(event.kind, kind);
+                assert_eq!(event.commit_ts, if extension { TS } else { 0 });
+                for (image, expected) in [(event.columns, after), (event.before, before)] {
+                    assert_eq!(image.is_some(), expected.is_some());
+                    if let (Some(columns), Some(values)) = (image, expected) {
+                        assert_eq!(columns.len(), 3);
+                        for (column, value) in columns.iter().zip(values) {
+                            assert_eq!(column.value, Scalar::Signed(value.as_i64().unwrap()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn before_value_toml_reaches_the_native_codec_and_uri_overrides_it() {
+        let replica = crate::native_toml::replica(
+            r#"
+            [integrity]
+            integrity-check-level = "correctness"
+            [sink]
+            protocol = "avro"
+            schema-registry = "http://127.0.0.1:8088"
+            [sink.kafka-config.codec-config]
+            enable-tidb-extension = true
+            avro-enable-watermark = true
+            avro-include-before-value = true
+            avro-bigint-unsigned-handling-mode = "string"
+            avro-decimal-handling-mode = "string"
+        "#,
+        )
+        .unwrap();
+        for (query, before) in [("", true), ("&avro-include-before-value=false", false)] {
+            let uri = format!("kafka://broker/topic?protocol=avro{query}");
+            let request = json!({"sink_uri":uri,"replica_config":replica});
+            let bound =
+                crate::config_binding::bind(&serde_json::to_vec(&request).unwrap()).unwrap();
+            let prepared = crate::replica_validation::prepare(&bound, |_| async { Ok(()) })
+                .await
+                .unwrap();
+            crate::native_create::runtime_guard(&prepared.replica, &uri)
+                .await
+                .unwrap();
+            let crate::mq::Spec::Kafka(spec) =
+                crate::mq::Spec::native(&uri, &prepared.replica).unwrap()
+            else {
+                panic!()
+            };
+            let cfg = spec.avro.unwrap();
+            assert!(cfg.extension && cfg.watermark && cfg.checksum);
+            assert_eq!(cfg.include_before_value, before);
+        }
+        assert!(crate::mq::Spec::native(
+            "kafka://broker/topic?protocol=avro&avro-include-before-value=bad",
+            &replica
+        )
+        .is_err());
+        assert!(crate::kafka::Spec::parse(
+            "kafka://broker/topic?protocol=debezium-avro&avro-include-before-value=true",
+            vec![]
+        )
+        .is_err());
+    }
+
     #[test]
     fn native_target_route_avro_preserves_source_subject_and_encodes_target_schema() {
         use crate::mq::routing_tests::{fixture, table, values, TS};
@@ -1253,10 +1460,13 @@ mod tests {
             fixture["schemas"][1]["path"],
             "/subjects/route_SourceDB_items-value/versions"
         );
-        let framed = |plan: &schema::Plan, id: i32, values: &[Value], update| {
+        let framed = |plan: &schema::Plan, id: i32, values: &[Value], update: bool| {
             let mut bytes = vec![0];
             bytes.extend(id.to_be_bytes());
-            bytes.extend(plan.encode(values, TS, update, None).unwrap());
+            bytes.extend(
+                plan.encode(Some(values), update.then_some(values), TS, None)
+                    .unwrap(),
+            );
             bytes
         };
         let mut checked = 0;
@@ -1348,10 +1558,18 @@ mod tests {
                 "value schema {}",
                 case["name"]
             );
-            let framed = |plan: &schema::Plan, id: i32, update| {
+            let framed = |plan: &schema::Plan, id: i32, update: bool| {
                 let mut bytes = vec![0];
                 bytes.extend(id.to_be_bytes());
-                bytes.extend(plan.encode(&values, ts, update, Some(&checksum)).unwrap());
+                bytes.extend(
+                    plan.encode(
+                        Some(&values),
+                        update.then_some(&values),
+                        ts,
+                        Some(&checksum),
+                    )
+                    .unwrap(),
+                );
                 bytes
             };
             for expected in case["messages"].as_array().unwrap() {
@@ -1446,7 +1664,7 @@ mod tests {
                 let mut bytes = vec![0];
                 bytes.extend(id.to_be_bytes());
                 bytes.extend(
-                    plan.encode(&values, 470232271403876354, false, Some(&checksum))
+                    plan.encode(Some(&values), None, 470232271403876354, Some(&checksum))
                         .unwrap(),
                 );
                 assert_eq!(
@@ -1460,8 +1678,8 @@ mod tests {
                 native_rejected.push(case["name"].as_str().unwrap());
             }
         }
-        // These failures are reproduced entirely by the reference encoder/decoder.
-        // Their source checksum must remain intact in the Rust encoder as well.
+        // The historical decoder lost the fractional precision of these
+        // values. Keep its original wire samples in the round-trip test.
         assert_eq!(
             native_rejected,
             [
@@ -1470,6 +1688,38 @@ mod tests {
                 "duration_23:59:59.999999"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn registry_probe_requires_http_ok_and_an_empty_object() {
+        use axum::{http::StatusCode, routing::get, Router};
+
+        let app = Router::new()
+            .route("/ok", get(|| async { "{}" }))
+            .route(
+                "/denied",
+                get(|| async { (StatusCode::UNAUTHORIZED, "{}") }),
+            )
+            .route("/created", get(|| async { (StatusCode::CREATED, "{}") }))
+            .route("/invalid", get(|| async { "unexpected-registry-reply" }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        Registry::open(&format!("http://{addr}/ok")).await.unwrap();
+        for (path, reason) in [
+            ("denied", "HTTP 401"),
+            ("created", "HTTP 201"),
+            ("invalid", "invalid response"),
+        ] {
+            let err = Registry::open(&format!("http://{addr}/{path}"))
+                .await
+                .err()
+                .expect("invalid registry probe must fail");
+            let message = err.to_string();
+            assert!(message.contains(reason), "{message}");
+            assert!(!message.contains("unexpected-registry-reply"));
+        }
+        server.abort();
     }
 
     #[tokio::test]
@@ -1784,6 +2034,10 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(fixture["cases"].as_array().unwrap().len(), 14);
+        // The fixture predates TiCDC #6343. ToChangefeedConfig now projects
+        // the top-level integrity setting into the internal sink config.
+        let internal = fixture["direct_internal_sink_cases"].as_array().unwrap();
+        assert_eq!(internal.len(), 4);
         for case in fixture["cases"].as_array().unwrap() {
             let request = json!({"sink_uri":case["uri"],"replica_config":case["replica_config"]});
             let bound =
@@ -1811,13 +2065,37 @@ mod tests {
             } else {
                 spec.simple.as_ref().unwrap().checksum
             };
+            let projected = internal
+                .iter()
+                .find(|sink| {
+                    sink["protocol"] == case["protocol"]
+                        && sink["sink_integrity_level"] == case["legacy_integrity_level"]
+                })
+                .unwrap();
             assert_eq!(
                 checksum,
-                case["enable_row_checksum"].as_bool().unwrap(),
+                projected["enable_row_checksum"].as_bool().unwrap(),
                 "native effective codec checksum {} {}",
                 case["protocol"],
                 case["name"]
             );
+            if case["protocol"] == "avro" && checksum {
+                for (key, invalid) in [
+                    ("enable-tidb-extension=true", "enable-tidb-extension=false"),
+                    (
+                        "decimal-handling-mode=string",
+                        "decimal-handling-mode=precise",
+                    ),
+                    (
+                        "unsigned-handling-mode=string",
+                        "unsigned-handling-mode=long",
+                    ),
+                ] {
+                    let uri = case["uri"].as_str().unwrap().replace(key, invalid);
+                    let error = crate::mq::Spec::native(&uri, &prepared.replica).unwrap_err();
+                    assert!(error.to_string().contains("Avro row checksums"), "{error}");
+                }
+            }
         }
     }
 }

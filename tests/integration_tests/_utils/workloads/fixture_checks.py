@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import unquote, urlsplit
 
 
 def sql_contains(needle, *, expected):
@@ -69,15 +70,29 @@ RUNTIME_FAILURE = re.compile(
     rb"|^(?:==\d+==)?(?:WARNING|ERROR|SUMMARY): (?:Thread|Address|Memory|Leak)Sanitizer:"
 )
 
+CONSUMER_FAILURE = re.compile(rb"^Traceback \(most recent call last\):|^cdc_\w+_consumer: error:")
 
-def logs(directory):
-    for path in sorted(Path(directory).glob("stdout*.log")):
+
+def check_output_files(paths, label, *failures):
+    for path in sorted(paths):
         with path.open("rb") as content:
             for number, line in enumerate(content, 1):
-                if RUNTIME_FAILURE.match(line):
-                    print(f"CDC runtime failure in {path}:{number}", file=sys.stderr)
+                if any(pattern.match(line) for pattern in failures):
+                    print(f"{label} failure in {path}:{number}", file=sys.stderr)
                     return 1
     return 0
+
+
+def consumer_logs(directory):
+    # Consumers run in the background. A comparison can still succeed if
+    # another feed delivered the rows or the consumer died after a write.
+    paths = Path(directory).glob("cdc_*_consumer_stdout*.log")
+    return check_output_files(paths, "Consumer", CONSUMER_FAILURE, RUNTIME_FAILURE)
+
+
+def logs(directory):
+    paths = Path(directory).glob("stdout*.log")
+    return check_output_files(paths, "CDC runtime", RUNTIME_FAILURE) or consumer_logs(directory)
 
 
 def changefeed_state(endpoint, name, expected, error="", *tls_options):
@@ -147,6 +162,14 @@ def coordinator_and_maintainer(address, name, retries):
 
 
 def redo_resolved_ts(_changefeed, checkpoint, storage, directory):
+    # A local redo writer creates its directories before publishing any files.
+    # Return a failed probe until there is something for the CLI to inspect.
+    uri = urlsplit(storage)
+    if uri.scheme == "file" and not uri.netloc and uri.path.startswith("/"):
+        root = Path(unquote(uri.path))
+        if not any(entry.is_file() for entry in root.rglob("*")):
+            print(f"Waiting for the first local redo file before checking resolved ts against {checkpoint}")
+            return 1
     result = subprocess.check_output(
         ["cdc", "redo", "meta", f"--storage={storage}", f"--tmp-dir={directory}"], text=True
     )

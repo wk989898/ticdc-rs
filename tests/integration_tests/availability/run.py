@@ -519,11 +519,7 @@ def main():
             print("test_kill_capture: pass", flush=True)
             case.call("cleanup_process", case.binary)
 
-        # test_hang_up_caputre starts two captures and hang up the working one by
-        # send SIGSTOP signal to the process.
-        # We expect the task is rebalanced to the live capture and the data continues
-        # to replicate.
-
+        # The successor must replicate while the original writer is still suspended.
         def test_hang_up_capture():
             nonlocal capture_id, owner_id, owner_pid
             print("run test case test_hang_up_capture", flush=True)
@@ -548,6 +544,13 @@ def main():
             )
             print("owner pid:", owner_pid, flush=True)
             print("owner id", owner_id, flush=True)
+            # Prove the first process has started replicating before suspending
+            # it. Election alone can precede acquisition of the SQL writer lock.
+            case.sql("UPDATE test.availability1 SET val=20 WHERE id=2;")
+            case.wait_for(
+                int(max_retries),
+                lambda: nonempty("select id from test.availability1 where id=2 and val=20") in (None, 0),
+            )
             # start the second capture
             print("Start to run another server", flush=True)
             case.server("--addr", "127.0.0.1:8301", "--logsuffix", "test_hang_up_capture.server2")
@@ -557,8 +560,7 @@ def main():
                     [
                         ((case.binary, "cli", "capture", "list"), {"stderr": -2}),
                         (("grep", "-v", owner_id), {}),
-                        (("grep", "-v", "cluster_id"), {}),
-                        (("grep", "id"), {}),
+                        (("grep", '"id"'), {}),
                     ],
                     check=False,
                 )
@@ -573,12 +575,19 @@ def main():
                 capture=True,
             )
             case.call("kill", "-STOP", owner_pid)
-            case.sql("REPLACE INTO test.availability1(id, val) VALUES (3, 3);")
+            try:
+                case.sql("REPLACE INTO test.availability1(id, val) VALUES (3, 3);")
+                case.wait_for(
+                    int(max_retries),
+                    lambda: nonempty("select id, val from test.availability1 where id=3 and val=3") in (None, 0),
+                )
+            finally:
+                case.call("kill", "-CONT", owner_pid)
+            case.sql("UPDATE test.availability1 SET val=33 WHERE id=3;")
             case.wait_for(
                 int(max_retries),
-                lambda: nonempty("select id, val from test.availability1 where id=3 and val=3") in (None, 0),
+                lambda: nonempty("select id from test.availability1 where id=3 and val=33") in (None, 0),
             )
-            case.call("kill", "-CONT", owner_pid)
             print("test_hang_up_capture: pass", flush=True)
             case.call("cleanup_process", case.binary)
 

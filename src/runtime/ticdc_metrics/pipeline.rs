@@ -332,11 +332,11 @@ pub(crate) fn lock_scan(found: usize, elapsed: Duration) {
         .observe(elapsed.as_secs_f64());
 }
 
-pub(crate) fn lock_resolve(resolved: bool, elapsed: Duration) {
+pub(crate) fn lock_resolve(resolved: usize, elapsed: Duration) {
     METRICS
         .locks
         .with_label_values(&["resolved"])
-        .inc_by(u64::from(resolved));
+        .inc_by(resolved as u64);
     METRICS
         .lock_time
         .with_label_values(&["resolve"])

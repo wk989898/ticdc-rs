@@ -433,9 +433,7 @@ impl Target {
                     .reconcile_broker_admissions(id, spec, &mut down)
                     .await?;
             }
-            let mut tx = down.begin().await?;
-            crate::mq::topic_group::retire_feed(&mut tx, spec, &self.key).await?;
-            tx.commit().await?;
+            crate::mq::topic_group::retire_feed(&mut down, spec, &self.key).await?;
         }
         let mut tx = down.begin().await?;
         for table in [
@@ -491,7 +489,7 @@ pub(super) async fn connect_mutating(
         &mut down,
         config.authority.as_ref(),
         &crate::sql_session::Role::Control.key(key),
-        config.mq.is_none().then_some(cluster),
+        config.sql_source(cluster),
     )
     .await?;
     Ok(down)

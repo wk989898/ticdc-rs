@@ -275,9 +275,9 @@ pub(super) async fn catalog(manager: &Manager, id: &str) -> Result<crate::catalo
 async fn published_catalog(manager: &Manager, id: &str) -> Result<Option<crate::catalog::Catalog>> {
     let config = manager.config(id);
     if config.native_sql() {
-        return Ok(crate::catalog::native::read(&config, &manager.key(id))
+        return Ok(crate::catalog::native::current(&config, &manager.key(id))
             .await?
-            .map(|state| state.catalog));
+            .map(|(_, catalog)| catalog));
     }
     let mut down = manager.connect(id).await?;
     let schema: std::result::Result<Option<String>, sqlx::Error> =

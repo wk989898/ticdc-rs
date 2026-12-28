@@ -5,26 +5,71 @@
 use super::*;
 use crate::presence::{Authority, ManifestStore};
 
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub(crate) struct State {
     pub ts: u64,
     pub catalog: Catalog,
     pub pending: Option<(u64, String)>,
-    #[serde(default)]
+    // The intent covers every range of these physical tables. Other tables
+    // must not acquire the DDL's inclusive DML boundary during a merge.
+    blocked: Vec<i64>,
     pub reset: Option<String>,
-    #[serde(default)]
-    witness: Option<Value>,
 }
 
+impl State {
+    pub(crate) fn pending_for(&self, physical: i64) -> Option<u64> {
+        self.pending
+            .as_ref()
+            .filter(|_| self.blocked.contains(&physical))
+            .map(|(ts, _)| *ts)
+    }
+
+    pub(crate) fn check_pending(&self, ts: u64) -> Result<()> {
+        ensure!(
+            self.ts.checked_add(1) == Some(ts)
+                && self
+                    .pending
+                    .as_ref()
+                    .is_some_and(|(pending, _)| *pending == ts),
+            "DDL intent changed"
+        );
+        Ok(())
+    }
+}
+
+// A suspended process cannot release its advisory locks even after its etcd
+// lease expires. Bound only idle time between statements. A running query
+// must still finish and the successor must acquire the actual session lock.
+pub(crate) const LOCK_IDLE_LIMIT: Duration = Duration::from_secs(60);
+
 pub(crate) async fn lock(down: &mut MySqlConnection, owner: &Authority, role: &str) -> Result<()> {
+    acquire(down, owner, role, 0).await
+}
+
+async fn acquire(
+    down: &mut MySqlConnection,
+    owner: &Authority,
+    role: &str,
+    mut retries: usize,
+) -> Result<()> {
+    let key = crate::sql_session::name(role);
     owner.check().await?;
-    let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,5)")
-        .bind(crate::sql_session::name(role))
-        .fetch_one(&mut *down)
+    sqlx::query("SET SESSION wait_timeout=LEAST(@@SESSION.wait_timeout, ?)")
+        .bind(LOCK_IDLE_LIMIT.as_secs())
+        .execute(&mut *down)
         .await?;
-    ensure!(held == Some(1), "previous SQL writer still owns {role}");
-    owner.check().await
+    loop {
+        let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,5)")
+            .bind(&key)
+            .fetch_one(&mut *down)
+            .await?;
+        if held == Some(0) && retries > 0 {
+            retries -= 1;
+            owner.check().await?;
+            continue;
+        }
+        ensure!(held == Some(1), "previous SQL writer still owns {role}");
+        return owner.check().await;
+    }
 }
 
 pub(crate) async fn unlock(down: &mut MySqlConnection, role: &str) -> Result<()> {
@@ -42,7 +87,9 @@ pub(crate) async fn claim(
     feed: &str,
     source: u64,
 ) -> Result<()> {
-    crate::resume::check_target(down, source).await?;
+    if let Some(source) = config.sql_source(source) {
+        crate::resume::check_target(down, source).await?;
+    }
     let owner = config.authority.as_ref().context("missing SQL owner")?;
     lock(down, owner, feed).await?;
     // A control connection can outlive the root socket during failover.
@@ -63,22 +110,10 @@ fn store(config: &Config, feed: &str) -> Result<ManifestStore> {
         .checkpoint_store(&progress.catalog_key(feed)))
 }
 
-fn decode(bytes: &[u8]) -> Result<State> {
-    let state: State = serde_json::from_reader(zstd::stream::Decoder::new(bytes)?)?;
-    ensure!(
-        state.catalog.catalog_version == 1
-            && state.ts > 0
-            && state
-                .pending
-                .as_ref()
-                .is_none_or(|(ts, _)| state.ts.checked_add(1) == Some(*ts)),
-        "invalid native catalog boundary"
-    );
-    Ok(state)
-}
-
 pub(super) mod history;
-pub(crate) use history::{barrier, pending_ts, physical_catalog};
+pub(crate) use history::{
+    barrier, current, encode as encode_snapshot, pending_ts, physical_catalog, ready_catalog,
+};
 
 pub(crate) async fn read(config: &Config, feed: &str) -> Result<Option<State>> {
     let mut store = store(config, feed)?;
@@ -96,24 +131,26 @@ pub(crate) async fn reset(
     config: &Config,
     feed: &str,
     plan: &crate::resume::Plan,
+    shared: &ManifestStore,
     down: &mut MySqlConnection,
 ) -> Result<()> {
     let mut store = store(config, feed)?;
     let previous = store.load().await?;
     if let Some(bytes) = &previous {
-        if history::read(config, &store, bytes).await?.reset.as_ref() == Some(&plan.token) {
+        if history::reset_matches(bytes, &plan.token)? {
             return Ok(());
         }
     }
+    let catalog = plan.load_schema(shared).await?;
     clear_markers(config, feed, down).await?;
     history::snapshot(
         config,
         &mut store,
         &State {
             ts: plan.ts,
-            catalog: serde_json::from_value(plan.schema.clone())?,
+            catalog,
             pending: None,
-            witness: None,
+            blocked: vec![],
             reset: Some(plan.token.clone()),
         },
         previous.as_deref(),
@@ -126,6 +163,7 @@ pub(crate) async fn clear_markers(
     feed: &str,
     down: &mut MySqlConnection,
 ) -> Result<()> {
+    crate::syncpoint::clear_native(config, feed).await?;
     if let Some(identity) = crate::ddl_ts::Identity::managed_scoped(
         config.authority.as_ref(),
         feed,
@@ -153,23 +191,7 @@ pub(super) async fn initialize(
         config.check_baseline(start)?;
         let ts = config.recovery_checkpoint(feed, start).await?;
         let selected = snapshot(config, spec, pd, feed, ts).await?;
-        let mut catalog = Catalog {
-            catalog_version: 1,
-            filter: spec.clone(),
-            table_route: config.table_route.clone(),
-            force_replicate: config.force_replicate,
-            next_key: 1,
-            tables: vec![],
-            views: selected.views,
-        };
-        let filter = config.event_filter.compile()?;
-        for schema in selected.tables {
-            let table = Table::from_value(&schema, "", "")?;
-            catalog.add(&table)?;
-            catalog.tables.last_mut().unwrap().filtered_data =
-                config.bdr_mode || filter.divergent(&table);
-        }
-        catalog.route_tables()?;
+        let catalog = Catalog::baseline(config, spec, selected.tables, selected.views)?;
         if !(config.keyspace.is_some() && config.checkpoint_override) && ts == start {
             clear_markers(config, feed, down).await?;
         }
@@ -177,7 +199,7 @@ pub(super) async fn initialize(
             ts,
             catalog,
             pending: None,
-            witness: None,
+            blocked: vec![],
             reset: None,
         };
         history::snapshot(config, &mut store, &state, previous.as_deref()).await?;
@@ -194,7 +216,7 @@ pub(super) async fn initialize(
         "catalog replication mode changed"
     );
     pd.protect(feed, ts).await?;
-    if state.catalog.filter != *spec || state.catalog.table_route != config.table_route {
+    if state.catalog.needs_reselection(spec, config)? {
         ensure!(
             state.pending.is_none(),
             "selection update has an unfinished DDL intent"
@@ -250,17 +272,18 @@ pub(super) async fn rename(
     feed: &str,
     before: &Catalog,
     changes: &[&Change],
+    views: &[(Table, Table)],
     replay: bool,
     pd: &mut Pd,
     ts: u64,
 ) -> Result<()> {
-    if changes.len() == 1 && changes[0].ddl.single_rename() {
+    if views.is_empty() && changes.len() == 1 && changes[0].ddl.single_rename() {
         return changes[0].ddl.execute(down, feed, replay).await;
     }
     let mut clauses = Vec::new();
     let mut final_names = Vec::new();
     let mut old_tables = Vec::new();
-    for (i, change) in changes.iter().enumerate() {
+    for change in changes {
         let old = before
             .tables
             .iter()
@@ -271,6 +294,29 @@ pub(super) async fn rename(
         crate::schema_ddl::bootstrap_table(down, pd.clone(), ts, next, config.authority.as_ref())
             .await?;
 
+        old_tables.push(old);
+    }
+    // A mixed RENAME is atomic. Keep temporary view names in their own
+    // database, and include them in the same replay proof as the tables.
+    let moves = old_tables
+        .iter()
+        .zip(changes)
+        .map(|(old, c)| (old, &c.ddl.table))
+        .chain(views.iter().map(|(old, new)| (old, new)))
+        .collect::<Vec<_>>();
+    for (i, (old, next)) in moves.iter().enumerate() {
+        if i >= changes.len()
+            && !moves
+                .iter()
+                .any(|(other, _)| other.target_qualified() == next.target_qualified())
+        {
+            clauses.push(format!(
+                "{} TO {}",
+                old.target_qualified(),
+                next.target_qualified()
+            ));
+            continue;
+        }
         let tmp = format!(
             "{}.{}",
             quote(old.target_db()),
@@ -278,21 +324,19 @@ pub(super) async fn rename(
         );
         clauses.push(format!("{} TO {tmp}", old.target_qualified()));
         final_names.push(format!("{tmp} TO {}", next.target_qualified()));
-        old_tables.push(old);
     }
     // One disappearing name proves whether the entire atomic RENAME ran.
     // For a closed cycle, follow a moving table by physical ID instead.
-    let complete = if let Some(old) = old_tables.iter().find(|old| {
-        !changes
+    let complete = if let Some((old, _)) = moves.iter().find(|(old, _)| {
+        !moves
             .iter()
-            .any(|c| c.ddl.table.target_qualified() == old.target_qualified())
+            .any(|(_, next)| next.target_qualified() == old.target_qualified())
     }) {
         replay && sqlx::query_scalar::<_,i64>("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=? AND table_name=?")
             .bind(old.target_db()).bind(old.target_name()).fetch_one(&mut *down).await? == 0
-    } else if let Some((old, change)) = old_tables
+    } else if let Some((old, next)) = moves
         .iter()
-        .zip(changes)
-        .find(|(old, c)| old.target_qualified() != c.ddl.table.target_qualified())
+        .find(|(old, next)| old.target_qualified() != next.target_qualified())
     {
         let id = physical_id(down, old).await?;
         let saved = witness(config, feed, ts, json!(id))
@@ -303,7 +347,7 @@ pub(super) async fn rename(
             false
         } else {
             ensure!(
-                physical_id(down, &change.ddl.table).await? == saved,
+                physical_id(down, next).await? == saved,
                 "ambiguous cyclic RENAME result"
             );
             true
@@ -320,6 +364,15 @@ pub(super) async fn rename(
     }
     for change in changes {
         ddl::validate(down, &change.ddl.table).await?;
+    }
+    for (_, next) in views {
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=? AND table_name=? AND table_type='VIEW'")
+            .bind(next.target_db()).bind(next.target_name()).fetch_one(&mut *down).await?;
+        ensure!(
+            count == 1,
+            "missing renamed view {}",
+            next.target_qualified()
+        );
     }
     Ok(())
 }
@@ -345,10 +398,15 @@ pub(crate) async fn claim_lane(
     authority: &Authority,
     feed: &str,
     role: &str,
-    source: u64,
+    source: Option<u64>,
 ) -> Result<u64> {
-    crate::resume::check_target(down, source).await?;
-    lock(down, authority, &lane(feed, role)).await?;
+    if let Some(source) = source {
+        crate::resume::check_target(down, source).await?;
+    }
+    // Unrelated active spans can hash to the same SQL lane. Give a busy
+    // lane two more turns without tearing down the whole feed. Each wait
+    // is fenced separately. Root ownership and recovery drains never retry.
+    acquire(down, authority, &lane(feed, role), 2).await?;
     Ok(sqlx::query_scalar("SELECT CONNECTION_ID()")
         .fetch_one(down)
         .await?)
@@ -378,28 +436,6 @@ pub(crate) async fn drain(down: &mut MySqlConnection, owner: &Authority, feed: &
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn pending_ddl_must_directly_follow_the_catalog_checkpoint() {
-        let state = json!({
-            "ts": 41,
-            "catalog": {"catalog_version":1,"filter":{"rules":["*.*"]},"next_key":1,"tables":[]},
-            "pending": [42,"job"],
-            "witness": 123
-        });
-        let encode =
-            |value: &Value| zstd::stream::encode_all(value.to_string().as_bytes(), 1).unwrap();
-        let saved = decode(&encode(&state)).unwrap();
-        assert_eq!(saved.pending, Some((42, "job".to_string())));
-        assert_eq!(saved.witness, Some(json!(123)));
-        let streamed = decode(&history::encode(&saved).unwrap()).unwrap();
-        assert_eq!(streamed.pending, saved.pending);
-        assert_eq!(streamed.witness, saved.witness);
-        assert_eq!(streamed.ts, saved.ts);
-        let mut invalid = state;
-        invalid["ts"] = json!(42);
-        assert!(decode(&encode(&invalid)).is_err());
-    }
 
     #[test]
     fn ordered_writers_do_not_wait_on_the_same_session_lock() {

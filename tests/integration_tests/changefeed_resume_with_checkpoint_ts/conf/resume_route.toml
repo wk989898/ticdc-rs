@@ -1,0 +1,13 @@
+bdr-mode = true
+
+[filter]
+rules = ["test.resume_source"]
+
+[[filter.event-filters]]
+matcher = ["test.resume_source"]
+ignore-event = ["delete"]
+
+[[sink.dispatchers]]
+matcher = ["test.resume_source"]
+target-schema = "test"
+target-table = "resume_target"

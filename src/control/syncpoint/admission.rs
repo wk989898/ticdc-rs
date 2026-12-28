@@ -28,15 +28,25 @@ impl Delivery {
         }
         // A restart can revisit a point whose sink write has already begun.
         // Complete that write; OnDrop only applies to queued control events.
-        let mut session = crate::sql_control::Session::open(
-            self.pool.clone(),
-            self.authority.as_ref(),
-            &self.feed,
-            format!("{}/syncpoint-admission", self.feed),
-        )
-        .await?;
-        let saved = pending(&mut session, &self.feed).await?;
-        session.finish().await?;
+        let saved = match &self.pending {
+            pending::Store::Native(store) => {
+                pending::read_native(&mut store.as_ref().clone()).await?
+            }
+            pending::Store::Sql => {
+                let mut session = crate::sql_control::Session::open(
+                    self.pool.clone(),
+                    self.authority.as_ref(),
+                    &self.feed,
+                    format!("{}/syncpoint-admission", self.feed),
+                )
+                .await?;
+                let saved = pending(&mut session, &self.feed).await?;
+                session.finish().await?;
+                saved
+            }
+            #[cfg(test)]
+            pending::Store::Disabled => None,
+        };
         if started(saved, self.ts) {
             return Ok(Admission::Accept);
         }

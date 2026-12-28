@@ -354,7 +354,7 @@ impl Target {
             return self.placement().await;
         }
         let mut down = connect_feed(&self.config.downstream).await?;
-        let source = self.config.mq.is_none().then_some(self.cluster);
+        let source = self.config.sql_source(self.cluster);
         let authority = self.config.authority.as_ref();
         let mut roles = vec![
             crate::sql_session::Role::Control.key(&self.key),
@@ -396,6 +396,7 @@ impl Target {
 
 pub(super) struct ResumeReset {
     pub(super) plan: crate::resume::Plan,
+    pub(super) shared: crate::presence::ManifestStore,
     pub(super) config: Config,
     pub(super) source: Config,
     pub(super) storage: Option<crate::storage::Spec>,
@@ -408,12 +409,19 @@ impl ResumeReset {
         let mut pd = self.source.bound_pd().await?;
         ensure!(pd.cluster_id == self.cluster, "source cluster changed");
         let mut down = lifecycle::connect_mutating(&self.config, &self.key, self.cluster).await?;
-        if self.config.mq.is_none() {
-            crate::resume::check_target(&mut down, pd.cluster_id).await?;
+        if let Some(source) = self.config.sql_source(pd.cluster_id) {
+            crate::resume::check_target(&mut down, source).await?;
         }
         if self.config.native_sql() {
             pd.protect(&self.key, self.plan.ts).await?;
-            crate::catalog::native::reset(&self.config, &self.key, &self.plan, &mut down).await?;
+            crate::catalog::native::reset(
+                &self.config,
+                &self.key,
+                &self.plan,
+                &self.shared,
+                &mut down,
+            )
+            .await?;
             return Ok(pd);
         }
         crate::worker::metadata(&mut down).await?;
@@ -428,6 +436,7 @@ impl ResumeReset {
         };
         pd.protect(&self.key, point).await?;
         if !applied {
+            let schema = self.plan.load_schema(&self.shared).await?;
             crate::worker::cancel_stale_ddl(&mut down, &self.key, self.config.authority.as_ref())
                 .await?;
             crate::catalog::cleanup_witness(&mut down, &self.key, true).await?;
@@ -460,7 +469,7 @@ impl ResumeReset {
                     .await?;
             }
             self.plan
-                .apply(&mut down, &self.key, self.config.mq.is_none())
+                .apply(&mut down, &self.key, self.config.mq.is_none(), schema)
                 .await?;
         }
         Ok(pd)

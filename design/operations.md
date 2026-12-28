@@ -181,7 +181,7 @@ error text associated with current error codes.
 Native SQL catalog commits log the version count, compressed record size,
 head size, head encoding time and remaining head capacity. The 1 MiB limit
 applies to the head. Below 10% free space the log level rises to WARN.
-See [SQL schema history](#sql-schema-history) for recovery and upgrade details.
+See [SQL schema history](#sql-schema-history) for details on recovery.
 
 The coordinator normally waits one second between checkpoint writes. When a feed
 catches up by at least one second of source time and covers newly synced data,
@@ -316,7 +316,7 @@ paths are resolved on the capture host.
 | Kafka Canal-JSON | `kafka://127.0.0.1:9092/items-canal?protocol=canal-json` |
 | Pulsar Canal-JSON | `pulsar://127.0.0.1:6650/items?protocol=canal-json` |
 | Local CSV | `file:///absolute/path/to/items-export?protocol=csv` |
-| S3-compatible Canal-JSON | `s3://my-bucket/items-export?protocol=canal-json` |
+| Canal-JSON via the S3 API | `s3://my-bucket/items-export?protocol=canal-json` |
 
 Quote sink URIs in the shell, especially when they include `&`. Kafka Confluent Avro also requires the corresponding
 schema registry configuration. The `decode-open`, `decode-canal`, `decode-simple`, `decode-avro`, `decode-debezium`,
@@ -399,16 +399,9 @@ Check the active layout in `node_store.sorter_txn` at `GET /api/rust/source/subs
 | `cargo build --locked --release` | Physical table, then commit TSO | Table dispatchers may commit independently. |
 | `cargo build --locked --release --features sorter-txn` | Commit TSO, then start TSO and DML rank | DML may execute concurrently. Complete transactions commit in ascending commit TSO order per changefeed. |
 
-The server rejects the former `--sorter-txn` flag and top-level `sorter-txn` TOML key.
-Remove `transaction-atomicity=ordered` from the sink URI and changefeed configuration.
+The build must match the sorter mode of every SQL changefeed in the cluster, including paused feeds.
 Transaction mode requires SQL redo disabled and `scheduler.enable-table-across-nodes = false`.
 Other sink protocols retain their delivery semantics.
-
-Upgrade all captures together. To change modes, establish a consistent downstream baseline
-and retire the old SQL feeds under their original mode. Stop all captures and allow their
-leases to expire before starting the new mode. A restart with incompatible persisted SQL
-feeds fails, including paused feeds. When upgrading a legacy cluster with mixed feed modes,
-separate the two groups before upgrading. Preserve source history during the cutover.
 
 For [ordered SQL transactions](architecture.md#ordered-sql-transactions), use a transactional target.
 Use ROW binlogging on MySQL. STATEMENT can reject sink metadata writes with error 1665.
@@ -436,7 +429,12 @@ TiDB changefeeds without redo keep the catalog and pending DDL there too. The do
 metadata tables are `tidb_cdc.ddl_ts_v1` for enabled DDL tracking and
 `tidb_cdc.syncpoint_v1` for enabled syncpoints. No Active-Active progress table is created.
 Takeover waits for previous SQL sessions to release their named locks.
-A blocked transaction can delay recovery until the downstream lock wait expires.
+Native SQL writers limit their session's idle timeout to 60 seconds, preserving a
+shorter server setting. This lets the downstream release locks held by a suspended
+capture. A healthy maintainer pings its catalog connection every 20 seconds during
+streaming, even when there are no changes. The idle timeout does not interrupt an
+active query. A blocked transaction can delay recovery until the downstream lock
+wait expires.
 
 If etcd has no catalog for this changefeed generation, the maintainer rebuilds it
 from upstream at the later of the configured start timestamp and the confirmed
@@ -466,17 +464,35 @@ data past its GC safe point.
 The shared catalog head in PD etcd belongs to one changefeed generation.
 Snapshots, changes and DDL intents use compressed records split into chunks of
 at most 512 KiB. Each write checks ownership and the previous head revision.
-Only the final head transaction makes staged chunks visible. Allow space in
+The final head transaction publishes the selected chunks and removes partial
+uploads from competing writers at that revision. Allow space in
 etcd for two snapshot generations and temporary staging. On an unencrypted
 capture, `schema-store/` under the data directory caches verified records by
 cluster, keyspace and digest across sorter restarts. A new capture, a missing
 cache entry or a checksum failure triggers a read from etcd. Encrypted captures
 skip the local cache.
 
-This release can read the previous single-value catalog. The next DDL, reset or
-selection change migrates it. Older binaries cannot read the new format. Upgrade
-all captures that can own a feed before resuming writes. Keep a consistent
-backup of etcd and downstream state if a downgrade is required.
+When resuming with an explicit checkpoint, the coordinator stages a compressed
+snapshot in PD etcd before updating the changefeed manifest. The 1 MiB manifest
+limit still applies to task configuration and the snapshot reference. The
+snapshot itself can span multiple 512 KiB chunks. Allow space for the temporary
+snapshot alongside the old catalog and the new baseline. A successor can
+continue the published reset using its token and checkpoint. Completing,
+replacing or removing the plan retires its chunks in the same transaction.
+An interrupted upload that did not publish a plan is cleaned up on the next
+manifest commit. If staging fails before publication, the coordinator releases
+its temporary GC protection. An uncertain manifest commit keeps this protection
+until recovery or expiry.
+
+SQL bootstrap reads the catalog head and confirmed coordinator checkpoint to
+choose a retry point. If either read fails, recovery retries the lookup. A
+missing catalog uses the configured checkpoint override or start timestamp
+as the baseline.
+
+A table that has skipped row changes can remain different from the source even
+after removing the filter. Selection changes preserve that information for
+retained tables. Adding a row filter or enabling BDR also marks newly affected
+tables when the selection and target names stay the same.
 
 #### Standalone and redo recovery
 
@@ -500,10 +516,11 @@ Each new sorter session rebuilds its local cache from the changefeed checkpoint,
 
 Each managed capture owns one [event store](architecture.md#capture-local-event-store) in
 `<data-dir>/event-store/session-<uuid>`. Standalone runs use isolated sorter directories.
-The default `sorter-lsm` backend uses atomic RocksDB batches with WAL disabled. Builds with
+The default `sorter-lsm` backend uses four RocksDB shards with WAL disabled for event data.
+Each shard commits its own batch. The capture publishes the batch after all shards succeed. Builds with
 `sorter-btree` select redb. Preserve the confirmed checkpoint and required source history.
 The capture sizes the event store internally. RocksDB uses a shared 1 GiB block cache and up to
-sixteen 64 MiB write buffers. The redb backend uses a 1 GiB cache. Queues, connections
+four 64 MiB write buffers per shard (1 GiB total). The redb backend uses a 1 GiB cache. Queues, connections
 and other process allocations use additional memory. Large values can spill to disk
 without an additional resident payload cache.
 
@@ -514,7 +531,7 @@ Monitor free space in the data directory and allow headroom for compaction and s
 A full filesystem can affect all feeds on that capture.
 
 Inspect `GET /api/rust/source/subscriptions` on each capture. The `node_store` object reports
-`backend`, `active_namespaces`, `live_bytes` (including `spill_bytes`) and
+`backend`, `db_count`, `active_namespaces`, `live_bytes` (including `spill_bytes`) and
 cumulative `local_dispatches`. Several namespaces can occupy the same database. The cumulative
 `local_source_rows` and `local_source_bytes` count references admitted by each local reader.
 Two feeds borrowing 100 rows each add 200 to the row counter. The node charges the raw data once.
@@ -525,7 +542,7 @@ When a downstream stalls, `shared_producers[].pinned_intervals` shows how many l
 protect raw data from reclamation. Check each subscriber's progress when investigating disk growth.
 Setting `enable-data-sharing = false`
 in the server's `[debug.event-store]` section disables upstream subscription sharing. The capture
-continues to use one database and can still dispatch local SQL reads directly.
+continues to share its event store and can still dispatch local SQL reads directly.
 
 Keep the SQL metadata schema and any required redo archive when restarting or moving a workload. For managed
 failover the manifest can be recovered from PD's etcd. The local sorter and remote redo cache have different

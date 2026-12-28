@@ -94,6 +94,15 @@
               }
             },
             {
+              "name": "allow_same_cluster",
+              "omit_empty": true,
+              "schema": {
+                "kind": "bool",
+                "nullable": true,
+                "pointer": true
+              }
+            },
+            {
               "name": "case_sensitive",
               "omit_empty": true,
               "schema": {
@@ -316,6 +325,15 @@
                 "fields": [
                   {
                     "name": "protocol",
+                    "omit_empty": true,
+                    "schema": {
+                      "kind": "string",
+                      "nullable": true,
+                      "pointer": true
+                    }
+                  },
+                  {
+                    "name": "ddl_dispatch_rule",
                     "omit_empty": true,
                     "schema": {
                       "kind": "string",
@@ -942,6 +960,15 @@
                               },
                               {
                                 "name": "avro_enable_watermark",
+                                "omit_empty": true,
+                                "schema": {
+                                  "kind": "bool",
+                                  "nullable": true,
+                                  "pointer": true
+                                }
+                              },
+                              {
+                                "name": "avro_include_before_value",
                                 "omit_empty": true,
                                 "schema": {
                                   "kind": "bool",
@@ -1643,6 +1670,33 @@
                           "name": "output_old_value",
                           "schema": {
                             "kind": "bool"
+                          }
+                        },
+                        {
+                          "name": "decimal_handling_mode",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "bigint_unsigned_handling_mode",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
+                          }
+                        },
+                        {
+                          "name": "binary_handling_mode",
+                          "omit_empty": true,
+                          "schema": {
+                            "kind": "string",
+                            "nullable": true,
+                            "pointer": true
                           }
                         }
                       ],

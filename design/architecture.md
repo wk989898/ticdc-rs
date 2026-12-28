@@ -73,9 +73,9 @@ election and placement service. [Server](../src/control/server/mod.rs) · [Maint
   [Coordinator lifecycle](../src/control/server/lifecycle.rs) · [Maintainer lifecycle](../src/control/server/maintainer/lifecycle.rs)
 
 Captures in the same managed cluster use the same CDC cluster ID and source identity with separate local data
-directories. Their advertised addresses must be reachable by peers. Changing a sink or resetting progress has
-compatibility checks because previous data, routing, and checkpoint state can be bound to the original
-configuration. [Server options](../src/control/server_options/mod.rs) · [Sink binding](../src/config/config_binding.rs)
+directories. Their advertised addresses must be reachable by peers. Before changing a sink or resetting progress,
+the server checks whether existing data, routing, or checkpoints depend on the original configuration.
+[Server options](../src/control/server_options/mod.rs) · [Sink binding](../src/config/config_binding.rs)
 
 ## Source, snapshot, and transaction ordering
 
@@ -121,16 +121,29 @@ validated recovery state, and can rescan TiKV while the required MVCC history re
 
 ### Capture-local event store
 
-Each managed capture opens one sorter database under `<data-dir>/event-store/session-<uuid>`.
+Each managed capture opens one event store under `<data-dir>/event-store/session-<uuid>`.
+With RocksDB, the store opens four databases in `rocksdb/0000` through `rocksdb/0003`.
+Each has a write queue and two workers. As in TiCDC's EventStore, the shard is
+`SeaHash(little-endian physical table ID || comparable span start) % 4`.
+A whole table uses the comparable record prefix. The NextGen hash includes the transactional
+keyspace prefix in the encoded start key. A writer keeps its original routing
+when it reuses buffered rows across a reconnect. The redb backend uses one database.
+
+A writer submits one batch to each affected shard and waits for every result. Readers
+take the shard snapshots together under the publication locks of the namespaces they
+read, including borrowed sources. Scans merge the ordered shard iterators before applying
+pending edits. A failed write makes that namespace unavailable for new reads and writes.
+Existing snapshots stay valid. Recovery uses a new namespace and the confirmed checkpoint.
+
 Source producers, maintainers and dispatcher staging areas lease separate eight-byte key prefixes.
 The storage layer scopes point reads, scans, writes and range deletion to the lease. The last reader
 releases the prefix. A restart opens a new session and recovers from confirmed progress.
 
-A producer stores each committed event once for compatible subscriptions. The upstream,
+A producer stores each committed event once for all its subscribers. The upstream,
 keyspace, before-image requirements, loop filter and sorter settings must agree. The producer's
 physical ranges must cover the request and its retained interval must include the requested start TSO.
 Nonuniform recovery positions use a private producer. The capture fixes one index layout when
-it opens its database. All namespaces and their readers inherit that layout, regardless of
+it opens its event store. All namespaces and their readers inherit that layout, regardless of
 which changefeed subscribes first. Transaction-mode range probes filter raw keys within the commit window.
 
 For a local subscription, the capture verifies a single-use offer bound to the subscription. It sends
@@ -223,8 +236,8 @@ A scan for timestamps, counts or logical sizes copies only the length header
 from the value. A row scan reads the payload from the same iterator. Delivery
 decisions are stored only when needed and belong to the consuming writer.
 Pending two-phase commit records and large payload reference tracking are
-separate. The Rust encoding, namespace leases and shared RocksDB or redb instance
-are private to a capture session. They do not provide Pebble file compatibility.
+separate. The Rust encoding, namespace leases and shared event store
+are private to a capture session.
 
 [Event keys and ranges](../src/capture/sorter/events.rs) · [Reader merge](../src/capture/sorter/inputs.rs)
 
@@ -360,9 +373,8 @@ discards its staging state.
 
 The registration transaction checks for live captures with the opposite sorter mode and publishes
 a marker under the capture lease. This also covers simultaneous startup on an empty cluster.
-The shared manifest records transaction mode once for the cluster. Legacy SQL feeds carrying an
-ordered marker require transaction mode on recovery. Legacy table feeds require table mode.
-Upgrade all readers of the Coordinator progress record together. It can now include the last synced event TSO.
+The shared manifest records transaction mode once for the cluster.
+The Coordinator progress record can include the last synced event TSO.
 
 The guarantee covers incremental DML selected by one changefeed. The source provides row changes
 and commit order, so the order of individual SQL statements inside a transaction can differ.
@@ -376,7 +388,7 @@ stops before that group because the durable checkpoint has only commit-TSO preci
 | --- | --- |
 | MySQL and TiDB | Each writer reports success after COMMIT. Table, Span and ordered dispatchers publish only a contiguous prefix. The Coordinator persists that prefix in etcd. Standalone replication uses a separate etcd key. Native SQL feeds use the downstream DDL marker and optional syncpoint mapping. |
 | Kafka and Pulsar | The broker acknowledges records and all required partition watermarks before the worker reports progress. A crash before persistence can cause duplicate delivery. |
-| File and S3-compatible data storage | The sink publishes schema and data files, advances the corresponding file index, and publishes the watermark before reporting progress. |
+| File storage and object stores with the S3 API | The sink publishes schema and data files, advances the corresponding file index, and publishes the watermark before reporting progress. |
 | Redo | Capture advances its archive frontier after completing archive publication. SQL replay separately advances its checkpoint after applying and committing the eligible records. |
 | Blackhole | The managed capture path tracks progress without writing replicated table data. |
 
@@ -440,7 +452,7 @@ snapshot is included, replay waits for publication of the complete baseline. Ret
 durable delivery boundary. After archive reclamation, replay also needs a baseline at the retained boundary.
 [Apply](../src/sinks/redo/apply.rs) · [Retention](../src/sinks/redo/retirement.rs)
 
-## Configuration, resource limits, and compatibility
+## Configuration and resource limits
 
 - **Network boundaries.** A capture needs network access to the source SQL and status endpoints, PD and the
   advertised TiKV addresses, peer captures in a multi-node deployment, and its sinks. Server TLS and optional client
@@ -450,7 +462,7 @@ durable delivery boundary. After archive reclamation, replay also needs a baseli
   setting is a buffering target with allowances for individual large frames or rows. Process memory, SQL sessions,
   redo storage, and cache files have separate costs. [Sorter limits](../src/capture/sorter/mod.rs) ·
   [Operations guide](operations.md#runtime-state-and-resource-settings)
-- **Compatibility surface.** Protocol, CLI, and API behavior are tested with local fixtures and Classic clusters. Accepted options vary by source, downstream engine, protocol, and sink.
+- **Supported configurations.** Protocol, CLI, and API behavior are tested with local fixtures and Classic clusters. Accepted options vary by source, downstream engine, protocol, and sink.
   Examples of current boundaries include SQL or redo partition exchanges requiring both sides in the feed and
   cross-engine restrictions on some KEY partition operations. Inspect feature-specific tests before relying on an
   uncommon configuration. [Pinned fixtures](../tests/fixtures/) · [Partition handling](../src/schema/partition.rs) ·

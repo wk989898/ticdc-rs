@@ -6,22 +6,7 @@ use std::time::Duration;
 mod coordination;
 pub(crate) use coordination::{coordinated, includes_trigger, required};
 
-pub(crate) async fn accept(
-    down: &mut MySqlConnection,
-    feed: &str,
-    span: &str,
-    ts: u64,
-) -> Result<()> {
-    accept_many(down, feed, &[span.to_owned()], ts, None).await
-}
-
-pub(crate) async fn accept_many(
-    down: &mut MySqlConnection,
-    feed: &str,
-    spans: &[String],
-    ts: u64,
-    authority: Option<&crate::presence::Authority>,
-) -> Result<()> {
+pub(crate) fn validate(spans: &[String], ts: u64) -> Result<()> {
     ensure!(
         ts > 1 && !spans.is_empty() && spans.len() <= 8,
         "invalid DDL participant cohort"
@@ -34,6 +19,17 @@ pub(crate) async fn accept_many(
             == spans.len(),
         "duplicate DDL participant"
     );
+    Ok(())
+}
+
+pub(crate) async fn accept_many(
+    down: &mut MySqlConnection,
+    feed: &str,
+    spans: &[String],
+    ts: u64,
+    authority: Option<&crate::presence::Authority>,
+) -> Result<()> {
+    validate(spans, ts)?;
     let mut tx = down.begin().await?;
     crate::catalog::lock(&mut tx, feed, ts - 1).await?;
     let pending: Option<u64> =

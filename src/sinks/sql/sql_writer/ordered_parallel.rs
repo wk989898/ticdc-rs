@@ -679,7 +679,7 @@ impl Rows<'_> {
                         authority,
                         feed,
                         &role,
-                        pd.cluster_id,
+                        config.sql_source(pd.cluster_id),
                     )
                     .await?;
                 } else {
@@ -687,7 +687,7 @@ impl Rows<'_> {
                         &mut conn,
                         authority,
                         &role,
-                        pd.cluster_id,
+                        config.sql_source(pd.cluster_id),
                         held,
                     )
                     .await?;

@@ -280,6 +280,37 @@ impl AtomicityLevel<'_> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum DdlDispatchRule {
+    PartitionZero,
+    PartitionAll,
+}
+
+impl DdlDispatchRule {
+    pub(crate) fn parse(value: &str, scheme: &str, protocol: &str) -> Result<Self> {
+        let invalid = |message| Error::rule("CDC:ErrSinkInvalidConfig", message);
+        let rule = match value {
+            "partition-zero" => Self::PartitionZero,
+            "partition-all" => Self::PartitionAll,
+            _ => return Err(invalid(format!(
+                "invalid ddl-dispatch-rule {value:?}, expected \"partition-zero\" or \"partition-all\""
+            ))),
+        };
+        if !matches!(scheme, "kafka" | "kafka+ssl") {
+            return Err(invalid(
+                "ddl-dispatch-rule is only supported for Kafka sink".into(),
+            ));
+        }
+        if !matches!(protocol, "canal" | "canal-json") {
+            return Err(invalid(format!(
+                "ddl-dispatch-rule is only supported for canal and canal-json, got {protocol:?}"
+            )));
+        }
+        Ok(rule)
+    }
+}
+
 fn sink_uri(value: &mut Value, uri: &Uri) -> Result<Option<&'static str>> {
     // Creation retains the native precedence rule: URI values are applied even
     // when they conflict with the file, then validation uses the adjusted sink.
@@ -296,25 +327,6 @@ fn sink_uri(value: &mut Value, uri: &Uri) -> Result<Option<&'static str>> {
         ));
     }
     let parsed = protocol(text(&value["protocol"]));
-    if !value["ddl_dispatch_rule"].is_null() {
-        if !matches!(
-            text(&value["ddl_dispatch_rule"]),
-            "partition-zero" | "partition-all"
-        ) {
-            return Err(Error::rule(
-                "CDC:ErrSinkInvalidConfig",
-                "ddl-dispatch-rule must be partition-zero or partition-all",
-            ));
-        }
-        if !matches!(uri.scheme.as_str(), "kafka" | "kafka+ssl")
-            || !matches!(parsed, Some("canal" | "canal-json"))
-        {
-            return Err(Error::rule(
-                "CDC:ErrSinkInvalidConfig",
-                "ddl-dispatch-rule requires Kafka with canal or canal-json",
-            ));
-        }
-    }
     if (mq(&uri.scheme) || storage(&uri.scheme)) && parsed.is_none() {
         return Err(Error::rule(
             "CDC:ErrSinkUnknownProtocol",
@@ -323,6 +335,13 @@ fn sink_uri(value: &mut Value, uri: &Uri) -> Result<Option<&'static str>> {
                 text(&value["protocol"])
             ),
         ));
+    }
+    if !value["ddl_dispatch_rule"].is_null() {
+        DdlDispatchRule::parse(
+            text(&value["ddl_dispatch_rule"]),
+            &uri.scheme,
+            parsed.unwrap_or_default(),
+        )?;
     }
     Ok(parsed)
 }
@@ -671,6 +690,8 @@ where
             "invalid replica config, event-collector-batch-bytes must be set not smaller than 0",
         ));
     }
+    crate::table_route::Isolation::from_replica(&replica)
+        .map_err(|error| Error::invalid(error.to_string()))?;
     Ok(Prepared {
         replica,
         uri,

@@ -47,10 +47,10 @@ pub(crate) fn simple_lowercase(text: &str) -> Cow<'_, str> {
 }
 pub struct Filter(Vec<(bool, Matcher, Matcher, bool)>);
 
-/// The pinned TiCDC DDL allowlist, before table and eligibility filtering.
+/// TiCDC DDL allowlist, before table and eligibility filtering.
 /// An allowed type may still need a runtime implementation in ddl.rs.
 pub(crate) fn ddl_allowed(kind: u64) -> bool {
-    matches!(kind, 1..=15 | 17..=26 | 32 | 33 | 37 | 38 | 41 | 42 | 47 | 60 | 61 | 64 | 65 | 67 | 71 | 72 | 230 | 231)
+    matches!(kind, 1..=15 | 17..=26 | 32 | 33 | 37 | 38 | 41 | 42 | 47 | 60 | 61 | 63..=65 | 67 | 71 | 72 | 230 | 231)
 }
 
 /// TiDB column filters always ignore case, independently of table filters.
@@ -218,7 +218,7 @@ fn system_schema(db: &str) -> bool {
             | "workload_schema"
     )
 }
-fn component(text: &str) -> Result<(String, Option<String>, &str)> {
+pub(crate) fn component(text: &str) -> Result<(String, Option<String>, &str)> {
     let first = text.chars().next().context("empty filter pattern")?;
     if matches!(first, '`' | '"' | '/') {
         let mut value = String::new();
@@ -357,7 +357,7 @@ fn component(text: &str) -> Result<(String, Option<String>, &str)> {
 mod tests {
     use super::*;
     #[test]
-    fn native_ddl_allowlist_covers_every_action_byte() {
+    fn native_ddl_allowlist_adds_recover_schema_to_the_pinned_actions() {
         let native: serde_json::Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/ddl-attributes-native.json"
         ))
@@ -366,11 +366,9 @@ mod tests {
         assert_eq!(actions.len(), 256);
         for (i, action) in actions.iter().enumerate() {
             assert_eq!(action["kind"].as_u64().unwrap(), i as u64);
-            assert_eq!(
-                ddl_allowed(i as u64),
-                action["allowed"].as_bool().unwrap(),
-                "{action}"
-            );
+            // TiCDC e1f7e819 registers ActionRecoverSchema after the pinned fixture.
+            let allowed = action["allowed"].as_bool().unwrap() || i == 63;
+            assert_eq!(ddl_allowed(i as u64), allowed, "{action}");
         }
     }
     #[test]

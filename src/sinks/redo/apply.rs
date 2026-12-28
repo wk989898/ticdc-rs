@@ -493,7 +493,7 @@ async fn execute_ddl(
         Vec::new()
     };
     let tag = feed(id);
-    if matches!(kind, 1 | 2 | 26) {
+    if crate::schema_ddl::is_schema_kind(kind) {
         let db = table_name.get("db-name").text()?;
         if kind == 2 && ext.job.is_some() {
             // Rust archives reserve selected table names, not unrelated target
@@ -1224,6 +1224,7 @@ async fn once_scheduled(
     let online = progress.map(|p| meta.checkpoint.max(*p.borrow()));
     let offline = online.is_none().then_some(location);
     let (mut down, mut checkpoint, mut cursor) = connect_replay(url, &meta, options.start, authority, offline, online).await?;
+    reader.filter_native_recovery(&meta, &mut down).await?;
     if let Some(observer) = observer {
         observer.acknowledged(checkpoint,crate::synced_status::last(&mut down,&feed(&meta.id)).await?);
     }

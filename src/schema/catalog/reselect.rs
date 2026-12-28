@@ -2,6 +2,29 @@
 use super::*;
 
 impl Catalog {
+    pub(super) fn needs_reselection(&self, spec: &Spec, config: &Config) -> Result<bool> {
+        if self.filter != *spec || self.table_route != config.table_route {
+            return Ok(true);
+        }
+        // A DML filter edit can change equality checks without changing
+        // selection or routes. Removing it cannot restore missed rows.
+        if !config.bdr_mode
+            && config.event_filter.event_filters.is_empty()
+            && config.event_filter.ignore_txn_start_ts.is_empty()
+        {
+            return Ok(false);
+        }
+        let filter = config.event_filter.compile()?;
+        for member in &self.tables {
+            if !member.filtered_data
+                && (config.bdr_mode || filter.divergent(member.shared_table()?.as_ref()))
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     pub(super) fn reselected(
         &self,
         spec: &Spec,
@@ -19,16 +42,29 @@ impl Catalog {
                 member.set(&source)?;
             }
         }
-        let tables = selected
-            .tables
-            .iter()
-            .map(|v| Table::from_value(v, "", ""))
-            .collect::<Result<Vec<_>>>()?;
+        let mut ids = std::collections::HashSet::with_capacity(selected.tables.len());
+        let mut tables = Vec::with_capacity(selected.tables.len());
+        for schema in selected.tables {
+            let table = Table::from_value(&schema, "", "")?;
+            ensure!(
+                ids.insert(table.id),
+                "duplicate table in historical selection"
+            );
+            tables.push(table);
+        }
         after
             .tables
-            .retain(|member| tables.iter().any(|table| member.schema["id"] == table.id));
+            .retain(|m| m.schema["id"].as_i64().is_some_and(|id| ids.contains(&id)));
+        let retained: std::collections::HashMap<_, _> = after
+            .tables
+            .iter()
+            .enumerate()
+            .map(|(index, m)| (m.schema["id"].as_i64().unwrap(), index))
+            .collect();
+        let filter = config.event_filter.compile()?;
         for table in tables {
-            if let Some(member) = after.tables.iter().find(|m| m.schema["id"] == table.id) {
+            if let Some(&index) = retained.get(&table.id) {
+                let member = &mut after.tables[index];
                 let saved = member.table()?;
                 ensure!(
                     saved.db == table.db
@@ -36,15 +72,13 @@ impl Catalog {
                         && saved.physical == table.physical,
                     "historical selection differs from the retained physical table"
                 );
+                if !member.filtered_data && (config.bdr_mode || filter.divergent(&table)) {
+                    member.filtered_data = true;
+                    member.parsed = Arc::default();
+                }
                 continue;
             }
-            let key = after.add(&table)?;
-            after
-                .tables
-                .iter_mut()
-                .find(|m| m.key == key)
-                .unwrap()
-                .filtered_data = config.event_filter.compile()?.divergent(&table);
+            after.add_selected(&table, config, &filter)?;
         }
         after.views = selected.views;
         for view in &mut after.views {
@@ -230,6 +264,77 @@ mod tests {
             views,
         }
     }
+    #[test]
+    fn resume_and_reselection_filter_source_names_before_routing() -> Result<()> {
+        let mut config = Config::from_env()?;
+        config.table_route = serde_json::from_value(json!({"rules":[{
+            "matcher":["selection_test.*"], "target-schema":"{schema}_dst", "target-table":"{table}_copy"
+        }]}))?;
+        config.event_filter = serde_json::from_value(json!({"event_filters":[{
+            "matcher":["selection_test.a"], "ignore_event":["insert"]
+        }]}))?;
+        let spec = fixture().filter;
+        let sources = [table(101, "a"), table(102, "b")];
+        for bdr in [false, true] {
+            config.bdr_mode = bdr;
+            let expected =
+                Catalog::baseline(&config, &spec, selected(&sources, vec![]).tables, vec![])?;
+            let bytes = crate::resume::encode_snapshot(
+                "reset",
+                123,
+                selected(&sources, vec![]),
+                Some(&spec),
+                &config,
+            )?;
+            let (_, _, resumed): (String, u64, Catalog) =
+                serde_json::from_reader(zstd::stream::Decoder::new(bytes.as_slice())?)?;
+            let empty = Catalog::baseline(&config, &spec, vec![], vec![])?;
+            let expanded = empty.reselected(&spec, selected(&sources, vec![]), &config)?;
+            let retained = fixture().reselected(&spec, selected(&sources, vec![]), &config)?;
+            for state in [&resumed, &expanded, &retained] {
+                assert_eq!(
+                    serde_json::to_value(state)?,
+                    serde_json::to_value(&expected)?
+                );
+                assert!(state.tables[0].filtered_data);
+                assert_eq!(state.tables[1].filtered_data, bdr);
+                assert_eq!(state.tables[0].table()?.target_db(), "selection_test_dst");
+                assert_eq!(state.tables[1].table()?.target_name(), "b_copy");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn filter_only_update_preserves_historical_divergence_and_table_keys() -> Result<()> {
+        let before = fixture();
+        let mut config = Config::from_env()?;
+        config.event_filter = serde_json::from_value(json!({"event_filters":[{
+            "matcher":["selection_test.a"], "ignore_event":["delete"]
+        }]}))?;
+        assert!(before.needs_reselection(&before.filter, &config)?);
+        let tables = before.tables()?;
+        let after = before.reselected(&before.filter, selected(&tables, vec![]), &config)?;
+        assert!(!after.needs_reselection(&before.filter, &config)?);
+        assert!(after.tables[0].table()?.filtered_data);
+        assert!(!after.tables[1].table()?.filtered_data);
+        config.event_filter = Default::default();
+        assert!(!after.needs_reselection(&before.filter, &config)?);
+        let cleared = after.reselected(&before.filter, selected(&tables, vec![]), &config)?;
+        assert!(cleared.tables[0].filtered_data);
+        assert_eq!(cleared.tables[0].key, before.tables[0].key);
+        config.bdr_mode = true;
+        assert!(cleared.needs_reselection(&before.filter, &config)?);
+        assert!(before
+            .reselected(
+                &before.filter,
+                selected(&[table(101, "a"), table(101, "a")], vec![]),
+                &config
+            )
+            .is_err());
+        Ok(())
+    }
+
     #[test]
     fn replacement_keeps_retained_members_and_never_reuses_a_removed_identity() {
         let mut before = fixture();

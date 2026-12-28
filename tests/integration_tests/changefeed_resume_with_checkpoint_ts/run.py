@@ -1,5 +1,23 @@
+import base64
+import json
+import random
+
 from harness import Case
-from sql import cdc_tables, connect, endpoint
+from sql import cdc_tables, connect, endpoint, rows
+
+
+def transaction_safe_point(case, pd_addr):
+    # Service leases can be newer than the actual transaction safe point. PD 9
+    # keeps the GC worker's point separately from the service list.
+    info = json.loads(case.call("pd-ctl", f"-u={pd_addr}", "service-gc-safepoint", capture=True))
+    point = next((row["safe_point"] for row in info["service_gc_safe_points"]
+                  if row["service_id"] == "gc_worker"), None)
+    if point is None:
+        point = case.call("etcdctl", f"--endpoints={pd_addr}", "get", "--print-value-only",
+                          "/tidb/store/gcworker/saved_safe_point", capture=True)
+    if not point or int(point) <= 0:
+        raise AssertionError(f"missing transaction GC safe point: {point!r}")
+    return int(point)
 
 
 def main():
@@ -91,6 +109,51 @@ def main():
             case.compare("conf/diff_config2.toml")
             case.call("cleanup_process", case.binary)
 
+        def resume_large_catalog():
+            # Both sides already have the schema at the override TSO. Randomized
+            # comments keep even the compressed snapshot above one MiB.
+            rng = random.Random(42)
+            with connect(*endpoint("UP")) as up, connect(*endpoint("DOWN")) as down:
+                with up.cursor() as source, down.cursor() as target:
+                    for i in range(24):
+                        columns = ["id INT PRIMARY KEY"]
+                        for j in range(80):
+                            comment = base64.b64encode(rng.randbytes(720)).decode("ascii")
+                            columns.append(f"c{j} INT COMMENT '{comment}'")
+                        ddl = f"CREATE TABLE test.wide_{i} ({','.join(columns)})"
+                        source.execute(ddl)
+                        target.execute(ddl)
+                    checkpoint = case.timestamp()
+                    source.execute("INSERT INTO test.wide_23 (id,c79) VALUES (1,42)")
+                case.call(
+                    "cdc_cli_changefeed", "resume", f"--changefeed-id={changefeed_id}",
+                    f"--pd={pd_addr}", f"--overwrite-checkpoint-ts={checkpoint}", "--no-confirm=true",
+                )
+                case.wait_for(90, lambda: rows(down, "SELECT id,c79 FROM test.wide_23") == ((1, 42),), interval=1)
+                print("Large catalog checkpoint override delivered the first post-checkpoint row", flush=True)
+
+        def resume_filtered_route():
+            case.call("cdc_cli_changefeed", "pause", "-c", changefeed_id)
+            case.sql("CREATE TABLE test.resume_source (id INT PRIMARY KEY)")
+            case.sql("CREATE TABLE test.resume_target (id INT PRIMARY KEY)", "DOWN")
+            feed = "resume-filtered-route"
+            case.call(
+                "cdc_cli_changefeed", "create", "-c", feed, "--sink-uri=mysql://root@127.0.0.1:3306/",
+                f"--config={case.directory / 'conf/resume_route.toml'}",
+            )
+            case.call("cdc_cli_changefeed", "pause", "-c", feed)
+            checkpoint = case.timestamp()
+            case.sql("INSERT INTO test.resume_source VALUES (1)")
+            case.sql("DELETE FROM test.resume_source WHERE id=1")
+            case.sql("INSERT INTO test.resume_source VALUES (2)")
+            case.call("cdc_cli_changefeed", "resume", "-c", feed,
+                      f"--overwrite-checkpoint-ts={checkpoint}", "--no-confirm=true")
+            with connect(*endpoint("DOWN")) as down:
+                # The second insert proves the ignored delete has been passed.
+                case.wait_for(60, lambda: rows(down, "SELECT id FROM test.resume_target ORDER BY id")
+                              == ((1,), (2,)), interval=1)
+            print("BDR checkpoint override retained the source delete filter and target route", flush=True)
+
         def resume_changefeed_in_failed_state():
             nonlocal sink_uri, i, pd_addr, stmt, table
             case.env["TICDC_RS_FAILPOINTS"] = (
@@ -136,88 +199,20 @@ def main():
                 case.downstream_table(table)
             case.compare("conf/diff_config3.toml")
             case.call("cdc_cli_changefeed", "pause", f"--changefeed-id={changefeed_id}", f"--pd={pd_addr}")
-            result = case.pipeline(
-                [
-                    (
-                        (
-                            "cdc_cli_changefeed",
-                            "resume",
-                            f"--changefeed-id={changefeed_id}",
-                            f"--pd={pd_addr}",
-                            "--overwrite-checkpoint-ts=18446744073709551615",
-                            "--no-confirm=true",
-                        ),
-                        {"stderr": -2},
-                    )
-                ],
-                capture=True,
-                check=False,
-            )
-            if "ErrCliCheckpointTsIsInFuture" not in str(result):
-                print(
-                    f"changefeeed resume result is expected to contain 'ErrCliCheckpointTsIsInFuture',           but actually got {result}",
-                    flush=True,
-                )
-                raise SystemExit(1)
-            result = case.pipeline(
-                [
-                    (
-                        (
-                            "cdc_cli_changefeed",
-                            "resume",
-                            f"--changefeed-id={changefeed_id}",
-                            f"--pd={pd_addr}",
-                            "--overwrite-checkpoint-ts=100",
-                            "--no-confirm=true",
-                        ),
-                        {"stderr": -2},
-                    )
-                ],
-                capture=True,
-                check=False,
-            )
-            if "ErrStartTsBeforeGC" not in str(result):
-                print(
-                    f"changefeeed resume result is expected to contain 'ErrStartTsBeforeGC', \t\t\t    but actually got {result}",
-                    flush=True,
-                )
-                raise SystemExit(1)
+
+            def expect_rejection(checkpoint, error):
+                result = case.result("cdc_cli_changefeed", "resume", f"--changefeed-id={changefeed_id}",
+                                     f"--pd={pd_addr}", f"--overwrite-checkpoint-ts={checkpoint}", "--no-confirm=true")
+                if result.returncode == 0 or error not in result.stdout:
+                    raise AssertionError(f"expected {error} at {checkpoint}, got {result.returncode}: {result.stdout}")
+                print(f"Resume at {checkpoint} rejected with {error}", flush=True)
+
+            expect_rejection(2**64 - 1, "ErrCliCheckpointTsIsInFuture")
+            expect_rejection(100, "ErrStartTsBeforeGC")
             if case.env["NEXT_GEN"] != "1":
-                # TODO tenfyzhong 2025-10-10 19:15:57 compitable with next gen
-                # the gc_safepoint is always 0
-                gc_safepoint = case.pipeline(
-                    [
-                        (("pd-ctl", f"-u={pd_addr}", "service-gc-safepoint"), {}),
-                        (("grep", "-oE", '"safe_point": [0-9]+'), {}),
-                        (("grep", "-oE", "[0-9]+"), {}),
-                        (("sort",), {}),
-                        (("head", "-n1"), {}),
-                    ],
-                    capture=True,
-                )
-                result = case.pipeline(
-                    [
-                        (
-                            (
-                                "cdc_cli_changefeed",
-                                "resume",
-                                f"--changefeed-id={changefeed_id}",
-                                f"--pd={pd_addr}",
-                                f"--overwrite-checkpoint-ts={gc_safepoint}",
-                                "--no-confirm=true",
-                            ),
-                            {"stderr": -2},
-                        )
-                    ],
-                    capture=True,
-                    check=False,
-                )
-                if "ErrStartTsBeforeGC" not in str(result):
-                    print(
-                        f"changefeeed resume result is expected to contain 'ErrStartTsBeforeGC', \t\t\t    but actually got {result}-gc-safepointt",
-                        flush=True,
-                    )
-                    raise SystemExit(1)
+                expect_rejection(transaction_safe_point(case, pd_addr), "ErrStartTsBeforeGC")
+            resume_large_catalog()
+            resume_filtered_route()
             case.call("cleanup_process", case.binary)
 
         if case.sink == "mysql":

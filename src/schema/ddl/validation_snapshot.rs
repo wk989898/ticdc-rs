@@ -59,7 +59,7 @@ pub(super) struct Metadata {
 
 async fn fetch(
     down: &mut MySqlConnection,
-    table: &Table,
+    target: (&str, &str),
     sql: &str,
     with_jobs: bool,
 ) -> sqlx::Result<MySqlRow> {
@@ -67,7 +67,7 @@ async fn fetch(
     // The engine's binary residuals repeat the first pair. Every other
     // metadata branch binds exactly the same database and target table.
     for _ in 0..(6 + usize::from(with_jobs)) {
-        query = query.bind(table.target_db()).bind(table.target_name());
+        query = query.bind(target.0).bind(target.1);
     }
     query.fetch_one(down).await
 }
@@ -78,14 +78,41 @@ pub(super) async fn read(
     with_jobs: bool,
 ) -> Result<(String, Metadata, Option<super::ActiveIndexJobs>)> {
     let query = if with_jobs { &*QUERY_WITH_JOBS } else { QUERY };
-    let (row, visibility) = match fetch(down, table, query, with_jobs).await {
-        Ok(row) => (row, true),
+    let target = (table.target_db(), table.target_name());
+    let legacy;
+    let (mut row, visibility, sql) = match fetch(down, target, query, with_jobs).await {
+        Ok(row) => (row, true, query),
         Err(error) if missing_visibility_column(&error) => {
-            let legacy = query.replace(VISIBILITY, "NULL");
-            (fetch(down, table, &legacy, with_jobs).await?, false)
+            legacy = query.replace(VISIBILITY, "NULL");
+            (
+                fetch(down, target, &legacy, with_jobs).await?,
+                false,
+                legacy.as_str(),
+            )
         }
         Err(error) => return Err(error.into()),
     };
+    // TiDB accepts case aliases in SQL but reports the original spelling in
+    // INFORMATION_SCHEMA. Resolve a routed alias only on an exact miss, then
+    // take a fresh, complete snapshot with the canonical pair of names.
+    if (table.db != target.0 || table.name != target.1)
+        && row.try_get::<Option<String>, _>(0)?.is_none()
+        && row.try_get::<String, _>(1)?.contains("TiDB")
+    {
+        let actual: Vec<(String, String)> = sqlx::query_as(
+            "SELECT CAST(TABLE_SCHEMA AS CHAR), CAST(TABLE_NAME AS CHAR)
+             FROM information_schema.tables WHERE @@lower_case_table_names <> 0
+             AND BINARY LOWER(TABLE_SCHEMA) = BINARY LOWER(?)
+             AND BINARY LOWER(TABLE_NAME) = BINARY LOWER(?) LIMIT 2",
+        )
+        .bind(target.0)
+        .bind(target.1)
+        .fetch_all(&mut *down)
+        .await?;
+        if let [(db, name)] = actual.as_slice() {
+            row = fetch(down, (db, name), sql, with_jobs).await?;
+        }
+    }
     let (version, metadata) = decode(Wire::from_row(&row)?, visibility)?;
     let jobs = if with_jobs {
         let jobs: String = row.try_get(6)?;

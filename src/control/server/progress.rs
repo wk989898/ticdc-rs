@@ -70,6 +70,43 @@ impl SqlProgress {
     }
 }
 
+#[cfg(test)]
+impl SqlProgress {
+    // Live fixtures run the real workers without a Manager. Give each feed
+    // one identity across restarts and publish only observed sink progress.
+    pub(crate) fn for_test_feed(feed: &str) -> Self {
+        Self {
+            identity: feed.to_owned(),
+            name: "rust".into(),
+        }
+    }
+
+    pub(crate) async fn publish_for_test(
+        &self,
+        authority: &crate::presence::Authority,
+        feed: &str,
+        observed: u64,
+    ) -> Result<()> {
+        let mut published = Published {
+            current: Record {
+                identity: self.identity.clone(),
+                checkpoint: 0,
+                last_synced: 0,
+            },
+            persisted: None,
+            store: Some(self.store(authority, feed)),
+            flush_at: Instant::now() - Duration::from_secs(1),
+            reload: true,
+        };
+        published.publish(observed, false, None).await?;
+        ensure!(
+            self.load(authority, feed).await? == observed,
+            "coordinator did not persist the observed checkpoint"
+        );
+        Ok(())
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct Published {
     current: Record,
@@ -442,6 +479,67 @@ mod tests {
         assert_eq!(progress.persisted.as_ref().unwrap().checkpoint, caught_up);
         progress.publish(4000 << 18, true, None).await.unwrap();
         assert_eq!(progress.persisted.as_ref().unwrap().checkpoint, caught_up);
+    }
+
+    #[tokio::test]
+    async fn native_sql_detail_returns_published_progress_without_opening_the_sink() {
+        let (mut manager, _) = super::super::tests::manager();
+        let directory = manager.directory.clone();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let uri = format!("mysql://root@{}", listener.local_addr().unwrap());
+        let mut entry: Entry = serde_json::from_value(json!({
+            "id":"test", "table":"test.items", "snapshot":false, "start_ts":100,
+            "batch_size":8, "state":"normal"
+        }))
+        .unwrap();
+        entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
+            sink_uri: uri.clone(),
+            downstream: Some(uri),
+            replica: crate::config_binding::replica_defaults(),
+            created_at: String::new(),
+            gid: crate::native_create::Gid::new(),
+            epoch: None,
+            creator_version: None,
+        });
+        let saved = Record {
+            identity: identity(&entry),
+            checkpoint: 200,
+            last_synced: 175,
+        };
+        manager.manifest.feeds.insert("test".into(), entry);
+        manager.published.insert(
+            "test".into(),
+            Published {
+                current: Record {
+                    checkpoint: 300,
+                    ..saved.clone()
+                },
+                persisted: Some(saved),
+                store: None,
+                flush_at: Instant::now(),
+                reload: false,
+            },
+        );
+        let detail = get_feed(
+            State(Arc::new(Mutex::new(manager))),
+            Path("test".into()),
+            Query(ApiQuery::default()),
+            None,
+            Default::default(),
+        );
+        let response = tokio::select! {
+            _ = listener.accept() => panic!("changefeed detail opened the SQL sink"),
+            result = detail => result.unwrap_or_else(|e| panic!("detail failed: {:?}", e.0)),
+        };
+        let bytes = axum::body::to_bytes(response.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        let info: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(info["state"], "normal");
+        assert_eq!(info["checkpoint_ts"], 200);
+        assert_eq!(info["resolved_ts"], 200);
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[tokio::test]

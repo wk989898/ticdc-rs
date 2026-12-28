@@ -12,6 +12,31 @@ pub(super) fn adjusted(requested: usize, raw: &str) -> Result<usize> {
     );
     Ok(requested.min(usize::try_from(limit - 128)?))
 }
+impl Spec {
+    pub(super) fn large_message_policy(&self) -> Option<&crate::large_message::Spec> {
+        self.canal
+            .as_ref()
+            .and_then(|c| c.large_message.as_ref())
+            .or(self.open_large_message.as_ref())
+            .or(self.simple.as_ref().and_then(|s| s.large_message.as_ref()))
+    }
+
+    fn record_limit(&self, raw: &str) -> Result<usize> {
+        // max-message-bytes limits batching. An individual row may exceed
+        // that budget if it fits on the topic. Keep explicit offload and
+        // handle-key-only thresholds, even on a topic with a higher limit.
+        let threshold = if self
+            .large_message_policy()
+            .is_some_and(|p| p.handle_key_only || p.claim_check.is_some())
+        {
+            self.max_message_bytes
+        } else {
+            usize::MAX
+        };
+        adjusted(threshold, raw)
+    }
+}
+
 impl Clients {
     pub(super) async fn configuration(
         self: &Arc<Self>,
@@ -72,13 +97,50 @@ impl Clients {
                 .await?
                 .context("[CDC:ErrKafkaAdminAPI]Kafka broker message.max.bytes not found")?,
         };
-        adjusted(spec.max_message_bytes, &raw)
+        spec.record_limit(&raw)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn record_limit_tracks_topic_changes_and_preserves_explicit_overflow_policies() {
+        let mut spec =
+            Spec::parse("kafka://broker/events?max-message-bytes=262144", vec![]).unwrap();
+        assert_eq!(spec.record_limit("524288").unwrap(), 524288 - 128);
+        assert_eq!(spec.record_limit("2097152").unwrap(), 2097152 - 128);
+        spec.open_large_message = Some(crate::large_message::Spec {
+            compression: crate::large_message::Compression::None,
+            handle_key_only: true,
+            claim_check: None,
+        });
+        assert_eq!(spec.record_limit("2097152").unwrap(), 262144);
+        assert_eq!(spec.record_limit("131072").unwrap(), 131072 - 128);
+    }
+
+    #[test]
+    fn oversized_acknowledgement_is_distinct_from_local_encoding_failure() {
+        for error in [
+            KafkaError::MetadataFetch(RDKafkaErrorCode::MessageSizeTooLarge),
+            KafkaError::MessageProduction(RDKafkaErrorCode::MessageSizeTooLarge),
+        ] {
+            let wrapped = delivery_error(anyhow::Error::new(error));
+            assert_eq!(
+                crate::server::running_error_code(&wrapped),
+                "CDC:ErrKafkaSendMessage"
+            );
+            assert!(wrapped.to_string().contains("ErrKafkaSendMessage"));
+        }
+        let local = crate::large_message::TooLarge(1024, 512).into();
+        assert_eq!(
+            crate::server::running_error_code(&local),
+            "CDC:ErrMessageTooLarge"
+        );
+        let timeout = KafkaError::MessageProduction(RDKafkaErrorCode::MessageTimedOut);
+        assert!(!oversized_delivery(&timeout.into()));
+    }
     #[test]
     fn topic_broker_fallback_and_overhead_boundaries() {
         let cases: serde_json::Value = serde_json::from_str(include_str!(

@@ -1,5 +1,4 @@
 use super::*;
-use anyhow::Context;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::json;
 
@@ -39,6 +38,7 @@ pub(super) struct Plan {
     pub schema: Value,
     pub fields: Vec<Field>,
     pub extension: bool,
+    pub include_before_value: bool,
     pub checksum: bool,
 }
 impl Plan {
@@ -51,7 +51,6 @@ impl Plan {
         key: bool,
         selector: Option<&crate::filter::ColumnFilter>,
     ) -> Result<Self> {
-        let raw: Value = serde_json::from_str(&table.fingerprint)?;
         let mut columns = table.columns.iter().enumerate().collect::<Vec<_>>();
         if cfg.checksum && !key {
             columns.sort_by_key(|(_, c)| c.id);
@@ -62,12 +61,7 @@ impl Plan {
             if key && col.flag & 2 == 0 || selector.is_some_and(|s| !s.matches(&col.name)) {
                 continue;
             }
-            let meta = raw["cols"]
-                .as_array()
-                .context("Avro schema columns")?
-                .iter()
-                .find(|m| m["id"].as_u64() == Some(col.id))
-                .context("Avro column metadata")?;
+            let meta = col.metadata();
             let ft = &meta["type"];
             let unsigned = col.flag & 32 != 0;
             let binary = col.flag & 128 != 0;
@@ -224,10 +218,21 @@ impl Plan {
                 elements,
             });
         }
+        let name = sanitize(table.target_name());
+        let namespace = namespace(&cfg.keyspace, table.target_db());
+        let include_before_value = cfg.include_before_value && !key;
         let extension = cfg.extension && !key;
+        if include_before_value {
+            // Both images use the same projected columns, before extension fields.
+            let before = json!({"type":"record","name":format!("{name}_before"),
+                "namespace":namespace,"fields":schemas});
+            schemas.push(json!({"name":"_ticdc_before","type":["null",before],"default":null}));
+        }
+        if extension || include_before_value {
+            schemas.push(json!({"name":"_tidb_op","type":"string","default":""}));
+        }
         if extension {
             for (name, tp, default) in [
-                ("_tidb_op", "string", json!("")),
                 ("_tidb_commit_ts", "long", json!(0)),
                 ("_tidb_commit_physical_time", "long", json!(0)),
             ] {
@@ -244,9 +249,10 @@ impl Plan {
             }
         }
         Ok(Self {
-            schema: json!({"type":"record","name":sanitize(table.target_name()),"namespace":namespace(&cfg.keyspace,table.target_db()),"fields":schemas}),
+            schema: json!({"type":"record","name":name,"namespace":namespace,"fields":schemas}),
             fields,
             extension,
+            include_before_value,
             checksum: cfg.checksum,
         })
     }

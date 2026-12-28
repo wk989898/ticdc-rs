@@ -234,9 +234,8 @@ async fn tick(config: &Config, feed: &str, source: u64) -> Result<()> {
         let catalog_key = catalog_key(feed);
         let Some((hash,catalog_revision)) = authority.assignment(&catalog_key).await? else { return Ok(None) };
         let catalog = if config.native_sql() {
-            let Some(state) = crate::catalog::native::read(config, feed).await? else { return Ok(None) };
-            if state.pending.is_some() { return Ok(None); }
-            state.catalog
+            let Some(catalog) = crate::catalog::native::ready_catalog(config, feed).await? else { return Ok(None) };
+            catalog
         } else {
             let snapshot = tokio::time::timeout(Duration::from_secs(3), async {
                 let mut down = crate::sql_sink::connect(&config.downstream).await?;

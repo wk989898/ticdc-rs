@@ -7,7 +7,44 @@
 from pathlib import Path
 import time
 
+from cdc_api import Client
 from harness import Case
+from sql import cdc_tables, connect, endpoint, rows
+
+
+def check_merge_snapshot(side, snapshot):
+    # Two identical empty snapshots would pass sync_diff without exercising
+    # the rows whose dispatcher is being merged.
+    with connect(*endpoint(side)) as connection:
+        rows(connection, "SET @@tidb_snapshot=%s", (str(snapshot),))
+        actual = rows(connection, "SELECT id, v FROM sp_move.t_merge ORDER BY id")
+    if actual != ((1, 1), (2, 2), (3, 3)):
+        raise AssertionError(f"unexpected {side} merge rows at {snapshot}: {actual}")
+
+
+def wait_for_syncpoint(case, changefeed_id, primary_ts):
+    # The failpoint can block the first syncpoint before its table exists.
+    # Check both creation and publication within the same retry budget.
+    with connect(*endpoint("DOWN")) as down:
+        secondary_ts = None
+
+        def published():
+            nonlocal secondary_ts
+            if not rows(down, "SELECT 1 FROM information_schema.tables "
+                              "WHERE table_schema='tidb_cdc' AND table_name='syncpoint_v1'"):
+                return False
+            mapping = rows(down, "SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 "
+                                 "WHERE changefeed=%s AND primary_ts=%s",
+                           (f"default/{changefeed_id}", primary_ts))
+            if not mapping:
+                return False
+            ((secondary_ts,),) = mapping
+            if not secondary_ts or not secondary_ts.isdecimal() or int(secondary_ts) == 0:
+                raise AssertionError(f"invalid secondary timestamp for syncpoint {primary_ts}")
+            return True
+
+        case.wait_for(120, published)
+        return secondary_ts
 
 
 def main():
@@ -86,11 +123,21 @@ def main():
             # Prepare a split table for merge test. It should be blocked by syncpoint together with other tables.
             case.sql(f"CREATE TABLE {db_name}.{merge_table_name} (id INT PRIMARY KEY, v INT);")
             case.sql(f"INSERT INTO {db_name}.{merge_table_name} VALUES (1, 1), (2, 2), (3, 3);")
+            seed_ts = int(case.timestamp())
             case.downstream_table(f"{db_name}.{merge_table_name}", "60")
             merge_table_id = case.call("get_table_id", db_name, merge_table_name, capture=True)
             case.sql(f"SPLIT TABLE {db_name}.{merge_table_name} BETWEEN (1) AND (100000) REGIONS 20;")
             case.call("split_table_with_retry", merge_table_id, changefeed_id, "10")
             case.call("query_dispatcher_count", "127.0.0.1:8300", changefeed_id, "3", "100", "ge")
+            # The first syncpoint is aligned to the checkpoint at resume.
+            # Seeing the table alone doesn't guarantee it includes the insert.
+            api = Client()
+            case.wait_for(
+                60,
+                lambda: int(api.request("GET", f"/changefeeds/{changefeed_id}")["checkpoint_ts"]) >= seed_ts,
+                interval=1,
+            )
+            print(f"merge seed ts: {seed_ts}", flush=True)
             # Restart node1 to enable failpoints:
             # - StopBalanceScheduler: keep the table on node1 until we explicitly move it.
             # - BlockOrWaitBeforeWrite: block syncpoint writing on the table-trigger dispatcher.
@@ -149,6 +196,8 @@ def main():
                 print("failed to extract syncpoint commitTs from logs", flush=True)
                 raise SystemExit(1)
             print(f"syncpoint_ts: {syncpoint_ts}", flush=True)
+            if int(syncpoint_ts) < seed_ts:
+                raise AssertionError(f"syncpoint {syncpoint_ts} precedes merge seed {seed_ts}")
             # Ensure the table-trigger dispatcher has received the maintainer action to start writing this syncpoint.
             case.wait_for(
                 60,
@@ -193,6 +242,7 @@ def main():
                     check=False,
                 )
                 == 0,
+                interval=2,
             )
             merge_line = case.pipeline(
                 [
@@ -279,50 +329,15 @@ def main():
                 "ticdc-rs/scheduler/StopBalanceScheduler=return(true)"
             )
             case.server("--logsuffix", "0-2", "--addr", "127.0.0.1:8300")
-            # Wait until the syncpoint is written downstream, then validate snapshot consistency by sync_diff.
-            case.wait_for(
-                120,
-                lambda: case.pipeline(
-                    [
-                        (
-                            (
-                                "mysql",
-                                f"-h{case.env['DOWN_TIDB_HOST']}",
-                                f"-P{case.env['DOWN_TIDB_PORT']}",
-                                "-uroot",
-                                "-N",
-                                "-s",
-                                "-e",
-                                f"SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 WHERE changefeed='default/{changefeed_id}' AND primary_ts='{syncpoint_ts}';",
-                            ),
-                            {},
-                        ),
-                        (("grep", "-E", "^[0-9]+"), {}),
-                    ],
-                    check=False,
-                )
-                == 0,
-            )
-            secondary_ts = case.pipeline(
-                [
-                    (
-                        (
-                            "mysql",
-                            f"-h{case.env['DOWN_TIDB_HOST']}",
-                            f"-P{case.env['DOWN_TIDB_PORT']}",
-                            "-uroot",
-                            "-N",
-                            "-s",
-                            "-e",
-                            f"SELECT secondary_ts FROM tidb_cdc.syncpoint_v1 WHERE changefeed='default/{changefeed_id}' AND primary_ts='{syncpoint_ts}';",
-                        ),
-                        {},
-                    ),
-                    (("tail", "-n", "1"), {}),
-                ],
-                capture=True,
-            )
+            secondary_ts = wait_for_syncpoint(case, changefeed_id, syncpoint_ts)
             print(f"secondary_ts: {secondary_ts}", flush=True)
+            check_merge_snapshot("UP", syncpoint_ts)
+            check_merge_snapshot("DOWN", secondary_ts)
+            with connect(*endpoint("DOWN")) as down:
+                metadata = cdc_tables(down)
+            if metadata != {"ddl_ts_v1", "syncpoint_v1"}:
+                raise AssertionError(f"unexpected metadata after syncpoint merge: {metadata}")
+            print(f"verified syncpoint merge at {syncpoint_ts} with only ddl_ts_v1 and syncpoint_v1", flush=True)
             deployConfig(syncpoint_ts, secondary_ts)
             case.compare("conf/diff_config.toml", "120")
             case.call("rm", "-f", f"{case.directory}/conf/diff_config.toml")

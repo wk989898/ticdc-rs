@@ -8,6 +8,83 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum BinaryMode {
+    #[default]
+    Base64,
+    Base64UrlSafe,
+    Bytes,
+    Hex,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Handling {
+    binary: BinaryMode,
+    decimal_string: bool,
+    unsigned_string: bool,
+}
+
+impl Handling {
+    fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+
+    pub(crate) fn configured(
+        parsed: &crate::compat::uri::Uri,
+        settings: &Value,
+        json_protocol: bool,
+    ) -> Result<Self> {
+        let mode = |key: &str, default: &'static str| -> Result<&str> {
+            let option = format!("debezium-{key}-handling-mode");
+            if parsed.query.contains_key(option.as_bytes()) {
+                return Ok(std::str::from_utf8(parsed.get(&option))?);
+            }
+            Ok(settings[format!("{}_handling_mode", key.replace('-', "_"))]
+                .as_str()
+                .unwrap_or(default))
+        };
+        let result = Self {
+            decimal_string: match mode("decimal", "double")? {
+                "double" => false,
+                "string" => true,
+                _ => anyhow::bail!("debezium-decimal-handling-mode must be double or string"),
+            },
+            unsigned_string: match mode("bigint-unsigned", "long")? {
+                "long" => false,
+                "string" => true,
+                _ => anyhow::bail!("debezium-bigint-unsigned-handling-mode must be long or string"),
+            },
+            binary: match mode("binary", "base64")? {
+                "base64" => BinaryMode::Base64,
+                "bytes" => BinaryMode::Bytes,
+                "base64-url-safe" => BinaryMode::Base64UrlSafe,
+                "hex" => BinaryMode::Hex,
+                _ => anyhow::bail!("invalid debezium-binary-handling-mode"),
+            },
+        };
+        ensure!(
+            json_protocol || result.is_default(),
+            "Debezium handling modes require protocol=debezium"
+        );
+        Ok(result)
+    }
+
+    fn binary_value(&self, raw: &[u8]) -> String {
+        use base64::{engine::general_purpose, Engine};
+        match self.binary {
+            BinaryMode::Hex => hex::encode(raw),
+            BinaryMode::Base64UrlSafe => general_purpose::URL_SAFE.encode(raw),
+            BinaryMode::Base64 | BinaryMode::Bytes => general_purpose::STANDARD.encode(raw),
+        }
+    }
+
+    fn string_number(&self, tp: u64, flag: u64) -> bool {
+        (tp == 246 && self.decimal_string) || (tp == 8 && flag & 32 != 0 && self.unsigned_string)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -16,6 +93,8 @@ pub struct Config {
     pub extension: bool,
     pub disable_schema: bool,
     pub old_value: bool,
+    #[serde(skip_serializing_if = "Handling::is_default")]
+    pub(crate) handling: Handling,
     pub cluster_id: String,
     pub compression: crate::large_message::Compression,
 }
@@ -26,6 +105,7 @@ impl Default for Config {
             extension: false,
             disable_schema: false,
             old_value: true,
+            handling: Handling::default(),
             cluster_id: "default".into(),
             compression: Default::default(),
         }
@@ -34,6 +114,8 @@ impl Default for Config {
 impl Config {
     pub fn apply_replica(&mut self, replica: &Value, uri: &str) -> Result<()> {
         let parsed = crate::compat::uri::Uri::parse(uri)?;
+        self.handling =
+            Handling::configured(&parsed, &replica["sink"]["debezium"], self.avro.is_none())?;
         if !parsed
             .query
             .contains_key(b"debezium-disable-schema".as_slice())
@@ -55,7 +137,7 @@ impl Config {
                     }
                 }
             }
-            avro.apply_replica(replica)?;
+            avro.apply_registry(replica)?;
         }
         self.old_value = replica["sink"]["debezium"]["output_old_value"]
             .as_bool()
@@ -79,15 +161,7 @@ impl Config {
         Ok(())
     }
 }
-fn bytes(value: &Value) -> Result<Vec<u8>> {
-    Ok(serde_json::to_string(value)?
-        .replace('&', "\\u0026")
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029")
-        .into_bytes())
-}
+use crate::message::json::{bytes, bytes_with_capacity};
 fn packet(key: Value, value: Value, cfg: &Config) -> Result<Message> {
     Ok(Message {
         key: cfg.compression.encode(bytes(&key)?)?,
@@ -97,18 +171,51 @@ fn packet(key: Value, value: Value, cfg: &Config) -> Result<Message> {
         ..Default::default()
     })
 }
-fn source(db: &str, table: &str, ts: u64, cfg: &Config) -> Value {
-    let mut value = json!({"version":"2.4.0.Final","connector":"TiCDC","name":cfg.cluster_id,"ts_ms":ts>>18,"snapshot":"false","db":db,"table":table,"server_id":0,"gtid":null,"file":"","pos":0,"row":0,"thread":0,"query":null,"commit_ts":ts,"cluster_id":cfg.cluster_id});
-    if cfg.avro.is_some() {
-        value["snapshot"] = Value::Null;
-        value["thread"] = Value::Null;
+// Serialize in lexical order, matching the existing JSON object encoding.
+#[derive(Serialize)]
+struct Source<'a> {
+    cluster_id: &'a str,
+    commit_ts: u64,
+    connector: &'static str,
+    db: &'a str,
+    file: &'static str,
+    gtid: (),
+    name: &'a str,
+    pos: u64,
+    query: (),
+    row: u64,
+    server_id: u64,
+    snapshot: Option<&'static str>,
+    table: &'a str,
+    thread: Option<u64>,
+    ts_ms: u64,
+    version: &'static str,
+}
+
+fn source<'a>(db: &'a str, table: &'a str, ts: u64, cfg: &'a Config) -> Source<'a> {
+    Source {
+        cluster_id: &cfg.cluster_id,
+        commit_ts: ts,
+        connector: "TiCDC",
+        db,
+        file: "",
+        gtid: (),
+        name: &cfg.cluster_id,
+        pos: 0,
+        query: (),
+        row: 0,
+        server_id: 0,
+        snapshot: cfg.avro.is_none().then_some("false"),
+        table,
+        thread: cfg.avro.is_none().then_some(0),
+        ts_ms: ts >> 18,
+        version: "2.4.0.Final",
     }
-    value
 }
 // Legacy snapshots route database DDL through a table's topic. The database
 // envelope itself must carry no table identity.
 pub(crate) fn ddl_table_name(name: &str, kind: u64) -> &str {
-    if matches!(kind, 1 | 2 | 26) {
+    if crate::schema_ddl::is_schema_kind(kind) {
         ""
     } else {
         name
@@ -140,6 +247,7 @@ fn topic_name(table: &Table, cfg: &Config) -> String {
         sanitize(table.target_name(), true)
     )
 }
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub fn row_values(
     table: &Table,
@@ -150,87 +258,189 @@ pub fn row_values(
     selector: Option<&crate::filter::ColumnFilter>,
     now: i64,
 ) -> Result<Message> {
-    let values = after
-        .or(before)
-        .ok_or_else(|| anyhow::anyhow!("Debezium row has no data"))?;
-    let mut key = json!({"payload":columns::values(table,values,true,None,cfg)?});
-    let mut value = json!({"payload":{"source":source(table.target_db(),table.target_name(),ts,cfg),"ts_ms":now,"transaction":null,"op":if after.is_none(){"d"}else if before.is_some(){"u"}else{"c"}}});
-    value["payload"]["after"] = if let Some(after) = after {
-        columns::values(table, after, false, selector, cfg)?
-    } else {
-        Value::Null
-    };
-    match before {
-        None => value["payload"]["before"] = Value::Null,
-        Some(before) if after.is_none() || cfg.old_value => {
-            value["payload"]["before"] = columns::values(table, before, false, selector, cfg)?;
-        }
-        Some(_) => {}
-    }
-    if !cfg.disable_schema {
-        let name = topic_name(table, cfg);
-        let (key_name, row_name, envelope_name) = if cfg.avro.is_some() {
-            (
-                format!("{name}Key"),
-                name.clone(),
-                format!("{name}Envelope"),
-            )
-        } else {
-            (
-                format!("{name}.Key"),
-                format!("{name}.Value"),
-                format!("{name}.Envelope"),
-            )
-        };
-        key["schema"] = json!({"type":"struct","name":key_name,"optional":false,"fields":schema::fields(table,cfg,true,None)?});
-        let fields = schema::fields(table, cfg, false, selector)?;
-        let before = json!({"type":"struct","optional":true,"name":row_name,"field":"before","fields":fields});
-        let mut after = before.clone();
-        after["field"] = json!("after");
-        let mut envelope = schema::envelope(&envelope_name);
-        let tail = envelope["fields"].as_array_mut().unwrap();
-        tail.insert(0, after);
-        tail.insert(0, before);
-        value["schema"] = envelope;
-    }
-    Ok(
-        packet(key, value, cfg)?.with_row(crate::message::RowLogInfo::from_values(
-            table, 0, ts, after, before,
-        )?),
-    )
+    RowEncoder::new(table, cfg, selector, &Default::default())?.encode(ts, after, before, now)
 }
+
+#[derive(Serialize)]
+struct Envelope<'a, T> {
+    payload: T,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    schema: Option<&'a serde_json::value::RawValue>,
+}
+
+#[derive(Serialize)]
+struct Payload<'a, T: crate::codec::WireCell> {
+    after: Option<columns::Image<'a, T>>,
+    // INSERT includes a null before. UPDATE can omit it entirely.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    before: Option<Option<columns::Image<'a, T>>>,
+    op: &'static str,
+    source: Source<'a>,
+    transaction: (),
+    ts_ms: i64,
+}
+
+impl<T: Serialize> Envelope<'_, T> {
+    fn encode(&self, size: usize) -> Result<Vec<u8>> {
+        let schema_len = self.schema.map_or(0, |s| s.get().len());
+        bytes_with_capacity(self, schema_len + size + 32)
+    }
+}
+
+pub(crate) struct RowEncoder<'a> {
+    table: &'a Table,
+    cfg: &'a Config,
+    schemas: &'a Schemas,
+}
+
+#[derive(Default)]
+pub(crate) struct Schemas {
+    key_columns: columns::Projection,
+    row_columns: columns::Projection,
+    key_schema: Option<Box<serde_json::value::RawValue>>,
+    value_schema: Option<Box<serde_json::value::RawValue>>,
+}
+impl<'a> RowEncoder<'a> {
+    pub(crate) fn new(
+        table: &'a Table,
+        cfg: &'a Config,
+        selector: Option<&'a crate::filter::ColumnFilter>,
+        plans: &'a crate::mq::plans::Plans,
+    ) -> Result<Self> {
+        let schemas = crate::mq::plans::prepare(&plans.debezium, || {
+            let mut schemas = Schemas {
+                key_columns: columns::Projection::new(table, true, None),
+                row_columns: columns::Projection::new(table, false, selector),
+                ..Default::default()
+            };
+            if cfg.disable_schema {
+                return Ok(schemas);
+            }
+            let name = topic_name(table, cfg);
+            let (key_name, row_name, envelope_name) = if cfg.avro.is_some() {
+                (
+                    format!("{name}Key"),
+                    name.clone(),
+                    format!("{name}Envelope"),
+                )
+            } else {
+                (
+                    format!("{name}.Key"),
+                    format!("{name}.Value"),
+                    format!("{name}.Envelope"),
+                )
+            };
+            let key = json!({"type":"struct","name":key_name,"optional":false,"fields":schema::fields(table,cfg,true,None)?});
+            let fields = schema::fields(table, cfg, false, selector)?;
+            let before = json!({"type":"struct","optional":true,"name":row_name,"field":"before","fields":fields});
+            let mut after = before.clone();
+            after["field"] = json!("after");
+            let mut envelope = schema::envelope(&envelope_name);
+            let tail = envelope["fields"].as_array_mut().unwrap();
+            tail.insert(0, after);
+            tail.insert(0, before);
+
+            // Raw fragments bypass the formatter, so cache the already escaped bytes.
+            let raw = |schema: &Value| -> Result<_> {
+                Ok(serde_json::value::RawValue::from_string(
+                    String::from_utf8(bytes(schema)?)?,
+                )?)
+            };
+            schemas.key_schema = Some(raw(&key)?);
+            schemas.value_schema = Some(raw(&envelope)?);
+            Ok(schemas)
+        })?;
+        Ok(Self {
+            table,
+            cfg,
+            schemas,
+        })
+    }
+
+    pub(crate) fn encode<T: crate::codec::WireCell>(
+        &self,
+        ts: u64,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
+        now: i64,
+    ) -> Result<Message> {
+        let (table, cfg, schemas) = (self.table, self.cfg, self.schemas);
+        let values = after
+            .or(before)
+            .ok_or_else(|| anyhow::anyhow!("Debezium row has no data"))?;
+        let key = Envelope {
+            payload: schemas.key_columns.image(table, values, cfg)?,
+            schema: schemas.key_schema.as_deref(),
+        };
+        let image = |values| schemas.row_columns.image(table, values, cfg);
+        let payload = Payload {
+            after: after.map(image).transpose()?,
+            before: match before {
+                None => Some(None),
+                Some(values) if after.is_none() || cfg.old_value => Some(Some(image(values)?)),
+                Some(_) => None,
+            },
+            op: if after.is_none() {
+                "d"
+            } else if before.is_some() {
+                "u"
+            } else {
+                "c"
+            },
+            source: source(table.target_db(), table.target_name(), ts, cfg),
+            transaction: (),
+            ts_ms: now,
+        };
+        let images = usize::from(payload.after.is_some())
+            + usize::from(matches!(payload.before, Some(Some(_))));
+        let value = Envelope {
+            payload,
+            schema: schemas.value_schema.as_deref(),
+        };
+        Ok(Message {
+            key: cfg
+                .compression
+                .encode(key.encode(schemas.key_columns.estimated_size)?)?,
+            value: cfg
+                .compression
+                .encode(value.encode(384 + images * schemas.row_columns.estimated_size)?)?,
+            ..Default::default()
+        }
+        .with_row(crate::message::RowLogInfo::from_values(
+            table, 0, ts, after, before,
+        )?))
+    }
+
+    pub(crate) fn row(
+        &self,
+        row: &crate::cdcpb::event::Row,
+        images: crate::codec::WireImages<'_, crate::codec::Datum<'_>>,
+    ) -> Result<Option<Message>> {
+        if images.routing_values().is_none() {
+            return Ok(None);
+        }
+        Ok(Some(
+            self.encode(
+                row.commit_ts,
+                images.after,
+                images.before,
+                crate::simple::now_ms(),
+            )?
+            .with_start_ts(row.start_ts),
+        ))
+    }
+}
+
+#[cfg(test)]
 pub fn row(
     table: &Table,
     row: &crate::cdcpb::event::Row,
     cfg: &Config,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Option<Message>> {
-    let before = if row.old_value.is_empty() {
-        None
-    } else {
-        Some(table.wire_values(&row.key, &row.old_value)?)
-    };
-    let after = if row.op_type == 2 {
-        None
-    } else {
-        ensure!(row.op_type == 1, "unknown Debezium row operation");
-        Some(table.wire_values(&row.key, &row.value)?)
-    };
-    if after.is_none() && before.is_none() {
-        return Ok(None);
-    }
-    Ok(Some(
-        row_values(
-            table,
-            row.commit_ts,
-            after.as_deref(),
-            before.as_deref(),
-            cfg,
-            selector,
-            crate::simple::now_ms(),
-        )?
-        .with_start_ts(row.start_ts),
-    ))
+    let mut buffers = crate::codec::TypedBuffers::default();
+    RowEncoder::new(table, cfg, selector, &Default::default())?
+        .row(row, buffers.decode(table, row)?)
 }
 pub fn watermark(ts: u64, cfg: &Config, now: i64) -> Result<Option<Message>> {
     if !cfg.extension {
@@ -253,6 +463,193 @@ pub use ddl::ddl;
 mod tests {
     use super::*;
     use base64::{engine::general_purpose::STANDARD, Engine};
+    #[test]
+    fn streamed_images_match_sorted_payload_bytes() -> Result<()> {
+        let mut raw = serde_json::from_str::<Value>(include_str!(
+            "../../../tests/fixtures/sql-batch-native.json"
+        ))?["tables"]["pk"]
+            .take();
+        let name = "a\"\\\n<&>";
+        raw["cols"][1]["name"] = json!({"O":name,"L":name});
+        raw["cols"][1]["type"]["Tp"] = json!(253);
+        raw["cols"][1]["type"]["Charset"] = json!("utf8mb4");
+        raw["cols"][2]["type"]["Tp"] = json!(1);
+        let table = Table::from_value(&raw, "db", "t")?;
+        let old = &[json!(1), Value::Null, json!("-128")][..];
+        let new = &[json!(2), json!("文<&>\u{2028}"), json!(128)][..];
+        let prior = json!({"id":1,(name):null,"v":-128});
+        let current = json!({"id":2,(name):new[1],"v":-1});
+        for (old_value, disable_schema, avro) in [
+            (true, false, false),
+            (true, true, false),
+            (false, false, false),
+            (false, true, false),
+            (true, false, true),
+        ] {
+            let cfg = Config {
+                old_value,
+                disable_schema,
+                avro: avro.then(Default::default),
+                ..Default::default()
+            };
+            let plans = Default::default();
+            let encoder = RowEncoder::new(&table, &cfg, None, &plans)?;
+            let mut source = json!({
+                "version":"2.4.0.Final","connector":"TiCDC","name":"default","ts_ms":1,
+                "snapshot":"false","db":"db","table":"t","server_id":0,"gtid":null,
+                "file":"","pos":0,"row":0,"thread":0,"query":null,"commit_ts":262145,
+                "cluster_id":"default"
+            });
+            if avro {
+                source["thread"] = Value::Null;
+                source["snapshot"] = Value::Null;
+            }
+            for (op, after, before) in [
+                ("c", Some(new), None),
+                ("u", Some(new), Some(old)),
+                ("d", None, Some(old)),
+            ] {
+                let mut key = json!({"payload":{"id":if op=="d" {1} else {2}}});
+                let mut value = json!({"payload":{
+                    "op":op, "source":source, "transaction":null, "ts_ms":23,
+                    "after":after.map(|_| &current), "before":before.map(|_| &prior)
+                }});
+                if op == "u" && !old_value {
+                    value["payload"].as_object_mut().unwrap().remove("before");
+                }
+                if !disable_schema {
+                    key["schema"] =
+                        serde_json::from_str(encoder.schemas.key_schema.as_ref().unwrap().get())?;
+                    value["schema"] =
+                        serde_json::from_str(encoder.schemas.value_schema.as_ref().unwrap().get())?;
+                }
+                let message = encoder.encode(262145, after, before, 23)?;
+                assert_eq!(message.key, bytes(&key)?);
+                assert_eq!(message.value, bytes(&value)?);
+            }
+            assert!(encoder.encode(42, Some(&new[..2]), None, 23).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn cached_schema_and_payload_escape_json_strings_identically() -> Result<()> {
+        let value = json!({"<key&>":"文字\\\"\n<&>\u{2028}\u{2029}"});
+        let reference = serde_json::to_string(&value)?
+            .replace('&', "\\u0026")
+            .replace('<', "\\u003c")
+            .replace('>', "\\u003e")
+            .replace('\u{2028}', "\\u2028")
+            .replace('\u{2029}', "\\u2029");
+        let raw = serde_json::value::RawValue::from_string(String::from_utf8(bytes(&value)?)?)?;
+        let envelope = Envelope {
+            payload: value,
+            schema: Some(&raw),
+        };
+        assert_eq!(
+            String::from_utf8(bytes(&envelope)?)?,
+            format!("{{\"payload\":{reference},\"schema\":{reference}}}")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn handling_modes_bind_from_toml_and_uri_without_changing_defaults() {
+        let replica = crate::native_toml::replica(
+            r#"[sink.debezium]
+decimal-handling-mode = "string"
+bigint-unsigned-handling-mode = "string"
+binary-handling-mode = "bytes"
+"#,
+        )
+        .unwrap();
+        let kafka = |options: &str| {
+            let uri = format!("kafka://broker/events?protocol=debezium{options}");
+            let crate::mq::Spec::Kafka(spec) = crate::mq::Spec::native(&uri, &replica).unwrap()
+            else {
+                panic!("expected Kafka")
+            };
+            spec.debezium.unwrap()
+        };
+        let files = kafka("");
+        assert!(files.handling.decimal_string && files.handling.unsigned_string);
+        assert_eq!(files.handling.binary, BinaryMode::Bytes);
+        assert_eq!(files.handling.binary_value(&[0xfb, 0xff]), "+/8=");
+        let override_modes = kafka("&debezium-decimal-handling-mode=double&debezium-bigint-unsigned-handling-mode=long&debezium-binary-handling-mode=base64-url-safe");
+        assert!(
+            !override_modes.handling.decimal_string && !override_modes.handling.unsigned_string
+        );
+        assert_eq!(override_modes.handling.binary_value(&[0xfb, 0xff]), "-_8=");
+        assert_eq!(
+            kafka("&debezium-binary-handling-mode=hex")
+                .handling
+                .binary_value(&[0xfb, 0xff]),
+            "fbff"
+        );
+        let default = serde_json::to_value(Config::default()).unwrap();
+        assert!(default.get("handling").is_none());
+        assert_eq!(
+            serde_json::from_value::<Config>(default).unwrap().handling,
+            Handling::default()
+        );
+        for invalid in [
+            "debezium-decimal-handling-mode=long",
+            "debezium-bigint-unsigned-handling-mode=double",
+            "debezium-binary-handling-mode=",
+            "debezium-binary-handling-mode=raw",
+        ] {
+            let uri = format!("kafka://broker/events?protocol=debezium&{invalid}");
+            assert!(crate::mq::Spec::native(&uri, &replica).is_err(), "{uri}");
+        }
+        assert!(crate::kafka::Spec::parse(
+            "kafka://broker/events?protocol=open-protocol&debezium-binary-handling-mode=hex",
+            vec![]
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn handling_modes_preserve_large_defaults_and_binary_types() {
+        let cfg = Config {
+            handling: Handling {
+                decimal_string: true,
+                unsigned_string: true,
+                binary: BinaryMode::Bytes,
+            },
+            ..Default::default()
+        };
+        for (tp, flag, default, kind, expected) in [
+            (
+                8,
+                0,
+                "9007199254740993",
+                "int64",
+                json!(9007199254740993_i64),
+            ),
+            (
+                8,
+                32,
+                "18446744073709551615",
+                "string",
+                json!("18446744073709551615"),
+            ),
+            (
+                246,
+                0,
+                "-0.10000000000000000001",
+                "string",
+                json!("-0.10000000000000000001"),
+            ),
+            (15, 128, "ab", "bytes", json!("YWI=")),
+            (15, 0, "ab", "string", json!("ab")),
+        ] {
+            let meta = json!({"name":{"O":"c"},"type":{"Tp":tp,"Flag":flag},"default":default});
+            let field = schema::field(&meta, &cfg).unwrap();
+            assert_eq!(field["type"], kind);
+            assert_eq!(field["default"], expected);
+        }
+    }
+
     fn diff(a: &Value, b: &Value, path: &str) -> String {
         if let (Some(a), Some(b)) = (a.as_object(), b.as_object()) {
             for k in a.keys().chain(b.keys()) {

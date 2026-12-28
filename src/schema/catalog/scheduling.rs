@@ -229,13 +229,10 @@ impl Task {
                 serde_json::from_value::<Catalog>(meta.capture["catalog"].clone())?,
             )
         } else if config.native_sql() {
-            let state = super::native::read(config, &self.feed)
+            let (ts, catalog) = super::native::current(config, &self.feed)
                 .await?
                 .context("SQL catalog not initialized")?;
-            (
-                config.recovery_checkpoint(&self.feed, state.ts).await?,
-                state.catalog,
-            )
+            (config.recovery_checkpoint(&self.feed, ts).await?, catalog)
         } else {
             let mut connection =
                 MySqlConnection::connect_with(&config.tls.sql_options(&config.downstream)?).await?;
@@ -351,7 +348,7 @@ impl Task {
                         after = rows.last().unwrap().key.clone();
                         for row in rows {
                             if let Some(job) = ddl::read_job(&row, &jobs)? {
-                                let job = names.job(job)?;
+                                let job = names.catalog_job(job, &pd, &filter).await?;
                                 let before = catalog.tables()?;
                                 let changes = plan_source(&mut catalog, &filter, &job, ts)
                                     .map_err(|error| {

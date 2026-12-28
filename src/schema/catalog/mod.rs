@@ -33,6 +33,10 @@ pub(crate) struct Member {
     pub(crate) deferred_validation: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) filtered_data: bool,
+    /// An ignored RENAME changes the source catalog but leaves the original
+    /// object downstream. Use its source name for routing a later schema DROP.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ignored_rename: Option<crate::table_route::Name>,
     #[serde(skip)]
     parsed: Arc<OnceLock<ParsedTable>>,
 }
@@ -89,6 +93,42 @@ pub(crate) struct Catalog {
     pub(crate) views: Vec<Value>,
 }
 impl Catalog {
+    // Build delivery metadata from source names before projecting any routes.
+    pub(crate) fn baseline(
+        config: &Config,
+        spec: &Spec,
+        tables: Vec<Value>,
+        views: Vec<Value>,
+    ) -> Result<Self> {
+        let mut catalog = Self {
+            catalog_version: 1,
+            table_route: config.table_route.clone(),
+            filter: spec.clone(),
+            force_replicate: config.force_replicate,
+            next_key: 1,
+            tables: Vec::with_capacity(tables.len()),
+            views,
+        };
+        let filter = config.event_filter.compile()?;
+        for schema in tables {
+            let table = Table::from_value(&schema, "", "")?;
+            catalog.add_selected(&table, config, &filter)?;
+        }
+        catalog.route_tables()?;
+        Ok(catalog)
+    }
+
+    fn add_selected(
+        &mut self,
+        table: &Table,
+        config: &Config,
+        filter: &crate::event_filter::Engine,
+    ) -> Result<()> {
+        self.add(table)?;
+        self.tables.last_mut().unwrap().filtered_data = config.bdr_mode || filter.divergent(table);
+        Ok(())
+    }
+
     pub(crate) fn route_tables(&mut self) -> Result<()> {
         if self.table_route.is_empty() {
             return Ok(());
@@ -260,6 +300,7 @@ impl Catalog {
             schema: serde_json::from_str(&table.fingerprint)?,
             deferred_validation: false,
             filtered_data: false,
+            ignored_rename: None,
             parsed: Arc::default(),
         });
         Ok(key)
@@ -519,7 +560,7 @@ impl Multi {
                 &mut down,
                 config.authority.as_ref(),
                 &feed,
-                config.mq.is_none().then_some(pd.cluster_id),
+                config.sql_source(pd.cluster_id),
             )
             .await?;
             worker::metadata(&mut down).await?;
@@ -606,27 +647,7 @@ impl Multi {
             };
             config.check_baseline(ts)?;
             pd.protect(&feed, ts).await?;
-            let mut catalog = Catalog {
-                catalog_version: 1,
-                table_route: config.table_route.clone(),
-                filter: spec.clone(),
-                force_replicate: config.force_replicate,
-                next_key: 1,
-                tables: Vec::new(),
-                views,
-            };
-            for table in before {
-                let table = Table::from_value(&table, "", "")?;
-                let key = catalog.add(&table)?;
-                catalog
-                    .tables
-                    .iter_mut()
-                    .find(|m| m.key == key)
-                    .unwrap()
-                    .filtered_data =
-                    config.bdr_mode || config.event_filter.compile()?.divergent(&table);
-            }
-            catalog.route_tables()?;
+            let catalog = Catalog::baseline(&config, &spec, before, views)?;
             for table in catalog.tables()? {
                 if config.mq.is_none() {
                     worker::track_table(&mut down, &feed, table.target_db(), table.target_name())
@@ -712,7 +733,7 @@ impl Multi {
             pending.is_none() || ts == sql_ts,
             "checkpoint passed an unfinished DDL"
         );
-        if catalog.filter != spec || catalog.table_route != config.table_route {
+        if catalog.needs_reselection(&spec, &config)? {
             if ts > sql_ts {
                 align_barrier(&mut down, &feed, &catalog, ts, config.authority.as_ref()).await?;
             }
@@ -837,7 +858,7 @@ impl Multi {
                             &mut self.down,
                             self.config.authority.as_ref(),
                             &self.feed,
-                            self.config.mq.is_none().then_some(self.pd.cluster_id),
+                            self.config.sql_source(self.pd.cluster_id),
                         )
                         .await?;
                     }
@@ -1118,7 +1139,12 @@ impl Multi {
                 control.publish_checkpoint(puller.pipeline.checkpoint);
                 control.check_finished(puller.pipeline.checkpoint)?;
                 control
-                    .maintain(&mut self.pd, &self.feed, puller.pipeline.checkpoint)
+                    .maintain_catalog(
+                        &mut self.pd,
+                        &self.feed,
+                        puller.pipeline.checkpoint,
+                        &mut self.down,
+                    )
                     .await?;
                 let observed_layout = puller.layout_revision();
                 if self.mq.is_some() && self.config.region_split.is_some() && !source_ready {
@@ -1217,7 +1243,9 @@ impl Multi {
                         after = rows.last().unwrap().key.clone();
                         for row in rows {
                             if let Some(job) = ddl::read_job(&row, &self.jobs)? {
-                                let job = database_names.job(job)?;
+                                let job = database_names
+                                    .catalog_job(job, &self.pd, &self.filter)
+                                    .await?;
                                 let relevant = if self.mq.is_some() {
                                     relevant_source_job
                                 } else {
@@ -1637,15 +1665,14 @@ impl Multi {
         let native_replay = control.recovery.replaying(&native_plan, ts);
         let tables = before.tables()?;
         let native_sql = self.config.native_sql();
-        let coordinated = !native_sql
-            && crate::ddl_block::coordinated(
-                &self.config,
-                &self.feed,
-                job["type"].as_u64().context("missing DDL kind")?,
-                &tables,
-                &blocked,
-            )
-            .await?;
+        let coordinated = crate::ddl_block::coordinated(
+            &self.config,
+            &self.feed,
+            job["type"].as_u64().context("missing DDL kind")?,
+            &tables,
+            &blocked,
+        )
+        .await?;
         if !native_sql && !historical {
             crate::ddl_job::refresh(
                 &mut self.down,
@@ -1661,7 +1688,17 @@ impl Multi {
             .iter()
             .filter(|c| c.execute && matches!(job["type"].as_u64(), Some(14 | 47)))
             .collect::<Vec<_>>();
-        let witness = if native_sql || renames.is_empty() {
+        let renamed_views = if crate::bdr::skip_ddl(control.bdr_mode, &job) {
+            vec![]
+        } else {
+            debezium_rename::selected_views(
+                before,
+                &job,
+                &control.event_filter,
+                Some(&mut prepared),
+            )?
+        };
+        let witness = if native_sql || (renames.is_empty() && renamed_views.is_empty()) {
             None
         } else {
             Some(witness.context("missing rename witness")?)
@@ -1672,6 +1709,7 @@ impl Multi {
         // single-table retry proof on this already-claimed ordered SQL lane.
         let convergent_rename = if !native_sql
             && !schema
+            && renamed_views.is_empty()
             && renames.len() == 1
             && changes.len() == 1
             && renames[0].ddl.single_rename()
@@ -1753,7 +1791,14 @@ impl Multi {
             .await?;
         }
         if native_sql && !replay {
-            native::history::begin(&self.config, &self.feed, ts, pending).await?;
+            native::history::begin(
+                &self.config,
+                &self.feed,
+                ts,
+                pending,
+                if coordinated { &native_plan.ids } else { &[] },
+            )
+            .await?;
         }
         let mut index_only = false;
         let physical = native_plan.ids.clone();
@@ -1780,7 +1825,8 @@ impl Multi {
             )
             .await?;
         }
-        if schema || changes.iter().any(|change| change.execute) {
+        let executes_ddl = schema || !renamed_views.is_empty() || changes.iter().any(|c| c.execute);
+        if executes_ddl {
             control
                 .mysql_delay(
                     "ticdc-rs/sql/MySQLSinkExecDDLDelay",
@@ -1805,8 +1851,9 @@ impl Multi {
                 })
                 .collect::<Vec<_>>();
             for view in &before.views {
-                let (db, name) = crate::view_ddl::name(view)?;
+                let (db, _) = crate::view_ddl::name(view)?;
                 if db.eq_ignore_ascii_case(source_db) {
+                    let (db, name) = debezium_rename::delivered_view_name(view)?;
                     selected.push(router.route(db, name)?);
                 }
             }
@@ -1855,14 +1902,16 @@ impl Multi {
                     &mut self.pd,
                 )
                 .await?;
-        } else if native_sql && !renames.is_empty() {
+        } else if native_sql && (!renames.is_empty() || !renamed_views.is_empty()) {
+            let views = debezium_rename::sql_views(&job, &renamed_views, &prepared.table_route)?;
             native::rename(
                 &self.config,
                 &mut self.down,
                 &self.feed,
                 &prepared,
                 &renames,
-                replay || native_replay,
+                &views,
+                replay || native_replay || control.checkpoint_override,
                 &mut self.pd,
                 ts,
             )
@@ -1932,6 +1981,20 @@ impl Multi {
                         change.ddl.table.target_qualified()
                     ));
                 }
+                // TiDB forbids moving views to a temporary database. Keep
+                // their same-schema clauses in the atomic witness statement.
+                for rename in
+                    debezium_rename::prepare(&job, &[], &renamed_views, &prepared.table_route)?
+                {
+                    clauses.push(
+                        rename
+                            .query
+                            .trim_end_matches(';')
+                            .strip_prefix("RENAME TABLE ")
+                            .context("invalid view RENAME")?
+                            .to_owned(),
+                    );
+                }
                 clauses.extend(final_names);
                 clauses.push(format!(
                     "tidb_cdc.{} TO tidb_cdc.{}",
@@ -1992,6 +2055,9 @@ impl Multi {
                         continue;
                     }
                     let mut drop = view.clone();
+                    let (db, name) = debezium_rename::delivered_view_name(view)?;
+                    drop["schema_name"] = json!(db);
+                    drop["table_name"] = json!(name);
                     drop["type"] = json!(24);
                     crate::schema_ddl::prepare_routed(&drop, ts, &prepared.table_route)?
                         .execute_controlled(
@@ -2098,7 +2164,9 @@ impl Multi {
         }
         if native_sql {
             native::history::finish(&self.config, &self.feed, before, &after, ts).await?;
-            if schema || changes.iter().any(|change| change.execute) {
+            if executes_ddl {
+                crate::ticdc_metrics::sink::record_ddl(control, &self.feed, ddl_started.elapsed());
+                control.synced_ts = control.synced_ts.max(ts);
                 control
                     .stats
                     .last_synced_ts
@@ -2115,6 +2183,7 @@ impl Multi {
         }
         let mut tx = self.down.begin().await?;
         lock(&mut tx, &self.feed, ts - 1).await?;
+        let mut exchange_tables = Vec::new();
         for change in changes.iter().filter(|c| {
             c.execute
                 && !historical
@@ -2133,15 +2202,7 @@ impl Multi {
                 .context("missing pre-DDL member")?
                 .table()?;
             if job["type"] == 42 {
-                crate::ddl_audit::live_table(
-                    &mut tx,
-                    &change.ddl.table,
-                    ts,
-                    &self.feed,
-                    control,
-                    &mut self.pd,
-                )
-                .await?;
+                exchange_tables.push((old, &change.ddl.table));
             } else {
                 crate::ddl_audit::live(
                     &mut tx,
@@ -2154,6 +2215,17 @@ impl Multi {
                 )
                 .await?;
             }
+        }
+        if !exchange_tables.is_empty() {
+            crate::ddl_audit::live_exchange(
+                &mut tx,
+                &exchange_tables,
+                ts,
+                &self.feed,
+                control,
+                &mut self.pd,
+            )
+            .await?;
         }
         for change in &changes {
             let fingerprint = if change.remove {
@@ -2186,7 +2258,10 @@ impl Multi {
             .bind(&self.feed)
             .execute(&mut *tx)
             .await?;
-        if !changes.is_empty() || object_job(&self.filter, &job).is_some() {
+        if !changes.is_empty()
+            || before.views != prepared.views
+            || object_job(&self.filter, &job).is_some()
+        {
             sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
                 .bind(&self.feed)
                 .bind(ts)
@@ -2205,7 +2280,8 @@ impl Multi {
             .await?;
         crate::exchange::finish(&mut tx, &self.feed, ts).await?;
         let completed = if !crate::bdr::skip_ddl(control.bdr_mode, &job)
-            && (changes.iter().any(|change| change.execute)
+            && (!renamed_views.is_empty()
+                || changes.iter().any(|change| change.execute)
                 || object_job(&self.filter, &job).is_some()
                     && !object_ignored(&control.event_filter, &job)?)
         {
@@ -2304,7 +2380,11 @@ impl Multi {
         let kind = job["type"].as_u64().context("missing DDL type")?;
         let object = object_job(&self.filter, job).is_some();
         let write_object = object && !object_ignored(&control.event_filter, job)?;
-        let writing = write_object || changes.iter().any(|change| change.execute);
+        let renamed_views =
+            debezium_rename::selected_views(before, job, &control.event_filter, None)?;
+        let writing = write_object
+            || !renamed_views.is_empty()
+            || changes.iter().any(|change| change.execute);
         let old = before
             .tables
             .iter()
@@ -2405,13 +2485,19 @@ impl Multi {
                 }),
             )
             .await?;
-        } else if !renames.is_empty() && mq.logical_renames() {
+        } else if (!renames.is_empty() || !renamed_views.is_empty()) && mq.logical_renames() {
             // Native codecs describe each source rename, including intermediate
             // names in a real table swap. SQL replay's extra temporary steps
             // must not become additional schema-change records.
-            for rename in debezium_rename::prepare(job, &renames, &prepared.table_route)? {
+            for rename in
+                debezium_rename::prepare(job, &renames, &renamed_views, &prepared.table_route)?
+            {
                 let name = (rename.table.db.clone(), rename.table.name.clone());
-                let info: Value = serde_json::from_str(&rename.table.fingerprint)?;
+                let tables = [&rename.table];
+                let info: Value = match &rename.view {
+                    Some(view) => view.clone(),
+                    None => serde_json::from_str(&rename.table.fingerprint)?,
+                };
                 let previous = prepared
                     .table_route
                     .compile()?
@@ -2423,7 +2509,7 @@ impl Multi {
                     ts,
                     14,
                     &rename.query,
-                    &[&rename.table],
+                    if rename.view.is_some() { &[] } else { &tables },
                     Some(crate::mq::DdlMetadata {
                         info: &info,
                         previous_info: None,
@@ -2438,10 +2524,11 @@ impl Multi {
                 )
                 .await?;
             }
-        } else if !renames.is_empty() {
+        } else if !renames.is_empty() || !renamed_views.is_empty() {
             // Preserve the source's atomic pair order, including repeated IDs
             // in swaps, while encoding only the selected tables' target names.
-            let events = debezium_rename::prepare(job, &renames, &prepared.table_route)?;
+            let events =
+                debezium_rename::prepare(job, &renames, &renamed_views, &prepared.table_route)?;
             let clauses = events
                 .iter()
                 .map(|event| {
@@ -2601,7 +2688,7 @@ impl Multi {
             .bind(&self.feed)
             .execute(&mut *tx)
             .await?;
-        if !changes.is_empty() || object {
+        if !changes.is_empty() || before.views != prepared.views || object {
             sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
                 .bind(&self.feed)
                 .bind(ts)
@@ -2628,7 +2715,7 @@ impl Multi {
 pub(crate) fn object_ignored(engine: &crate::event_filter::Engine, job: &Value) -> Result<bool> {
     let name = if crate::view_ddl::is_view(job) {
         crate::view_ddl::name(job).ok()
-    } else if matches!(job["type"].as_u64(), Some(1 | 2 | 26)) {
+    } else if crate::schema_ddl::is_schema(job) {
         job["binlog"]["DBInfo"]["db_name"]["O"]
             .as_str()
             .or_else(|| job["schema_name"].as_str())
@@ -2659,14 +2746,19 @@ pub(crate) fn delivery(
             .find(|m| m.key == change.key)
             .context("missing delivery member")?;
         let old = member.table()?;
-        let ignored = if matches!(job["type"].as_u64(), Some(1 | 2 | 26)) {
+        let ignored = if crate::schema_ddl::is_schema(job) {
             ignored_object
         } else {
-            // Do not classify an unrelated DDL against DML-only rules.
-            // The native event classifier rejects some foreign-key actions.
-            engine.can_ignore_ddl(&old) && engine.ddl(&old.db, &old.name, job)?
+            change.ddl.filter_delivery(&old, engine)?
         };
         change.execute &= !ignored && !skipped_bdr;
+        if ignored && matches!(job["type"].as_u64(), Some(14 | 47)) {
+            member
+                .ignored_rename
+                .get_or_insert_with(|| crate::table_route::Name::new(&old.db, &old.name));
+        } else if change.execute && matches!(job["type"].as_u64(), Some(2 | 3 | 4 | 14 | 47 | 60)) {
+            member.ignored_rename = None;
+        }
         member.deferred_validation = ignored;
         member.filtered_data |=
             bdr_mode || ignored || engine.divergent(&old) || engine.divergent(&change.ddl.table);
@@ -2775,14 +2867,14 @@ pub(crate) fn relevant_job(
     let mut candidate = catalog.clone();
     let changes = plan(&mut candidate, filter, job, ts)
         .map_err(|error| error.context(Fatal(format!("cannot classify DDL scope at {ts}"))))?;
-    Ok(!changes.is_empty())
+    Ok(!changes.is_empty() || candidate.views != catalog.views)
 }
 pub(crate) fn object_job<'a>(filter: &Filter, job: &'a Value) -> Option<&'a str> {
     if crate::view_ddl::is_view(job) {
         let (db, name) = crate::view_ddl::name(job).ok()?;
         return filter.matches(db, name).then_some(db);
     }
-    if !matches!(job["type"].as_u64(), Some(1 | 2 | 26)) {
+    if !crate::schema_ddl::is_schema(job) {
         return None;
     }
     job["binlog"]["DBInfo"]["db_name"]["O"]
@@ -2805,10 +2897,11 @@ pub(crate) fn relevant_source_job(
     job: &Value,
     ts: u64,
 ) -> Result<bool> {
-    let changes = plan_source(&mut catalog.clone(), filter, job, ts).map_err(|error| {
+    let mut candidate = catalog.clone();
+    let changes = plan_source(&mut candidate, filter, job, ts).map_err(|error| {
         error.context(Fatal(format!("cannot classify source DDL scope at {ts}")))
     })?;
-    Ok(!changes.is_empty())
+    Ok(!changes.is_empty() || candidate.views != catalog.views)
 }
 
 pub(crate) fn plan_source(
@@ -2862,6 +2955,12 @@ fn plan_inner(
             }
         }
         catalog.validate_routes(&changes)?;
+        return Ok(changes);
+    }
+    if kind == 63 {
+        if let Some(db) = object_job(filter, job) {
+            recover_schema(catalog, filter, job, db, ts, &mut changes)?;
+        }
         return Ok(changes);
     }
     if kind == 2 {
@@ -2961,6 +3060,23 @@ fn plan_inner(
             }
             .context("missing RENAME destination database")?;
             let name = info["name"]["O"].as_str().context("missing RENAME name")?;
+            if !info["view"].is_null() {
+                if let Some(pos) = catalog
+                    .views
+                    .iter()
+                    .position(|view| view["binlog"]["TableInfo"]["id"].as_i64() == Some(id))
+                {
+                    if filter.matches(db, name) {
+                        let view = &mut catalog.views[pos];
+                        view["schema_name"] = db.into();
+                        view["table_name"] = name.into();
+                        view["binlog"]["TableInfo"] = (*info).clone();
+                    } else {
+                        catalog.views.remove(pos);
+                    }
+                    continue;
+                }
+            }
             if filter.matches(db, name)
                 && !eligibility::untracked(catalog, info)
                 && !catalog
@@ -3013,7 +3129,12 @@ fn plan_inner(
         {
             let mut scoped = job.clone();
             scoped["type"] = json!(4);
-            prepare(scoped, ts, &table)?
+            if let Some(old) = member.ignored_rename.as_ref().filter(|_| render_sql) {
+                let delivered = Table::absent_mode(&old.schema, &old.table, table.force_replicate);
+                prepare(scoped, ts, &delivered)?
+            } else {
+                prepare(scoped, ts, &table)?
+            }
         } else if ddl::relevant(job, &table) {
             prepare(job.clone(), ts, &table)?
         } else {
@@ -3066,6 +3187,78 @@ fn plan_inner(
         catalog.validate_routes(&changes)?;
     }
     Ok(changes)
+}
+
+/// FLASHBACK DATABASE restores rows in place on the downstream. Rebuild
+/// subscriptions for the physical tables, retaining views only as metadata.
+fn recover_schema(
+    catalog: &mut Catalog,
+    filter: &Filter,
+    job: &Value,
+    db: &str,
+    ts: u64,
+    changes: &mut Vec<Change>,
+) -> Result<()> {
+    let Some(infos) = job["binlog"]["MultipleTableInfos"].as_array() else {
+        // Classification by the parallel queues precedes the historical
+        // metadata read. The schema event itself still forms a barrier.
+        return Ok(());
+    };
+    let router = catalog.table_route.compile()?;
+    // The schema statement is executed once. Avoid copying the entire
+    // recovered database into every per-table checkpoint change.
+    let mut schema_job = job.clone();
+    schema_job["binlog"]["MultipleTableInfos"] = Value::Null;
+    if let Some(args) = schema_job["raw_args"].as_object_mut() {
+        if let Some(recover) = args.get_mut("recover_info").and_then(Value::as_object_mut) {
+            recover.remove("RecoverTableInfos");
+        }
+    }
+    let statement = crate::schema_ddl::prepare_routed(&schema_job, ts, &catalog.table_route)?;
+    let mut slots = std::collections::HashMap::new();
+    for member in &catalog.tables {
+        if member.schema["db_name"] == db {
+            if let Some(name) = member.schema["table_name"].as_str() {
+                slots.insert(name.to_owned(), (member.key, member.table()?.present()));
+            }
+        }
+    }
+    for info in infos {
+        let name = info["name"]["O"]
+            .as_str()
+            .context("missing recovered table name")?;
+        if !filter.matches(db, name) || !info["sequence"].is_null() {
+            continue;
+        }
+        if !info["view"].is_null() {
+            catalog
+                .views
+                .push(crate::view_ddl::baseline(db, info.clone())?);
+            continue;
+        }
+        let Some(mut table) = eligibility::baseline(info, db, name, catalog.force_replicate)?
+        else {
+            continue;
+        };
+        router.project_table(&mut table)?;
+        let key = match slots.get(name) {
+            Some(&(key, present)) => {
+                ensure!(!present, "recovered table already exists");
+                key
+            }
+            None => catalog.add(&Table::absent_mode(db, name, catalog.force_replicate))?,
+        };
+        slots.insert(name.to_owned(), (key, true));
+        let mut ddl = statement.clone();
+        ddl.table = table;
+        changes.push(Change {
+            key,
+            ddl,
+            execute: true,
+            remove: false,
+        });
+    }
+    catalog.validate_routes(changes)
 }
 
 fn infos(job: &Value) -> Vec<&Value> {
@@ -3451,8 +3644,101 @@ pub async fn status(down: &mut MySqlConnection, feed: &str) -> Result<Value> {
 mod route_test {
     use super::*;
 
+    struct RouteCapture {
+        presence: crate::presence::Presence,
+        stop: tokio::sync::watch::Sender<bool>,
+        service: crate::dispatcher::Service,
+        server: tokio::task::JoinHandle<std::io::Result<()>>,
+    }
+
+    impl RouteCapture {
+        async fn start(
+            config: &mut Config,
+            pd: &Pd,
+            cluster: &str,
+            feed: &str,
+            directory: &std::path::Path,
+        ) -> Result<Self> {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+            let address = listener.local_addr()?.to_string();
+            let (failed, failure) = tokio::sync::watch::channel(false);
+            let (stop, stopped) = tokio::sync::watch::channel(false);
+            let mut presence =
+                crate::presence::Presence::register(&config.pd, cluster, &address, failed).await?;
+            ensure!(
+                presence.try_lead().await?,
+                "first isolated capture did not become coordinator"
+            );
+            let authority = presence.authority()?;
+            let parent = authority
+                .assign(
+                    feed,
+                    b"{\"route_test\":true}".to_vec(),
+                    &authority.capture_id,
+                )
+                .await?;
+            config.gc_revision = Some(parent.epoch);
+            config.authority = Some(parent);
+            config.sql_progress = Some(crate::server::SqlProgress::for_test_feed(feed));
+            config.validate()?;
+            let event_service = crate::source::remote::Service::new(
+                config.clone(),
+                presence.registration(),
+                pd.clone(),
+                directory.join("coordinator"),
+                stopped.clone(),
+                failure.clone(),
+            )?;
+            let service = crate::dispatcher::Service::new(
+                config.clone(),
+                presence.registration(),
+                pd.cluster_id,
+                directory.join("coordinator"),
+                stopped.clone(),
+                failure,
+            );
+            let router = service.clone().router().merge(event_service.router());
+            let mut shutdown = stopped;
+            let server = tokio::spawn(async move {
+                axum::serve(listener, router)
+                    .with_graceful_shutdown(
+                        async move { crate::presence::fenced(&mut shutdown).await },
+                    )
+                    .await
+            });
+            Ok(Self {
+                presence,
+                stop,
+                service,
+                server,
+            })
+        }
+
+        async fn close(mut self, config: &Config, feed: &str, workers_stopped: bool) -> Result<()> {
+            self.stop.send_replace(true);
+            let pools =
+                tokio::time::timeout(Duration::from_secs(30), self.service.wait_closed()).await;
+            let server = tokio::time::timeout(Duration::from_secs(30), self.server).await;
+            // Stop every writer before releasing its GC protection. Prefix
+            // cleanup still needs this capture's live assignment in etcd.
+            let released = async {
+                pools??;
+                server???;
+                ensure!(
+                    workers_stopped,
+                    "shutdown unconfirmed; retain GC protection"
+                );
+                config.source_pd().await?.release_prefix(feed).await
+            }
+            .await;
+            self.presence.close().await;
+            released
+        }
+    }
+
     #[derive(Default)]
     struct LiveRuntime {
+        stats: Arc<crate::sorter::Stats>,
         stop: Option<tokio::sync::watch::Sender<bool>>,
         task: Option<tokio::task::JoinHandle<Result<()>>>,
     }
@@ -3462,6 +3748,7 @@ mod route_test {
             let runtime = Multi::open(config.clone(), spec.clone(), feed.into()).await?;
             let (stop, control) = Control::new(config.upstream.clone());
             self.stop = Some(stop);
+            self.stats = control.stats.clone();
             self.task = Some(tokio::spawn(runtime.run(control)));
             Ok(())
         }
@@ -3529,28 +3816,66 @@ mod route_test {
         let (physical, logical) = pd.tso().await?;
         Ok(((physical as u64) << 18) | (logical as u64))
     }
+    // DML advances the maintainer frontier. SQL metadata advances only at a
+    // barrier. Confirm actual sink progress in the coordinator's durable store.
     async fn live_frontier(
         runtime: &mut LiveRuntime,
-        down: &mut MySqlConnection,
+        config: &Config,
         feed: &str,
         ts: u64,
     ) -> Result<()> {
-        runtime
-            .wait(
-                down,
-                &format!(
-                    "SELECT CAST(ts>={ts} AS SIGNED) FROM tidb_cdc.checkpoints WHERE feed={}",
-                    crate::codec::sql_string(feed, 0)
-                ),
-                1,
-            )
-            .await
+        let observed = tokio::time::timeout(Duration::from_secs(60), async {
+            loop {
+                if runtime.task.as_ref().is_some_and(|task| task.is_finished()) {
+                    let result = runtime.task.take().context("missing runtime task")?.await?;
+                    anyhow::bail!("live catalog stopped before checkpoint {ts}: {result:?}");
+                }
+                let checkpoint = runtime
+                    .stats
+                    .sink_checkpoint_ts
+                    .load(std::sync::atomic::Ordering::Relaxed);
+                if checkpoint >= ts {
+                    return Ok::<_, anyhow::Error>(checkpoint);
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .with_context(|| format!("live catalog checkpoint did not reach {ts}"))??;
+        let progress = config
+            .sql_progress
+            .as_ref()
+            .context("missing managed progress")?;
+        let authority = config.authority.as_ref().context("missing maintainer")?;
+        progress.publish_for_test(authority, feed, observed).await
     }
 
-    #[tokio::test]
-    #[ignore = "requires TABLE_ROUTE_TEST_SOURCE/PD/STATUS/TARGET and retained TABLE_ROUTE_TEST_DIRECTORY"]
-    async fn real_routed_source_snapshot_restart_ddl_and_index_keep_source_identity() -> Result<()>
+    // The nested capture, dispatcher and DDL futures can overflow libtest's
+    // default stack in debug builds. Match the CLI worker stack for each
+    // runtime, including the isolated dispatcher processes.
+    fn run_route_test<F>(case: fn() -> F) -> Result<()>
+    where
+        F: std::future::Future<Output = Result<()>> + 'static,
     {
+        std::thread::Builder::new()
+            .stack_size(8 * 1024 * 1024)
+            .spawn(move || {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()?
+                    .block_on(case())
+            })?
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+
+    #[test]
+    #[ignore = "requires TABLE_ROUTE_TEST_SOURCE/PD/STATUS/TARGET and retained TABLE_ROUTE_TEST_DIRECTORY"]
+    fn real_routed_source_snapshot_restart_ddl_and_index_keep_source_identity() -> Result<()> {
+        run_route_test(source_snapshot_restart_case_body)
+    }
+
+    async fn source_snapshot_restart_case_body() -> Result<()> {
         use std::{fs, path::PathBuf};
         let source_uri = std::env::var("TABLE_ROUTE_TEST_SOURCE")?;
         let target_uri = std::env::var("TABLE_ROUTE_TEST_TARGET")?;
@@ -3568,7 +3893,7 @@ mod route_test {
         let mut up = crate::sql_sink::connect(&source_uri).await?;
         let mut down = crate::sql_sink::connect(&target_uri).await?;
         let mut pd = Pd::connect(&pd_uri).await?;
-        let feed = format!("{}:managed:live-routing-{suffix}", pd.cluster_id);
+        let feed = format!("{}:managed:live-routing:{suffix}", pd.cluster_id);
         let mut config = Config::from_env()?;
         config.upstream = source_uri.clone();
         config.downstream = target_uri.clone();
@@ -3580,8 +3905,6 @@ mod route_test {
         config.target_ts = 0;
         config.checkpoint_override = false;
         config.mq = None;
-        config.authority = None;
-        config.gc_revision = None;
         config.span_sinks = false;
         config.region_split = None;
         config.redo_table_scheduling = false;
@@ -3589,7 +3912,14 @@ mod route_test {
         config.table_route = crate::table_route::Spec::from_replica(
             &json!({"sink":{"dispatchers":[{"matcher":[format!("{source}.*"),format!("{extra}.*")],"target-schema":"{schema}_dst","target-table":"{table}_dst"}]}}),
         )?;
-        config.validate()?;
+        let capture = RouteCapture::start(
+            &mut config,
+            &pd,
+            &format!("route-{suffix}"),
+            &feed,
+            &directory,
+        )
+        .await?;
         let spec = Spec {
             rules: vec![format!("{source}.*"), format!("{extra}.*")],
             case_sensitive: true,
@@ -3615,7 +3945,7 @@ mod route_test {
         runtime.start(&config,&spec,&feed).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.v_dst WHERE id=1 AND u=10 AND v=100 AND other_v=1000",quote(&target)),1).await?;
         let baseline_tso=live_tso(&mut pd).await?;
-        live_frontier(&mut runtime,&mut down,&feed,baseline_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,baseline_tso).await?;
         runtime.stop().await?;
         let (initial_checkpoint,initial)=load(&mut down,&feed).await?;
         ensure!(initial.table_route==config.table_route,"initial runtime did not persist its immutable route rules");
@@ -3632,7 +3962,7 @@ mod route_test {
         runtime.start(&config,&spec,&feed).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.mv_dst WHERE (id=1 AND note=7 AND other_v=1000) OR (id=2 AND note=8 AND other_v=2000)",quote(&extra_target)),2).await?;
         let resumed_tso=live_tso(&mut pd).await?;
-        live_frontier(&mut runtime,&mut down,&feed,resumed_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,resumed_tso).await?;
         let (resumed_checkpoint,resumed)=load(&mut down,&feed).await?;
         ensure!(resumed_checkpoint>=initial_checkpoint&&resumed.table_route==config.table_route,"restart lost catalog progress or route binding");
         let moved=resumed.tables()?.into_iter().find(|t|t.db==extra&&t.name=="moved").context("renamed source member missing")?;
@@ -3648,16 +3978,18 @@ mod route_test {
         up.execute(format!("ALTER TABLE {}.moved ADD INDEX idx_u(u)",quote(&extra)).as_str()).await?;
         let indexed_tso=live_tso(&mut pd).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema={} AND table_name='moved_dst' AND index_name='idx_u'",crate::codec::sql_string(&extra_target,0)),1).await?;
-        live_frontier(&mut runtime,&mut down,&feed,indexed_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,indexed_tso).await?;
         runtime.stop().await?;
         // Validate the complete saved source catalog and target schemas again
         // on a new runtime, after downstream index execution has completed.
         runtime.start(&config,&spec,&feed).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.mv_dst WHERE id=9 AND note=9",quote(&extra_target)),1).await?;
         let final_tso=live_tso(&mut pd).await?;
-        live_frontier(&mut runtime,&mut down,&feed,final_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,final_tso).await?;
         runtime.stop().await?;
-        let (final_checkpoint,final_catalog)=load(&mut down,&feed).await?;
+        let (final_barrier,final_catalog)=load(&mut down,&feed).await?;
+        let final_checkpoint=config.recovery_checkpoint(&feed,final_barrier).await?;
+        ensure!(final_checkpoint>=final_tso,"reopening would lose the acknowledged checkpoint");
         let moved=final_catalog.tables()?.into_iter().find(|t|t.db==extra&&t.name=="moved").context("final source member missing")?;
         ensure!(moved.id==truncated_id&&moved.physical==[truncated_id]&&moved.target_db()==extra_target&&moved.target_name()=="moved_dst","TRUNCATE source identity/target binding was not durably restored");
         // Paused configuration replacement is supported. Opening the desired
@@ -3695,7 +4027,7 @@ mod route_test {
         up.execute(format!("DROP DATABASE {}",quote(&extra)).as_str()).await?;
         let dropped_tso=live_tso(&mut pd).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name IN ({},{})",crate::codec::sql_string(&target,0),crate::codec::sql_string(&extra_target,0)),0).await?;
-        live_frontier(&mut runtime,&mut down,&feed,dropped_tso).await?;
+        live_frontier(&mut runtime,&config,&feed,dropped_tso).await?;
         runtime.stop().await?;
         let (dropped_checkpoint,dropped_catalog)=load(&mut down,&feed).await?;
         ensure!(dropped_catalog.views.is_empty()&&dropped_catalog.tables()?.iter().all(|t|!t.present()),"source DROP DATABASE retained live catalog members");
@@ -3704,19 +4036,7 @@ mod route_test {
         Ok(json!({"feed":feed,"source":[source,extra],"target":[target,extra_target],"initial_source_id":original_id,"other_source_id":other_id,"truncated_source_id":truncated_id,"initial_checkpoint":initial_checkpoint,"resumed_checkpoint":resumed_checkpoint,"post_index_checkpoint":final_checkpoint,"final_checkpoint":dropped_checkpoint,"completed":true,"restarts":3,"index":"idx_u","databases_dropped":true,"route_metadata_roundtrip":true,"route_roundtrip_checkpoint":restored_checkpoint,"replacement_namespace_not_created":true,"native_guard_relaxed":false}))
     }.await;
         let stopped = runtime.stop().await;
-        let released: Result<()> = if stopped.is_ok() {
-            async {
-                if let Ok((_, catalog)) = load(&mut down, &feed).await {
-                    for member in catalog.tables {
-                        pd.release(&child(&feed, member.key)).await?;
-                    }
-                }
-                pd.release(&feed).await
-            }
-            .await
-        } else {
-            anyhow::bail!("runtime stop is unconfirmed; retain owned GC protection and evidence in {}: {stopped:?}; test={result:?}",directory.display())
-        };
+        let released = capture.close(&config, &feed, stopped.is_ok()).await;
         let outcome = json!({"completed":result.is_ok()&&stopped.is_ok()&&released.is_ok(),"result":result.as_ref().ok(),"error":result.as_ref().err().map(|e|format!("{e:#}")),"runtime_stopped":stopped.is_ok(),"gc_released":released.is_ok()});
         fs::write(
             directory.join("verification.json"),
@@ -4023,9 +4343,13 @@ mod route_test {
 
     // These actors run the production dispatcher in separate test processes so a
     // suspended capture cannot help its successor clean up the old SQL session.
-    #[tokio::test]
+    #[test]
     #[ignore = "owned helper for real_routed_remote_dispatchers_migrate_and_fence_stale_sql"]
-    async fn routed_remote_dispatcher_actor() -> Result<()> {
+    fn routed_remote_dispatcher_actor() -> Result<()> {
+        run_route_test(remote_dispatcher_actor_body)
+    }
+
+    async fn remote_dispatcher_actor_body() -> Result<()> {
         use std::{fs, path::PathBuf};
         let directory = PathBuf::from(std::env::var("TABLE_ROUTE_ACTOR_DIRECTORY")?);
         fs::create_dir_all(&directory)?;
@@ -4417,12 +4741,10 @@ mod route_test {
     .context("blocked remote SQL ownership did not stabilize before migration")?
     }
 
-    #[tokio::test]
+    #[test]
     #[ignore = "requires TABLE_ROUTE_TEST_SOURCE/PD/STATUS/TARGET and retained TABLE_ROUTE_TEST_DIRECTORY"]
-    async fn real_routed_remote_dispatchers_migrate_and_fence_stale_sql() -> Result<()> {
-        // Keep this multi-actor case on the heap; its unboxed composition
-        // overflows the default libtest stack on the supported toolchain.
-        Box::pin(remote_dispatcher_migration_case_body()).await
+    fn real_routed_remote_dispatchers_migrate_and_fence_stale_sql() -> Result<()> {
+        run_route_test(remote_dispatcher_migration_case_body)
     }
 
     async fn remote_dispatcher_migration_case_body() -> Result<()> {
@@ -4463,50 +4785,8 @@ mod route_test {
         let mut pd = Pd::connect(&config.pd).await?;
         let source_id = pd.cluster_id;
         let feed = format!("{source_id}:managed:remote:{suffix}");
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-        let address = listener.local_addr()?.to_string();
-        let (failed, failure) = tokio::sync::watch::channel(false);
-        let (stop, stopped) = tokio::sync::watch::channel(false);
-        let mut presence =
-            crate::presence::Presence::register(&config.pd, &cluster, &address, failed).await?;
-        ensure!(
-            presence.try_lead().await?,
-            "first isolated capture did not become coordinator"
-        );
-        let authority = presence.authority()?;
-        let parent = authority
-            .assign(
-                &feed,
-                b"{\"route_test\":true}".to_vec(),
-                &authority.capture_id,
-            )
-            .await?;
-        config.gc_revision = Some(parent.epoch);
-        config.authority = Some(parent);
-        config.validate()?;
-        let event_service = crate::source::remote::Service::new(
-            config.clone(),
-            presence.registration(),
-            pd.clone(),
-            directory.join("coordinator"),
-            stopped.clone(),
-            failure.clone(),
-        )?;
-        let service = crate::dispatcher::Service::new(
-            config.clone(),
-            presence.registration(),
-            source_id,
-            directory.join("coordinator"),
-            stopped.clone(),
-            failure,
-        );
-        let router = service.clone().router().merge(event_service.router());
-        let mut shutdown = stopped;
-        let server = tokio::spawn(async move {
-            axum::serve(listener, router)
-                .with_graceful_shutdown(async move { crate::presence::fenced(&mut shutdown).await })
-                .await
-        });
+        let capture = RouteCapture::start(&mut config, &pd, &cluster, &feed, &directory).await?;
+        let authority = capture.presence.authority()?;
         let mut actors = Vec::new();
         let mut runtime = LiveRuntime::default();
         let mut blocker: Option<MySqlConnection> = None;
@@ -4532,7 +4812,7 @@ mod route_test {
         for query in [format!("CREATE TABLE {}.a(id BIGINT PRIMARY KEY,n BIGINT)",quote(&source)),format!("CREATE TABLE {}.b(id BIGINT PRIMARY KEY,n BIGINT)",quote(&extra)),format!("CREATE TABLE {}.weak(id BIGINT,n BIGINT)",quote(&extra)),format!("INSERT INTO {}.a VALUES(1,10)",quote(&source)),format!("INSERT INTO {}.b VALUES(1,100)",quote(&extra)),format!("CREATE VIEW {}.v AS SELECT a.id,a.n,b.n AS other_n FROM {}.a a JOIN {}.b b ON a.id=b.id",quote(&source),quote(&source),quote(&extra))]{up.execute(query.as_str()).await?;}
         let initial_id=live_source_id(&mut up,&source,"a").await?;let b_id=live_source_id(&mut up,&extra,"b").await?;
         runtime.start(&config,&spec,&feed).await?;runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.v_dst WHERE id=1 AND n=10 AND other_n=100",quote(&target)),1).await?;
-        let baseline=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,baseline).await?;
+        let baseline=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,baseline).await?;
         remote_move(&authority,&config,&feed,initial_id,&actors[0].info,source_id).await?;
         let mut lock=crate::sql_sink::connect(&config.downstream).await?;
         if processlist=="cluster_processlist"{lock.execute("SET tidb_txn_mode='pessimistic'").await?;}
@@ -4549,7 +4829,7 @@ mod route_test {
         remote_move(&authority,&config,&feed,initial_id,&actors[1].info,source_id).await?;
         let gone:i64=sqlx::query_scalar(&format!("SELECT COUNT(*) FROM information_schema.{processlist} WHERE ID={old_id}")).fetch_one(&mut down).await?;ensure!(gone==0,"move acknowledged before draining old Target SQL");
         blocker.as_mut().context("missing row blocker")?.execute("ROLLBACK").await?;blocker=None;
-        let moved_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,moved_tso).await?;
+        let moved_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,moved_tso).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.weak_dst WHERE id=7 AND n=70",quote(&extra_target)),2).await?;
         let mut lock=crate::sql_sink::connect(&config.downstream).await?;if processlist=="cluster_processlist"{lock.execute("SET tidb_txn_mode='pessimistic'").await?;}lock.execute("BEGIN").await?;lock.execute(format!("SELECT n FROM {}.a_dst WHERE id=1 FOR UPDATE",quote(&target)).as_str()).await?;blocker=Some(lock);
         up.execute(format!("BEGIN;UPDATE {}.a SET n=n+2 WHERE id=1;INSERT INTO {}.weak VALUES(8,80),(8,80);COMMIT",quote(&source),quote(&extra)).as_str()).await?;
@@ -4563,7 +4843,7 @@ mod route_test {
         // suspended. Only the successor can drain the server-side transaction.
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM information_schema.{processlist} WHERE ID={expired_id}"),0).await?;
         blocker.as_mut().context("missing row blocker")?.execute("ROLLBACK").await?;blocker=None;
-        let takeover_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,takeover_tso).await?;
+        let takeover_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,takeover_tso).await?;
         actors[1].signal("-CONT")?;actors[1].suspended=false;
         // The resumed process must detect expiry itself; a normal stop marker
         // could otherwise race with its registration failure notification.
@@ -4587,7 +4867,7 @@ mod route_test {
         let response=reqwest::Client::new().post(format!("http://{}/api/rust/dispatchers/apply",actors[0].info["address"].as_str().context("missing actor address")?)).body(body).send().await?;let status=response.status();let rejected:Value=response.json().await?;ensure!(status.as_u16()==503&&rejected["error"].as_str().is_some_and(|s|s.contains("assignment changed")),"stale routed header accepted: {status} {rejected}");
         for query in [format!("DROP VIEW {}.v",quote(&source)),format!("ALTER TABLE {}.a ADD COLUMN note INT DEFAULT 7",quote(&source)),format!("RENAME TABLE {}.a TO {}.moved,{}.b TO {}.other_new",quote(&source),quote(&extra),quote(&extra),quote(&extra)),format!("TRUNCATE TABLE {}.moved",quote(&extra)),format!("INSERT INTO {}.moved VALUES(9,90,9)",quote(&extra)),format!("INSERT INTO {}.other_new VALUES(9,900)",quote(&extra)),format!("DELETE FROM {}.weak WHERE id=7 LIMIT 1",quote(&extra)),format!("CREATE VIEW {}.mv AS SELECT a.id,a.n,a.note,b.n AS other_n FROM {}.moved a JOIN {}.other_new b ON a.id=b.id",quote(&extra),quote(&extra),quote(&extra)),format!("ALTER TABLE {}.moved ADD INDEX idx_n(n)",quote(&extra))]{up.execute(query.as_str()).await?;}
         let truncated_id=live_source_id(&mut up,&extra,"moved").await?;ensure!(truncated_id!=initial_id,"TRUNCATE kept original Source ID");
-        let ddl_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&mut down,&feed,ddl_tso).await?;
+        let ddl_tso=live_tso(&mut pd).await?;live_frontier(&mut runtime,&config,&feed,ddl_tso).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.mv_dst WHERE id=9 AND n=90 AND note=9 AND other_n=900",quote(&extra_target)),1).await?;
         runtime.wait(&mut down,&format!("SELECT COUNT(*) FROM {}.weak_dst",quote(&extra_target)),3).await?;
         runtime.stop().await?;
@@ -4641,26 +4921,11 @@ mod route_test {
                 }
             }
         }
-        stop.send_replace(true);
-        let pools_closed =
-            tokio::time::timeout(Duration::from_secs(30), service.wait_closed()).await;
-        let http_closed = tokio::time::timeout(Duration::from_secs(30), server).await;
-        let gc_released = if runtime_stopped.is_ok() && actors_closed {
-            config.source_pd().await?.release_prefix(&feed).await
-        } else {
-            Err(anyhow::anyhow!(
-                "owned runtime shutdown unconfirmed; retain GC protection"
-            ))
-        };
-        presence.close().await;
-        let completed = result.is_ok()
-            && runtime_stopped.is_ok()
-            && actors_closed
-            && pools_closed.as_ref().is_ok_and(|r| r.is_ok())
-            && http_closed
-                .as_ref()
-                .is_ok_and(|r| r.as_ref().is_ok_and(|r| r.is_ok()))
-            && gc_released.is_ok();
+        let gc_released = capture
+            .close(&config, &feed, runtime_stopped.is_ok() && actors_closed)
+            .await;
+        let completed =
+            result.is_ok() && runtime_stopped.is_ok() && actors_closed && gc_released.is_ok();
         let outcome = json!({"completed":completed,"result":result.as_ref().ok(),"error":result.as_ref().err().map(|e|format!("{e:#}")),"runtime_stopped":runtime_stopped.is_ok(),"actors_closed":actors_closed,"actors":actor_results,"gc_released":gc_released.is_ok()});
         fs::write(
             directory.join("verification.json"),
@@ -4845,6 +5110,7 @@ mod status_test {
                 schema,
                 deferred_validation: false,
                 filtered_data: false,
+                ignored_rename: None,
                 parsed: Arc::default(),
             });
         }
@@ -5757,6 +6023,7 @@ mod progress_tests {
                     schema: json!({}),
                     deferred_validation: false,
                     filtered_data: false,
+                    ignored_rename: None,
                     parsed: Arc::default(),
                 })
                 .collect(),
@@ -6382,6 +6649,114 @@ mod tests {
             assert_eq!(serde_json::to_value(&catalog).unwrap(), original);
         }
     }
+    #[test]
+    fn recover_schema_reuses_absent_members_and_restores_only_selected_metadata() {
+        let (mut catalog, cycle_job) = cycle();
+        catalog.tables.clear();
+        let slot = catalog.add(&Table::absent("common_1", "b")).unwrap();
+        catalog.filter.rules = vec!["common_1.b".into(), "common_1.v1".into()];
+        let views: Vec<Value> =
+            serde_json::from_str(include_str!("../../../tests/fixtures/view-ddl-jobs.json"))
+                .unwrap();
+        let tables = infos(&cycle_job);
+        let job = json!({
+            "type":63, "schema_name":"common_1", "query":"FLASHBACK DATABASE common_1",
+            "binlog":{
+                "DBInfo":{"db_name":{"O":"common_1","L":"common_1"}},
+                "MultipleTableInfos":[tables[0],tables[1],views[0]["binlog"]["TableInfo"]]
+            }
+        });
+        let filter = catalog.filter.compile().unwrap();
+        let changes = plan(&mut catalog, &filter, &job, 100).unwrap();
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].key, slot);
+        assert!(changes[0].ddl.job["binlog"]["MultipleTableInfos"].is_null());
+        let mut after = catalog.after_changes(&changes).unwrap();
+        assert_eq!(after.tables.len(), 1);
+        assert_eq!(after.tables[0].table().unwrap().name, "b");
+        assert_eq!(after.views.len(), 1);
+        assert_eq!(
+            crate::view_ddl::name(&after.views[0]).unwrap(),
+            ("common_1", "v1")
+        );
+        assert!(plan(&mut after, &filter, &job, 101).is_err());
+    }
+
+    #[test]
+    fn view_rename_advances_source_names_and_respects_delivery_filter() {
+        let (mut catalog, _) = cycle();
+        catalog.tables.clear();
+        let views: Vec<Value> =
+            serde_json::from_str(include_str!("../../../tests/fixtures/view-ddl-jobs.json"))
+                .unwrap();
+        catalog.views.push(views[0].clone());
+        let mut info = views[0]["binlog"]["TableInfo"].clone();
+        info["name"] = json!({"O":"renamed","L":"renamed"});
+        let job = json!({"type":14,"schema_name":"common_1","table_id":info["id"],
+            "query":"RENAME TABLE common_1.v1 TO common_1.renamed",
+            "binlog":{"TableInfo":info}});
+        let filter = catalog.filter.compile().unwrap();
+        let mut next = catalog.clone();
+        assert!(plan(&mut next, &filter, &job, 100).unwrap().is_empty());
+        assert!(next.tables.is_empty());
+        assert_eq!(crate::view_ddl::name(&next.views[0]).unwrap().1, "renamed");
+        let engine = crate::event_filter::Engine::default();
+        let selected = debezium_rename::selected_views(&catalog, &job, &engine, None).unwrap();
+        let events = debezium_rename::prepare(&job, &[], &selected, &next.table_route).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(
+            events[0].query,
+            "RENAME TABLE `common_1`.`v1` TO `common_1`.`renamed`;"
+        );
+        assert_eq!(events[0].view.as_ref().unwrap(), &info);
+        let moves = debezium_rename::sql_views(&job, &selected, &next.table_route).unwrap();
+        assert_eq!(moves.len(), 1);
+        assert_eq!(moves[0].0.target_qualified(), "`common_1`.`v1`");
+        assert_eq!(moves[0].1.target_qualified(), "`common_1`.`renamed`");
+        let engine = crate::event_filter::Spec {
+            event_filters: vec![crate::event_filter::Rule {
+                matcher: vec!["common_1.v1".into()],
+                ignore_event: vec!["rename table".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+        .compile()
+        .unwrap();
+        let selected =
+            debezium_rename::selected_views(&catalog, &job, &engine, Some(&mut next)).unwrap();
+        assert!(selected.is_empty());
+        let saved: Catalog = serde_json::from_value(serde_json::to_value(next).unwrap()).unwrap();
+        assert_eq!(
+            debezium_rename::delivered_view_name(&saved.views[0])
+                .unwrap()
+                .1,
+            "v1"
+        );
+        assert_eq!(crate::view_ddl::name(&saved.views[0]).unwrap().1, "renamed");
+        let mut later = job;
+        later["binlog"]["TableInfo"]["name"] = json!({"O":"final","L":"final"});
+        later["query"] = json!("RENAME TABLE common_1.renamed TO common_1.final");
+        let mut applied = saved.clone();
+        plan(&mut applied, &filter, &later, 101).unwrap();
+        let selected =
+            debezium_rename::selected_views(&saved, &later, &engine, Some(&mut applied)).unwrap();
+        let route = crate::table_route::Spec::from_replica(&json!({
+            "sink":{"dispatchers":[{"matcher":["common_1.*"],"target-schema":"routed"}]}
+        }))
+        .unwrap();
+        let moves = debezium_rename::sql_views(&later, &selected, &route).unwrap();
+        assert_eq!(moves.len(), 1);
+        assert_eq!(moves[0].0.target_qualified(), "`routed`.`v1`");
+        assert_eq!(moves[0].1.target_qualified(), "`routed`.`final`");
+        assert_eq!(
+            debezium_rename::delivered_view_name(&applied.views[0])
+                .unwrap()
+                .1,
+            "final"
+        );
+    }
+
     fn cycle() -> (Catalog, Value) {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/catalog-rename-cycle.json"
@@ -6662,6 +7037,14 @@ mod tests {
         let member = saved.tables.iter().find(|m| m.key == key).unwrap();
         let table = member.table().unwrap();
         assert_eq!(table.name, "b");
+        assert_eq!(member.ignored_rename.as_ref().unwrap().table, "a");
+        let mut at_drop = saved.clone();
+        let drop = json!({
+            "type":2, "schema_name":"catcycleprobe", "query":"DROP DATABASE catcycleprobe"
+        });
+        let changes = plan(&mut at_drop, &saved.filter.compile().unwrap(), &drop, 101).unwrap();
+        let delivered = changes.iter().find(|c| c.key == key).unwrap();
+        assert_eq!(delivered.ddl.table.target_name(), "a");
         assert!(
             member.deferred_validation
                 && member.filtered_data
@@ -7273,6 +7656,7 @@ mod participant_read_test {
         config.pd = endpoint.clone();
         config.authority = Some(ddl.clone());
         config.gc_revision = Some(parent.epoch);
+        config.sql_progress = Some(crate::server::SqlProgress::for_test_feed(&feed));
         config.span_sinks = true;
         config.mq = None;
         config.snapshot = false;
@@ -7432,11 +7816,20 @@ mod participant_read_test {
                 .bind(&feed)
                 .fetch_all(&mut observer)
                 .await?;
-                // Multi::flush publishes the root and retires its covered range
-                // cursors in the same SQL transaction. The root now owns that prefix.
+                // A completed DML flush reports progress to the maintainer.
+                // Only entering the DDL protocol advances the SQL barrier.
+                ensure!(
+                    flush_control
+                        .stats
+                        .sink_checkpoint_ts
+                        .load(Ordering::Relaxed)
+                        == ts - 1
+                        && load(&mut observer, &feed).await?.0 == prior,
+                    "DML did not publish its exact prefix or changed the SQL barrier"
+                );
                 ensure!(
                     persisted.is_empty(),
-                    "published root left covered range cursors: {persisted:?}"
+                    "post-flush delivery left range cursors: {persisted:?}"
                 );
                 let delivered: Vec<(i64, String)> = sqlx::query_as(&format!(
                     "SELECT id,v FROM {} ORDER BY id",
@@ -7451,7 +7844,7 @@ mod participant_read_test {
                         .bind(child(&feed, 1))
                         .fetch_one(&mut observer)
                         .await?;
-                ensure!(child_ts == ts - 1, "table prefix differs before DDL");
+                ensure!(child_ts == prior, "DML changed the table SQL barrier");
                 observer
                     .execute(format!("SELECT 'protocol-duplicate-start-{db}-{sample}'").as_str())
                     .await?;
@@ -7463,6 +7856,22 @@ mod participant_read_test {
                 observer
                     .execute(format!("SELECT 'protocol-duplicate-end-{db}-{sample}'").as_str())
                     .await?;
+                ensure!(
+                    flush_control
+                        .stats
+                        .sink_checkpoint_ts
+                        .load(Ordering::Relaxed)
+                        == ts - 1
+                        && load(&mut observer, &feed).await?.0 == prior,
+                    "duplicate DML flush changed published progress or the SQL barrier"
+                );
+                align_barrier(&mut worker.down, &feed, &catalog, ts - 1, Some(&parent)).await?;
+                let child_ts: u64 =
+                    sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
+                        .bind(child(&feed, 1))
+                        .fetch_one(&mut observer)
+                        .await?;
+                ensure!(child_ts == ts - 1, "table prefix differs before DDL");
                 let (root_ts, _) = load(&mut observer, &feed).await?;
                 ensure!(
                     root_ts == ts - 1 && input.checkpoint == ts - 1,

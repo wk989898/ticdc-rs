@@ -111,12 +111,12 @@ pub struct RowLogInfo {
 }
 
 impl RowLogInfo {
-    pub fn from_values(
+    pub fn from_values<T: crate::codec::WireCell>(
         table: &Table,
         start_ts: u64,
         commit_ts: u64,
-        after: Option<&[Value]>,
-        before: Option<&[Value]>,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
     ) -> Result<Self> {
         let kind = match (after.is_some(), before.is_some()) {
             (true, false) => "insert",
@@ -140,7 +140,7 @@ impl RowLogInfo {
             {
                 keys.push(ColumnLogInfo {
                     name: column.name.clone(),
-                    value: LogValue::column(column, value)?,
+                    value: LogValue::column(column, &value.json())?,
                 });
             }
         }

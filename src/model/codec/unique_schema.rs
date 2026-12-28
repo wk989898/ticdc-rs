@@ -3,89 +3,84 @@ use super::*;
 use std::collections::HashSet;
 
 #[derive(Clone)]
-pub(super) struct Keys {
-    pub direct: HashSet<String>,
-    pub protected: HashSet<u64>,
+pub(super) struct UniqueColumns {
+    direct: HashSet<String>,
+    inputs: HashSet<String>,
 }
 
-fn unique_columns(fingerprint: &str) -> Result<Keys> {
+fn unique_columns(fingerprint: &str) -> Result<UniqueColumns> {
     let schema: Value = serde_json::from_str(fingerprint)?;
-    let unique = schema["index_info"]
+    let mut direct = HashSet::new();
+    let mut inputs = HashSet::new();
+    for index in schema["index_info"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|index| index["is_unique"] == true || index["is_primary"] == true);
-    let direct = unique
-        .clone()
-        .flat_map(|index| index["idx_cols"].as_array().into_iter().flatten())
-        .filter_map(|key| key["name"]["O"].as_str())
-        .map(str::to_ascii_lowercase)
-        .collect();
-
-    // Filter dependencies include hidden expression inputs and predicates.
-    // They do not by themselves justify splitting an UPDATE into two events.
-    let columns = schema["cols"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    let by_name: HashMap<_, _> = columns
-        .iter()
-        .filter_map(|c| Some((c["name"]["O"].as_str()?.to_lowercase(), c)))
-        .collect();
-    let mut pending = Vec::new();
-    for index in unique {
-        for part in ["idx_cols", "affect_column"] {
+        .filter(|index| index["is_unique"] == true || index["is_primary"] == true)
+    {
+        // A predicate change can release a partial unique key without
+        // changing any of its indexed values.
+        for (part, names) in [("idx_cols", &mut direct), ("affect_column", &mut inputs)] {
             for key in index[part].as_array().into_iter().flatten() {
-                if let Some(name) = key["name"]["O"].as_str() {
-                    pending.push(name);
-                } else if let Some(col) =
-                    key["offset"].as_u64().and_then(|i| columns.get(i as usize))
-                {
-                    if let Some(name) = col["name"]["O"].as_str() {
-                        pending.push(name);
+                if let Some(name) = key["name"]["O"].as_str().or_else(|| {
+                    let offset = usize::try_from(key["offset"].as_u64()?).ok()?;
+                    schema["cols"][offset]["name"]["O"].as_str()
+                }) {
+                    names.insert(name.to_lowercase());
+                }
+            }
+        }
+    }
+    // Virtual keys have no datum in the row image. Resolve their inputs
+    // transitively using the full schema, including hidden expression columns.
+    let virtuals: HashMap<_, _> = schema["cols"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|col| col["generated_stored"] != true)
+        .filter_map(|col| {
+            let deps = col["dependences"].as_object().filter(|d| !d.is_empty())?;
+            Some((col["name"]["O"].as_str()?.to_lowercase(), deps))
+        })
+        .collect();
+    if !virtuals.is_empty() {
+        let mut pending: Vec<_> = direct.iter().chain(&inputs).cloned().collect();
+        while let Some(name) = pending.pop() {
+            if let Some(deps) = virtuals.get(&name) {
+                for dep in deps.keys().map(|k| k.to_lowercase()) {
+                    if inputs.insert(dep.clone()) {
+                        pending.push(dep);
                     }
                 }
             }
         }
     }
-    let mut protected = HashSet::new();
-    while let Some(name) = pending.pop() {
-        let Some(col) = by_name.get(&name.to_lowercase()) else {
-            continue;
-        };
-        let Some(id) = col["id"].as_u64() else {
-            continue;
-        };
-        if protected.insert(id)
-            && col["generated_stored"] != true
-            && col["generated_expr_string"]
-                .as_str()
-                .is_some_and(|s| !s.is_empty())
-        {
-            if let Some(deps) = col["dependences"].as_object() {
-                pending.extend(deps.keys().map(String::as_str));
-            }
-        }
-    }
-    Ok(Keys { direct, protected })
+    Ok(UniqueColumns { direct, inputs })
 }
 
 impl Column {
-    pub(super) fn in_unique_index(&self, indexed: &HashSet<String>) -> bool {
+    pub(super) fn in_unique_index(&self, indexed: &UniqueColumns, include_inputs: bool) -> bool {
+        let contains = |name: &str| {
+            indexed.direct.contains(name) || include_inputs && indexed.inputs.contains(name)
+        };
         self.flag & 4 != 0
-            || indexed.contains(&self.name)
-            || self.name.bytes().any(|b| b.is_ascii_uppercase())
-                && indexed.contains(&self.name.to_ascii_lowercase())
+            || (include_inputs && self.flag & 2 != 0)
+            || contains(&self.name)
+            || self
+                .name
+                .bytes()
+                .any(|b| b.is_ascii_uppercase() || !b.is_ascii())
+                && contains(&self.name.to_lowercase())
     }
 }
 
 pub(super) struct Parsed {
     fingerprint: String,
-    columns: Keys,
+    columns: UniqueColumns,
 }
 
 impl Table {
-    pub(super) fn unique_index_columns(&self) -> Result<Cow<'_, Keys>> {
+    pub(super) fn unique_index_columns(&self) -> Result<Cow<'_, UniqueColumns>> {
         if let Some(parsed) = self.unique_schema.get() {
             return if parsed.fingerprint == self.fingerprint {
                 Ok(Cow::Borrowed(&parsed.columns))

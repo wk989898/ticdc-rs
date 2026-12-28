@@ -52,6 +52,24 @@ go build -o "$UPSTREAM_BIN_DIR/cdc_consumer" ./cmd/consumer
 go build -o "$UPSTREAM_BIN_DIR/kafka_dump" ./tests/utils/kafka_dump
 ```
 
+### TiDB shared schema guard
+
+Run `make integration SINK=mysql CASES=tidb_shared_schema_guard` once per kernel. Select
+the matching service bundle with `UPSTREAM_BIN_DIR` and add `INTEGRATION_ARGS=--nextgen`
+for Next Generation. Rebuild the test image with `make integration-prepare` to install
+`git` and `pyelftools` if the image predates this case.
+
+The guard reads the five metadata structs from the bundled Linux `tidb-server` using DWARF.
+Use an unstripped build from a recent TiDB master checkout (`make server` or
+`make server NEXT_GEN=1`). The guard checks the public TiDB master ref with `git ls-remote`.
+If it cannot confirm an exact match, it uses the GitHub compare API and permits at most
+24 hours of lag, measured from the first missing commit. Review changes to the shared
+schema and decoder before updating the field lists.
+
+For replication tests with this TiDB build, pair it with a PD that implements
+`AdvanceTxnSafePoint` so TiDB can initialize the GC safe point for `FLASHBACK DATABASE`.
+Older pinned release bundles can still run the replication cases with their matching TiDB.
+
 ### Next Generation
 
 Use a separate directory containing Next Generation `pd-server` and `tidb-server`, the cloud storage
@@ -112,6 +130,18 @@ ordinary errors concise. Look in `stdout<suffix>.log` for panic backtraces and r
 `check_logs` reports the file and line of a panic, stack overflow, allocation failure, or sanitizer report.
 Before stopping CDC, the cleanup helpers save a Linux thread snapshot in `cdc_threads.log` if a capture is
 running. It lists process and thread IDs, states, CPU usage, CPU time, and kernel wait channels.
+
+## Puller regression tests
+
+Run `make integration SINK=mysql CASES=puller_span_split` to check that one table dispatcher can
+cover 16 Regions with eight puller subscriptions. A failpoint scales the configured Region counts down
+for this test. The test compares TiDB's Region order with the live `/debug/puller` response, then checks
+all rows at two checkpoints. The case artifacts retain both lists for diagnosis.
+
+Run `make integration SINK=mysql CASES=resolve_lock` with Classic TiKV 9 or later to exercise the shared
+reader branch. The test checks for 1,280 live readers before a short-lived Put and waits for a later row
+downstream before the table comparison can resolve locks by reading upstream. Older stores still run
+the expired prewrite and Region split workload.
 
 ## Ordered SQL transactions
 

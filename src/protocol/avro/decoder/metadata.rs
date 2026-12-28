@@ -83,7 +83,7 @@ impl Metadata {
             .enumerate()
         {
             let name = field["name"].as_str().context("Avro schema field name")?;
-            if name == "_tidb_op" {
+            if matches!(name, "_tidb_op" | "_ticdc_before") {
                 break;
             }
             let tidb = holder(field)?["tidb_type"]

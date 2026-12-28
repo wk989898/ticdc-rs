@@ -90,7 +90,7 @@ async fn local(
                 &admission.authority,
                 feed,
                 &role,
-                pd.cluster_id,
+                config.sql_source(pd.cluster_id),
             )
             .await?;
         } else {
@@ -98,7 +98,7 @@ async fn local(
                 &mut down,
                 control.authority.as_ref(),
                 &role,
-                Some(pd.cluster_id),
+                config.sql_source(pd.cluster_id),
             )
             .await?;
         }
@@ -468,7 +468,9 @@ pub(crate) async fn pump(
             publish(down, feed, &catalog, &mut puller.pipeline, &mut graph, through, control, pd).await?;
             if barrier.is_some() && graph.nodes.is_empty() { return Ok(Some(resolved)); }
             if control.stopped() { return Err(Stopped.into()); }
-            control.maintain(pd, feed, puller.pipeline.checkpoint).await?;
+            control
+                .maintain_catalog(pd, feed, puller.pipeline.checkpoint, down)
+                .await?;
             // Never cancel an in-progress sorter frame while waiting for SQL.
             if barrier.is_none() && graph.nodes.len() < max_pending {
                 let Some(next) = receive(puller, control, &mut tasks, &mut completed, scanned < resolved).await? else { return Err(Stopped.into()); };

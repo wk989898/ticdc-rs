@@ -52,7 +52,12 @@ impl Node {
                         || value == ""
                         || value.as_array().is_some_and(Vec::is_empty)
                         || value.as_object().is_some_and(serde_json::Map::is_empty);
-                    if field.omit_empty && !field.pointer && empty {
+                    // These lists use omitzero in the update API. An explicit
+                    // empty TOML array clears stored rules, while omission
+                    // leaves the previous rules intact.
+                    let rule_list =
+                        matches!(field.json.as_str(), "dispatchers" | "txn_order_tables");
+                    if field.omit_empty && !field.pointer && empty && !rule_list {
                         result.as_object_mut().unwrap().remove(&field.json);
                     } else {
                         result[&field.json] = value;

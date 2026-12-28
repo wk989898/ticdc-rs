@@ -12,9 +12,11 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 mod adoption;
+pub(crate) mod native;
 mod observed_index;
-mod truncate;
-pub(crate) use truncate::ensure_metadata as ensure_truncate_metadata;
+mod recover;
+mod table_replay;
+pub(crate) use table_replay::ensure_metadata as ensure_table_replay_metadata;
 
 /// An untracked job can outlive its submitting client. Retry from the durable
 /// frontier until it is identifiable or terminal, without submitting its SQL.
@@ -211,18 +213,17 @@ fn replayable_rename(ddl: &Ddl, job: &Job, replay: bool) -> bool {
         && job.table == ddl.table.target_name()
 }
 
-// A single-column DROP converges even when the first submission commits
-// after the missing-job lookup: the second invocation either removes that
-// column or reports it is absent. Do not admit DROP TABLE, TRUNCATE, cascade,
-// multi-column/multi-operation statements, or a different physical intent.
-fn replayable_drop_column(ddl: &Ddl, job: &Job, replay: bool) -> bool {
+// For a single column, a late first attempt either wins or observes the
+// same result. Admit only names and operations supported by the source
+// metadata, and still verify the complete resulting schema.
+fn replayable_column(ddl: &Ddl, job: &Job, replay: bool) -> bool {
     use sqlparser::{
-        ast::{AlterTableOperation, ObjectNamePart, Statement},
+        ast::{AlterTableOperation, DataType, ObjectNamePart, Statement},
         dialect::MySqlDialect,
         parser::Parser,
     };
     if !replay
-        || ddl.job["type"] != 6
+        || !matches!(ddl.job["type"].as_u64(), Some(5 | 6))
         || !job.submitted
         || job.done
         || job.id.is_some()
@@ -247,30 +248,63 @@ fn replayable_drop_column(ddl: &Ddl, job: &Job, replay: bool) -> bool {
     else {
         return false;
     };
-    let [AlterTableOperation::DropColumn {
-        column_names,
-        drop_behavior: None,
-        ..
-    }] = alter.operations.as_slice()
-    else {
+    if db.value != job.db
+        || table.value != job.table
+        || alter.if_exists
+        || alter.only
+        || alter.location.is_some()
+        || alter.on_cluster.is_some()
+        || alter.table_type.is_some()
+    {
         return false;
-    };
-    let [column] = column_names.as_slice() else {
-        return false;
-    };
-    db.value == job.db
-        && table.value == job.table
-        && !alter.if_exists
-        && !alter.only
-        && alter.location.is_none()
-        && alter.on_cluster.is_none()
-        && alter.table_type.is_none()
-        && !column.value.is_empty()
-        && !ddl
-            .table
-            .columns
-            .iter()
-            .any(|c| c.name.eq_ignore_ascii_case(&column.value))
+    }
+    match alter.operations.as_slice() {
+        [AlterTableOperation::DropColumn {
+            column_names,
+            drop_behavior: None,
+            ..
+        }] if ddl.job["type"] == 6 => {
+            let [column] = column_names.as_slice() else {
+                return false;
+            };
+            !column.value.is_empty()
+                && !ddl
+                    .table
+                    .columns
+                    .iter()
+                    .any(|c| c.name.eq_ignore_ascii_case(&column.value))
+        }
+        [AlterTableOperation::AddColumn {
+            column_def,
+            if_not_exists: false,
+            column_position: None,
+            ..
+        }] if ddl.job["type"] == 5 => {
+            // A plain nullable integer append has no expression, constraint
+            // or default to re-evaluate if the original command arrives late.
+            let tp = match column_def.data_type {
+                DataType::TinyInt(None) => 1,
+                DataType::SmallInt(None) => 2,
+                DataType::Int(None) | DataType::Integer(None) => 3,
+                DataType::BigInt(None) => 8,
+                DataType::MediumInt(None) => 9,
+                _ => return false,
+            };
+            ddl.job["table_id"] == ddl.table.id
+                && column_def.options.is_empty()
+                && !column_def.name.value.is_empty()
+                && !job.query.contains("/*")
+                && ddl.table.columns.last().is_some_and(|c| {
+                    c.name == column_def.name.value
+                        && c.tp == tp
+                        && c.flag == 0
+                        && !c.generated()
+                        && c.metadata()["default"].is_null()
+                        && c.metadata()["origin_default"].is_null()
+                })
+        }
+        _ => false,
+    }
 }
 
 // A named secondary-index DROP is convergent for the same durable table
@@ -380,17 +414,16 @@ async fn reset_missing_convergent(
         .fetch_one(&mut **connection)
         .await?;
     connection.check_admission().await?;
-    let changed = sqlx::query("UPDATE tidb_cdc.ddl_jobs SET session_id=?,submitted=FALSE WHERE feed=? AND ts=? AND query_hash=? AND query_text=? AND db_name=? AND table_name=? AND job_floor=? AND job_id IS NULL AND submitted=TRUE AND done=FALSE")
-        .bind(session).bind(feed).bind(job.ts).bind(&job.hash).bind(&job.query).bind(&job.db).bind(&job.table).bind(job.floor)
+    let changed = sqlx::query("UPDATE tidb_cdc.ddl_jobs j JOIN tidb_cdc.checkpoints c ON c.feed=j.feed SET j.session_id=?,j.submitted=FALSE WHERE j.feed=? AND j.ts=? AND j.query_hash=? AND j.query_text=? AND j.db_name=? AND j.table_name=? AND j.job_floor=? AND j.session_id=? AND j.job_id IS NULL AND j.submitted=TRUE AND j.done=FALSE AND c.ts<j.ts")
+        .bind(session).bind(feed).bind(job.ts).bind(&job.hash).bind(&job.query).bind(&job.db).bind(&job.table).bind(job.floor).bind(job.session_id)
         .execute(&mut **connection).await?.rows_affected();
     ensure!(
         changed == 1,
         "{kind} replay intent changed during admission"
     );
     // Absence cannot prove the original command was never sent. Ordinary
-    // CREATE, a single named ordinary ADD INDEX, a single-column DROP,
-    // a single named secondary-index DROP, and an exact single-table RENAME converge if they commit late.
-    // The full result schema remains
+    // CREATE, simple column and index changes and an exact single-table
+    // RENAME converge if they commit late. The full result schema remains
     // mandatory; RENAME additionally proves the old name is absent.
     // Preserve the original job floor so a late job stays discoverable.
     job.submitted = false;
@@ -508,9 +541,11 @@ async fn state(
     if rows.is_empty() && job.adoption.is_some() {
         rows = adoption::legacy_state(down, job).await?;
     }
-    let truncate_tag = job.target_table_id.map(|_| crate::worker::ddl_sql(feed, ""));
-    let tag = submitted_tag.or(truncate_tag.as_deref().filter(|tag| !tag.is_empty()));
-    let Some((id, status)) = matching_job(&job.query, rows, tag)
+    let pinned = recover::pinned_query(job);
+    let tag = (job.target_table_id.is_some() || recover::is_named(job))
+        .then(|| crate::worker::ddl_sql(feed, ""));
+    let tag = submitted_tag.or(tag.as_deref().filter(|tag| !tag.is_empty()));
+    let Some((id, status)) = matching_job(pinned.as_deref().unwrap_or(&job.query), rows, tag)
         .with_context(|| format!("{feed} at {}", job.ts))?
     else {
         return Err(MissingJob {
@@ -522,6 +557,7 @@ async fn state(
     job.id = Some(id);
     job.done = job_synced(id, &status, &job.query, allow_cancelled)?;
     if job.done {
+        recover::validate_target(down, job).await?;
         let adopted = job
             .adoption
             .as_ref()
@@ -769,37 +805,40 @@ pub(crate) async fn execute(
         .into_iter()
         .find(|j| j.ts == ddl.ts && j.hash == hash)
         .context("missing persisted downstream DDL identity")?;
-    let plain_truncate = truncate::plain(ddl);
-    let mut replayed_drop = None;
+    let mut verify_replay = None;
     if job.submitted {
         let status = match state(connection, feed, &mut job, true, Some(&ddl.table), None).await {
             Ok(status) => status,
             Err(error)
                 if error.is::<MissingJob>()
-                    && plain_truncate
                     && replay
                     && feed.contains(":managed:")
-                    && truncate::same_intent(ddl, &job) =>
+                    && table_replay::same_intent(ddl, &job) =>
             {
-                truncate::reconcile(connection, feed, &mut job, &ddl.table).await?
+                table_replay::reconcile(connection, feed, &mut job, ddl).await?
             }
             Err(error)
                 if error.is::<MissingJob>()
                     && (replayable_create(ddl, &job, replay)
                         || replayable_index(ddl, &job, replay)
                         || replayable_rename(ddl, &job, replay)
-                        || replayable_drop_column(ddl, &job, replay)
+                        || replayable_column(ddl, &job, replay)
                         || replayable_drop_index(ddl, &job, replay)) =>
             {
                 let kind = if ddl.job["type"] == 7 {
                     "ADD INDEX"
                 } else if ddl.single_rename() {
                     "RENAME"
-                } else if replayable_drop_column(ddl, &job, replay) {
-                    replayed_drop = Some("DROP COLUMN");
-                    "DROP COLUMN"
+                } else if replayable_column(ddl, &job, replay) {
+                    let kind = if ddl.job["type"] == 5 {
+                        "ADD COLUMN"
+                    } else {
+                        "DROP COLUMN"
+                    };
+                    verify_replay = Some(kind);
+                    kind
                 } else if replayable_drop_index(ddl, &job, replay) {
-                    replayed_drop = Some("DROP INDEX");
+                    verify_replay = Some("DROP INDEX");
                     "DROP INDEX"
                 } else {
                     "CREATE"
@@ -818,6 +857,12 @@ pub(crate) async fn execute(
             ensure!(
                 checkpoint < ddl.ts,
                 "cannot resubmit a cancelled DDL after its checkpoint"
+            );
+            // For RECOVER, moving the job floor could select an entirely
+            // different DROP of a table reusing the same name.
+            ensure!(
+                !recover::is_named(&job),
+                "cannot retarget a cancelled RECOVER"
             );
             // A takeover can cancel a job whose DDL intent was not yet
             // acknowledged. Only terminal rollback proves a retry is safe.
@@ -839,25 +884,17 @@ pub(crate) async fn execute(
         }
     }
     if !job.submitted {
-        let target_table_id = if plain_truncate {
-            truncate::target(connection, &job.db, &job.table).await?
-        } else {
-            None
-        };
-        if let Some(expected) = job.target_table_id {
-            ensure!(
-                target_table_id == Some(expected),
-                "downstream table changed before TRUNCATE submission"
-            );
-        }
+        let target_table_id = table_replay::prepare(connection, feed, &job, ddl, replay).await?;
         let session = crate::sql_timestamp::Session::begin(connection, ddl).await?;
         let changed = sqlx::query(
-            "UPDATE tidb_cdc.ddl_jobs SET submitted=TRUE,session_id=CONNECTION_ID(),target_table_id=? WHERE feed=? AND ts=? AND query_hash=? AND submitted=FALSE AND done=FALSE",
+            "UPDATE tidb_cdc.ddl_jobs SET submitted=TRUE,session_id=CONNECTION_ID(),target_table_id=? WHERE feed=? AND ts=? AND query_hash=? AND job_floor=? AND target_table_id <=> ? AND submitted=FALSE AND done=FALSE",
         )
         .bind(target_table_id)
         .bind(feed)
         .bind(ddl.ts)
         .bind(&hash)
+        .bind(job.floor)
+        .bind(job.target_table_id)
         .execute(&mut **connection)
         .await?
         .rows_affected();
@@ -902,7 +939,13 @@ pub(crate) async fn execute(
             })?;
         }
         if result.is_ok() || ignored.is_some() {
-            if let Some(kind) = replayed_drop.filter(|_| ignored.is_none()) {
+            if recover::pinned_query(&job).is_some() {
+                recover::validate_target(connection, &job).await?;
+                ddl.validate_result(connection).await?;
+            } else if table_replay::plain_drop(ddl) && replay && ignored.is_none() {
+                ddl.validate_result(connection).await?;
+            }
+            if let Some(kind) = verify_replay.filter(|_| ignored.is_none()) {
                 ddl.validate_result(connection).await.map_err(|e| {
                     crate::ddl::validation_error(
                         &format!("replayed {kind} result does not match source schema"),
@@ -1185,7 +1228,17 @@ pub(crate) mod replay_tests {
     };
     use tokio::sync::oneshot;
 
-    pub(crate) use truncate_tests::real_truncate_cases;
+    pub(crate) use table_replay_tests::{real_table_cases, TableChange};
+
+    #[derive(Clone, Copy)]
+    pub(crate) struct ReplayFixture<'a> {
+        pub(crate) pool: &'a Arc<Pool>,
+        pub(crate) parent: &'a Authority,
+        pub(crate) feed: &'a str,
+        pub(crate) scope: &'a str,
+        pub(crate) target: &'a str,
+        pub(crate) pd_endpoint: &'a str,
+    }
 
     struct Hook {
         entered: oneshot::Sender<()>,
@@ -1339,14 +1392,17 @@ pub(crate) mod replay_tests {
     /// Called by the existing owned real SQL control test (TiDB only). No default
     /// ignore is added; all SQL and metadata stay inside its disposable scope.
     pub(crate) async fn real_cases(
-        pool: &Arc<Pool>,
-        parent: &Authority,
-        feed: &str,
-        scope: &str,
-        target: &str,
-        pd_endpoint: &str,
+        fixture: ReplayFixture<'_>,
         observer: &mut MySqlConnection,
     ) -> Value {
+        let ReplayFixture {
+            pool,
+            parent,
+            feed,
+            scope,
+            target,
+            pd_endpoint,
+        } = fixture;
         let version: String = sqlx::query_scalar("SELECT VERSION()")
             .fetch_one(&mut *observer)
             .await
@@ -1536,14 +1592,17 @@ pub(crate) mod replay_tests {
     }
 
     pub(crate) async fn real_index_cases(
-        pool: &Arc<Pool>,
-        parent: &Authority,
-        feed: &str,
-        scope: &str,
-        target: &str,
-        pd_endpoint: &str,
+        fixture: ReplayFixture<'_>,
         observer: &mut MySqlConnection,
     ) -> Value {
+        let ReplayFixture {
+            pool,
+            parent,
+            feed,
+            scope,
+            target,
+            pd_endpoint,
+        } = fixture;
         let version: String = sqlx::query_scalar("SELECT VERSION()")
             .fetch_one(&mut *observer)
             .await
@@ -1900,6 +1959,56 @@ pub(crate) mod replay_tests {
         assert!(!replayable_rename(&ddl, &changed, true));
     }
 
+    fn add_column_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+        let before = drop_column_ddl(scope, name, ts);
+        let mut source = ddl(scope, name, ts).job;
+        source["type"] = json!(5);
+        source["query"] = json!(format!(
+            "ALTER TABLE {} ADD COLUMN added INT",
+            before.table.qualified
+        ));
+        let column = &mut source["binlog"]["TableInfo"]["cols"][2];
+        column["type"]["Flag"] = json!(0);
+        column["default"] = Value::Null;
+        column["origin_default"] = Value::Null;
+        Ddl::from_job(source, ts, &before.table).unwrap()
+    }
+
+    #[test]
+    fn replay_add_column_requires_a_plain_matching_append() {
+        let ddl = add_column_ddl("db", "t", 100);
+        assert!(replayable_column(&ddl, &job(&ddl), true));
+        assert!(!replayable_column(&ddl, &job(&ddl), false));
+        for query in [
+            "ALTER TABLE db.t ADD COLUMN added BIGINT",
+            "ALTER TABLE db.t ADD COLUMN added INT DEFAULT 3",
+            "ALTER TABLE db.t ADD COLUMN added INT NOT NULL",
+            "ALTER TABLE db.t ADD COLUMN added INT AS (id+1)",
+            "ALTER TABLE db.t ADD COLUMN added INT FIRST",
+            "ALTER TABLE db.t ADD COLUMN IF NOT EXISTS added INT",
+            "ALTER TABLE db.t ADD COLUMN added INT /*! NOT NULL */",
+            "ALTER TABLE db.t ADD COLUMN other INT",
+            "ALTER TABLE db.t ADD COLUMN added INT, DROP COLUMN v",
+            "ALTER TABLE db.t ADD COLUMN added INT; DROP TABLE db.t",
+            "ALTER TABLE db.t DROP COLUMN absent",
+            "ALTER TABLE wrong.t ADD COLUMN added INT",
+            "ALTER TABLE t ADD COLUMN added INT",
+        ] {
+            let mut changed = ddl.clone();
+            changed.query = query.into();
+            assert!(
+                !replayable_column(&changed, &job(&changed), true),
+                "{query}"
+            );
+        }
+        let mut altered = ddl.clone();
+        altered.table.columns.last_mut().unwrap().flag = 1;
+        assert!(!replayable_column(&altered, &job(&altered), true));
+        let mut pending = job(&ddl);
+        pending.hash[0] ^= 1;
+        assert!(!replayable_column(&ddl, &pending, true));
+    }
+
     fn drop_column_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
         let before = ddl(scope, name, ts);
         let mut source = before.job;
@@ -1920,8 +2029,8 @@ pub(crate) mod replay_tests {
     fn missing_drop_column_replay_requires_exact_single_column_and_expected_absence() {
         let ddl = drop_column_ddl("db", "t", 100);
         assert!(!ddl.table.columns.iter().any(|c| c.name == "added"));
-        assert!(replayable_drop_column(&ddl, &job(&ddl), true));
-        assert!(!replayable_drop_column(&ddl, &job(&ddl), false));
+        assert!(replayable_column(&ddl, &job(&ddl), true));
+        assert!(!replayable_column(&ddl, &job(&ddl), false));
         for query in [
             "ALTER TABLE db.t DROP COLUMN id",
             "ALTER TABLE other.t DROP COLUMN added",
@@ -1935,7 +2044,7 @@ pub(crate) mod replay_tests {
             let mut changed = ddl.clone();
             changed.query = query.into();
             assert!(
-                !replayable_drop_column(&changed, &job(&changed), true),
+                !replayable_column(&changed, &job(&changed), true),
                 "{query}"
             );
         }
@@ -1958,7 +2067,7 @@ pub(crate) mod replay_tests {
                 }
             }
             assert!(
-                !replayable_drop_column(&ddl, &changed, true),
+                !replayable_column(&ddl, &changed, true),
                 "mutation {mutation}"
             );
         }
@@ -2046,16 +2155,25 @@ pub(crate) mod replay_tests {
         }
     }
 
-    pub(crate) async fn real_drop_cases(
-        pool: &Arc<Pool>,
-        parent: &Authority,
-        feed: &str,
-        scope: &str,
-        target: &str,
-        pd_endpoint: &str,
+    pub(crate) enum Change {
+        DropColumn,
+        DropIndex,
+        AddColumn,
+    }
+
+    pub(crate) async fn real_change_cases(
+        fixture: ReplayFixture<'_>,
         observer: &mut MySqlConnection,
-        index: bool,
+        change: Change,
     ) -> Value {
+        let ReplayFixture {
+            pool,
+            parent,
+            feed,
+            scope,
+            target,
+            pd_endpoint,
+        } = fixture;
         let version: String = sqlx::query_scalar("SELECT VERSION()")
             .fetch_one(&mut *observer)
             .await
@@ -2063,24 +2181,27 @@ pub(crate) mod replay_tests {
         if !version.contains("TiDB") {
             return json!({"applicable":false});
         }
+        let index = matches!(change, Change::DropIndex);
+        let add = matches!(change, Change::AddColumn);
+        let kind = match change {
+            Change::DropIndex => "drop_index",
+            Change::DropColumn => "drop_column",
+            Change::AddColumn => "add_column",
+        };
+        let late = if add { "late-add" } else { "late-drop" };
         let mut results = Vec::new();
         for action in [
             "absent",
-            "late-drop",
+            late,
             "mismatched-schema",
             "checkpoint",
             "stale-owner",
         ] {
-            let kind = if index { "index" } else { "column" };
-            let name = format!("drop_{kind}_{}", action.replace('-', "_"));
-            let case_feed = format!("{feed}/drop-{kind}-replay/{action}");
+            let name = format!("{kind}_{}", action.replace('-', "_"));
+            let case_feed = format!("{feed}/{kind}-replay/{action}");
             let role = format!("{case_feed}/owner");
             let authority = parent
-                .assign(
-                    &role,
-                    format!("drop-{kind}").into_bytes(),
-                    &parent.local_capture_id,
-                )
+                .assign(&role, kind.as_bytes().to_vec(), &parent.local_capture_id)
                 .await
                 .unwrap();
             let mut pd = crate::source::Pd::connect(pd_endpoint).await.unwrap();
@@ -2098,10 +2219,16 @@ pub(crate) mod replay_tests {
                     .await
                     .unwrap();
             }
-            let ddl = if index {
-                drop_index_ddl(scope, &name, ts)
-            } else {
-                drop_column_ddl(scope, &name, ts)
+            let ddl = match change {
+                Change::DropIndex => drop_index_ddl(scope, &name, ts),
+                Change::DropColumn => drop_column_ddl(scope, &name, ts),
+                Change::AddColumn => {
+                    observer
+                        .execute(drop_column_ddl(scope, &name, ts).query.as_str())
+                        .await
+                        .unwrap();
+                    add_column_ddl(scope, &name, ts)
+                }
             };
             let hash = Sha256::digest(ddl.query.as_bytes()).to_vec();
             let floor: u64 = sqlx::query_scalar(
@@ -2158,7 +2285,7 @@ pub(crate) mod replay_tests {
                     .unwrap()
                     .unwrap();
                 match action {
-                    "late-drop" => {
+                    "late-drop" | "late-add" => {
                         observer.execute(ddl.query.as_str()).await.unwrap();
                     }
                     "mismatched-schema" => {
@@ -2205,7 +2332,7 @@ pub(crate) mod replay_tests {
             .fetch_one(&mut *observer)
             .await
             .unwrap();
-            if matches!(action, "absent" | "late-drop") {
+            if action == "absent" || action == late {
                 assert!(result.is_ok() && done, "{action}: {error:?}");
                 ddl.validate_result(&mut session).await.unwrap();
                 session.finish().await.unwrap();
@@ -2235,7 +2362,7 @@ pub(crate) mod replay_tests {
                 .unwrap();
             assert_eq!(
                 column_count,
-                i64::from(matches!(action, "checkpoint" | "stale-owner"))
+                i64::from(add != matches!(action, "checkpoint" | "stale-owner"))
             );
             let checkpoint: u64 =
                 sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
@@ -2253,7 +2380,13 @@ pub(crate) mod replay_tests {
             }] = json!(column_count > 0);
             results.push(result);
         }
-        json!({"applicable":true,"cases":results,"missing_submission_recovered":true,"late_drop_converges":true,"mismatched_schema_rejected":true,"checkpoint_and_stale_owner_rejected":true,"rows_preserved":true})
+        let mut report = json!({"applicable":true,"cases":results,"missing_submission_recovered":true,"mismatched_schema_rejected":true,"checkpoint_and_stale_owner_rejected":true,"rows_preserved":true});
+        report[if add {
+            "late_add_converges"
+        } else {
+            "late_drop_converges"
+        }] = json!(true);
+        report
     }
 
     mod observed_index_tests {
@@ -2951,7 +3084,7 @@ pub(crate) mod replay_tests {
         }
     }
 
-    mod truncate_tests {
+    mod table_replay_tests {
         use super::*;
         use sqlx::Connection;
 
@@ -2965,27 +3098,101 @@ pub(crate) mod replay_tests {
         #[test]
         fn missing_truncate_requires_an_exact_physical_intent() {
             let mut ddl = truncate_ddl("test", "t", 100);
-            assert!(truncate::plain(&ddl));
+            assert!(table_replay::plain_truncate(&ddl));
             let mut pending = job(&ddl);
-            assert!(!truncate::same_intent(&ddl, &pending));
+            assert!(!table_replay::same_intent(&ddl, &pending));
             pending.target_table_id = Some(45);
             pending.session_id = 31;
-            assert!(truncate::same_intent(&ddl, &pending));
+            assert!(table_replay::same_intent(&ddl, &pending));
             pending.table = "other".into();
-            assert!(!truncate::same_intent(&ddl, &pending));
+            assert!(!table_replay::same_intent(&ddl, &pending));
             ddl.query.push_str(" PARTITION p0");
-            assert!(!truncate::plain(&ddl));
+            assert!(!table_replay::plain_truncate(&ddl));
         }
 
-        pub(crate) async fn real_truncate_cases(
-            pool: &Arc<Pool>,
-            parent: &Authority,
-            feed: &str,
-            scope: &str,
-            target: &str,
-            pd_endpoint: &str,
+        pub(crate) enum TableChange {
+            Truncate,
+            Drop,
+            Recover,
+        }
+
+        fn recover_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+            let mut source = ddl(scope, name, ts).job;
+            source["type"] = json!(25);
+            source["query"] = json!(format!("RECOVER TABLE {scope}.{name}"));
+            Ddl::from_job(source, ts, &Table::absent(scope, name)).unwrap()
+        }
+
+        fn drop_ddl(scope: &str, name: &str, ts: u64) -> Ddl {
+            let create = ddl(scope, name, ts);
+            let mut source = create.job;
+            source["type"] = json!(4);
+            source["query"] = json!(format!("DROP TABLE IF EXISTS {scope}.{name}"));
+            Ddl::from_job(source, ts, &create.table).unwrap()
+        }
+
+        #[test]
+        fn retry_drop_requires_the_original_table_identity() {
+            let mut ddl = drop_ddl("test", "t", 100);
+            let mut pending = job(&ddl);
+            pending.session_id = 31;
+            assert!(!table_replay::same_intent(&ddl, &pending));
+            pending.target_table_id = Some(142);
+            assert!(table_replay::same_intent(&ddl, &pending));
+            pending.hash[0] ^= 1;
+            assert!(!table_replay::same_intent(&ddl, &pending));
+            ddl.query.push_str(", other");
+            assert!(!table_replay::plain_drop(&ddl));
+        }
+
+        #[test]
+        fn only_retarget_an_exact_named_recover_to_a_proven_downstream_drop() {
+            let mut ddl = recover_ddl("test", "t", 100);
+            let mut pending = job(&ddl);
+            assert!(!table_replay::same_intent(&ddl, &pending));
+            pending.session_id = 31;
+            pending.floor = 201;
+            assert!(table_replay::same_intent(&ddl, &pending));
+            assert_eq!(recover::pinned_query(&pending), None);
+            pending.target_table_id = Some(192);
+            assert_eq!(
+                recover::pinned_query(&pending).as_deref(),
+                Some("RECOVER TABLE BY JOB 201")
+            );
+            pending.floor = 0;
+            assert!(!table_replay::same_intent(&ddl, &pending));
+            ddl.query = "  ReCoVeR TABLE `test`.`t`;".into();
+            assert!(recover::plain(&ddl) && recover::is_named(&job(&ddl)));
+            for query in [
+                "RECOVER TABLE BY JOB 42",
+                "RECOVER TABLE wrong.t",
+                "RECOVER TABLE test.other",
+                "RECOVER TABLE t",
+                "RECOVER TABLE test.t; DROP TABLE test.t",
+                "RECOVER TABLE test.t /* ambiguous */",
+                "FLASHBACK TABLE test.t",
+            ] {
+                ddl.query = query.into();
+                assert!(!recover::plain(&ddl), "{query}");
+            }
+            ddl.query = "RECOVER TABLE test.t".into();
+            ddl.job["table_id"] = json!(0);
+            assert!(!recover::plain(&ddl));
+        }
+
+        pub(crate) async fn real_table_cases(
+            fixture: ReplayFixture<'_>,
             observer: &mut MySqlConnection,
+            change: TableChange,
         ) -> Value {
+            let ReplayFixture {
+                pool,
+                parent,
+                feed,
+                scope,
+                target,
+                pd_endpoint,
+            } = fixture;
             let version: String = sqlx::query_scalar("SELECT VERSION()")
                 .fetch_one(&mut *observer)
                 .await
@@ -2993,20 +3200,42 @@ pub(crate) mod replay_tests {
             if !version.contains("TiDB") {
                 return json!({"applicable": false});
             }
-            let mut cases = Vec::new();
-            for (case, error) in [
+            let (kind, job_type) = match change {
+                TableChange::Truncate => ("truncate", "truncate table"),
+                TableChange::Drop => ("drop", "drop table"),
+                TableChange::Recover => ("recover", "recover table"),
+            };
+            let restoring = matches!(change, TableChange::Recover);
+            let mut scenarios = vec![
                 ("unsent", None),
                 ("late_job", None),
-                ("replaced_table", Some("table incarnation changed")),
                 ("live_session", Some("session has not drained")),
                 ("checkpoint", Some("after its checkpoint")),
-            ] {
-                let name = format!("truncate_{case}");
-                let case_feed = format!("{feed}/truncate/{case}");
+            ];
+            if restoring {
+                scenarios.extend([
+                    ("replaced_table", Some("unique downstream DROP")),
+                    ("foreign_drop", Some("DROP does not match")),
+                    ("redropped", Some("unique downstream DROP")),
+                    ("rearmed", None),
+                    ("rearmed_checkpoint", Some("after its checkpoint")),
+                    ("rearmed_identity", Some("DROP identity changed")),
+                ]);
+            } else {
+                scenarios.push(("replaced_table", Some("table incarnation changed")));
+            }
+            if matches!(change, TableChange::Drop) {
+                scenarios.push(("first_submit", None));
+            }
+            let mut cases = Vec::new();
+            for (case, error) in scenarios {
+                let rearmed = case.starts_with("rearmed");
+                let name = format!("{kind}_{case}");
+                let case_feed = format!("{feed}/{kind}/{case}");
                 let authority = parent
                     .assign(
                         &format!("{case_feed}/owner"),
-                        b"truncate-replay".to_vec(),
+                        format!("{kind}-replay").into_bytes(),
                         &parent.local_capture_id,
                     )
                     .await
@@ -3016,17 +3245,30 @@ pub(crate) mod replay_tests {
                 let ts = (physical as u64) << 18 | logical as u64;
                 let create = ddl(scope, &name, ts);
                 observer.execute(create.query.as_str()).await.unwrap();
-                let ddl = truncate_ddl(scope, &name, ts);
-                assert!(truncate::plain(&ddl));
+                let ddl = match change {
+                    TableChange::Truncate => truncate_ddl(scope, &name, ts),
+                    TableChange::Drop => drop_ddl(scope, &name, ts),
+                    TableChange::Recover => recover_ddl(scope, &name, ts),
+                };
                 let populate = format!(
                     "INSERT INTO {} (id,v) VALUES(7,'kept')",
                     ddl.table.qualified
                 );
                 observer.execute(populate.as_str()).await.unwrap();
-                let before = truncate::target(observer, scope, &name)
+                let before = table_replay::target(observer, scope, &name)
                     .await
                     .unwrap()
                     .unwrap();
+                let drop_sql = format!("DROP TABLE {}", ddl.table.qualified);
+                if restoring {
+                    let source = if case == "foreign_drop" {
+                        "other:managed:feed"
+                    } else {
+                        &case_feed
+                    };
+                    let marked = crate::worker::ddl_sql(source, &drop_sql);
+                    observer.execute(marked.as_str()).await.unwrap();
+                }
                 let floor: u64 = sqlx::query_scalar(
             "SELECT CAST(COALESCE(MAX(JOB_ID),0) AS UNSIGNED) FROM information_schema.ddl_jobs",
         )
@@ -3047,14 +3289,26 @@ pub(crate) mod replay_tests {
                     "INSERT INTO tidb_cdc.checkpoints(feed,ts,schema_json) VALUES(?,?,'{}')",
                 )
                 .bind(&case_feed)
-                .bind(ts - 1)
+                .bind(if case == "rearmed_checkpoint" {
+                    ts
+                } else {
+                    ts - 1
+                })
                 .execute(&mut *observer)
                 .await
                 .unwrap();
-                sqlx::query("INSERT INTO tidb_cdc.ddl_jobs(feed,ts,query_hash,query_text,db_name,table_name,job_floor,session_id,target_table_id,index_names,submitted,done) VALUES(?,?,?,?,?,?,?,?,?,'[]',TRUE,FALSE)")
-            .bind(&case_feed).bind(ts).bind(&hash).bind(&ddl.query).bind(scope).bind(&name)
-            .bind(floor).bind(previous).bind(before).execute(&mut *observer).await.unwrap();
-                let (waiting, resume) = pause_missing(&case_feed);
+                let first = case == "first_submit";
+                if !first {
+                    let id = if case == "rearmed_identity" {
+                        Some(before + 1)
+                    } else {
+                        (!restoring || rearmed).then_some(before)
+                    };
+                    sqlx::query("INSERT INTO tidb_cdc.ddl_jobs(feed,ts,query_hash,query_text,db_name,table_name,job_floor,session_id,target_table_id,index_names,submitted,done) VALUES(?,?,?,?,?,?,?,?,?,'[]',?,FALSE)")
+                        .bind(&case_feed).bind(ts).bind(&hash).bind(&ddl.query).bind(scope).bind(&name)
+                        .bind(floor).bind(previous).bind(id).bind(!rearmed).execute(&mut *observer).await.unwrap();
+                }
+                let hook = (!rearmed && !first).then(|| pause_missing(&case_feed));
                 let (_stop, mut control) = Control::new(String::new());
                 control.authority = Some(authority.clone());
                 let mut session = sql_control::Session::open(
@@ -3073,7 +3327,7 @@ pub(crate) mod replay_tests {
                             &ddl,
                             &mut session,
                             &case_feed,
-                            true,
+                            !first,
                             &mut control,
                             &mut pd,
                             None,
@@ -3083,31 +3337,45 @@ pub(crate) mod replay_tests {
                         result
                     }
                 });
-                tokio::time::timeout(Duration::from_secs(8), waiting)
-                    .await
-                    .unwrap()
-                    .unwrap();
-                match case {
-                    "late_job" | "replaced_table" => {
-                        let sql = if case == "late_job" {
-                            crate::worker::ddl_sql(&case_feed, &ddl.query)
-                        } else {
-                            ddl.query.clone()
-                        };
-                        observer.execute(sql.as_str()).await.unwrap();
-                        observer.execute(populate.as_str()).await.unwrap();
+                if let Some((waiting, resume)) = hook {
+                    tokio::time::timeout(Duration::from_secs(8), waiting)
+                        .await
+                        .unwrap()
+                        .unwrap();
+                    match case {
+                        "late_job" => {
+                            let sql = crate::worker::ddl_sql(&case_feed, &ddl.query);
+                            observer.execute(sql.as_str()).await.unwrap();
+                            if matches!(change, TableChange::Truncate) {
+                                observer.execute(populate.as_str()).await.unwrap();
+                            }
+                        }
+                        "replaced_table" | "redropped" => {
+                            if matches!(change, TableChange::Truncate) {
+                                observer.execute(ddl.query.as_str()).await.unwrap();
+                            } else {
+                                if !restoring {
+                                    observer.execute(drop_sql.as_str()).await.unwrap();
+                                }
+                                observer.execute(create.query.as_str()).await.unwrap();
+                            }
+                            observer.execute(populate.as_str()).await.unwrap();
+                            if case == "redropped" {
+                                observer.execute(drop_sql.as_str()).await.unwrap();
+                            }
+                        }
+                        "checkpoint" => {
+                            sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
+                                .bind(ts)
+                                .bind(&case_feed)
+                                .execute(&mut *observer)
+                                .await
+                                .unwrap();
+                        }
+                        _ => (),
                     }
-                    "checkpoint" => {
-                        sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=? WHERE feed=?")
-                            .bind(ts)
-                            .bind(&case_feed)
-                            .execute(&mut *observer)
-                            .await
-                            .unwrap();
-                    }
-                    _ => (),
+                    resume.send(()).unwrap();
                 }
-                resume.send(()).unwrap();
                 let result = tokio::time::timeout(Duration::from_secs(20), task)
                     .await
                     .unwrap()
@@ -3129,26 +3397,69 @@ pub(crate) mod replay_tests {
                 .await
                 .unwrap();
                 assert_eq!(done, error.is_none());
-                let rows: i64 =
-                    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {}", ddl.table.qualified))
-                        .fetch_one(&mut *observer)
-                        .await
-                        .unwrap();
-                assert_eq!(rows, i64::from(case != "unsent"));
-                let after = truncate::target(observer, scope, &name)
+                let after = table_replay::target(observer, scope, &name).await.unwrap();
+                let absent = match change {
+                    TableChange::Drop => done,
+                    TableChange::Recover => !done && case != "replaced_table",
+                    TableChange::Truncate => false,
+                };
+                assert_eq!(after.is_none(), absent, "{kind} {case}");
+                let mut rows = 0;
+                if let Some(id) = after {
+                    assert_eq!(
+                        id == before,
+                        matches!(case, "live_session" | "checkpoint") || (restoring && done)
+                    );
+                    rows = sqlx::query_scalar::<_, i64>(&format!(
+                        "SELECT COUNT(*) FROM {} WHERE id=7 AND v='kept'",
+                        ddl.table.qualified
+                    ))
+                    .fetch_one(&mut *observer)
                     .await
-                    .unwrap()
                     .unwrap();
-                assert_eq!(
-                    before == after,
-                    matches!(case, "live_session" | "checkpoint")
-                );
-                let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.ddl_jobs WHERE JOB_ID>? AND DB_NAME=? AND TABLE_NAME=? AND JOB_TYPE='truncate table'")
-            .bind(floor).bind(scope).bind(&name).fetch_one(&mut *observer).await.unwrap();
+                    assert_eq!(rows, i64::from(kind != "truncate" || case != "unsent"));
+                }
+                let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.ddl_jobs WHERE JOB_ID>? AND DB_NAME=? AND TABLE_NAME=? AND JOB_TYPE=?")
+                    .bind(floor).bind(scope).bind(&name).bind(job_type).fetch_one(&mut *observer).await.unwrap();
                 assert_eq!(
                     jobs,
-                    i64::from(matches!(case, "unsent" | "late_job" | "replaced_table"))
+                    i64::from(done || (!restoring && case == "replaced_table"))
                 );
+                if first {
+                    let recorded: u64 = sqlx::query_scalar(
+                        "SELECT target_table_id FROM tidb_cdc.ddl_jobs WHERE feed=?",
+                    )
+                    .bind(&case_feed)
+                    .fetch_one(&mut *observer)
+                    .await
+                    .unwrap();
+                    assert_eq!(recorded, before);
+                }
+                if restoring && case == "unsent" {
+                    // A crash after TiDB completed BY JOB must rediscover the
+                    // pinned job, while retaining the original source SQL hash.
+                    sqlx::query("UPDATE tidb_cdc.ddl_jobs SET done=FALSE WHERE feed=?")
+                        .bind(&case_feed)
+                        .execute(&mut *observer)
+                        .await
+                        .unwrap();
+                    let mut pending = load(observer, &case_feed).await.unwrap().pop().unwrap();
+                    assert_eq!(pending.target_table_id, Some(before));
+                    assert_eq!(pending.hash, hash);
+                    assert_eq!(pending.query, ddl.query);
+                    let status = state(
+                        observer,
+                        &case_feed,
+                        &mut pending,
+                        false,
+                        Some(&ddl.table),
+                        None,
+                    )
+                    .await
+                    .unwrap();
+                    assert_eq!(status, "synced");
+                    assert!(pending.done);
+                }
                 if let Some(connection) = old {
                     connection.close().await.unwrap();
                 }

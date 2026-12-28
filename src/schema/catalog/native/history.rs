@@ -30,6 +30,9 @@ struct Head {
 struct Intent {
     ts: u64,
     job: String,
+    // Keep the participating tables with the intent across witness updates and takeovers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    blocked: Vec<i64>,
     witness: Option<Value>,
 }
 
@@ -142,7 +145,7 @@ impl Replay {
     }
 }
 
-pub(super) fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
+pub(crate) fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
     let encoder = zstd::stream::Encoder::new(Vec::new(), 1)?;
     let mut writer = std::io::BufWriter::with_capacity(64 * 1024, encoder);
     serde_json::to_writer(&mut writer, value)?;
@@ -154,6 +157,15 @@ pub(super) fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
 
 fn unpack<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T> {
     Ok(serde_json::from_reader(zstd::stream::Decoder::new(bytes)?)?)
+}
+
+fn decode_intent(checkpoint: u64, bytes: &[u8]) -> Result<Intent> {
+    let intent: Intent = unpack(bytes)?;
+    ensure!(
+        checkpoint.checked_add(1) == Some(intent.ts),
+        "invalid pending DDL boundary"
+    );
+    Ok(intent)
 }
 
 // Identical snapshots and DDL deltas can share one immutable local record.
@@ -251,12 +263,7 @@ impl Head {
         let Some(data) = &self.intent else {
             return Ok(None);
         };
-        let intent: Intent = unpack(&store.schema_record(data).await?)?;
-        ensure!(
-            self.ts.checked_add(1) == Some(intent.ts),
-            "invalid pending DDL boundary"
-        );
-        Ok(Some(intent))
+        decode_intent(self.ts, &store.schema_record(data).await?).map(Some)
     }
 
     async fn publish(
@@ -298,44 +305,67 @@ impl Head {
     }
 }
 
-pub(super) async fn read(config: &Config, store: &ManifestStore, raw: &[u8]) -> Result<State> {
-    if !raw.starts_with(MAGIC) {
-        return decode(raw);
+// An acknowledged reset can be retried after the snapshot has been published
+// but before the coordinator has removed the intent from its manifest.
+pub(super) fn reset_matches(raw: &[u8], token: &str) -> Result<bool> {
+    Ok(Head::parse(raw)?.reset.as_deref() == Some(token))
+}
+
+async fn load_head(config: &Config, feed: &str) -> Result<Option<(ManifestStore, Head)>> {
+    let mut store = store(config, feed)?;
+    let Some(raw) = store.load().await? else {
+        return Ok(None);
+    };
+    Ok(Some((store, Head::parse(&raw)?)))
+}
+
+// Observers only need the visible catalog, never the pending DDL payload.
+pub(crate) async fn current(config: &Config, feed: &str) -> Result<Option<(u64, Catalog)>> {
+    let Some((store, head)) = load_head(config, feed).await? else {
+        return Ok(None);
+    };
+    Ok(Some((
+        head.ts,
+        head.catalog(config, &store, head.ts).await?,
+    )))
+}
+
+// Balancing must skip an unfinished DDL before reading any history chunks.
+pub(crate) async fn ready_catalog(config: &Config, feed: &str) -> Result<Option<Catalog>> {
+    let Some((store, head)) = load_head(config, feed).await? else {
+        return Ok(None);
+    };
+    if head.intent.is_some() {
+        return Ok(None);
     }
+    head.catalog(config, &store, head.ts).await.map(Some)
+}
+
+pub(super) async fn read(config: &Config, store: &ManifestStore, raw: &[u8]) -> Result<State> {
     let head = Head::parse(raw)?;
-    let intent = head.pending(store).await?;
+    let (pending, blocked) = match head.pending(store).await? {
+        Some(i) => (Some((i.ts, i.job)), i.blocked),
+        None => (None, vec![]),
+    };
     let catalog = head.catalog(config, store, head.ts).await?;
     Ok(State {
         ts: head.ts,
         catalog,
         reset: head.reset,
-        witness: intent.as_ref().and_then(|i| i.witness.clone()),
-        pending: intent.map(|i| (i.ts, i.job)),
+        pending,
+        blocked,
     })
 }
 
 // Progress and control paths only need the head, even with a large pending job.
-async fn boundary(config: &Config, feed: &str) -> Result<Option<(u64, Option<u64>)>> {
-    let Some(raw) = store(config, feed)?.load().await? else {
-        return Ok(None);
-    };
-    Ok(Some(if raw.starts_with(MAGIC) {
-        let head = Head::parse(&raw)?;
-        (head.ts, head.intent.map(|_| head.ts + 1))
-    } else {
-        let state = decode(&raw)?;
-        (state.ts, state.pending.map(|(ts, _)| ts))
-    }))
-}
-
 pub(crate) async fn barrier(config: &Config, feed: &str) -> Result<Option<u64>> {
-    Ok(boundary(config, feed).await?.map(|(ts, _)| ts))
+    Ok(load_head(config, feed).await?.map(|(_, head)| head.ts))
 }
 
 pub(crate) async fn pending_ts(config: &Config, feed: &str) -> Result<Option<u64>> {
-    Ok(boundary(config, feed)
+    Ok(load_head(config, feed)
         .await?
-        .and_then(|(_, pending)| pending))
+        .and_then(|(_, head)| head.intent.map(|_| head.ts + 1)))
 }
 
 pub(crate) async fn physical_catalog(
@@ -344,18 +374,9 @@ pub(crate) async fn physical_catalog(
     requested: u64,
 ) -> Result<Catalog> {
     let _timer = crate::ticdc_metrics::operations::schema_query("retained_catalog");
-    let mut store = store(config, feed)?;
-    let raw = store.load().await?.context("missing native SQL catalog")?;
-    if !raw.starts_with(MAGIC) {
-        let state = decode(&raw)?;
-        check_schema_floor(requested, state.ts).await?;
-        ensure!(
-            state.pending.is_none() || requested <= state.ts,
-            "schema request crosses pending DDL"
-        );
-        return Ok(state.catalog);
-    }
-    let head = Head::parse(&raw)?;
+    let (store, head) = load_head(config, feed)
+        .await?
+        .context("missing native SQL catalog")?;
     check_schema_floor(requested, head.versions[0].ts).await?;
     ensure!(
         head.intent.is_none() || requested <= head.ts,
@@ -379,13 +400,10 @@ pub(super) async fn snapshot(
     old: Option<&[u8]>,
 ) -> Result<()> {
     ensure!(
-        state.ts > 0 && state.pending.is_none(),
+        state.ts > 0 && state.pending.is_none() && state.blocked.is_empty(),
         "invalid schema baseline"
     );
-    let previous = old
-        .filter(|raw| raw.starts_with(MAGIC))
-        .map(Head::parse)
-        .transpose()?;
+    let previous = old.map(Head::parse).transpose()?;
     let bytes = encode(&state.catalog)?;
     let data = SchemaRecord::new(store.revision(), &bytes);
     let head = Head {
@@ -412,23 +430,11 @@ pub(in crate::catalog) async fn begin(
     feed: &str,
     ts: u64,
     job: String,
+    blocked: &[i64],
 ) -> Result<()> {
-    let mut store = store(config, feed)?;
-    let raw = store.load().await?.context("native catalog disappeared")?;
-    let mut head = if raw.starts_with(MAGIC) {
-        Head::parse(&raw)?
-    } else {
-        let state = decode(&raw)?;
-        ensure!(
-            state.pending.is_none() && state.ts < ts,
-            "native DDL boundary changed"
-        );
-        snapshot(config, &mut store, &state, None).await?;
-        let rev = store.revision();
-        let bytes = store.load().await?.context("native catalog disappeared")?;
-        ensure!(store.revision() == rev, "catalog changed during migration");
-        Head::parse(&bytes)?
-    };
+    let (mut store, mut head) = load_head(config, feed)
+        .await?
+        .context("native catalog disappeared")?;
     ensure!(
         head.intent.is_none() && head.ts < ts,
         "native DDL boundary changed"
@@ -438,6 +444,7 @@ pub(in crate::catalog) async fn begin(
         Intent {
             ts,
             job,
+            blocked: blocked.to_vec(),
             witness: None,
         },
     )
@@ -464,29 +471,9 @@ pub(in crate::catalog) async fn finish(
     after: &Catalog,
     ts: u64,
 ) -> Result<()> {
-    let mut store = store(config, feed)?;
-    let raw = store.load().await?.context("native catalog disappeared")?;
-    if !raw.starts_with(MAGIC) {
-        let old = decode(&raw)?;
-        ensure!(
-            old.pending.is_some_and(|p| p.0 == ts),
-            "native DDL boundary changed"
-        );
-        return snapshot(
-            config,
-            &mut store,
-            &State {
-                ts,
-                catalog: after.clone(),
-                pending: None,
-                witness: None,
-                reset: old.reset,
-            },
-            None,
-        )
-        .await;
-    }
-    let mut head = Head::parse(&raw)?;
+    let (mut store, mut head) = load_head(config, feed)
+        .await?
+        .context("native catalog disappeared")?;
     ensure!(
         head.ts.checked_add(1) == Some(ts),
         "native DDL boundary changed"
@@ -541,23 +528,9 @@ pub(in crate::catalog) async fn finish(
 }
 
 pub(super) async fn witness(config: &Config, feed: &str, ts: u64, current: Value) -> Result<Value> {
-    let mut store = store(config, feed)?;
-    let raw = store.load().await?.context("missing SQL catalog")?;
-    if !raw.starts_with(MAGIC) {
-        // An old, in-flight DDL must retain its original intent across upgrade.
-        let mut state = decode(&raw)?;
-        ensure!(
-            state.pending.as_ref().is_some_and(|p| p.0 == ts),
-            "DDL intent changed"
-        );
-        if let Some(saved) = state.witness {
-            return Ok(saved);
-        }
-        state.witness = Some(current.clone());
-        store.commit(encode(&state)?).await?;
-        return Ok(current);
-    }
-    let mut head = Head::parse(&raw)?;
+    let (mut store, mut head) = load_head(config, feed)
+        .await?
+        .context("missing SQL catalog")?;
     let mut intent = head.pending(&store).await?.context("missing DDL intent")?;
     ensure!(intent.ts == ts, "DDL intent changed");
     if let Some(saved) = intent.witness {
@@ -571,11 +544,8 @@ pub(super) async fn witness(config: &Config, feed: &str, ts: u64, current: Value
 pub(super) async fn remove(config: &Config, feed: &str) -> Result<()> {
     let mut store = store(config, feed)?;
     let raw = store.load().await?;
-    let old = raw
-        .as_deref()
-        .filter(|b| b.starts_with(MAGIC))
-        .map(Head::parse)
-        .transpose()?;
+    // Deletion does not depend on being able to decode a damaged head.
+    let old = raw.as_deref().and_then(|bytes| Head::parse(bytes).ok());
     store.clear_schema().await?;
     if let Some(head) = old {
         evict(config, &head.versions, &[]);
@@ -627,6 +597,58 @@ mod tests {
             serde_json::to_value(replay.finish())?,
             serde_json::to_value(last)?
         );
+        Ok(())
+    }
+
+    #[test]
+    fn pending_ddl_must_directly_follow_the_catalog_checkpoint() -> Result<()> {
+        let bytes = encode(&Intent {
+            ts: 42,
+            job: "job".into(),
+            blocked: vec![0, 13, 17],
+            witness: Some(json!(123)),
+        })?;
+        let pending = decode_intent(41, &bytes)?;
+        assert_eq!(pending.job, "job");
+        assert_eq!(pending.witness, Some(json!(123)));
+        let mut state = State {
+            ts: 41,
+            catalog: catalog(),
+            pending: Some((pending.ts, pending.job)),
+            blocked: pending.blocked,
+            reset: None,
+        };
+        state.check_pending(42)?;
+        assert!(state.check_pending(41).is_err());
+        assert!(state.check_pending(43).is_err());
+        assert_eq!(state.pending_for(13), Some(42));
+        assert_eq!(state.pending_for(17), Some(42));
+        assert_eq!(state.pending_for(14), None);
+        state.ts = 42;
+        state.pending = None;
+        assert!(state.check_pending(42).is_err());
+        assert!(state.check_pending(43).is_err());
+        assert_eq!(state.pending_for(13), None);
+        for ts in [40, 42, u64::MAX] {
+            assert!(decode_intent(ts, &bytes).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn reset_retry_uses_token_without_fetching_history() -> Result<()> {
+        let head = Head {
+            ts: 10,
+            reset: Some("done".into()),
+            intent: None,
+            versions: vec![version(10, true)],
+        };
+        let mut raw = MAGIC.to_vec();
+        raw.extend(encode(&head)?);
+        assert!(reset_matches(&raw, "done")?);
+        assert!(!reset_matches(&raw, "another")?);
+        assert!(reset_matches(&encode(&catalog())?, "done").is_err());
+        assert!(reset_matches(MAGIC, "done").is_err());
         Ok(())
     }
 
@@ -706,21 +728,37 @@ mod tests {
             ts: 10,
             catalog: original,
             pending: None,
-            witness: None,
+            blocked: vec![],
             reset: None,
         };
         assert!(encode(&state.catalog)?.len() > crate::presence::MANIFEST_BYTES);
         snapshot(&config, &mut storage, &state, None).await?;
         let mut stale = storage.clone();
-        begin(&config, feed, 20, "ALTER".into()).await?;
+        begin(&config, feed, 20, "ALTER".into(), &[0, 13, 17]).await?;
         assert!(snapshot(&config, &mut stale, &state, None).await.is_err());
         assert_eq!(witness(&config, feed, 20, json!(123)).await?, json!(123));
         assert_eq!(witness(&config, feed, 20, json!(456)).await?, json!(123));
         let pending = super::super::read(&config, feed).await?.unwrap();
         assert_eq!(pending.ts, 19);
+        pending.check_pending(20)?;
+        assert_eq!(pending.pending_for(13), Some(20));
+        assert_eq!(pending.pending_for(17), Some(20));
+        assert_eq!(pending.pending_for(14), None);
         assert_eq!(pending_ts(&config, feed).await?, Some(20));
         assert!(physical_catalog(&config, feed, 20).await.is_err());
         assert_eq!(pending.pending, Some((20, "ALTER".to_string())));
+        assert!(ready_catalog(&config, feed).await?.is_none());
+        // A missing intent payload blocks DDL recovery, not observation of T-1.
+        let valid = storage.load().await?.unwrap();
+        let mut missing = Head::parse(&valid)?;
+        missing.intent.as_mut().unwrap().digest[0] ^= 1;
+        let mut raw = MAGIC.to_vec();
+        raw.extend(encode(&missing)?);
+        storage.commit(raw).await?;
+        assert!(super::super::read(&config, feed).await.is_err());
+        assert!(ready_catalog(&config, feed).await?.is_none());
+        assert_eq!(current(&config, feed).await?.unwrap().0, 19);
+        storage.commit(valid).await?;
         let mut after = state.catalog.clone();
         after.tables[1].schema["table_name"] = json!("renamed");
         finish(&config, feed, &state.catalog, &after, 20).await?;
@@ -728,7 +766,10 @@ mod tests {
         assert_eq!(head.versions.len(), 2);
         assert!(head.versions[1].data.bytes < 1024);
         assert!(head.intent.is_none());
+        let completed = super::super::read(&config, feed).await?.unwrap();
+        assert!(completed.blocked.is_empty() && completed.pending_for(13).is_none());
         assert_eq!(pending_ts(&config, feed).await?, None);
+        assert!(ready_catalog(&config, feed).await?.is_some());
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let node = crate::sorter::Node::start(&root.join("events"))?;
         node.open_schema(&root.join("history"))?;
@@ -748,17 +789,11 @@ mod tests {
         assert_eq!(barrier(&config, feed).await?, Some(5));
         remove(&config, feed).await?;
         assert!(storage.load().await?.is_none());
-        storage.commit(encode(&state)?).await?;
-        begin(&config, feed, 12, "legacy".into()).await?;
-        let upgraded = super::super::read(&config, feed).await?.unwrap();
-        assert_eq!(upgraded.reset, state.reset);
-        assert_eq!(upgraded.pending, Some((12, "legacy".into())));
-        let mut current = upgraded.catalog;
+        snapshot(&config, &mut storage, &state, None).await?;
+        let mut current = state.catalog;
         let first = Head::parse(&storage.load().await?.unwrap())?.versions[0].clone();
         for ts in 12..=139 {
-            if ts > 12 {
-                begin(&config, feed, ts, "change".into()).await?;
-            }
+            begin(&config, feed, ts, "change".into(), &[]).await?;
             let mut next = current.clone();
             next.tables[0].schema["revision"] = json!(ts);
             finish(&config, feed, &current, &next, ts).await?;

@@ -9,6 +9,10 @@ pub(super) struct Engine(redb::Database);
 pub(super) type View<'a> = ReadOnlyTable<&'static [u8], &'static [u8]>;
 
 impl Engine {
+    pub(super) fn shard_count(&self) -> usize {
+        1
+    }
+
     pub(super) fn open(path: &Path, memory: super::Memory) -> Result<Self> {
         blocking(|| {
             let engine = redb::Database::builder()
@@ -23,10 +27,10 @@ impl Engine {
     }
 
     pub(super) fn write_schema(&self, batch: WriteTransaction) -> Result<()> {
-        self.write(batch)
+        self.write(batch, &super::Routing)
     }
 
-    pub(super) fn write(&self, batch: WriteTransaction) -> Result<()> {
+    pub(super) fn write(&self, batch: WriteTransaction, _: &super::Routing) -> Result<()> {
         blocking(|| {
             let tx = self.0.begin_write().map_err(failure)?;
             {
@@ -58,11 +62,11 @@ impl Engine {
             .map_err(failure)
     }
 
-    pub(super) fn get(view: &View<'_>, key: &[u8]) -> Result<Option<Slice>> {
+    pub(super) fn get(view: &View<'_>, key: &[u8], _: &super::Routing) -> Result<Option<Slice>> {
         Ok(view.get(key).map_err(failure)?.map(|v| v.value().into()))
     }
 
-    pub(super) fn value_len(&self, key: &[u8]) -> Result<Option<usize>> {
+    pub(super) fn value_len(&self, key: &[u8], _: &super::Routing) -> Result<Option<usize>> {
         Ok(self
             .view()?
             .get(key)
@@ -75,6 +79,7 @@ impl Engine {
         bounds: Range<Vec<u8>>,
         value_limit: usize,
         prefix: [u8; 8],
+        _: &super::Routing,
     ) -> Result<impl Iterator<Item = Result<(Slice, Slice, usize)>> + 'a> {
         let cursor = view
             .range(bounds.start.as_slice()..bounds.end.as_slice())

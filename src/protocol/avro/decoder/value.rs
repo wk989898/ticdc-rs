@@ -110,7 +110,7 @@ pub(super) fn columns(
     let mut columns = Vec::new();
     for field in schema["fields"].as_array().context("Avro schema fields")? {
         let name = field["name"].as_str().context("Avro column name")?;
-        if name == "_tidb_op" {
+        if matches!(name, "_tidb_op" | "_ticdc_before") {
             break;
         }
         let holder = super::metadata::holder(field)?;

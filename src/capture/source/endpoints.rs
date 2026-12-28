@@ -35,10 +35,26 @@ pub(crate) fn parse(value: &str, tls: bool) -> Result<Vec<String>> {
     Ok(urls)
 }
 
-async fn probe(tls: &crate::tls::Transport, url: &str) -> Result<pdpb::GetMembersResponse> {
-    // Bound a failed member's share of the existing connection deadline. A
-    // blackholed seed must not consume the whole capture ownership RPC budget.
-    tokio::time::timeout(Duration::from_millis(500), async {
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const MEMBER_TIMEOUT: Duration = Duration::from_millis(500);
+
+// Before registration a single seed has no alternative to rotate to. Let
+// discovery and the initial channel handshake use the connection deadline.
+// Keep failed members from consuming the ownership RPC budget on reconnect.
+fn member_timeout(initial: bool, count: usize) -> Duration {
+    if initial && count == 1 {
+        CONNECT_TIMEOUT
+    } else {
+        MEMBER_TIMEOUT
+    }
+}
+
+async fn probe(
+    tls: &crate::tls::Transport,
+    url: &str,
+    timeout: Duration,
+) -> Result<pdpb::GetMembersResponse> {
+    tokio::time::timeout(timeout, async {
         let mut client = PdClient::new(tls.channel(url).await?);
         Ok::<_, anyhow::Error>(
             client
@@ -54,9 +70,10 @@ async fn probe(tls: &crate::tls::Transport, url: &str) -> Result<pdpb::GetMember
 impl Connections {
     pub(crate) async fn connect(value: &str, tls: crate::tls::Transport) -> Result<Self> {
         let urls = parse(value, tls.active())?;
+        let timeout = member_timeout(true, urls.len());
         let mut last = None;
         for (index, url) in urls.iter().enumerate() {
-            match probe(&tls, url).await {
+            match probe(&tls, url, timeout).await {
                 Ok(response) => {
                     let cluster = check(response.header.clone())?;
                     let result = Self {
@@ -120,7 +137,7 @@ impl Connections {
     pub(crate) async fn verified_url(&self) -> Result<String> {
         let mut last = None;
         for url in self.candidates() {
-            let result = async { self.learn(probe(&self.tls, &url).await?) }.await;
+            let result = async { self.learn(probe(&self.tls, &url, MEMBER_TIMEOUT).await?) }.await;
             match result {
                 Ok(()) => {
                     self.position(&url, false);
@@ -135,11 +152,13 @@ impl Connections {
         Err(last.context("no matching live PD member")?)
     }
 
-    async fn stream(&self) -> Result<crate::tls::GrpcStream> {
+    async fn stream(&self, initial: bool) -> Result<crate::tls::GrpcStream> {
         let mut last = None;
-        for url in self.candidates() {
-            let result = tokio::time::timeout(Duration::from_millis(500), async {
-                self.learn(probe(&self.tls, &url).await?)?;
+        let candidates = self.candidates();
+        let timeout = member_timeout(initial, candidates.len());
+        for url in candidates {
+            let result = tokio::time::timeout(timeout, async {
+                self.learn(probe(&self.tls, &url, timeout).await?)?;
                 self.tls.grpc_stream(&url.parse()?).await
             })
             .await
@@ -171,14 +190,16 @@ impl Connections {
             .next()
             .context("no PD member")?;
         let connections = self.clone();
+        let mut initial = true;
         Ok(self
             .tls
             .grpc_endpoint(&origin)?
-            .connect_timeout(Duration::from_secs(5))
+            .connect_timeout(CONNECT_TIMEOUT)
             .timeout(Duration::from_secs(5))
             .connect_with_connector(tower::service_fn(move |_: Uri| {
                 let connections = connections.clone();
-                async move { connections.stream().await }
+                let first = std::mem::take(&mut initial);
+                async move { connections.stream(first).await }
             }))
             .await?)
     }

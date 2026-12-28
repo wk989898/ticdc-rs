@@ -116,9 +116,10 @@ pub(crate) async fn claim_retained(
     down: &mut MySqlConnection,
     authority: &Authority,
     feed: &str,
-    source: u64,
+    source: impl Into<Option<u64>>,
     held: Option<HeldRole>,
 ) -> Result<u64> {
+    let source = source.into();
     authority.check().await?;
     ensure!(
         feed.contains(":managed:") && feed.len() <= 512,
@@ -131,13 +132,15 @@ pub(crate) async fn claim_retained(
                 && held.epoch == authority.epoch
         }) {
             if down.server_version_text().contains("TiDB")
-                && read(down, authority, feed, Some(source)).await?.as_ref() == Some(held)
+                && read(down, authority, feed, source).await?.as_ref() == Some(held)
             {
                 authority.check().await?;
                 return Ok(held.connection);
             }
         }
-        crate::resume::check_target(down, source).await?;
+        if let Some(source) = source {
+            crate::resume::check_target(down, source).await?;
+        }
         if let Some(held) = held {
             if held.key == feed
                 && held.cluster == authority.etcd_cluster

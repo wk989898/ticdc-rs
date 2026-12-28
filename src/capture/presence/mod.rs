@@ -3,7 +3,8 @@
 use crate::etcdserverpb::{
     compare::TargetUnion, kv_client::KvClient, lease_client::LeaseClient, request_op::Request,
     Compare, DeleteRangeRequest, LeaseGrantRequest, LeaseKeepAliveRequest, LeaseKeepAliveResponse,
-    LeaseRevokeRequest, PutRequest, RangeRequest, RequestOp, ResponseHeader, TxnRequest,
+    LeaseRevokeRequest, PutRequest, RangeRequest, RangeResponse, RequestOp, ResponseHeader,
+    TxnRequest,
 };
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::json;
@@ -17,6 +18,7 @@ use tokio::{
     time::Instant,
 };
 use tokio_stream::wrappers::ReceiverStream;
+use tokio_util::task::AbortOnDropHandle;
 use tonic::transport::Channel;
 
 mod cohort;
@@ -603,18 +605,30 @@ impl Authority {
         )
         .into_bytes()
     }
+    // A large redo row can occupy the data workers for longer than one
+    // RPC. Poll the point read and its timer beside the lease transport,
+    // keeping the original deadline and cancelling it if the caller exits.
+    fn read_assignment(&self, key: Vec<u8>) -> Result<AbortOnDropHandle<Result<RangeResponse>>> {
+        let deadline = Instant::now() + RPC;
+        let mut client = self.client.clone();
+        let task = lease_io::handle()?.spawn(async move {
+            let request = RangeRequest {
+                key,
+                ..Default::default()
+            };
+            let response = tokio::time::timeout_at(deadline, client.range(request))
+                .await
+                .context("maintainer assignment read timed out")??;
+            Ok(response.into_inner())
+        });
+        Ok(AbortOnDropHandle::new(task))
+    }
     pub(crate) async fn assignment(&self, feed: &str) -> Result<Option<(Vec<u8>, u64)>> {
         let key = self.assignment_key(feed);
-        let response = tokio::time::timeout(
-            RPC,
-            self.client.clone().range(RangeRequest {
-                key: key.clone(),
-                ..Default::default()
-            }),
-        )
-        .await
-        .context("maintainer assignment read timed out")??
-        .into_inner();
+        let response = self
+            .read_assignment(key.clone())?
+            .await
+            .context("maintainer assignment read task failed")??;
         ensure!(
             cluster(response.header)? == self.etcd_cluster,
             "etcd cluster changed"
@@ -1974,7 +1988,19 @@ impl Presence {
         }
     }
     pub(crate) async fn close(&mut self) {
+        self.close_after(std::future::ready(())).await;
+    }
+
+    /// Let accepted requests finish checking the registration before revoking
+    /// it. Stop keepalives first so a stalled client cannot prolong the lease.
+    pub(crate) async fn close_after(&mut self, drained: impl std::future::Future) {
         self.stop.send_replace(true);
+        let mut failed = self.failed.subscribe();
+        tokio::select! {
+            biased;
+            _ = fenced(&mut failed) => (),
+            _ = drained => (),
+        }
         if let Some(task) = self.task.take() {
             let _ = task.await;
         }
@@ -2055,6 +2081,22 @@ async fn read_ownership(
     }).await.context("worker ownership check timed out")?
 }
 
+// After readiness the read-only comparison may use the time before the next
+// renewal. Bound it even for long custom TTLs. It never supplies a DML proof.
+fn keepalive_check_deadline(
+    started: Instant,
+    next: Instant,
+    expires: Instant,
+    initial: bool,
+) -> Instant {
+    let deadline = if initial {
+        started + RPC
+    } else {
+        next.clamp(started + RPC, started + RPC * 2)
+    };
+    expires.min(deadline)
+}
+
 async fn keep_alive(
     mut lease_client: LeaseClient<Channel>,
     mut client: KvClient<Channel>,
@@ -2094,8 +2136,16 @@ async fn keep_alive(
                     let next = sent_at + Duration::from_secs((confirmed_ttl.min(ttl) / 3).max(1) as u64);
                     let ownership = checks.lock().await;
                     let started = Instant::now();
-                    read_ownership(&mut client, &ownership, etcd_cluster, expires.min(Instant::now() + RPC)).await?;
-                    crate::ticdc_metrics::CAPTURE.etcd_health.observe(started.elapsed().as_secs_f64());
+                    let deadline =
+                        keepalive_check_deadline(started, next, expires, ready.is_some());
+                    read_ownership(&mut client, &ownership, etcd_cluster, deadline).await?;
+                    ensure!(
+                        Instant::now() < expires,
+                        "etcd lease confirmation deadline elapsed"
+                    );
+                    crate::ticdc_metrics::CAPTURE
+                        .etcd_health
+                        .observe(started.elapsed().as_secs_f64());
                     drop(ownership);
                     if let Some(ready) = ready.take() {
                         let _ = ready.send(());
@@ -2193,8 +2243,23 @@ mod session_ttl_tests {
         authority.check().await.unwrap();
         admission.authority.check().await.unwrap();
         admission.close().await;
-        default.close().await;
-        custom.close().await;
+
+        let registration = default.registration();
+        let mut stopping = default.stop.subscribe();
+        let (drained, pending) = oneshot::channel();
+        let shutdown = tokio::spawn(async move { default.close_after(pending).await });
+        fenced(&mut stopping).await;
+        registration.check().await.unwrap();
+        drained.send(()).unwrap();
+        shutdown.await.unwrap();
+        assert!(registration.check().await.is_err());
+
+        // Real ownership loss must bypass the wait for pending requests.
+        custom.registration().fail();
+        tokio::time::timeout(RPC, custom.close_after(std::future::pending::<()>()))
+            .await
+            .expect("a fenced capture waited for a client to drain");
+        println!("CAPTURE_DRAIN_COMPLETE registration_retained=true fenced_wait_skipped=true");
         println!(
         "NATIVE_CAPTURE_TTL_CONFIG_COMPLETE capture_ttl=20 default_capture_ttl=10 admission_ttl=10"
     );
@@ -2406,6 +2471,44 @@ mod failover_tests {
 #[cfg(test)]
 mod resignation_tests {
     use super::*;
+
+    #[test]
+    fn periodic_ownership_reads_can_use_the_remaining_renewal_interval() {
+        let sent = Instant::now();
+        let next = sent + Duration::from_secs(3);
+        let expires = sent + Duration::from_secs(10);
+        let started = sent + Duration::from_millis(50);
+        assert_eq!(
+            keepalive_check_deadline(started, next, expires, true),
+            started + RPC
+        );
+        // The default ten-second lease can tolerate a 2.3 s linearizable
+        // read after renewal without postponing the next heartbeat.
+        let periodic = keepalive_check_deadline(started, next, expires, false);
+        assert!(periodic > started + Duration::from_millis(2300));
+        assert_eq!(periodic, next);
+    }
+
+    #[test]
+    fn renewal_checks_bound_long_intervals_and_never_extend_the_lease() {
+        let now = Instant::now();
+        let next = now + Duration::from_secs(20);
+        let expires = now + Duration::from_secs(60);
+        assert_eq!(
+            keepalive_check_deadline(now, next, expires, false),
+            now + RPC * 2
+        );
+        // A delayed keepalive response still leaves the normal RPC budget,
+        // unless the lease itself runs out first.
+        assert_eq!(
+            keepalive_check_deadline(now, now, expires, false),
+            now + RPC
+        );
+        let short = now + Duration::from_millis(100);
+        for initial in [false, true] {
+            assert_eq!(keepalive_check_deadline(now, now, short, initial), short);
+        }
+    }
 
     #[test]
     fn keepalive_acknowledgements_preserve_distinct_fencing_causes() {
@@ -3167,6 +3270,9 @@ mod assignment_tests {
             request: tonic::Request<RangeRequest>,
         ) -> std::result::Result<tonic::Response<RangeResponse>, tonic::Status> {
             let key = request.into_inner().key;
+            if self.mode == 15 {
+                return std::future::pending().await;
+            }
             let kvs = if key.ends_with(b"/capture/worker") {
                 vec![KeyValue {
                     key,
@@ -3462,6 +3568,40 @@ mod assignment_tests {
             fixture,
         )
     }
+    #[tokio::test]
+    async fn assignment_point_read_progresses_while_the_data_worker_is_busy() {
+        // Match production by opening the channel on the lease runtime.
+        let fixture = lease_io::handle()
+            .unwrap()
+            .spawn(fixture(14))
+            .await
+            .unwrap();
+        let key = fixture.authority.assignment_key("feed");
+        let read = fixture.authority.read_assignment(key.clone()).unwrap();
+        let until = Instant::now() + RPC;
+        // Deliberately never yield this current-thread runtime to the RPC.
+        while !read.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(read.is_finished());
+        let response = read.await.unwrap().unwrap();
+        assert_eq!(response.kvs.len(), 1);
+        assert_eq!(response.kvs[0].key, key);
+        assert_eq!(response.kvs[0].mod_revision, 50);
+        assert_eq!(response.kvs[0].value, b"existing-work");
+    }
+
+    #[tokio::test]
+    async fn a_stalled_assignment_read_still_observes_the_rpc_deadline() {
+        let fixture = fixture(15).await;
+        let error = tokio::time::timeout(RPC * 2, fixture.authority.assignment("feed"))
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert!(error.is::<tokio::time::error::Elapsed>());
+        assert!(fixture.state.commits.lock().unwrap().is_empty());
+    }
+
     #[tokio::test]
     async fn monitored_dml_reuses_only_its_own_live_assignment() {
         let fixture = fixture(12).await;
