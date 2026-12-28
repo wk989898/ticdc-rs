@@ -233,6 +233,28 @@ struct InsertBatch {
     commands: Vec<crate::sql_transport::Command>,
 }
 
+// The caller already bounded this window by whole source events. A
+// single event retains source order. Multi-event windows need safe-mode
+// hash order or ordinary duplicate checks. Return to the foreground on
+// collisions so it can reconstruct the original event boundaries.
+fn insert_rows(changes: Vec<Change>, single: bool, safe: bool) -> Option<Vec<Row>> {
+    let changes = if single {
+        changes
+    } else if safe {
+        match super::safe(changes).ok()? {
+            super::Compacted::Rows(rows) => rows,
+            super::Compacted::Collision(_) => return None,
+        }
+    } else {
+        let mut keys = std::collections::HashSet::with_capacity(changes.len());
+        if !changes.iter().all(|c| keys.insert(c.after.as_slice())) {
+            return None;
+        }
+        changes
+    };
+    Some(changes.into_iter().map(|change| change.row).collect())
+}
+
 // Read without consuming. On an unsupported shape, a rendering error or
 // budget exhaustion, the foreground loop still owns the untouched input.
 async fn render_inserts(
@@ -252,45 +274,39 @@ async fn render_inserts(
     // Release decoded rows after each window. The next request only needs
     // the SQL commands, not the entire decoded prefix alongside them.
     'windows: while let Some(end) = insert_window_end(cache, start, spec.max_rows) {
-        let mut events = Vec::<Event>::new();
-        let mut previous = None;
+        let first = &cache.rows[start].0;
+        let mut single = true;
+        let safe = forced || error_safe || first.commit_ts < replicating;
+        let mut changes = Vec::with_capacity((end - start).min(256));
         for (row, _) in cache.rows.range(start..end) {
             let Some(change) = decode_insert(row, table, &mut decode_budget) else {
                 break 'windows;
             };
-            let identity = (row.commit_ts, row.start_ts);
-            if previous != Some(identity) {
-                events.push(Event {
-                    commit: row.commit_ts,
-                    replicating,
-                    rows: Vec::new(),
-                });
-                previous = Some(identity);
-            }
-            events.last_mut()?.rows.push(change);
+            single &= (first.commit_ts, first.start_ts) == (row.commit_ts, row.start_ts);
+            changes.push(change);
             since_yield += 1;
             if since_yield == 256 {
                 tokio::task::yield_now().await;
                 since_yield = 0;
             }
         }
-        for batch in super::prepare(events, table, spec, forced, error_safe, Some(true)).ok()? {
-            let rows = batch.rows.into_iter().map(|c| c.row).collect::<Vec<_>>();
-            let cmd = crate::sql_transport::Command::grouped(
-                table,
-                &rows,
-                Kind::Insert,
-                batch.safe,
-                spec.where_v2,
-                false,
-            )
-            .ok()?;
-            let Some(left) = remaining.checked_sub(cmd.bytes()) else {
-                break 'windows;
-            };
-            remaining = left;
-            commands.push(cmd);
-        }
+        let Some(rows) = insert_rows(changes, single, safe) else {
+            break;
+        };
+        let cmd = crate::sql_transport::Command::grouped(
+            table,
+            &rows,
+            Kind::Insert,
+            safe,
+            spec.where_v2,
+            false,
+        )
+        .ok()?;
+        let Some(left) = remaining.checked_sub(cmd.bytes()) else {
+            break;
+        };
+        remaining = left;
+        commands.push(cmd);
         // One commit TSO can span multiple windows with different start
         // TSOs. Only advance the resumable prefix after its last event.
         if commit_boundary(cache, end) {
@@ -1010,6 +1026,30 @@ mod schema_version_tests {
         );
         assert_eq!(cache.first(), Some(258));
         Ok(())
+    }
+
+    #[test]
+    fn speculative_inserts_preserve_order_and_defer_ambiguous_windows() {
+        let insert = |key: &str| Change {
+            kind: Kind::Insert,
+            before: Vec::new(),
+            after: key.as_bytes().to_vec(),
+            row: Row {
+                keys: Vec::new(),
+                values: vec![key.to_owned()],
+                audit: None,
+            },
+        };
+        for safe in [true, false] {
+            assert!(insert_rows(vec![insert("a"), insert("a")], false, safe).is_none());
+        }
+        let collision = || vec![insert("costarring"), insert("liquid")];
+        assert!(insert_rows(collision(), false, true).is_none());
+        for (single, safe) in [(false, false), (true, true)] {
+            let rows = insert_rows(collision(), single, safe).unwrap();
+            assert_eq!(rows[0].values, ["costarring"]);
+            assert_eq!(rows[1].values, ["liquid"]);
+        }
     }
 
     #[test]

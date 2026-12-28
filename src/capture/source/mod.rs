@@ -2508,10 +2508,12 @@ impl Puller {
                     // Publish only after the whole frame and collector receipt.
                     // Even an idle table must promptly advance its remote range:
                     // it may be the last one holding back a cross-table commit.
-                    // Span writers also need the DDL and table frontiers before
+                    // Span and broker writers need DDL and table frontiers before
                     // they can admit data. Don't wait for a producer tick followed
                     // by a collector tick. Idle collectors still wake on the tick.
-                    if !control.source_collector || control.ordered_transactions || control.span_sinks {
+                    if !control.source_collector || control.ordered_transactions
+                        || control.span_sinks || control.broker_sink
+                    {
                         let frontier = control.delivery_frontier(self.pipeline.frontier());
                         if frontier > previous && frontier > self.pipeline.checkpoint
                             && (!control.source_collector
@@ -5610,21 +5612,27 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn ordered_delivery_wakes_only_for_complete_commits_but_publishes_idle_ranges() {
-        verify_delivery_wakeup(true).await;
+        verify_delivery_wakeup(true, false).await;
     }
 
     #[tokio::test]
     async fn span_delivery_wakes_on_complete_data_without_waiting_for_idle_ticks() {
-        verify_delivery_wakeup(false).await;
+        verify_delivery_wakeup(false, false).await;
     }
 
-    async fn verify_delivery_wakeup(ordered: bool) {
+    #[tokio::test]
+    async fn broker_delivery_wakes_on_ready_rows_but_not_idle_progress() {
+        verify_delivery_wakeup(false, true).await;
+    }
+
+    async fn verify_delivery_wakeup(ordered: bool, broker: bool) {
         for producer in [true, false] {
             let (mut puller, sender, root) = with_regions(&[1, 2]).await;
             puller.tick.reset_after(Duration::from_secs(60));
             let (_stop, mut control) = crate::worker::Control::new(String::new());
             control.ordered_transactions = ordered;
-            control.span_sinks = !ordered && !producer;
+            control.broker_sink = broker && !producer;
+            control.span_sinks = !ordered && !broker && !producer;
             control.source_collector = !producer;
             // At 15 there is no ready row. The remote producer must still
             // unblock its peers. The maintainer should wait for both ranges.

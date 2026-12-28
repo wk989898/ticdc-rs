@@ -760,9 +760,11 @@ fn routing_image_empty(row: &crate::cdcpb::event::Row) -> bool {
 // Bound both producer queue residency and retry scope per partition.
 // Reserve space for record headers, compression overhead and the batch.
 fn batch_count(packets: &[Message], limit: usize) -> usize {
-    let mut remaining = limit.min(64 << 10).saturating_sub(256);
+    // Fit a complete 256-row broker window when messages are small.
+    // Claims and large messages still use the single-packet path.
+    let mut remaining = limit.min(256 << 10).saturating_sub(256);
     let mut count = 0;
-    for packet in packets.iter().take(64) {
+    for packet in packets.iter().take(256) {
         let cost = packet.key.len() + packet.value.len() + 64;
         if packet.claim.is_some() || cost > remaining {
             break;
@@ -1972,8 +1974,11 @@ mod tests {
     use super::*;
     #[test]
     fn partition_batches_bound_bytes_and_count_without_splitting_messages() {
-        let mut packets = (0..100).map(|_| Message::default()).collect::<Vec<_>>();
-        assert_eq!(batch_count(&packets, 1 << 20), 64);
+        let mut packets = (0..300).map(|_| Message::default()).collect::<Vec<_>>();
+        assert_eq!(batch_count(&packets, 1 << 20), 256);
+        packets[0].value = vec![0; (256 << 10) - 256 - 128];
+        assert_eq!(batch_count(&packets, 1 << 20), 2);
+        packets[0].value.clear();
         assert_eq!(batch_count(&packets, 256 + 3 * 64), 3);
         packets[2].value = vec![0; 1 << 20];
         assert_eq!(batch_count(&packets, 1 << 20), 2);
