@@ -419,6 +419,12 @@ pub(crate) struct PartitionPlan {
 }
 
 impl PartitionPlan {
+    pub(crate) fn include_columns(&self, mask: &mut [bool]) {
+        for &(i, ..) in &self.offsets {
+            mask[i] = true;
+        }
+    }
+
     fn hash(&self, values: &[impl crate::codec::WireCell], ts: u64) -> Result<u64> {
         ensure!(
             values.len() == self.width,
@@ -432,16 +438,20 @@ impl PartitionPlan {
         for (offset, name, tp, flag) in &self.offsets {
             let input = &values[*offset];
             let json;
-            let value = match input.text() {
-                Some(s) if matches!(*tp, 15 | 253 | 254) && flag & 128 == 0 => {
-                    std::borrow::Cow::Borrowed(s.as_bytes())
-                }
-                _ => {
-                    json = input.json();
-                    let Some(bytes) = column_bytes(*tp, *flag, &json)? else {
-                        continue;
-                    };
-                    bytes
+            let value = if let Some(raw) = input.raw_bytes() {
+                std::borrow::Cow::Borrowed(raw)
+            } else {
+                match input.text() {
+                    Some(s) if matches!(*tp, 15 | 253 | 254) && flag & 128 == 0 => {
+                        std::borrow::Cow::Borrowed(s.as_bytes())
+                    }
+                    _ => {
+                        json = input.json();
+                        let Some(bytes) = column_bytes(*tp, *flag, &json)? else {
+                            continue;
+                        };
+                        bytes
+                    }
                 }
             };
             let mut crc = CRC.digest();

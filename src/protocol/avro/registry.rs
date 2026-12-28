@@ -59,12 +59,14 @@ impl SchemaId {
     pub fn header(&self) -> Vec<u8> {
         match self {
             Self::Confluent(id) => {
-                let mut result = vec![0];
+                let mut result = crate::message::buffer::take(128);
+                result.push(0);
                 result.extend(id.to_be_bytes());
                 result
             }
             Self::Glue(id) => {
-                let mut result = vec![3, 0];
+                let mut result = crate::message::buffer::take(128);
+                result.extend([3, 0]);
                 result.extend(id.as_bytes());
                 result
             }

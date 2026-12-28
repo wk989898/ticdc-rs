@@ -368,7 +368,22 @@ impl Projection {
             out.extend_from_slice(prefix);
             let column = &table.columns[*index];
             let value = &values[*index];
-            if column.tp == 245 || (matches!(column.tp, 15 | 253 | 254) && column.flag & 128 != 0) {
+            if let Some(raw) = value.raw_bytes() {
+                if matches!(column.tp, 249..=252) {
+                    // Base64 has no JSON escape characters.
+                    use base64::{engine::general_purpose::STANDARD, Engine};
+                    out.push(b'"');
+                    let start = out.len();
+                    out.resize(start + raw.len().div_ceil(3) * 4, 0);
+                    STANDARD.encode_slice(raw, &mut out[start..])?;
+                    out.push(b'"');
+                } else {
+                    let quoted = crate::compat::escape::quote_bytes(raw);
+                    serde_json::to_writer(&mut *out, &quoted[1..quoted.len() - 1])?;
+                }
+            } else if column.tp == 245
+                || (matches!(column.tp, 15 | 253 | 254) && column.flag & 128 != 0)
+            {
                 let input = value.json();
                 serde_json::to_writer(&mut *out, wire_value(column, &input)?.as_ref())?;
             } else {
@@ -387,7 +402,7 @@ impl Projection {
         before: Option<&[T]>,
     ) -> Result<Vec<u8>> {
         let images = usize::from(after.is_some()) + usize::from(before.is_some());
-        let mut out = Vec::with_capacity(12 + self.image_size * images);
+        let mut out = crate::message::buffer::take(12 + self.image_size * images);
         if let Some(after) = after {
             out.extend_from_slice(br#"{"u":"#);
             self.write_image(&mut out, table, after)?;
@@ -454,12 +469,17 @@ impl<'a> RowEncoder<'a> {
             ohk: None,
             ptn: partition,
         };
+        let mut encoded_key = crate::message::buffer::take(128);
+        serde_json::to_writer(&mut encoded_key, &key)?;
         Ok(Frame {
-            key: serde_json::to_vec(&key)?,
+            key: encoded_key,
             value: projection.encode(table, after, before)?,
-            log_info: crate::message::build_message_log_info(&[Some(
-                crate::message::RowLogInfo::from_values(table, 0, ts, after, before)?,
-            )]),
+            log_info: Some(crate::message::MessageLogInfo {
+                rows: Some(vec![crate::message::RowLogInfo::from_values(
+                    table, 0, ts, after, before,
+                )?]),
+                ..Default::default()
+            }),
         })
     }
 
@@ -496,76 +516,91 @@ pub fn packets(frames: Vec<Frame>, max_bytes: usize, max_rows: usize) -> Result<
     batched_packets(frames, max_bytes, max_bytes, max_rows)
 }
 
-/// The record limit applies to every frame. The smaller batching limit only
-/// applies when adding a second or subsequent frame to a record.
+#[cfg(test)]
 pub(crate) fn batched_packets(
     frames: Vec<Frame>,
     max_bytes: usize,
     max_batch_bytes: usize,
     max_rows: usize,
 ) -> Result<Vec<Packet>> {
-    ensure!(max_rows > 0, "max-batch-size must be positive");
-    let batch_limit = max_bytes.min(max_batch_bytes);
-    let mut packets = Vec::new();
-    let mut current = Packet {
-        key: 1u64.to_be_bytes().to_vec(),
-        value: Vec::new(),
-        claim: None,
-        tombstone: false,
-        ..Default::default()
-    };
-    let mut events = Vec::with_capacity(frames.len());
-    let mut count = 0;
+    let mut builder = PacketBuilder::new(max_bytes, max_batch_bytes, max_rows)?;
     for frame in frames {
+        builder.push(frame)?;
+    }
+    Ok(builder.finish())
+}
+
+/// The record limit applies to every frame. The smaller batching limit
+/// applies when adding a second or subsequent frame to a record.
+pub(crate) struct PacketBuilder {
+    packets: Vec<Packet>,
+    max_bytes: usize,
+    batch_limit: usize,
+    max_rows: usize,
+}
+
+impl PacketBuilder {
+    pub(crate) fn new(max_bytes: usize, max_batch_bytes: usize, max_rows: usize) -> Result<Self> {
+        ensure!(max_rows > 0, "max-batch-size must be positive");
+        Ok(Self {
+            packets: Vec::new(),
+            max_bytes,
+            batch_limit: max_bytes.min(max_batch_bytes),
+            max_rows,
+        })
+    }
+
+    pub(crate) fn push(&mut self, frame: Frame) -> Result<()> {
         let size = frame.length();
-        if size > max_bytes {
-            return Err(TooLarge(size, max_bytes).into());
+        if size > self.max_bytes {
+            return Err(TooLarge(size, self.max_bytes).into());
         }
-        if count > 0
-            && (count >= max_rows
-                || current.key.len()
-                    + current.value.len()
+        if self.packets.last().is_none_or(|packet| {
+            packet.rows_count as usize >= self.max_rows
+                || packet.key.len()
+                    + packet.value.len()
                     + 16
                     + frame.key.len()
                     + frame.value.len()
                     + RECORD_OVERHEAD
-                    > batch_limit)
-        {
-            current.rows_count = count as i64;
-            packets.push(current);
-            current = Packet {
-                key: 1u64.to_be_bytes().to_vec(),
-                value: Vec::new(),
-                claim: None,
-                tombstone: false,
+                    > self.batch_limit
+        }) {
+            let mut key = crate::message::buffer::take(frame.key.len() + 16);
+            key.extend_from_slice(&1u64.to_be_bytes());
+            self.packets.push(Packet {
+                key,
+                value: crate::message::buffer::take(frame.value.len() + 8),
                 ..Default::default()
-            };
-            count = 0;
+            });
         }
-        current
-            .key
-            .extend_from_slice(&(frame.key.len() as u64).to_be_bytes());
-        current.key.extend(frame.key);
-        current
-            .value
-            .extend_from_slice(&(frame.value.len() as u64).to_be_bytes());
-        current.value.extend(frame.value);
-        events.push(
-            frame
+        let packet = self.packets.last_mut().unwrap();
+        for (out, bytes) in [
+            (&mut packet.key, frame.key),
+            (&mut packet.value, frame.value),
+        ] {
+            out.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
+            out.extend_from_slice(&bytes);
+            crate::message::buffer::recycle(bytes);
+        }
+        if let Some(row) = frame
+            .log_info
+            .and_then(|info| info.rows)
+            .and_then(|v| v.into_iter().next())
+        {
+            packet
                 .log_info
-                .and_then(|info| info.rows)
-                .and_then(|mut rows| (!rows.is_empty()).then(|| rows.remove(0))),
-        );
-        count += 1;
+                .get_or_insert_with(Default::default)
+                .rows
+                .get_or_insert_with(Vec::new)
+                .push(row);
+        }
+        packet.rows_count += 1;
+        Ok(())
     }
-    if count > 0 {
-        current.rows_count = count as i64;
-        packets.push(current);
+
+    pub(crate) fn finish(self) -> Vec<Packet> {
+        self.packets
     }
-    if let Some(error) = crate::message::attach_message_log_info(&mut packets, &events) {
-        anyhow::bail!(error);
-    }
-    Ok(packets)
 }
 
 pub(crate) mod decoder;

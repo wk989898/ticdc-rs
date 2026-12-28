@@ -93,10 +93,15 @@ pub fn events(
     plans: &crate::mq::plans::Plans,
 ) -> Result<Vec<crate::message::Message>> {
     let encoder = super::RowEncoder::new(table, config, selector, plans)?;
+    let mask = plans.decode_mask(table, selector, None);
     let mut buffers = crate::codec::TypedBuffers::default();
     let mut packets = Vec::with_capacity(rows.len());
     for row in rows {
-        if let Some(packet) = encoder.event(row, buffers.decode(table, row)?, max_message_bytes)? {
+        if let Some(packet) = encoder.event(
+            row,
+            buffers.decode_selected(table, row, mask, true)?,
+            max_message_bytes,
+        )? {
             packets.push(packet);
         }
     }

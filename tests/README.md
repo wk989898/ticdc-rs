@@ -52,8 +52,8 @@ cargo test --locked --release codec_text_updates -- --ignored --nocapture --test
 Each UPDATE has an integer handle and 7, 63 or 255 VARCHAR fields with UTF-8,
 quotes and HTML characters. Both protocols decode the two row images and encode
 the message with a warm plan. Open and Debezium can borrow plain UTF-8 from
-ordered row-v2 input. Binary data, non-canonical layouts, defaults and legacy
-rows still use the conversion paths required by the protocol. The text timings
+ordered row-v2 input. The binary benchmarks below exercise BLOB and
+VARBINARY data separately. The text timings
 exclude routing. To compare with an older revision, use the same fixture and
 the row buffer type used by that revision's encoder.
 
@@ -69,8 +69,12 @@ the sink cache lookup against the same table version, after warm-up. Compare the
 cases within one build to measure the cost of rebuilding a plan. To compare revisions,
 compare the same mode at the same width. Alternate the run order and use the median
 across runs. Each mode uses the live encoder's row buffers. Both exclude broker I/O
-and schema registry requests. Workloads that alternate among more than 64 active
-table versions per sink can see fewer hits.
+and schema registry requests. Each sink uses 16 independent LRU queues keyed
+by table ID. A queue holds up to 16 entries with a combined fingerprint budget
+of 2 MiB, retaining the newest entry even if it alone exceeds that budget.
+Versions or table IDs that land in the same queue compete for the same slots.
+The budget applies only to fingerprints. Active batches retain their plans
+until delivery completes.
 
 Open caches escaped column names and metadata in table order. Debezium caches
 column offsets in JSON key order. Run the byte comparisons and the Kafka wide
@@ -92,6 +96,40 @@ Run the following checks for these paths.
 cargo test --locked cached_columns_preserve_per_row_unsigned_types_and_changed_values
 cargo test --locked typed_and_snapshot_rows_preserve_escaped_bytes_and_schema_version
 ```
+
+## Binary values, column selection and plan reuse
+
+```sh
+cargo test --locked --release codec_binary_updates -- --ignored --nocapture --test-threads=1
+cargo test --locked --release codec_avro_updates -- --ignored --nocapture --test-threads=1
+cargo test --locked --release codec_plan_rotation -- --ignored --nocapture --test-threads=1
+```
+
+The binary UPDATE has an integer handle followed by alternating VARBINARY and
+BLOB columns, each with 128 bytes. Each timing includes decoding both images.
+`binary_selected` selects the handle and one binary column for Simple JSON.
+`codec_avro_updates` writes the Avro value with the before image, using a
+prepared plan and excluding the registry, envelope and transport. The Simple
+Avro case includes its full message. Compare each protocol against the same
+operation on the baseline. These CPU tests do not return completed messages
+to the buffer pool.
+
+`codec_plan_rotation` cycles through 1, 64, 128, 256 or 512 sequential table
+IDs with the same 16-column layout. Here `width` is the number of active
+tables. Each operation acquires the plan and encodes one Canal UPDATE from
+already decoded input. The 512-table case deliberately exceeds cache capacity.
+
+Run the broker check with the Classic cluster prerequisites in place.
+
+```sh
+make integration SINK=kafka CASES=codec_binary_dispatch
+```
+
+The case routes 256 keys across four partitions using VARBINARY data, then
+checks all 1,024 records against the expected CRC32 partition, byte values
+and per-key operation order. The second UPDATE changes only a filtered column.
+The reader checks that a watermark never overtakes a row and waits for every
+partition to pass the final upstream timestamp.
 
 ## Kafka replication timing
 

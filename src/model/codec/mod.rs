@@ -6,7 +6,7 @@ use std::{borrow::Cow, collections::HashMap};
 
 mod column_value;
 mod images;
-pub(crate) use images::{Datum, TypedBuffers, WireBuffers, WireCell, WireImages};
+pub(crate) use images::{Datum, TypedBuffers, WireCell, WireImages};
 mod dml;
 pub(crate) mod global_index;
 mod identity;
@@ -1339,7 +1339,7 @@ impl Table {
 
     pub fn wire_values(&self, key: &[u8], raw: &[u8]) -> Result<Vec<Value>> {
         let mut values = Vec::with_capacity(self.columns.len());
-        self.wire_into(&self.wire_handle(key)?, raw, &mut values)?;
+        self.wire_into(&self.wire_handle(key)?, raw, &mut values, None)?;
         Ok(values)
     }
 
@@ -1348,20 +1348,27 @@ impl Table {
         handle: &WireHandle,
         raw: &'a [u8],
         values: &mut Vec<T>,
+        mask: Option<&[bool]>,
     ) -> Result<()> {
         let row = user_row(raw)?;
+        // Apply the same projection to both images, including a V1 or
+        // reordered preimage. user_row has already validated the layout.
         let mut cursor = row_v2::Cursor::default();
         values.clear();
         values.reserve(self.columns.len());
         for (i, col) in self.columns.iter().enumerate() {
             let result = (|| -> Result<Datum<'a>> {
-                if col.virtual_generated() {
+                if mask.is_some_and(|m| !m[i]) || col.virtual_generated() {
                     return Ok(Datum::Null);
                 }
                 let cell = if let RowValues::View(view) = &row {
                     let cell = view.next_cell(&mut cursor, col.id);
-                    if matches!(col.tp, 15 | 253 | 254) && col.flag & 128 == 0 {
-                        if let Some(Some(data)) = cell {
+                    if let Some(Some(data)) = cell {
+                        let blob = matches!(col.tp, 249..=252);
+                        if blob || (matches!(col.tp, 15 | 253 | 254) && col.flag & 128 != 0) {
+                            return Ok(Datum::Bytes(images::RawBytes { data, blob }));
+                        }
+                        if matches!(col.tp, 15 | 253 | 254) {
                             return Ok(Datum::Text(Cow::Borrowed(std::str::from_utf8(data)?)));
                         }
                     }
@@ -2059,16 +2066,9 @@ impl Column {
     }
 
     fn wire_bytes(&self, bytes: &[u8]) -> Result<Value> {
-        let text = if matches!(self.tp, 249..=252) {
-            STANDARD.encode(bytes)
-        } else if self.flag & 128 != 0 {
-            let mut text = String::with_capacity(bytes.len() * 4);
-            for &byte in bytes {
-                text.push_str(r"\x");
-                text.push(HEX[(byte >> 4) as usize] as char);
-                text.push(HEX[(byte & 15) as usize] as char);
-            }
-            text
+        let blob = matches!(self.tp, 249..=252);
+        let text = if blob || self.flag & 128 != 0 {
+            images::RawBytes { data: bytes, blob }.wire_text()
         } else {
             std::str::from_utf8(bytes)?.to_owned()
         };
@@ -4798,4 +4798,4 @@ mod pinned_mq_partition_metadata_tests {
 }
 
 #[cfg(test)]
-mod bench;
+pub(crate) mod bench;

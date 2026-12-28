@@ -111,14 +111,6 @@ pub(crate) struct Projection {
     keys: Vec<usize>,
 }
 
-#[derive(Serialize)]
-#[serde(untagged)]
-enum Columns<'a, T: WireCell> {
-    Json(Image<'a, T>),
-    #[serde(skip_serializing)]
-    Avro(BTreeMap<String, avro::Datum>),
-}
-
 struct Image<'a, T> {
     table: &'a Table,
     values: &'a [T],
@@ -137,6 +129,17 @@ impl<T: WireCell> Serialize for Image<'_, T> {
             let value = &self.values[i];
             if value.is_null() {
                 out.serialize_entry(&col.name, &())?;
+            } else if let Some(raw) = value.raw_bytes() {
+                if col.flag & 128 != 0 {
+                    out.serialize_entry(&col.name, &STANDARD.encode(raw))?;
+                } else if let Ok(text) = std::str::from_utf8(raw) {
+                    out.serialize_entry(&col.name, text)?;
+                } else {
+                    out.serialize_entry(
+                        &col.name,
+                        &json_byte_string(raw).map_err(S::Error::custom)?,
+                    )?;
+                }
             } else if matches!(col.tp, 4 | 5 | 7 | 245 | 249..=252)
                 || (matches!(col.tp, 15 | 253 | 254) && col.flag & 128 != 0)
             {
@@ -213,9 +216,9 @@ struct Envelope<'a, T: WireCell = Value> {
     #[serde(skip_serializing_if = "Option::is_none")]
     checksum: Option<Checksum>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    data: Option<Columns<'a, T>>,
+    data: Option<Image<'a, T>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    old: Option<Columns<'a, T>>,
+    old: Option<Image<'a, T>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     table_schema: Option<schema::TableSchema>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -433,12 +436,7 @@ fn columns<'a, T: WireCell>(
     selector: Option<&crate::filter::ColumnFilter>,
     cfg: &Config,
     plans: &'a crate::mq::plans::Plans,
-) -> Result<Option<Columns<'a, T>>> {
-    if cfg.encoding_format == "avro" {
-        return Ok(Some(Columns::Avro(avro::columns(
-            table, values, only_keys, selector,
-        )?)));
-    }
+) -> Result<Option<Image<'a, T>>> {
     ensure!(
         values.len() == table.columns.len(),
         "Simple column count mismatch"
@@ -457,11 +455,14 @@ fn columns<'a, T: WireCell>(
     } else {
         &projection.selected
     };
-    Ok((!offsets.is_empty()).then_some(Columns::Json(Image {
-        table,
-        values,
-        offsets,
-    })))
+    // In Avro an empty projected map is still present.
+    Ok(
+        (!offsets.is_empty() || cfg.encoding_format == "avro").then_some(Image {
+            table,
+            values,
+            offsets,
+        }),
+    )
 }
 #[allow(clippy::too_many_arguments)]
 #[cfg(test)]
@@ -749,6 +750,52 @@ mod tests {
             checked += 1;
         }
         checked
+    }
+
+    #[test]
+    fn borrowed_binary_matches_snapshot_for_json_and_avro() -> Result<()> {
+        let (table, row) = crate::codec::bench::binary_fixture(8)?;
+        let mut buffers = crate::codec::TypedBuffers::default();
+        let images = buffers.decode(&table, &row)?;
+        let new = table.wire_values(&row.key, &row.value)?;
+        let old = table.wire_values(&row.key, &row.old_value)?;
+        for format in ["json", "avro"] {
+            let cfg = Config {
+                encoding_format: format.into(),
+                ..Default::default()
+            };
+            let plans = Default::default();
+            let actual = row_values_with(
+                &table,
+                0,
+                1,
+                42,
+                images.after,
+                images.before,
+                None,
+                &cfg,
+                usize::MAX,
+                None,
+                7,
+                &native_marshal,
+                &plans,
+            )?;
+            let expected = cached_row_values(
+                &table,
+                1,
+                42,
+                Some(&new),
+                Some(&old),
+                None,
+                &cfg,
+                usize::MAX,
+                None,
+                7,
+                &plans,
+            )?;
+            assert_eq!(actual.value, expected.value, "{format}");
+        }
+        Ok(())
     }
 
     #[test]

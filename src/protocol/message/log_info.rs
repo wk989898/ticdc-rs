@@ -4,7 +4,6 @@ use crate::codec::{Column, Table};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Serialize, Serializer};
-use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum LogValue {
@@ -32,42 +31,46 @@ impl Serialize for LogValue {
 }
 
 impl LogValue {
-    fn column(column: &Column, value: &Value) -> Result<Self> {
+    fn column(column: &Column, value: &impl crate::codec::WireCell) -> Result<Self> {
         if value.is_null() {
             return Ok(Self::Null);
         }
         Ok(match column.tp {
             1 | 2 | 3 | 8 | 9 | 13 if column.flag & 32 == 0 => {
-                Self::Int(value.as_i64().context("invalid signed diagnostic value")?)
+                Self::Int(value.signed().context("invalid signed diagnostic value")?)
             }
             1 | 2 | 3 | 8 | 9 | 13 | 16 | 247 | 248 => Self::Uint(
                 value
-                    .as_u64()
+                    .unsigned()
                     .context("invalid unsigned diagnostic value")?,
             ),
             4 => {
-                let value = value.as_f64().context("invalid FLOAT diagnostic value")? as f32;
+                let value = value.float().context("invalid FLOAT diagnostic value")? as f32;
                 Self::Float32(if value.is_finite() { value } else { 0.0 })
             }
             5 => {
-                let value = value.as_f64().context("invalid DOUBLE diagnostic value")?;
+                let value = value.float().context("invalid DOUBLE diagnostic value")?;
                 Self::Float64(if value.is_finite() { value } else { 0.0 })
             }
             15 | 249..=254 => {
-                let text = value.as_str().context("invalid byte diagnostic value")?;
-                let bytes = if matches!(column.tp, 249..=252) {
-                    STANDARD.decode(text)?
-                } else if column.flag & 128 != 0 {
-                    ensure!(text.len() % 4 == 0, "invalid binary diagnostic length");
-                    text.as_bytes()
-                        .chunks_exact(4)
-                        .map(|chunk| {
-                            ensure!(&chunk[..2] == b"\\x", "invalid binary diagnostic escape");
-                            Ok(u8::from_str_radix(std::str::from_utf8(&chunk[2..])?, 16)?)
-                        })
-                        .collect::<Result<Vec<_>>>()?
+                let bytes = if let Some(raw) = value.raw_bytes() {
+                    raw.to_vec()
                 } else {
-                    text.as_bytes().to_vec()
+                    let text = value.text().context("invalid byte diagnostic value")?;
+                    if matches!(column.tp, 249..=252) {
+                        STANDARD.decode(text)?
+                    } else if column.flag & 128 != 0 {
+                        ensure!(text.len() % 4 == 0, "invalid binary diagnostic length");
+                        text.as_bytes()
+                            .chunks_exact(4)
+                            .map(|chunk| {
+                                ensure!(&chunk[..2] == b"\\x", "invalid binary diagnostic escape");
+                                Ok(u8::from_str_radix(std::str::from_utf8(&chunk[2..])?, 16)?)
+                            })
+                            .collect::<Result<Vec<_>>>()?
+                    } else {
+                        text.as_bytes().to_vec()
+                    }
                 };
                 match column.metadata()["type"]["Charset"].as_str() {
                     Some(charset) if !charset.is_empty() && charset != "binary" => {
@@ -77,11 +80,11 @@ impl LogValue {
                 }
             }
             245 => Self::Text(crate::json::checksum_from_text(
-                value.as_str().context("invalid JSON diagnostic value")?,
+                value.text().context("invalid JSON diagnostic value")?,
             )?),
             _ => Self::Text(
                 value
-                    .as_str()
+                    .text()
                     .context("invalid text diagnostic value")?
                     .into(),
             ),
@@ -140,7 +143,7 @@ impl RowLogInfo {
             {
                 keys.push(ColumnLogInfo {
                     name: column.name.clone(),
-                    value: LogValue::column(column, &value.json())?,
+                    value: LogValue::column(column, value)?,
                 });
             }
         }
@@ -176,6 +179,7 @@ pub struct CheckpointLogInfo {
     pub commit_ts: u64,
 }
 
+#[cfg(test)]
 pub fn build_message_log_info(events: &[Option<RowLogInfo>]) -> Option<MessageLogInfo> {
     let rows: Vec<_> = events.iter().flatten().cloned().collect();
     (!rows.is_empty()).then_some(MessageLogInfo {
@@ -184,6 +188,7 @@ pub fn build_message_log_info(events: &[Option<RowLogInfo>]) -> Option<MessageLo
     })
 }
 
+#[cfg(test)]
 pub fn attach_message_log_info(
     messages: &mut [Message],
     events: &[Option<RowLogInfo>],
@@ -227,6 +232,7 @@ pub fn attach_message_log_info(
     mismatch
 }
 
+#[cfg(test)]
 fn annotate(error: &mut Option<String>, message: String) {
     *error = Some(format!(
         "{message}: {}",

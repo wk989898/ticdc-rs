@@ -79,7 +79,8 @@ fn envelope(db: &str, table: &str, ts: u64, kind: &str, ddl: bool) -> Result<Val
 }
 
 fn packet(value: &impl Serialize, config: &Config) -> Result<Message> {
-    let bytes = serde_json::to_vec(value)?;
+    let mut bytes = crate::message::buffer::take(512);
+    serde_json::to_writer(&mut bytes, value)?;
     let value = config
         .large_message
         .as_ref()
@@ -183,7 +184,12 @@ fn column<'a>(column: &crate::codec::Column, value: &'a impl WireCell) -> Result
         return Ok(Text::Null);
     }
     let binary = column.flag & 128 != 0;
-    let text = if matches!(column.tp, 249..=252) {
+    let text = if let Some(raw) = value.raw_bytes() {
+        if !binary {
+            return Ok(Text::String(std::str::from_utf8(raw)?.into()));
+        }
+        raw.iter().copied().map(char::from).collect()
+    } else if matches!(column.tp, 249..=252) {
         let bytes = STANDARD.decode(value.text().context("invalid blob wire value")?)?;
         if binary {
             bytes.into_iter().map(char::from).collect()
