@@ -53,7 +53,9 @@ async fn acquire(
 ) -> Result<()> {
     let key = crate::sql_session::name(role);
     owner.check().await?;
-    sqlx::query("SET SESSION wait_timeout=LEAST(@@SESSION.wait_timeout, ?)")
+    // MySQL 8 may infer a non-integer result for LEAST with a bound
+    // parameter. SET SESSION wait_timeout requires an integer expression.
+    sqlx::query("SET SESSION wait_timeout=CAST(LEAST(@@SESSION.wait_timeout, ?) AS UNSIGNED)")
         .bind(LOCK_IDLE_LIMIT.as_secs())
         .execute(&mut *down)
         .await?;
