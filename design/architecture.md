@@ -405,12 +405,15 @@ SQL replication normally uses a primary key or an eligible unique handle. Explic
 supported keyless-table paths with their own row-matching semantics. Generated expressions must be supported by the
 target. Kafka and Pulsar share routing and encoding decisions with protocol-specific transport. Broker partition and
 schema-registry configuration, table filters, and route options determine what consumers receive.
-Kafka can group encoded DML for a single partition into batches of up to 64 messages
-with an estimated size budget of 64 KiB or the configured message limit, whichever is
+Kafka can group encoded DML for a single partition into batches of up to 256 messages
+with an estimated size budget of 256 KiB or the configured message limit, whichever is
 smaller. Larger individual messages use the single-message path. The wire client
 sends a Produce request for the group. The librdkafka client queues messages in
 order and waits for delivery reports before acknowledging the group. DDL and
-resolved markers retain their individual delivery barriers.
+resolved markers retain their individual delivery barriers. Canal-JSON with no
+claim check keeps a separate record per row, in encounter order within each
+partition. Independent partitions can send concurrently. A window completes
+only after every partition has met the configured acknowledgement policy.
 [Table eligibility](../src/schema/table_verifier.rs) · [SQL predicates](../src/sinks/sql/sql_transport/mod.rs) ·
 [MQ routing](../src/sinks/mq/mq_route/mod.rs)
 

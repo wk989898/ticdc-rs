@@ -291,8 +291,16 @@ data delivery, the sink uses full resolved ranges. A restart or routing change c
 queue and apply the first batch policy again. Multiple spans retain full resolved ranges by default.
 
 After a complete source frame, the event service can publish a higher resolved timestamp immediately.
-The managed SQL span writer can wake when the resolved range contains data. It still waits for the
-required table and DDL progress before admitting writes. Idle collectors keep their periodic checks.
+Managed SQL span writers and broker sinks can wake when the resolved range contains data. They
+still wait for the required table and DDL progress before admitting writes. Idle collectors keep
+their periodic checks.
+
+When startup latency is high, measure the delay between the first event store input and the first
+resolved timestamp covering that input. Check the TiKV CDC interval on the upstream cluster with
+`SHOW CONFIG WHERE type='tikv' AND name='cdc.min-ts-interval'`. A shorter interval can reduce the
+wait for new resolved timestamps, but also increases the frequency of upstream work. Test on an
+isolated cluster and compare TiKV load and replication latency under the same write rate. The
+capture leaves upstream settings unchanged.
 
 During large insert-only replays on one physical table, the multi-statement writer can send several
 requests on the same connection within a single transaction. While MySQL executes a request, the
@@ -300,7 +308,9 @@ writer can decode upcoming rows using up to 4 MiB of its memory budget. For unfi
 with exact handles, it can also prepare up to 4 MiB of SQL commands in advance when its transport
 budget is at least 16 MiB. It releases decoded rows after rendering each compaction window. For
 prefixes of at least 16,384 cached rows, the first request uses a smaller 1 MiB decode budget.
-Only complete windows ending at a commit timestamp boundary are sent ahead. The regular path
+Only complete windows ending at a commit timestamp boundary are sent ahead. A single source
+event keeps its original order. If a multi-event insert window needs duplicate or hash collision
+handling, the writer leaves the original rows for regular compaction. The regular path also
 handles rows that exceed the budget. Splitting requests leaves the commit boundaries unchanged.
 Additional round trips can affect throughput on high-latency links.
 
