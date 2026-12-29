@@ -539,10 +539,11 @@ pub(super) fn start_producer(
                 .install_reader(&puller.pipeline, control.sorter.memory_quota_bytes)
                 .await?;
             loop {
-                service.registration.check().await?;
-                let observation = service
-                    .drain
-                    .observe(&service.registration.drain_target(request.source).await?)?;
+                let snapshot = service
+                    .registration
+                    .registered_drain_target(request.source)
+                    .await?;
+                let observation = service.drain.observe(&snapshot)?;
                 if shared.expired()
                     || shared.idle()
                         && observation.liveness != crate::presence::drain::local::Liveness::Running

@@ -3312,8 +3312,18 @@ mod assignment_tests {
             request: tonic::Request<TxnRequest>,
         ) -> std::result::Result<tonic::Response<TxnResponse>, tonic::Status> {
             let request = request.into_inner();
-            if matches!(self.mode, 12..=14) {
-                self.commits.lock().unwrap().push(request.clone());
+            if matches!(self.mode, 12..=14 | 16..=18) {
+                let first = {
+                    let mut requests = self.commits.lock().unwrap();
+                    requests.push(request.clone());
+                    requests.len() == 1
+                };
+                if self.mode == 16 && first {
+                    return Err(tonic::Status::unavailable("retry registration read"));
+                }
+                if self.mode == 17 && first || self.mode == 18 {
+                    return std::future::pending().await;
+                }
                 if request
                     .success
                     .iter()
@@ -3568,6 +3578,66 @@ mod assignment_tests {
             fixture,
         )
     }
+    #[tokio::test]
+    async fn producer_registration_retries_while_the_data_worker_is_busy() {
+        let mut fixture = lease_io::handle()
+            .unwrap()
+            .spawn(fixture(16))
+            .await
+            .unwrap();
+        fixture
+            .authority
+            .checks
+            .push(compare(b"capture", 2, TargetUnion::ModRevision(10)));
+        let mut check = std::pin::pin!(fixture.authority.registered_drain_target(7));
+        assert!(futures_util::poll!(&mut check).is_pending());
+        // The caller cannot drive the retry while processing a large batch.
+        let until = Instant::now() + RPC;
+        while fixture.state.commits.lock().unwrap().len() < 2 && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(fixture.state.commits.lock().unwrap().len(), 2);
+        let snapshot = check.await.unwrap();
+        assert_eq!(snapshot.source, 7);
+        assert_eq!(snapshot.revision, 0);
+        assert!(!fixture.authority.is_fenced());
+        let requests = fixture.state.commits.lock().unwrap();
+        assert_eq!(requests[0], requests[1]);
+        assert_eq!(requests[0].compare, fixture.authority.checks);
+        assert!(requests[0].failure.is_empty());
+        assert!(matches!(&requests[0].success[..], [RequestOp {
+            request: Some(Request::RequestRange(range))
+        }] if range.key == fixture.authority.assignment_key("source:7:capture-drain-target")));
+    }
+
+    #[tokio::test]
+    async fn registered_drain_read_retries_one_timeout_and_bounds_a_persistent_stall() {
+        let transient = fixture(17).await;
+        let stalled = fixture(18).await;
+        let (recovered, expired) = tokio::join!(
+            transient.authority.registered_drain_target(7),
+            stalled.authority.registered_drain_target(7)
+        );
+        assert!(recovered.is_ok());
+        assert!(expired.unwrap_err().is::<tokio::time::error::Elapsed>());
+        assert!(!transient.authority.is_fenced());
+        assert!(stalled.authority.is_fenced());
+        for f in [transient, stalled] {
+            assert_eq!(f.state.commits.lock().unwrap().len(), 2);
+        }
+    }
+
+    #[tokio::test]
+    async fn registered_drain_read_fences_a_foreign_cluster_or_lost_registration_without_retry() {
+        for mode in [9, 10] {
+            let f = fixture(mode).await;
+            assert!(f.authority.registered_drain_target(7).await.is_err());
+            assert!(f.authority.is_fenced());
+            assert!(f.authority.registered_drain_target(7).await.is_err());
+            assert_eq!(f.state.commits.lock().unwrap().len(), 1);
+        }
+    }
+
     #[tokio::test]
     async fn assignment_point_read_progresses_while_the_data_worker_is_busy() {
         // Match production by opening the channel on the lease runtime.

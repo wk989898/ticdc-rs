@@ -558,7 +558,10 @@ pub(super) async fn campaign_allowed(
     source: u64,
     local: &Local,
 ) -> Result<bool> {
-    let snapshot = presence.registration().drain_target(source).await?;
+    let snapshot = presence
+        .registration()
+        .registered_drain_target(source)
+        .await?;
     local.observe(&snapshot)?;
     Ok(snapshot.permits(&presence.capture_id))
 }

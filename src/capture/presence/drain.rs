@@ -153,6 +153,56 @@ impl Authority {
         Snapshot::decode(source, self.assignment(&role(source)).await?)
     }
 
+    /// Check the capture registration and drain target at one etcd revision.
+    /// A brief ReadIndex stall can outlast one RPC. Use the second read's
+    /// budget for a retry, never for a cached result or a write proof.
+    pub(crate) async fn registered_drain_target(&self, source: u64) -> Result<Snapshot> {
+        let key = self.assignment_key(&role(source));
+        let request = TxnRequest {
+            compare: self.checks.clone(),
+            success: vec![RequestOp {
+                request: Some(Request::RequestRange(RangeRequest {
+                    key: key.clone(),
+                    ..Default::default()
+                })),
+            }],
+            failure: vec![],
+        };
+        let mut client = self.client.clone();
+        let deadline = Instant::now() + RPC;
+        let authority = self.clone();
+        let read = lease_io::handle()?.spawn(async move {
+            if authority.is_fenced() {
+                return Err(OwnershipChanged("capture is fenced").into());
+            }
+            let first = tokio::time::timeout_at(deadline, client.txn(request.clone())).await;
+            let reply = match first {
+                Ok(Ok(reply)) => reply,
+                Ok(Err(status)) if !retryable_transport(&status) => return Err(status.into()),
+                _ => {
+                    if authority.is_fenced() {
+                        return Err(OwnershipChanged("capture is fenced").into());
+                    }
+                    tokio::time::timeout_at(deadline + RPC, client.txn(request))
+                        .await
+                        .context("capture drain read timed out")??
+                }
+            }
+            .into_inner();
+            current_ownership(reply.header, reply.succeeded, authority.etcd_cluster)?;
+            Ok::<_, anyhow::Error>(reply.responses)
+        });
+        let responses = AbortOnDropHandle::new(read)
+            .await
+            .context("capture drain read task failed")?
+            .inspect_err(|_| self.fail())?;
+        if self.is_fenced() {
+            return Err(OwnershipChanged("capture is fenced").into());
+        }
+        let mut records = assignment_snapshot_records(&[key], responses)?;
+        Snapshot::decode(source, records.pop().context("missing drain response")?)
+    }
+
     pub(crate) async fn schedulable_captures(&self, source: u64) -> Result<Vec<(String, String)>> {
         let snapshot = self.drain_target(source).await?;
         Ok(self
@@ -403,6 +453,14 @@ mod tests {
             .await
             .unwrap();
         let active = root.begin_drain(7, &capture).await.unwrap();
+        let observed = worker
+            .registration()
+            .registered_drain_target(7)
+            .await
+            .unwrap();
+        assert_eq!(observed.revision, active.revision);
+        assert_eq!(observed.target, active.target);
+        assert!(!observed.permits(&capture));
         let eligible = root.schedulable_captures(7).await.unwrap();
         let fresh = crate::dispatcher::target_in(&root, "drain-hinted-source", 114, &eligible)
             .await
