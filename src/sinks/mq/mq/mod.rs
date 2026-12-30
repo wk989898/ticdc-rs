@@ -25,9 +25,9 @@ pub(crate) type Transport = Arc<dyn Any + Send + Sync>;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum Spec {
-    Kafka(crate::kafka::Spec),
-    Pulsar(crate::pulsar::Spec),
-    Storage(crate::storage::Spec),
+    Kafka(Box<crate::kafka::Spec>),
+    Pulsar(Box<crate::pulsar::Spec>),
+    Storage(Box<crate::storage::Spec>),
     Blackhole(crate::blackhole::Spec),
     Plugin(Extension),
 }
@@ -70,7 +70,7 @@ impl Spec {
         identity: Option<&crate::kafka::client_id::Identity>,
     ) -> Result<Self> {
         Ok(match self {
-            Self::Kafka(spec) => Self::Kafka(spec.for_capture(address, identity)?),
+            Self::Kafka(spec) => Self::Kafka(Box::new(spec.for_capture(address, identity)?)),
             _ => self.clone(),
         })
     }
@@ -340,7 +340,7 @@ impl Sink {
 fn binding_spec(spec: &Spec) -> Cow<'_, Spec> {
     if let Spec::Pulsar(pulsar) = spec {
         if let Cow::Owned(binding) = pulsar.without_inline_auth() {
-            return Cow::Owned(Spec::Pulsar(binding));
+            return Cow::Owned(Spec::Pulsar(Box::new(binding)));
         }
     }
     Cow::Borrowed(spec)
@@ -1154,7 +1154,7 @@ mod tests {
         )
         .unwrap();
         let old = serde_json::to_value(Some(&kafka)).unwrap();
-        let common = Spec::Kafka(kafka);
+        let common = Spec::Kafka(Box::new(kafka));
         assert_eq!(serde_json::to_value(Some(&common)).unwrap(), old);
         assert_eq!(
             serde_json::from_value::<Option<Spec>>(old).unwrap(),

@@ -153,23 +153,31 @@ pub(crate) fn restore_index_ddl(statement: &Statement) -> Result<String> {
     let mut quote = Quote::default();
     let _ = VisitMut::visit(&mut statement, &mut quote);
     let tokens = Tokenizer::new(&MySqlDialect {}, &statement.to_string())
-        .with_unescape(false).tokenize()?;
+        .with_unescape(false)
+        .tokenize()?;
     let mut result = String::new();
     let mut previous: Option<&Token> = None;
     for token in &tokens {
         match token {
             Token::Comma => {
-                while result.ends_with(char::is_whitespace) { result.pop(); }
+                while result.ends_with(char::is_whitespace) {
+                    result.pop();
+                }
                 result.push_str(", ");
             }
             Token::Whitespace(_) => {
-                if !result.ends_with(' ') { result.push(' '); }
+                if !result.ends_with(' ') {
+                    result.push(' ');
+                }
                 continue;
             }
             Token::LParen => {
                 if matches!(previous, Some(Token::Word(word)) if word.quote_style.is_some()
-                    || ["KEY","INDEX","UNIQUE","FULLTEXT"].iter().any(|name| word.value.eq_ignore_ascii_case(name))) {
-                    while result.ends_with(char::is_whitespace) { result.pop(); }
+                    || ["KEY","INDEX","UNIQUE","FULLTEXT"].iter().any(|name| word.value.eq_ignore_ascii_case(name)))
+                {
+                    while result.ends_with(char::is_whitespace) {
+                        result.pop();
+                    }
                 }
                 result.push('(');
             }

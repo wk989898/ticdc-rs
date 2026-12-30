@@ -27,13 +27,14 @@ impl Plugin for Pulsar {
         } else {
             pulsar::Spec::parse(uri, routes)?
         };
-        Ok(Binding::External(Spec::Pulsar(spec)))
+        Ok(Binding::External(Spec::Pulsar(Box::new(spec))))
     }
 
     async fn connect(&self, spec: Spec, context: Connect<'_>) -> Result<Arc<dyn EventSink>> {
         let Spec::Pulsar(spec) = spec else {
             anyhow::bail!("invalid Pulsar sink binding");
         };
+        let spec = *spec;
         let state = context
             .transport
             .and_then(|state| state.downcast::<pulsar::Transport>().ok())

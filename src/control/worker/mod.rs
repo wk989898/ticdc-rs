@@ -163,11 +163,17 @@ impl Config {
     /// its worker clones. Reopening a client must not select a foreign seed
     /// after the original member goes away.
     pub(crate) async fn connect_pd(&self) -> Result<source::Pd> {
-        let (endpoint, pd) = self.pd_binding.get_or_try_init(|| async {
-            let pd = source::Pd::connect_with(&self.pd, self.tls.clone()).await?;
-            Ok::<_, anyhow::Error>((self.pd.clone(), pd))
-        }).await?;
-        ensure!(endpoint == &self.pd, "configured PD endpoints changed after source binding");
+        let (endpoint, pd) = self
+            .pd_binding
+            .get_or_try_init(|| async {
+                let pd = source::Pd::connect_with(&self.pd, self.tls.clone()).await?;
+                Ok::<_, anyhow::Error>((self.pd.clone(), pd))
+            })
+            .await?;
+        ensure!(
+            endpoint == &self.pd,
+            "configured PD endpoints changed after source binding"
+        );
         Ok(pd.clone())
     }
     pub(crate) async fn bound_pd(&self) -> Result<source::Pd> {
@@ -175,7 +181,8 @@ impl Config {
             keyspace.validate()?;
         }
         let pd = self.connect_pd().await?;
-        pd.with_gc_ttl(self.gc_ttl).source_for_keyspace(self.keyspace.as_ref())
+        pd.with_gc_ttl(self.gc_ttl)
+            .source_for_keyspace(self.keyspace.as_ref())
             .await?
             .with_gc_scope(self.authority.as_ref(), self.gc_revision)
     }
@@ -271,8 +278,10 @@ impl Config {
         Ok(config)
     }
     pub fn validate(&self) -> Result<()> {
-        ensure!(self.coordinator_max_task_concurrency > 0,
-            "max-task-concurrency must be larger than 0");
+        ensure!(
+            self.coordinator_max_task_concurrency > 0,
+            "max-task-concurrency must be larger than 0"
+        );
         if let Some(keyspace) = &self.keyspace {
             keyspace.validate()?;
         }
@@ -448,7 +457,10 @@ impl Control {
     }
     pub fn configure(&mut self, config: &Config) {
         self.ordered_client = None;
-        self.broker_sink = matches!(config.mq.as_ref(), Some(crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_)));
+        self.broker_sink = matches!(
+            config.mq.as_ref(),
+            Some(crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_))
+        );
         if self.source_binding.scope != config.keyspace || self.upstream != config.upstream {
             self.source_binding =
                 crate::source_endpoints::Binding::configured(config.keyspace.clone());

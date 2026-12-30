@@ -193,60 +193,59 @@ impl Cache {
                 (charge <= self.memory_limit.saturating_sub(used)).then(|| used + charge)
             })
             .is_ok();
-        let (content, allocated) =
-            if resident {
-                let bytes = bytes.to_vec().into_boxed_slice();
-                (
-                    Content::Resident {
-                        bytes,
-                        used: self.resident.clone(),
-                    },
-                    charge,
-                )
-            } else {
-                // Use a unique file name: an expired owner's destructor must never
-                // unlink a newer file with the same digest.
-                let path = self
-                    .root
-                    .path
-                    .join(format!("{}.value", uuid::Uuid::new_v4()));
-                let mut options = OpenOptions::new();
-                options.write(true).create_new(true);
+        let (content, allocated) = if resident {
+            let bytes = bytes.to_vec().into_boxed_slice();
+            (
+                Content::Resident {
+                    bytes,
+                    used: self.resident.clone(),
+                },
+                charge,
+            )
+        } else {
+            // Use a unique file name: an expired owner's destructor must never
+            // unlink a newer file with the same digest.
+            let path = self
+                .root
+                .path
+                .join(format!("{}.value", uuid::Uuid::new_v4()));
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            let result = (|| -> Result<u64> {
+                let mut file = options.open(&path)?;
+                file.write_all(bytes)?;
+                let meta = file.metadata()?;
                 #[cfg(unix)]
                 {
-                    use std::os::unix::fs::OpenOptionsExt;
-                    options.mode(0o600);
+                    use std::os::unix::fs::MetadataExt;
+                    Ok(meta.blocks() * 512)
                 }
-                let result = (|| -> Result<u64> {
-                    let mut file = options.open(&path)?;
-                    file.write_all(bytes)?;
-                    let meta = file.metadata()?;
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::MetadataExt;
-                        Ok(meta.blocks() * 512)
-                    }
-                    #[cfg(not(unix))]
-                    {
-                        Ok(meta.len())
-                    }
-                })();
-                let allocated = match result {
-                    Ok(v) => v,
-                    Err(error) => {
-                        let _ = fs::remove_file(&path);
-                        return Err(error);
-                    }
-                };
-                let allocated = allocated.max((bytes.len() as u64).div_ceil(4096) * 4096);
-                if let Some(node) = &self.node {
-                    if let Err(error) = node.charge_spill(allocated) {
-                        let _ = fs::remove_file(path);
-                        return Err(error);
-                    }
+                #[cfg(not(unix))]
+                {
+                    Ok(meta.len())
                 }
-                (Content::File(path), allocated)
+            })();
+            let allocated = match result {
+                Ok(v) => v,
+                Err(error) => {
+                    let _ = fs::remove_file(&path);
+                    return Err(error);
+                }
             };
+            let allocated = allocated.max((bytes.len() as u64).div_ceil(4096) * 4096);
+            if let Some(node) = &self.node {
+                if let Err(error) = node.charge_spill(allocated) {
+                    let _ = fs::remove_file(path);
+                    return Err(error);
+                }
+            }
+            (Content::File(path), allocated)
+        };
         let blob = Arc::new(Blob {
             node: self.node.clone(),
             content,

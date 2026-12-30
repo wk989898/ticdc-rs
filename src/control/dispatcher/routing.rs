@@ -74,14 +74,12 @@ pub(crate) async fn finish_move(config: &Config, feed: &str, source: u64) -> Res
         }
         down.close().await?;
         if config.mq.is_some() {
-            crate::failpoints::value("ticdc-rs/server/MQTopologyAfterDrain")
-                .await;
+            crate::failpoints::value("ticdc-rs/server/MQTopologyAfterDrain").await;
         }
         let _layout = authority.admit(&crate::source::layout::key(feed)).await?;
         ready.commit(feed).await?;
         if config.mq.is_some() {
-            crate::failpoints::value("ticdc-rs/server/MQTopologyAfterCommit")
-                .await;
+            crate::failpoints::value("ticdc-rs/server/MQTopologyAfterCommit").await;
         }
         // The result is intentionally unused after changing its own compare.
         bound

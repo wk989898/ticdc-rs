@@ -18,8 +18,8 @@ use std::{
 mod debezium_rename;
 mod eligibility;
 pub(crate) mod lookahead;
-mod mq_scheduler;
 mod mq_ddl;
+mod mq_scheduler;
 pub(crate) mod native;
 mod reselect;
 pub(crate) mod scheduling;
@@ -911,6 +911,116 @@ impl Multi {
             }
         }
     }
+    // A stopped snapshot must leave the root incomplete for the next startup.
+    async fn finish_snapshot(
+        &mut self,
+        catalog: &Catalog,
+        cp: u64,
+        control: &mut Control,
+    ) -> Result<bool> {
+        cleanup_witness(&mut self.down, &self.feed, false).await?;
+        // The root is marked done only after every child snapshot commits and
+        // releases its temporary GC service. Later DDL members are inserted
+        // as done. Reopening all completed children costs O(tables) PD calls
+        // after each CREATE and delays incremental schema discovery.
+        let snapshot_done = sqlx::query_scalar::<_, u64>(
+            "SELECT CAST(done AS UNSIGNED) FROM tidb_cdc.snapshots WHERE feed=?",
+        )
+        .bind(&self.feed)
+        .fetch_optional(&mut self.down)
+        .await?;
+        if snapshot_done == Some(1) {
+            return Ok(true);
+        }
+        for member in &catalog.tables {
+            if control.stopped() {
+                return Ok(false);
+            }
+            let result = crate::snapshot::run(
+                &mut self.pd,
+                control,
+                &mut self.down,
+                &member.table()?,
+                &child(&self.feed, member.key),
+                cp,
+                self.config.batch_size,
+            )
+            .await;
+            self.pd.protect(&self.feed, cp).await?;
+            self.pd.release(&child(&self.feed, member.key)).await?;
+            result?;
+        }
+        for view in crate::view_ddl::ordered(&catalog.views)? {
+            if control
+                .recovery
+                .positions
+                .get(&0)
+                .is_some_and(|p| p.ts > cp)
+            {
+                continue;
+            }
+            if control.stopped() {
+                return Ok(false);
+            }
+            control.maintain(&mut self.pd, &self.feed, cp).await?;
+            let ddl = crate::schema_ddl::prepare_routed(view, cp, &catalog.table_route)?;
+            if let Some(mq) = &self.mq {
+                mq.ddl_with_metadata(
+                    &[(ddl.table.db.clone(), ddl.table.name.clone())],
+                    view["start_ts"].as_u64().unwrap_or(0),
+                    cp,
+                    21,
+                    &ddl.query,
+                    &[],
+                    Some(crate::mq::DdlMetadata {
+                        info: &view["binlog"]["TableInfo"],
+                        previous_info: None,
+                        header: None,
+                        previous: None,
+                        target_header: Some(&(
+                            ddl.table.target_db().into(),
+                            ddl.table.target_name().into(),
+                        )),
+                        target_previous: None,
+                    }),
+                )
+                .await?;
+            } else {
+                crate::schema_ddl::bootstrap_table(
+                    &mut self.down,
+                    self.pd.clone(),
+                    cp,
+                    &ddl.table,
+                    control.authority.as_ref(),
+                )
+                .await?;
+                worker::track_table(
+                    &mut self.down,
+                    &self.feed,
+                    ddl.table.target_db(),
+                    ddl.table.target_name(),
+                )
+                .await?;
+                ddl.execute(&mut self.down, &self.feed, true).await?;
+            }
+        }
+        if control.stopped() {
+            return Ok(false);
+        }
+        let prefix = format!("{}/table/", self.feed);
+        let copied: u64 = sqlx::query_scalar("SELECT CAST(COALESCE(SUM(rows_copied),0) AS UNSIGNED) FROM tidb_cdc.snapshots WHERE LEFT(feed,?)=?")
+.bind(prefix.len() as u64)
+.bind(&prefix)
+.fetch_one(&mut self.down)
+.await?;
+        sqlx::query("UPDATE tidb_cdc.snapshots SET done=1,rows_copied=? WHERE feed=?")
+            .bind(copied)
+            .bind(&self.feed)
+            .execute(&mut self.down)
+            .await?;
+        Ok(true)
+    }
+
     async fn step(&mut self, control: &mut Control, validate_target: bool) -> Result<()> {
         let native = self.config.native_sql();
         let (sql_ts, mut catalog, pending) = if native {
@@ -979,104 +1089,8 @@ impl Multi {
             cp = ts;
         }
         control.recovery.prune(cp);
-        let snapshot_done = if native {
-            Some(1)
-        } else {
-            cleanup_witness(&mut self.down, &self.feed, false).await?;
-            // The root is marked done only after every child snapshot commits and
-            // releases its temporary GC service. Later DDL members are inserted
-            // as done. Reopening all completed children costs O(tables) PD calls
-            // after each CREATE and delays incremental schema discovery.
-            sqlx::query_scalar::<_, u64>(
-                "SELECT CAST(done AS UNSIGNED) FROM tidb_cdc.snapshots WHERE feed=?",
-            )
-            .bind(&self.feed)
-            .fetch_optional(&mut self.down)
-            .await?
-        };
-        if snapshot_done != Some(1) {
-            for member in &catalog.tables {
-                if control.stopped() {
-                    return Ok(());
-                }
-                let result = crate::snapshot::run(
-                    &mut self.pd,
-                    control,
-                    &mut self.down,
-                    &member.table()?,
-                    &child(&self.feed, member.key),
-                    cp,
-                    self.config.batch_size,
-                )
-                .await;
-                self.pd.protect(&self.feed, cp).await?;
-                self.pd.release(&child(&self.feed, member.key)).await?;
-                result?;
-            }
-            for view in crate::view_ddl::ordered(&catalog.views)? {
-                if control
-                    .recovery
-                    .positions
-                    .get(&0)
-                    .is_some_and(|p| p.ts > cp)
-                {
-                    continue;
-                }
-                if control.stopped() {
-                    return Ok(());
-                }
-                control.maintain(&mut self.pd, &self.feed, cp).await?;
-                let ddl = crate::schema_ddl::prepare_routed(view, cp, &catalog.table_route)?;
-                if let Some(mq) = &self.mq {
-                    mq.ddl_with_metadata(
-                        &[(ddl.table.db.clone(), ddl.table.name.clone())],
-                        view["start_ts"].as_u64().unwrap_or(0),
-                        cp,
-                        21,
-                        &ddl.query,
-                        &[],
-                        Some(crate::mq::DdlMetadata {
-                            info: &view["binlog"]["TableInfo"],
-                            previous_info: None,
-                            header: None,
-                            previous: None,
-                            target_header: Some(&(
-                                ddl.table.target_db().into(),
-                                ddl.table.target_name().into(),
-                            )),
-                            target_previous: None,
-                        }),
-                    )
-                    .await?;
-                } else {
-                    crate::schema_ddl::bootstrap_table(
-                        &mut self.down,
-                        self.pd.clone(),
-                        cp,
-                        &ddl.table,
-                        control.authority.as_ref(),
-                    )
-                    .await?;
-                    worker::track_table(
-                        &mut self.down,
-                        &self.feed,
-                        ddl.table.target_db(),
-                        ddl.table.target_name(),
-                    )
-                    .await?;
-                    ddl.execute(&mut self.down, &self.feed, true).await?;
-                }
-            }
-            if control.stopped() {
-                return Ok(());
-            }
-            let prefix = format!("{}/table/", self.feed);
-            let copied:u64=sqlx::query_scalar("SELECT CAST(COALESCE(SUM(rows_copied),0) AS UNSIGNED) FROM tidb_cdc.snapshots WHERE LEFT(feed,?)=?").bind(prefix.len() as u64).bind(&prefix).fetch_one(&mut self.down).await?;
-            sqlx::query("UPDATE tidb_cdc.snapshots SET done=1,rows_copied=? WHERE feed=?")
-                .bind(copied)
-                .bind(&self.feed)
-                .execute(&mut self.down)
-                .await?;
+        if !native && !self.finish_snapshot(&catalog, cp, control).await? {
+            return Ok(());
         }
         let mut tables = catalog.tables()?;
         if let Some(mq) = &self.mq {
@@ -1151,21 +1165,27 @@ impl Multi {
                     if let (Some(authority), Some(layout)) = (&control.authority, observed_layout) {
                         if puller.pipeline.initialized() {
                             source_ready = crate::source::layout::acknowledge_mq_layout(
-                                authority, &self.feed, layout, source_start, puller.pipeline.checkpoint,
-                            ).await?;
+                                authority,
+                                &self.feed,
+                                layout,
+                                source_start,
+                                puller.pipeline.checkpoint,
+                            )
+                            .await?;
                         }
                     }
                 }
-                if Box::pin(self.mq_scheduler.tick(
-                    &self.config,
-                    &self.feed,
-                    &catalog,
-                    puller.pipeline.checkpoint,
-                    &mut self.pd,
-                    observed_layout,
-                    control.recovery.range_blocks.is_empty() && source_ready,
-                ))
-                .await?
+                if source_ready
+                    && control.recovery.range_blocks.is_empty()
+                    && Box::pin(self.mq_scheduler.tick(
+                        &self.config,
+                        &self.feed,
+                        &catalog,
+                        puller.pipeline.checkpoint,
+                        &mut self.pd,
+                        observed_layout,
+                    ))
+                    .await?
                 {
                     // A complete raw prefix can be rebound to the new Source
                     // assignments; it never authorizes sink progress.
@@ -1373,9 +1393,11 @@ impl Multi {
             }
         }
         .await;
-        if (adaptive_reconfigure || result.as_ref().err().is_some_and(|error: &anyhow::Error| {
-            error.is::<crate::source::remote::Reconfigure>() && !error.is::<worker::Stopped>()
-        })) && (span_sink || self.mq.is_some())
+        if (adaptive_reconfigure
+            || result.as_ref().err().is_some_and(|error: &anyhow::Error| {
+                error.is::<crate::source::remote::Reconfigure>() && !error.is::<worker::Stopped>()
+            }))
+            && (span_sink || self.mq.is_some())
         {
             let mut refs = tables
                 .iter()
@@ -1632,7 +1654,9 @@ impl Multi {
         crate::span_sink::check_ddl(&self.config, &self.feed, before, &changes).await?;
         if self.mq.is_some() {
             return self
-                .apply_mq(before, &prepared, &changes, ts, &job, replay, pipeline, control)
+                .apply_mq(
+                    before, &prepared, &changes, ts, &job, replay, pipeline, control,
+                )
                 .await;
         }
         let old = changes
@@ -2108,19 +2132,7 @@ impl Multi {
             .await?;
         }
         crate::syncpoint::before_checkpoint(control, &mut self.pd, &self.feed, ts - 1, ts).await?;
-        let mut after = prepared.clone();
-        for change in &changes {
-            if change.remove {
-                after.tables.retain(|m| m.key != change.key);
-            } else {
-                after
-                    .tables
-                    .iter_mut()
-                    .find(|m| m.key == change.key)
-                    .unwrap()
-                    .set(&change.ddl.table)?;
-            }
-        }
+        let after = prepared.after_changes(&changes)?;
         if historical {
             if control
                 .recovery
@@ -2165,12 +2177,7 @@ impl Multi {
         if native_sql {
             native::history::finish(&self.config, &self.feed, before, &after, ts).await?;
             if executes_ddl {
-                crate::ticdc_metrics::sink::record_ddl(control, &self.feed, ddl_started.elapsed());
-                control.synced_ts = control.synced_ts.max(ts);
-                control
-                    .stats
-                    .last_synced_ts
-                    .fetch_max(ts, std::sync::atomic::Ordering::Relaxed);
+                record_synced_ddl(control, &self.feed, ts, ddl_started.elapsed());
             }
             control.publish_checkpoint(ts);
             log::info!(
@@ -2184,23 +2191,19 @@ impl Multi {
         let mut tx = self.down.begin().await?;
         lock(&mut tx, &self.feed, ts - 1).await?;
         let mut exchange_tables = Vec::new();
-        for change in changes.iter().filter(|c| {
-            c.execute
-                && !historical
-                && !index_only
-                && !prepared
-                    .tables
-                    .iter()
-                    .find(|m| m.key == c.key)
-                    .unwrap()
-                    .filtered_data
-        }) {
-            let old = prepared
+        for change in changes
+            .iter()
+            .filter(|c| c.execute && !historical && !index_only)
+        {
+            let member = prepared
                 .tables
                 .iter()
                 .find(|m| m.key == change.key)
-                .context("missing pre-DDL member")?
-                .table()?;
+                .context("missing pre-DDL member")?;
+            if member.filtered_data {
+                continue;
+            }
+            let old = member.table()?;
             if job["type"] == 42 {
                 exchange_tables.push((old, &change.ddl.table));
             } else {
@@ -2227,57 +2230,19 @@ impl Multi {
             )
             .await?;
         }
-        for change in &changes {
-            let fingerprint = if change.remove {
-                prepared
-                    .tables
-                    .iter()
-                    .find(|m| m.key == change.key)
-                    .unwrap()
-                    .schema
-                    .to_string()
-            } else {
-                change.ddl.table.fingerprint.clone()
-            };
-            sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
-                .bind(child(&self.feed, change.key))
-                .bind(ts)
-                .bind(&fingerprint)
-                .execute(&mut *tx)
-                .await?;
-            sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=?,schema_json=? WHERE feed=?")
-                .bind(ts)
-                .bind(&fingerprint)
-                .bind(child(&self.feed, change.key))
-                .execute(&mut *tx)
-                .await?;
-        }
-        progress(&mut tx, &self.feed, &after, ts).await?;
-        sqlx::query("UPDATE tidb_cdc.checkpoints SET schema_json=? WHERE feed=?")
-            .bind(serde_json::to_string(&after)?)
-            .bind(&self.feed)
-            .execute(&mut *tx)
-            .await?;
-        if !changes.is_empty()
+        let write_history = !changes.is_empty()
             || before.views != prepared.views
-            || object_job(&self.filter, &job).is_some()
-        {
-            sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
-                .bind(&self.feed)
-                .bind(ts)
-                .bind(serde_json::to_string(&after)?)
-                .execute(&mut *tx)
-                .await?;
-        }
-        sqlx::query("DELETE FROM tidb_cdc.span_blocks WHERE feed=? AND ts<=?")
-            .bind(&self.feed)
-            .bind(ts)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM tidb_cdc.pending_ddl WHERE feed=?")
-            .bind(&self.feed)
-            .execute(&mut *tx)
-            .await?;
+            || object_job(&self.filter, &job).is_some();
+        persist_catalog(
+            &mut tx,
+            &self.feed,
+            &prepared,
+            &after,
+            &changes,
+            ts,
+            write_history,
+        )
+        .await?;
         crate::exchange::finish(&mut tx, &self.feed, ts).await?;
         let completed = if !crate::bdr::skip_ddl(control.bdr_mode, &job)
             && (!renamed_views.is_empty()
@@ -2292,12 +2257,7 @@ impl Multi {
         };
         tx.commit().await?;
         if completed {
-            crate::ticdc_metrics::sink::record_ddl(control, &self.feed, ddl_started.elapsed());
-            control.synced_ts = control.synced_ts.max(ts);
-            control
-                .stats
-                .last_synced_ts
-                .fetch_max(ts, std::sync::atomic::Ordering::Relaxed);
+            record_synced_ddl(control, &self.feed, ts, ddl_started.elapsed());
         }
         cleanup_witness(&mut self.down, &self.feed, false).await?;
         log::info!(
@@ -2401,10 +2361,9 @@ impl Multi {
                 &blocked,
             )
             .await?;
-        let physical = crate::ddl_ts::Plan::catalog(
-            before, prepared, changes, job, &blocked, write_object,
-        )?
-        .ids;
+        let physical =
+            crate::ddl_ts::Plan::catalog(before, prepared, changes, job, &blocked, write_object)?
+                .ids;
         // Storage rows may still be in the current writer's file buffer, unlike
         // the broker sinks. Flush data and its indexes before the durable intent
         // can authorize a successor to replay this DDL without its raw rows.
@@ -2428,17 +2387,27 @@ impl Multi {
         };
         if coordinated {
             crate::dispatcher::ddl_passes_selected(
-                &self.config, &self.feed, before, &self.jobs, ts, participants.clone(), false, control,
+                &self.config,
+                &self.feed,
+                before,
+                &self.jobs,
+                ts,
+                participants.clone(),
+                false,
+                control,
             )
             .await?;
             if self.config.region_split.is_some() {
                 if let (Some(authority), Some(route)) = (&control.authority, participants.first()) {
                     if route.layout_revision > 0 {
                         crate::source::layout::acknowledge_mq_ddl_boundary(
-                            authority, &self.feed,
+                            authority,
+                            &self.feed,
                             self.config.gc_revision.unwrap_or(authority.epoch),
-                            route.layout_revision, ts,
-                        ).await?;
+                            route.layout_revision,
+                            ts,
+                        )
+                        .await?;
                     }
                 }
             }
@@ -2632,17 +2601,34 @@ impl Multi {
         // keep the recovery checkpoint at T-1 until all responses arrive.
         if coordinated {
             crate::ddl_block::wait(control, &mut self.pd, &self.feed, ts, AFTER_WRITE).await?;
-            let spans = participants.iter().map(crate::span_sink::Route::id).collect::<Vec<_>>();
+            let spans = participants
+                .iter()
+                .map(crate::span_sink::Route::id)
+                .collect::<Vec<_>>();
             let stopped = control.stop_receiver();
             let publish = async {
                 mq_ddl::wait_passed(
-                    &mut self.down, &self.feed, ts, &pending, &spans, &authorities, stopped,
-                ).await?;
+                    &mut self.down,
+                    &self.feed,
+                    ts,
+                    &pending,
+                    &spans,
+                    &authorities,
+                    stopped,
+                )
+                .await?;
                 mq.resolved(ts, &names).await
             };
             tokio::try_join!(
                 crate::dispatcher::ddl_passes_selected(
-                    &self.config, &self.feed, before, &self.jobs, ts, participants, true, control,
+                    &self.config,
+                    &self.feed,
+                    before,
+                    &self.jobs,
+                    ts,
+                    participants,
+                    true,
+                    control,
                 ),
                 publish,
             )?;
@@ -2702,12 +2688,7 @@ impl Multi {
         mq_ddl::finish(&mut tx, &self.feed, ts).await?;
         tx.commit().await?;
         if writing {
-            crate::ticdc_metrics::sink::record_ddl(control, &self.feed, ddl_started.elapsed());
-            control.synced_ts = control.synced_ts.max(ts);
-            control
-                .stats
-                .last_synced_ts
-                .fetch_max(ts, std::sync::atomic::Ordering::Relaxed);
+            record_synced_ddl(control, &self.feed, ts, ddl_started.elapsed());
         }
         Ok(after)
     }
@@ -3316,11 +3297,7 @@ impl std::fmt::Display for SnapshotLostByGc {
 impl std::error::Error for SnapshotLostByGc {}
 
 pub(crate) async fn check_schema_floor(mut requested: u64, floor: u64) -> Result<()> {
-    if crate::failpoints::active(
-        "ticdc-rs/schema/getAllPhysicalTablesGCFastFail",
-    )
-    .await
-    {
+    if crate::failpoints::active("ticdc-rs/schema/getAllPhysicalTablesGCFastFail").await {
         requested = 0;
     }
     if requested < floor {
@@ -3440,6 +3417,76 @@ pub(crate) async fn align_barrier(
     crate::sql_parallel::retire_receipts(&mut tx, feed, ts).await?;
     authority.context("missing SQL authority")?.check().await?;
     tx.commit().await?;
+    Ok(())
+}
+
+fn record_synced_ddl(control: &mut Control, feed: &str, ts: u64, elapsed: std::time::Duration) {
+    crate::ticdc_metrics::sink::record_ddl(control, feed, elapsed);
+    control.synced_ts = control.synced_ts.max(ts);
+    control
+        .stats
+        .last_synced_ts
+        .fetch_max(ts, std::sync::atomic::Ordering::Relaxed);
+}
+
+async fn persist_catalog(
+    tx: &mut MySqlConnection,
+    feed: &str,
+    prepared: &Catalog,
+    after: &Catalog,
+    changes: &[Change],
+    ts: u64,
+    write_history: bool,
+) -> Result<()> {
+    for change in changes {
+        let fingerprint = if change.remove {
+            prepared
+                .tables
+                .iter()
+                .find(|m| m.key == change.key)
+                .unwrap()
+                .schema
+                .to_string()
+        } else {
+            change.ddl.table.fingerprint.clone()
+        };
+        sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
+            .bind(child(feed, change.key))
+            .bind(ts)
+            .bind(&fingerprint)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE tidb_cdc.checkpoints SET ts=?,schema_json=? WHERE feed=?")
+            .bind(ts)
+            .bind(&fingerprint)
+            .bind(child(feed, change.key))
+            .execute(&mut *tx)
+            .await?;
+    }
+    progress(tx, feed, after, ts).await?;
+    let schema = serde_json::to_string(after)?;
+    sqlx::query("UPDATE tidb_cdc.checkpoints SET schema_json=? WHERE feed=?")
+        .bind(&schema)
+        .bind(feed)
+        .execute(&mut *tx)
+        .await?;
+    if write_history {
+        sqlx::query("INSERT INTO tidb_cdc.schema_history VALUES (?,?,?)")
+            .bind(feed)
+            .bind(ts)
+            .bind(&schema)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("DELETE FROM tidb_cdc.span_blocks WHERE feed=? AND ts<=?")
+        .bind(feed)
+        .bind(ts)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM tidb_cdc.pending_ddl WHERE feed=?")
+        .bind(feed)
+        .execute(&mut *tx)
+        .await?;
     Ok(())
 }
 

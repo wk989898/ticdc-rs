@@ -416,8 +416,13 @@ pub(super) async fn snapshot(
             data: data.clone(),
         }],
     };
-    head.publish(store, &data, &bytes, vec![0..data.epoch])
-        .await?;
+    head.publish(
+        store,
+        &data,
+        &bytes,
+        std::iter::once(0..data.epoch).collect(),
+    )
+    .await?;
     cache(config, &data, Some(bytes));
     if let Some(old) = previous {
         evict(config, &old.versions, &head.versions);
@@ -491,7 +496,8 @@ pub(in crate::catalog) async fn finish(
         start.elapsed().as_millis()
     );
     let data = SchemaRecord::new(store.revision(), &bytes);
-    let mut retire = vec![intent.epoch..data.epoch];
+    let mut retire = Vec::with_capacity(2);
+    retire.push(intent.epoch..data.epoch);
     // Rotation bounds the recovery log to two generations. Optional GC
     // retires the older one early once coordinator progress covers its successor.
     let floor = if full {

@@ -477,10 +477,17 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         options.directory.clone(),
         stop.subscribe(),
         failed.clone(),
-    ).with_drain(capture_drain.clone());
+    )
+    .with_drain(capture_drain.clone());
     let draining = dispatchers.clone();
-    let drain_routes = super::capture_drain::Service::new(pd.cluster_id,
-        presence.registration(), capture_drain.clone(), maintainers.clone(), dispatchers.clone()).router();
+    let drain_routes = super::capture_drain::Service::new(
+        pd.cluster_id,
+        presence.registration(),
+        capture_drain.clone(),
+        maintainers.clone(),
+        dispatchers.clone(),
+    )
+    .router();
     let maintainer_routes = maintainers.clone().router();
     let bootstrap = super::bootstrap::Service::new(
         base.clone(),
@@ -497,7 +504,8 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
         pd.cluster_id,
         stop.subscribe(),
         failed.clone(),
-    ).with_drain(capture_drain.clone());
+    )
+    .with_drain(capture_drain.clone());
     let redo_writers = crate::redo::distributed::Service::new(
         redo_actors.clone(),
         presence.registration(),
@@ -558,7 +566,10 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
     let mut task_failed = failed.clone();
     let election_drain = capture_drain.clone();
     let (drained, requests_done) = oneshot::channel();
-    let metrics = (node.routes.clone(), metrics::Scraper::new(&node.cluster, dispatchers.clone())?);
+    let metrics = (
+        node.routes.clone(),
+        metrics::Scraper::new(&node.cluster, dispatchers.clone())?,
+    );
     let elected = tokio::spawn(async move {
         let mut lifecycle = PendingManifest(Some(task_fatal.clone()));
         let result:Result<()>=async {
@@ -763,7 +774,10 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
 async fn scrape_metrics(
     State((routes, scraper)): State<(watch::Receiver<Option<ElectedRoutes>>, metrics::Scraper)>,
 ) -> Result<Response, ApiError> {
-    let manager = routes.borrow().as_ref().and_then(|routes| routes.manager.clone());
+    let manager = routes
+        .borrow()
+        .as_ref()
+        .and_then(|routes| routes.manager.clone());
     scraper.scrape(manager).await.map_err(ApiError::from)
 }
 

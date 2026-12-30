@@ -407,7 +407,7 @@ mod tests {
         assert_eq!(configured.compression, Compression::Lz4); // URI values are not applied by the constructor.
         let saved = serde_json::to_value(&spec).unwrap();
         let restored: crate::pulsar::Spec = serde_json::from_value(saved).unwrap();
-        assert_eq!(restored, spec);
+        assert_eq!(restored, *spec);
         let mut legacy = spec.clone();
         legacy.native_options = None;
         assert_eq!(

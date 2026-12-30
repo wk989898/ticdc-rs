@@ -1082,7 +1082,8 @@ pub async fn replicate(
             )
             .await?;
             if end > ts {
-                crate::delivery::flush(down, table, end, &mut puller.pipeline, control, pd, jobs).await?;
+                crate::delivery::flush(down, table, end, &mut puller.pipeline, control, pd, jobs)
+                    .await?;
                 puller.pipeline.acknowledge(end).await?;
                 continue;
             }
@@ -1113,7 +1114,16 @@ pub async fn replicate(
                 }
             }
             if let Some(ddl) = change {
-                crate::delivery::flush(down, table, ts - 1, &mut puller.pipeline, control, pd, jobs).await?;
+                crate::delivery::flush(
+                    down,
+                    table,
+                    ts - 1,
+                    &mut puller.pipeline,
+                    control,
+                    pd,
+                    jobs,
+                )
+                .await?;
                 puller.pipeline.acknowledge(ts - 1).await?;
                 crate::worker::align_ddl(down, feed, ts - 1, control).await?;
                 let previous = (
@@ -1145,7 +1155,8 @@ pub async fn replicate(
                     return Ok(());
                 }
             } else {
-                crate::delivery::flush(down, table, ts, &mut puller.pipeline, control, pd, jobs).await?;
+                crate::delivery::flush(down, table, ts, &mut puller.pipeline, control, pd, jobs)
+                    .await?;
                 puller.pipeline.acknowledge(ts).await?;
                 control.recovery.prune(ts);
             }
@@ -1244,11 +1255,16 @@ struct TableSourceRanges {
 impl SourceRanges {
     fn insert(&mut self, span: Span, id: u64) {
         let ranges = self.0.entry(span.table_id).or_default();
-        let index = ranges.ordered.partition_point(|(part, _)| part.start <= span.start);
+        let index = ranges
+            .ordered
+            .partition_point(|(part, _)| part.start <= span.start);
         ranges.unsorted_ends |= ranges.ordered[..index]
             .last()
             .is_some_and(|(part, _)| part.end > span.end)
-            || ranges.ordered.get(index).is_some_and(|(part, _)| part.end < span.end);
+            || ranges
+                .ordered
+                .get(index)
+                .is_some_and(|(part, _)| part.end < span.end);
         ranges.ordered.insert(index, (span, id));
     }
 
@@ -1258,7 +1274,9 @@ impl SourceRanges {
 
     fn intersecting<'a>(&'a self, span: &'a Span) -> impl Iterator<Item = &'a (Span, u64)> {
         let candidates = self.0.get(&span.table_id).map_or(&[][..], |ranges| {
-            let end = ranges.ordered.partition_point(|(part, _)| part.start < span.end);
+            let end = ranges
+                .ordered
+                .partition_point(|(part, _)| part.start < span.end);
             // A nested range can end before an earlier range; its start still
             // bounds the scan, but its end cannot be used for binary search.
             let start = if ranges.unsorted_ends {
@@ -1599,7 +1617,10 @@ impl Puller {
         for table in tables {
             self.add_table(table, checkpoint, control);
         }
-        control.stats.source_tables.store(self.data_prefixes.len() as u64, Ordering::Relaxed);
+        control
+            .stats
+            .source_tables
+            .store(self.data_prefixes.len() as u64, Ordering::Relaxed);
     }
     fn add_table(&mut self, table: &Table, checkpoint: u64, control: &crate::worker::Control) {
         let ddl = table.db == "mysql" && table.name == "tidb_ddl_job";
@@ -1778,7 +1799,10 @@ impl Puller {
             );
         }
         puller.pump_requests();
-        puller.metrics_subscription = Some(crate::ticdc_metrics::Subscription::new(puller.subscriptions.len(), puller.flow.bytes));
+        puller.metrics_subscription = Some(crate::ticdc_metrics::Subscription::new(
+            puller.subscriptions.len(),
+            puller.flow.bytes,
+        ));
         puller.pipeline.store.track_event_store();
         Ok(puller)
     }
@@ -2379,7 +2403,9 @@ impl Puller {
         self.pipeline.store.finish().await?;
         if observe {
             let input_event = &crate::ticdc_metrics::CAPTURE.store_input;
-            input_event.with_label_values(&["resolved"]).inc_by(resolved_events);
+            input_event
+                .with_label_values(&["resolved"])
+                .inc_by(resolved_events);
         }
         Ok(())
     }

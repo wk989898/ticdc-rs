@@ -616,17 +616,26 @@ async fn publish_shared_interval(
     Ok(())
 }
 
+pub(super) struct Subscription {
+    pub extent: Extent,
+    pub lease: Lease,
+    pub reused: bool,
+}
+
 pub(super) async fn serve(
     service: &Service,
     request: &Subscribe,
-    extent: &Extent,
-    id: &str,
-    lease: Lease,
-    reused: bool,
+    subscription: Subscription,
     local: Option<local::Link>,
     publisher: &mut Publisher,
     memory: u64,
 ) -> Result<()> {
+    let Subscription {
+        ref extent,
+        lease,
+        reused,
+    } = subscription;
+    let id = &lease.id;
     if let Some(session) = service.sessions.lock().unwrap().get_mut(id) {
         session["shared_subscription_id"] = json!(lease.shared.id);
         session["shared_reused"] = json!(reused);

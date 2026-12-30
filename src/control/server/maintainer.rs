@@ -132,7 +132,10 @@ impl Manager {
         self.launch_remote(id)
     }
     async fn place(&mut self, id: &str, target: String, address: String, run: bool) -> Result<()> {
-        ensure!(!self.recovery.fencing(id), "changefeed fencing is still in progress");
+        ensure!(
+            !self.recovery.fencing(id),
+            "changefeed fencing is still in progress"
+        );
         let coordinator = self
             .base
             .authority
@@ -151,8 +154,14 @@ impl Manager {
         };
         let value = serde_json::to_vec(&work)?;
         let authority = if run {
-            coordinator.assign_schedulable(self.manifest.binding.cluster_id,
-                &self.key(id), value, &target).await?
+            coordinator
+                .assign_schedulable(
+                    self.manifest.binding.cluster_id,
+                    &self.key(id),
+                    value,
+                    &target,
+                )
+                .await?
         } else {
             coordinator.assign(&self.key(id), value, &target).await?
         };
@@ -205,7 +214,10 @@ impl Manager {
     }
 
     pub(super) async fn guard_placement(&mut self, id: &str) -> Result<()> {
-        ensure!(!self.recovery.fencing(id), "changefeed fencing is still in progress");
+        ensure!(
+            !self.recovery.fencing(id),
+            "changefeed fencing is still in progress"
+        );
         self.recovery.forget_placement(id);
         if self.prepare_placement_fence(id).await? {
             self.fence_placement(id).await?;
@@ -228,22 +240,32 @@ impl Manager {
         let Some(authority) = &self.base.authority else {
             return Ok(false);
         };
-        let captures = authority.schedulable_captures(self.manifest.binding.cluster_id).await?;
+        let captures = authority
+            .schedulable_captures(self.manifest.binding.cluster_id)
+            .await?;
         ensure!(!captures.is_empty(), "no schedulable maintainer capture");
         let single = captures.len() == 1;
         // A local redo archive is still host-local. S3 archives have independent
         // capture caches and their existing conditional writer lease.
         let local_redo = self.redo(id)?.is_some_and(|r| !r.location.s3);
-        let previous = self.placements.get(id)
-            .map_or(authority.capture_id.as_str(), |placement| placement.work.target.as_str());
+        let previous = self
+            .placements
+            .get(id)
+            .map_or(authority.capture_id.as_str(), |placement| {
+                placement.work.target.as_str()
+            });
         let preferred = match self.coordinator_operations.kind(id) {
-            Some(coordinator_schedule::Kind::Move { target, .. }) => captures.iter()
-                .find(|(capture, _)| capture == target).cloned(),
+            Some(coordinator_schedule::Kind::Move { target, .. }) => captures
+                .iter()
+                .find(|(capture, _)| capture == target)
+                .cloned(),
             _ => None,
         };
         let target = if local_redo {
-            ensure!(captures.iter().any(|(id, _)| id == &authority.capture_id),
-                "host-local redo capture is draining");
+            ensure!(
+                captures.iter().any(|(id, _)| id == &authority.capture_id),
+                "host-local redo capture is draining"
+            );
             (authority.capture_id.clone(), self.address.clone())
         } else if captures.len() == 1 {
             captures[0].clone()
@@ -346,11 +368,16 @@ impl Manager {
                 if let Err(error) = async {
                     admission.run().await?;
                     fence.start_assigned(&placement_authority).await
-                }.await {
+                }
+                .await
+                {
                     if error.is::<crate::resume::SameCluster>() {
                         return Err(error);
                     }
-                    log::warn!("maintainer startup deferred feed={}: {error:#}", request.feed);
+                    log::warn!(
+                        "maintainer startup deferred feed={}: {error:#}",
+                        request.feed
+                    );
                     return Err(Lost(format!("maintainer startup deferred: {error:#}")).into());
                 }
                 call(
@@ -392,7 +419,15 @@ impl Manager {
             }
         });
         let operation = self.coordinator_operations.ticket(id);
-        self.workers.insert(id.into(), Running { stop, task, ready, operation });
+        self.workers.insert(
+            id.into(),
+            Running {
+                stop,
+                task,
+                ready,
+                operation,
+            },
+        );
         Ok(())
     }
     pub(super) async fn rebalance(&mut self) -> Result<()> {
@@ -411,7 +446,8 @@ impl Manager {
             .collect::<BTreeSet<_>>();
         let mut assignments = Vec::new();
         let mut repairs = Vec::new();
-        let mut stable = self.bootstraps.is_empty() && self.finishing.is_empty()
+        let mut stable = self.bootstraps.is_empty()
+            && self.finishing.is_empty()
             && self.coordinator_operations.is_empty();
         for (id, entry) in &self.manifest.feeds {
             if entry.resume.is_some() || entry.draining || entry.state == "removing" {
@@ -446,12 +482,20 @@ impl Manager {
             }
         }
         if !repairs.is_empty() {
-            let new = repairs.iter().filter(|id| self.coordinator_operations.ticket(id).is_none())
-                .take(self.coordinator_operations.basic_budget()).cloned().collect::<Vec<_>>();
+            let new = repairs
+                .iter()
+                .filter(|id| self.coordinator_operations.ticket(id).is_none())
+                .take(self.coordinator_operations.basic_budget())
+                .cloned()
+                .collect::<Vec<_>>();
             self.coordinator_operations.basic(&new)?;
-            for id in repairs.into_iter().filter(|id| self.coordinator_operations.ticket(id).is_some())
-                .collect::<Vec<_>>() {
-                if self.coordinator_operations.kind(&id) == Some(&coordinator_schedule::Kind::Stop) {
+            for id in repairs
+                .into_iter()
+                .filter(|id| self.coordinator_operations.ticket(id).is_some())
+                .collect::<Vec<_>>()
+            {
+                if self.coordinator_operations.kind(&id) == Some(&coordinator_schedule::Kind::Stop)
+                {
                     continue;
                 }
                 let ticket = self.coordinator_operations.ticket(&id).unwrap();
@@ -468,11 +512,18 @@ impl Manager {
             &captures,
             self.coordinator_operations.balance_budget(false),
         )?;
-        let reservations = moves.iter().map(|(id, target)| {
-            let origin = assignments.iter().find(|(feed, _, _)| feed == id)
-                .context("missing maintainer movement origin")?.1.clone();
-            Ok((id.clone(), origin, target.clone()))
-        }).collect::<Result<Vec<_>>>()?;
+        let reservations = moves
+            .iter()
+            .map(|(id, target)| {
+                let origin = assignments
+                    .iter()
+                    .find(|(feed, _, _)| feed == id)
+                    .context("missing maintainer movement origin")?
+                    .1
+                    .clone();
+                Ok((id.clone(), origin, target.clone()))
+            })
+            .collect::<Result<Vec<_>>>()?;
         self.coordinator_operations.balance(&reservations, false)?;
         for (id, target) in moves {
             log::info!("coordinator balance feed={id} preferred_capture={target}");
@@ -541,24 +592,9 @@ pub(super) async fn fence_placement(
         )
         .await?;
         if config.mq.is_none() {
-            crate::dispatcher::recover_parallel(
-                config,
-                key,
-                cluster,
-            )
-            .await?;
-            crate::dispatcher::recover_spans(
-                config,
-                key,
-                cluster,
-            )
-            .await?;
-            crate::worker::cancel_stale_ddl(
-                &mut down,
-                key,
-                config.authority.as_ref(),
-            )
-            .await?;
+            crate::dispatcher::recover_parallel(config, key, cluster).await?;
+            crate::dispatcher::recover_spans(config, key, cluster).await?;
+            crate::worker::cancel_stale_ddl(&mut down, key, config.authority.as_ref()).await?;
         }
         if config.mq.is_some() {
             for role in [
@@ -673,7 +709,9 @@ struct Task {
 }
 impl Task {
     fn active(&self) -> bool {
-        self.handle.as_ref().is_some_and(|handle| !handle.is_finished())
+        self.handle
+            .as_ref()
+            .is_some_and(|handle| !handle.is_finished())
     }
     async fn stop(&mut self) -> Result<()> {
         self.stop.send_replace(true);
@@ -729,7 +767,12 @@ impl Service {
         self
     }
     pub(super) async fn drain_remaining(&self) -> usize {
-        self.tasks.lock().await.values().filter(|task| task.active()).count()
+        self.tasks
+            .lock()
+            .await
+            .values()
+            .filter(|task| task.active())
+            .count()
     }
     pub(super) async fn wait_closed(&self) -> Result<()> {
         // The capture has already signalled every maintainer. Join them before
@@ -802,7 +845,10 @@ impl Service {
                 return Ok(task.report.lock().unwrap().clone());
             }
         }
-        let view = self.registration.drain_target(work.binding.cluster_id).await?;
+        let view = self
+            .registration
+            .drain_target(work.binding.cluster_id)
+            .await?;
         self.drain.observe(&view)?;
         let _creation = self.drain.enter(work.binding.cluster_id)?;
         let authority = authority.monitor_dml();
@@ -944,14 +990,16 @@ impl Service {
                 // Keep the engine and operator driver out of the task's
                 // combined inline future frame on Tokio's default stack.
                 let execution = Box::pin(execute(
-                    config.clone(),
-                    work.entry.filter,
-                    actor_feed.clone(),
-                    redo,
+                    WorkerLaunch {
+                        config: config.clone(),
+                        filter: work.entry.filter,
+                        feed: actor_feed.clone(),
+                        redo,
+                    },
                     None,
                     control,
                     actor_delivery.clone(),
-                    Some(initialized),
+                    initialized,
                 ));
                 let graph = Box::pin(async {
                     let mut merges = crate::dispatcher::topology::merge::Graph::default();
@@ -986,7 +1034,7 @@ impl Service {
                     }
                 });
                 tokio::select! {result=execution=>result,result=graph=>result,result=scheduling=>result,
-                    result=initialized_report=>result}
+                result=initialized_report=>result}
             });
             let monitor = async {
                 loop {
@@ -1106,16 +1154,17 @@ async fn stop(State(service): State<Service>, Json(request): Json<Request>) -> R
 }
 async fn list(State(service): State<Service>) -> Json<Value> {
     let tasks = service.tasks.lock().await;
-    let items = tasks.values().map(|task| {
-        let mut report = task.report.lock().unwrap().clone();
-        if let Some(inventory) = task.stats.blackhole_inventory.lock().unwrap().as_ref() {
-            report["blackhole_inventory"] = json!(inventory);
-        }
-        report
-    }).collect::<Vec<_>>();
-    Json(
-        json!({"capture_id":service.registration.capture_id,"items":items}),
-    )
+    let items = tasks
+        .values()
+        .map(|task| {
+            let mut report = task.report.lock().unwrap().clone();
+            if let Some(inventory) = task.stats.blackhole_inventory.lock().unwrap().as_ref() {
+                report["blackhole_inventory"] = json!(inventory);
+            }
+            report
+        })
+        .collect::<Vec<_>>();
+    Json(json!({"capture_id":service.registration.capture_id,"items":items}))
 }
 
 pub(super) fn project(config: Config, entry: &Entry) -> Config {
@@ -1229,14 +1278,16 @@ mod tests {
     #[test]
     fn one_capture_catalog_sinks_require_real_maintainer_assignment() {
         use crate::mq::Spec;
-        let kafka = Spec::Kafka(
+        let kafka = Spec::Kafka(Box::new(
             crate::kafka::Spec::parse("kafka://127.0.0.1:9092/test?protocol=canal-json", vec![])
                 .unwrap(),
-        );
-        let pulsar =
-            Spec::Pulsar(crate::pulsar::Spec::parse("pulsar://localhost/events", vec![]).unwrap());
-        let storage =
-            Spec::Storage(crate::storage::Spec::parse("file:///tmp/ticdc-placement-test").unwrap());
+        ));
+        let pulsar = Spec::Pulsar(Box::new(
+            crate::pulsar::Spec::parse("pulsar://localhost/events", vec![]).unwrap(),
+        ));
+        let storage = Spec::Storage(Box::new(
+            crate::storage::Spec::parse("file:///tmp/ticdc-placement-test").unwrap(),
+        ));
         let blackhole = Spec::Blackhole(crate::blackhole::Spec { blackhole: true });
         for sink in [&kafka, &pulsar, &storage] {
             assert!(needs_assigned_maintainer(false, Some(sink)));

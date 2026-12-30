@@ -68,12 +68,14 @@ impl<'a> Encoder<'a> {
         let packet = super::row_selected_with_key(
             event.table,
             event.commit_ts,
-            event.after,
-            event.before,
+            super::txn::Row {
+                after: event.after,
+                before: event.before,
+                row_key: event.row_key,
+            },
             self.config,
             self.max_message_bytes,
             event.selector,
-            event.row_key,
         )?;
         self.push(packet, event.callback);
         Ok(())

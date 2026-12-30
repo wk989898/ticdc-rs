@@ -399,8 +399,7 @@ impl Scheduler {
             if self.balance(
                 &spec.tuning,
                 layout,
-                table,
-                physical,
+                (table, physical),
                 &samples,
                 &live,
                 now_ts,
@@ -434,13 +433,12 @@ impl Scheduler {
         &mut self,
         tuning: &super::regions::Tuning,
         layout: &mut Layout,
-        table: i64,
-        physical: i64,
+        key: (i64, i64),
         samples: &[Sample],
         captures: &BTreeSet<String>,
         now: u64,
     ) -> Result<bool> {
-        let key = (table, physical);
+        let (_, physical) = key;
         let mut totals = captures
             .iter()
             .map(|id| (id.clone(), [0_f64; 3]))
@@ -1197,8 +1195,7 @@ mod tests {
                         .balance(
                             &Default::default(),
                             &mut layout,
-                            100,
-                            100,
+                            (100, 100),
                             &samples,
                             &captures,
                             100_000 << 18,
@@ -1322,8 +1319,7 @@ mod tests {
                 .balance(
                     &tuning,
                     &mut layout,
-                    100,
-                    100,
+                    (100, 100),
                     &balanced,
                     &captures,
                     100_000 << 18
@@ -1346,8 +1342,7 @@ mod tests {
                 .balance(
                     &tuning,
                     &mut layout,
-                    100,
-                    100,
+                    (100, 100),
                     &imbalanced,
                     &captures,
                     100_000 << 18
@@ -1358,8 +1353,7 @@ mod tests {
                     .balance(
                         &tuning,
                         &mut layout,
-                        100,
-                        100,
+                        (100, 100),
                         &imbalanced,
                         &captures,
                         100_000 << 18

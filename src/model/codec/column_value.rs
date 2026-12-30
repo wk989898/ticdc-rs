@@ -225,8 +225,7 @@ mod original_tests {
                     .decode(row["encoded_row"].as_str().unwrap())
                     .unwrap();
                 let native = super::super::user_row(&encoded).unwrap();
-                let stored = native.get(&column.id).unwrap();
-                let raw = stored.as_deref();
+                let raw = native.get(&column.id).unwrap();
                 // chunk.Row retains NaN bits that rowcodec.EncodeFloat cannot round-trip.
                 // Exercise the same normalization called by the production decoder.
                 let value = match row["input_datum"]["type"].as_str() {

@@ -349,8 +349,7 @@ impl Command {
         done: bool,
         instance: u64,
     ) -> bool {
-        done
-            && self.action == Action::Close
+        done && self.action == Action::Close
             && previous.action == Action::Close
             && self.retirement.is_none()
             && previous.retirement.is_none()

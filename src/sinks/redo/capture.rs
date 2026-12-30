@@ -548,7 +548,10 @@ async fn dml(
             }
         }
     }
-    control.stats.telemetry.record("redo_append", started.elapsed(), true, written, 0);
+    control
+        .stats
+        .telemetry
+        .record("redo_append", started.elapsed(), true, written, 0);
     Ok(())
 }
 async fn ddl(

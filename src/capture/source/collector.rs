@@ -359,9 +359,7 @@ impl Controller {
         frame: Received,
         forced_drop: bool,
     ) -> bool {
-        let forced =
-            crate::failpoints::active("ticdc-rs/collector/InjectDeadlock")
-                .await;
+        let forced = crate::failpoints::active("ticdc-rs/collector/InjectDeadlock").await;
         self.enqueue_at(id, generation, frame, forced, forced_drop, Instant::now())
     }
     fn enqueue_at(

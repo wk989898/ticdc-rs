@@ -6,8 +6,7 @@ use operators::{Action, Request};
 mod client;
 pub(crate) use client::{reconcile, retire_selected};
 pub(super) const PATH: &str = "/api/rust/dispatchers/remove";
-const NOT_READY: &str =
-    "ticdc-rs/dispatcher/NotReadyToCloseDispatcher";
+const NOT_READY: &str = "ticdc-rs/dispatcher/NotReadyToCloseDispatcher";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -26,13 +26,14 @@ impl Plugin for ObjectStorage {
             Some(replica) => storage::Spec::native(uri, replica)?,
             None => storage::Spec::parse(uri)?,
         };
-        Ok(Binding::External(Spec::Storage(spec)))
+        Ok(Binding::External(Spec::Storage(Box::new(spec))))
     }
 
     async fn connect(&self, spec: Spec, context: Connect<'_>) -> Result<Arc<dyn EventSink>> {
         let Spec::Storage(spec) = spec else {
             anyhow::bail!("invalid storage sink binding");
         };
+        let spec = *spec;
         let sink = storage::Storage::connect_scoped(
             spec,
             context.feed,

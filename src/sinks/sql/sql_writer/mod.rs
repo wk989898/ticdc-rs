@@ -1,8 +1,11 @@
 //! SQL writer lifetime and whole-transaction retries. DML reports progress
 //! after COMMIT. DDL and exact syncpoints use durable SQL barriers.
 use crate::{
-    audit, cdcpb, codec::Table, configure_session, ddl, sql_batch, sql_transport,
+    audit, cdcpb,
+    codec::Table,
+    configure_session, ddl,
     source::Pd,
+    sql_batch, sql_transport,
     worker::{Control, Stopped},
 };
 use anyhow::{ensure, Context, Result};
@@ -16,8 +19,7 @@ use std::{
 const ERROR_SAFE_DURATION: Duration = Duration::from_secs(5);
 const MAX_TRIES: usize = 8;
 const MYSQL_RANDOM_ERROR: &str = "ticdc-rs/sql/MySQLSinkTxnRandomError";
-const MYSQL_DUPLICATE_ERROR: &str =
-    "ticdc-rs/sql/MySQLDuplicateEntryError";
+const MYSQL_DUPLICATE_ERROR: &str = "ticdc-rs/sql/MySQLDuplicateEntryError";
 mod ordered_parallel;
 mod receipts;
 pub(crate) use ordered_parallel::Schedule;
@@ -77,12 +79,13 @@ impl Writer {
         self.scope.as_deref().unwrap_or(feed)
     }
     pub fn begin(&mut self, feed: &str) {
-        self.error_safe = self.windows.active_for(
-            self.key(feed), Instant::now(), self.error_safe_duration,
-        );
+        self.error_safe =
+            self.windows
+                .active_for(self.key(feed), Instant::now(), self.error_safe_duration);
     }
     pub fn duplicate(&mut self, feed: &str) {
-        self.windows.enter_for(self.key(feed), Instant::now(), self.error_safe_duration);
+        self.windows
+            .enter_for(self.key(feed), Instant::now(), self.error_safe_duration);
         self.error_safe = true;
         log::info!("Meet Duplicate Entry Error, retry the dmls in safemode; feed={feed}");
     }
@@ -121,7 +124,9 @@ pub(crate) fn number(error: &anyhow::Error) -> Option<u16> {
 }
 pub(crate) fn duplicate(error: &anyhow::Error) -> bool {
     number(error) == Some(1062)
-        || error.chain().any(|cause| cause.to_string().contains("Duplicate entry"))
+        || error
+            .chain()
+            .any(|cause| cause.to_string().contains("Duplicate entry"))
 }
 fn retryable_number(number: u16, message: &str) -> bool {
     matches!(
@@ -155,7 +160,8 @@ fn retryable(error: &anyhow::Error) -> bool {
 // actual driver errors use the MySQL rule; non-driver errors keep the strict
 // utility classification, including terminal validation and cancellation.
 fn sink_retryable(error: &anyhow::Error) -> bool {
-    if error.is::<crate::ddl::Fatal>() || error.is::<Stopped>()
+    if error.is::<crate::ddl::Fatal>()
+        || error.is::<Stopped>()
         || crate::sql_timeout::terminal(error)
     {
         return false;
@@ -2312,7 +2318,7 @@ pub(crate) mod error_tests {
                 )
                 .await
                 .unwrap();
-                let error = result.err().expect("ERR packet must reject the connection");
+                let error = result.expect_err("ERR packet must reject the connection");
                 tokio::time::timeout(Duration::from_secs(3), server)
                     .await
                     .unwrap()

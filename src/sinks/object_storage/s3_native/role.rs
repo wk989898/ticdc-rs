@@ -614,12 +614,13 @@ mod tests {
             .await
             .unwrap();
         assert!(sts_state.lock().unwrap().requests.is_empty());
-        let requests = s3_state.lock().unwrap();
-        assert_eq!(requests.len(), 2);
-        assert!(requests
-            .iter()
-            .all(|row| row.credential == URI_KEY && row.token.is_empty()));
-        drop(requests);
+        {
+            let requests = s3_state.lock().unwrap();
+            assert_eq!(requests.len(), 2);
+            assert!(requests
+                .iter()
+                .all(|row| row.credential == URI_KEY && row.token.is_empty()));
+        }
         drop(environment);
         s3_server.close().await;
         sts_server.close().await;

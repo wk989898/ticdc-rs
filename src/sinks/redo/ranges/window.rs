@@ -316,11 +316,7 @@ pub(in crate::redo) async fn run(
     }
     // This is the same sink admission delay used by the single-TSO path.
     // Coalescing must not bypass an injected sink outage while capture runs.
-    crate::failpoints::mysql_delay(
-        "ticdc-rs/sql/MySQLSinkHangLongTime",
-        stop,
-    )
-    .await?;
+    crate::failpoints::mysql_delay("ticdc-rs/sql/MySQLSinkHangLongTime", stop).await?;
     for (_, file) in spool.groups.values_mut() {
         file.flush()?;
     }

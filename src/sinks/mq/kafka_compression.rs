@@ -101,7 +101,7 @@ mod tests {
             assert_eq!(json.get("compression").is_none(), expected.is_none());
             assert_eq!(
                 serde_json::from_value::<crate::kafka::Spec>(json).unwrap(),
-                spec
+                *spec
             );
         }
         let legacy = crate::kafka::Spec::parse("kafka://localhost/events", vec![]).unwrap();

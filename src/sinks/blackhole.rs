@@ -12,7 +12,11 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use sqlx::Connection;
-use std::{collections::BTreeMap, sync::{atomic::Ordering, Arc}, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::{atomic::Ordering, Arc},
+    time::Duration,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -54,7 +58,11 @@ impl ActiveInventory {
     fn enter(stats: &Arc<crate::sorter::Stats>, tables: &[Table]) -> Self {
         *stats.blackhole_inventory.lock().unwrap() = Some(Inventory {
             generation: uuid::Uuid::new_v4().to_string(),
-            tables: tables.iter().filter(|t| t.present()).map(|t| (t.id, t.physical.clone())).collect(),
+            tables: tables
+                .iter()
+                .filter(|t| t.present())
+                .map(|t| (t.id, t.physical.clone()))
+                .collect(),
         });
         Self(stats.clone())
     }
@@ -466,7 +474,10 @@ impl Engine {
                 }
                 next.checkpoint = ts;
                 self.cursor.commit(next).await?;
-                control.stats.telemetry.record("blackhole", started.elapsed(), true, rows, 0);
+                control
+                    .stats
+                    .telemetry
+                    .record("blackhole", started.elapsed(), true, rows, 0);
                 // Observe the source DDL only after its fenced checkpoint is durable.
                 if let Some((query, tables)) = handled_ddl {
                     log::info!("handle a ddl job jobFinishTs={ts} tables={tables:?} DDL={query:?}");

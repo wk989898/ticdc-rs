@@ -167,7 +167,10 @@ impl Options {
         if result.directory.as_os_str().is_empty() {
             result.directory = ".ticdc-rs".into();
         }
-        ensure!(result.gc_ttl != 0, "[CDC:ErrInvalidServerOption]empty GC TTL is not allowed");
+        ensure!(
+            result.gc_ttl != 0,
+            "[CDC:ErrInvalidServerOption]empty GC TTL is not allowed"
+        );
         result.normalize_encryption();
         if result.capture_session_ttl < 5 {
             result.capture_session_ttl = 10;
@@ -385,7 +388,9 @@ impl Options {
         for (field, item) in scheduler.iter() {
             match field {
                 "max-task-concurrency" => {
-                    let size = item.as_integer().context("max-task-concurrency must be an integer")?;
+                    let size = item
+                        .as_integer()
+                        .context("max-task-concurrency must be an integer")?;
                     ensure!(size > 0, "max-task-concurrency must be larger than 0");
                     self.coordinator_max_task_concurrency = usize::try_from(size)?;
                 }
@@ -843,7 +848,11 @@ mod tests {
                 case["ok"].as_bool().unwrap(),
                 "{case}: {result:?}"
             );
-            if result.is_ok() {
+            if let Err(error) = result {
+                if case["error"].as_str().unwrap().starts_with("[CDC:") {
+                    assert_eq!(error.to_string(), case["error"].as_str().unwrap(), "{case}");
+                }
+            } else {
                 assert_eq!(
                     serde_json::to_value(&options.debug_db).unwrap(),
                     case["value"]["db"],
@@ -867,12 +876,6 @@ mod tests {
                     assert_eq!(actual_rate, expected_rate, "{case}");
                 }
                 assert_eq!(actual, expected, "{case}");
-            } else if case["error"].as_str().unwrap().starts_with("[CDC:") {
-                assert_eq!(
-                    result.unwrap_err().to_string(),
-                    case["error"].as_str().unwrap(),
-                    "{case}"
-                );
             }
         }
     }

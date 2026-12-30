@@ -14,8 +14,8 @@ use axum::{
     Json, Router,
 };
 use prost::Message;
-mod slow;
 mod local;
+mod slow;
 pub(crate) use local::Readers;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -34,6 +34,7 @@ mod ddl_batch;
 pub(crate) mod operators;
 mod progress_batch;
 mod receipt;
+mod receive;
 mod recovery;
 pub(crate) mod removal;
 mod routing;
@@ -91,7 +92,11 @@ pub(crate) async fn publish_table_move(
         .await?;
     let members = Authority::assign_many(
         &[
-            (bound.clone(), hint(feed, table), serde_json::to_vec(target)?),
+            (
+                bound.clone(),
+                hint(feed, table),
+                serde_json::to_vec(target)?,
+            ),
             (bound, barrier, b"true".to_vec()),
         ],
         &target.capture,
@@ -116,7 +121,10 @@ pub(crate) async fn target(authority: &Authority, feed: &str, table: i64) -> Res
 
 /// Fresh unsplit work must use the same drain admission view as assignment.
 pub(crate) async fn schedulable_target(
-    authority: &Authority, source: u64, feed: &str, table: i64,
+    authority: &Authority,
+    source: u64,
+    feed: &str,
+    table: i64,
 ) -> Result<(Target, u64)> {
     let captures = authority.schedulable_captures(source).await?;
     target_in(authority, feed, table, &captures).await
@@ -249,7 +257,9 @@ impl Operation {
     }
 
     fn permits_span_sink(&self, sink: Option<&crate::mq::Spec>, downstream: &str) -> bool {
-        let Self::Span { block, .. } = self else { return false };
+        let Self::Span { block, .. } = self else {
+            return false;
+        };
         match sink {
             None => crate::sql_sink::is_sql(downstream),
             Some(crate::mq::Spec::Blackhole(_)) => false,
@@ -316,7 +326,9 @@ impl Operation {
         let placements = match self {
             Self::StorageWindow { placements, .. }
             | Self::KafkaWindow { placements, .. }
-            | Self::PulsarWindow { placements, .. } if !placements.is_empty() => {
+            | Self::PulsarWindow { placements, .. }
+                if !placements.is_empty() =>
+            {
                 ensure!(
                     placements.len() == tables.len(),
                     "incomplete MQ placement manifest"
@@ -450,7 +462,7 @@ impl Work {
 // A cohort's catalog is immutable. Share its parsed cache and schema values
 // within that request while retaining the exact single-header wire object.
 #[derive(Clone)]
-struct SharedCatalog(Arc<Catalog>);
+pub(crate) struct SharedCatalog(Arc<Catalog>);
 impl From<Catalog> for SharedCatalog {
     fn from(value: Catalog) -> Self {
         Self(Arc::new(value))
@@ -880,23 +892,40 @@ pub(crate) async fn flush(
     let mut operation = Operation::Rows;
     if let Some(ids) = mq_window_tables(config, &tables) {
         if ids.len() > INLINE_MQ_WINDOW_TABLES {
-            log::debug!("wide ordered MQ catalog window feed={feed} tables={} checkpoint={} end={ts}", ids.len(), pipeline.checkpoint);
+            log::debug!(
+                "wide ordered MQ catalog window feed={feed} tables={} checkpoint={} end={ts}",
+                ids.len(),
+                pipeline.checkpoint
+            );
         }
         let placements = window_placements(parent, feed, &ids).await?;
         // Legacy zero-placement wire values remain valid. Explicit placement
         // is always transmitted as a complete exact-revision manifest.
-        let placements = if placements.iter().all(|r| *r == 0) { Vec::new() } else { placements };
+        let placements = if placements.iter().all(|r| *r == 0) {
+            Vec::new()
+        } else {
+            placements
+        };
         operation = match config.mq.as_ref().unwrap() {
-            crate::mq::Spec::Storage(_) => Operation::StorageWindow { tables: ids, placements },
-            crate::mq::Spec::Kafka(_) => Operation::KafkaWindow { tables: ids, placements },
-            crate::mq::Spec::Pulsar(_) => Operation::PulsarWindow { tables: ids, placements },
+            crate::mq::Spec::Storage(_) => Operation::StorageWindow {
+                tables: ids,
+                placements,
+            },
+            crate::mq::Spec::Kafka(_) => Operation::KafkaWindow {
+                tables: ids,
+                placements,
+            },
+            crate::mq::Spec::Pulsar(_) => Operation::PulsarWindow {
+                tables: ids,
+                placements,
+            },
             _ => unreachable!("catalog windows require a supported managed sink"),
         };
     }
     dispatch(
         config,
         feed,
-        catalog,
+        catalog.clone().into(),
         jobs,
         ts,
         Some(pipeline),
@@ -946,7 +975,7 @@ pub(crate) async fn ddl(
     let value = dispatch(
         config,
         feed,
-        catalog,
+        catalog.clone().into(),
         jobs,
         ts,
         pipeline,
@@ -987,7 +1016,8 @@ fn make_work(
             .gc_revision
             .context("DDL participant has no maintainer epoch")?;
         ensure!(
-            parent.epoch > parent.coordinator_epoch && root > parent.coordinator_epoch
+            parent.epoch > parent.coordinator_epoch
+                && root > parent.coordinator_epoch
                 && root <= parent.epoch,
             "DDL participant requires an assigned maintainer and parent dispatcher"
         );
@@ -1118,7 +1148,8 @@ async fn assign(
             parent.check().await?;
             return Err(crate::source::remote::Reconfigure(
                 "parallel cache target changed; rebuild from the acknowledged prefix",
-            ).into());
+            )
+            .into());
         }
     }
     let barrier_revision = barrier.as_ref().map_or(0, |(_, r)| *r);
@@ -1171,7 +1202,8 @@ async fn assign(
                 parent.check().await?;
                 return Err(crate::source::remote::Reconfigure(
                     "MQ placement changed; rebuild from the acknowledged prefix",
-                ).into());
+                )
+                .into());
             }
         };
         let binding = bind_window_revisions(&bound, &bindings).await;
@@ -1350,7 +1382,7 @@ pub(crate) async fn recover_spans(config: &Config, feed: &str, source: u64) -> R
 pub(crate) async fn span(
     config: &Config,
     feed: &str,
-    catalog: &Catalog,
+    catalog: SharedCatalog,
     jobs: &Table,
     ts: u64,
     pipeline: &mut crate::pipeline::Pipeline,
@@ -1514,7 +1546,7 @@ pub(crate) async fn parallel(
     dispatch(
         config,
         feed,
-        catalog,
+        catalog.clone().into(),
         jobs,
         *commits.last().context("empty parallel flush")?,
         Some(pipeline),
@@ -1547,7 +1579,7 @@ pub(crate) fn http_client(tls: &crate::tls::Transport) -> Result<reqwest::Client
 async fn dispatch(
     config: &Config,
     feed: &str,
-    catalog: &Catalog,
+    catalog: SharedCatalog,
     jobs: &Table,
     ts: u64,
     pipeline: Option<&mut crate::pipeline::Pipeline>,
@@ -1582,9 +1614,20 @@ async fn dispatch(
     if !result.as_ref().is_err_and(|error| {
         error.is::<crate::worker::Stopped>() || error.is::<crate::source::remote::Reconfigure>()
     }) {
-        let rows = result.as_ref().ok().and_then(|value| value["rows"].as_u64()).unwrap_or(0);
-        let bytes = result.as_ref().ok().and_then(|value| value["bytes"].as_u64()).unwrap_or(0);
-        control.stats.telemetry.record(stage, started.elapsed(), result.is_ok(), rows, bytes);
+        let rows = result
+            .as_ref()
+            .ok()
+            .and_then(|value| value["rows"].as_u64())
+            .unwrap_or(0);
+        let bytes = result
+            .as_ref()
+            .ok()
+            .and_then(|value| value["bytes"].as_u64())
+            .unwrap_or(0);
+        control
+            .stats
+            .telemetry
+            .record(stage, started.elapsed(), result.is_ok(), rows, bytes);
     }
     result
 }
@@ -1613,7 +1656,7 @@ async fn reconfigured<T>(config: &Config, result: Result<T>) -> Result<T> {
 async fn dispatch_bound(
     config: &Config,
     feed: &str,
-    catalog: &Catalog,
+    catalog: SharedCatalog,
     jobs: &Table,
     ts: u64,
     mut pipeline: Option<&mut crate::pipeline::Pipeline>,
@@ -1663,7 +1706,7 @@ async fn dispatch_bound(
         },
         ts,
         after,
-        catalog: catalog.clone().into(),
+        catalog,
         jobs: serde_json::from_str(&jobs.fingerprint)?,
         operation,
     };
@@ -2131,7 +2174,8 @@ impl Service {
         self
     }
     async fn refresh_drain(&self) -> Result<()> {
-        self.drain.observe(&self.registration.drain_target(self.source).await?)?;
+        self.drain
+            .observe(&self.registration.drain_target(self.source).await?)?;
         Ok(())
     }
     fn lane(&self, feed: &str) -> Arc<tokio::sync::Mutex<()>> {
@@ -2294,7 +2338,9 @@ impl Service {
         }
         if let Operation::Span { route, .. } = &header.operation {
             ensure!(
-                header.operation.permits_span_sink(work.mq.as_ref(), &work.downstream),
+                header
+                    .operation
+                    .permits_span_sink(work.mq.as_ref(), &work.downstream),
                 "range rows require SQL; MQ ranges accept only empty DDL participants"
             );
             let (_, _, barrier_revision) =
@@ -2423,6 +2469,50 @@ impl Service {
         };
         self.prepare_bound(header, work, authority, tables, jobs)
     }
+    async fn prepare_mq(
+        &self,
+        config: &Config,
+        feed: &str,
+        parent: u64,
+        authority: &Authority,
+        control: &mut Control,
+    ) -> Result<()> {
+        if let Some(spec) = &config.mq {
+            let registry =
+                crate::sql_session::registry_pool(&config.downstream, &slot(feed), Some(authority))
+                    .await?;
+            let identity = serde_json::to_string(spec)?;
+            let transport = {
+                let cached = self.mq_transports.lock().unwrap();
+                cached
+                    .get(feed)
+                    .filter(|entry| entry.parent == parent && entry.spec == identity)
+                    .map(|entry| entry.transport.clone())
+            };
+            let sink = crate::mq::Sink::with_registry_using_transport(
+                spec.for_capture(&config.kafka_capture_addr, config.kafka_identity.as_ref())?,
+                feed,
+                registry,
+                transport,
+            )
+            .await?;
+            if let Some(transport) = sink.transport() {
+                self.mq_transports.lock().unwrap().insert(
+                    feed.to_owned(),
+                    MqTransport {
+                        parent,
+                        spec: identity,
+                        transport,
+                    },
+                );
+            } else {
+                self.mq_transports.lock().unwrap().remove(feed);
+            }
+            control.mq = Some(sink);
+        }
+        Ok(())
+    }
+
     async fn apply(&self, body: Body, delivery: Option<uuid::Uuid>) -> Result<Value> {
         let started = std::time::Instant::now();
         ensure!(
@@ -2489,11 +2579,28 @@ impl Service {
             sessions: self.sessions.clone(),
             id: id.clone(),
         };
-        self.sessions.lock().unwrap().insert(id.clone(),json!({"feed":header.feed,"revision":revision,"checkpoint":header.checkpoint,"ts":header.ts,"rows":0,"state":"receiving","capture":work.target.capture,"pulsar_window":matches!(&header.operation,Operation::PulsarWindow { .. }),"kafka_window":matches!(&header.operation,Operation::KafkaWindow { .. }),"storage_window":matches!(&header.operation,Operation::StorageWindow { .. }),"storage_explicit_placements":match &header.operation { Operation::StorageWindow { placements, .. } => placements.iter().filter(|revision| **revision > 0).count(), _ => 0 },"MQ_explicit_placements":match &header.operation { Operation::StorageWindow { placements, .. } | Operation::KafkaWindow { placements, .. } | Operation::PulsarWindow { placements, .. } => placements.iter().filter(|revision| **revision > 0).count(), _ => 0 }}));
+        let placements = match &header.operation {
+            Operation::StorageWindow { placements, .. }
+            | Operation::KafkaWindow { placements, .. }
+            | Operation::PulsarWindow { placements, .. } => {
+                placements.iter().filter(|r| **r > 0).count()
+            }
+            _ => 0,
+        };
+        let storage = matches!(header.operation, Operation::StorageWindow { .. });
+        let mut session = json!({
+            "feed": header.feed, "revision": revision, "checkpoint": header.checkpoint,
+            "ts": header.ts, "rows": 0, "state": "receiving", "capture": work.target.capture,
+            "pulsar_window": matches!(header.operation, Operation::PulsarWindow { .. }),
+            "kafka_window": matches!(header.operation, Operation::KafkaWindow { .. }),
+            "storage_window": storage,
+            "storage_explicit_placements": if storage { placements } else { 0 },
+            "MQ_explicit_placements": placements,
+        });
         if let Operation::Transactions { writer } = header.operation {
-            self.sessions.lock().unwrap().get_mut(&id).unwrap()["transaction_writer"] =
-                json!(writer);
+            session["transaction_writer"] = json!(writer);
         }
+        self.sessions.lock().unwrap().insert(id.clone(), session);
         let run = async {
             let first = frames.next(MAX_FRAME).await?;
             if first.is_empty() && matches!(header.operation, Operation::Span { block: None, .. }) {
@@ -2516,60 +2623,24 @@ impl Service {
                 if !*pass {
                     slow::event(&role, revision, slow::Event::Ddl(header.ts)).await;
                     authority.check().await?;
-                    let mut pd = config.source_pd().await?;
-                    control.bind_source(&pd)?;
-                    crate::ddl_block::wait(
-                        &mut control,
-                        &mut pd,
-                        &header.feed,
-                        header.ts,
-                        "BlockOrWaitBeforeDealWithDDL",
-                    )
-                    .await?;
                 }
-                let participants = [(role.as_str(), route.id())];
-                self.ddl_admission(
-                    &header,
-                    &config,
-                    &authority,
-                    work.parent,
-                    &participants,
-                    false,
+                let member = ddl_batch::Participant {
+                    role: &role,
+                    route,
+                    actor: span_actor.as_ref(),
+                };
+                self.ddl_action(
+                    ddl_batch::Action {
+                        header: &header,
+                        config: &config,
+                        authority: &authority,
+                        parent: work.parent,
+                        pass: *pass,
+                    },
+                    &[member],
+                    &mut control,
                 )
                 .await?;
-                if let Some(actor) = &span_actor {
-                    set_actor_state(actor, "pending_ddl");
-                }
-                if *pass {
-                    log::info!("pending event get the action dispatcher={} innerAction=1 pendingEventCommitTs={}", route.replica, header.ts);
-                    let mut pd = config.source_pd().await?;
-                    control.bind_source(&pd)?;
-                    crate::ddl_block::wait(
-                        &mut control,
-                        &mut pd,
-                        &header.feed,
-                        header.ts,
-                        "BlockOrWaitBeforePass",
-                    )
-                    .await?;
-                    self.ddl_admission(
-                        &header,
-                        &config,
-                        &authority,
-                        work.parent,
-                        &participants,
-                        true,
-                    )
-                    .await?;
-                    crate::ddl_block::wait(
-                        &mut control,
-                        &mut pd,
-                        &header.feed,
-                        header.ts,
-                        "BlockAfterPass",
-                    )
-                    .await?;
-                }
                 return Ok(json!({"revision":revision,"checkpoint":header.ts,"rows":0}));
             }
             let ordered = header.operation.ordered();
@@ -2619,7 +2690,10 @@ impl Service {
                 };
                 pipeline.store.bind_spans(codec, span.into_iter())?;
                 if let Some(manager) = &config.encryption {
-                    pipeline.store.enable_encryption(manager, &config.source_pd().await?).await?;
+                    pipeline
+                        .store
+                        .enable_encryption(manager, &config.source_pd().await?)
+                        .await?;
                 }
                 pipeline
             };
@@ -2627,176 +2701,37 @@ impl Service {
             if let Some(memory) = memory {
                 pipeline.store.memory_budget(memory).await?;
             }
-            let mut prepare = None;
-            let mut next = (!local).then_some(first);
-            let mut pages = local::Pages::default();
-            let mut after = ReceiveOrder {
-                commit: header.checkpoint,
-                ..Default::default()
-            };
-            let mut count = 0;
-            let mut traffic_bytes = 0_u64;
-            let mut schedule = match header.operation {
-                Operation::Transactions { writer } => Some(crate::sql_writer::Schedule::new(
-                    writer,
-                    config.sorter.memory_quota_bytes,
-                    control.sql_transport.transaction_dispatchers(),
-                )),
-                _ => None,
-            };
-            // Reuse rows already validated by this local span. A partial
-            // cache must never stand in for the ordered assignment.
-            let mut inserts = (local
-                && matches!(header.operation, Operation::Span { block: None, .. }))
-            .then(|| crate::sql_compaction::PlannedRows::for_inserts(&control))
-            .flatten();
-            let mut stamps = BTreeSet::new();
-            let mut start_ts = 0;
-            let mut touched = BTreeSet::new();
-            let physical = Table::record_table_index(tables.iter().map(Arc::as_ref));
-            let mut pending = crate::sorter::receive::Batch::new(&pipeline.store);
-            loop {
-                let rows = if local {
-                    pages.next(&mut pipeline, &header, &jobs, &control).await?
-                } else {
-                    None
-                };
-                let entries = if let Some(rows) = rows {
-                    rows
-                } else {
-                    let bytes = match next.take() {
-                        Some(first) => first,
-                        None => frames.next(MAX_FRAME).await?,
-                    };
-                    if bytes.is_empty() {
-                        break;
-                    }
-                    if schedule.is_some() {
-                        prepare = transactions::Prepare::parse(&bytes)?;
-                        if prepare.is_some() {
-                            break;
-                        }
-                    }
-                    ensure!(!local, "unexpected data after local reader");
-                    crate::cdcpb::event::Entries::decode(bytes)?.entries
-                };
-                ensure!(!entries.is_empty(), "empty dispatcher row batch");
-                for row in entries {
-                    ensure!(
-                        row.r#type == crate::cdcpb::event::LogType::Committed as i32
-                            && row.start_ts > 0
-                            && row.start_ts < row.commit_ts
-                            && row.commit_ts > header.after.unwrap_or(header.checkpoint)
-                            && row.commit_ts <= header.ts,
-                        "invalid dispatcher row or order"
-                    );
-                    if let Operation::Span { route, .. } = &header.operation {
-                        ensure!(
-                            route.span.contains(&row.key),
-                            "sink dispatcher row is outside its owned range"
-                        );
-                    }
-                    if let Operation::Parallel { commits, .. } = &header.operation {
-                        ensure!(
-                            commits.binary_search(&row.commit_ts).is_ok(),
-                            "parallel dispatcher contains a different source commit"
-                        );
-                    }
-                    if ordered {
-                        if local {
-                            // The local view has no receiver index to hash. Check each
-                            // strictly ordered row against Metadata, then check cardinality.
-                            pipeline.store.check_local_row(&row)?;
-                        }
-                        ensure!(
-                            if row.commit_ts == after.commit {
-                                row.start_ts == start_ts
-                            } else {
-                                stamps.len() < crate::sorter::ORDERED_COMMITS
-                            },
-                            "invalid ordered transaction group"
-                        );
-                        start_ts = row.start_ts;
-                    }
-                    let new_commit = row.commit_ts != after.commit;
-                    receive_order(&row, &mut after)?;
-                    let index = Table::record_table_id(&row.key)
-                        .and_then(|id| physical.get(&id))
-                        .context("invalid dispatcher row or order")?;
-                    if let Some(plan) = &mut schedule {
-                        plan.observe(row.commit_ts, *index, &row.key);
-                    }
-                    touched.insert(tables[*index].id);
-                    traffic_bytes = traffic_bytes.saturating_add(row.encoded_len() as u64);
-                    // receive_order rejects decreasing commit timestamps.
-                    if new_commit {
-                        stamps.insert(row.commit_ts);
-                    }
-                    if !local {
-                        pending.push(&mut pipeline.store, row).await?;
-                    } else if let Some(plan) = &mut schedule {
-                        plan.keep_local(row);
-                    } else if let Some(cache) = &mut inserts {
-                        if !cache.keep_insert(row, &control) {
-                            inserts = None;
-                        }
-                    }
-                    count += 1;
-                }
+            let receive::ReceivedRows {
+                count,
+                traffic_bytes,
+                stamps,
+                touched,
+                physical,
+                schedule,
+                inserts,
+                prepare,
+            } = receive::Receiver {
+                header: &header,
+                tables: &tables,
+                jobs: &jobs,
+                config: &config,
             }
-            if prepare.is_none() {
-                frames.finish().await?;
-            }
-            if local {
-                let span = match &header.operation {
-                    Operation::Span { route, .. } => Some(route.span.clone()),
-                    _ => None,
-                };
-                pipeline.store.dispatch_view(
-                    span,
-                    jobs.prefix.clone(),
-                    stamps.iter().copied().collect(),
-                )?;
-                if count == 0 && matches!(header.operation, Operation::Span { block: None, .. }) {
-                    authority.check().await?;
-                    slow::event(&role, revision, slow::Event::Resolved(header.ts)).await;
-                    authority.check().await?;
-                    return Ok(
-                        json!({"revision":revision,"checkpoint":header.ts,"rows":0,"bytes":0}),
-                    );
-                }
-            } else {
-                pending.flush(&mut pipeline.store).await?;
-            }
-            if ordered {
-                ensure!(
-                    stamps.last() == Some(&header.ts),
-                    "incomplete ordered window"
-                );
-                // The terminal frame and final TSO alone cannot detect a
-                // missing middle transaction or one missing table in a commit.
-                let expected = header.verify_ordered_rows(&mut pipeline.store, &jobs.prefix)?;
-                ensure!(count == expected, "incomplete ordered dispatcher row set");
-            }
-            if config.mq.is_none()
-                && (ordered || matches!(header.operation, Operation::Span { block: None, .. }))
+            .rows(
+                &mut frames,
+                (!local).then_some(first),
+                &mut pipeline,
+                &mut control,
+            )
+            .await?;
+            if local
+                && count == 0
+                && matches!(header.operation, Operation::Span { block: None, .. })
             {
-                pipeline.store.reuse_delivery_pages();
+                authority.check().await?;
+                slow::event(&role, revision, slow::Event::Resolved(header.ts)).await;
+                authority.check().await?;
+                return Ok(json!({"revision":revision,"checkpoint":header.ts,"rows":0,"bytes":0}));
             }
-            if let Operation::Parallel { commits, .. } = &header.operation {
-                ensure!(
-                    stamps.iter().copied().eq(commits.iter().copied()),
-                    "parallel dispatcher is missing a source commit"
-                );
-            }
-            ensure!(
-                count > 0
-                    || matches!(
-                        header.operation,
-                        Operation::Ddl { .. } | Operation::Span { .. }
-                    ),
-                "empty dispatcher transaction"
-            );
             let received_at = started.elapsed();
             let terminal = if matches!(header.operation, Operation::Ddl { .. }) {
                 slow::Event::Ddl(header.ts)
@@ -2808,7 +2743,8 @@ impl Service {
             if let Some(actor) = &span_actor {
                 let mut status = actor.lock().unwrap();
                 if status["revision"].as_u64() == Some(revision) {
-                    status["resolved_ts"] = json!(header.ts.max(status["resolved_ts"].as_u64().unwrap_or(0)));
+                    status["resolved_ts"] =
+                        json!(header.ts.max(status["resolved_ts"].as_u64().unwrap_or(0)));
                 }
             }
             let shared_pools = if config.mq.is_none() {
@@ -2871,48 +2807,20 @@ impl Service {
                 crate::mq::bind(&mut down, &header.feed, config.mq.as_ref()).await?;
             }
             let claimed_at = started.elapsed();
-            if let Some(spec) = &config.mq {
-                let registry = crate::sql_session::registry_pool(
-                    &config.downstream,
-                    &slot(&header.feed),
-                    Some(&authority),
-                )
+            self.prepare_mq(&config, &header.feed, work.parent, &authority, &mut control)
                 .await?;
-                let identity = serde_json::to_string(spec)?;
-                let transport = {
-                    let cached = self.mq_transports.lock().unwrap();
-                    cached
-                        .get(&header.feed)
-                        .filter(|entry| entry.parent == work.parent && entry.spec == identity)
-                        .map(|entry| entry.transport.clone())
-                };
-                let sink = crate::mq::Sink::with_registry_using_transport(
-                    spec.for_capture(&config.kafka_capture_addr, config.kafka_identity.as_ref())?,
-                    &header.feed,
-                    registry,
-                    transport,
-                )
-                .await?;
-                if let Some(transport) = sink.transport() {
-                    self.mq_transports.lock().unwrap().insert(
-                        header.feed.clone(),
-                        MqTransport {
-                            parent: work.parent,
-                            spec: identity,
-                            transport,
-                        },
-                    );
-                } else {
-                    self.mq_transports.lock().unwrap().remove(&header.feed);
-                }
-                control.mq = Some(sink);
-            }
             let mq_ready_at = started.elapsed();
-            self.sessions.lock().unwrap().get_mut(&id).unwrap()["state"] = json!("applying");
-            self.sessions.lock().unwrap().get_mut(&id).unwrap()["session_id"] = json!(connection);
-            self.sessions.lock().unwrap().get_mut(&id).unwrap()["rows"] = json!(count);
-            self.sessions.lock().unwrap().get_mut(&id).unwrap()["commits"] = json!(stamps.len());
-            self.sessions.lock().unwrap().get_mut(&id).unwrap()["tables"] = json!(touched);
+            {
+                let mut sessions = self.sessions.lock().unwrap();
+                let session = sessions
+                    .get_mut(&id)
+                    .context("dispatcher session disappeared")?;
+                session["state"] = json!("applying");
+                session["session_id"] = json!(connection);
+                session["rows"] = json!(count);
+                session["commits"] = json!(stamps.len());
+                session["tables"] = json!(touched);
+            }
             control.catalog(&header.catalog)?;
             let mut pd = config.source_pd().await?;
             control.bind_source(&pd)?;
@@ -2924,7 +2832,7 @@ impl Service {
                 use sha2::Digest;
                 let hash = sha2::Sha256::digest(serde_json::to_vec(&header.catalog)?).into();
                 let refs = tables.iter().map(Arc::as_ref).collect::<Vec<_>>();
-                let commits = stamps.iter().copied().collect::<Vec<_>>();
+                let commits = stamps;
                 if commits.len() > 1 {
                     control.sql_writer.local_inserts = inserts;
                 }
@@ -2992,8 +2900,14 @@ impl Service {
                 replay,
             } = &header.operation
             {
-                self.sessions.lock().unwrap().get_mut(&id).unwrap()["state"] = json!("ddl");
-                self.sessions.lock().unwrap().get_mut(&id).unwrap()["job_id"] = job["id"].clone();
+                {
+                    let mut sessions = self.sessions.lock().unwrap();
+                    let session = sessions
+                        .get_mut(&id)
+                        .context("missing dispatcher session")?;
+                    session["state"] = json!("ddl");
+                    session["job_id"] = job["id"].clone();
+                }
                 if config.mq.is_none() {
                     crate::worker::cancel_stale_ddl(&mut down, &header.feed, Some(&authority))
                         .await?;
@@ -4766,16 +4680,16 @@ mod tests {
     }
     #[test]
     fn kafka_catalog_windows_keep_backend_and_legacy_wire_boundaries() {
-        let kafka = crate::mq::Spec::Kafka(
+        let kafka = crate::mq::Spec::Kafka(Box::new(
             crate::kafka::Spec::parse("kafka://127.0.0.1:9092/windows", vec![]).unwrap(),
-        );
-        let pulsar = crate::mq::Spec::Pulsar(
+        ));
+        let pulsar = crate::mq::Spec::Pulsar(Box::new(
             crate::pulsar::Spec::parse(
                 "pulsar://127.0.0.1:6650/windows?protocol=canal-json",
                 vec![],
             )
             .unwrap(),
-        );
+        ));
         for (operation, kind, own, other) in [
             (
                 Operation::KafkaWindow {
@@ -4816,23 +4730,23 @@ mod tests {
 
     #[test]
     fn storage_catalog_windows_reject_foreign_backends_and_keep_full_replication_starts() {
-        let kafka = crate::mq::Spec::Kafka(
+        let kafka = crate::mq::Spec::Kafka(Box::new(
             crate::kafka::Spec::parse("kafka://127.0.0.1:9092/windows", vec![]).unwrap(),
-        );
-        let pulsar = crate::mq::Spec::Pulsar(
+        ));
+        let pulsar = crate::mq::Spec::Pulsar(Box::new(
             crate::pulsar::Spec::parse(
                 "pulsar://127.0.0.1:6650/windows?protocol=canal-json",
                 vec![],
             )
             .unwrap(),
-        );
+        ));
         for protocol in ["csv", "canal-json"] {
-            let storage = crate::mq::Spec::Storage(
+            let storage = crate::mq::Spec::Storage(Box::new(
                 crate::storage::Spec::parse(&format!(
                     "file:///tmp/storage-windows?protocol={protocol}"
                 ))
                 .unwrap(),
-            );
+            ));
             let operation = Operation::StorageWindow {
                 tables: vec![12, 56],
                 placements: vec![],

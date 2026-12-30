@@ -212,7 +212,6 @@ impl Messages {
         );
         Ok(())
     }
-
 }
 
 #[cfg(test)]

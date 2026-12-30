@@ -83,11 +83,13 @@ impl Kafka {
         }
         let topic = self.route(&table.db, &table.name)?;
         let ready = self.ready_topic(&topic).await?;
-        let pending =
-            self.simple_state
-                .lock()
-                .await
-                .receive(table, &topic, ready.count, rows, Instant::now());
+        let pending = self.simple_state.lock().await.receive(
+            table,
+            &topic,
+            ready.count,
+            rows,
+            Instant::now(),
+        );
         if let Some(active) = pending {
             let active_ready = if active.topic == topic {
                 ready
@@ -245,7 +247,8 @@ impl Kafka {
         let topics = self.ddl_topics(names, header, kind, query, metadata)?;
         for topic in topics {
             let ready = self.ready_topic(&topic).await?;
-            self.simple_broadcast(&topic, ready.count, &ready, &message).await?;
+            self.simple_broadcast(&topic, ready.count, &ready, &message)
+                .await?;
         }
         let mut state = self.simple_state.lock().await;
         if kind == 2 {

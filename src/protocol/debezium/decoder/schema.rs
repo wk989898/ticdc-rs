@@ -1,4 +1,5 @@
 use super::wire::{self, Document};
+use crate::compat::mysql::{self, identifier};
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
 #[cfg(test)]
@@ -21,47 +22,6 @@ pub(super) struct Schema {
     #[cfg(test)]
     sql: OnceLock<[String; 3]>,
 }
-fn identifier(name: &str) -> Value {
-    json!({"O":name,"L":crate::filter::simple_lowercase(name)})
-}
-fn basic_type(raw: &str) -> u8 {
-    // Unlike Canal mysqlType, Debezium tidb_type is not stripped of dimensions
-    // or normalized to lowercase by the native decoder.
-    match raw
-        .replacen("blob", "text", 1)
-        .replacen("binary", "char", 1)
-        .as_str()
-    {
-        "bit" => 16,
-        "text" => 252,
-        "date" => 10,
-        "datetime" => 12,
-        "decimal" => 246,
-        "double" => 5,
-        "enum" => 247,
-        "float" => 4,
-        "geometry" => 255,
-        "vector" => 225,
-        "mediumint" => 9,
-        "json" => 245,
-        "int" => 3,
-        "bigint" => 8,
-        "longtext" => 251,
-        "mediumtext" => 250,
-        "null" => 6,
-        "set" => 248,
-        "smallint" => 2,
-        "char" => 254,
-        "time" => 11,
-        "timestamp" => 7,
-        "tinyint" => 1,
-        "tinytext" => 249,
-        "varchar" => 15,
-        "var_string" => 253,
-        "year" => 13,
-        _ => 0,
-    }
-}
 impl Schema {
     pub fn build(id: i64, key: &Document, value: &Document) -> Result<Self> {
         let tape = &value.tape;
@@ -71,8 +31,7 @@ impl Schema {
         #[cfg(test)]
         let schema = value.name("db")?.to_owned();
         let table = value.name("table")?.to_owned();
-        let defaults: Value =
-            serde_json::from_str(include_str!("../../canal/decoder/metadata-defaults.json"))?;
+        let defaults = &*mysql::DEFAULTS;
         let mut native = defaults["table"].clone();
         native["id"] = json!(id);
         native["name"] = identifier(&table);
@@ -89,9 +48,9 @@ impl Schema {
             let binary = raw.contains("blob") || raw.contains("binary");
             let is_key = wire::member(&key.tape, key.payload, &name).is_some();
             let flags = u64::from(optional)
-                | u64::from(unsigned) * 32
-                | u64::from(binary) * 128
-                | u64::from(is_key) * 2;
+                | (u64::from(unsigned) * mysql::UNSIGNED)
+                | (u64::from(binary) * mysql::BINARY)
+                | (u64::from(is_key) * mysql::PRIMARY_KEY);
             let (mut charset, mut collate) = if binary {
                 ("binary", "binary")
             } else {
@@ -106,7 +65,8 @@ impl Schema {
                 charset = "utf8mb4";
                 collate = "utf8mb4_bin";
             }
-            let tp = basic_type(&raw);
+            // Debezium preserves case and dimensions, unlike Canal.
+            let tp = mysql::type_code(&raw);
             let mut fraction = 0;
             let elements = if matches!(tp, 247 | 248) {
                 let parameters = wire::required(tape, column, "parameters")?;

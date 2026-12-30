@@ -2,12 +2,12 @@
 //! A slow lane holds the global prefix, while other lanes keep advancing.
 use super::{Route, *};
 use crate::{
-    source::{Pd, Puller},
+    source::{adaptive, layout, regions, Pd, Puller},
     worker::{Config, Control, Stopped},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::atomic::Ordering,
+    sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
 };
 use tokio::task::JoinSet;
@@ -67,6 +67,13 @@ enum DeliveryWindow {
     Full,
     Fixed(crate::sorter::WindowLimits),
     Replay(crate::sorter::WindowLimits),
+}
+
+struct ReadyLane {
+    index: usize,
+    after: u64,
+    end: u64,
+    route: Route,
 }
 
 struct Queue {
@@ -140,7 +147,7 @@ impl Queue {
             .unwrap_or(scanned)
             .min(scanned)
     }
-    fn ready(&mut self, ends: &[u64], workers: usize) -> Vec<(usize, u64, u64, Route)> {
+    fn ready(&mut self, ends: &[u64], workers: usize) -> Vec<ReadyLane> {
         assert_eq!(ends.len(), self.lanes.len());
         if let [lane] = self.lanes.as_mut_slice() {
             let end = ends[0];
@@ -151,7 +158,12 @@ impl Queue {
                 end,
                 progress: None,
             });
-            return vec![(0, lane.persisted, end, lane.route.clone())];
+            return vec![ReadyLane {
+                index: 0,
+                after: lane.persisted,
+                end,
+                route: lane.route.clone(),
+            }];
         }
         let mut busy = BTreeMap::<String, usize>::new();
         for lane in self.lanes.iter().filter(|lane| {
@@ -177,22 +189,27 @@ impl Queue {
                 end,
                 progress: None,
             });
-            ready.push((index, lane.persisted, end, lane.route.clone()));
+            ready.push(ReadyLane {
+                index,
+                after: lane.persisted,
+                end,
+                route: lane.route.clone(),
+            });
         }
-        if let Some((last, _, _, _)) = ready.last() {
-            self.cursor = (last + 1) % self.lanes.len();
+        if let Some(last) = ready.last() {
+            self.cursor = (last.index + 1) % self.lanes.len();
         }
         ready
     }
     // Empty members use one RPC slot per cohort and never borrow a SQL
     // writer. Keep their own bounded budget while retaining every lane.
-    fn progress(&mut self, members: &[(usize, u64)], workers: usize) -> Result<bool> {
+    fn progress(&mut self, members: &[ReadyLane], workers: usize) -> Result<bool> {
         ensure!(
             !members.is_empty() && members.len() <= crate::dispatcher::MAX_PROGRESS_BATCH,
             "invalid queued progress batch"
         );
-        let capture = self.lanes[members[0].0].route.capture.clone();
-        for (index, end) in members {
+        let capture = self.lanes[members[0].index].route.capture.clone();
+        for ReadyLane { index, end, .. } in members {
             let lane = &self.lanes[*index];
             ensure!(
                 lane.route.capture == capture
@@ -212,14 +229,14 @@ impl Queue {
             .collect::<BTreeSet<_>>()
             .len();
         if busy >= workers {
-            for (index, _) in members {
+            for ReadyLane { index, .. } in members {
                 self.lanes[*index].in_flight = None;
             }
             return Ok(false);
         }
         let batch = self.next_progress;
         self.next_progress += 1;
-        for (index, end) in members {
+        for ReadyLane { index, end, .. } in members {
             self.lanes[*index].in_flight = Some(Flight {
                 end: *end,
                 progress: Some(batch),
@@ -343,148 +360,235 @@ impl Queue {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn admit(
-    ready: Vec<(usize, u64, u64, Route)>,
-    config: &Config,
-    feed: &str,
-    catalog: &crate::catalog::Catalog,
-    jobs: &Table,
-    puller: &mut Puller,
-    control: &Control,
+// The catalog and delivery configuration are immutable for the lifetime of
+// this pump. Each admitted task still owns its own reader and control state.
+struct Delivery {
+    config: Config,
+    feed: String,
+    catalog: crate::dispatcher::SharedCatalog,
+    jobs: Table,
     memory: u64,
-    transport: &mut Option<reqwest::Client>,
-    tasks: &mut JoinSet<Result<Vec<Completion>>>,
-    queue: &mut Queue,
     workers: usize,
-) -> Result<bool> {
-    let mut progress = false;
-    let mut empty = BTreeMap::<String, Vec<_>>::new();
-    for (index, after, end, route) in ready {
-        let after = after.max(puller.pipeline.checkpoint);
-        let store = &mut puller.pipeline.store;
-        let rows = store.stats.pending_rows.load(Ordering::Relaxed);
-        let bytes = store.stats.pending_bytes.load(Ordering::Relaxed);
-        let mut policy = queue.delivery_limits(index, rows, bytes, memory);
-        if queue.lanes.len() > 1 {
-            if let DeliveryWindow::Replay(target) = policy {
-                let (rows, bytes) = store.span_pending_upper_bound(&route.span, after, end);
-                if rows <= target.rows && bytes <= target.bytes {
-                    policy = DeliveryWindow::Full;
+}
+
+impl Delivery {
+    async fn admit(
+        self: &Arc<Self>,
+        ends: &[u64],
+        puller: &mut Puller,
+        control: &Control,
+        transport: &mut Option<reqwest::Client>,
+        tasks: &mut JoinSet<Result<Vec<Completion>>>,
+        queue: &mut Queue,
+    ) -> Result<bool> {
+        let ready = queue.ready(ends, self.workers);
+        let config = &self.config;
+        let memory = self.memory;
+        let mut progress = false;
+        let mut empty = BTreeMap::<String, Vec<_>>::new();
+        for ReadyLane {
+            index,
+            after,
+            end,
+            route,
+        } in ready
+        {
+            let after = after.max(puller.pipeline.checkpoint);
+            let store = &mut puller.pipeline.store;
+            let rows = store.stats.pending_rows.load(Ordering::Relaxed);
+            let bytes = store.stats.pending_bytes.load(Ordering::Relaxed);
+            let mut policy = queue.delivery_limits(index, rows, bytes, memory);
+            if queue.lanes.len() > 1 {
+                if let DeliveryWindow::Replay(target) = policy {
+                    let (rows, bytes) = store.span_pending_upper_bound(&route.span, after, end);
+                    if rows <= target.rows && bytes <= target.bytes {
+                        policy = DeliveryWindow::Full;
+                    }
                 }
             }
-        }
-        let window = match policy {
-            DeliveryWindow::Full => store
-                .span_has_rows(Some(after), end, &route.span)
-                .await?
-                .then_some(end),
-            DeliveryWindow::Fixed(limits) | DeliveryWindow::Replay(limits) => {
-                store.window_end(after + 1, end, Some(&route.span), limits)?
-            }
-        };
-        let sample =
-            matches!(policy, DeliveryWindow::Replay(_)) && window.is_some_and(|cut| cut < end);
-        let end = window.unwrap_or(end);
-        if window.is_some() {
+            let window = match policy {
+                DeliveryWindow::Full => store
+                    .span_has_rows(Some(after), end, &route.span)
+                    .await?
+                    .then_some(end),
+                DeliveryWindow::Fixed(limits) | DeliveryWindow::Replay(limits) => {
+                    store.window_end(after + 1, end, Some(&route.span), limits)?
+                }
+            };
+            let sample =
+                matches!(policy, DeliveryWindow::Replay(_)) && window.is_some_and(|cut| cut < end);
+            let Some(end) = window else {
+                empty
+                    .entry(route.capture.clone())
+                    .or_default()
+                    .push(ReadyLane {
+                        index,
+                        after,
+                        end,
+                        route,
+                    });
+                continue;
+            };
             let lane = &mut queue.lanes[index];
             ensure!(end > lane.acknowledged, "SQL window did not advance");
             lane.in_flight.as_mut().context("missing SQL flight")?.end = end;
-        }
-        if window.is_none() {
-            empty
-                .entry(route.capture.clone())
-                .or_default()
-                .push((index, after, end, route));
-            continue;
-        }
-        let delivery = puller.sink_delivery(&route.span, after, end).await?;
-        let client = transport_for(transport, &config.tls)?;
-        let mut input = puller.pipeline.reader(memory).await?;
-        let mut child = control.fork(config, memory);
-        let (config, feed, catalog, jobs) = (
-            config.clone(),
-            feed.to_owned(),
-            catalog.clone(),
-            jobs.clone(),
-        );
-        tasks.spawn(async move {
-            let _delivery = delivery;
-            let started = sample.then(Instant::now);
-            let bytes = crate::dispatcher::span(
-                &config,
-                &feed,
-                &catalog,
-                &jobs,
-                end,
-                &mut input,
-                route,
-                after,
-                &mut child,
-                Some(&client),
-            )
-            .await?;
-            Ok(vec![Completion {
-                index,
-                end,
-                bytes,
-                elapsed: started.map(|start| start.elapsed()),
-            }])
-        });
-    }
-    for group in empty.into_values() {
-        let mut pending = group.into_iter();
-        loop {
-            let chunk = pending
-                .by_ref()
-                .take(crate::dispatcher::MAX_PROGRESS_BATCH)
-                .collect::<Vec<_>>();
-            if chunk.is_empty() {
-                break;
-            }
-            if !queue.progress(
-                &chunk
-                    .iter()
-                    .map(|(index, _, end, _)| (*index, *end))
-                    .collect::<Vec<_>>(),
-                workers,
-            )? {
-                continue;
-            }
-            progress = true;
+            let delivery = puller.sink_delivery(&route.span, after, end).await?;
             let client = transport_for(transport, &config.tls)?;
             let mut input = puller.pipeline.reader(memory).await?;
-            let child = control.fork(config, memory);
-            let (config, feed, catalog, jobs) = (
-                config.clone(),
-                feed.to_owned(),
-                crate::dispatcher::progress_catalog(
-                    catalog,
-                    chunk.iter().map(|(_, _, _, route)| route.table),
-                )?,
-                jobs.clone(),
-            );
+            let mut child = control.fork(config, memory);
+            let context = Arc::clone(self);
             tasks.spawn(async move {
-                let mut ranges = Vec::new();
-                let mut completed = Vec::new();
-                for (index, after, end, route) in chunk {
-                    ranges.push((route, after, end));
-                    completed.push(Completion {
-                        index,
-                        end,
-                        bytes: 0,
-                        elapsed: None,
-                    });
-                }
-                crate::dispatcher::empty_spans(
-                    &config, &feed, &catalog, &jobs, &mut input, ranges, &child, &client,
+                let _delivery = delivery;
+                let started = sample.then(Instant::now);
+                let bytes = crate::dispatcher::span(
+                    &context.config,
+                    &context.feed,
+                    context.catalog.clone(),
+                    &context.jobs,
+                    end,
+                    &mut input,
+                    route,
+                    after,
+                    &mut child,
+                    Some(&client),
                 )
                 .await?;
-                Ok(completed)
+                Ok(vec![Completion {
+                    index,
+                    end,
+                    bytes,
+                    elapsed: started.map(|start| start.elapsed()),
+                }])
             });
         }
+        for group in empty.into_values() {
+            let mut pending = group.into_iter();
+            loop {
+                let chunk = pending
+                    .by_ref()
+                    .take(crate::dispatcher::MAX_PROGRESS_BATCH)
+                    .collect::<Vec<_>>();
+                if chunk.is_empty() {
+                    break;
+                }
+                if !queue.progress(&chunk, self.workers)? {
+                    continue;
+                }
+                progress = true;
+                let client = transport_for(transport, &config.tls)?;
+                let mut input = puller.pipeline.reader(memory).await?;
+                let child = control.fork(config, memory);
+                let context = Arc::clone(self);
+                let catalog = crate::dispatcher::progress_catalog(
+                    &self.catalog,
+                    chunk.iter().map(|lane| lane.route.table),
+                )?;
+                tasks.spawn(async move {
+                    let mut ranges = Vec::new();
+                    let mut completed = Vec::new();
+                    for ReadyLane {
+                        index,
+                        after,
+                        end,
+                        route,
+                    } in chunk
+                    {
+                        ranges.push((route, after, end));
+                        completed.push(Completion {
+                            index,
+                            end,
+                            bytes: 0,
+                            elapsed: None,
+                        });
+                    }
+                    crate::dispatcher::empty_spans(
+                        &context.config,
+                        &context.feed,
+                        &catalog,
+                        &context.jobs,
+                        &mut input,
+                        ranges,
+                        &child,
+                        &client,
+                    )
+                    .await?;
+                    Ok(completed)
+                });
+            }
+        }
+        Ok(progress)
     }
-    Ok(progress)
+}
+
+// Only the lane counters and the authoritative plan change between ticks.
+// Retain lane order for both the fallback layouts and the scheduler samples.
+struct SchedulingTables {
+    tables: Vec<Arc<Table>>,
+    by_table: std::collections::HashMap<i64, Vec<usize>>,
+    eligible: Vec<usize>,
+}
+
+impl SchedulingTables {
+    fn new(tables: Vec<Arc<Table>>, lanes: &[Lane], spec: &regions::Split) -> Result<Self> {
+        let mut by_table = std::collections::HashMap::<_, Vec<_>>::new();
+        let mut splittable = std::collections::HashSet::new();
+        for table in tables.iter().filter(|table| table.present()) {
+            by_table.entry(table.id).or_default();
+            if regions::splittable(table, Some(spec))? {
+                splittable.insert(table.id);
+            }
+        }
+        let mut eligible = Vec::new();
+        for (index, lane) in lanes.iter().enumerate() {
+            let id = lane.route.table;
+            by_table
+                .get_mut(&id)
+                .context("scheduled span has no catalog table")?
+                .push(index);
+            if splittable.contains(&id) {
+                eligible.push(index);
+            }
+        }
+        Ok(Self {
+            tables,
+            by_table,
+            eligible,
+        })
+    }
+
+    fn sample(&self, plan: &mut layout::Plan, lanes: &[Lane]) -> Vec<adaptive::Status> {
+        for table in self.tables.iter().filter(|table| table.present()) {
+            plan.tables
+                .entry(table.id)
+                .or_insert_with(|| layout::Layout {
+                    physical: table.physical.clone(),
+                    spans: self.by_table[&table.id]
+                        .iter()
+                        .map(|&index| {
+                            let route = &lanes[index].route;
+                            layout::Replica {
+                                id: route.replica.clone(),
+                                capture: route.capture.clone(),
+                                span: route.span.clone(),
+                            }
+                        })
+                        .collect(),
+                });
+        }
+        self.eligible
+            .iter()
+            .map(|&index| {
+                let lane = &lanes[index];
+                adaptive::Status {
+                    table: lane.route.table,
+                    replica: lane.route.replica.clone(),
+                    checkpoint: lane.acknowledged,
+                    bytes: lane.bytes,
+                    working: true,
+                }
+            })
+            .collect()
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -510,6 +614,15 @@ pub(crate) async fn pump(
     queue.limits =
         crate::sql_batch::commit_limits(&crate::compat::uri::Uri::parse(&config.downstream)?)?;
     let memory = (control.sorter.memory_quota_bytes / queue.lanes.len().max(1) as u64).max(4096);
+    let delivery = Arc::new(Delivery {
+        config: config.clone(),
+        feed: feed.to_owned(),
+        catalog: catalog.clone().into(),
+        jobs: jobs.clone(),
+        memory,
+        workers,
+    });
+    let mut scheduling = None;
     let mut tasks = JoinSet::<Result<Vec<Completion>>>::new();
     let mut adaptive =
         crate::source::adaptive::Scheduler::with_default_balance(control.default_balance.clone());
@@ -521,25 +634,45 @@ pub(crate) async fn pump(
     let mut received_source = false;
     let run = async {
         loop {
-            while let Some(result) = completed.take().or_else(||tasks.try_join_next()) {
+            while let Some(result) = completed.take().or_else(|| tasks.try_join_next()) {
                 queue.acknowledge(result??, puller).await?;
             }
-            let safe=barrier.map_or(scanned, |ts:u64|ts-1);
-            let global=control.delivery_frontier(puller.pipeline.frontier());
-            publish(down, pd, feed, catalog, queue.through(safe).min(global), puller, control).await?;
-            if barrier.is_some_and(|ts|queue.through(safe)>=safe && global>=ts) { return Ok(Some(global)); }
-            if control.stopped() { return Err(Stopped.into()); }
-            control.maintain_catalog(pd, feed, puller.pipeline.checkpoint, down).await?;
+            let safe = barrier.map_or(scanned, |ts: u64| ts - 1);
+            let global = control.delivery_frontier(puller.pipeline.frontier());
+            publish(
+                down,
+                pd,
+                feed,
+                catalog,
+                queue.through(safe).min(global),
+                puller,
+                control,
+            )
+            .await?;
+            if barrier.is_some_and(|ts| queue.through(safe) >= safe && global >= ts) {
+                return Ok(Some(global));
+            }
+            if control.stopped() {
+                return Err(Stopped.into());
+            }
+            control
+                .maintain_catalog(pd, feed, puller.pipeline.checkpoint, down)
+                .await?;
             if barrier.is_none() {
-                let mut resolved=u64::MAX;
-                for (id,(start,end)) in jobs.physical.iter().zip(jobs.spans()) {
-                    resolved=resolved.min(puller.span_frontier(&crate::source::Span { table_id:*id,start,end })?);
+                let mut resolved = u64::MAX;
+                for (id, (start, end)) in jobs.physical.iter().zip(jobs.spans()) {
+                    resolved = resolved.min(puller.span_frontier(&crate::source::Span {
+                        table_id: *id,
+                        start,
+                        end,
+                    })?);
                 }
-                resolved=control.delivery_frontier(resolved);
-                if resolved>scanned {
-                    barrier=ddl_barrier(puller,scanned,resolved,catalog,jobs,filter,names).await?;
-                    scanned=resolved;
-                    if let Some(ddl)=barrier.filter(|_|!received_source) {
+                resolved = control.delivery_frontier(resolved);
+                if resolved > scanned {
+                    barrier =
+                        ddl_barrier(puller, scanned, resolved, catalog, jobs, filter, names).await?;
+                    scanned = resolved;
+                    if let Some(ddl) = barrier.filter(|_| !received_source) {
                         log::info!("buffered DDL barrier before source receive feed={feed} checkpoint={} ddl={ddl} job_frontier={resolved}",puller.pipeline.checkpoint);
                     }
                     // Publish/admit against the classified prefix on the next
@@ -549,51 +682,118 @@ pub(crate) async fn pump(
             }
             if adaptive_at.elapsed() >= crate::source::adaptive::PERIOD {
                 adaptive_at = std::time::Instant::now();
-                if let Some(spec) = config.region_split.as_ref().filter(|_| barrier.is_none() && control.recovery.range_blocks.is_empty()) {
+                if let Some(spec) = config
+                    .region_split
+                    .as_ref()
+                    .filter(|_| barrier.is_none() && control.recovery.range_blocks.is_empty())
+                {
                     let authority = config.authority.as_ref().unwrap();
                     let captures = authority.captures().await?;
-                    let (mut plan, revision) = crate::source::layout::Plan::load(authority, feed).await?;
-                    anyhow::ensure!(queue.lanes.iter().all(|lane|lane.route.layout_revision==revision), "source layout changed during adaptive scheduling");
-                    let tables = catalog.tables()?;
-                    for table in tables.iter().filter(|t|t.present()) {
-                        plan.tables.entry(table.id).or_insert_with(||crate::source::layout::Layout {
-                            physical: table.physical.clone(),
-                            spans: queue.lanes.iter().filter(|lane|lane.route.table==table.id).map(|lane|crate::source::layout::Replica { id:lane.route.replica.clone(),capture:lane.route.capture.clone(),span:lane.route.span.clone() }).collect(),
-                        });
-                    }
-                    let mut statuses = Vec::new();
-                    for lane in &queue.lanes {
-                        let table = tables.iter().find(|t|t.id==lane.route.table).unwrap();
-                        if crate::source::regions::splittable(table, Some(spec))? {
-                            statuses.push(crate::source::adaptive::Status { table:table.id,replica:lane.route.replica.clone(),checkpoint:lane.acknowledged,bytes:lane.bytes,working:true });
+                    let (mut plan, revision) =
+                        crate::source::layout::Plan::load(authority, feed).await?;
+                    anyhow::ensure!(
+                        queue
+                            .lanes
+                            .iter()
+                            .all(|lane| lane.route.layout_revision == revision),
+                        "source layout changed during adaptive scheduling"
+                    );
+                    let tables = match &mut scheduling {
+                        Some(tables) => tables,
+                        slot @ None => slot.insert(SchedulingTables::new(
+                            catalog.shared_tables()?,
+                            &queue.lanes,
+                            spec,
+                        )?),
+                    };
+                    let statuses = tables.sample(&mut plan, &queue.lanes);
+                    adaptive.refresh(pd, &plan, spec).await?;
+                    let (physical, logical) = pd.tso().await?;
+                    if let Some(next) = adaptive.plan(
+                        spec,
+                        &plan,
+                        &statuses,
+                        &captures,
+                        (physical as u64) << 18 | logical as u64,
+                    )? {
+                        let Some(admission) = authority
+                            .try_admit(&crate::source::layout::key(feed))
+                            .await?
+                        else {
+                            continue;
+                        };
+                        if crate::source::layout::Plan::load(&admission.authority, feed)
+                            .await?
+                            .1
+                            != revision
+                        {
+                            continue;
                         }
-                    }
-                    adaptive.refresh(pd,&plan,spec).await?;
-                    let (physical,logical) = pd.tso().await?;
-                    if let Some(next) = adaptive.plan(spec,&plan,&statuses,&captures,(physical as u64)<<18|logical as u64)? {
-                        let Some(admission) = authority.try_admit(&crate::source::layout::key(feed)).await? else { continue; };
-                        if crate::source::layout::Plan::load(&admission.authority,feed).await?.1 != revision { continue; }
-                        if crate::dispatcher::topology::waiting(&admission.authority,feed).await? { return Err(crate::source::adaptive::Reconfigure.into()); }
+                        if crate::dispatcher::topology::waiting(&admission.authority, feed).await? {
+                            return Err(crate::source::adaptive::Reconfigure.into());
+                        }
                         // Stop admission at a fixed resolved prefix. Repeated
                         // layout changes must not cancel the slow lanes before
                         // their SQL acknowledgement can advance the root.
                         let horizon = safe.min(global);
                         let ends = vec![horizon; queue.lanes.len()];
                         loop {
-                            admit(queue.ready(&ends, workers), config, feed, catalog, jobs, puller, control, memory, &mut rpc_transport, &mut tasks, &mut queue, workers).await?;
-                            let Some(result) = tasks.join_next().await else { break; };
+                            delivery
+                                .admit(
+                                    &ends,
+                                    puller,
+                                    control,
+                                    &mut rpc_transport,
+                                    &mut tasks,
+                                    &mut queue,
+                                )
+                                .await?;
+                            let Some(result) = tasks.join_next().await else {
+                                break;
+                            };
                             queue.acknowledge(result??, puller).await?;
                         }
-                        publish(down, pd, feed, catalog, queue.through(horizon), puller, control).await?;
-                        for table in &tables { if let Some(layout)=next.tables.get(&table.id) { layout.validate(table)?; } }
-                        crate::dispatcher::recover_spans(config,feed,pd.cluster_id).await?;
-                        next.commit(&admission.authority,feed,revision).await?;
+                        publish(
+                            down,
+                            pd,
+                            feed,
+                            catalog,
+                            queue.through(horizon),
+                            puller,
+                            control,
+                        )
+                        .await?;
+                        for table in &tables.tables {
+                            if let Some(layout) = next.tables.get(&table.id) {
+                                layout.validate(table)?;
+                            }
+                        }
+                        crate::dispatcher::recover_spans(config, feed, pd.cluster_id).await?;
+                        next.commit(&admission.authority, feed, revision).await?;
                         return Err(crate::source::adaptive::Reconfigure.into());
                     }
                 }
             }
-            let ends=queue.lanes.iter().map(|lane|Ok(control.delivery_frontier(puller.span_frontier(&lane.route.span)?).min(safe))).collect::<Result<Vec<_>>>()?;
-            if admit(queue.ready(&ends, workers), config, feed, catalog, jobs, puller, control, memory, &mut rpc_transport, &mut tasks, &mut queue, workers).await? {
+            let ends = queue
+                .lanes
+                .iter()
+                .map(|lane| {
+                    Ok(control
+                        .delivery_frontier(puller.span_frontier(&lane.route.span)?)
+                        .min(safe))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            if delivery
+                .admit(
+                    &ends,
+                    puller,
+                    control,
+                    &mut rpc_transport,
+                    &mut tasks,
+                    &mut queue,
+                )
+                .await?
+            {
                 // Fill newly available SQL admission slots immediately; a
                 // progress cohort no longer consumes one slot per member.
                 control.check_finished(puller.pipeline.checkpoint)?;
@@ -608,15 +808,25 @@ pub(crate) async fn pump(
             let pending = control.stats.pending_bytes.load(Ordering::Relaxed);
             if pending < config.sorter.disk_budget() / 2 || tasks.is_empty() {
                 received_source = true;
-                if puller.next_or_wake(control, async {
-                    if let Some(result) = tasks.join_next().await {
-                        completed = Some(result);
-                    } else {
-                        std::future::pending::<()>().await;
-                    }
-                }).await?.is_none() { return Err(Stopped.into()); }
+                if puller
+                    .next_or_wake(control, async {
+                        if let Some(result) = tasks.join_next().await {
+                            completed = Some(result);
+                        } else {
+                            std::future::pending::<()>().await;
+                        }
+                    })
+                    .await?
+                    .is_none()
+                {
+                    return Err(Stopped.into());
+                }
             } else {
-                tokio::select! { _=control.cancelled()=>return Err(Stopped.into()), result=tasks.join_next()=>completed=result, _=tokio::time::sleep(Duration::from_millis(20))=>{} }
+                tokio::select! {
+                    _ = control.cancelled() => return Err(Stopped.into()),
+                    result = tasks.join_next() => completed = result,
+                    _ = tokio::time::sleep(Duration::from_millis(20)) => {}
+                }
             }
             control.check_finished(puller.pipeline.checkpoint)?;
         }
@@ -653,6 +863,53 @@ mod tests {
             hint_revision: None,
         }
     }
+    #[test]
+    fn adaptive_samples_refresh_counters_and_preserve_authoritative_layouts() {
+        let mut a = Table::absent("db", "a");
+        a.id = 1;
+        a.primary = true;
+        a.physical = vec![1];
+        let mut b = Table::absent("db", "b");
+        b.id = 2;
+        b.physical = vec![2];
+        let mut second = route("second", "b");
+        second.table = 2;
+        second.span.table_id = 2;
+        let mut queue = Queue::new(vec![route("first", "a"), second, route("third", "a")], 10);
+        let spec = regions::Split {
+            threshold: 10,
+            per_span: 2,
+            write_threshold: 0,
+            check_splittable: true,
+            tuning: Default::default(),
+        };
+        let catalog = vec![Arc::new(a), Arc::new(b)];
+        let tables = SchedulingTables::new(catalog.clone(), &queue.lanes, &spec).unwrap();
+        let mut plan = layout::Plan::default();
+        let statuses = tables.sample(&mut plan, &queue.lanes);
+        assert_eq!(
+            statuses
+                .iter()
+                .map(|s| s.replica.as_str())
+                .collect::<Vec<_>>(),
+            ["first", "third"]
+        );
+        assert_eq!(plan.tables[&2].spans[0].id, "second");
+        assert_eq!(plan.tables[&1].spans[1].id, "third");
+        plan.tables.get_mut(&1).unwrap().spans[0].id = "persisted".into();
+        queue.lanes[0].bytes = 123;
+        queue.lanes[0].acknowledged = 42;
+        let updated = tables.sample(&mut plan, &queue.lanes);
+        assert_eq!((updated[0].bytes, updated[0].checkpoint), (123, 42));
+        assert_eq!(plan.tables[&1].spans[0].id, "persisted");
+        let unchecked = regions::Split {
+            check_splittable: false,
+            ..spec
+        };
+        let all = SchedulingTables::new(catalog, &queue.lanes, &unchecked).unwrap();
+        assert_eq!(all.sample(&mut plan, &queue.lanes).len(), 3);
+    }
+
     #[test]
     fn automatic_replay_backs_off_and_recovers_within_the_lane_budget() {
         let mut replay = Replay::default();
@@ -805,11 +1062,7 @@ mod tests {
         for _ in 0..3 {
             let ready = queue.ready(&ends, workers);
             assert_eq!(ready.len(), workers);
-            let members = ready
-                .iter()
-                .map(|(index, _, end, _)| (*index, *end))
-                .collect::<Vec<_>>();
-            assert!(queue.progress(&members, workers).unwrap());
+            assert!(queue.progress(&ready, workers).unwrap());
         }
         let data = queue.ready(&ends, workers);
         assert_eq!(data.len(), workers);
@@ -837,7 +1090,7 @@ mod tests {
         }
         // Completing progress does not create an extra data writer slot.
         assert!(queue.ready(&ends, workers).is_empty());
-        queue.finish(data[0].0, 20, 8).unwrap();
+        queue.finish(data[0].index, 20, 8).unwrap();
         assert_eq!(queue.ready(&ends, workers).len(), 1);
         assert_eq!(queue.through(20), 10);
     }
@@ -852,11 +1105,7 @@ mod tests {
         for _ in 0..2 {
             let ready = queue.ready(&ends, 2);
             assert_eq!(ready.len(), 2);
-            let members = ready
-                .iter()
-                .map(|(index, _, end, _)| (*index, *end))
-                .collect::<Vec<_>>();
-            assert!(queue.progress(&members, 2).unwrap());
+            assert!(queue.progress(&ready, 2).unwrap());
         }
         let first_batch = queue.lanes[0].in_flight.unwrap().progress.unwrap();
         for partial in [false, true] {
@@ -865,26 +1114,18 @@ mod tests {
             }
             let ready = queue.ready(&ends, 2);
             assert_eq!(ready.len(), 2);
-            let members = ready
+            assert!(!queue.progress(&ready, 2).unwrap());
+            assert!(ready
                 .iter()
-                .map(|(index, _, end, _)| (*index, *end))
-                .collect::<Vec<_>>();
-            assert!(!queue.progress(&members, 2).unwrap());
-            assert!(members
-                .iter()
-                .all(|(index, _)| queue.lanes[*index].in_flight.is_none()));
+                .all(|member| queue.lanes[member.index].in_flight.is_none()));
             assert_eq!(queue.through(20), 10);
         }
         queue.finish(1, 20, 0).unwrap();
         let ready = queue.ready(&ends, 2);
-        let members = ready
-            .iter()
-            .map(|(index, _, end, _)| (*index, *end))
-            .collect::<Vec<_>>();
-        assert_eq!(members.len(), 2);
-        assert!(queue.progress(&members, 2).unwrap());
+        assert_eq!(ready.len(), 2);
+        assert!(queue.progress(&ready, 2).unwrap());
         assert_ne!(
-            queue.lanes[members[0].0].in_flight.unwrap().progress,
+            queue.lanes[ready[0].index].in_flight.unwrap().progress,
             Some(first_batch)
         );
         for index in 2..6 {
@@ -900,13 +1141,13 @@ mod tests {
         assert_eq!(queue.ready(&[20, 20], 1).len(), 2);
         queue.finish(1, 20, 8).unwrap();
         assert_eq!(queue.through(20), 10);
-        assert_eq!(queue.ready(&[20, 30], 1)[0].1, 20);
+        assert_eq!(queue.ready(&[20, 30], 1)[0].after, 20);
         queue.finish(1, 30, 0).unwrap();
-        assert_eq!(queue.ready(&[20, 40], 1)[0].1, 20);
+        assert_eq!(queue.ready(&[20, 40], 1)[0].after, 20);
         queue.finish(1, 40, 0).unwrap();
-        assert_eq!(queue.ready(&[20, 50], 1)[0].1, 20);
+        assert_eq!(queue.ready(&[20, 50], 1)[0].after, 20);
         queue.finish(1, 50, 16).unwrap();
-        assert_eq!(queue.ready(&[20, 60], 1)[0].1, 50);
+        assert_eq!(queue.ready(&[20, 60], 1)[0].after, 50);
         assert_eq!(queue.through(60), 10);
         assert_eq!(queue.lanes[1].bytes, 24);
         queue.finish(1, 60, 0).unwrap();
@@ -921,7 +1162,7 @@ mod tests {
         assert_eq!(
             ready
                 .iter()
-                .map(|(i, from, end, _)| (*i, *from, *end))
+                .map(|lane| (lane.index, lane.after, lane.end))
                 .collect::<Vec<_>>(),
             vec![(1, 10, 40)]
         );
@@ -931,7 +1172,7 @@ mod tests {
         assert_eq!(
             ready
                 .iter()
-                .map(|(i, from, end, _)| (*i, *from, *end))
+                .map(|lane| (lane.index, lane.after, lane.end))
                 .collect::<Vec<_>>(),
             vec![(0, 10, 20), (1, 40, 60)]
         );
@@ -961,7 +1202,7 @@ mod tests {
         assert_eq!(
             ready
                 .iter()
-                .map(|(i, from, _, _)| (*i, *from))
+                .map(|lane| (lane.index, lane.after))
                 .collect::<Vec<_>>(),
             vec![(1, 20), (2, 20)]
         );

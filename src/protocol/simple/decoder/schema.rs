@@ -1,3 +1,4 @@
+use crate::compat::mysql::{self, identifier};
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
 #[cfg(test)]
@@ -13,49 +14,9 @@ pub struct Schema {
     #[cfg(test)]
     sql: OnceLock<[String; 3]>,
 }
-fn identifier(name: &str) -> Value {
-    json!({"O":name,"L":crate::filter::simple_lowercase(name)})
-}
-fn mysql_type(name: &str) -> u8 {
-    match name
-        .replacen("blob", "text", 1)
-        .replacen("binary", "char", 1)
-        .as_str()
-    {
-        "tinyint" => 1,
-        "smallint" => 2,
-        "int" => 3,
-        "float" => 4,
-        "double" => 5,
-        "null" => 6,
-        "timestamp" => 7,
-        "bigint" => 8,
-        "mediumint" => 9,
-        "date" => 10,
-        "time" => 11,
-        "datetime" => 12,
-        "year" => 13,
-        "varchar" => 15,
-        "bit" => 16,
-        "vector" => 225,
-        "json" => 245,
-        "decimal" => 246,
-        "enum" => 247,
-        "set" => 248,
-        "tinytext" => 249,
-        "mediumtext" => 250,
-        "longtext" => 251,
-        "text" => 252,
-        "var_string" => 253,
-        "char" => 254,
-        "geometry" => 255,
-        _ => 0,
-    }
-}
 impl Schema {
     pub fn build(wire: &Value) -> Result<Self> {
-        let defaults: Value =
-            serde_json::from_str(include_str!("../../canal/decoder/metadata-defaults.json"))?;
+        let defaults = &*mysql::DEFAULTS;
         let mut native = defaults["table"].clone();
         let schema = wire["schema"]
             .as_str()
@@ -84,28 +45,28 @@ impl Schema {
         {
             let name = raw["name"].as_str().context("Simple column name")?;
             let field = &raw["dataType"];
-            let tp = mysql_type(field["mysqlType"].as_str().context("Simple MySQL type")?);
+            let tp = mysql::type_code(field["mysqlType"].as_str().context("Simple MySQL type")?);
             let charset = field["charset"].as_str().unwrap_or_default();
-            let mut flags = u64::from(field["unsigned"] == true) * 32
-                | u64::from(field["zerofill"] == true) * 64
+            let mut flags = (u64::from(field["unsigned"] == true) * mysql::UNSIGNED)
+                | (u64::from(field["zerofill"] == true) * mysql::ZEROFILL)
                 | u64::from(raw["nullable"] != true);
             if charset == "binary"
                 && matches!(tp, 7 | 10 | 11 | 12 | 14 | 15 | 225 | 245 | 249..=252 | 254)
             {
-                flags |= 128;
+                flags |= mysql::BINARY;
             }
             for index in indexes {
                 let names = index["columns"].as_array().unwrap_or(&empty);
                 if names.iter().any(|n| n == name) {
                     flags |= if index["primary"] == true {
-                        2
+                        mysql::PRIMARY_KEY
                     } else if index["unique"] != true {
-                        8
+                        mysql::MULTIPLE_KEY
                     } else if names.first().is_some_and(|n| n == name) {
                         if names.len() > 1 {
-                            8
+                            mysql::MULTIPLE_KEY
                         } else {
-                            4
+                            mysql::UNIQUE_KEY
                         }
                     } else {
                         0

@@ -486,12 +486,16 @@ async fn flush(
     Ok(())
 }
 
-/// One SQL transaction owns the complete range and its original checkpoint.
-/// Filtering precedes compaction; source records and decisions remain in the
-/// sorter until the caller knows COMMIT succeeded, including all retry paths.
-#[allow(clippy::too_many_arguments)]
-pub(crate) async fn stream(
-    down: &mut MySqlConnection,
+struct CompactionPlan {
+    index: HashMap<i64, usize>,
+    summaries: BTreeMap<Group, Summary>,
+    planned: Option<PlannedRows>,
+    original_inserts: bool,
+    total: u64,
+    size: u64,
+}
+
+async fn plan_range(
     tables: &[&Table],
     jobs: &Table,
     pipeline: &mut Pipeline,
@@ -499,64 +503,15 @@ pub(crate) async fn stream(
     end: u64,
     control: &mut Control,
     pd: &mut Pd,
-) -> Result<u64> {
-    // SQL writers have already refreshed DDL state in prepare.
-    // Size their complete range before sending any DML, using the plan pass
-    // when compaction already visits every accepted original record.
-    let size_in_stream = control.mq.is_none() && control.sql_transport.needs_range_size();
-    let Some(first) = pipeline.store.next_stamp(start, end).await? else {
-        if size_in_stream {
-            control
-                .sql_transport
-                .begin_range(0, control.sorter.memory_quota_bytes);
-        }
-        return Ok(0);
-    };
-    // A single source commit retains bounded event-local execution. In a
-    // resolved range, each physical table chooses its own execution path.
-    if pipeline.store.next_stamp(first, end).await?.is_none() {
-        if size_in_stream {
-            // The event planning pass sees the full range once, before any DML.
-            return sql_batch::stream_selected(
-                down, tables, jobs, pipeline, first, control, pd, None, true,
-            )
-            .await;
-        }
-        return crate::delivery::stream_rows(down, tables, jobs, pipeline, first, control, pd)
-            .await;
-    }
-    if !control.sql_batch.enabled {
-        if size_in_stream {
-            let size = crate::sql_writer::scan_rows(
-                pipeline, tables, jobs, start, end, control, pd, false,
-            )
-            .await?;
-            control
-                .sql_transport
-                .begin_range(size, control.sorter.memory_quota_bytes);
-        }
-        let mut cursor = start;
-        let mut count = 0;
-        while let Some(ts) = pipeline.store.next_stamp(cursor, end).await? {
-            count += crate::delivery::stream_rows(down, tables, jobs, pipeline, ts, control, pd).await?;
-            cursor = ts;
-        }
-        return Ok(count);
-    }
+) -> Result<CompactionPlan> {
+    let budget = control.sorter.memory_quota_bytes as usize / 16;
     let index = Table::record_table_index(tables.iter().copied());
     let mut summaries = BTreeMap::<Group, Summary>::new();
-    let budget = control.sorter.memory_quota_bytes as usize / 16;
     let mut planned = control.sql_writer.local_inserts.take();
     let original_inserts = planned.is_some();
-    let decisions = if original_inserts {
-        sql_batch::PlanSource::OriginalInserts
-    } else {
-        sql_batch::PlanSource::Sorter
-    };
     let mut scan = crate::sorter::ScanWindow::new(Some(start), end);
     let mut total = 0;
     let mut size = 0u64;
-    let prior_bytes = control.sink_batch_bytes;
     let mut observe = |key: Group, row: &Raw, plan: Plan, replicating: u64, synced_ts: &mut u64| {
         size = size.saturating_add(crate::sql_writer::raw_kv_size(row));
         *synced_ts = (*synced_ts).max(row.commit_ts);
@@ -635,6 +590,216 @@ pub(crate) async fn stream(
             }
         }
     }
+    Ok(CompactionPlan {
+        index,
+        summaries,
+        planned,
+        original_inserts,
+        total,
+        size,
+    })
+}
+
+// The first group component is the logical table. Its partitions are contiguous.
+fn logical_tables(summaries: &BTreeMap<Group, Summary>) -> impl Iterator<Item = usize> + '_ {
+    let mut previous = None;
+    summaries
+        .keys()
+        .filter_map(move |&(index, _)| (previous.replace(index) != Some(index)).then_some(index))
+}
+
+async fn validate_targets(
+    down: &mut MySqlConnection,
+    feed: &str,
+    tables: &[&Table],
+    summaries: &BTreeMap<Group, Summary>,
+    control: &Control,
+) -> Result<()> {
+    if !control.checkpoint_override && !control.allow_missing_targets {
+        return Ok(());
+    }
+    for i in logical_tables(summaries) {
+        let table = tables[i];
+        if !control.deferred_tables.contains(&table.qualified)
+            && !control.event_filter.can_ignore_ddl(table)
+        {
+            crate::bdr::validate_target(down, feed, table, control)
+                .await
+                .map_err(|e| crate::ddl::validation_error("DML target schema", e))?;
+        }
+    }
+    Ok(())
+}
+
+// Prepare text commands concurrently with the preceding request. Advance only
+// over complete commit groups successfully admitted by the same SQL writer.
+async fn render_prefix(
+    down: &mut MySqlConnection,
+    pipeline: &mut Pipeline,
+    cache: &mut PlannedRows,
+    table: &Table,
+    spec: &Spec,
+    control: &mut Control,
+    pd: &mut Pd,
+) -> Result<Option<u64>> {
+    let mut cursor = None;
+    while cache.rows.len() >= 2048 && control.sql_transport.can_render_inserts() {
+        control
+            .maintain(pd, &pipeline.feed, pipeline.checkpoint)
+            .await?;
+        if control.stopped() {
+            return Err(Stopped.into());
+        }
+        // The first request has no preceding network wait to hide its
+        // preparation. Start long replays with a smaller prefix.
+        let decode_budget = if cursor.is_none() && cache.rows.len() >= 16_384 {
+            1 << 20
+        } else {
+            4 << 20
+        };
+        let next = render_inserts(
+            cache,
+            table,
+            spec,
+            stamp(control, table),
+            control.safe_mode,
+            control.sql_writer.safe(false, 0, 0),
+            decode_budget,
+        );
+        let (sent, batch) = tokio::join!(biased; control.sql_transport.flush(down), next);
+        sent?;
+        let Some(batch) = batch else { break };
+        for command in batch.commands {
+            control.sql_transport.enqueue(down, command).await?;
+        }
+        cursor = Some(cache.rows[batch.count - 1].0.commit_ts);
+        cache.rows.drain(..batch.count);
+    }
+    Ok(cursor)
+}
+
+#[derive(Default)]
+struct TransactionEvents {
+    groups: BTreeMap<(Group, u64), (Event, usize)>,
+    bytes: usize,
+}
+
+impl TransactionEvents {
+    fn push(&mut self, key: Group, row: &Raw, change: Change, table: &Table, control: &Control) {
+        let size = bytes(&change, table);
+        let (event, event_bytes) = self.groups.entry((key, row.start_ts)).or_insert_with(|| {
+            (
+                Event {
+                    commit: row.commit_ts,
+                    replicating: stamp(control, table),
+                    rows: Vec::new(),
+                },
+                0,
+            )
+        });
+        event.rows.push(change);
+        *event_bytes = event_bytes.saturating_add(size);
+        self.bytes = self.bytes.saturating_add(size);
+    }
+}
+
+async fn flush_windows(
+    down: &mut MySqlConnection,
+    tables: &[&Table],
+    windows: BTreeMap<Group, Window>,
+    summaries: &BTreeMap<Group, Summary>,
+    spec: &Spec,
+    control: &mut Control,
+    tidb: bool,
+) -> Result<()> {
+    for (key, window) in windows {
+        flush(
+            down,
+            tables[key.0],
+            window,
+            &summaries[&key],
+            spec,
+            control,
+            tidb,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// One SQL transaction owns the complete range and its original checkpoint.
+/// Filtering precedes compaction; source records and decisions remain in the
+/// sorter until the caller knows COMMIT succeeded, including all retry paths.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn stream(
+    down: &mut MySqlConnection,
+    tables: &[&Table],
+    jobs: &Table,
+    pipeline: &mut Pipeline,
+    start: u64,
+    end: u64,
+    control: &mut Control,
+    pd: &mut Pd,
+) -> Result<u64> {
+    // SQL writers have already refreshed DDL state in prepare.
+    // Size their complete range before sending any DML, using the plan pass
+    // when compaction already visits every accepted original record.
+    let size_in_stream = control.mq.is_none() && control.sql_transport.needs_range_size();
+    let Some(first) = pipeline.store.next_stamp(start, end).await? else {
+        if size_in_stream {
+            control
+                .sql_transport
+                .begin_range(0, control.sorter.memory_quota_bytes);
+        }
+        return Ok(0);
+    };
+    // A single source commit retains bounded event-local execution. In a
+    // resolved range, each physical table chooses its own execution path.
+    if pipeline.store.next_stamp(first, end).await?.is_none() {
+        if size_in_stream {
+            // The event planning pass sees the full range once, before any DML.
+            return sql_batch::stream_selected(
+                down, tables, jobs, pipeline, first, control, pd, None, true,
+            )
+            .await;
+        }
+        return crate::delivery::stream_rows(down, tables, jobs, pipeline, first, control, pd)
+            .await;
+    }
+    if !control.sql_batch.enabled {
+        if size_in_stream {
+            let size = crate::sql_writer::scan_rows(
+                pipeline, tables, jobs, start, end, control, pd, false,
+            )
+            .await?;
+            control
+                .sql_transport
+                .begin_range(size, control.sorter.memory_quota_bytes);
+        }
+        let mut cursor = start;
+        let mut count = 0;
+        while let Some(ts) = pipeline.store.next_stamp(cursor, end).await? {
+            count +=
+                crate::delivery::stream_rows(down, tables, jobs, pipeline, ts, control, pd).await?;
+            cursor = ts;
+        }
+        return Ok(count);
+    }
+    let prior_bytes = control.sink_batch_bytes;
+    let budget = control.sorter.memory_quota_bytes as usize / 16;
+    let CompactionPlan {
+        index,
+        summaries,
+        mut planned,
+        original_inserts,
+        total,
+        size,
+    } = plan_range(tables, jobs, pipeline, start, end, control, pd).await?;
+    let decisions = if original_inserts {
+        sql_batch::PlanSource::OriginalInserts
+    } else {
+        sql_batch::PlanSource::Sorter
+    };
     if size_in_stream {
         control
             .sql_transport
@@ -643,17 +808,7 @@ pub(crate) async fn stream(
     if total == 0 {
         return Ok(0);
     }
-    for &(i, _) in summaries.keys() {
-        let table = tables[i];
-        if (control.checkpoint_override || control.allow_missing_targets)
-            && !control.deferred_tables.contains(&table.qualified)
-            && !control.event_filter.can_ignore_ddl(table)
-        {
-            crate::bdr::validate_target(down, &pipeline.feed, table, control)
-                .await
-                .map_err(|e| crate::ddl::validation_error("DML target schema", e))?;
-        }
-    }
+    validate_targets(down, &pipeline.feed, tables, &summaries, control).await?;
     control
         .mysql_delay(
             "ticdc-rs/sql/MySQLSinkHangLongTime",
@@ -688,43 +843,11 @@ pub(crate) async fn stream(
     } else {
         None
     };
-    // A single writer owns the connection and the transaction. While it
-    // waits for the previous request, build the next text commands using
-    // the same grouping, collision handling and safe-mode decisions.
     if let (Some(table), Some(cache)) = (decode_table, &mut planned) {
-        let eligible =
-            strong.values().next() == Some(&true) && !preserve_events(table, &control.event_filter);
-        while eligible && cache.rows.len() >= 2048 && control.sql_transport.can_render_inserts() {
-            control
-                .maintain(pd, &pipeline.feed, pipeline.checkpoint)
-                .await?;
-            if control.stopped() {
-                return Err(Stopped.into());
-            }
-            // The first request has no preceding network wait to hide its
-            // preparation. Start long replays with a smaller prefix.
-            let decode_budget = if cursor == start && cache.rows.len() >= 16_384 {
-                1 << 20
-            } else {
-                4 << 20
-            };
-            let next = render_inserts(
-                cache,
-                table,
-                &spec,
-                stamp(control, table),
-                control.safe_mode,
-                control.sql_writer.safe(false, 0, 0),
-                decode_budget,
-            );
-            let (sent, batch) = tokio::join!(biased; control.sql_transport.flush(down), next);
-            sent?;
-            let Some(batch) = batch else { break };
-            for command in batch.commands {
-                control.sql_transport.enqueue(down, command).await?;
-            }
-            cursor = cache.rows[batch.count - 1].0.commit_ts;
-            cache.rows.drain(..batch.count);
+        if strong.values().next() == Some(&true) && !preserve_events(table, &control.event_filter) {
+            cursor = render_prefix(down, pipeline, cache, table, &spec, control, pd)
+                .await?
+                .unwrap_or(start);
         }
     }
     let mut decoded = VecDeque::new();
@@ -762,8 +885,7 @@ pub(crate) async fn stream(
             let (rows, raw_bytes) = pipeline.store.transaction_size(ts).await?;
             raw_bytes.saturating_add(rows.saturating_mul(std::mem::size_of::<Raw>())) <= budget
         };
-        let mut events = BTreeMap::<(Group, u64), Event>::new();
-        let mut needed = 0usize;
+        let mut events = TransactionEvents::default();
         if bounded {
             let mut scan = crate::sorter::ScanWindow::new(ts.checked_sub(1), ts);
             let mut delayed = Vec::new();
@@ -811,21 +933,12 @@ pub(crate) async fn stream(
                             Some(change) => change,
                             None => change(&part, tables[key.0], &mut source, control).await?,
                         };
-                        needed = needed.saturating_add(bytes(&change, tables[key.0]));
-                        events
-                            .entry((key, row.start_ts))
-                            .or_insert_with(|| Event {
-                                commit: ts,
-                                replicating: stamp(control, tables[key.0]),
-                                rows: Vec::new(),
-                            })
-                            .rows
-                            .push(change);
+                        events.push(key, &row, change, tables[key.0], control);
                     }
-                    if !plan.original() && plan.bits() & 4 != 0 {
+                    if plan.has_deferred() {
                         delayed.push(row);
                     }
-                    if needed > budget {
+                    if events.bytes > budget {
                         bounded = false;
                         break;
                     }
@@ -839,36 +952,25 @@ pub(crate) async fn stream(
                     let key = group(&index, &row)?;
                     let part = Plan::part(&row, true);
                     let change = change(&part, tables[key.0], &mut source, control).await?;
-                    needed = needed.saturating_add(bytes(&change, tables[key.0]));
-                    events
-                        .entry((key, row.start_ts))
-                        .or_insert_with(|| Event {
-                            commit: ts,
-                            replicating: stamp(control, tables[key.0]),
-                            rows: Vec::new(),
-                        })
-                        .rows
-                        .push(change);
-                    if needed > budget {
+                    events.push(key, &row, change, tables[key.0], control);
+                    if events.bytes > budget {
                         bounded = false;
                         break;
                     }
                 }
             }
         }
-        if !bounded || held.saturating_add(needed) > budget {
-            for (key, window) in std::mem::take(&mut windows) {
-                flush(
-                    down,
-                    tables[key.0],
-                    window,
-                    &summaries[&key],
-                    &spec,
-                    control,
-                    tidb,
-                )
-                .await?;
-            }
+        if !bounded || held.saturating_add(events.bytes) > budget {
+            flush_windows(
+                down,
+                tables,
+                std::mem::take(&mut windows),
+                &summaries,
+                &spec,
+                control,
+                tidb,
+            )
+            .await?;
             held = 0;
         }
         if !bounded {
@@ -894,12 +996,7 @@ pub(crate) async fn stream(
             cursor = ts;
             continue;
         }
-        for ((key, _), event) in events {
-            let needed = event
-                .rows
-                .iter()
-                .map(|row| bytes(row, tables[key.0]))
-                .sum::<usize>();
+        for ((key, _), (event, needed)) in events.groups {
             if windows
                 .get(&key)
                 .is_some_and(|w| w.count.saturating_add(event.rows.len()) > spec.max_rows)
@@ -925,18 +1022,7 @@ pub(crate) async fn stream(
         }
         cursor = ts;
     }
-    for (key, window) in windows {
-        flush(
-            down,
-            tables[key.0],
-            window,
-            &summaries[&key],
-            &spec,
-            control,
-            tidb,
-        )
-        .await?;
-    }
+    flush_windows(down, tables, windows, &summaries, &spec, control, tidb).await?;
     // Weak/virtual handles retain the historical preimage DELETE sweep before
     // replacements in each source transaction. Other tables' windows do not
     // change that correction, and every group shares the caller's SQL COMMIT.
@@ -971,6 +1057,18 @@ mod schema_version_tests {
     use crate::sorter;
     use serde_json::{json, Value};
     use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn target_validation_visits_each_logical_table_once_per_range() {
+        let mut groups = BTreeMap::new();
+        assert_eq!(logical_tables(&groups).count(), 0);
+        for key in [(3, 12), (1, 17), (3, 4), (1, 19), (6, 22)] {
+            groups.insert(key, Summary::default());
+        }
+        for _ in 0..2 {
+            assert_eq!(logical_tables(&groups).collect::<Vec<_>>(), [1, 3, 6]);
+        }
+    }
 
     #[tokio::test]
     #[ignore = "requires SQL_PREDICATE_TEST_SOCKET pointing to an isolated MySQL"]

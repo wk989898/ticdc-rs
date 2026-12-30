@@ -52,7 +52,7 @@ impl Interval {
         );
         scan.table = span
             .map(|s| s.table_id as u64)
-            .or_else(|| match self.ranges.as_slice() {
+            .or(match self.ranges.as_slice() {
                 [only] => Some(only.span.table_id as u64),
                 _ => None,
             });

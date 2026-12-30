@@ -1157,7 +1157,8 @@ mod tests {
             let bytes = compression.encode(vec![b'x'; 4096]).unwrap();
             assert!(decompress(compression, &bytes, 100).is_err());
         }
-        for value in [r#"{"ts":1,"t":1,"ccl":"file:///x"}"#] {
+        {
+            let value = r#"{"ts":1,"t":1,"ccl":"file:///x"}"#;
             let mut key = 1u64.to_be_bytes().to_vec();
             key.extend((value.len() as u64).to_be_bytes());
             key.extend(value.bytes());

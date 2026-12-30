@@ -125,27 +125,26 @@ impl GcpDecryptorFactory for GcpFactory {
         let tls = Arc::new(tls);
         let endpoint =
             tonic::transport::Endpoint::from_shared(format!("http://{host}"))?.origin(uri);
-        let channel =
-            endpoint.connect_with_connector_lazy(tower::service_fn(move |uri: Uri| {
-                let tls = tls.clone();
-                async move {
-                    let socket = crate::tls::proxy::connect(&uri, true).await?;
-                    let host = uri
-                        .host()
-                        .context("missing GCP KMS host")?
-                        .trim_start_matches('[')
-                        .trim_end_matches(']');
-                    let name = rustls::pki_types::ServerName::try_from(host.to_owned())?;
-                    let stream = tokio_rustls::TlsConnector::from(tls)
-                        .connect(name, socket)
-                        .await?;
-                    anyhow::ensure!(
-                        stream.get_ref().1.alpn_protocol() == Some(b"h2"),
-                        "GCP KMS peer did not negotiate HTTP/2"
-                    );
-                    Ok::<_, anyhow::Error>(hyper_util::rt::TokioIo::new(stream))
-                }
-            }));
+        let channel = endpoint.connect_with_connector_lazy(tower::service_fn(move |uri: Uri| {
+            let tls = tls.clone();
+            async move {
+                let socket = crate::tls::proxy::connect(&uri, true).await?;
+                let host = uri
+                    .host()
+                    .context("missing GCP KMS host")?
+                    .trim_start_matches('[')
+                    .trim_end_matches(']');
+                let name = rustls::pki_types::ServerName::try_from(host.to_owned())?;
+                let stream = tokio_rustls::TlsConnector::from(tls)
+                    .connect(name, socket)
+                    .await?;
+                anyhow::ensure!(
+                    stream.get_ref().1.alpn_protocol() == Some(b"h2"),
+                    "GCP KMS peer did not negotiate HTTP/2"
+                );
+                Ok::<_, anyhow::Error>(hyper_util::rt::TokioIo::new(stream))
+            }
+        }));
         let (closed, _) = watch::channel(false);
         Ok(Arc::new(Gcp {
             channel: Mutex::new(Some(channel)),

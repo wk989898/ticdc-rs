@@ -231,7 +231,8 @@ where
                     }
                     if let Some(part) = plan.emitted(row, phase) {
                         let size = part.encoded_len();
-                        control.sink_batch_bytes = control.sink_batch_bytes.saturating_add(size as u64);
+                        control.sink_batch_bytes =
+                            control.sink_batch_bytes.saturating_add(size as u64);
                         if !pending.is_empty()
                             && (table != index
                                 || pending.len() == 256
@@ -527,13 +528,13 @@ mod tests {
         let second = row(2, 2, 10);
         let last = row(1, 3, 20);
         let limit = first.encoded_len() + second.encoded_len();
-        assert!(!buffer.full_with(&[first.clone()], limit));
+        assert!(!buffer.full_with(std::slice::from_ref(&first), limit));
         buffer.push(0, vec![first.clone()]);
-        assert!(!buffer.full_with(&[second.clone()], limit));
+        assert!(!buffer.full_with(std::slice::from_ref(&second), limit));
         buffer.push(1, vec![second.clone()]);
-        assert!(buffer.full_with(&[last.clone()], limit));
+        assert!(buffer.full_with(std::slice::from_ref(&last), limit));
         assert_eq!(buffer.take(), vec![(0, vec![first]), (1, vec![second])]);
-        assert!(!buffer.full_with(&[last.clone()], limit));
+        assert!(!buffer.full_with(std::slice::from_ref(&last), limit));
         buffer.push(0, vec![last.clone()]);
         assert_eq!(buffer.take(), vec![(0, vec![last])]);
         assert_eq!((buffer.rows, buffer.bytes), (0, 0));
@@ -632,7 +633,7 @@ mod tests {
 
     #[tokio::test]
     async fn kafka_catalog_window_keeps_interleaved_row_bytes_and_the_ddl_boundary() {
-        let expected = vec![row(1, 1, 10), row(2, 2, 20), row(1, 3, 25)];
+        let expected = [row(1, 1, 10), row(2, 2, 20), row(1, 3, 25)];
         let mut input = expected
             .iter()
             .cloned()
@@ -896,9 +897,9 @@ mod tests {
             catalog.add(table).unwrap();
         }
         let mut config = crate::worker::Config::from_env().unwrap();
-        config.mq = Some(crate::mq::Spec::Kafka(
+        config.mq = Some(crate::mq::Spec::Kafka(Box::new(
             crate::kafka::Spec::parse("kafka://127.0.0.1:9092/events", vec![]).unwrap(),
-        ));
+        )));
         assert_eq!(
             crate::dispatcher::batch_end(
                 &config,

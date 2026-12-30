@@ -1,4 +1,5 @@
 //! Reconstruct the consumer's synthetic TiDB columns from Canal mysqlType.
+use crate::compat::mysql::{self, identifier};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -61,46 +62,10 @@ impl Schema {
     }
 }
 
-fn identifier(name: &str) -> Value {
-    json!({"O":name,"L":crate::filter::simple_lowercase(name)})
-}
-
 fn basic_type(raw: &str) -> u8 {
     let raw = raw.strip_prefix("unsigned ").unwrap_or(raw);
     let end = raw.find(['(', ' ']).unwrap_or(raw.len());
-    let basic = raw[..end]
-        .replacen("blob", "text", 1)
-        .replacen("binary", "char", 1);
-    match basic.as_str() {
-        "bit" => 16,
-        "text" => 252,
-        "date" => 10,
-        "datetime" => 12,
-        "decimal" => 246,
-        "double" => 5,
-        "enum" => 247,
-        "float" => 4,
-        "geometry" => 255,
-        "vector" => 225,
-        "mediumint" => 9,
-        "json" => 245,
-        "int" => 3,
-        "bigint" => 8,
-        "longtext" => 251,
-        "mediumtext" => 250,
-        "null" => 6,
-        "set" => 248,
-        "smallint" => 2,
-        "char" => 254,
-        "time" => 11,
-        "timestamp" => 7,
-        "tinyint" => 1,
-        "tinytext" => 249,
-        "varchar" => 15,
-        "var_string" => 253,
-        "year" => 13,
-        _ => 0,
-    }
+    mysql::type_code(&raw[..end])
 }
 
 fn default_dimensions(tp: u8) -> (i64, i64) {
@@ -172,7 +137,7 @@ pub(super) fn build(
     mysql_types: &BTreeMap<String, String>,
     primary_keys: &BTreeSet<String>,
 ) -> Result<Schema> {
-    let defaults: Value = serde_json::from_str(include_str!("metadata-defaults.json"))?;
+    let defaults = &*mysql::DEFAULTS;
     let mut metadata = defaults["table"].clone();
     metadata["id"] = json!(id);
     metadata["name"] = identifier(table);
@@ -183,9 +148,10 @@ pub(super) fn build(
         let tp = basic_type(raw);
         let binary = raw.contains("blob") || raw.contains("binary");
         let primary = primary_keys.contains(name);
-        let flags = u64::from(binary) * 128
-            | u64::from(primary) * 7
-            | u64::from(raw.contains("unsigned")) * 32;
+        let primary_flags = mysql::NOT_NULL | mysql::PRIMARY_KEY | mysql::UNIQUE_KEY;
+        let flags = (u64::from(binary) * mysql::BINARY)
+            | (u64::from(primary) * primary_flags)
+            | (u64::from(raw.contains("unsigned")) * mysql::UNSIGNED);
         let (length, mut fraction) = dimensions(raw, tp)?;
         if matches!(tp, 7 | 10 | 11 | 12) {
             fraction = temporal_fraction(raw)?;

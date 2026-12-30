@@ -2,8 +2,7 @@
 //! queue. Delivery revisions may adopt that task or the same physical queue.
 use super::*;
 
-const CREATE: &str =
-    "ticdc-rs/dispatcher-manager/BlockCreateDispatcher";
+const CREATE: &str = "ticdc-rs/dispatcher-manager/BlockCreateDispatcher";
 
 pub(super) struct Physical {
     _drain: Arc<crate::presence::drain::local::Permit>,
@@ -211,7 +210,9 @@ impl Registry {
         let registry = self.clone();
         let key = role.clone();
         let task = tokio::spawn(async move {
-            registry.construct(key, instance, updates, completed, drain).await;
+            registry
+                .construct(key, instance, updates, completed, drain)
+                .await;
         });
         actors.creating.insert(
             role.clone(),

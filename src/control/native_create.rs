@@ -646,9 +646,17 @@ pub(crate) fn redact_config(replica: &mut Value, metadata: bool) {
     }
 }
 
-pub(crate) fn model(feed: &Feed, id: &str, upstream: u64, start: u64, info: &Value) -> Value {
+fn checkpoint_fields(info: &Value, start: u64) -> (u64, String) {
     let checkpoint =
         crate::synced_status::published(info, info["checkpoint_tso"].as_u64().unwrap_or(start));
+    let time = chrono::DateTime::from_timestamp_millis((checkpoint >> 18) as i64)
+        .map(|t| t.format("%Y-%m-%d %H:%M:%S%.3f").to_string())
+        .unwrap_or_default();
+    (checkpoint, time)
+}
+
+pub(crate) fn model(feed: &Feed, id: &str, upstream: u64, start: u64, info: &Value) -> Value {
+    let (checkpoint, time) = checkpoint_fields(info, start);
     let mut replica = feed.replica.clone();
     redact_config(&mut replica, false);
     let mut result = json!({
@@ -657,8 +665,7 @@ pub(crate) fn model(feed: &Feed, id: &str, upstream: u64, start: u64, info: &Val
         "start_ts":start,"target_ts":info["target_ts"].as_u64().unwrap_or(0),
         "config":replica,"state":info["state"],
         "creator_version":feed.creator_version.as_deref().unwrap_or(VERSION),"resolved_ts":checkpoint,"checkpoint_ts":checkpoint,
-        "checkpoint_time":chrono::DateTime::from_timestamp_millis((checkpoint >> 18) as i64)
-            .map(|t|t.format("%Y-%m-%d %H:%M:%S%.3f").to_string()).unwrap_or_default(),
+        "checkpoint_time":time,
         "gid":feed.gid
     });
     if let Some(address) = info["maintainer_addr"].as_str() {
@@ -685,11 +692,17 @@ pub(crate) fn state_needed(state: &str, requested: &str) -> bool {
             ))
 }
 
-pub(crate) fn list_model(feed: &Feed, id: &str, upstream: u64, start: u64, info: &Value) -> Value {
-    let detail = model(feed, id, upstream, start, info);
-    json!({"upstream_id":upstream,"id":id,"keyspace":info["keyspace"].as_str().unwrap_or("default"),"state":detail["state"],
-        "checkpoint_tso":detail["checkpoint_ts"],"checkpoint_time":detail["checkpoint_time"],
-        "error":if info["last_error"].is_null() {&info["last_warning"]} else {&info["last_error"]}})
+pub(crate) fn list_model(id: &str, upstream: u64, start: u64, info: &Value) -> Value {
+    let (checkpoint, time) = checkpoint_fields(info, start);
+    json!({
+        "upstream_id": upstream,
+        "id": id,
+        "keyspace": info["keyspace"].as_str().unwrap_or("default"),
+        "state": info["state"],
+        "checkpoint_tso": checkpoint,
+        "checkpoint_time": time,
+        "error": if info["last_error"].is_null() { &info["last_warning"] } else { &info["last_error"] },
+    })
 }
 
 /// The Classic compatibility profile exposes status and numeric settings.
@@ -908,21 +921,15 @@ mod tests {
         };
         let warning = json!({"code":"CDC:ErrOwnerUnknown","message":"initialization unavailable"});
         let mut info = json!({"state":"warning","last_warning":warning});
-        assert_eq!(
-            list_model(&feed, "example", 42, 10, &info)["error"],
-            warning
-        );
+        assert_eq!(list_model("example", 42, 10, &info)["error"], warning);
         assert_eq!(model(&feed, "example", 42, 10, &info)["warning"], warning);
         let terminal =
             json!({"code":"CDC:ErrSnapshotLostByGC","message":"snapshot no longer retained"});
         info["last_error"] = terminal.clone();
-        assert_eq!(
-            list_model(&feed, "example", 42, 10, &info)["error"],
-            terminal
-        );
+        assert_eq!(list_model("example", 42, 10, &info)["error"], terminal);
         info["last_error"] = Value::Null;
         info["last_warning"] = Value::Null;
-        assert!(list_model(&feed, "example", 42, 10, &info)["error"].is_null());
+        assert!(list_model("example", 42, 10, &info)["error"].is_null());
     }
 
     #[tokio::test]

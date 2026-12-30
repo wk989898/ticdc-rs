@@ -18,15 +18,23 @@ async fn context(
         "[CDC:ErrAPIInvalidParam]redo scheduling requires an active changefeed"
     );
     let redo = manager.redo(id)?.context("redo is not enabled")?;
+    archive(&redo, manager.manifest.binding.cluster_id, mode).await
+}
+
+async fn archive(
+    redo: &RedoLaunch,
+    cluster_id: u64,
+    mode: Option<&str>,
+) -> Result<(String, Catalog, crate::redo::Meta)> {
     let meta = crate::redo::managed::meta(&redo.location, &redo.owner)
         .await?
         .context("redo archive is initializing")?;
     ensure!(
-        meta.capture["cluster_id"].as_u64() == Some(manager.manifest.binding.cluster_id),
+        meta.capture["cluster_id"].as_u64() == Some(cluster_id),
         "redo source cluster changed"
     );
     let feed = if writer(mode) {
-        format!("{}:redo:{}", manager.manifest.binding.cluster_id, meta.id)
+        format!("{}:redo:{}", cluster_id, meta.id)
     } else {
         crate::redo::ranges::feed(&redo.owner, &meta.id)
     };
@@ -190,21 +198,23 @@ pub(super) async fn change(
     }
     Ok(Some(Json(json!({}))))
 }
-async fn inventory(
-    manager: &Manager,
-    id: &str,
+pub(super) async fn inventory(
+    source: &super::inventory::Target,
     mode: Option<&str>,
 ) -> Result<BTreeMap<String, (String, i64)>> {
-    super::inventory::read(|| inventory_once(manager, id, mode)).await
+    super::inventory::read(|| inventory_once(source, mode)).await
 }
 async fn inventory_once(
-    manager: &Manager,
-    id: &str,
+    source: &super::inventory::Target,
     mode: Option<&str>,
 ) -> Result<BTreeMap<String, (String, i64)>> {
-    let (feed, _, meta) = context(manager, id, mode).await?;
-    let authority = manager
-        .base
+    ensure!(
+        source.active(),
+        "[CDC:ErrAPIInvalidParam]redo scheduling requires an active changefeed"
+    );
+    let redo = source.redo.as_ref().context("redo is not enabled")?;
+    let (feed, _, meta) = archive(redo, source.cluster_id, mode).await?;
+    let authority = source
         .authority
         .as_ref()
         .context("coordinator has no authority")?;
@@ -216,7 +226,7 @@ async fn inventory_once(
         revisions.push((crate::redo::topology::key(&feed), pending_revision));
     }
     let parent = authority
-        .assignment(&manager.key(id))
+        .assignment(&source.feed)
         .await?
         .context("maintainer assignment absent")?
         .1;
@@ -304,41 +314,10 @@ async fn inventory_once(
     if !writer(mode) {
         roles.insert(format!("{feed}/publisher"), (capture, 0));
     }
-    revisions.push((manager.key(id), parent));
+    revisions.push((source.feed.clone(), parent));
     if !authority.assignments_unchanged(&revisions).await? {
         return Err(super::inventory::Changed("redo").into());
     }
     authority.check().await?;
     Ok(roles)
-}
-
-pub(super) async fn count(
-    manager: &Manager,
-    id: &str,
-    mode: Option<&str>,
-) -> Result<Json<Value>, ApiError> {
-    Ok(Json(
-        json!({"count":inventory(manager,id,mode).await?.len()}),
-    ))
-}
-
-pub(super) async fn tables(
-    manager: &Manager,
-    id: &str,
-    mode: Option<&str>,
-) -> Result<Json<Value>, ApiError> {
-    let mut nodes = BTreeMap::<String, Vec<i64>>::new();
-    for (capture, table) in inventory(manager, id, mode).await?.into_values() {
-        // Native GetTables appends one physical table ID per dispatcher,
-        // including table0 for the trigger. Split replicas are not deduplicated.
-        nodes.entry(capture).or_default().push(table);
-    }
-    let items = nodes
-        .into_iter()
-        .map(|(node_id, mut table_ids)| {
-            table_ids.sort_unstable();
-            json!({"node_id":node_id,"table_ids":table_ids})
-        })
-        .collect::<Vec<_>>();
-    Ok(Json(json!({"total":items.len(),"items":items})))
 }

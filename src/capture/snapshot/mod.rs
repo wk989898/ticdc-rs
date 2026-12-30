@@ -412,7 +412,13 @@ pub async fn run(
         }
         drop(scan);
         if !exhausted {
-            fetch_limit = next_fetch_limit(fetch_limit, batch_size, rows.len(), bytes, control.sorter.batch_bytes());
+            fetch_limit = next_fetch_limit(
+                fetch_limit,
+                batch_size,
+                rows.len(),
+                bytes,
+                control.sorter.batch_bytes(),
+            );
         }
         control.stats.batch(rows.len(), bytes);
         let partition_done = exhausted && rows.len() < batch_size;
@@ -560,16 +566,19 @@ pub async fn run(
         sqlx::query("UPDATE tidb_cdc.snapshots SET last_key=?,done=?,rows_copied=rows_copied+? WHERE feed=?")
             .bind(&next).bind(done).bind(rows.len() as u64).bind(feed).execute(&mut *tx).await?;
         tx.commit().await?;
-        control.stats.telemetry.record("snapshot", started.elapsed(), true, rows.len() as u64, bytes as u64);
+        control.stats.telemetry.record(
+            "snapshot",
+            started.elapsed(),
+            true,
+            rows.len() as u64,
+            bytes as u64,
+        );
         cursor = next;
         if partitioned && partition_done && !done {
             part += 1;
         }
         copied += rows.len() as u64;
-        log::info!(
-            "snapshot batch rows={} copied={copied} ts={ts}",
-            rows.len()
-        );
+        log::info!("snapshot batch rows={} copied={copied} ts={ts}", rows.len());
         if done {
             log::info!(
                 "snapshot complete table={} rows={copied} ts={ts}; CDC resumes from the same TSO",

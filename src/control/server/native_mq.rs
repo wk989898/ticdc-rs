@@ -4,17 +4,17 @@
 use super::{native_config::Update, *};
 
 pub(super) enum BindingChange {
-    Storage(crate::storage::ScopeUpdate),
-    Broker(crate::mq::topic_group::ScopeUpdate),
+    Storage(Box<crate::storage::ScopeUpdate>),
+    Broker(Box<crate::mq::topic_group::ScopeUpdate>),
     Mq(crate::mq::BindingUpdate),
 }
 
 impl BindingChange {
     fn pending(entry: &Entry) -> Option<Self> {
         if let Some(update) = &entry.storage_scope_update {
-            Some(Self::Storage(update.clone()))
+            Some(Self::Storage(Box::new(update.clone())))
         } else if let Some(update) = &entry.broker_scope_update {
-            Some(Self::Broker(update.clone()))
+            Some(Self::Broker(Box::new(update.clone())))
         } else {
             entry.mq_rebind.clone().map(Self::Mq)
         }
@@ -259,11 +259,11 @@ impl Update<'_> {
             entry.target_ts = target;
         }
         entry.kafka = match &new_mq {
-            crate::mq::Spec::Kafka(s) => Some(s.clone()),
+            crate::mq::Spec::Kafka(s) => Some(s.as_ref().clone()),
             _ => None,
         };
         entry.pulsar = match &new_mq {
-            crate::mq::Spec::Pulsar(s) => Some(s.clone()),
+            crate::mq::Spec::Pulsar(s) => Some(s.as_ref().clone()),
             _ => None,
         };
         entry.sorter.memory_quota_bytes = prepared.replica["memory_quota"].as_u64().unwrap();

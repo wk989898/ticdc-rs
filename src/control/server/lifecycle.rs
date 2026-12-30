@@ -50,14 +50,22 @@ impl Manager {
     pub(super) fn reserve_lifecycle(&mut self, id: &str) -> Result<Arc<()>, ApiError> {
         self.require_idle_lifecycle(id)?;
         let permit = Arc::new(());
-        self.lifecycle_reservations.insert(id.to_owned(), Arc::downgrade(&permit));
+        self.lifecycle_reservations
+            .insert(id.to_owned(), Arc::downgrade(&permit));
         Ok(permit)
     }
 
     pub(super) fn require_no_lifecycle(&self, id: &str) -> std::result::Result<(), ApiError> {
         self.check_lifecycle_reservation(id)?;
-        if self.lifecycle.get(id).is_some_and(|task| !task.handle.is_finished()) {
-            return Err(ApiError(StatusCode::CONFLICT, "changefeed lifecycle operation is still draining".into()));
+        if self
+            .lifecycle
+            .get(id)
+            .is_some_and(|task| !task.handle.is_finished())
+        {
+            return Err(ApiError(
+                StatusCode::CONFLICT,
+                "changefeed lifecycle operation is still draining".into(),
+            ));
         }
         Ok(())
     }
@@ -115,20 +123,21 @@ impl Manager {
 
     pub(super) fn retry_lifecycles(&mut self, state: &Shared) {
         self.lifecycle.retain(|_, task| !task.handle.is_finished());
-        self.lifecycle_reservations.retain(|_, permit| permit.strong_count() > 0);
+        self.lifecycle_reservations
+            .retain(|_, permit| permit.strong_count() > 0);
         let ids = self
             .manifest
             .feeds
             .iter()
             .filter(|(id, entry)| {
-                !self
-                    .lifecycle
+                self.lifecycle
                     .get(*id)
-                    .is_some_and(|task| !task.handle.is_finished())
+                    .is_none_or(|task| task.handle.is_finished())
                     && !self.lifecycle_reserved(id)
                     && !self.recovery.pending_startup(id)
                     && (!self.recovery.failures.contains_key(*id)
-                        || entry.state == "removing" || entry.draining)
+                        || entry.state == "removing"
+                        || entry.draining)
                     && !self.recovery.fencing(id)
                     && (entry.state == "removing"
                         || entry.resume.is_some()
@@ -165,7 +174,9 @@ async fn finish(state: &Shared, id: &str) -> Result<()> {
     let resume = if !removing && manager.manifest.feeds[id].resume.is_some() {
         let entry = &manager.manifest.feeds[id];
         ensure!(
-            entry.mq_rebind.is_none() && entry.storage_scope_update.is_none() && entry.broker_scope_update.is_none(),
+            entry.mq_rebind.is_none()
+                && entry.storage_scope_update.is_none()
+                && entry.broker_scope_update.is_none(),
             "reconcile the sink update before recovering a checkpoint reset"
         );
         Some(manager.resume_target(id)?)

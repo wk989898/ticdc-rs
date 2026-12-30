@@ -338,7 +338,7 @@ mod tests {
         let persisted = serde_json::to_value(&spec).unwrap();
         assert_eq!(
             serde_json::from_value::<crate::kafka::Spec>(persisted).unwrap(),
-            spec
+            *spec
         );
         let legacy = crate::kafka::Spec::parse("kafka://localhost/events", vec![]).unwrap();
         assert!(serde_json::to_value(&legacy)

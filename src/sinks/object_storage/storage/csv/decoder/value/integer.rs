@@ -27,7 +27,7 @@ pub(super) fn unsigned(text: &[u8], base_zero: bool) -> Result<u64, &'static str
     for (index, &b) in digits.iter().enumerate() {
         if b == b'_' && base_zero {
             if !(index == 0 && prefixed || index > 0 && digit(digits[index - 1]).is_some())
-                || !digits.get(index + 1).is_some_and(|&b| digit(b).is_some())
+                || digits.get(index + 1).is_none_or(|&b| digit(b).is_none())
             {
                 return Err("invalid CSV integer separator");
             }

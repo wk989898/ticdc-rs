@@ -201,8 +201,14 @@ pub(crate) async fn write_session(
     // AUTO_RANDOM values. Placement policies belong to the source cluster.
     sqlx::Executor::execute(&mut *connection, "SET SESSION foreign_key_checks=0").await?;
     for (enabled, statement) in [
-        (variables.auto_random, "SET SESSION allow_auto_random_explicit_insert=1"),
-        (variables.placement, "SET SESSION tidb_placement_mode='ignore'"),
+        (
+            variables.auto_random,
+            "SET SESSION allow_auto_random_explicit_insert=1",
+        ),
+        (
+            variables.placement,
+            "SET SESSION tidb_placement_mode='ignore'",
+        ),
     ] {
         if enabled {
             sqlx::Executor::execute(&mut *connection, statement).await?;

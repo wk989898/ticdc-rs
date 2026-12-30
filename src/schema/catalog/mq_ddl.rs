@@ -14,7 +14,7 @@ pub(super) async fn bind_participants(
     let barrier = crate::dispatcher::barrier(feed);
     let observed = parent.assignment(&barrier).await?;
     ensure!(
-        !observed.as_ref().is_some_and(|(value, _)| value == b"true"),
+        observed.as_ref().is_none_or(|(value, _)| value != b"true"),
         "MQ DDL routing is draining"
     );
     let mut bindings = std::collections::BTreeMap::from([(

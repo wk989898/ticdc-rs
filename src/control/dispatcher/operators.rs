@@ -2,8 +2,7 @@
 //! journal only after the corresponding local lifecycle transition completes.
 use super::*;
 
-pub(super) const BLOCK_CREATE: &str =
-    "ticdc-rs/dispatcher-manager/BlockCreateDispatcher";
+pub(super) const BLOCK_CREATE: &str = "ticdc-rs/dispatcher-manager/BlockCreateDispatcher";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -369,7 +368,9 @@ impl Service {
     pub(crate) fn prune_drain_work(&self) {
         let mut registry = self.span_actors.lock().unwrap();
         registry.actors.retain(|_, actor| !actor.task.is_finished());
-        registry.creations.retain(|_, creation| !creation.task.is_finished());
+        registry
+            .creations
+            .retain(|_, creation| !creation.task.is_finished());
     }
     // Acceptance is independent of physical construction and HTTP lifetime.
     // In particular, another CREATE can be accepted while this gate is paused.
@@ -455,9 +456,10 @@ impl Service {
                 // block/PASS RPCs own real fenced intent roles, but do not
                 // create SQL row writers or publish range data checkpoints.
                 ensure!(
-                    member.header.operation.permits_span_sink(
-                        member.config.mq.as_ref(), &member.config.downstream,
-                    ),
+                    member
+                        .header
+                        .operation
+                        .permits_span_sink(member.config.mq.as_ref(), &member.config.downstream,),
                     "invalid MQ DDL participant"
                 );
                 continue;

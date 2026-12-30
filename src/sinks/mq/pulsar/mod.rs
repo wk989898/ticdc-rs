@@ -434,7 +434,6 @@ impl Spec {
             Ok(())
         })
     }
-
 }
 
 #[cfg(test)]
@@ -525,11 +524,7 @@ pub(crate) fn warning_code(error: &anyhow::Error) -> Option<&'static str> {
     })
 }
 async fn dml_send(feed: &str, send: impl std::future::Future<Output = Result<()>>) -> Result<()> {
-    if crate::failpoints::active(
-        "ticdc-rs/pulsar/PulsarSinkAsyncSendError",
-    )
-    .await
-    {
+    if crate::failpoints::active("ticdc-rs/pulsar/PulsarSinkAsyncSendError").await {
         log::info!("PulsarSinkAsyncSendError error injected changefeed={feed}");
         return Err(InjectedSend.into());
     }
@@ -1039,7 +1034,11 @@ impl Pulsar {
                         let mask = plans.decode_mask(table, selector, Some(plan));
                         let mut buffers = crate::codec::TypedBuffers::default();
                         for row in rows {
-                            let raw = if row.op_type == 2 { &row.old_value } else { &row.value };
+                            let raw = if row.op_type == 2 {
+                                &row.old_value
+                            } else {
+                                &row.value
+                            };
                             if raw.is_empty() {
                                 continue;
                             }
@@ -1058,19 +1057,28 @@ impl Pulsar {
                                 } else {
                                     partition.index(names.len(), true)
                                 };
-                                self.enqueue_dml(state, &mut receipts, &names[index], &partition.key, message).await?;
+                                self.enqueue_dml(
+                                    state,
+                                    &mut receipts,
+                                    &names[index],
+                                    &partition.key,
+                                    message,
+                                )
+                                .await?;
                             }
                         }
                     } else {
                         let key = format!("{}.{}", table.db, table.name);
                         let partition = &names[table_hash(&key) as usize % names.len()];
                         for message in messages {
-                            self.enqueue_dml(state, &mut receipts, partition, &key, message).await?;
+                            self.enqueue_dml(state, &mut receipts, partition, &key, message)
+                                .await?;
                         }
                     }
                 }
                 receipts.finish().await.map_err(dml_error)
-            }.await;
+            }
+            .await;
             if result.is_err() {
                 self.reset(&mut guard).await;
             }
@@ -1231,10 +1239,15 @@ impl Pulsar {
         let topics = if member.is_some() {
             vec![self.spec.topic.clone()]
         } else if let Some(router) = &self.native_router {
-            router.active_topics(names.iter().copied(), &self.spec.topic)?
-                .iter().map(|topic|topic_name(topic)).collect::<Result<Vec<_>>>()?
+            router
+                .active_topics(names.iter().copied(), &self.spec.topic)?
+                .iter()
+                .map(|topic| topic_name(topic))
+                .collect::<Result<Vec<_>>>()?
         } else {
-            crate::mq::checkpoint::topics(names, &self.spec.topic, |db, table| self.route(db, table))?
+            crate::mq::checkpoint::topics(names, &self.spec.topic, |db, table| {
+                self.route(db, table)
+            })?
         };
         self.broadcast(&topics, Some(&message)).await
     }
@@ -1978,13 +1991,15 @@ mod native_wire_tests {
     impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send> Stream for T {}
     type Writer = Box<dyn tokio::io::AsyncWrite + Unpin + Send>;
 
+    type AuthenticationLog = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
+
     pub(super) struct Peer {
         pub(super) uri: String,
         stop: watch::Sender<bool>,
         task: tokio::task::JoinHandle<()>,
         sends: Arc<AtomicUsize>,
         frames: Arc<Mutex<Vec<Vec<u8>>>>,
-        pub(super) authentication: Arc<Mutex<Vec<(String, Vec<u8>)>>>,
+        pub(super) authentication: AuthenticationLog,
     }
 
     async fn reply(writer: &Arc<Mutex<Writer>>, command: BaseCommand) {
@@ -2068,7 +2083,7 @@ mod native_wire_tests {
                                 tokio::time::sleep(handshake_delay).await;
                                 BaseCommand { r#type: Type::Connected as i32,
                                     connected: Some(proto::CommandConnected { server_version: "owned-fixture".into(),
-                                        protocol_version: Some(21), max_message_size: Some(5 * 1024 * 1024), ..Default::default() }), ..Default::default() }
+                                        protocol_version: Some(21), max_message_size: Some(5 * 1024 * 1024) }), ..Default::default() }
                             },
                             Type::PartitionedMetadata => BaseCommand { r#type: Type::PartitionedMetadataResponse as i32,
                                 partition_metadata_response: Some(proto::CommandPartitionedTopicMetadataResponse {
@@ -2661,12 +2676,12 @@ mod tests {
         assert!(!selected.case_sensitive);
         assert_eq!(selected.rules[0].columns, ["id"]);
         let persisted = serde_json::to_value(&spec).unwrap();
-        assert_eq!(serde_json::from_value::<Spec>(persisted).unwrap(), spec);
+        assert_eq!(serde_json::from_value::<Spec>(persisted).unwrap(), *spec);
         let mut unselected = spec.clone();
         unselected.column_selectors = None;
         let legacy = serde_json::to_value(&unselected).unwrap();
         assert!(legacy.get("column_selectors").is_none());
-        assert_eq!(serde_json::from_value::<Spec>(legacy).unwrap(), unselected);
+        assert_eq!(serde_json::from_value::<Spec>(legacy).unwrap(), *unselected);
         assert_ne!(
             Pulsar::shared_topic_format(&spec).unwrap(),
             Pulsar::shared_topic_format(&unselected).unwrap()

@@ -537,7 +537,10 @@ impl Service {
             authority,
             routing_revision,
             pending: None,
-            keyspace: registry.actors.get(&ticket.role).and_then(|actor| actor.update.borrow().keyspace.clone()),
+            keyspace: registry
+                .actors
+                .get(&ticket.role)
+                .and_then(|actor| actor.update.borrow().keyspace.clone()),
         };
         let observed = if let Some(actor) = registry.actors.get_mut(&ticket.role) {
             factory.drain = actor.update.borrow().drain.clone();

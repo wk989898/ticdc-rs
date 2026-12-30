@@ -760,14 +760,37 @@ pub(crate) async fn stream_planned(
                             plan.emitted(row, phase == 2)
                         };
                         if let Some(part) = part {
-                            crate::sql_writer::apply_row(down, table, &part, phase == 0, &mut source, control)
-                                .await?;
+                            crate::sql_writer::apply_row(
+                                down,
+                                table,
+                                &part,
+                                phase == 0,
+                                &mut source,
+                                control,
+                            )
+                            .await?;
                         }
                         continue;
                     }
                     if let Some(part) = plan.emitted(row, phase == 2) {
-                        crate::sql_writer::apply_row(down, table, &part, true, &mut source, control).await?;
-                        crate::sql_writer::apply_row(down, table, &part, false, &mut source, control).await?;
+                        crate::sql_writer::apply_row(
+                            down,
+                            table,
+                            &part,
+                            true,
+                            &mut source,
+                            control,
+                        )
+                        .await?;
+                        crate::sql_writer::apply_row(
+                            down,
+                            table,
+                            &part,
+                            false,
+                            &mut source,
+                            control,
+                        )
+                        .await?;
                     }
                     continue;
                 }

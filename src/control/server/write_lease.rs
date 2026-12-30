@@ -268,9 +268,9 @@ async fn watch_session(
         };
         let reply = reply.into_inner();
         if reply.id != id
-            || !reply
+            || reply
                 .header
-                .is_some_and(|h| h.cluster_id == authority.etcd_cluster)
+                .is_none_or(|h| h.cluster_id != authority.etcd_cluster)
         {
             log::error!("capture session TTL response changed lease or cluster");
             authority.fail();

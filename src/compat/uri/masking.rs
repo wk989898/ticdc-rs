@@ -61,8 +61,7 @@ fn format_uri(uri: &Uri, redact: bool) -> String {
     if !uri.opaque.is_empty() {
         output.push_str(&uri.opaque);
     } else {
-        if (!uri.scheme.is_empty() || !uri.host.is_empty() || uri.user.is_some())
-            && !(uri.omit_host && uri.host.is_empty() && uri.user.is_none())
+        if !uri.host.is_empty() || uri.user.is_some() || (!uri.scheme.is_empty() && !uri.omit_host)
         {
             if !uri.host.is_empty() || !uri.path.is_empty() || uri.user.is_some() {
                 output.push_str("//");

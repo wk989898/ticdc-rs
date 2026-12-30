@@ -290,7 +290,7 @@ pub(crate) fn native_kafka_topic_peer(
     replica: &serde_json::Value,
     peers: impl IntoIterator<Item = super::Spec>,
 ) -> Result<bool> {
-    let candidate = super::Spec::Kafka(crate::kafka::Spec::parse_native(uri, replica)?);
+    let candidate = super::Spec::Kafka(Box::new(crate::kafka::Spec::parse_native(uri, replica)?));
     Ok(peers
         .into_iter()
         .any(|peer| same_topic(&candidate, &peer, false)))
@@ -556,7 +556,11 @@ pub(crate) async fn reconcile_feed(
     if let Some(mut record) = Record::locked(&mut tx, &topic.id()).await? {
         let prior = record.state.clone();
         record.state.reconcile_reservations(
-            &record.owner, feed, authority.coordinator_epoch, preserve_current_peers, keep,
+            &record.owner,
+            feed,
+            authority.coordinator_epoch,
+            preserve_current_peers,
+            keep,
         )?;
         if prior != record.state {
             record.save(&mut tx).await?;

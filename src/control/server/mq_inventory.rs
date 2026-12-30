@@ -20,7 +20,11 @@ pub(super) struct Snapshot {
     pub tables: BTreeMap<String, Vec<i64>>,
 }
 
-fn observe_owner(observed: &mut BTreeMap<Observed, String>, range: Observed, capture: &str) -> Result<()> {
+fn observe_owner(
+    observed: &mut BTreeMap<Observed, String>,
+    range: Observed,
+    capture: &str,
+) -> Result<()> {
     if observed.get(&range).is_some_and(|owner| owner != capture) {
         return Err(super::inventory::Changed("MQ Source").into());
     }
@@ -43,7 +47,14 @@ impl Selection {
                 layout.validate(table)?;
             }
         }
-        Ok(Self::from_physical(&tables.iter().filter(|table| table.present()).map(|table| (table.id, table.physical.clone())).collect(), plan))
+        Ok(Self::from_physical(
+            &tables
+                .iter()
+                .filter(|table| table.present())
+                .map(|table| (table.id, table.physical.clone()))
+                .collect(),
+            plan,
+        ))
     }
 
     fn from_physical(tables: &BTreeMap<i64, Vec<i64>>, plan: &Plan) -> Self {
@@ -52,7 +63,11 @@ impl Selection {
             whole: BTreeMap::new(),
         };
         for (table, physical) in tables {
-            if let Some(layout) = plan.tables.get(table).filter(|layout| &layout.physical == physical) {
+            if let Some(layout) = plan
+                .tables
+                .get(table)
+                .filter(|layout| &layout.physical == physical)
+            {
                 for replica in &layout.spans {
                     result
                         .assigned
@@ -88,7 +103,7 @@ impl Selection {
                 || session["epoch"].as_u64() != Some(identity.epoch)
                 || session["receiver"] != identity.receiver
                 || session["keyspace"] != identity.keyspace
-                || !session["checkpoint"].as_u64().is_some_and(|ts| ts > 0)
+                || session["checkpoint"].as_u64().is_none_or(|ts| ts == 0)
                 || session["resolved"].as_u64() < session["checkpoint"].as_u64()
             {
                 continue;
@@ -104,7 +119,11 @@ impl Selection {
                 };
                 let span: crate::source::Span = serde_json::from_value(session["span"].clone())?;
                 if expected.capture == capture && expected.span == span {
-                    observe_owner(observed, Observed::Assigned(assignment.table, assignment.replica), capture)?;
+                    observe_owner(
+                        observed,
+                        Observed::Assigned(assignment.table, assignment.replica),
+                        capture,
+                    )?;
                 }
             } else if session["span"].is_null() {
                 // One whole-table stream can contain several tables or
@@ -141,7 +160,9 @@ impl Selection {
         let mut tables = BTreeMap::<String, Vec<i64>>::new();
         for (range, capture) in observed {
             let table = match range {
-                Observed::Assigned(table, replica) => self.assigned[&(*table, replica.clone())].span.table_id,
+                Observed::Assigned(table, replica) => {
+                    self.assigned[&(*table, replica.clone())].span.table_id
+                }
                 Observed::Whole(physical) => *physical,
             };
             tables.entry(capture.clone()).or_default().push(table);
@@ -152,22 +173,32 @@ impl Selection {
     }
 }
 
-pub(super) async fn read(manager: &Manager, id: &str, receiver: &str, with_owners: bool, blackhole: Option<&crate::blackhole::Inventory>) -> Result<Snapshot> {
-    let authority = manager
-        .base
+pub(super) async fn read(
+    source: &super::inventory::Target,
+    receiver: &str,
+    with_owners: bool,
+    blackhole: Option<&crate::blackhole::Inventory>,
+) -> Result<Snapshot> {
+    let authority = source
         .authority
         .as_ref()
         .context("MQ inventory has no coordinator authority")?;
-    let feed = manager.key(id);
+    let feed = source.feed.clone();
     let (plan, revision) = Plan::load(authority, &feed).await?;
     let selection = match blackhole {
         Some(inventory) => Selection::from_physical(&inventory.tables, &plan),
-        None => Selection::new(&super::spans::catalog(manager, id).await?.tables()?, &plan)?,
+        None => Selection::new(
+            &super::spans::target_catalog(source).await?.tables()?,
+            &plan,
+        )?,
     };
     if selection.assigned.is_empty() && !with_owners {
         // Preserve the existing whole-table inventory contract. Logical range
         // plans require the stronger live subscription proof below.
-        return Ok(Snapshot { count: selection.len() + 1, tables: BTreeMap::new() });
+        return Ok(Snapshot {
+            count: selection.len() + 1,
+            tables: BTreeMap::new(),
+        });
     }
     let captures = authority.captures().await?;
     let client = authority
@@ -180,7 +211,7 @@ pub(super) async fn read(manager: &Manager, id: &str, receiver: &str, with_owner
         coordinator: &authority.capture_id,
         epoch: authority.coordinator_epoch,
         receiver,
-        keyspace: serde_json::to_value(&manager.manifest.feeds[id].keyspace)?,
+        keyspace: serde_json::to_value(&source.config.keyspace)?,
     };
     let mut observed = BTreeMap::new();
     for (capture, address) in &captures {
@@ -198,7 +229,10 @@ pub(super) async fn read(manager: &Manager, id: &str, receiver: &str, with_owner
     let current = match blackhole {
         // The caller re-reads the active maintainer inventory generation.
         Some(inventory) => Selection::from_physical(&inventory.tables, &current_plan),
-        None => Selection::new(&super::spans::catalog(manager, id).await?.tables()?, &current_plan)?,
+        None => Selection::new(
+            &super::spans::target_catalog(source).await?.tables()?,
+            &current_plan,
+        )?,
     };
     if revision != current_revision
         || captures != authority.captures().await?

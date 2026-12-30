@@ -1108,7 +1108,7 @@ mod pinned_mysql_writer_ddl_tests {
             .collect()
     }
     async fn markers(down: &mut MySqlConnection) -> Result<Vec<(i64, String, bool, bool)>> {
-        Ok(sqlx::query("SELECT table_id,ddl_ts,finished,is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE ticdc_cluster_id='default' AND changefeed='test/test' ORDER BY table_id").fetch_all(down).await?.iter().map(|row|Ok((row.try_get(0)?,row.try_get(1)?,row.try_get(2)?,row.try_get(3)?))).collect::<Result<_>>()?)
+        sqlx::query("SELECT table_id,ddl_ts,finished,is_syncpoint FROM tidb_cdc.ddl_ts_v1 WHERE ticdc_cluster_id='default' AND changefeed='test/test' ORDER BY table_id").fetch_all(down).await?.iter().map(|row|Ok((row.try_get(0)?,row.try_get(1)?,row.try_get(2)?,row.try_get(3)?))).collect::<Result<_>>()
     }
     #[tokio::test]
     #[ignore = "requires owned MYSQL_WRITER_DDL_TARGET, PD and WIRE"]

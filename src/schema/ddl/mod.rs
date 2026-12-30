@@ -148,7 +148,8 @@ impl crate::sql_writer::Batch for Intent<'_> {
             return Ok(0);
         };
         let rows =
-            crate::delivery::stream_rows(tx, &[self.before], jobs, pipeline, self.ts, control, pd).await?;
+            crate::delivery::stream_rows(tx, &[self.before], jobs, pipeline, self.ts, control, pd)
+                .await?;
         if rows > 0 {
             log::info!(
                 "stage {rows} DML rows at DDL timestamp {} with the intent for {}",
@@ -519,7 +520,11 @@ pub fn read_job(row: &Row, jobs: &Table) -> Result<Option<Value>> {
     read_job_with_schema_store(row, jobs, schema_store_options::configured())
 }
 
-pub(crate) fn read_job_with_schema_store(row: &Row, jobs: &Table, options: &schema_store_options::Spec) -> Result<Option<Value>> {
+pub(crate) fn read_job_with_schema_store(
+    row: &Row,
+    jobs: &Table,
+    options: &schema_store_options::Spec,
+) -> Result<Option<Value>> {
     if row.op_type == 2 {
         return Ok(None);
     }
@@ -618,9 +623,11 @@ impl Ddl {
                     .as_array()
                     .is_some_and(|sub| {
                         !sub.is_empty()
-                            && sub
-                                .iter()
-                                .all(|s| s["type"].as_u64().is_some_and(|kind| supported(kind) || kind == 32))
+                            && sub.iter().all(|s| {
+                                s["type"]
+                                    .as_u64()
+                                    .is_some_and(|kind| supported(kind) || kind == 32)
+                            })
                     });
         ensure!(allowed, "unsupported DDL type {kind}: {}", job["query"]);
         ensure!(
@@ -779,7 +786,12 @@ impl Ddl {
                     let restored = if matches!(kind, 7 | 61) {
                         let before: Value = serde_json::from_str(&table.fingerprint)?;
                         let after: Value = serde_json::from_str(&next.fingerprint)?;
-                        match crate::sql_index::for_job(job["query"].as_str().unwrap(), &before, &after, mode) {
+                        match crate::sql_index::for_job(
+                            job["query"].as_str().unwrap(),
+                            &before,
+                            &after,
+                            mode,
+                        ) {
                             Ok(query) => query,
                             Err(error) => {
                                 log::warn!("cannot restore anonymous source index name, retain metadata DDL: {error:#}");
@@ -916,12 +928,7 @@ impl Ddl {
                 index_only = self.job["type"] == 7;
             } else if !ignored {
                 control
-                    .mysql_delay(
-                        "ticdc-rs/sql/MySQLSinkExecDDLDelay",
-                        pd,
-                        feed,
-                        old,
-                    )
+                    .mysql_delay("ticdc-rs/sql/MySQLSinkExecDDLDelay", pd, feed, old)
                     .await?;
                 index_only = self
                     .execute_controlled(
@@ -951,8 +958,16 @@ impl Ddl {
         }
         if let Some(mq) = &mq {
             if let Some((pipeline, jobs)) = rows.as_mut() {
-                crate::delivery::stream_rows(&mut tx, &[before], jobs, pipeline, self.ts, control, pd)
-                    .await?;
+                crate::delivery::stream_rows(
+                    &mut tx,
+                    &[before],
+                    jobs,
+                    pipeline,
+                    self.ts,
+                    control,
+                    pd,
+                )
+                .await?;
             }
             let mut names = vec![(self.table.db.clone(), self.table.name.clone())];
             if let Some(old) = &self.renamed_from {
@@ -972,7 +987,9 @@ impl Ddl {
                 mq.observe_schema(&self.table, self.ts).await?;
             }
             let dropped_schema = (self.job["type"] == 2).then(|| {
-                self.job["schema_name"].as_str().filter(|name| !name.is_empty())
+                self.job["schema_name"]
+                    .as_str()
+                    .filter(|name| !name.is_empty())
                     .unwrap_or(&before.db)
             });
             let names = crate::mq::checkpoint::after_ddl(&[before], &[&self.table], dropped_schema);

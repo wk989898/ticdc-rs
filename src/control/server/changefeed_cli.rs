@@ -109,7 +109,7 @@ fn parse_unsigned_flag(raw: &str) -> Result<u64> {
         if byte != b'_' {
             continue;
         }
-        let valid = |byte: u8| (byte as char).to_digit(base).is_some();
+        let valid = |byte: u8| (byte as char).is_digit(base);
         let previous = if index == 0 {
             raw.starts_with('0') && raw.len() > digits.len()
         } else {
@@ -145,7 +145,10 @@ impl Client {
         state: bool,
         body: Option<Value>,
     ) -> Result<Value> {
-        Ok(self.request_with_format(method, path, keyspace, state, body).await?.0)
+        Ok(self
+            .request_with_format(method, path, keyspace, state, body)
+            .await?
+            .0)
     }
 
     async fn request_with_format(
@@ -173,7 +176,9 @@ impl Client {
         }
         let response = self.credentials.apply(request).send().await?;
         let status = response.status();
-        let rust_output = response.headers().get(super::RUST_OUTPUT_HEADER)
+        let rust_output = response
+            .headers()
+            .get(super::RUST_OUTPUT_HEADER)
             .is_some_and(|value| value == "rust");
         let bytes = response.bytes().await?;
         if !status.is_success() {
@@ -985,7 +990,13 @@ pub(super) async fn execute(client: &Client, options: &mut Options, io: &mut Io<
                 format!("/api/v2/changefeeds/{}", options.get("--changefeed-id"))
             };
             let (raw, rust_output) = client
-                .request_with_format(Method::GET, &path, Some(options.get("--keyspace")), simple, None)
+                .request_with_format(
+                    Method::GET,
+                    &path,
+                    Some(options.get("--keyspace")),
+                    simple,
+                    None,
+                )
                 .await?;
             let value = if !simple && rust_output {
                 raw
@@ -1574,7 +1585,7 @@ mod original_tests {
                     && before.0 == Some(true)
                     && before.0 == after.0
             }
-            "False" => latest.error.is_some() && latest.value.as_bool().unwrap_or(false) == false,
+            "False" => latest.error.is_some() && !latest.value.as_bool().unwrap_or(false),
             "True" => match (root, n) {
                 ("TestApplyChanges", 70) => {
                     String::from_utf8(std::fs::read(temp.0.join("warnings.log")).unwrap())

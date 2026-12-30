@@ -370,7 +370,7 @@ mod pinned_redo_io_tests {
         );
         let path = &temporary.0;
         let content = "[consistent]\nlevel = \"eventual\"\nstorage = \"s3:///test/prefix\"\n";
-        let written = std::fs::write(&path, content);
+        let written = std::fs::write(path, content);
         assert!(written.is_ok());
         let result = complete_create(
             replica(&std::fs::read_to_string(path).unwrap()).unwrap(),
@@ -403,7 +403,7 @@ mod pinned_redo_io_tests {
         );
         let path = &temporary.0;
         let content = "[consistent]\nlevel = \"eventual\"\nstorage = \"nfs:///ticdc-cli-should-not-io-check\"\ncompression = \"snappy\"\n";
-        let written = std::fs::write(&path, content);
+        let written = std::fs::write(path, content);
         assert!(written.is_ok());
         let result = complete_create(
             replica(&std::fs::read_to_string(path).unwrap()).unwrap(),

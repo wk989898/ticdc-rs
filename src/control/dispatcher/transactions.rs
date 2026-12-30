@@ -149,7 +149,9 @@ pub(super) async fn flush(
     let mut requests = Vec::new();
     let mut checkpoint = pipeline.checkpoint;
     let mut predecessor = None;
+    let catalog = SharedCatalog::from(catalog.clone());
     for (writer, end) in ranges {
+        let catalog = catalog.clone();
         let mut input = pipeline.reader(config.sorter.memory_quota_bytes).await?;
         input.checkpoint = checkpoint;
         checkpoint = end;

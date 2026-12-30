@@ -298,20 +298,34 @@ pub(crate) fn row_selected(
     max_bytes: usize,
     selector: Option<&crate::filter::ColumnFilter>,
 ) -> Result<Message> {
-    row_selected_with_key(table, ts, after, before, config, max_bytes, selector, None)
+    row_selected_with_key(
+        table,
+        ts,
+        txn::Row {
+            after,
+            before,
+            row_key: None,
+        },
+        config,
+        max_bytes,
+        selector,
+    )
 }
 pub(crate) fn row_selected_with_key(
     table: &Table,
     ts: u64,
-    after: Option<&[Value]>,
-    before: Option<&[Value]>,
+    row: txn::Row<'_>,
     config: &Config,
     max_bytes: usize,
     selector: Option<&crate::filter::ColumnFilter>,
-    row_key: Option<&[u8]>,
 ) -> Result<Message> {
-    RowEncoder::new(table, config, selector, &Default::default())?
-        .encode(ts, after, before, max_bytes, row_key)
+    RowEncoder::new(table, config, selector, &Default::default())?.encode(
+        ts,
+        row.after,
+        row.before,
+        max_bytes,
+        row.row_key,
+    )
 }
 
 // Fields follow serde_json::Map's lexical order for byte-compatible packets.
@@ -654,12 +668,14 @@ mod encoder_options_tests {
             let result = row_selected_with_key(
                 &table,
                 input["commit_ts"].as_u64().unwrap(),
-                values("after"),
-                values("before"),
+                txn::Row {
+                    after: values("after"),
+                    before: values("before"),
+                    row_key: key.as_deref(),
+                },
                 &config,
                 10 << 20,
                 selector.as_ref(),
-                key.as_deref(),
             );
             assert_eq!(
                 result.is_ok(),

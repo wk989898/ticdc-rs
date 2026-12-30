@@ -139,10 +139,10 @@ mod simple;
 mod blackhole;
 #[path = "sinks/integrity.rs"]
 mod integrity;
-#[path = "sinks/plugin/mod.rs"]
-mod sink_plugin;
 #[path = "sinks/redo/mod.rs"]
 mod redo;
+#[path = "sinks/plugin/mod.rs"]
+mod sink_plugin;
 #[path = "sinks/span_sink/mod.rs"]
 mod span_sink;
 
@@ -213,17 +213,17 @@ mod storage;
 pub mod encryption;
 #[path = "runtime/failpoints.rs"]
 mod failpoints;
+#[path = "runtime/logging/mod.rs"]
+mod logging;
 #[cfg(feature = "pprof")]
 #[path = "runtime/profiling.rs"]
 mod profiling;
-#[path = "runtime/logging/mod.rs"]
-mod logging;
-#[path = "runtime/ticdc_metrics.rs"]
-mod ticdc_metrics;
 #[path = "runtime/redaction.rs"]
 mod redaction;
 #[path = "runtime/retry.rs"]
 mod retry;
+#[path = "runtime/ticdc_metrics.rs"]
+mod ticdc_metrics;
 #[path = "runtime/tls/mod.rs"]
 mod tls;
 

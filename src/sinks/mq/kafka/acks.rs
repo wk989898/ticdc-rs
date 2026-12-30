@@ -59,7 +59,7 @@ impl Bound {
             .or(file);
         value
             .map(|value| match value {
-                -1 | 0 | 1 => Ok(value as i16),
+                -1..=1 => Ok(value as i16),
                 _ => Err(Error::invalid(format!(
                     "invalid required acks {value}, only support these values: 0(NoResponse), 1(WaitForLocal) and -1(WaitForAll)"
                 ))),

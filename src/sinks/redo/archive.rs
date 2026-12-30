@@ -1160,13 +1160,14 @@ impl Writer {
         if until == self.meta.floor() && files.is_empty() {
             return Ok(result);
         }
-        let remaining_bytes = files
-            .iter()
-            .try_fold(self.committed_bytes, |remaining, (_, size)| {
-                remaining
-                    .checked_sub(u64::try_from(*size)?)
-                    .context("retired redo segment exceeds committed disk usage")
-            })?;
+        let remaining_bytes =
+            files
+                .iter()
+                .try_fold(self.committed_bytes, |remaining, (_, size)| {
+                    remaining
+                        .checked_sub(u64::try_from(*size)?)
+                        .context("retired redo segment exceeds committed disk usage")
+                })?;
         self.publish_meta().await?;
         self.begin().await?;
         let mut next = self.meta.clone();

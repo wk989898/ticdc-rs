@@ -3,8 +3,7 @@
 use super::super::topology::{Action, Command, Envelope};
 use super::*;
 
-const NOT_READY: &str =
-    "ticdc-rs/dispatcher/NotReadyToCloseDispatcher";
+const NOT_READY: &str = "ticdc-rs/dispatcher/NotReadyToCloseDispatcher";
 #[derive(Clone)]
 pub(super) struct Permit {
     command: Command,
@@ -142,8 +141,10 @@ impl Registry {
                         role.clone(),
                         Preparing {
                             permit: permit.clone(),
-                            physical: Arc::new(Physical::new(revision,
-                                Arc::new(self.drain.enter(self.source)?))),
+                            physical: Arc::new(Physical::new(
+                                revision,
+                                Arc::new(self.drain.enter(self.source)?),
+                            )),
                         },
                     );
                 }

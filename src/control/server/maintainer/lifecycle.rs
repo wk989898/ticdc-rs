@@ -117,7 +117,7 @@ mod tests {
                 let (failed_tx, failed) = watch::channel(false);
                 let (stopped_tx, stopped) = watch::channel(false);
                 let (fenced_tx, fenced) = watch::channel(false);
-                let mut senders = vec![Some(failed_tx), Some(stopped_tx), Some(fenced_tx)];
+                let mut senders = [Some(failed_tx), Some(stopped_tx), Some(fenced_tx)];
                 if close_sender {
                     drop(senders[selected].take());
                 } else {

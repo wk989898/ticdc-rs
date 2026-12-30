@@ -16,7 +16,7 @@ fn quote(bytes: &[u8]) -> String {
     // byte is escaped as hex, including each byte of a valid Unicode rune.
     let mut out = String::from("\"");
     for &byte in bytes {
-        if byte < b' ' || byte >= 0x80 {
+        if !(b' '..0x80).contains(&byte) {
             use fmt::Write;
             write!(out, "\\x{byte:02x}").unwrap();
         } else {

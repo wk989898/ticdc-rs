@@ -943,7 +943,10 @@ impl Client {
             .get(&pointer.key, LIMIT)
             .await?
             .context("S3 redo index record is missing")?;
-        ensure!(hash(&bytes) == pointer.sha, "S3 redo index checksum mismatch");
+        ensure!(
+            hash(&bytes) == pointer.sha,
+            "S3 redo index checksum mismatch"
+        );
         let delta: Delta = serde_json::from_slice(&bytes)?;
         ensure!(
             delta.added.iter().all(Segment::valid)
@@ -1090,7 +1093,10 @@ impl Client {
             for file in added {
                 files.insert(file.name.clone(), file.clone());
             }
-            Some(self.compact_index(files.into_values(), INDEX_PAGE_BYTES).await?)
+            Some(
+                self.compact_index(files.into_values(), INDEX_PAGE_BYTES)
+                    .await?,
+            )
         } else if changed {
             Some(
                 self.index(&Delta {

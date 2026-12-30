@@ -608,16 +608,25 @@ fn record_batch(
     }
     Ok(out.0)
 }
+struct ProduceOptions {
+    timeout: i32,
+    required_acks: i16,
+    compression: Compression,
+}
+
 fn produce_request(
     version: i16,
     topic: &str,
     partition: i32,
     packets: &[Message],
     millis: i64,
-    timeout: i32,
-    required_acks: i16,
-    compression: Compression,
+    options: ProduceOptions,
 ) -> Result<Vec<u8>> {
+    let ProduceOptions {
+        timeout,
+        required_acks,
+        compression,
+    } = options;
     let mut out = Encoder::default();
     if version >= 3 {
         out.i16(-1);
@@ -663,6 +672,8 @@ fn produce_response(data: &[u8], version: i16, topic: &str, partition: i32) -> R
     Ok(())
 }
 
+type PartitionLocks = BTreeMap<(String, i32), Arc<Mutex<()>>>;
+
 struct ApiVersions {
     ranges: BTreeMap<i16, (i16, i16)>,
     native_max: Option<i16>,
@@ -682,7 +693,7 @@ pub(crate) struct Client {
     socket_timeouts: Option<crate::kafka::timeouts::Spec>,
     producer_max_retry: u64,
     required_acks: i16,
-    partition_sends: Mutex<BTreeMap<(String, i32), Arc<Mutex<()>>>>,
+    partition_sends: Mutex<PartitionLocks>,
     compression: Compression,
     client_id: String,
 }
@@ -938,7 +949,10 @@ impl Client {
             // broker sends no response header; retain the connection for the
             // next metadata or Produce request only after the full write.
             if api == 0 && self.required_acks == 0 {
-                self.connections.lock().await.insert(address.to_owned(), connection);
+                self.connections
+                    .lock()
+                    .await
+                    .insert(address.to_owned(), connection);
                 return Ok(Vec::new());
             }
             // Sarama reads the complete response header (eight or nine bytes), then
@@ -971,7 +985,10 @@ impl Client {
             })
             .await?;
             let result = response;
-            self.connections.lock().await.insert(address.to_owned(), connection);
+            self.connections
+                .lock()
+                .await
+                .insert(address.to_owned(), connection);
             Ok::<_, anyhow::Error>(result)
         };
         // The custom Rust delivery deadline remains separate. Native socket
@@ -1272,9 +1289,11 @@ impl Client {
             partition,
             packets,
             millis,
-            i32::try_from(self.timeout.as_millis())?,
-            self.required_acks,
-            self.compression,
+            ProduceOptions {
+                timeout: i32::try_from(self.timeout.as_millis())?,
+                required_acks: self.required_acks,
+                compression: self.compression,
+            },
         )?;
         let data = self
             .request(
@@ -1404,9 +1423,11 @@ mod tests {
                             1,
                             std::slice::from_ref(&packet),
                             1767225600000,
-                            10000,
-                            crate::kafka::acks::ALL,
-                            Compression::None,
+                            ProduceOptions {
+                                timeout: 10000,
+                                required_acks: crate::kafka::acks::ALL,
+                                compression: Compression::None,
+                            },
                         )
                         .unwrap()
                     }
@@ -3108,15 +3129,14 @@ mod acks_test {
                     row["success"].as_bool().unwrap(),
                     "{row}: {result:?}"
                 );
-                if result.is_ok() {
-                    successes += 1;
-                } else {
-                    let error = result.unwrap_err();
+                if let Err(error) = result {
                     let Some(KafkaError::MetadataFetch(code)) = error.downcast_ref::<KafkaError>()
                     else {
                         panic!("unexpected producer error: {error:#}")
                     };
                     assert_eq!(*code as i32, row["injected_code"].as_i64().unwrap() as i32);
+                } else {
+                    successes += 1;
                 }
             }
             // This reply also fences the no-response writes, and detects a stale

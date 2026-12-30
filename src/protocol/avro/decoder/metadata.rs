@@ -1,4 +1,5 @@
 use super::Datum;
+use crate::compat::mysql::{self, identifier};
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -20,9 +21,6 @@ pub(super) fn names(schema: &Value) -> Result<(String, String)> {
         database.into(),
         schema["name"].as_str().context("Avro record name")?.into(),
     ))
-}
-fn identifier(name: &str) -> Value {
-    json!({"O":name,"L":crate::filter::simple_lowercase(name)})
 }
 pub(super) fn holder(field: &Value) -> Result<&Value> {
     let kind = &field["type"];
@@ -67,8 +65,7 @@ impl Metadata {
         schema: &Value,
         key: &BTreeMap<String, Datum>,
     ) -> Result<Self> {
-        let defaults: Value =
-            serde_json::from_str(include_str!("../../canal/decoder/metadata-defaults.json"))?;
+        let defaults = &*mysql::DEFAULTS;
         let mut native = defaults["table"].clone();
         native["id"] = json!(id);
         native["name"] = identifier(table);
@@ -94,7 +91,7 @@ impl Metadata {
             col["name"] = identifier(name);
             col["offset"] = json!(0);
             col["state"] = json!(5);
-            col["type"] = json!({"Tp":mysql_type(tidb)?,"Flag":if tidb.contains("UNSIGNED"){32}else{0},"Flen":0,"Decimal":0,"Charset":"","Collate":"","Elems":null,"ElemsIsBinaryLit":null,"Array":false});
+            col["type"] = json!({"Tp":mysql_type(tidb)?,"Flag":if tidb.contains("UNSIGNED"){mysql::UNSIGNED}else{0},"Flen":0,"Decimal":0,"Charset":"","Collate":"","Elems":null,"ElemsIsBinaryLit":null,"Array":false});
             columns.push(col);
             #[cfg(test)]
             names.push(crate::codec::quote(name));

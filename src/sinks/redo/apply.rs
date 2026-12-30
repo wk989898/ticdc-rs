@@ -975,11 +975,7 @@ async fn transaction(
         .kind()?;
     let boundary = reader.mixed_boundary(ts).await?;
     if kind == 1 || boundary.is_some() {
-        crate::failpoints::mysql_delay(
-            "ticdc-rs/sql/MySQLSinkHangLongTime",
-            stop,
-        )
-        .await?;
+        crate::failpoints::mysql_delay("ticdc-rs/sql/MySQLSinkHangLongTime", stop).await?;
     }
     let prepared = if kind == 1 || boundary.is_some() {
         super::ranges::rows(
@@ -1059,11 +1055,7 @@ async fn transaction(
                     renames.push(seq);
                 }
                 reader.check()?;
-                crate::failpoints::mysql_delay(
-                    "ticdc-rs/sql/MySQLSinkExecDDLDelay",
-                    stop,
-                )
-                .await?;
+                crate::failpoints::mysql_delay("ticdc-rs/sql/MySQLSinkExecDDLDelay", stop).await?;
                 ddl_record(down, replay.meta, old, ts, seq, &record).await?;
             }
         }

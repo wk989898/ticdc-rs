@@ -1839,7 +1839,7 @@ mod pinned_redo_io_tests {
             );
         }
         let option = RedoIoCheck(None);
-        assert!(option.clone().enabled());
+        assert!(option.enabled());
         let result = validate_and_adjust_with_options(
             config("s3:///redo-test-no-bucket"),
             Uri::parse("blackhole://").unwrap(),

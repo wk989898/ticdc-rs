@@ -381,9 +381,7 @@ fn origin_columns(query: &str, columns: &[OriginDefault], zone: Tz) -> Option<St
 }
 
 async fn injected(name: &str, query: &str) -> bool {
-    let Some(value) =
-        crate::failpoints::value(&format!("ticdc-rs/sql/{name}")).await
-    else {
+    let Some(value) = crate::failpoints::value(&format!("ticdc-rs/sql/{name}")).await else {
         return false;
     };
     match value {

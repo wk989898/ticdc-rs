@@ -1959,7 +1959,7 @@ mod route_test {
         ] {
             assert_eq!(
                 classic_lite_keys(&first, &[barrier], b""),
-                [first.key.clone()]
+                std::slice::from_ref(&first.key)
             );
         }
     }

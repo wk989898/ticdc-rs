@@ -66,7 +66,10 @@ impl<D: StoreDiscovery> TiKvEncryptionHttpClient<D> {
             {
                 continue;
             }
-            match self.from_store(&store.status_address, keyspace_id).await {
+            match self
+                .fetch_from_store(&store.status_address, keyspace_id)
+                .await
+            {
                 Ok(meta) => return Ok(meta),
                 Err(error) => last_error = Some(error),
             }
@@ -74,7 +77,7 @@ impl<D: StoreDiscovery> TiKvEncryptionHttpClient<D> {
         Err(last_error.unwrap_or_else(|| Error::MetaNotFound.into()))
     }
 
-    async fn from_store(&self, address: &str, keyspace_id: u32) -> Result<EncryptionMeta> {
+    async fn fetch_from_store(&self, address: &str, keyspace_id: u32) -> Result<EncryptionMeta> {
         let url = build_status_url(self.scheme, address, keyspace_id);
         let response = self.http.get(url).send().await?;
         let status = response.status();

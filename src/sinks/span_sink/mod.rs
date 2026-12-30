@@ -159,7 +159,9 @@ pub(crate) async fn routes(
                 .epoch
         }
     };
-    let captures = authority.schedulable_captures(config.connect_pd().await?.cluster_id).await?;
+    let captures = authority
+        .schedulable_captures(config.connect_pd().await?.cluster_id)
+        .await?;
     ensure!(!captures.is_empty(), "no schedulable sink capture");
     let tables = catalog.tables()?;
     let placements = crate::dispatcher::targets(
@@ -205,8 +207,7 @@ pub(crate) async fn routes(
             }
             let pd = match &mut pd {
                 Some(pd) => pd,
-                slot @ None => slot
-                    .insert(config.connect_pd().await?),
+                slot @ None => slot.insert(config.connect_pd().await?),
             };
             let (target, _) = &placements[&table.id];
             let mut spans = Vec::new();
@@ -306,6 +307,7 @@ pub(crate) async fn flush(
     let routes = routes(config, feed, catalog).await?;
     let memory = (control.sorter.memory_quota_bytes / (routes.len().max(1) as u64)).max(4096);
     let mut tasks = tokio::task::JoinSet::new();
+    let catalog = crate::dispatcher::SharedCatalog::from(catalog.clone());
     for route in routes {
         let mut reader = pipeline.reader(memory).await?;
         let mut child = control.fork(config, memory);
@@ -320,7 +322,7 @@ pub(crate) async fn flush(
             crate::dispatcher::span(
                 &config,
                 &feed,
-                &catalog,
+                catalog,
                 &jobs,
                 end,
                 &mut reader,

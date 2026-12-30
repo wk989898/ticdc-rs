@@ -77,11 +77,75 @@ where
     Ok((headers, pass))
 }
 
+pub(super) struct Participant<'a> {
+    pub role: &'a str,
+    pub route: &'a crate::span_sink::Route,
+    pub actor: Option<&'a Arc<Mutex<Value>>>,
+}
+
+pub(super) struct Action<'a> {
+    pub header: &'a Header,
+    pub config: &'a Config,
+    pub authority: &'a Authority,
+    pub parent: u64,
+    pub pass: bool,
+}
+
 impl Service {
+    pub(super) async fn ddl_action(
+        &self,
+        action: Action<'_>,
+        members: &[Participant<'_>],
+        control: &mut Control,
+    ) -> Result<()> {
+        let Action {
+            header,
+            config,
+            authority,
+            parent,
+            pass,
+        } = action;
+        let feed = &header.feed;
+        let ts = header.ts;
+        let participants = members
+            .iter()
+            .map(|m| (m.role, m.route.id()))
+            .collect::<Vec<_>>();
+        if !pass {
+            let mut pd = config.source_pd().await?;
+            control.bind_source(&pd)?;
+            // Only the initial DDL consumes the pre-handle point, once per member.
+            for _ in members {
+                crate::ddl_block::wait(control, &mut pd, feed, ts, "BlockOrWaitBeforeDealWithDDL")
+                    .await?;
+            }
+        }
+        self.ddl_admission(header, config, authority, parent, &participants, false)
+            .await?;
+        // Publish each actor before waiting, with the setup lane and SQL gate free.
+        for member in members {
+            if let Some(actor) = member.actor {
+                set_actor_state(actor, "pending_ddl");
+            }
+            if pass {
+                log::info!("pending event get the action dispatcher={} innerAction=1 pendingEventCommitTs={}", member.route.replica, ts);
+            }
+        }
+        if pass {
+            let mut pd = config.source_pd().await?;
+            control.bind_source(&pd)?;
+            crate::ddl_block::wait(control, &mut pd, feed, ts, "BlockOrWaitBeforePass").await?;
+            self.ddl_admission(header, config, authority, parent, &participants, true)
+                .await?;
+            crate::ddl_block::wait(control, &mut pd, feed, ts, "BlockAfterPass").await?;
+        }
+        Ok(())
+    }
+
     /// Shared by cohort requests and the single-member fallback. The root
     /// has already drained DML through T, and cannot publish T until all
     /// participants have replied. On retry it reconstructs the participants.
-    pub(super) async fn ddl_admission(
+    async fn ddl_admission(
         &self,
         header: &Header,
         config: &Config,
@@ -198,67 +262,31 @@ impl Service {
             });
         }
         let run = async {
-            let participants = members
+            let members_ddl = members
                 .iter()
-                .map(|member| match &member.header.operation {
-                    Operation::Span { route, .. } => (member.role.as_str(), route.id()),
-                    _ => unreachable!(),
-                })
-                .collect::<Vec<_>>();
-            if !pass {
-                let mut pd = first.config.source_pd().await?;
-                control.bind_source(&pd)?;
-                // Each dispatcher receives the DDL once. Later Pass actions
-                // must not consume the pre-handle point or its counted terms.
-                for _ in &members {
-                    crate::ddl_block::wait(
-                        &mut control,
-                        &mut pd,
-                        feed,
-                        ts,
-                        "BlockOrWaitBeforeDealWithDDL",
-                    )
-                    .await?;
-                }
-            }
-            self.ddl_admission(
-                &first.header,
-                &first.config,
-                &authority,
-                first.work.parent,
-                &participants,
-                false,
-            )
-            .await?;
-            // Publish every real Actor before waiting on a paused pass. The
-            // setup lane and distributed gate are both free for other cohorts.
-            for member in &members {
-                if let Some(actor) = &member.span_actor {
-                    actor.lock().unwrap()["state"] = json!("pending_ddl");
-                }
-                if pass {
+                .map(|member| {
                     let Operation::Span { route, .. } = &member.header.operation else {
                         unreachable!()
                     };
-                    log::info!("pending event get the action dispatcher={} innerAction=1 pendingEventCommitTs={}", route.replica, ts);
-                }
-            }
-            if pass {
-                let mut pd = first.config.source_pd().await?;
-                control.bind_source(&pd)?;
-                crate::ddl_block::wait(&mut control, &mut pd, feed, ts, "BlockOrWaitBeforePass")
-                    .await?;
-                self.ddl_admission(
-                    &first.header,
-                    &first.config,
-                    &authority,
-                    first.work.parent,
-                    &participants,
-                    true,
-                )
-                .await?;
-                crate::ddl_block::wait(&mut control, &mut pd, feed, ts, "BlockAfterPass").await?;
-            }
+                    Participant {
+                        role: &member.role,
+                        route,
+                        actor: member.span_actor.as_ref(),
+                    }
+                })
+                .collect::<Vec<_>>();
+            self.ddl_action(
+                Action {
+                    header: &first.header,
+                    config: &first.config,
+                    authority: &authority,
+                    parent: first.work.parent,
+                    pass,
+                },
+                &members_ddl,
+                &mut control,
+            )
+            .await?;
             authority.check().await?;
             Ok(
                 json!({"members":members.iter().map(|m| json!({"revision":m.revision,"checkpoint":ts,"rows":0})).collect::<Vec<_>>()}),

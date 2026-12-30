@@ -319,7 +319,7 @@ async fn dependencies(
         let mut hashes = BTreeSet::new();
         let mut routed = Vec::with_capacity(rows.len());
         for row in &rows {
-            if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(&row) {
+            if row.key.starts_with(&jobs.prefix) || !control.recovery.accepts(row) {
                 continue;
             }
             let &i = Table::record_table_id(&row.key)
@@ -392,7 +392,9 @@ pub(crate) async fn pump(
         .authority
         .as_ref()
         .filter(|a| a.epoch == a.coordinator_epoch)
-        .map(|_| serde_json::to_vec(catalog.as_ref()).map(|bytes| sha2::Sha256::digest(bytes).into()))
+        .map(|_| {
+            serde_json::to_vec(catalog.as_ref()).map(|bytes| sha2::Sha256::digest(bytes).into())
+        })
         .transpose()?;
     let keys = tables
         .iter()
@@ -431,7 +433,10 @@ pub(crate) async fn pump(
             while let Some(result) = completed.take().or_else(|| tasks.try_join_next()) {
                 let (commits, writer) = result??;
                 if let Some(last) = commits.last() {
-                    control.stats.last_synced_ts.fetch_max(*last, std::sync::atomic::Ordering::Relaxed);
+                    control
+                        .stats
+                        .last_synced_ts
+                        .fetch_max(*last, std::sync::atomic::Ordering::Relaxed);
                 }
                 graph.finish(&commits, writer);
                 for ts in commits {
@@ -444,7 +449,11 @@ pub(crate) async fn pump(
                 let mut input = puller.pipeline.reader(memory).await?;
                 input.store.select(flush.commits.clone());
                 let mut child = control.fork(config, memory);
-                let client = if config.authority.as_ref().is_some_and(|a| a.epoch != a.coordinator_epoch) {
+                let client = if config
+                    .authority
+                    .as_ref()
+                    .is_some_and(|a| a.epoch != a.coordinator_epoch)
+                {
                     if client.is_none() {
                         client = Some(crate::dispatcher::http_client(&config.tls)?);
                     }
@@ -452,42 +461,111 @@ pub(crate) async fn pump(
                 } else {
                     None
                 };
-                let (config, catalog, jobs, feed) = (config.clone(), catalog.clone(), jobs.clone(), feed.to_owned());
+                let (config, catalog, jobs, feed) = (
+                    config.clone(),
+                    catalog.clone(),
+                    jobs.clone(),
+                    feed.to_owned(),
+                );
                 let tables = tables.clone();
                 let mut source = pd.clone();
                 tasks.spawn(async move {
                     if let Some(hash) = local_hash {
-                        local(&config, &feed, &catalog, &tables, hash, &jobs, &flush.commits, &mut input, flush.writer, &mut child, &mut source).await?;
+                        local(
+                            &config,
+                            &feed,
+                            &catalog,
+                            &tables,
+                            hash,
+                            &jobs,
+                            &flush.commits,
+                            &mut input,
+                            flush.writer,
+                            &mut child,
+                            &mut source,
+                        )
+                        .await?;
                     } else {
-                        crate::dispatcher::parallel(&config, &feed, &catalog, &jobs, &flush.commits, &flush.target, flush.cache, &mut input, flush.primary, flush.writer, &mut child, client.as_ref().context("parallel dispatcher HTTP client absent")?).await?;
+                        crate::dispatcher::parallel(
+                            &config,
+                            &feed,
+                            &catalog,
+                            &jobs,
+                            &flush.commits,
+                            &flush.target,
+                            flush.cache,
+                            &mut input,
+                            flush.primary,
+                            flush.writer,
+                            &mut child,
+                            client
+                                .as_ref()
+                                .context("parallel dispatcher HTTP client absent")?,
+                        )
+                        .await?;
                     }
                     Ok((flush.commits, flush.writer))
                 });
             }
             let through = graph.through(scanned);
-            publish(down, feed, &catalog, &mut puller.pipeline, &mut graph, through, control, pd).await?;
-            if barrier.is_some() && graph.nodes.is_empty() { return Ok(Some(resolved)); }
-            if control.stopped() { return Err(Stopped.into()); }
+            publish(
+                down,
+                feed,
+                &catalog,
+                &mut puller.pipeline,
+                &mut graph,
+                through,
+                control,
+                pd,
+            )
+            .await?;
+            if barrier.is_some() && graph.nodes.is_empty() {
+                return Ok(Some(resolved));
+            }
+            if control.stopped() {
+                return Err(Stopped.into());
+            }
             control
                 .maintain_catalog(pd, feed, puller.pipeline.checkpoint, down)
                 .await?;
             // Never cancel an in-progress sorter frame while waiting for SQL.
             if barrier.is_none() && graph.nodes.len() < max_pending {
-                let Some(next) = receive(puller, control, &mut tasks, &mut completed, scanned < resolved).await? else { return Err(Stopped.into()); };
+                let Some(next) = receive(
+                    puller,
+                    control,
+                    &mut tasks,
+                    &mut completed,
+                    scanned < resolved,
+                )
+                .await?
+                else {
+                    return Err(Stopped.into());
+                };
                 resolved = next;
                 let mut prepared = 0;
                 while graph.nodes.len() < max_pending && prepared < scan_batch {
-                    let Some(ts) = puller.pipeline.store.next_stamp(scanned, resolved).await? else { scanned = resolved; break; };
+                    let Some(ts) = puller.pipeline.store.next_stamp(scanned, resolved).await?
+                    else {
+                        scanned = resolved;
+                        break;
+                    };
                     let mut after = Vec::new();
                     let mut ddl = false;
                     loop {
-                        let rows = puller.pipeline.store.batch(ts, &after, Some(&jobs.prefix)).await?;
-                        if rows.is_empty() { break; }
+                        let rows = puller
+                            .pipeline
+                            .store
+                            .batch(ts, &after, Some(&jobs.prefix))
+                            .await?;
+                        if rows.is_empty() {
+                            break;
+                        }
                         after = rows.last().unwrap().key.clone();
                         for row in rows {
                             if let Some(job) = crate::ddl::read_job(&row, jobs)? {
                                 let job = names.job(job)?;
-                                ddl |= crate::catalog::relevant_job(&catalog, filter, &job, ts)? || crate::catalog::object_job(filter, &job).is_some();
+                                ddl |= crate::catalog::relevant_job(&catalog, filter, &job, ts)?
+                                    || crate::catalog::object_job(filter, &job).is_some();
                             }
                         }
                     }
@@ -515,7 +593,15 @@ pub(crate) async fn pump(
                             let target = if authority.epoch == authority.coordinator_epoch {
                                 authority.capture_id.clone()
                             } else {
-                                crate::dispatcher::schedulable_target(authority, pd.cluster_id, feed, primary).await?.0.capture
+                                crate::dispatcher::schedulable_target(
+                                    authority,
+                                    pd.cluster_id,
+                                    feed,
+                                    primary,
+                                )
+                                .await?
+                                .0
+                                .capture
                             };
                             entry.insert(target);
                         }
@@ -536,7 +622,8 @@ pub(crate) async fn pump(
             }
             control.check_finished(puller.pipeline.checkpoint)?;
         }
-    }.await;
+    }
+    .await;
     tasks.abort_all();
     while tasks.join_next().await.is_some() {}
     if run.is_err() {

@@ -11,7 +11,10 @@ use std::{collections::BTreeMap, fs, io::Cursor, sync::Arc, time::Duration};
 use tonic::transport::{Channel, Endpoint, Uri};
 use x509_cert::der::{self, Decode, Encode, Tagged};
 
-pub(crate) trait GrpcIo: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
+pub(crate) trait GrpcIo:
+    tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send
+{
+}
 impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send> GrpcIo for T {}
 pub(crate) type GrpcStream = hyper_util::rt::TokioIo<Box<dyn GrpcIo>>;
 

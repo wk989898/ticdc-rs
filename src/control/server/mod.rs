@@ -34,14 +34,14 @@ mod adoption;
 mod api_scope;
 use api_scope::Query;
 mod bootstrap;
-mod coordinator_schedule;
-mod coordinator_ops;
 mod capture_drain;
+mod coordinator_ops;
+mod coordinator_schedule;
 mod gc;
 mod inventory;
 mod lifecycle;
-mod metrics;
 mod maintainer;
+mod metrics;
 pub(crate) use maintainer::Work as MaintainerWork;
 mod mq_inventory;
 mod native_config;
@@ -54,6 +54,8 @@ pub(crate) mod write_lease;
 use observation::InfoTarget;
 mod progress;
 pub(crate) use progress::SqlProgress;
+mod changefeed_cli;
+mod cli;
 mod recovery;
 mod redo_spans;
 mod replay_spans;
@@ -62,7 +64,7 @@ mod selection;
 mod spans;
 mod synced;
 mod unsafe_ops;
-mod changefeed_cli;
+pub use cli::command;
 
 const RUST_OUTPUT_HEADER: &str = "x-ticdc-rs-output";
 
@@ -159,9 +161,11 @@ pub(crate) fn running_error_code(error: &anyhow::Error) -> &str {
 
 impl Entry {
     fn gc_failed(&self) -> bool {
-        self.state == "failed" && self.last_error.as_ref().is_some_and(|error| {
-            crate::source::gc_ttl::fast_fail_code(&error.code)
-        })
+        self.state == "failed"
+            && self
+                .last_error
+                .as_ref()
+                .is_some_and(|error| crate::source::gc_ttl::fast_fail_code(&error.code))
     }
 
     fn needs_gc(&self) -> bool {
@@ -230,9 +234,20 @@ impl Entry {
         }
         self.kafka
             .clone()
+            .map(Box::new)
             .map(crate::mq::Spec::Kafka)
-            .or_else(|| self.pulsar.clone().map(crate::mq::Spec::Pulsar))
-            .or_else(|| self.storage.clone().map(crate::mq::Spec::Storage))
+            .or_else(|| {
+                self.pulsar
+                    .clone()
+                    .map(Box::new)
+                    .map(crate::mq::Spec::Pulsar)
+            })
+            .or_else(|| {
+                self.storage
+                    .clone()
+                    .map(Box::new)
+                    .map(crate::mq::Spec::Storage)
+            })
             .or_else(|| self.sink_plugin.clone().map(crate::mq::Spec::Plugin))
     }
 }
@@ -360,16 +375,26 @@ fn startup_retryable(error: &anyhow::Error) -> bool {
             ))
 }
 
-async fn execute(
+struct WorkerLaunch {
     config: Config,
     filter: Option<crate::filter::Spec>,
-    id_owned: String,
+    feed: String,
     redo: Option<RedoLaunch>,
+}
+
+async fn execute(
+    launch: WorkerLaunch,
     mut prepared: Option<Engine>,
     mut control: Control,
     delivery: Option<Arc<crate::redo::managed::Delivery>>,
-    started: Option<watch::Sender<bool>>,
+    started: watch::Sender<bool>,
 ) -> Result<()> {
+    let WorkerLaunch {
+        config,
+        filter,
+        feed: id_owned,
+        redo,
+    } = launch;
     control.configure(&config);
     if let Some(authority) = &config.authority {
         authority.check().await?;
@@ -508,9 +533,7 @@ async fn execute(
     if let Some(authority) = &config.authority {
         authority.check().await?;
     }
-    if let Some(started) = started {
-        started.send_replace(true);
-    }
+    started.send_replace(true);
     Box::pin(worker.run(control, delivery)).await
 }
 
@@ -810,7 +833,9 @@ impl Manager {
             manifest.version = 2;
         }
         let mut manager = Self {
-            coordinator_operations: coordinator_schedule::Operations::new(base.coordinator_max_task_concurrency)?,
+            coordinator_operations: coordinator_schedule::Operations::new(
+                base.coordinator_max_task_concurrency,
+            )?,
             next_basic_schedule: std::time::Instant::now(),
             next_drain_schedule: std::time::Instant::now(),
             capture_drain: None,
@@ -893,7 +918,9 @@ impl Manager {
                 let old = entry.resume.as_ref()?;
                 let data = &old.schema_ref;
                 let current = next.feeds.get(id).and_then(|feed| feed.resume.as_ref());
-                (!current.is_some_and(|plan| plan.token == old.token)).then_some(data.epoch)
+                current
+                    .is_none_or(|plan| plan.token != old.token)
+                    .then_some(data.epoch)
             });
             let publish = next
                 .feeds
@@ -947,9 +974,12 @@ impl Manager {
                 revision: self.shared.as_ref().map(|shared| shared.revision()),
             }));
             for (id, entry) in &next.feeds {
-                if self.manifest.feeds.get(id).is_some_and(|previous| {
-                    previous.generation != entry.generation
-                }) {
+                if self
+                    .manifest
+                    .feeds
+                    .get(id)
+                    .is_some_and(|previous| previous.generation != entry.generation)
+                {
                     self.stats.remove(id);
                     self.progress_retry.remove(id);
                 }
@@ -1039,7 +1069,11 @@ impl Manager {
                 &self.key(id),
                 authority,
                 false,
-                |feed, nonce, scope| committed.get(feed).is_some_and(|(id, saved)| id == nonce && saved == scope),
+                |feed, nonce, scope| {
+                    committed
+                        .get(feed)
+                        .is_some_and(|(id, saved)| id == nonce && saved == scope)
+                },
             )
             .await?;
         }
@@ -1062,7 +1096,8 @@ impl Manager {
         Ok(config)
     }
     async fn source_pd(&self) -> Result<Pd> {
-        self.base.connect_pd()
+        self.base
+            .connect_pd()
             .await?
             .with_gc_ttl(self.base.gc_ttl)
             .with_gc_scope(
@@ -1149,8 +1184,10 @@ impl Manager {
         if self.recovery.pending_startup(id) || self.recovery.failures.contains_key(id) {
             return Ok(());
         }
-        if self.base.authority.is_some() && (self.coordinator_operations.ticket(id).is_none()
-            || self.coordinator_operations.kind(id) == Some(&coordinator_schedule::Kind::Stop)) {
+        if self.base.authority.is_some()
+            && (self.coordinator_operations.ticket(id).is_none()
+                || self.coordinator_operations.kind(id) == Some(&coordinator_schedule::Kind::Stop))
+        {
             return Ok(());
         }
         self.launch_reserved(id, prepared).await
@@ -1193,7 +1230,19 @@ impl Manager {
                 _ = crate::presence::fenced(&mut cancelled) => return Ok(()),
                 result = admission.run() => result?,
             }
-            execute(config, filter, id_owned, redo, prepared, control, delivery, Some(started)).await
+            execute(
+                WorkerLaunch {
+                    config,
+                    filter,
+                    feed: id_owned,
+                    redo,
+                },
+                prepared,
+                control,
+                delivery,
+                started,
+            )
+            .await
         };
 
         // Ownership loss is terminal. Drop the worker and its SQL transaction;
@@ -1205,7 +1254,15 @@ impl Manager {
             }
         });
         let operation = self.coordinator_operations.ticket(id);
-        self.workers.insert(id.to_string(), Running { stop, task, ready, operation });
+        self.workers.insert(
+            id.to_string(),
+            Running {
+                stop,
+                task,
+                ready,
+                operation,
+            },
+        );
         Ok(())
     }
     async fn stop(&mut self, id: &str) -> Result<()> {
@@ -1214,7 +1271,10 @@ impl Manager {
 
     async fn stop_for_lifecycle(&mut self, id: &str) -> Result<()> {
         if let Err(error) = self.stop_worker(id).await? {
-            log::warn!("changefeed {id} worker exited while stopping: {}", self.describe(format!("{error:#}")));
+            log::warn!(
+                "changefeed {id} worker exited while stopping: {}",
+                self.describe(format!("{error:#}"))
+            );
         }
         Ok(())
     }
@@ -1222,13 +1282,19 @@ impl Manager {
     // The outer result is the stop/fence acknowledgement. A worker that
     // already failed can still be safely paused, resumed or removed.
     async fn stop_worker(&mut self, id: &str) -> Result<Result<()>> {
-        let operation = if self.coordinator_operations.kind(id) == Some(&coordinator_schedule::Kind::Stop) {
-            self.coordinator_operations.ticket(id)
-        } else if self.manifest.feeds.get(id).is_some_and(|feed| feed.state != "normal") {
-            Some(self.coordinator_operations.stop(id)?)
-        } else {
-            None
-        };
+        let operation =
+            if self.coordinator_operations.kind(id) == Some(&coordinator_schedule::Kind::Stop) {
+                self.coordinator_operations.ticket(id)
+            } else if self
+                .manifest
+                .feeds
+                .get(id)
+                .is_some_and(|feed| feed.state != "normal")
+            {
+                Some(self.coordinator_operations.stop(id)?)
+            } else {
+                None
+            };
         self.cancel_bootstrap(id).await?;
         // Retain the join handle if an HTTP request is disconnected while it
         // waits. A later pause/remove must still join this exact worker.
@@ -1272,14 +1338,22 @@ impl Manager {
         }
         if entry.blackhole() {
             return Ok(TargetBoundary::Blackhole {
-                authority: Box::new(self.base.authority.clone().context("missing coordinator authority")?),
+                authority: Box::new(
+                    self.base
+                        .authority
+                        .clone()
+                        .context("missing coordinator authority")?,
+                ),
                 key: self.key(id),
                 cluster: self.manifest.binding.cluster_id,
                 start: entry.start_ts.context("missing blackhole baseline")?,
             });
         }
         if let Some(redo) = self.redo(id)? {
-            return Ok(TargetBoundary::Redo { location: redo.location, owner: redo.owner });
+            return Ok(TargetBoundary::Redo {
+                location: redo.location,
+                owner: redo.owner,
+            });
         }
         Ok(TargetBoundary::Sql {
             config: Box::new(self.config(id)),
@@ -1361,7 +1435,12 @@ impl Manager {
             })
         } else if feed.blackhole() {
             Ok(InfoTarget::Blackhole {
-                authority: Box::new(self.base.authority.clone().context("missing coordinator authority")?),
+                authority: Box::new(
+                    self.base
+                        .authority
+                        .clone()
+                        .context("missing coordinator authority")?,
+                ),
                 key: self.key(id),
                 cluster_id: self.manifest.binding.cluster_id,
                 start: feed.start_ts.context("missing blackhole baseline")?,
@@ -1420,11 +1499,22 @@ impl Manager {
         Ok(())
     }
 
-    async fn complete_resume(&mut self, id: &str, plan: &crate::resume::Plan, activate: bool) -> Result<()> {
+    async fn complete_resume(
+        &mut self,
+        id: &str,
+        plan: &crate::resume::Plan,
+        activate: bool,
+    ) -> Result<()> {
         let mut next = self.manifest.clone();
-        let entry = next.feeds.get_mut(id).context("missing resuming changefeed")?;
+        let entry = next
+            .feeds
+            .get_mut(id)
+            .context("missing resuming changefeed")?;
         ensure!(
-            entry.resume.as_ref().is_some_and(|current| current.token == plan.token),
+            entry
+                .resume
+                .as_ref()
+                .is_some_and(|current| current.token == plan.token),
             "changefeed resume intent changed"
         );
         entry.checkpoint_override = Some(plan.ts);
@@ -1456,7 +1546,9 @@ impl Manager {
             }
             // A disconnected HTTP pause/remove retains this handle. Finishing
             // its drain must preserve the already durable requested state.
-            if self.manifest.feeds[&id].state != "normal" || self.recovery.failures.contains_key(&id) {
+            if self.manifest.feeds[&id].state != "normal"
+                || self.recovery.failures.contains_key(&id)
+            {
                 continue;
             }
             let error = match result {
@@ -1490,18 +1582,24 @@ impl Manager {
                 Ok(Ok(())) => anyhow::anyhow!("worker exited unexpectedly"),
             };
             log::error!("changefeed={id} failed: {error:#}");
-            let address = self.placements.get(&id)
-                .map_or(self.address.as_str(), |p| p.work.address.as_str()).to_owned();
+            let address = self
+                .placements
+                .get(&id)
+                .map_or(self.address.as_str(), |p| p.work.address.as_str())
+                .to_owned();
             let bootstrap_capture = self.placements.get(&id).map_or_else(
                 || self.base.authority.as_ref().map(|a| a.capture_id.clone()),
                 |p| Some(p.work.target.clone()),
             );
-            self.recovery.failures.insert(id, recovery::Failure {
-                error: Arc::new(error),
-                address,
-                bootstrap_capture,
-                gc: false,
-            });
+            self.recovery.failures.insert(
+                id,
+                recovery::Failure {
+                    error: Arc::new(error),
+                    address,
+                    bootstrap_capture,
+                    gc: false,
+                },
+            );
         }
         self.finish_worker_failures().await;
         Ok(())
@@ -1511,7 +1609,10 @@ impl Manager {
         let ids = self.recovery.failures.keys().cloned().collect::<Vec<_>>();
         for id in ids {
             if let Err(error) = self.finish_worker_failure(&id).await {
-                log::warn!("changefeed {id} failure recovery: {}", self.describe(format!("{error:#}")));
+                log::warn!(
+                    "changefeed {id} failure recovery: {}",
+                    self.describe(format!("{error:#}"))
+                );
             }
         }
     }
@@ -1519,7 +1620,10 @@ impl Manager {
     async fn finish_worker_failure(&mut self, id: &str) -> Result<()> {
         let entry = &self.manifest.feeds[id];
         let failure = &self.recovery.failures[id];
-        if self.workers.contains_key(id) || self.lifecycle.contains_key(id) || self.lifecycle_reserved(id) || entry.state == "removing"
+        if self.workers.contains_key(id)
+            || self.lifecycle.contains_key(id)
+            || self.lifecycle_reserved(id)
+            || entry.state == "removing"
             || (entry.state != "normal" && !failure.gc)
             || !self.placement_fenced(id).await?
         {
@@ -1546,9 +1650,16 @@ impl Manager {
                 None
             };
         let mut next = self.manifest.clone();
-        let feed = next.feeds.get_mut(id).context("missing failed changefeed")?;
+        let feed = next
+            .feeds
+            .get_mut(id)
+            .context("missing failed changefeed")?;
         feed.draining = feed.redo.is_some();
-        feed.fail(&failure.address, &error, self.describe(format!("{error:#}")));
+        feed.fail(
+            &failure.address,
+            &error,
+            self.describe(format!("{error:#}")),
+        );
         if gc {
             feed.resume = None;
         }
@@ -1574,21 +1685,28 @@ impl Manager {
             return Ok(());
         }
         for (id, error) in failures {
-            if self.lifecycle.contains_key(&id) || self.lifecycle_reserved(&id)
+            if self.lifecycle.contains_key(&id)
+                || self.lifecycle_reserved(&id)
                 || !self.manifest.feeds.get(&id).is_some_and(Entry::needs_gc)
             {
                 continue;
             }
-            ensure!(crate::source::gc_ttl::fast_fail_code(running_error_code(&error)), "non-GC failure in stale checkpoint report");
+            ensure!(
+                crate::source::gc_ttl::fast_fail_code(running_error_code(&error)),
+                "non-GC failure in stale checkpoint report"
+            );
             if let Some(worker) = self.workers.get(&id) {
                 worker.stop.send_replace(true);
             }
-            self.recovery.failures.insert(id, recovery::Failure {
-                error: Arc::new(error),
-                address: self.address.clone(),
-                bootstrap_capture: None,
-                gc: true,
-            });
+            self.recovery.failures.insert(
+                id,
+                recovery::Failure {
+                    error: Arc::new(error),
+                    address: self.address.clone(),
+                    bootstrap_capture: None,
+                    gc: true,
+                },
+            );
         }
         self.finish_worker_failures().await;
         Ok(())
@@ -1655,7 +1773,10 @@ impl IntoResponse for ApiError {
 impl From<anyhow::Error> for ApiError {
     fn from(error: anyhow::Error) -> Self {
         if let Some(capacity) = error.downcast_ref::<crate::presence::ManifestCapacity>() {
-            return Self(StatusCode::PAYLOAD_TOO_LARGE, format!("[CDC:ErrManifestCapacity]{capacity}"));
+            return Self(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!("[CDC:ErrManifestCapacity]{capacity}"),
+            );
         }
         if error.is::<crate::resume::SameCluster>() {
             return resume_error(error);
@@ -1829,7 +1950,7 @@ fn ensure_request(input: &Create) -> std::result::Result<(), ApiError> {
 }
 
 enum AdmissionTarget {
-    File(crate::storage::Spec),
+    File(Box<crate::storage::Spec>),
     Broker(crate::mq::topic_group::Admission, crate::mq::Spec),
 }
 
@@ -2072,6 +2193,75 @@ async fn reserve_sink_admission<'a>(
     }
 }
 
+fn sink_topic(uri: &crate::compat::uri::Uri) -> Result<String, PreflightError> {
+    let is_mq = matches!(
+        uri.scheme.as_str(),
+        "kafka" | "kafka+ssl" | "pulsar" | "pulsar+ssl" | "pulsar+http" | "pulsar+https"
+    );
+    let topic = String::from_utf8_lossy(&uri.path)
+        .trim_matches('/')
+        .to_owned();
+    if is_mq && topic.is_empty() {
+        return Err(PreflightError::new(
+            "CDC:ErrSinkURIInvalid",
+            "no topic is specified in sink-uri",
+        ));
+    }
+    Ok(topic)
+}
+
+fn selected_tables(catalog: &crate::preflight::Catalog) -> Vec<crate::table_verifier::Table<'_>> {
+    catalog
+        .selected
+        .iter()
+        .map(|(schema, info)| crate::table_verifier::Table {
+            schema,
+            info,
+            eligible: crate::preflight::eligible(info),
+        })
+        .collect()
+}
+
+async fn verify_create_tables(
+    pd: &Pd,
+    bound: &Value,
+    prepared: &crate::replica_validation::Prepared,
+    scheme: &str,
+    topic: &str,
+) -> Result<bool, PreflightError> {
+    let mut request_value = bound.clone();
+    request_value["replica_config"] = prepared.replica.clone();
+    let request: crate::preflight::Request = serde_json::from_value(request_value)
+        .map_err(|error| PreflightError::new("CDC:ErrAPIInvalidParam", error))?;
+    let filter = request
+        .filter()
+        .map_err(|error| PreflightError::new(error.code, &error))?;
+    let catalog = tokio::time::timeout(
+        Duration::from_secs(30),
+        crate::preflight::tables(pd.clone(), request, filter),
+    )
+    .await
+    .context("metadata snapshot read timed out")??;
+    let verifier = serde_json::from_value(prepared.replica.clone())
+        .context("validated table verifier config")?;
+    let tables = selected_tables(&catalog);
+    crate::table_verifier::verify(&verifier, scheme, topic, &prepared.protocol, &tables)
+        .map_err(|error| PreflightError::new(&format!("CDC:{}", error.code), error))?;
+    let force = prepared.replica["force_replicate"]
+        .as_bool()
+        .unwrap_or(false);
+    let ignore = bound["replica_config"]["ignore_ineligible_table"]
+        .as_bool()
+        .unwrap_or(false);
+    if !force && !ignore && tables.iter().any(|table| !table.eligible) {
+        return Err(PreflightError::new(
+            "CDC:ErrTableIneligible",
+            "table selection includes an ineligible table",
+        ));
+    }
+    Ok(force)
+}
+
 async fn create_native(
     State(state): State<Shared>,
     Query(q): Query<ApiQuery>,
@@ -2122,19 +2312,7 @@ async fn create_native(
         .map_err(|_| PreflightError::new("CDC:ErrSinkURIInvalid", "invalid sink URI"))?;
     crate::sink_plugin::require_for_uri(&uri)
         .map_err(|error| PreflightError::new("CDC:ErrSinkURIInvalid", error))?;
-    let is_mq = matches!(
-        parsed.scheme.as_str(),
-        "kafka" | "kafka+ssl" | "pulsar" | "pulsar+ssl" | "pulsar+http" | "pulsar+https"
-    );
-    let topic = String::from_utf8_lossy(&parsed.path)
-        .trim_matches('/')
-        .to_owned();
-    if is_mq && topic.is_empty() {
-        return Err(PreflightError::new(
-            "CDC:ErrSinkURIInvalid",
-            "no topic is specified in sink-uri",
-        ));
-    }
+    let topic = sink_topic(&parsed)?;
     let mut pd = if manager.manifest.binding.kernel.classic() {
         manager.source_pd().await?
     } else {
@@ -2199,50 +2377,7 @@ async fn create_native(
             )
         })?;
         let _visibility = pd.open_metadata_visibility().await?;
-        let mut request_value = bound.clone();
-        request_value["replica_config"] = prepared.replica.clone();
-        let request: crate::preflight::Request = serde_json::from_value(request_value)
-            .map_err(|error| PreflightError::new("CDC:ErrAPIInvalidParam", error))?;
-        let filter = request
-            .filter()
-            .map_err(|error| PreflightError::new(error.code, &error))?;
-        let catalog = tokio::time::timeout(
-            Duration::from_secs(30),
-            crate::preflight::tables(pd.clone(), request, filter),
-        )
-        .await
-        .context("metadata snapshot read timed out")??;
-        let verifier = serde_json::from_value(prepared.replica.clone())
-            .context("validated table verifier config")?;
-        let tables = catalog
-            .selected
-            .iter()
-            .map(|(schema, info)| crate::table_verifier::Table {
-                schema,
-                info,
-                eligible: crate::preflight::eligible(info),
-            })
-            .collect::<Vec<_>>();
-        crate::table_verifier::verify(
-            &verifier,
-            &parsed.scheme,
-            &topic,
-            &prepared.protocol,
-            &tables,
-        )
-        .map_err(|error| PreflightError::new(&format!("CDC:{}", error.code), error))?;
-        let force = prepared.replica["force_replicate"]
-            .as_bool()
-            .unwrap_or(false);
-        let ignore = bound["replica_config"]["ignore_ineligible_table"]
-            .as_bool()
-            .unwrap_or(false);
-        if !force && !ignore && tables.iter().any(|table| !table.eligible) {
-            return Err(PreflightError::new(
-                "CDC:ErrTableIneligible",
-                "table selection includes an ineligible table",
-            ));
-        }
+        let force = verify_create_tables(&pd, &bound, &prepared, &parsed.scheme, &topic).await?;
         if matches!(parsed.scheme.as_str(), "kafka" | "kafka+ssl") {
             crate::kafka::probe_native_metadata_at(
                 &uri,
@@ -2373,15 +2508,15 @@ async fn create_native(
                 generation,
                 draining: false,
                 kafka: match &mq {
-                    Some(crate::mq::Spec::Kafka(spec)) => Some(spec.clone()),
+                    Some(crate::mq::Spec::Kafka(spec)) => Some(spec.as_ref().clone()),
                     _ => None,
                 },
                 pulsar: match &mq {
-                    Some(crate::mq::Spec::Pulsar(spec)) => Some(spec.clone()),
+                    Some(crate::mq::Spec::Pulsar(spec)) => Some(spec.as_ref().clone()),
                     _ => None,
                 },
                 storage: match &mq {
-                    Some(crate::mq::Spec::Storage(spec)) => Some(spec.clone()),
+                    Some(crate::mq::Spec::Storage(spec)) => Some(spec.as_ref().clone()),
                     _ => None,
                 },
                 sink_plugin: match &mq {
@@ -2554,15 +2689,15 @@ async fn create_legacy(
             redo,
             draining: false,
             kafka: match &mq {
-                Some(crate::mq::Spec::Kafka(s)) => Some(s.clone()),
+                Some(crate::mq::Spec::Kafka(s)) => Some(s.as_ref().clone()),
                 _ => None,
             },
             pulsar: match &mq {
-                Some(crate::mq::Spec::Pulsar(s)) => Some(s.clone()),
+                Some(crate::mq::Spec::Pulsar(s)) => Some(s.as_ref().clone()),
                 _ => None,
             },
             storage: match &mq {
-                Some(crate::mq::Spec::Storage(s)) => Some(s.clone()),
+                Some(crate::mq::Spec::Storage(s)) => Some(s.as_ref().clone()),
                 _ => None,
             },
             sink_plugin: match &mq {
@@ -2608,6 +2743,17 @@ async fn create_legacy(
     drop(manager);
     Ok((StatusCode::CREATED, Json(target.read(info).await?)))
 }
+/// The persisted deletion intent is exposed as removed by both list APIs.
+fn list_state(info: &mut Value, requested: Option<&str>) -> bool {
+    if info["state"] == "removing" {
+        info["state"] = json!("removed");
+    }
+    crate::native_create::state_needed(
+        info["state"].as_str().unwrap_or_default(),
+        requested.unwrap_or_default(),
+    )
+}
+
 async fn list(
     State(state): State<Shared>,
     Query(q): Query<ApiQuery>,
@@ -2622,15 +2768,9 @@ async fn list(
                 continue;
             }
             let mut info = manager.base_info(id);
-            if let Some(native) = &entry.native {
-                let state = if entry.state == "removing" {
-                    "removed"
-                } else {
-                    info["state"].as_str().unwrap_or(&entry.state)
-                };
-                if crate::native_create::state_needed(state, q.state.as_deref().unwrap_or("")) {
+            if entry.native.is_some() {
+                if list_state(&mut info, q.state.as_deref()) {
                     items.push(crate::native_create::list_model(
-                        native,
                         &entry.id,
                         manager.manifest.binding.cluster_id,
                         entry.start_ts.unwrap_or(0),
@@ -2658,7 +2798,10 @@ async fn list(
             };
             let info = items[index].clone();
             queries.spawn(async move {
-                let result = target.read(info).await.map_err(|error| target.describe_error(error));
+                let result = target
+                    .read(info)
+                    .await
+                    .map_err(|error| target.describe_error(error));
                 (index, result)
             });
         }
@@ -2687,19 +2830,11 @@ async fn list_native(
             continue;
         }
         let mut info = manager.base_info(id);
-        let state = if entry.state == "removing" {
-            "removed"
-        } else {
-            info["state"].as_str().unwrap_or(&entry.state)
-        }
-        .to_owned();
-        if !crate::native_create::state_needed(&state, q.state.as_deref().unwrap_or("")) {
+        if !list_state(&mut info, q.state.as_deref()) {
             continue;
         }
-        if let Some(native) = &entry.native {
-            info["state"] = json!(state);
+        if entry.native.is_some() {
             let item = crate::native_create::list_model(
-                native,
                 &entry.id,
                 manager.manifest.binding.cluster_id,
                 entry.start_ts.unwrap_or(0),
@@ -2717,7 +2852,7 @@ async fn list_native(
                 .format("%Y-%m-%d %H:%M:%S%.3f")
                 .to_string();
             items.push(json!({"upstream_id":manager.manifest.binding.cluster_id,
-                "id":entry.id,"keyspace":entry.keyspace_name(),"state":state,"checkpoint_tso":ts,
+                "id":entry.id,"keyspace":entry.keyspace_name(),"state":info["state"],"checkpoint_tso":ts,
                 "checkpoint_time":time,"error":entry.last_error}));
         }
     }
@@ -3157,79 +3292,97 @@ async fn native_tables(
     Query(q): Query<NativeTablesQuery>,
 ) -> std::result::Result<Json<Value>, ApiError> {
     query(&q.api)?;
-    let id = {
+    let (id, source, fallback) = {
         let manager = state.lock().await;
-        manager.api_id(&q.api, &id)?
+        let id = manager.api_id(&q.api, &id)?;
+        exists(&manager, &id)?;
+        let source = inventory::Target::new(&manager, &id)?;
+        let fallback = if source.redo.is_some()
+            || source.active()
+                && (source.config.span_sinks || source.filtered && source.config.mq.is_some())
+        {
+            None
+        } else {
+            Some((manager.info_target(&id)?, manager.base_info(&id)))
+        };
+        (id, source, fallback)
     };
-    let manager = state.lock().await;
-    exists(&manager, &id)?;
-    if manager.redo(&id)?.is_some() {
-        return redo_spans::tables(&manager, &id, q.mode.as_deref()).await;
-    }
-    let entry = &manager.manifest.feeds[&id];
-    if entry.state == "normal" && manager.config(&id).span_sinks {
-        return spans::tables(&manager, &id, q.mode.as_deref()).await;
-    }
-    if entry.state == "normal" && entry.filter.is_some() && entry.mq().is_some() {
-        return spans::mq_tables(&manager, &id, q.mode.as_deref()).await;
-    }
-    let authority = manager
-        .config(&id)
-        .authority
-        .context("feed has no authority")?;
-    let info = manager.info(&id).await?;
-    let (plan, _) = crate::source::layout::Plan::load(&authority, &manager.key(&id)).await?;
-    let entry = &manager.manifest.feeds[&id];
-    let physical = if entry.state == "normal"
-        && entry.redo.is_none()
-        && entry.filter.is_some()
-        && !info["checkpoint_tso"].is_null()
-    {
-        Some(spans::catalog(&manager, &id).await?.tables()?)
+    let mode = q.mode.as_deref();
+    let result = if let Some((target, info)) = fallback {
+        catalog_tables(&source, &target, info).await?
+    } else if source.redo.is_some() || source.config.span_sinks {
+        spans::tables(&source, mode).await?
     } else {
-        None
+        spans::mq_tables(&source, mode).await?
     };
+    source.validate(&state, &id).await?;
+    Ok(result)
+}
+
+async fn catalog_tables(
+    source: &inventory::Target,
+    target: &InfoTarget,
+    info: Value,
+) -> Result<Json<Value>> {
+    let authority = source
+        .config
+        .authority
+        .as_ref()
+        .context("feed has no authority")?;
+    let info = target.read(info).await?;
+    let (plan, _) = crate::source::layout::Plan::load(authority, &source.feed).await?;
     let mut nodes = BTreeMap::<String, Vec<i64>>::new();
-    if let Some(tables) = info["tables"].as_array() {
-        for table in tables.iter().filter(|v| v["present"] == true) {
-            let table_id = table["table_id"].as_i64().context("table ID missing")?;
-            let entry = &manager.manifest.feeds[&id];
-            if entry.state != "normal" {
-                continue;
-            }
-            if entry.redo.is_none() && entry.filter.is_some() {
-                let Some(table) = physical
-                    .as_ref()
-                    .and_then(|tables| tables.iter().find(|t| t.present() && t.id == table_id))
-                else {
-                    continue;
-                };
-                if let Some(layout) = plan.layout(table) {
-                    let owners = layout
-                        .spans
-                        .iter()
-                        .map(|r| (&r.capture, r.span.table_id))
-                        .collect::<std::collections::BTreeSet<_>>();
-                    for (capture, physical) in owners {
-                        nodes.entry(capture.clone()).or_default().push(physical);
-                    }
-                } else {
-                    let target = crate::dispatcher::target(&authority, &manager.key(&id), table_id)
-                        .await?
-                        .0;
-                    nodes
-                        .entry(target.capture)
-                        .or_default()
-                        .extend(&table.physical);
+    let ids = info["tables"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v["present"] == true)
+        .map(|v| v["table_id"].as_i64().context("table ID missing"))
+        .collect::<Result<Vec<_>>>()?;
+    if source.active() && source.filtered && !info["checkpoint_tso"].is_null() {
+        let tables = spans::target_catalog(source).await?.shared_tables()?;
+        let present = tables
+            .iter()
+            .filter(|t| t.present())
+            .map(|t| (t.id, t))
+            .collect::<std::collections::HashMap<_, _>>();
+        let tables = ids
+            .iter()
+            .filter_map(|id| present.get(id).copied())
+            .collect::<Vec<_>>();
+        let unsplit = tables
+            .iter()
+            .filter(|t| plan.layout(t).is_none())
+            .map(|t| t.id)
+            .collect::<BTreeSet<_>>();
+        let targets = if unsplit.is_empty() {
+            BTreeMap::new()
+        } else {
+            let captures = authority.captures().await?;
+            let ids = unsplit.into_iter().collect::<Vec<_>>();
+            crate::dispatcher::targets(authority, &source.feed, &ids, &captures).await?
+        };
+        for table in tables {
+            if let Some(layout) = plan.layout(table) {
+                let owners = layout
+                    .spans
+                    .iter()
+                    .map(|r| (&r.capture, r.span.table_id))
+                    .collect::<BTreeSet<_>>();
+                for (capture, physical) in owners {
+                    nodes.entry(capture.clone()).or_default().push(physical);
                 }
-                continue;
+            } else {
+                let (target, _) = targets.get(&table.id).context("missing table placement")?;
+                nodes
+                    .entry(target.capture.clone())
+                    .or_default()
+                    .extend(&table.physical);
             }
-            let capture = manager
-                .placements
-                .get(&id)
-                .map_or_else(|| authority.capture_id.clone(), |p| p.work.target.clone());
-            nodes.entry(capture).or_default().push(table_id);
         }
+    } else if source.active() && !source.filtered && !ids.is_empty() {
+        let capture = source.placement().unwrap_or(&authority.capture_id);
+        nodes.insert(capture.to_owned(), ids);
     }
     let items = nodes
         .into_iter()
@@ -3340,10 +3493,24 @@ async fn resume_native(
             return Err(bad("[CDC:ErrChangefeedUpdateRefused]can only resume a stopped, failed, or finished changefeed"));
         }
         let cluster = manager.manifest.binding.cluster_id;
-        let metadata = manager.shared.clone().filter(|_| entry.native.is_some()).map(|shared| {
-            (shared, native_metadata::entry_key(&manager.manifest.binding.cdc_cluster_id, &entry))
-        });
-        (id, permit, entry, cluster, metadata, manager.fatal.subscribe())
+        let metadata = manager
+            .shared
+            .clone()
+            .filter(|_| entry.native.is_some())
+            .map(|shared| {
+                (
+                    shared,
+                    native_metadata::entry_key(&manager.manifest.binding.cdc_cluster_id, &entry),
+                )
+            });
+        (
+            id,
+            permit,
+            entry,
+            cluster,
+            metadata,
+            manager.fatal.subscribe(),
+        )
     };
     tokio::select! {
         biased;
@@ -3363,9 +3530,14 @@ async fn resume_native_reserved(
     crate::sink_plugin::require_for_config(&state.lock().await.config(id)).map_err(bad)?;
     let external = if let Some((shared, key)) = metadata {
         let record = shared.read_record(key).await?;
-        let expected = native_metadata::info(&entry, cluster)?.context("missing native configuration")?;
+        let expected =
+            native_metadata::info(&entry, cluster)?.context("missing native configuration")?;
         let edits = native_metadata::edits(&record, &expected).map_err(bad)?;
-        state.lock().await.native_records.insert(id.to_owned(), record);
+        state
+            .lock()
+            .await
+            .native_records
+            .insert(id.to_owned(), record);
         edits
     } else {
         None
@@ -3409,7 +3581,9 @@ async fn resume_native_reserved(
             drop(lifecycle::stop(state, id).await?);
             native_mq::BindingChange::reconcile_reserved(state, id).await?;
             let target = state.lock().await.resume_target(id)?;
-            finish_reserved_reset(state, id, target).await.map_err(resume_error)?;
+            finish_reserved_reset(state, id, target)
+                .await
+                .map_err(resume_error)?;
             return Ok(Json(json!({})));
         }
         // A new explicit point supersedes a failed pending reset. In particular,
@@ -3429,7 +3603,14 @@ async fn resume_native_reserved(
         let manager = state.lock().await;
         let entry = manager.manifest.feeds[id].clone();
         let downstream = entry.downstream(&manager.base.downstream).to_owned();
-        (entry, manager.feed_source(id)?, manager.config(id), manager.key(id), downstream, manager.base.authority.clone())
+        (
+            entry,
+            manager.feed_source(id)?,
+            manager.config(id),
+            manager.key(id),
+            downstream,
+            manager.base.authority.clone(),
+        )
     };
     let mut pd = source.bound_pd().await?;
     if pd.cluster_id != cluster {
@@ -3445,11 +3626,17 @@ async fn resume_native_reserved(
         // PDConfig is bound for TiCDC wire compatibility. Native v8.5.8 does not
         // use its fields to switch the upstream in ResumeChangefeed either.
         if entry.blackhole() {
-            let authority = authority.as_ref().context("missing coordinator authority")?;
+            let authority = authority
+                .as_ref()
+                .context("missing coordinator authority")?;
             if let Some(record) = crate::blackhole::read(
-                authority, &key, cluster, entry.start_ts.context("missing blackhole baseline")?,
+                authority,
+                &key,
+                cluster,
+                entry.start_ts.context("missing blackhole baseline")?,
             )
-            .await? {
+            .await?
+            {
                 pd.protect(&key, record.checkpoint)
                     .await
                     .map_err(resume_error)?;
@@ -3471,9 +3658,7 @@ async fn resume_native_reserved(
                     .map_err(anyhow::Error::from)?;
             if let Some(cp) = cp {
                 let cp = config.recovery_checkpoint(&key, cp).await?;
-                pd.protect(&key, cp)
-                    .await
-                    .map_err(resume_error)?;
+                pd.protect(&key, cp).await.map_err(resume_error)?;
             }
         }
         let mut manager = state.lock().await;
@@ -3508,9 +3693,7 @@ async fn resume_native_reserved(
             .await
             .map_err(resume_error)?;
     }
-    if let Some(spec @ (crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_))) =
-        &entry.mq()
-    {
+    if let Some(spec @ (crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_))) = &entry.mq() {
         let mut down = lifecycle::connect_mutating(&config, &key, cluster).await?;
         crate::worker::metadata(&mut down).await?;
         if crate::mq::topic_group::has_member(&mut down, spec, &key).await? {
@@ -3522,12 +3705,10 @@ async fn resume_native_reserved(
     let token = uuid::Uuid::new_v4().to_string();
     let owner = format!("{key}:resuming:{token}");
     config.start_ts = Some(overwrite);
-    let spec = entry.filter
-        .clone()
-        .unwrap_or_else(|| crate::filter::Spec {
-            rules: vec![config.table.clone()],
-            case_sensitive: true,
-        });
+    let spec = entry.filter.clone().unwrap_or_else(|| crate::filter::Spec {
+        rules: vec![config.table.clone()],
+        case_sensitive: true,
+    });
     let prepared = async {
         let snapshot = crate::catalog::snapshot(&config, &spec, &mut pd, &owner, overwrite).await?;
         let encoded = crate::resume::encode_snapshot(
@@ -3580,9 +3761,17 @@ async fn resume_native_reserved(
     Ok(Json(json!({})))
 }
 
-async fn finish_reserved_reset(state: &Shared, id: &str, target: recovery::ResumeReset) -> Result<()> {
+async fn finish_reserved_reset(
+    state: &Shared,
+    id: &str,
+    target: recovery::ResumeReset,
+) -> Result<()> {
     let pd = target.apply().await?;
-    state.lock().await.complete_resume(id, &target.plan, true).await?;
+    state
+        .lock()
+        .await
+        .complete_resume(id, &target.plan, true)
+        .await?;
     target.release(pd).await;
     state.lock().await.launch(id, None).await
 }
@@ -3616,7 +3805,10 @@ async fn resume(
         let mut manager = state.lock().await;
         exists(&manager, &id)?;
         let permit = manager.reserve_lifecycle(&id)?;
-        if !matches!(manager.manifest.feeds[&id].state.as_str(), "stopped" | "failed") {
+        if !matches!(
+            manager.manifest.feeds[&id].state.as_str(),
+            "stopped" | "failed"
+        ) {
             return Err(ApiError(
                 StatusCode::CONFLICT,
                 "only stopped/failed changefeeds can resume".into(),
@@ -3775,7 +3967,10 @@ async fn update(
         manager.finish_resume(&id, false).await?;
     }
     if input.target_ts != 0 {
-        manager.target_update(&id, input.target_ts)?.check(input.target_ts).await?;
+        manager
+            .target_update(&id, input.target_ts)?
+            .check(input.target_ts)
+            .await?;
     }
     let mut next = manager.manifest.clone();
     let entry = next.feeds.get_mut(&id).unwrap();
@@ -4178,44 +4373,27 @@ async fn verify_table(
                 )
             }
         })?;
-    let path = String::from_utf8_lossy(&prepared.uri.path);
-    let topic = path.trim_matches('/');
-    let mq = matches!(
-        prepared.uri.scheme.as_str(),
-        "kafka" | "kafka+ssl" | "pulsar" | "pulsar+ssl" | "pulsar+http" | "pulsar+https"
-    );
-    if mq && topic.is_empty() {
-        return Err(PreflightError::new(
-            "CDC:ErrSinkURIInvalid",
-            "no topic is specified in sink-uri",
-        ));
-    }
+    let topic = sink_topic(&prepared.uri)?;
     let config = serde_json::from_value(prepared.replica.clone())
         .map_err(|e| PreflightError::new("", format!("table verifier config: {e}")))?;
     let catalog = preflight_catalog(state, &bound, prepared.replica).await?;
-    let tables: Vec<_> = catalog
-        .selected
-        .iter()
-        .map(|(schema, info)| crate::table_verifier::Table {
-            schema,
-            info,
-            eligible: crate::preflight::eligible(info),
-        })
-        .collect();
+    let tables = selected_tables(&catalog);
     crate::table_verifier::verify(
         &config,
         &prepared.uri.scheme,
-        topic,
+        &topic,
         &prepared.protocol,
         &tables,
     )
     .map_err(|e| PreflightError::new(&format!("CDC:{}", e.code), format!("{}: {e}", e.stage)))?;
     Ok(Json(catalog.tables))
 }
+type GcFailures = (Option<u64>, Vec<(String, anyhow::Error)>);
+
 async fn renew_paused_gc(
     base: Config,
     mut updates: watch::Receiver<Option<GcState>>,
-    failures: tokio::sync::mpsc::Sender<(Option<u64>, Vec<(String, anyhow::Error)>)>,
+    failures: tokio::sync::mpsc::Sender<GcFailures>,
 ) {
     let period = crate::source::gc_compat::interval().await;
     let mut timer = tokio::time::interval(period.min(Duration::from_secs(10)));
@@ -4376,7 +4554,10 @@ async fn start_controller(
                     log::warn!("controller maintenance: {e:#}");
                 }
             } else {
-                if manager.workers.values().any(|worker| worker.task.is_finished())
+                if manager
+                    .workers
+                    .values()
+                    .any(|worker| worker.task.is_finished())
                     || !manager.recovery.failures.is_empty()
                 {
                     if let Err(error) = manager.reap().await {
@@ -4431,8 +4612,11 @@ async fn start_controller(
                 .with_state(observation.clone()),
         )
         .route("/api/v2/captures", get(captures).with_state(observation))
-        .route("/api/v1/captures/drain", axum::routing::put(capture_drain::drain)
-            .layer(axum::extract::DefaultBodyLimit::disable()))
+        .route(
+            "/api/v1/captures/drain",
+            axum::routing::put(capture_drain::drain)
+                .layer(axum::extract::DefaultBodyLimit::disable()),
+        )
         .route("/api/v2/status", get(status))
         .route(
             write_lease::PATH,
@@ -4610,7 +4794,15 @@ fn management_cli_args(args: &[String]) -> Result<Vec<String>> {
         ensure!(
             matches!(
                 key,
-                "--server" | "--pd" | "--user" | "--password" | "--ca" | "--cert" | "--key" | "--log-level" | "--log-file"
+                "--server"
+                    | "--pd"
+                    | "--user"
+                    | "--password"
+                    | "--ca"
+                    | "--cert"
+                    | "--key"
+                    | "--log-level"
+                    | "--log-file"
             ),
             "unsupported CLI option {key}"
         );
@@ -4637,7 +4829,15 @@ fn management_cli_args(args: &[String]) -> Result<Vec<String>> {
         ensure!(
             matches!(
                 key,
-                "--server" | "--pd" | "--user" | "--password" | "--ca" | "--cert" | "--key" | "--log-level" | "--log-file"
+                "--server"
+                    | "--pd"
+                    | "--user"
+                    | "--password"
+                    | "--ca"
+                    | "--cert"
+                    | "--key"
+                    | "--log-level"
+                    | "--log-file"
             ) || (resource == "changefeed"
                 && matches!(key, "--changefeed-id" | "-c" | "--keyspace" | "-k"))
                 || (resource == "unsafe" && key == "--no-confirm"),
@@ -4790,13 +4990,22 @@ fn parse_management_options(
             value.to_owned()
         } else if matches!(
             key,
-            "--paused" | "--no-confirm" | "--simple" | "--all" | "--wait" | "--verbose" | "--disable-gc-check"
+            "--paused"
+                | "--no-confirm"
+                | "--simple"
+                | "--all"
+                | "--wait"
+                | "--verbose"
+                | "--disable-gc-check"
         ) {
             "true".into()
         } else {
             pending.pop_front().context("missing option value")?
         };
-        if matches!(key, "--simple" | "--all" | "--no-confirm" | "--wait" | "--verbose" | "--disable-gc-check") {
+        if matches!(
+            key,
+            "--simple" | "--all" | "--no-confirm" | "--wait" | "--verbose" | "--disable-gc-check"
+        ) {
             cli_bool(&value)?;
         }
         if key == "--filter" {
@@ -4806,719 +5015,6 @@ fn parse_management_options(
         if options.insert(key.to_owned(), value).is_some() {
             duplicate_options.insert(key.to_owned());
         }
-    }
-    Ok(())
-}
-
-pub async fn command(args: &[String]) -> Result<()> {
-    if args.first().is_some_and(|s| s == "decode-csv") {
-        return crate::storage::csv::decoder::command(&args[1..]);
-    }
-    if args.first().is_some_and(|s| s == "decode-open") {
-        return crate::open::decoder::command(&args[1..]);
-    }
-    if args.first().is_some_and(|s| s == "decode-debezium") {
-        return crate::debezium::decoder::command(&args[1..]);
-    }
-    if args.first().is_some_and(|s| s == "decode-canal") {
-        return crate::canal::decoder::command(&args[1..]).await;
-    }
-    if args.first().is_some_and(|s| s == "decode-simple") {
-        return crate::simple::decoder::command(&args[1..]).await;
-    }
-    if args.first().is_some_and(|s| s == "decode-avro") {
-        return crate::avro::decoder::command(&args[1..]).await;
-    }
-    if args.first().is_some_and(|s| s == "migrate-sql-metadata") {
-        return crate::sql_metadata_migration::command(&args[1..]).await;
-    }
-    if args.first().is_some_and(|s| s == "version") {
-        let mut help = false;
-        let mut flags = true;
-        let mut positional = false;
-        for arg in &args[1..] {
-            if flags && arg == "--" {
-                flags = false;
-                continue;
-            }
-            if flags {
-                let (key, value) = arg.split_once('=').unwrap_or((arg, "true"));
-                let help_flag = key == "--help"
-                    || key.strip_prefix('-').is_some_and(|short| {
-                        !short.is_empty() && short.bytes().all(|byte| byte == b'h')
-                    });
-                if help_flag {
-                    help = cli_bool(value)?;
-                    continue;
-                }
-                ensure!(!arg.starts_with('-') || arg == "-", "unknown flag {arg}");
-            }
-            positional = true;
-        }
-        if help {
-            println!("Output version information\n\nUsage:\n  ticdc-rs version [flags]\n\nFlags:\n  -h, --help   help for version");
-            return Ok(());
-        }
-        ensure!(!positional, "version accepts no arguments");
-        println!(
-            "Release Version: {}\nGit Commit Hash: {}\nGit Branch: {}\nUTC Build Time: {}\nFailpoint Build: {}\nKernel Type: {}\nImplementation: Rust",
-            crate::native_create::VERSION,
-            env!("TICDC_RS_GIT_COMMIT_HASH"),
-            env!("TICDC_RS_GIT_BRANCH"),
-            env!("TICDC_RS_UTC_BUILD_TIME"),
-            cfg!(feature = "failpoints"),
-            crate::kernel::Kind::compiled().name()
-        );
-        if let Some(source) = option_env!("TICDC_RS_INTEGRATION_SOURCE") {
-            println!("Integration Source SHA-256: {source}");
-        }
-        return Ok(());
-    }
-    if args.first().is_some_and(|s| s == "redo") {
-        return crate::redo::command(&args[1..]).await;
-    }
-    if matches!(args.first().map(String::as_str), Some("--help" | "-h")) {
-        println!("ticdc-rs version\nticdc-rs decode-open [--compression none|snappy|lz4]\nticdc-rs decode-canal [--compression none|snappy|lz4] [--extension true|false] [--claim-storage URI] [--upstream MYSQL_URI]\nticdc-rs decode-debezium [--extension true|false] [--disable-schema true|false] [--time-zone ZONE]\nticdc-rs decode-simple [--encoding-format json|avro] [--compression none|snappy|lz4] [--claim-storage URI] [--upstream MYSQL_URI]\nticdc-rs decode-avro [--schema-registry URL] [--config AVRO.json]\nticdc-rs decode-csv --table-info TABLE.json --schema DATABASE [--config CSV.json]\nticdc-rs migrate-sql-metadata --downstream MYSQL_URI\nticdc-rs [server --listen 127.0.0.1:8300 --data-dir .ticdc-rs]\nticdc-rs cli tso query --pd http://127.0.0.1:2379\nticdc-rs cli changefeed move-table -c ID -t TABLE_ID -d CAPTURE_ID [--mode 0] [--wait=true]\nticdc-rs cli changefeed <create|update|list|query|pause|resume|remove> [--server URL] [--changefeed-id ID] [--table DB.TABLE | --filter RULE ...] [--case-sensitive true|false] [--sink-uri kafka://HOST:9092/TOPIC | pulsar://HOST:6650/TOPIC | s3://BUCKET/PREFIX] [--routes JSON] [--schema-registry URL] [--start-ts N] [--snapshot 0|1] [--force-replicate true|false] [--snapshot-batch-size N] [--sorter-memory-quota-bytes N] [--sorter-disk-quota-bytes N] [--redo-storage file:///ABS/BASE] [--redo-disk-quota-bytes N] [--redo-retention-seconds N|none] [--paused]\nNo subcommand: standalone replication using UPSTREAM/DOWNSTREAM/PD/STATUS/TABLE.");
-        return Ok(());
-    }
-    if args[0] == "server" {
-        let Some(mut options) = crate::server_options::Options::parse(&args[1..])
-            .inspect_err(|_| eprintln!("{SERVER_USAGE}"))?
-        else {
-            println!("{SERVER_USAGE}");
-            return Ok(());
-        };
-        crate::redaction::initialize(options.redact);
-        crate::logging::init(options.log_file.as_deref(), options.log_level)?;
-        options.puller.install()?;
-        crate::sorter::set_large_txn_threshold(options.large_txn_threshold)?;
-        options.event_store.install()?;
-        options.schema_store.clone().install()?;
-        if options.security.required && options.security.legacy_metadata_reads {
-            log::info!("Classic legacy changefeed metadata reads enabled");
-        }
-        crate::sql_timestamp::initialize(&options.timezone)?;
-        let mut base = Config::from_env_with_sorter(crate::sorter::Spec::managed())?;
-        base.tls = crate::tls::Transport::new(options.tls.clone(), true)?;
-        if let Some(pd) = options.pd.take() {
-            let changed = pd != base.pd;
-            base.pd = pd;
-            if crate::kernel::Kind::compiled().classic() && (changed || base.tls.active()) {
-                base.bind_source().await?;
-            }
-        }
-        log::info!(
-            "starting control server cluster-id={} pd={}",
-            options.cluster_id,
-            base.pd
-        );
-        return serve(base, options).await;
-    }
-    let normalized = management_cli_args(args)?;
-    let args = normalized.as_slice();
-    if args[1] == "tso" {
-        return query_tso(&args[2..]).await;
-    }
-    if args[1] == "unsafe" {
-        return unsafe_ops::command(&args[2..]).await;
-    }
-    let action = args[2].as_str();
-    if args[1] == "capture" {
-        ensure!(action == "list", "unsupported capture command {action}");
-    }
-    let mut options = BTreeMap::new();
-    let mut filters = Vec::new();
-    let mut duplicate_options = BTreeSet::new();
-    parse_management_options(action, &args[3..], &mut options, &mut filters, &mut duplicate_options)?;
-    let action_name = action;
-    ensure!(
-        filters.is_empty() || action_name == "create",
-        "--filter is only valid for create"
-    );
-    for option in options.keys() {
-        let allowed = matches!(
-            option.as_str(),
-            "--server"
-                | "--pd"
-                | "--keyspace"
-                | "--user"
-                | "--password"
-                | "--ca"
-                | "--cert"
-                | "--key"
-                | "--log-level"
-                | "--log-file"
-        ) || (action_name == "query" && option == "--simple")
-            || (action_name == "list" && option == "--all")
-            || (table_command(action_name) && matches!(option.as_str(), "--table-id" | "--mode"))
-            || (matches!(action_name, "move-table" | "move-split-table")
-                && option == "--target-node-id")
-            || (action_name == "move-table" && option == "--wait")
-            || (action_name == "update"
-                && matches!(option.as_str(), "--sink-uri" | "--no-confirm" | "--config"))
-            || (action_name == "resume"
-                && matches!(
-                    option.as_str(),
-                    "--overwrite-checkpoint-ts"
-                        | "--no-confirm"
-                        | "--upstream-pd"
-                        | "--upstream-ca"
-                        | "--upstream-cert"
-                        | "--upstream-key"
-                        | "--verbose"
-                ))
-            || (action_name != "list" && option == "--changefeed-id")
-            || (matches!(action_name, "create" | "update")
-                && matches!(
-                    option.as_str(),
-                    "--sorter-memory-quota-bytes"
-                        | "--target-ts"
-                        | "--sorter-disk-quota-bytes"
-                        | "--redo-disk-quota-bytes"
-                        | "--redo-retention-seconds"
-                        | "--integrity-check-level"
-                        | "--corruption-handle-level"
-                        | "--schema-registry"
-                        | "--sort-engine"
-                        | "--sort-dir"
-                        | "--upstream-pd"
-                        | "--upstream-ca"
-                        | "--upstream-cert"
-                        | "--upstream-key"
-                        | "--verbose"
-                ))
-            || (action_name == "create"
-                && matches!(
-                    option.as_str(),
-                    "--table"
-                        | "--config"
-                        | "--start-ts"
-                        | "--snapshot"
-                        | "--snapshot-batch-size"
-                        | "--paused"
-                        | "--case-sensitive"
-                        | "--sink-uri"
-                        | "--routes"
-                        | "--redo-storage"
-                        | "--force-replicate"
-                        | "--tz"
-                        | "--no-confirm"
-                        | "--disable-gc-check"
-                ));
-        ensure!(allowed, "unsupported option {option} for {action_name}");
-    }
-    let force_replicate_requested = options.contains_key("--force-replicate");
-    let id_requested = options.contains_key("--changefeed-id");
-    let case_sensitive_requested = options.contains_key("--case-sensitive");
-    let schema_registry_requested = options.contains_key("--schema-registry");
-    let legacy_create = !filters.is_empty()
-        || options.keys().any(|key| {
-            matches!(
-                key.as_str(),
-                "--table"
-                    | "--snapshot"
-                    | "--snapshot-batch-size"
-                    | "--paused"
-                    | "--routes"
-                    | "--redo-storage"
-                    | "--redo-disk-quota-bytes"
-                    | "--redo-retention-seconds"
-                    | "--sorter-memory-quota-bytes"
-                    | "--sorter-disk-quota-bytes"
-            )
-        });
-    let native_changefeed = args[1] == "changefeed"
-        && matches!(action, "create" | "update" | "resume" | "remove" | "pause" | "list" | "query")
-        && !legacy_create
-        && options.get("--changefeed-id").is_none_or(|id| id.is_empty() || crate::native_create::valid_id(id));
-    if native_changefeed {
-        return changefeed_cli::command(action, options).await;
-    }
-    ensure!(
-        duplicate_options.is_empty() || matches!(action, "list" | "query") || table_command(action),
-        "duplicate option {}", duplicate_options.first().map_or("", String::as_str)
-    );
-    if options.remove("--tz").is_some_and(|tz| tz != "SYSTEM") {
-        println!("[WARN] --tz is deprecated in changefeed settings.");
-    }
-    let tls = crate::tls::Transport::new(crate::tls::Spec::cli(&mut options), false)?;
-    let credentials = crate::api_auth::Credentials::from_options(&mut options);
-    let mut take = |key: &str, default: &str| options.remove(key).unwrap_or_else(|| default.into());
-    let server = take("--server", "");
-    let pd = take("--pd", "");
-    ensure!(server.is_empty() || pd.is_empty(), "Parameter --pd is deprecated, please use parameter --server instead. These two parameters cannot be specified at the same time.");
-    let url = if !pd.is_empty() {
-        crate::discovery::validate_cli_pd(&pd, tls.cli_tls_enabled())?;
-        crate::discovery::server_with(&pd, tls.clone()).await?
-    } else if !server.is_empty() {
-        server
-    } else {
-        "127.0.0.1:8300".into()
-    };
-    let url = tls.uri(&url, "");
-    if args[1] == "capture" {
-        ensure!(
-            options.is_empty() && filters.is_empty(),
-            "capture list accepts only --server or --pd"
-        );
-        let response = tls
-            .http()
-            .timeout(Duration::from_secs(30))
-            .build()?
-            .get(format!("{}/api/v2/captures", url.trim_end_matches('/')));
-        let response = credentials.apply(response).send().await?;
-        let status = response.status();
-        let value: Value = response.json().await?;
-        ensure!(status.is_success(), "HTTP {status}: {value}");
-        let items = value["items"].as_array().context("missing capture list")?;
-        let captures = items
-            .iter()
-            .map(|item| {
-                json!({
-                    "id": item["id"], "is-owner": item["is_owner"],
-                    "address": item["address"], "cluster-id": item["cluster_id"]
-                })
-            })
-            .collect::<Vec<_>>();
-        println!("{}", serde_json::to_string_pretty(&captures)?);
-        return Ok(());
-    }
-    if table_command(action) {
-        return move_table_command(action, &url, &mut options, &credentials, &tls).await;
-    }
-    let id = take("--changefeed-id", "");
-    // TiCDC defaults pause/create to an empty keyspace. Rust extension
-    // endpoints retain their existing default selector.
-    let native_selector = (id.is_empty() || crate::native_create::valid_id(&id))
-        && (action != "create" || !legacy_create);
-    let keyspace = take(
-        "--keyspace",
-        if native_selector && matches!(action, "pause" | "create") {
-            ""
-        } else {
-            "default"
-        },
-    );
-    let overwrite = take("--overwrite-checkpoint-ts", "");
-    let no_confirm = cli_bool(&take("--no-confirm", "false"))?;
-    let simple = cli_bool(&take("--simple", "false"))?;
-    let all = cli_bool(&take("--all", "false"))?;
-    let resume_pd = take("--upstream-pd", "");
-    let resume_ca = take("--upstream-ca", "");
-    let resume_cert = take("--upstream-cert", "");
-    let resume_key = take("--upstream-key", "");
-    let table = take("--table", "");
-    let config_file = take("--config", "");
-    ensure!(config_file.is_empty() || !legacy_create, "--config requires native changefeed configuration; choose native configuration or Rust extension flags");
-    let snapshot = take("--snapshot", "1");
-    let start_ts = take("--start-ts", "");
-    let target_ts = take("--target-ts", "");
-    let batch_size = take("--snapshot-batch-size", "256");
-    let paused = take("--paused", "false");
-    let force_replicate = take("--force-replicate", "false").parse::<bool>()?;
-    let integrity_level = take("--integrity-check-level", "");
-    let corruption_level = take("--corruption-handle-level", "");
-    let case_sensitive = take("--case-sensitive", "true");
-    let sink_uri = take("--sink-uri", "");
-    let schema_registry = take("--schema-registry", "");
-    ensure!(
-        schema_registry.is_empty() || !legacy_create,
-        "--schema-registry requires a native changefeed"
-    );
-    let routes = take("--routes", "[]");
-    let memory = take("--sorter-memory-quota-bytes", "");
-    let disk = take("--sorter-disk-quota-bytes", "");
-    let redo_storage = take("--redo-storage", "");
-    let redo_disk = take("--redo-disk-quota-bytes", "");
-    let redo_retention = take("--redo-retention-seconds", "");
-    ensure!(
-        options.is_empty(),
-        "unknown CLI options: {:?}",
-        options.keys()
-    );
-    ensure!(
-        start_ts.is_empty() || action == "create",
-        "--start-ts is only valid for create"
-    );
-    ensure!(
-        matches!(
-            action,
-            "create" | "update" | "list" | "query" | "pause" | "resume" | "remove"
-        ),
-        "unknown changefeed action {action}"
-    );
-    if action == "query" && simple {
-        ensure!(id_requested, "required flag changefeed-id is not set");
-    } else if action != "list" && !(action == "create" && id.is_empty() && !legacy_create) {
-        validate_id(&id)?;
-    }
-    let path = if action == "create" && legacy_create {
-        "/api/rust/changefeeds".into()
-    } else if action == "list" || action == "create" || (action == "query" && simple) {
-        "/api/v2/changefeeds".into()
-    } else if matches!(action, "pause" | "resume") {
-        format!("/api/v2/changefeeds/{id}/{action}")
-    } else {
-        format!("/api/v2/changefeeds/{id}")
-    };
-    let mut endpoint = reqwest::Url::parse(&url)?;
-    let path = if !simple && !id.is_empty() && !crate::native_create::valid_id(&id) {
-        path.replace("/api/v2/", "/api/rust/")
-    } else {
-        path
-    };
-    endpoint.set_path(&path);
-    endpoint.set_query(None);
-    endpoint
-        .query_pairs_mut()
-        .append_pair("keyspace", &keyspace);
-    if simple || action == "list" {
-        endpoint.query_pairs_mut().append_pair("state", "all");
-    }
-    let client = tls.http().build()?;
-    let rust_endpoint = endpoint.path().starts_with("/api/rust/");
-    if action == "remove" && !rust_endpoint {
-        let response = credentials
-            .apply(client.get(endpoint.clone()))
-            .send()
-            .await?;
-        let status = response.status();
-        let body = response.bytes().await?;
-        if !status.is_success()
-            && serde_json::from_slice::<Value>(&body)
-                .is_ok_and(|value| value["error_code"] == "CDC:ErrChangeFeedNotExists")
-        {
-            println!("Changefeed not found.\nID: {id}");
-            return Ok(());
-        }
-        ensure!(
-            status.is_success(),
-            "HTTP {status}: {}",
-            String::from_utf8_lossy(&body)
-        );
-    }
-    let sorter = |mut spec: crate::sorter::Spec| -> Result<crate::sorter::Spec> {
-        if !memory.is_empty() {
-            spec.memory_quota_bytes = memory.parse()?;
-        }
-        if !disk.is_empty() {
-            spec.disk_quota_bytes = disk.parse()?;
-        }
-        spec.validate()?;
-        Ok(spec)
-    };
-    let request = match action {
-        "create" => {
-            ensure!(
-                matches!(snapshot.as_str(), "0" | "1"),
-                "snapshot must be 0 or 1"
-            );
-            let mut request = json!({"changefeed_id":id,"table":table,"snapshot":snapshot=="1","snapshot_batch_size":batch_size.parse::<usize>()?,"pause":paused=="true"});
-            if !start_ts.is_empty() {
-                request["start_ts"] = json!(start_ts.parse::<u64>()?);
-            }
-            if !target_ts.is_empty() {
-                request["target_ts"] = json!(target_ts.parse::<u64>()?);
-            }
-            request["replica_config"] = if legacy_create {
-                json!({"force_replicate":force_replicate})
-            } else {
-                crate::native_toml::replica("")?
-            };
-            request["replica_config"]["force_replicate"] = json!(force_replicate);
-            if !integrity_level.is_empty() || !corruption_level.is_empty() {
-                let mut integrity = crate::integrity::Spec::default();
-                if !integrity_level.is_empty() {
-                    integrity.integrity_check_level = integrity_level.clone();
-                }
-                if !corruption_level.is_empty() {
-                    integrity.corruption_handle_level = corruption_level.clone();
-                }
-                integrity.validate()?;
-                request["replica_config"]["integrity"] = json!(integrity);
-            }
-            if !memory.is_empty() || !disk.is_empty() {
-                request["sorter"] = json!(sorter(crate::sorter::Spec::managed())?);
-            }
-            if !redo_storage.is_empty() {
-                let mut consistent: crate::redo::managed::Consistent =
-                    serde_json::from_value(json!({"level":"eventual","storage":redo_storage}))?;
-                if !redo_disk.is_empty() {
-                    consistent.disk_quota_bytes = redo_disk.parse()?;
-                }
-                if !redo_retention.is_empty() {
-                    consistent.retention_seconds = if redo_retention == "none" {
-                        None
-                    } else {
-                        Some(redo_retention.parse()?)
-                    };
-                }
-                consistent.enabled()?;
-                request["replica_config"]["consistent"] = json!(consistent);
-            } else {
-                ensure!(
-                    redo_disk.is_empty(),
-                    "--redo-disk-quota-bytes requires --redo-storage for create"
-                );
-                ensure!(
-                    redo_retention.is_empty(),
-                    "--redo-retention-seconds requires --redo-storage for create"
-                );
-            }
-            if !sink_uri.is_empty() {
-                let routes: Vec<crate::mq::Route> = serde_json::from_str(&routes)?;
-                if crate::sql_sink::is_sql(&sink_uri) {
-                    crate::sql_sink::connection_uri(&sink_uri)?;
-                } else {
-                    crate::mq::Spec::parse(&sink_uri, routes.clone())?;
-                }
-                request["sink_uri"] = json!(sink_uri);
-                request["routes"] = json!(routes);
-            } else {
-                ensure!(routes == "[]", "--routes requires --sink-uri");
-            }
-            if !filters.is_empty() {
-                ensure!(table.is_empty(), "choose --table or --filter");
-                let mut rules = Vec::new();
-                for rule in filters {
-                    if let Some(path) = rule.strip_prefix('@') {
-                        for line in fs::read_to_string(path)?.lines() {
-                            ensure!(
-                                !line.trim_start().starts_with('@'),
-                                "recursive filter file imports are unsupported"
-                            );
-                            rules.push(line.to_string());
-                        }
-                    } else {
-                        rules.push(rule);
-                    }
-                }
-                let filter = crate::filter::Spec {
-                    rules,
-                    case_sensitive: case_sensitive.parse()?,
-                };
-                filter.compile()?;
-                request["filter"] = serde_json::to_value(filter)?;
-            }
-            if !legacy_create {
-                if !config_file.is_empty() {
-                    let integrity = request["replica_config"].get("integrity").cloned();
-                    request["replica_config"] =
-                        crate::native_toml::replica(&fs::read_to_string(&config_file)?)?;
-                    if let Some(integrity) = integrity {
-                        request["replica_config"]["integrity"] = integrity;
-                    }
-                    if force_replicate_requested {
-                        request["replica_config"]["force_replicate"] = json!(force_replicate);
-                    }
-                }
-                if !force_replicate_requested && config_file.is_empty() {
-                    request["replica_config"]
-                        .as_object_mut()
-                        .unwrap()
-                        .remove("force_replicate");
-                }
-                if case_sensitive_requested {
-                    request["replica_config"]["case_sensitive"] =
-                        json!(case_sensitive.parse::<bool>()?);
-                }
-                request["replica_config"] = crate::native_toml::complete_create(
-                    request["replica_config"].take(),
-                    &sink_uri,
-                    &schema_registry,
-                )
-                .await?;
-                request.as_object_mut().unwrap().retain(|key, _| {
-                    matches!(
-                        key.as_str(),
-                        "changefeed_id" | "sink_uri" | "start_ts" | "target_ts" | "replica_config"
-                    )
-                });
-                if !rust_endpoint {
-                    request["keyspace"] = json!(keyspace);
-                }
-            }
-            client.post(endpoint).json(&request)
-        }
-        "update" => {
-            ensure!(
-                !sink_uri.is_empty()
-                    || !config_file.is_empty()
-                    || !memory.is_empty()
-                    || !target_ts.is_empty()
-                    || !disk.is_empty()
-                    || !redo_disk.is_empty()
-                    || !redo_retention.is_empty()
-                    || !integrity_level.is_empty()
-                    || !corruption_level.is_empty()
-                    || schema_registry_requested,
-                "provide sink URI, sorter, redo, schema registry or integrity configuration to update"
-            );
-            let current = credentials
-                .apply(client.get(endpoint.clone()))
-                .send()
-                .await?
-                .error_for_status()?
-                .json::<Value>()
-                .await?;
-            let mut update = json!({});
-            if !config_file.is_empty() || schema_registry_requested {
-                ensure!(
-                    !rust_endpoint,
-                    "--config and --schema-registry require a native changefeed"
-                );
-                update["replica_config"] = if config_file.is_empty() {
-                    current["config"].clone()
-                } else {
-                    crate::native_toml::update(
-                        &fs::read_to_string(&config_file)?,
-                        &current["config"],
-                    )?
-                };
-                if schema_registry_requested {
-                    update["replica_config"]["sink"]["schema_registry"] = json!(schema_registry);
-                }
-                if !no_confirm && sink_uri.is_empty() {
-                    eprint!("Update changefeed {id} configuration? [y/N] ");
-                    let mut answer = String::new();
-                    std::io::stdin().read_line(&mut answer)?;
-                    ensure!(
-                        matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes"),
-                        "update cancelled"
-                    );
-                }
-            }
-            if !sink_uri.is_empty() {
-                if !no_confirm {
-                    eprint!("Update changefeed {id}? [y/N] ");
-                    let mut answer = String::new();
-                    std::io::stdin().read_line(&mut answer)?;
-                    ensure!(
-                        matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes"),
-                        "update cancelled"
-                    );
-                }
-                update["sink_uri"] = json!(sink_uri);
-            }
-            if !target_ts.is_empty() {
-                update["target_ts"] = json!(target_ts.parse::<u64>()?);
-            }
-            if !memory.is_empty() || !disk.is_empty() {
-                let spec = sorter(serde_json::from_value(current["sorter"].clone())?)?;
-                update["sorter"] = json!(spec);
-            }
-            if !redo_disk.is_empty() || !redo_retention.is_empty() {
-                let mut consistent: crate::redo::managed::Consistent =
-                    serde_json::from_value(current["replica_config"]["consistent"].clone())
-                        .context("changefeed has no redo configuration")?;
-                if !redo_disk.is_empty() {
-                    consistent.disk_quota_bytes = redo_disk.parse()?;
-                }
-                if !redo_retention.is_empty() {
-                    consistent.retention_seconds = if redo_retention == "none" {
-                        None
-                    } else {
-                        Some(redo_retention.parse()?)
-                    };
-                }
-                consistent.enabled()?;
-                update["replica_config"] = json!({"consistent":consistent});
-            }
-            if !integrity_level.is_empty() || !corruption_level.is_empty() {
-                let mut integrity: crate::integrity::Spec =
-                    serde_json::from_value(current["replica_config"]["integrity"].clone())?;
-                if !integrity_level.is_empty() {
-                    integrity.integrity_check_level = integrity_level.clone();
-                }
-                if !corruption_level.is_empty() {
-                    integrity.corruption_handle_level = corruption_level.clone();
-                }
-                integrity.validate()?;
-                if update.get("replica_config").is_none() {
-                    update["replica_config"] = json!({});
-                }
-                update["replica_config"]["integrity"] = json!(integrity);
-            }
-            client.put(endpoint).json(&update)
-        }
-        "resume" => {
-            let mut body = json!({});
-            if !overwrite.is_empty() {
-                let mut tso = endpoint.clone();
-                tso.set_path("/api/v2/tso");
-                let response = client.post(tso).json(&json!({})).send().await?;
-                let status = response.status();
-                let value: Value = response.json().await?;
-                ensure!(status.is_success(), "HTTP {status}: {value}");
-                let now = (value["timestamp"]
-                    .as_u64()
-                    .context("missing TSO timestamp")?
-                    << 18)
-                    | value["logic_time"]
-                        .as_u64()
-                        .context("missing TSO logical time")?;
-                let point = if overwrite.eq_ignore_ascii_case("now") {
-                    now
-                } else {
-                    overwrite
-                        .parse::<u64>()
-                        .ok()
-                        .filter(|v| *v != 0 && overwrite.bytes().all(|b| b.is_ascii_digit()))
-                        .with_context(|| {
-                            format!(
-                                "[CDC:ErrCliInvalidCheckpointTs]invalid checkpoint-ts {overwrite}"
-                            )
-                        })?
-                };
-                ensure!(point<=now,"[CDC:ErrCliCheckpointTsIsInFuture]checkpoint {point} is greater than current TSO {now}");
-                if !no_confirm {
-                    eprint!("Overwrite checkpoint for changefeed {id} with {point}? [y/N] ");
-                    let mut answer = String::new();
-                    std::io::stdin().read_line(&mut answer)?;
-                    ensure!(
-                        answer.trim().eq_ignore_ascii_case("y")
-                            || answer.trim().eq_ignore_ascii_case("yes"),
-                        "resume cancelled"
-                    );
-                }
-                body["overwrite_checkpoint_ts"] = json!(point);
-            }
-            if !resume_pd.is_empty() {
-                body["pd_addrs"] = json!(resume_pd.split(',').collect::<Vec<_>>());
-                body["ca_path"] = json!(resume_ca);
-                body["cert_path"] = json!(resume_cert);
-                body["key_path"] = json!(resume_key);
-            }
-            client.post(endpoint).json(&body)
-        }
-        "pause" => client.post(endpoint).json(&json!({})),
-        "remove" => client.delete(endpoint),
-        _ => client.get(endpoint),
-    };
-    let response = credentials.apply(request).send().await?;
-    let status = response.status();
-    let rust_output = response
-        .headers()
-        .get(RUST_OUTPUT_HEADER)
-        .is_some_and(|value| value == "rust")
-        || rust_endpoint;
-    let body = response.bytes().await?;
-    if !status.is_success() {
-        bail!("HTTP {status}: {}", String::from_utf8_lossy(&body));
-    }
-    let value: Value = if action == "list" || (action == "query" && !rust_output) {
-        crate::cli_output::render(if simple { "simple" } else { action }, &body, &id, all)?
-    } else {
-        serde_json::from_slice(&body)?
-    };
-    if action == "create" && !legacy_create {
-        println!(
-            "Create changefeed successfully!\nID: {}\nInfo: {}",
-            value["id"].as_str().context("missing created feed ID")?,
-            serde_json::to_string(&value)?
-        );
-    } else {
-        println!("{}", serde_json::to_string_pretty(&value)?);
     }
     Ok(())
 }
@@ -5855,6 +5351,83 @@ mod tests {
         );
         manager.workers.remove("existing").unwrap().task.abort();
         fs::remove_dir_all(manager.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn inventory_rejects_stopped_or_replaced_feeds_after_unlocked_reads() {
+        let (mut manager, _failure) = manager();
+        let directory = manager.directory.clone();
+        let entry: Entry = serde_json::from_value(json!({
+            "id": "feed", "table": "test.t", "snapshot": false, "start_ts": 10,
+            "batch_size": 8, "state": "normal"
+        }))
+        .unwrap();
+        manager.manifest.feeds.insert(entry.id.clone(), entry);
+        let source = inventory::Target::new(&manager, "feed").unwrap();
+        let state = Arc::new(Mutex::new(manager));
+        assert!(source.validate(&state, "feed").await.is_ok());
+        for (status, start) in [("stopped", 10), ("normal", 11)] {
+            {
+                let mut manager = state.lock().await;
+                let entry = manager.manifest.feeds.get_mut("feed").unwrap();
+                entry.state = status.into();
+                entry.start_ts = Some(start);
+            }
+            assert!(matches!(
+                source.validate(&state, "feed").await,
+                Err(ApiError(StatusCode::CONFLICT, _))
+            ));
+        }
+        drop(state);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn native_lists_filter_and_report_the_same_removal_state() {
+        let (mut manager, _failure) = manager();
+        let directory = manager.directory.clone();
+        let mut entry: Entry = serde_json::from_value(json!({
+            "id": "native", "table": "test.t", "snapshot": false, "start_ts": 10,
+            "batch_size": 8, "state": "removing"
+        }))
+        .unwrap();
+        entry.native = Some(crate::native_create::Feed {
+            ordered_transactions: false,
+            sink_uri: manager.base.downstream.clone(),
+            downstream: Some(manager.base.downstream.clone()),
+            replica: crate::config_binding::replica_defaults(),
+            created_at: String::new(),
+            gid: crate::native_create::Gid::new(),
+            epoch: None,
+            creator_version: None,
+        });
+        manager.manifest.feeds.insert(entry.id.clone(), entry);
+        let state = Arc::new(Mutex::new(manager));
+        for (filter, count) in [("removed", 1), ("all", 1), ("removing", 0), ("", 0)] {
+            let query = || {
+                Query(ApiQuery {
+                    state: Some(filter.into()),
+                    ..Default::default()
+                })
+            };
+            let rust = list(State(state.clone()), query()).await.unwrap().0;
+            let native = list_native(State(state.clone()), query(), None)
+                .await
+                .unwrap()
+                .0;
+            assert_eq!(rust, native);
+            assert_eq!(rust["total"], count);
+            if count > 0 {
+                assert_eq!(rust["items"][0]["state"], "removed");
+                assert_eq!(rust["items"][0]["checkpoint_tso"], 10);
+            }
+        }
+        assert_eq!(
+            state.lock().await.manifest.feeds["native"].state,
+            "removing"
+        );
+        drop(state);
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[tokio::test]
@@ -6595,9 +6168,9 @@ mod tests {
                     match crate::mq::Spec::native(uri, &entry.native.as_ref().unwrap().replica)
                         .unwrap()
                     {
-                        crate::mq::Spec::Kafka(spec) => entry.kafka = Some(spec),
-                        crate::mq::Spec::Pulsar(spec) => entry.pulsar = Some(spec),
-                        crate::mq::Spec::Storage(spec) => entry.storage = Some(spec),
+                        crate::mq::Spec::Kafka(spec) => entry.kafka = Some(*spec),
+                        crate::mq::Spec::Pulsar(spec) => entry.pulsar = Some(*spec),
+                        crate::mq::Spec::Storage(spec) => entry.storage = Some(*spec),
                         crate::mq::Spec::Plugin(spec) => entry.sink_plugin = Some(spec),
                         crate::mq::Spec::Blackhole(_) => unreachable!(),
                     }
@@ -7578,9 +7151,8 @@ mod gc_ttl_test {
         let mut client = crate::pdpb::pd_client::PdClient::new(channel);
         let response = client
             .update_service_gc_safe_point(crate::pdpb::UpdateServiceGcSafePointRequest {
-                header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id, ..Default::default() }),
+                header: Some(crate::pdpb::RequestHeader { cluster_id: pd.cluster_id }),
                 service_id: external.as_bytes().to_vec(), ttl: 3600, safe_point: checkpoint - 2,
-                ..Default::default()
             }).await.unwrap().into_inner();
         let header = response.header.unwrap();
         assert!(header.error.is_none(), "{header:?}");

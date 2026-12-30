@@ -237,26 +237,22 @@ impl Policy {
         let keyspace = match &scope {
             Topology::Stored(id) => Some(*id),
             Topology::Absent { pd, name } => {
-                let id =
-                    match pd.named_keyspace(name).await
+                let id = match pd.named_keyspace(name).await {
+                    Ok(bound) if bound.cluster_id == pd.cluster_id => {
+                        bound.keyspace_meta().map_or(0, |meta| meta.id)
+                    }
+                    Ok(_) => return Err("[CDC:ErrPDEtcdAPIError]source PD cluster changed".into()),
+                    Err(error)
+                        if error
+                            .downcast_ref::<crate::source::KeyspaceLoadError>()
+                            .is_some_and(|error| error.code == 9) =>
                     {
-                        Ok(bound) if bound.cluster_id == pd.cluster_id => {
-                            bound.keyspace_meta().map_or(0, |meta| meta.id)
-                        }
-                        Ok(_) => {
-                            return Err("[CDC:ErrPDEtcdAPIError]source PD cluster changed".into())
-                        }
-                        Err(error)
-                            if error
-                                .downcast_ref::<crate::source::KeyspaceLoadError>()
-                                .is_some_and(|error| error.code == 9) =>
-                        {
-                            // Native idempotent deletes fall back to NextGen ID 0
-                            // when PD cannot find the requested keyspace name.
-                            0
-                        }
-                        Err(error) => return Err(format!("[CDC:ErrPDEtcdAPIError]{error}")),
-                    };
+                        // Native idempotent deletes fall back to NextGen ID 0
+                        // when PD cannot find the requested keyspace name.
+                        0
+                    }
+                    Err(error) => return Err(format!("[CDC:ErrPDEtcdAPIError]{error}")),
+                };
                 Some(id)
             }
             Topology::Classic | Topology::Bound(_) => None,

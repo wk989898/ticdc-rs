@@ -217,15 +217,20 @@ impl Work {
             .context("redo target capture disappeared")?
             .1;
         Self::new_at(
-            authority, meta, capture, address, shape, revision, downstream, kind,
+            authority,
+            meta,
+            (capture, address),
+            shape,
+            revision,
+            downstream,
+            kind,
         )
     }
 
     fn new_at(
         authority: &Authority,
         meta: &Meta,
-        capture: &str,
-        address: String,
+        (capture, address): (&str, String),
         shape: Shape,
         revision: u64,
         downstream: &str,
@@ -327,8 +332,7 @@ pub(super) async fn bind_writer_layout(
             works.push(Work::new_at(
                 authority,
                 meta,
-                &replica.capture,
-                address.clone(),
+                (&replica.capture, address.clone()),
                 Shape {
                     table,
                     replica: replica.id.clone(),
@@ -364,8 +368,7 @@ pub(super) async fn bind_writer_layout(
                 let work = Work::new_at(
                     &authority,
                     &meta,
-                    &replica.capture,
-                    address.clone(),
+                    (&replica.capture, address.clone()),
                     Shape {
                         table,
                         replica: replica.id,

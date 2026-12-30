@@ -98,12 +98,10 @@ impl Encoder {
         let message = super::row_selected_with_key(
             table,
             ts,
-            row.after,
-            row.before,
+            row,
             &self.config,
             self.max_message_bytes,
             selector,
-            row.row_key,
         )?;
         // The native limit applies to each JSON row plus record overhead;
         // neither the terminator nor the aggregate transaction is included.

@@ -1058,8 +1058,10 @@ mod tests {
     }
     #[test]
     fn rendering_needs_bounded_text_batches_without_fallback() {
-        let mut state = State::default();
-        state.budget = 16 << 20;
+        let mut state = State {
+            budget: 16 << 20,
+            ..Default::default()
+        };
         assert!(!state.can_render_inserts());
         state.active = true;
         assert!(state.can_render_inserts());
@@ -1078,9 +1080,11 @@ mod tests {
 
     #[test]
     fn decode_ahead_requires_room_for_a_large_active_text_batch() {
-        let mut state = State::default();
-        state.budget = 16 << 20;
-        state.bytes = 1 << 20;
+        let mut state = State {
+            budget: 16 << 20,
+            bytes: 1 << 20,
+            ..Default::default()
+        };
         assert_eq!(state.decode_ahead_budget(), 0);
         state.active = true;
         assert_eq!(state.decode_ahead_budget(), 4 << 20);
@@ -1698,7 +1702,7 @@ mod builder_tests {
         let mut observations = Vec::new();
         for case in fixture["operations"].as_array().unwrap() {
             let (table, command) = command(case);
-            assert!(command.template.contains(&table.target_qualified()));
+            assert!(command.template.contains(table.target_qualified()));
             assert_eq!(command.template.matches('?').count(), command.args.len());
             let arguments = command.args.iter().map(typed_argument).collect::<Vec<_>>();
             observations.push(json!({
@@ -2065,12 +2069,12 @@ mod live_builder_tests {
         reset(&mut down, expected).await?;
         let (table, mut cmd) = command(case);
         ensure!(
-            cmd.literal.contains(&table.target_qualified()),
+            cmd.literal.contains(table.target_qualified()),
             "control target absent"
         );
         cmd.literal = cmd
             .literal
-            .replace(&table.target_qualified(), "`sql_builder_missing`.`missing`");
+            .replace(table.target_qualified(), "`sql_builder_missing`.`missing`");
         let error = cmd
             .sequence(
                 &mut down,

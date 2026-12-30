@@ -72,12 +72,9 @@ fn decode(text: &str, mode: Mode) -> Result<Vec<u8>> {
         let byte = bytes[cursor];
         match byte {
             b'%' => {
-                let invalid_escape = || {
-                    Error::InvalidEscape(bytes[cursor..bytes.len().min(cursor + 3)].to_vec())
-                };
-                let escaped = bytes
-                    .get(cursor..cursor + 3)
-                    .ok_or_else(invalid_escape)?;
+                let invalid_escape =
+                    || Error::InvalidEscape(bytes[cursor..bytes.len().min(cursor + 3)].to_vec());
+                let escaped = bytes.get(cursor..cursor + 3).ok_or_else(invalid_escape)?;
                 let value = hex(escaped[1])
                     .zip(hex(escaped[2]))
                     .map(|(h, l)| h * 16 + l)
@@ -244,7 +241,9 @@ impl Uri {
                 return Ok(uri);
             }
             if rest.split('/').next().unwrap_or_default().contains(':') {
-                return Err(Error::Message("first path segment cannot contain colon".into()));
+                return Err(Error::Message(
+                    "first path segment cannot contain colon".into(),
+                ));
             }
         }
         if rest.starts_with("//") && (!uri.scheme.is_empty() || !rest.starts_with("///")) {

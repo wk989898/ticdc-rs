@@ -1,4 +1,5 @@
 //! Durable source placement and native SQL range scheduling.
+use super::inventory::Target as InventoryTarget;
 use super::*;
 use crate::codec::Table;
 use crate::source::layout::{Layout, Plan, Replica};
@@ -267,22 +268,36 @@ pub(super) struct TableQuery {
 }
 
 pub(super) async fn catalog(manager: &Manager, id: &str) -> Result<crate::catalog::Catalog> {
-    published_catalog(manager, id)
+    let entry = &manager.manifest.feeds[id];
+    published_catalog(
+        &manager.config(id),
+        &manager.key(id),
+        entry.downstream(&manager.base.downstream),
+    )
+    .await?
+    .context("changefeed catalog is still initializing")
+}
+
+pub(super) async fn target_catalog(source: &InventoryTarget) -> Result<crate::catalog::Catalog> {
+    published_catalog(&source.config, &source.feed, &source.downstream)
         .await?
         .context("changefeed catalog is still initializing")
 }
 
-async fn published_catalog(manager: &Manager, id: &str) -> Result<Option<crate::catalog::Catalog>> {
-    let config = manager.config(id);
+async fn published_catalog(
+    config: &Config,
+    feed: &str,
+    downstream: &str,
+) -> Result<Option<crate::catalog::Catalog>> {
     if config.native_sql() {
-        return Ok(crate::catalog::native::current(&config, &manager.key(id))
+        return Ok(crate::catalog::native::current(config, feed)
             .await?
             .map(|(_, catalog)| catalog));
     }
-    let mut down = manager.connect(id).await?;
+    let mut down = connect_feed(downstream).await?;
     let schema: std::result::Result<Option<String>, sqlx::Error> =
         sqlx::query_scalar("SELECT schema_json FROM tidb_cdc.checkpoints WHERE feed=?")
-            .bind(manager.key(id))
+            .bind(feed)
             .fetch_optional(&mut down)
             .await;
     down.close().await?;
@@ -355,7 +370,13 @@ async fn change(
         if q.mode.as_deref().and_then(|s| s.parse::<i64>().ok()) == Some(1) {
             return Ok(Json(json!({})));
         }
-        let Some(catalog) = published_catalog(&manager, &id).await? else {
+        let Some(catalog) = published_catalog(
+            &config,
+            &manager.key(&id),
+            entry.downstream(&manager.base.downstream),
+        )
+        .await?
+        else {
             if tokio::time::Instant::now() >= deadline {
                 return Err(bad(
                     "[CDC:ErrTableIsNotFounded]changefeed catalog is still initializing",
@@ -458,16 +479,15 @@ async fn change(
                 if !captures.iter().any(|(id, _)| id == target) {
                     return Err(bad("[CDC:ErrAPIInvalidParam]target capture is absent"));
                 }
-                if layout.spans.iter().all(|r| r.capture == target) {
-                    if config.mq.is_none()
+                if layout.spans.iter().all(|r| r.capture == target)
+                    && (config.mq.is_none()
                         || crate::dispatcher::target(&authority, &feed, table.id)
                             .await?
                             .0
                             .capture
-                            == target
-                    {
-                        return Ok(Json(json!({})));
-                    }
+                            == target)
+                {
+                    return Ok(Json(json!({})));
                 }
                 for replica in &mut layout.spans {
                     replica.capture = target.into();
@@ -492,8 +512,10 @@ async fn change(
             };
             if !ready {
                 if tokio::time::Instant::now() >= deadline {
-                    return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE,
-                        "ordered MQ Source layout has not acknowledged new progress".into()));
+                    return Err(ApiError(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "ordered MQ Source layout has not acknowledged new progress".into(),
+                    ));
                 }
                 drop(_admission);
                 drop(manager);
@@ -580,74 +602,105 @@ pub(super) async fn count(
     Query(q): Query<CountQuery>,
 ) -> Result<Json<Value>, ApiError> {
     query(&q.api)?;
-    let id = {
+    let (id, source, mq) = {
         let manager = state.lock().await;
-        manager.api_id(&q.api, &id)?
+        let id = manager.api_id(&q.api, &id)?;
+        exists(&manager, &id)?;
+        let entry = &manager.manifest.feeds[&id];
+        let mq = entry.blackhole()
+            || entry.kafka.is_some()
+            || entry.pulsar.is_some()
+            || entry.storage.is_some();
+        let source = InventoryTarget::new(&manager, &id)?;
+        (id, source, mq)
     };
-    let manager = state.lock().await;
-    exists(&manager, &id)?;
-    if manager.redo(&id)?.is_some() {
-        return super::redo_spans::count(&manager, &id, q.mode.as_deref()).await;
-    }
-    let entry = &manager.manifest.feeds[&id];
-    if entry.state == "normal"
-        && entry.filter.is_some()
-        && (entry.blackhole() || entry.kafka.is_some() || entry.pulsar.is_some() || entry.storage.is_some())
-    {
-        if q.mode.as_deref().and_then(|s| s.parse::<i64>().ok()) == Some(1) {
-            return Err(bad(
-                "[CDC:ErrRustUnsupportedFeature]this changefeed has no redo dispatcher inventory",
-            ));
-        }
-        let count = super::inventory::read(|| mq_count(&manager, &id)).await?;
-        return Ok(Json(json!({"count":count})));
-    }
-    Ok(Json(
-        json!({"count": inventory(&manager, &id, q.mode.as_deref()).await?.len()}),
-    ))
+    let mode = q.mode.as_deref();
+    let count = if source.redo.is_some() {
+        super::redo_spans::inventory(&source, mode).await?.len()
+    } else if source.active() && source.filtered && mq {
+        check_mode(mode)?;
+        super::inventory::read(|| mq_snapshot(&source, false))
+            .await?
+            .count
+    } else {
+        inventory(&source, mode).await?.len()
+    };
+    source.validate(&state, &id).await?;
+    Ok(Json(json!({"count":count})))
 }
 
-async fn mq_count(manager: &Manager, id: &str) -> Result<usize> {
-    Ok(mq_snapshot(manager, id, false).await?.count)
-}
-
-pub(super) async fn mq_tables(manager: &Manager, id: &str, mode: Option<&str>) -> Result<Json<Value>, ApiError> {
+fn check_mode(mode: Option<&str>) -> Result<(), ApiError> {
     if mode.and_then(|s| s.parse::<i64>().ok()) == Some(1) {
-        return Err(bad("[CDC:ErrRustUnsupportedFeature]this changefeed has no redo dispatcher inventory"));
+        return Err(bad(
+            "[CDC:ErrRustUnsupportedFeature]this changefeed has no redo dispatcher inventory",
+        ));
     }
-    let snapshot = super::inventory::read(|| mq_snapshot(manager, id, true)).await?;
-    let items = snapshot.tables.into_iter().map(|(node_id, table_ids)| json!({"node_id":node_id,"table_ids":table_ids})).collect::<Vec<_>>();
+    Ok(())
+}
+
+pub(super) async fn mq_tables(
+    source: &InventoryTarget,
+    mode: Option<&str>,
+) -> Result<Json<Value>, ApiError> {
+    check_mode(mode)?;
+    let snapshot = super::inventory::read(|| mq_snapshot(source, true)).await?;
+    let items = snapshot
+        .tables
+        .into_iter()
+        .map(|(node_id, table_ids)| json!({"node_id":node_id,"table_ids":table_ids}))
+        .collect::<Vec<_>>();
     Ok(Json(json!({"total":items.len(),"items":items})))
 }
 
-async fn mq_snapshot(manager: &Manager, id: &str, with_owners: bool) -> Result<super::mq_inventory::Snapshot> {
-    let authority = manager
-        .base
+async fn mq_snapshot(
+    source: &InventoryTarget,
+    with_owners: bool,
+) -> Result<super::mq_inventory::Snapshot> {
+    let authority = source
         .authority
         .as_ref()
         .context("coordinator has no authority")?;
     authority.check().await?;
-    let feed = manager.key(id);
-    let blackhole = manager.manifest.feeds[id].blackhole();
+    let feed = source.feed.clone();
+    let blackhole = source.blackhole;
     // Blackhole counts also require live proof; its cursor has no SQL catalog.
     let with_owners = with_owners || blackhole;
     let Some((bytes, revision)) = authority.assignment(&feed).await? else {
         // A single capture can run the maintainer in the coordinator without
         // a placement. A catalog by itself could belong to a stopped worker.
-        let running = manager
-            .workers
-            .get(id)
-            .filter(|worker| !manager.placements.contains_key(id) && !worker.task.is_finished())
+        let running = source
+            .local
+            .as_ref()
+            .filter(|worker| !worker.is_finished())
             .context("local MQ dispatcher maintainer is still initializing")?;
         let selection = if blackhole {
-            Some(manager.stats.get(id).and_then(|stats| stats.blackhole_inventory.lock().unwrap().clone())
-                .ok_or(super::inventory::Changed("blackhole"))?)
-        } else { None };
-        let count = super::mq_inventory::read(manager, id, &authority.capture_id, with_owners, selection.as_ref()).await?;
-        if blackhole && manager.stats.get(id).and_then(|stats| stats.blackhole_inventory.lock().unwrap().clone()) != selection {
+            Some(
+                source
+                    .stats
+                    .as_ref()
+                    .and_then(|stats| stats.blackhole_inventory.lock().unwrap().clone())
+                    .ok_or(super::inventory::Changed("blackhole"))?,
+            )
+        } else {
+            None
+        };
+        let count = super::mq_inventory::read(
+            source,
+            &authority.capture_id,
+            with_owners,
+            selection.as_ref(),
+        )
+        .await?;
+        if blackhole
+            && source
+                .stats
+                .as_ref()
+                .and_then(|stats| stats.blackhole_inventory.lock().unwrap().clone())
+                != selection
+        {
             return Err(super::inventory::Changed("blackhole").into());
         }
-        if running.task.is_finished() || authority.assignment(&feed).await?.is_some() {
+        if running.is_finished() || authority.assignment(&feed).await?.is_some() {
             return Err(super::inventory::Changed("MQ").into());
         }
         authority.check().await?;
@@ -656,7 +709,7 @@ async fn mq_snapshot(manager: &Manager, id: &str, with_owners: bool) -> Result<s
     let work: super::maintainer::Work = serde_json::from_slice(&bytes)?;
     ensure!(
         work.routing_source(&feed, &authority.capture_id, authority.coordinator_epoch)?
-            == Some(manager.manifest.binding.cluster_id),
+            == Some(source.cluster_id),
         "MQ dispatcher maintainer assignment is not current"
     );
     let (_, address) = authority
@@ -671,21 +724,41 @@ async fn mq_snapshot(manager: &Manager, id: &str, with_owners: bool) -> Result<s
         .timeout(Duration::from_secs(5))
         .build()?;
     let inspect = || async {
-        let tasks: Value = client.get(authority.tls.uri(&address, "/api/rust/maintainers"))
-            .send().await?.error_for_status()?.json().await?;
-        ensure!(tasks["capture_id"] == work.target, "foreign MQ maintainer inventory");
-        let task = tasks["items"].as_array().into_iter().flatten().find(|task| {
-            task["feed"] == feed && task["revision"] == revision && task["state"] == "running"
-        }).ok_or(super::inventory::Changed("MQ maintainer"))?;
+        let tasks: Value = client
+            .get(authority.tls.uri(&address, "/api/rust/maintainers"))
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        ensure!(
+            tasks["capture_id"] == work.target,
+            "foreign MQ maintainer inventory"
+        );
+        let task = tasks["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|task| {
+                task["feed"] == feed && task["revision"] == revision && task["state"] == "running"
+            })
+            .ok_or(super::inventory::Changed("MQ maintainer"))?;
         if blackhole {
-            let selected = task.get("blackhole_inventory").ok_or(super::inventory::Changed("blackhole"))?;
-            Ok::<_, anyhow::Error>(Some(serde_json::from_value::<crate::blackhole::Inventory>(selected.clone())?))
-        } else { Ok(None) }
+            let selected = task
+                .get("blackhole_inventory")
+                .ok_or(super::inventory::Changed("blackhole"))?;
+            Ok::<_, anyhow::Error>(Some(serde_json::from_value::<crate::blackhole::Inventory>(
+                selected.clone(),
+            )?))
+        } else {
+            Ok(None)
+        }
     };
     let selection = inspect().await?;
     // The live Source subscriptions prove the logical data ranges. The
     // running maintainer owns their ordered acknowledgement stream and trigger.
-    let count = super::mq_inventory::read(manager, id, &work.target, with_owners, selection.as_ref()).await?;
+    let count =
+        super::mq_inventory::read(source, &work.target, with_owners, selection.as_ref()).await?;
     if blackhole && inspect().await? != selection {
         return Err(super::inventory::Changed("blackhole").into());
     }
@@ -697,19 +770,14 @@ async fn mq_snapshot(manager: &Manager, id: &str, with_owners: bool) -> Result<s
 }
 
 async fn inventory(
-    manager: &Manager,
-    id: &str,
+    source: &InventoryTarget,
     mode: Option<&str>,
 ) -> Result<BTreeMap<String, (String, i64)>, ApiError> {
-    if manager.manifest.feeds[id].state != "normal" || !manager.config(id).span_sinks {
+    if !source.active() || !source.config.span_sinks {
         return Err(bad("[CDC:ErrRustUnsupportedFeature]dispatcher inventory requires an active SQL range changefeed"));
     }
-    if mode.and_then(|s| s.parse::<i64>().ok()) == Some(1) {
-        return Err(bad(
-            "[CDC:ErrRustUnsupportedFeature]this changefeed has no redo dispatcher inventory",
-        ));
-    }
-    Ok(super::inventory::read(|| snapshot(manager, id, true)).await?)
+    check_mode(mode)?;
+    Ok(super::inventory::read(|| snapshot(source, true)).await?)
 }
 
 // A real ordinary Create can precede both SQL catalog publication and the
@@ -723,7 +791,8 @@ pub(super) async fn scheduled_table(manager: &Manager, id: &str, table: i64) -> 
         .authority
         .as_ref()
         .context("coordinator has no authority")?;
-    for (role, (_, physical)) in snapshot(manager, id, true).await? {
+    let source = InventoryTarget::new(manager, id)?;
+    for (role, (_, physical)) in snapshot(&source, true).await? {
         if physical != table {
             continue;
         }
@@ -738,17 +807,15 @@ pub(super) async fn scheduled_table(manager: &Manager, id: &str, table: i64) -> 
 }
 
 async fn snapshot(
-    manager: &Manager,
-    id: &str,
+    source: &InventoryTarget,
     include_preparing: bool,
 ) -> Result<BTreeMap<String, (String, i64)>> {
-    let authority = manager
-        .base
+    let authority = source
         .authority
         .as_ref()
         .context("coordinator has no authority")?;
     authority.check().await?;
-    let feed = manager.key(id);
+    let feed = source.feed.clone();
     let (plan, layout_revision) = Plan::load(authority, &feed).await?;
     let (bytes, parent) = authority
         .assignment(&feed)
@@ -759,7 +826,7 @@ async fn snapshot(
         maintainer.run
             && maintainer.coordinator == authority.capture_id
             && maintainer.coordinator_epoch == authority.coordinator_epoch
-            && maintainer.binding.cluster_id == manager.manifest.binding.cluster_id
+            && maintainer.binding.cluster_id == source.cluster_id
             && parent > maintainer.coordinator_epoch,
         "SQL dispatcher maintainer assignment is not current"
     );
@@ -863,7 +930,7 @@ async fn snapshot(
                 {
                     continue;
                 }
-                request.validate(manager.manifest.binding.cluster_id, &feed, &capture)?;
+                request.validate(source.cluster_id, &feed, &capture)?;
                 let accepted = if request.staged.is_some() {
                     crate::dispatcher::schema::scheduled(authority, &feed, parent, &request).await?
                 } else if let Some((bytes, revision)) = authority.assignment(&request.role).await? {
@@ -945,7 +1012,7 @@ async fn snapshot(
                 && desired_route(actor, &work, layout_revision, catalog_revision);
             if (delivering || retained)
                 && work["feed"] == feed
-                && work["source"] == manager.manifest.binding.cluster_id
+                && work["source"] == source.cluster_id
                 && work["target"]["capture"] == capture
             {
                 if let Some(hint_revision) = work["operation"]["route"]["hint_revision"].as_u64() {
@@ -977,7 +1044,9 @@ async fn snapshot(
     }
     if include_preparing && !plan.tables.is_empty() {
         if let Some((catalog_hash, _)) = catalog_assignment {
-            let Some(catalog) = published_catalog(manager, id).await? else {
+            let Some(catalog) =
+                published_catalog(&source.config, &source.feed, &source.downstream).await?
+            else {
                 return Err(super::inventory::Changed("SQL").into());
             };
             if Sha256::digest(serde_json::to_vec(&catalog)?).to_vec() != catalog_hash {
@@ -995,13 +1064,10 @@ async fn snapshot(
             ),
             (feed, parent),
             (
-                crate::dispatcher::topology::key(&manager.key(id)),
+                crate::dispatcher::topology::key(&source.feed),
                 pending_revision,
             ),
-            (
-                crate::dispatcher::barrier(&manager.key(id)),
-                barrier_revision,
-            ),
+            (crate::dispatcher::barrier(&source.feed), barrier_revision),
         ])
         .await?
     {
@@ -1152,16 +1218,18 @@ pub(super) async fn wait_moved(
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     loop {
         {
-            let manager = state.lock().await;
-            exists(&manager, id)?;
-            if manager.manifest.feeds[id].state != "normal" {
-                return Err(ApiError(
-                    StatusCode::CONFLICT,
-                    "changefeed stopped during table move".into(),
-                ));
-            }
-            let authority = manager
-                .base
+            let source = {
+                let manager = state.lock().await;
+                exists(&manager, id)?;
+                if manager.manifest.feeds[id].state != "normal" {
+                    return Err(ApiError(
+                        StatusCode::CONFLICT,
+                        "changefeed stopped during table move".into(),
+                    ));
+                }
+                InventoryTarget::new(&manager, id)?
+            };
+            let authority = source
                 .authority
                 .as_ref()
                 .context("coordinator has no authority")?;
@@ -1175,11 +1243,13 @@ pub(super) async fn wait_moved(
                 ));
             }
             let complete =
-                crate::dispatcher::topology::completed(authority, &manager.key(id), intent).await?;
-            let observed = if manager.config(id).span_sinks {
-                snapshot(&manager, id, false).await.map(|roles| {
+                crate::dispatcher::topology::completed(authority, &source.feed, intent).await?;
+            let observed = if source.config.span_sinks {
+                snapshot(&source, false).await.map(|roles| {
                     moved(
-                        roles.values().map(|(capture, table)| (capture.as_str(), *table)),
+                        roles
+                            .values()
+                            .map(|(capture, table)| (capture.as_str(), *table)),
                         physical,
                         target,
                     )
@@ -1189,11 +1259,11 @@ pub(super) async fn wait_moved(
                 // has reopened on the target. Use the same live, fenced
                 // inventory as /tables rather than returning on SQL drain.
                 async {
-                    let snapshot = mq_snapshot(&manager, id, true).await?;
+                    let snapshot = mq_snapshot(&source, true).await?;
                     if mq_moved(&snapshot, physical, target) {
                         return Ok(true);
                     }
-                    let current = catalog(&manager, id)
+                    let current = target_catalog(&source)
                         .await?
                         .tables()?
                         .into_iter()
@@ -1225,6 +1295,7 @@ pub(super) async fn wait_moved(
                     .assignments_unchanged(std::slice::from_ref(intent))
                     .await?
             {
+                source.validate(state, id).await?;
                 return Ok(());
             }
         }
@@ -1241,14 +1312,17 @@ pub(super) async fn wait_moved(
 }
 
 pub(super) async fn tables(
-    manager: &Manager,
-    id: &str,
+    source: &InventoryTarget,
     mode: Option<&str>,
 ) -> Result<Json<Value>, ApiError> {
+    let roles = if source.redo.is_some() {
+        super::redo_spans::inventory(source, mode).await?
+    } else {
+        inventory(source, mode).await?
+    };
     let mut nodes = BTreeMap::<String, Vec<i64>>::new();
-    for (capture, physical) in inventory(manager, id, mode).await?.into_values() {
-        // GetTables contains one physical table ID per dispatcher, including
-        // the table trigger and multiple ranges on the same capture.
+    for (capture, physical) in roles.into_values() {
+        // Keep one ID per dispatcher, including the trigger and split replicas.
         nodes.entry(capture).or_default().push(physical);
     }
     let items = nodes

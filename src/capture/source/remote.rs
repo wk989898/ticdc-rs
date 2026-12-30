@@ -1070,11 +1070,13 @@ where
             let response = outgoing.send().await?;
             receive_response(
                 response,
-                &request,
-                region,
-                generation,
-                &sender,
-                &flow,
+                Subscription {
+                    request: &request,
+                    region,
+                    generation,
+                    sender: &sender,
+                    flow: &flow,
+                },
                 &mut drop_event,
                 &mut initializing,
                 offer.as_ref().map(|offer| &offer.link),
@@ -1107,13 +1109,17 @@ where
         }
     }
 }
-async fn receive_response<F, Fut>(
-    mut response: reqwest::Response,
-    request: &Subscribe,
+struct Subscription<'a> {
+    request: &'a Subscribe,
     region: u64,
     generation: u64,
-    sender: &mpsc::Sender<Result<Received>>,
-    flow: &Flow,
+    sender: &'a mpsc::Sender<Result<Received>>,
+    flow: &'a Flow,
+}
+
+async fn receive_response<F, Fut>(
+    mut response: reqwest::Response,
+    subscription: Subscription<'_>,
     drop_event: &mut F,
     initializing: &mut Option<tokio::sync::OwnedSemaphorePermit>,
     link: Option<&local::Link>,
@@ -1122,6 +1128,13 @@ where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = bool>,
 {
+    let Subscription {
+        request,
+        region,
+        generation,
+        sender,
+        flow,
+    } = subscription;
     if !response.status().is_success() {
         return Err(RemoteFailure(format!("{}: {}", response.url(), response.status())).into());
     }
@@ -1678,7 +1691,10 @@ impl Publisher {
     }
     async fn frame(&mut self, event: Event) -> Result<()> {
         let started = std::time::Instant::now();
-        let resolved_ts = match &event { Event::ResolvedTs(tso) => Some(*tso), _ => None };
+        let resolved_ts = match &event {
+            Event::ResolvedTs(tso) => Some(*tso),
+            _ => None,
+        };
         let resolved = resolved_ts.is_some();
         if !resolved {
             if let Some(sequence) = &mut self.sequence {
@@ -1748,7 +1764,8 @@ async fn publish_interval(
     let result = send_interval(pipeline, resolved, sender, budget, |rows| {
         scanned += rows;
         on_rows(rows);
-    }).await;
+    })
+    .await;
     if result.is_ok() {
         crate::ticdc_metrics::pipeline::event_scan(scanned, started.elapsed());
     }
@@ -1975,7 +1992,11 @@ async fn open_stream(
                     lease.shared.clone(),
                 )?;
             }
-            Some((extent, lease, !created))
+            Some(sharing::Subscription {
+                extent,
+                lease,
+                reused: !created,
+            })
         } else {
             ensure!(
                 !request.only_reuse,
@@ -2030,14 +2051,11 @@ async fn open_stream(
                 request.receiver.clone(),
             );
             publisher.handshake().await?;
-            if let Some((extent, lease, reused)) = shared {
+            if let Some(subscription) = shared {
                 return sharing::serve(
                     &service,
                     &request,
-                    &extent,
-                    &id,
-                    lease,
-                    reused,
+                    subscription,
                     local,
                     &mut publisher,
                     control.sorter.memory_quota_bytes,

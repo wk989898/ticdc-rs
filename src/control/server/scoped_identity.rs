@@ -408,7 +408,7 @@ mod tests {
                 name
             );
             assert_eq!(
-                crate::native_create::list_model(feed, "same", 42, 100, &info)["keyspace"],
+                crate::native_create::list_model("same", 42, 100, &info)["keyspace"],
                 name
             );
         }

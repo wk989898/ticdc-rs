@@ -38,8 +38,7 @@ impl Storage {
                 &group.owner,
                 feed,
                 token.as_deref(),
-                before,
-                after,
+                (before, after),
                 &replacement,
                 authority.coordinator_epoch,
             )

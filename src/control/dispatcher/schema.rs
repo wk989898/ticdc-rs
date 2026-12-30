@@ -160,7 +160,9 @@ impl Command {
             authority.schedulable_captures(self.source).await?
         };
         ensure!(
-            captures.iter().any(|(capture, _)| *capture == self.route.capture),
+            captures
+                .iter()
+                .any(|(capture, _)| *capture == self.route.capture),
             "schema capture is not eligible for this request"
         );
         let activation = activated_key(&self.feed, self.route.table);
@@ -201,7 +203,15 @@ impl Command {
         {
             ensure!(
                 self.route.hint_revision == Some(hint_revision)
-                    && (existing || layout::placed(authority, &self.feed, &table, &layout, hint_revision, &captures)
+                    && (existing
+                        || layout::placed(
+                            authority,
+                            &self.feed,
+                            &table,
+                            &layout,
+                            hint_revision,
+                            &captures
+                        )
                         .await?),
                 "discovery placement superseded"
             );
@@ -219,11 +229,12 @@ impl Command {
             ensure!(
                 self.route.replica == format!("table-{}", self.route.span.table_id)
                     && Some(self.route.span.clone()) == whole(&table, self.route.span.table_id)
-                    && (existing || target_in(authority, &self.feed, self.route.table, &captures)
-                        .await?
-                        .0
-                        .capture
-                        == self.route.capture),
+                    && (existing
+                        || target_in(authority, &self.feed, self.route.table, &captures)
+                            .await?
+                            .0
+                            .capture
+                            == self.route.capture),
                 "schema placement superseded"
             );
         }
@@ -452,10 +463,17 @@ pub(super) async fn retained(authority: &Authority, feed: &str, request: &Reques
     if table.id != request.route.table || !table.physical.contains(&request.route.span.table_id) {
         return Ok(false);
     }
-    if !authority.captures().await?.iter().any(|(capture, _)| *capture == request.capture) {
+    if !authority
+        .captures()
+        .await?
+        .iter()
+        .any(|(capture, _)| *capture == request.capture)
+    {
         return Ok(false);
     }
-    let hint_revision = authority.assignment(&hint(feed, request.route.table)).await?
+    let hint_revision = authority
+        .assignment(&hint(feed, request.route.table))
+        .await?
         .map_or(0, |(_, revision)| revision);
     if request.route.hint_revision.unwrap_or(0) != hint_revision {
         return Ok(false);
@@ -465,7 +483,8 @@ pub(super) async fn retained(authority: &Authority, feed: &str, request: &Reques
     // published command, hint or layout explicitly supersedes that geometry.
     if let Some((bytes, _)) = authority.assignment(&command_key(&request.role)).await? {
         let current: Command = serde_json::from_slice(&bytes)?;
-        if current.feed != feed || current.source != request.source
+        if current.feed != feed
+            || current.source != request.source
             || current.stage.discovered_ts != stage.discovered_ts
             || current.route.table != request.route.table
             || current.route.replica != request.route.replica
@@ -488,14 +507,12 @@ pub(super) async fn retained(authority: &Authority, feed: &str, request: &Reques
     if let Some((layout, _, hint_revision)) =
         layout::prepared(authority, feed, &table, stage.discovered_ts).await?
     {
-        return Ok(
-            hint_revision == request.route.hint_revision.unwrap_or(0)
-                && layout.spans.iter().any(|replica| {
-                    replica.id == request.route.replica
-                        && replica.span == request.route.span
-                        && replica.capture == request.capture
-                }),
-        );
+        return Ok(hint_revision == request.route.hint_revision.unwrap_or(0)
+            && layout.spans.iter().any(|replica| {
+                replica.id == request.route.replica
+                    && replica.span == request.route.span
+                    && replica.capture == request.capture
+            }));
     }
     if request.route.replica != format!("table-{}", request.route.span.table_id)
         || Some(request.route.span.clone()) != whole(&table, request.route.span.table_id)

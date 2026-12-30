@@ -558,7 +558,7 @@ impl Spec {
         );
         if let Some(value) = self.required_acks {
             ensure!(
-                matches!(value, -1 | 0 | 1),
+                matches!(value, -1..=1),
                 retry::Error::invalid(format!(
                     "invalid required acks {value}, only support these values: 0(NoResponse), 1(WaitForLocal) and -1(WaitForAll)"
                 ))
@@ -3092,7 +3092,7 @@ mod codec_config_tests {
                 &row["validation_error"]
             };
             if expected_error["nil"] == false {
-                let error = result.err().expect("invalid codec limits must be rejected");
+                let error = result.expect_err("invalid codec limits must be rejected");
                 if let Some(producer) = producer_rows
                     .iter()
                     .find(|sample| sample["id"] == row["id"])

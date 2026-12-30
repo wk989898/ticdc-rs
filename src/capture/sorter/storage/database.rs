@@ -582,9 +582,9 @@ mod tests {
         ];
         {
             let mut pending = db.view(Some(&mut tx)).unwrap();
-            assert_eq!(db.get(&mut pending, b"b").unwrap(), None);
+            assert_eq!(db.get(&pending, b"b").unwrap(), None);
             assert_eq!(
-                db.get(&mut pending, b"d").unwrap().as_deref(),
+                db.get(&pending, b"d").unwrap().as_deref(),
                 Some(b"x".as_slice())
             );
             assert_eq!(scan(&db, &mut pending), new);

@@ -13,10 +13,7 @@ use std::{
 };
 
 pub(crate) async fn open(uri: &str) -> Result<Arc<Pool>> {
-    let single = crate::failpoints::active(
-        "ticdc-rs/sql/MySQLSinkForceSingleConnection",
-    )
-    .await;
+    let single = crate::failpoints::active("ticdc-rs/sql/MySQLSinkForceSingleConnection").await;
     let pool = Pool::new(uri, if single { 1 } else { 4 }, 1)?;
     // Native CreateMysqlDBConn validates both independent pools with a ping.
     pool.take().await?.release().await?;
@@ -119,7 +116,10 @@ impl Session {
         Ok(())
     }
     pub(crate) async fn check_managed_admission(&self) -> Result<()> {
-        ensure!(self.gate.is_some(), "managed DDL admission is no longer held");
+        ensure!(
+            self.gate.is_some(),
+            "managed DDL admission is no longer held"
+        );
         self.check_admission().await
     }
     /// Observe the native job on a separate lease while its SQL command waits.

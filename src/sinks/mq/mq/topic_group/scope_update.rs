@@ -50,8 +50,7 @@ pub(crate) async fn plan_scope_update(
         &record.owner,
         feed,
         Some(token),
-        before,
-        after,
+        (before, after),
         &uuid::Uuid::new_v4().simple().to_string(),
         authority.coordinator_epoch,
     )?;

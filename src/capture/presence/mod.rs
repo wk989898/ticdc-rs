@@ -441,7 +441,7 @@ impl Authority {
             admission.task = Some(lease_io::handle()?.spawn(async move {
                 let result = tokio::select! {biased;
                     _=fenced(&mut cancel)=>return,
-                    result=keep_alive(keep,kv,grant.id,grant.ttl,granted_at + Duration::from_secs(grant.ttl as u64),authority.etcd_cluster,Arc::new(Mutex::new(ownership)),ready)=>result,
+                    result=keep_alive(keep,kv,LeaseTiming { id: grant.id, ttl: grant.ttl, granted_at },authority.etcd_cluster,Arc::new(Mutex::new(ownership)),ready)=>result,
                 };
                 if let Err(error) = result {
                     authority.fail();
@@ -802,7 +802,10 @@ impl Authority {
         let mut commit_checks = checks.clone();
         commit_checks.push(compare(&key, 2, TargetUnion::ModRevision(old)));
         commit_checks.extend_from_slice(admission);
-        ensure!(commit_checks.len() <= 120, "assignment admission exceeds compare limit");
+        ensure!(
+            commit_checks.len() <= 120,
+            "assignment admission exceeds compare limit"
+        );
         let mut pending = PendingAssignment(Some(self.failed.clone()));
         let response = tokio::time::timeout(
             RPC,
@@ -1670,9 +1673,20 @@ impl Presence {
         tls: crate::tls::Transport,
         capture_session_ttl: i64,
     ) -> Result<Self> {
-        ensure!(capture_session_ttl >= 5, "capture session TTL must be at least 5 seconds");
+        ensure!(
+            capture_session_ttl >= 5,
+            "capture session TTL must be at least 5 seconds"
+        );
         let connections = crate::source::endpoints::Connections::connect(pd, tls.clone()).await?;
-        Self::register_bound_with_ttl(connections, cdc_cluster, address, failed, tls, capture_session_ttl).await
+        Self::register_bound_with_ttl(
+            connections,
+            cdc_cluster,
+            address,
+            failed,
+            tls,
+            capture_session_ttl,
+        )
+        .await
     }
     pub(crate) async fn register_bound_with_ttl(
         connections: crate::source::endpoints::Connections,
@@ -1797,7 +1811,7 @@ impl Presence {
                 let task = lease_io::handle()?.spawn(async move {
                     let result = tokio::select! { biased;
                         _=fenced(&mut cancel)=>return,
-                        result=keep_alive(keep,kv,lease,ttl,granted_at + Duration::from_secs(ttl as u64),etcd_cluster,keep_checks,ready)=>result,
+                        result=keep_alive(keep,kv, LeaseTiming { id: lease, ttl, granted_at },etcd_cluster,keep_checks,ready)=>result,
                     };
                     if let Err(error) = result {
                         log::error!("etcd session done; capture ownership lost: {error:#}");
@@ -2054,7 +2068,13 @@ fn check_keepalive(response: LeaseKeepAliveResponse, lease: i64, etcd_cluster: u
 }
 
 fn retryable_transport(status: &tonic::Status) -> bool {
-    matches!(status.code(), tonic::Code::Unavailable | tonic::Code::Cancelled | tonic::Code::Unknown | tonic::Code::DeadlineExceeded)
+    matches!(
+        status.code(),
+        tonic::Code::Unavailable
+            | tonic::Code::Cancelled
+            | tonic::Code::Unknown
+            | tonic::Code::DeadlineExceeded
+    )
 }
 
 // This transaction is read-only. Never use the retry loop for a transaction
@@ -2067,7 +2087,14 @@ async fn read_ownership(
 ) -> Result<()> {
     tokio::time::timeout_at(deadline, async {
         loop {
-            match client.txn(TxnRequest { compare: checks.to_vec(), success: vec![], failure: vec![] }).await {
+            match client
+                .txn(TxnRequest {
+                    compare: checks.to_vec(),
+                    success: vec![],
+                    failure: vec![],
+                })
+                .await
+            {
                 Ok(response) => {
                     let response = response.into_inner();
                     return current_ownership(response.header, response.succeeded, etcd_cluster);
@@ -2078,7 +2105,9 @@ async fn read_ownership(
                 Err(status) => return Err(status.into()),
             }
         }
-    }).await.context("worker ownership check timed out")?
+    })
+    .await
+    .context("worker ownership check timed out")?
 }
 
 // After readiness the read-only comparison may use the time before the next
@@ -2097,43 +2126,73 @@ fn keepalive_check_deadline(
     expires.min(deadline)
 }
 
+struct LeaseTiming {
+    id: i64,
+    ttl: i64,
+    granted_at: Instant,
+}
+
 async fn keep_alive(
     mut lease_client: LeaseClient<Channel>,
     mut client: KvClient<Channel>,
-    lease: i64,
-    ttl: i64,
-    mut expires: Instant,
+    timing: LeaseTiming,
     etcd_cluster: u64,
     checks: Arc<Mutex<Vec<Compare>>>,
     ready: oneshot::Sender<()>,
 ) -> Result<()> {
+    let LeaseTiming {
+        id: lease,
+        ttl,
+        granted_at,
+    } = timing;
+    let mut expires = granted_at + Duration::from_secs(ttl as u64);
     let mut ready = Some(ready);
     loop {
-        ensure!(Instant::now() < expires, "etcd lease confirmation deadline elapsed");
+        ensure!(
+            Instant::now() < expires,
+            "etcd lease confirmation deadline elapsed"
+        );
         let (requests, incoming) = mpsc::channel(1);
         let mut sent_at = Instant::now();
         requests.send(LeaseKeepAliveRequest { id: lease }).await?;
-        let stream = tokio::time::timeout_at(expires.min(sent_at + RPC),
-            lease_client.lease_keep_alive(ReceiverStream::new(incoming))).await;
+        let stream = tokio::time::timeout_at(
+            expires.min(sent_at + RPC),
+            lease_client.lease_keep_alive(ReceiverStream::new(incoming)),
+        )
+        .await;
         match stream {
             Ok(Ok(stream)) => {
                 let mut responses = stream.into_inner();
                 loop {
-                    let response = match tokio::time::timeout_at(expires.min(Instant::now() + RPC), responses.message()).await {
+                    let response = match tokio::time::timeout_at(
+                        expires.min(Instant::now() + RPC),
+                        responses.message(),
+                    )
+                    .await
+                    {
                         Ok(Ok(Some(response))) => response,
-                        Ok(Err(status)) if !retryable_transport(&status) => return Err(status.into()),
+                        Ok(Err(status)) if !retryable_transport(&status) => {
+                            return Err(status.into())
+                        }
                         _ => break,
                     };
                     // A late response cannot revive an authority whose last
                     // confirmed lease deadline has already elapsed.
-                    ensure!(Instant::now() < expires, "etcd lease confirmation deadline elapsed");
+                    ensure!(
+                        Instant::now() < expires,
+                        "etcd lease confirmation deadline elapsed"
+                    );
                     let confirmed_ttl = response.ttl;
                     check_keepalive(response, lease, etcd_cluster)?;
                     // The server renews after this request was sent. Using its
                     // send time avoids extending the lease by network latency.
                     expires = sent_at + Duration::from_secs(confirmed_ttl.min(ttl) as u64);
-                    ensure!(Instant::now() < expires, "etcd lease confirmation deadline elapsed");
-                    let next = sent_at + Duration::from_secs((confirmed_ttl.min(ttl) / 3).max(1) as u64);
+                    ensure!(
+                        Instant::now() < expires,
+                        "etcd lease confirmation deadline elapsed"
+                    );
+                    let next =
+                        sent_at + Duration::from_secs((confirmed_ttl.min(ttl) / 3).max(1) as u64);
                     let ownership = checks.lock().await;
                     let started = Instant::now();
                     let deadline =
@@ -2151,15 +2210,22 @@ async fn keep_alive(
                         let _ = ready.send(());
                     }
                     tokio::time::sleep_until(next).await;
-                    ensure!(Instant::now() < expires, "etcd lease confirmation deadline elapsed");
+                    ensure!(
+                        Instant::now() < expires,
+                        "etcd lease confirmation deadline elapsed"
+                    );
                     sent_at = Instant::now();
-                    if requests.send(LeaseKeepAliveRequest { id: lease }).await.is_err() {
+                    if requests
+                        .send(LeaseKeepAliveRequest { id: lease })
+                        .await
+                        .is_err()
+                    {
                         break;
                     }
                 }
             }
             Ok(Err(status)) if !retryable_transport(&status) => return Err(status.into()),
-            _ => {},
+            _ => {}
         }
         // Reopen only the same lease, within its last confirmed deadline.
         // Expiry, foreign headers and failed ownership compares return above.

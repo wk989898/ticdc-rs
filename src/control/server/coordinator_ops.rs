@@ -95,7 +95,11 @@ impl Manager {
     // A disconnected request may leave a reservation before a new worker has
     // been installed. Resume that exact generation rather than admitting it a
     // second time or releasing it for the previous worker's ready notification.
-    pub(super) async fn drive_reserved_operation(&mut self, ticket: &Ticket, kind: &Kind) -> Result<()> {
+    pub(super) async fn drive_reserved_operation(
+        &mut self,
+        ticket: &Ticket,
+        kind: &Kind,
+    ) -> Result<()> {
         if self.coordinator_operations.ticket(&ticket.feed).as_ref() != Some(ticket) {
             return Ok(());
         }

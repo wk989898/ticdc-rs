@@ -239,8 +239,11 @@ impl DiskSample {
     fn due(&self, written: u64, pinned: u64, quota: u64) -> bool {
         self.measured_at.elapsed() >= DISK_SAMPLE_INTERVAL
             || (written > self.written
-                && self.allocated_bytes.saturating_add(pinned)
-                    .saturating_add((written - self.written).saturating_mul(2)) >= quota)
+                && self
+                    .allocated_bytes
+                    .saturating_add(pinned)
+                    .saturating_add((written - self.written).saturating_mul(2))
+                    >= quota)
     }
 }
 
@@ -603,8 +606,8 @@ impl Store {
         }
     }
     fn get(&mut self, key: &[u8]) -> Result<Option<storage::Slice>> {
-        let mut view = self.db.view(self.tx.as_mut())?;
-        self.db.get(&mut view, key)
+        let view = self.db.view(self.tx.as_mut())?;
+        self.db.get(&view, key)
     }
 
     fn entries(
@@ -612,8 +615,8 @@ impl Store {
         bounds: std::ops::Range<Vec<u8>>,
         limit: usize,
     ) -> Result<Vec<(storage::Slice, storage::Slice)>> {
-        let mut view = self.db.view(self.tx.as_mut())?;
-        let entries = self.db.range(&mut view, bounds)?;
+        let view = self.db.view(self.tx.as_mut())?;
+        let entries = self.db.range(&view, bounds)?;
         entries.take(limit).collect()
     }
 
@@ -1022,7 +1025,7 @@ impl Store {
         if let Some(local) = &self.dispatch {
             let db = &local.plans;
             return Ok(db
-                .get(&mut db.view(None)?, &key)?
+                .get(&db.view(None)?, &key)?
                 .and_then(|v| v.first().copied()));
         }
         if self.inputs.owner(row.commit_ts, &row.key).is_some() {
@@ -1394,7 +1397,8 @@ impl Store {
             let prewrite = self.decode_row(&raw).context("corrupt cached prewrite")?;
             row.value = prewrite.value;
             row.old_value = prewrite.old_value;
-            self.mutate(|db, tx, _| Self::remove_raw(db, tx, key, Some(&raw))).await?;
+            self.mutate(|db, tx, _| Self::remove_raw(db, tx, key, Some(&raw)))
+                .await?;
             return Ok(Some(row));
         }
         ensure!(
@@ -1410,7 +1414,8 @@ impl Store {
             return Ok(());
         }
         let raw = self.get(&key)?;
-        self.mutate(|db, tx, _| Self::remove_raw(db, tx, key, raw.as_deref())).await
+        self.mutate(|db, tx, _| Self::remove_raw(db, tx, key, raw.as_deref()))
+            .await
     }
 
     pub async fn remember(&mut self, table: &str, region: u64, row: &EventRow) -> Result<()> {
@@ -1428,7 +1433,8 @@ impl Store {
                 .mutate(|db, tx, budget| Self::put_raw(db, tx, key, old.as_deref(), raw, budget))
                 .await;
         }
-        self.mutate(|db, tx, budget| db.put(tx, key, vec![], budget)).await
+        self.mutate(|db, tx, budget| db.put(tx, key, vec![], budget))
+            .await
     }
 
     pub(crate) async fn initialize_admitted<F, Fut>(
@@ -1477,8 +1483,11 @@ impl Store {
                 .await?;
             }
         }
-        self.clear_index(storage::key(Index::Scanned, &[&region.to_be_bytes()]), false)
-            .await?;
+        self.clear_index(
+            storage::key(Index::Scanned, &[&region.to_be_bytes()]),
+            false,
+        )
+        .await?;
         Ok(true)
     }
 
@@ -1808,11 +1817,11 @@ impl Store {
             "invalid ordered range"
         );
         storage::blocking(|| {
-            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let bounds = Scan::new(self.transaction_order, checkpoint + 1, end);
             let mut digest = Sha256::new();
             let mut rows = 0;
-            for item in self.inputs.range(&self.db, &mut view, bounds)? {
+            for item in self.inputs.range(&self.db, &view, bounds)? {
                 let (event, _) = item?;
                 if event.raw().starts_with(jobs) {
                     continue;
@@ -1838,7 +1847,7 @@ impl Store {
     ) -> Result<u64> {
         let budget = (self.spec.batch_bytes() as u64).min(self.spec.disk_budget() / 8);
         storage::blocking(|| {
-            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let mut end = first;
             let mut previous = first;
             let mut start = None;
@@ -1846,7 +1855,7 @@ impl Store {
             let mut commits = 1;
             for entry in self.inputs.range(
                 &self.db,
-                &mut view,
+                &view,
                 Scan::new(self.transaction_order, first, upper),
             )? {
                 let (event, _) = entry?;
@@ -1919,10 +1928,10 @@ impl Store {
         let mut scan = Scan::new(self.transaction_order, ts, ts);
         scan.table = self.dispatch_table();
         storage::blocking(|| {
-            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let mut count = 0;
             let mut bytes = 0;
-            for entry in self.inputs.range(&self.db, &mut view, scan)? {
+            for entry in self.inputs.range(&self.db, &view, scan)? {
                 let (event, _) = entry?;
                 if self
                     .dispatch
@@ -1952,10 +1961,10 @@ impl Store {
         let lookup = (prefixes.len() > 4)
             .then(|| prefixes.iter().map(Vec::as_slice).collect::<HashSet<_>>());
         storage::blocking(|| {
-            let mut view = self.inputs.view(&self.db, self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             for entry in self.inputs.range(
                 &self.db,
-                &mut view,
+                &view,
                 Scan::new(self.transaction_order, from, upper),
             )? {
                 let (event, _) = entry?;
@@ -2026,8 +2035,14 @@ impl Store {
             if self._files.event_store_usage.get().is_some() {
                 let metrics = &*crate::ticdc_metrics::CAPTURE;
                 metrics.store_reads.inc();
-                metrics.store_read_bytes.with_label_values(&["scanned"]).inc_by(*bytes as u64);
-                metrics.store_read_time.with_label_values(&["batch"]).observe(started.elapsed().as_secs_f64());
+                metrics
+                    .store_read_bytes
+                    .with_label_values(&["scanned"])
+                    .inc_by(*bytes as u64);
+                metrics
+                    .store_read_time
+                    .with_label_values(&["batch"])
+                    .observe(started.elapsed().as_secs_f64());
             }
         }
         self.stats.telemetry.record(
@@ -2144,10 +2159,9 @@ impl Store {
                 page = None;
             }
             if let Some(page) = &mut page {
-                let mut view = view;
                 for (e, _) in &entries {
                     let key = Self::row_key(Index::Delivery, e.ts, e.raw());
-                    let decision = self.db.get(&mut view, &key)?;
+                    let decision = self.db.get(&view, &key)?;
                     page.decisions
                         .insert(key, decision.and_then(|v| v.first().copied()));
                 }
@@ -2170,10 +2184,10 @@ impl Store {
             }
             let plaintext;
             let raw = if let Some(session) = &files.encryption {
-                plaintext = session.open(&raw)?;
+                plaintext = session.open(raw)?;
                 plaintext.as_slice()
             } else {
-                raw.as_ref()
+                raw
             };
             let actual = payloads::logical_len(raw)?;
             ensure!(
@@ -2306,7 +2320,9 @@ impl Store {
         retired += self.retire_events(None, ts, |_| {}).await?;
         if self.tx.is_none() {
             self.cleaned_before = self.cleaned_before.max(ts.saturating_add(1));
-            self.stats.telemetry.record("sorter_retire", started.elapsed(), true, retired, 0);
+            self.stats
+                .telemetry
+                .record("sorter_retire", started.elapsed(), true, retired, 0);
         }
         self.refresh().await
     }
@@ -2332,14 +2348,18 @@ impl Store {
             .retire_events(Some(span), through, before_remove)
             .await?;
         if self.tx.is_none() {
-            self.stats.telemetry.record("sorter_retire", started.elapsed(), true, retired_rows, 0);
+            self.stats
+                .telemetry
+                .record("sorter_retire", started.elapsed(), true, retired_rows, 0);
         }
         self.refresh().await
     }
 
     pub(crate) async fn reset_heads(&mut self) -> Result<()> {
-        self.clear_index(storage::key(Index::Head, &[]), false).await?;
-        self.clear_index(storage::key(Index::HeadTime, &[]), false).await
+        self.clear_index(storage::key(Index::Head, &[]), false)
+            .await?;
+        self.clear_index(storage::key(Index::HeadTime, &[]), false)
+            .await
     }
 
     pub(crate) async fn replace_heads(
@@ -2358,7 +2378,7 @@ impl Store {
                     let hash = hash.as_ref();
                     let head = storage::key(Index::Head, &[hash]);
                     let previous = db
-                        .get(&mut db.view(Some(tx))?, &head)?
+                        .get(&db.view(Some(tx))?, &head)?
                         .as_deref()
                         .map(timestamp)
                         .transpose()?;
@@ -2398,7 +2418,7 @@ impl Store {
                 }
                 Ok(())
             })
-                .await?;
+            .await?;
         }
     }
 
@@ -2424,15 +2444,25 @@ impl Store {
         let recent = std::mem::take(&mut tx.recent);
         let started = Instant::now();
         let committed = self.db.commit(tx).await;
-        let bytes = committed.as_ref().map_or(0, |usage| usage.written.saturating_sub(self.usage.written));
+        let bytes = committed
+            .as_ref()
+            .map_or(0, |usage| usage.written.saturating_sub(self.usage.written));
         if committed.is_ok() && self._files.event_store_usage.get().is_some() {
             let metrics = &*crate::ticdc_metrics::CAPTURE;
             metrics.store_writes.inc();
             metrics.store_write_bytes.inc_by(bytes);
-            metrics.store_write_time.observe(started.elapsed().as_secs_f64());
+            metrics
+                .store_write_time
+                .observe(started.elapsed().as_secs_f64());
             metrics.store_write_size.observe(bytes as f64);
         }
-        self.stats.telemetry.record("sorter_write", started.elapsed(), committed.is_ok(), 0, bytes);
+        self.stats.telemetry.record(
+            "sorter_write",
+            started.elapsed(),
+            committed.is_ok(),
+            0,
+            bytes,
+        );
         self.usage = committed?;
         self.recent = recent;
         #[cfg(feature = "failpoints")]

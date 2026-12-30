@@ -9,14 +9,14 @@ use std::sync::{
     LazyLock, Mutex,
 };
 
+#[path = "ticdc_metrics/gc.rs"]
+pub(crate) mod gc;
+#[path = "ticdc_metrics/operations.rs"]
+pub(crate) mod operations;
 #[path = "ticdc_metrics/pipeline.rs"]
 pub(crate) mod pipeline;
 #[path = "ticdc_metrics/sink.rs"]
 pub(crate) mod sink;
-#[path = "ticdc_metrics/operations.rs"]
-pub(crate) mod operations;
-#[path = "ticdc_metrics/gc.rs"]
-pub(crate) mod gc;
 
 pub(crate) static CAPTURE: LazyLock<Capture> = LazyLock::new(Capture::new);
 

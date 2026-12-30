@@ -47,13 +47,14 @@ impl Plugin for Kafka {
         } else {
             kafka::Spec::parse(uri, routes)?
         };
-        Ok(Binding::External(Spec::Kafka(spec)))
+        Ok(Binding::External(Spec::Kafka(Box::new(spec))))
     }
 
     async fn connect(&self, spec: Spec, context: Connect<'_>) -> Result<Arc<dyn EventSink>> {
         let Spec::Kafka(spec) = spec else {
             anyhow::bail!("invalid Kafka sink binding");
         };
+        let spec = *spec;
         let state = context
             .transport
             .and_then(|state| state.downcast::<kafka::Transport>().ok())

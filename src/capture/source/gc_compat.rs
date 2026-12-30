@@ -148,14 +148,17 @@ impl Aggregate {
     async fn send(&self, pd: &mut Pd, checkpoint: Option<u64>) -> Result<u64> {
         self.check(pd).await?;
         let value = request(&self.binding.service, checkpoint, pd.gc_ttl)?;
-        let mut minimum = pd.service_point(&self.binding.service, value.ttl, value.safe_point)
+        let mut minimum = pd
+            .service_point(&self.binding.service, value.ttl, value.safe_point)
             .await?;
         self.check(pd).await?;
         if checkpoint.is_some() {
-            if let Some(value) = crate::failpoints::value(
-                "ticdc-rs/gc/InjectActualGCSafePoint",
-            ).await {
-                minimum = value.as_u64().context("GC safepoint failpoint requires a nonnegative integer")?;
+            if let Some(value) =
+                crate::failpoints::value("ticdc-rs/gc/InjectActualGCSafePoint").await
+            {
+                minimum = value
+                    .as_u64()
+                    .context("GC safepoint failpoint requires a nonnegative integer")?;
             }
         }
         Ok(minimum)
@@ -194,15 +197,21 @@ impl Aggregate {
         pd: &mut Pd,
         checkpoints: &[(String, u64)],
     ) -> Result<Vec<(String, anyhow::Error)>> {
-        let Some((minimum, blocking)) = self.observed else { return Ok(Vec::new()); };
+        let Some((minimum, blocking)) = self.observed else {
+            return Ok(Vec::new());
+        };
         self.check(pd).await?;
         // A single PD sample serves the whole round; never use the host clock
         // or issue a new TSO request for each table/feed.
         let now_ms = if blocking { pd.tso().await?.0 } else { 0 };
-        let failures = checkpoints.iter().filter_map(|(id, checkpoint)| {
-            super::gc_ttl::check(*checkpoint, now_ms, blocking, minimum, pd.gc_ttl)
-                .err().map(|error| (id.clone(), error))
-        }).collect();
+        let failures = checkpoints
+            .iter()
+            .filter_map(|(id, checkpoint)| {
+                super::gc_ttl::check(*checkpoint, now_ms, blocking, minimum, pd.gc_ttl)
+                    .err()
+                    .map(|error| (id.clone(), error))
+            })
+            .collect();
         self.check(pd).await?;
         Ok(failures)
     }

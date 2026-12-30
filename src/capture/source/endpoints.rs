@@ -259,9 +259,8 @@ mod tests {
                     "http://member:2379".into(),
                     "https://different-policy:2379".into(),
                 ],
-                ..Default::default()
             }],
-            ..Default::default()
+            leader: None,
         };
         assert!(connections.learn(response(43)).is_err());
         assert_eq!(connections.candidates(), ["http://seed:2379/"]);

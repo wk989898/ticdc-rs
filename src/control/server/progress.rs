@@ -357,11 +357,11 @@ pub(super) async fn round(state: &Shared) -> Result<()> {
             // Refresh CAS revisions and observations on the next round.
             break;
         }
-        if batch.len() > 1 && result.is_err() {
+        if let (true, Err(error)) = (batch.len() > 1, &result) {
             log::warn!(
                 "checkpoint batch failed, reloading {} feeds individually: {:#}",
                 batch.len(),
-                result.unwrap_err()
+                error
             );
             for (id, mut value, observed) in batch {
                 value.reload = true;

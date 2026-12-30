@@ -108,7 +108,9 @@ impl Transition {
                     slot(feed),
                     crate::span_sink::identity(self.table, &old.id, &old.span)
                 );
-                captures.iter().map(move |(capture, _)| (capture.clone(), role.clone()))
+                captures
+                    .iter()
+                    .map(move |(capture, _)| (capture.clone(), role.clone()))
             }));
         }
         retiring
@@ -205,9 +207,7 @@ pub(crate) async fn stage(
         next,
         revision,
         fallbacks,
-        kind,
-        source_only,
-        None,
+        Stage::Layout { kind, source_only },
     )
     .await
 }
@@ -226,11 +226,14 @@ pub(crate) async fn stage_move(
         next,
         revision,
         fallbacks,
-        "move",
-        true,
-        Some(table),
+        Stage::Move(table),
     )
     .await
+}
+
+enum Stage<'a> {
+    Layout { kind: &'a str, source_only: bool },
+    Move(i64),
 }
 
 async fn stage_inner(
@@ -239,10 +242,12 @@ async fn stage_inner(
     next: &Plan,
     revision: u64,
     fallbacks: &BTreeMap<i64, Layout>,
-    kind: &str,
-    source_only: bool,
-    delivery_move: Option<i64>,
+    stage: Stage<'_>,
 ) -> Result<Receipt> {
+    let (kind, source_only, delivery_move) = match stage {
+        Stage::Layout { kind, source_only } => (kind, source_only, None),
+        Stage::Move(table) => ("move", true, Some(table)),
+    };
     ensure!(
         !source_only || next.merges.is_empty(),
         "ordered MQ topology cannot contain SQL merge delivery assignments"

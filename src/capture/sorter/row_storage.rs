@@ -45,9 +45,15 @@ pub(super) fn encode(row: &EventRow) -> Encoded {
 pub(super) fn encode_event_store(row: &EventRow, compress: bool) -> Result<Encoded> {
     let raw = row.encode_to_vec();
     if !compress {
-        return Ok(Encoded { bytes: raw, logical_size: None });
+        return Ok(Encoded {
+            bytes: raw,
+            logical_size: None,
+        });
     }
-    ensure!(raw.len() <= NATIVE_MAX_RAW, "source event exceeds compression envelope bound");
+    ensure!(
+        raw.len() <= NATIVE_MAX_RAW,
+        "source event exceeds compression envelope bound"
+    );
     let mut compressor = zstd::bulk::Compressor::new(1)?;
     compressor.include_checksum(true)?;
     let compressed = compressor.compress(&raw)?;
@@ -56,7 +62,10 @@ pub(super) fn encode_event_store(row: &EventRow, compress: bool) -> Result<Encod
     bytes.push(3);
     bytes.extend((raw.len() as u32).to_le_bytes());
     bytes.extend(compressed);
-    Ok(Encoded { bytes, logical_size: Some(raw.len() as i64) })
+    Ok(Encoded {
+        bytes,
+        logical_size: Some(raw.len() as i64),
+    })
 }
 pub(super) fn logical_len(raw: &[u8]) -> Result<usize> {
     if !raw.starts_with(PREFIX) {
@@ -68,7 +77,11 @@ pub(super) fn logical_len(raw: &[u8]) -> Result<usize> {
     );
     let size = u32::from_le_bytes(raw[5..HEADER].try_into()?) as usize;
     ensure!(
-        if raw[4] == 1 { (MIN_RAW..=MAX_RAW).contains(&size) } else { size <= NATIVE_MAX_RAW },
+        if raw[4] == 1 {
+            (MIN_RAW..=MAX_RAW).contains(&size)
+        } else {
+            size <= NATIVE_MAX_RAW
+        },
         "source cache payload exceeds decode bound"
     );
     let payload = &raw[HEADER..];
@@ -94,7 +107,11 @@ pub(super) fn decode(raw: &[u8]) -> Result<EventRow> {
     }
     let size = logical_len(raw)?;
     let mut decoder = zstd::bulk::Decompressor::new()?;
-    decoder.set_parameter(zstd::zstd_safe::DParameter::WindowLogMax(if raw[4] == 3 { 28 } else { 26 }))?;
+    decoder.set_parameter(zstd::zstd_safe::DParameter::WindowLogMax(if raw[4] == 3 {
+        28
+    } else {
+        26
+    }))?;
     let decoded = decoder.decompress(&raw[HEADER..], size)?;
     ensure!(
         decoded.len() == size,

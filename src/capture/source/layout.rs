@@ -81,7 +81,7 @@ pub(crate) async fn mq_manual_ready(
     Ok(record.parent == parent
         && record.layout == layout
         && record.ts > 1
-        && !barrier.as_ref().is_some_and(|(value, _)| value == b"true")
+        && barrier.as_ref().is_none_or(|(value, _)| value != b"true")
         && record.barrier == barrier.map_or(0, |(_, revision)| revision))
 }
 
@@ -105,7 +105,7 @@ pub(crate) async fn acknowledge_mq_ddl_boundary(
     let barrier_key = crate::dispatcher::barrier(feed);
     let barrier = authority.assignment(&barrier_key).await?;
     ensure!(
-        !barrier.as_ref().is_some_and(|(value, _)| value == b"true"),
+        barrier.as_ref().is_none_or(|(value, _)| value != b"true"),
         "MQ DDL routing is draining"
     );
     let barrier = barrier.map_or(0, |(_, revision)| revision);

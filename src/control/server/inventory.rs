@@ -2,6 +2,101 @@
 use anyhow::Result;
 use std::{fmt, future::Future, time::Duration};
 
+use super::{exists, progress, ApiError, Config, Manager, RedoLaunch, Shared, StatusCode};
+use std::sync::Arc;
+
+// The coordinator can pause, replace or reassign a feed while a peer is
+// answering. Validate the observed feed, not unrelated manifest revisions.
+#[derive(PartialEq)]
+struct Revision {
+    state: String,
+    progress: String,
+    native: Option<(u64, u64, Option<u64>)>,
+    placement: Option<(String, u64)>,
+    worker: Option<tokio::task::Id>,
+}
+
+impl Revision {
+    fn new(manager: &Manager, id: &str) -> Self {
+        let entry = &manager.manifest.feeds[id];
+        Self {
+            state: entry.state.clone(),
+            progress: progress::identity(entry),
+            native: entry
+                .native
+                .as_ref()
+                .map(|n| (n.gid.low, n.gid.high, n.epoch)),
+            placement: manager
+                .placements
+                .get(id)
+                .map(|p| (p.work.target.clone(), p.authority.epoch)),
+            worker: manager.workers.get(id).map(|w| w.task.id()),
+        }
+    }
+}
+
+/// Capture only owned inputs. Network reads and retry sleeps must not hold the
+/// manager mutex. Remote assignment comparisons still fence each observation.
+pub(super) struct Target {
+    revision: Revision,
+    pub(super) feed: String,
+    pub(super) config: Config,
+    pub(super) downstream: String,
+    pub(super) cluster_id: u64,
+    pub(super) authority: Option<crate::presence::Authority>,
+    pub(super) redo: Option<RedoLaunch>,
+    pub(super) filtered: bool,
+    pub(super) blackhole: bool,
+    pub(super) local: Option<tokio::task::AbortHandle>,
+    pub(super) stats: Option<Arc<crate::sorter::Stats>>,
+}
+
+impl Target {
+    pub(super) fn new(manager: &Manager, id: &str) -> Result<Self> {
+        let entry = &manager.manifest.feeds[id];
+        Ok(Self {
+            revision: Revision::new(manager, id),
+            feed: manager.key(id),
+            config: manager.config(id),
+            downstream: entry.downstream(&manager.base.downstream).to_owned(),
+            cluster_id: manager.manifest.binding.cluster_id,
+            authority: manager.base.authority.clone(),
+            redo: manager.redo(id)?,
+            filtered: entry.filter.is_some(),
+            blackhole: entry.blackhole(),
+            local: manager
+                .workers
+                .get(id)
+                .filter(|_| !manager.placements.contains_key(id))
+                .map(|w| w.task.abort_handle()),
+            stats: manager.stats.get(id).cloned(),
+        })
+    }
+
+    pub(super) fn active(&self) -> bool {
+        self.revision.state == "normal"
+    }
+
+    pub(super) fn placement(&self) -> Option<&str> {
+        self.revision
+            .placement
+            .as_ref()
+            .map(|(capture, _)| capture.as_str())
+    }
+
+    pub(super) async fn validate(&self, state: &Shared, id: &str) -> Result<(), ApiError> {
+        let manager = state.lock().await;
+        exists(&manager, id)?;
+        if self.feed != manager.key(id) || self.revision != Revision::new(&manager, id) {
+            return Err(ApiError(
+                StatusCode::CONFLICT,
+                "changefeed changed during inventory read".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Changed(pub(super) &'static str);
 impl fmt::Display for Changed {

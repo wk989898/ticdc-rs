@@ -506,8 +506,12 @@ impl Engine {
                                 .await?;
                             *snapshot = Some(ts);
                         }
-                        evaluate(source, expression, &format!("{}{predicate}", table.qualified))
-                            .await
+                        evaluate(
+                            source,
+                            expression,
+                            &format!("{}{predicate}", table.qualified),
+                        )
+                        .await
                     }
                     .await;
                     match result {

@@ -839,9 +839,15 @@ impl Storage {
         };
         authority.check().await?;
         group
-            .update(|state| state.reconcile_reservations(
-                &group.owner, feed, authority.coordinator_epoch, preserve_current_peers, &keep,
-            ))
+            .update(|state| {
+                state.reconcile_reservations(
+                    &group.owner,
+                    feed,
+                    authority.coordinator_epoch,
+                    preserve_current_peers,
+                    &keep,
+                )
+            })
             .await?;
         authority.check().await
     }
@@ -1268,12 +1274,14 @@ impl Storage {
                 let mut bytes = canal::row_selected_with_key(
                     table,
                     ts,
-                    after,
-                    before,
+                    canal::txn::Row {
+                        after,
+                        before,
+                        row_key,
+                    },
                     &self.spec.canal,
                     self.spec.max_message_bytes,
                     self.selector(table),
-                    row_key,
                 )?
                 .value;
                 bytes.extend(self.spec.terminator.as_bytes());
@@ -2332,8 +2340,9 @@ mod tests {
         assert_eq!(
             serde_json::Deserializer::from_slice(&files[0].1)
                 .into_iter::<Value>()
-                .map(|value| value.unwrap())
-                .count(),
+                .collect::<serde_json::Result<Vec<_>>>()
+                .unwrap()
+                .len(),
             6
         );
         assert_eq!(sink.published.load(Ordering::Acquire), 0);

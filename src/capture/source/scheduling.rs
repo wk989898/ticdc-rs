@@ -8,10 +8,12 @@ use std::{
 };
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+type Groups = BTreeMap<(String, i64), Weak<Semaphore>>;
+
 #[derive(Clone, Default)]
 pub(super) struct Admission {
     limit: Option<usize>,
-    groups: Arc<Mutex<BTreeMap<(String, i64), Weak<Semaphore>>>>,
+    groups: Arc<Mutex<Groups>>,
 }
 impl Admission {
     pub(super) fn new(split: Option<&Split>) -> Self {

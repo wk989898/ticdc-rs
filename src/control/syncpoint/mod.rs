@@ -100,7 +100,8 @@ impl State {
         });
     }
     fn clean_due(&self, spec: Spec) -> bool {
-        self.last_clean.is_none_or(|at| at.elapsed() >= Duration::from_nanos(spec.retention_ns))
+        self.last_clean
+            .is_none_or(|at| at.elapsed() >= Duration::from_nanos(spec.retention_ns))
     }
     fn written(&mut self, ts: u64, cleaned: bool, spec: Spec) {
         self.ready = true;
@@ -330,16 +331,10 @@ pub(crate) async fn redo_mapping(
         log::info!("dispatcher receive sync point event commitTs={ts}");
         pending::save(&delivery, checkpoint, false).await?;
         log::info!("pending event get the action innerAction=0 pendingEventCommitTs={ts}");
-        crate::failpoints::value(
-            "ticdc-rs/dispatcher/BlockOrWaitBeforeWrite",
-        )
-        .await;
+        crate::failpoints::value("ticdc-rs/dispatcher/BlockOrWaitBeforeWrite").await;
         delivery.clone().run().await?;
         pending::save(&delivery, checkpoint, true).await?;
-        crate::failpoints::value(
-            "ticdc-rs/dispatcher/BlockOrWaitReportAfterWrite",
-        )
-        .await;
+        crate::failpoints::value("ticdc-rs/dispatcher/BlockOrWaitReportAfterWrite").await;
         Ok::<_, anyhow::Error>(None)
     };
     tokio::pin!(write);
@@ -406,19 +401,13 @@ pub(crate) async fn before_checkpoint(
         log::info!("dispatcher receive sync point event commitTs={ts}");
         pending::save(&delivery, checkpoint, false).await?;
         log::info!("pending event get the action innerAction=0 pendingEventCommitTs={ts}");
-        crate::failpoints::value(
-            "ticdc-rs/dispatcher/BlockOrWaitBeforeWrite",
-        )
-        .await;
+        crate::failpoints::value("ticdc-rs/dispatcher/BlockOrWaitBeforeWrite").await;
         let cleaned = delivery.run().await?;
         pending::save(&completed, checkpoint, true).await?;
         stats
             .last_synced_ts
             .fetch_max(ts, std::sync::atomic::Ordering::Relaxed);
-        crate::failpoints::value(
-            "ticdc-rs/dispatcher/BlockOrWaitReportAfterWrite",
-        )
-        .await;
+        crate::failpoints::value("ticdc-rs/dispatcher/BlockOrWaitReportAfterWrite").await;
         Ok::<_, anyhow::Error>(Written::Point(cleaned))
     };
     tokio::pin!(write);

@@ -49,7 +49,8 @@ impl Scheduler {
         }
     }
     fn advanced_since_layout(&self, checkpoint: u64) -> bool {
-        self.last_commit_checkpoint.is_none_or(|previous| checkpoint > previous)
+        self.last_commit_checkpoint
+            .is_none_or(|previous| checkpoint > previous)
     }
 
     pub(super) async fn measure(
@@ -148,13 +149,8 @@ impl Scheduler {
         checkpoint: u64,
         pd: &mut Pd,
         observed_layout: Option<u64>,
-        allow: bool,
     ) -> Result<bool> {
-        let Some(spec) = config
-            .region_split
-            .as_ref()
-            .filter(|_| config.mq.is_some() && allow)
-        else {
+        let Some(spec) = config.region_split.as_ref().filter(|_| config.mq.is_some()) else {
             return Ok(false);
         };
         // A layout change rebuilds the feed-wide ordered Source stream.
@@ -173,7 +169,9 @@ impl Scheduler {
             return Ok(false);
         };
         authority.check().await?;
-        let captures = authority.schedulable_captures(config.connect_pd().await?.cluster_id).await?;
+        let captures = authority
+            .schedulable_captures(config.connect_pd().await?.cluster_id)
+            .await?;
         let (plan, revision) = Plan::load(authority, feed).await?;
         if observed_layout != Some(revision) {
             return Ok(false);
@@ -225,7 +223,11 @@ impl Scheduler {
             return Ok(false);
         };
         if Plan::load(&admission.authority, feed).await?.1 != revision
-            || admission.authority.schedulable_captures(config.connect_pd().await?.cluster_id).await? != captures
+            || admission
+                .authority
+                .schedulable_captures(config.connect_pd().await?.cluster_id)
+                .await?
+                != captures
             || crate::dispatcher::topology::waiting(&admission.authority, feed).await?
         {
             return Ok(false);
@@ -369,7 +371,7 @@ mod tests {
             Pipeline::new([], 10, "sizes", &root, Default::default(), Arc::default()).await?;
         let table = table();
         let mut scheduler = Scheduler::default();
-        scheduler.install(&plan(&table), 7, &[table.clone()])?;
+        scheduler.install(&plan(&table), 7, std::slice::from_ref(&table))?;
         let mut large = row(&table, 9);
         large.value = vec![7; 128 << 10];
         for ts in [10, 11, 12] {
@@ -395,7 +397,9 @@ mod tests {
         let table = table();
         let mut scheduler = Scheduler::default();
         let plan = plan(&table);
-        scheduler.install(&plan, 7, &[table.clone()]).unwrap();
+        scheduler
+            .install(&plan, 7, std::slice::from_ref(&table))
+            .unwrap();
         let left = row(&table, 9);
         let right = row(&table, 10);
         let mut measured = Measurement {
@@ -410,7 +414,9 @@ mod tests {
         assert_eq!(measured.bytes["right"], right.encoded_len() as u64);
         scheduler.accept(Some(measured));
         assert_eq!(scheduler.bytes["left"], left.encoded_len() as u64);
-        scheduler.install(&plan, 8, &[table.clone()]).unwrap();
+        scheduler
+            .install(&plan, 8, std::slice::from_ref(&table))
+            .unwrap();
         scheduler.accept(Some(Measurement {
             revision: 7,
             bytes: BTreeMap::from([("left".into(), 1000)]),
@@ -430,7 +436,9 @@ mod tests {
 
         plan.tables
             .insert(table.id + 1, plan.tables[&table.id].clone());
-        scheduler.install(&plan, 2, &[table.clone()]).unwrap();
+        scheduler
+            .install(&plan, 2, std::slice::from_ref(&table))
+            .unwrap();
         assert_eq!(scheduler.ranges[&table.physical[0]].len(), 2);
         let mut measured = Measurement {
             revision: 2,
@@ -450,10 +458,14 @@ mod tests {
         let table = table();
         let mut scheduler = Scheduler::default();
         let mut plan = plan(&table);
-        scheduler.install(&plan, 7, &[table.clone()]).unwrap();
+        scheduler
+            .install(&plan, 7, std::slice::from_ref(&table))
+            .unwrap();
         let accepted = scheduler.bytes.clone();
         plan.tables.get_mut(&table.id).unwrap().spans.remove(0);
-        assert!(scheduler.install(&plan, 8, &[table.clone()]).is_err());
+        assert!(scheduler
+            .install(&plan, 8, std::slice::from_ref(&table))
+            .is_err());
         assert_eq!(scheduler.revision, 7);
         assert_eq!(scheduler.ranges[&table.physical[0]].len(), 2);
         assert_eq!(scheduler.bytes, accepted);

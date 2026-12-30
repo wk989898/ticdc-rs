@@ -275,8 +275,9 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires owned MYSQL_WRITER_CONFIG_TARGET, CONTROL and WIRE relay; failpoints build"]
-    async fn original_native_config_probes_and_control_pool_limits_use_actual_sqlx() {
-        assert!(cfg!(feature = "failpoints"));
+    async fn original_native_config_probes_and_control_pool_limits_use_actual_sqlx(
+    ) -> anyhow::Result<()> {
+        anyhow::ensure!(cfg!(feature = "failpoints"), "requires failpoints build");
         let target = std::env::var("MYSQL_WRITER_CONFIG_TARGET").unwrap();
         let control =
             std::path::PathBuf::from(std::env::var("MYSQL_WRITER_CONFIG_CONTROL").unwrap());
@@ -315,7 +316,7 @@ mod tests {
                     let params = parameters(ret[0]["value"].as_str().unwrap());
                     assert_eq!(
                         values.auto_random,
-                        params.get("allow_auto_random_explicit_insert").is_some()
+                        params.contains_key("allow_auto_random_explicit_insert")
                     );
                     assert_eq!(
                         values.txn_mode,
@@ -391,6 +392,7 @@ mod tests {
         crate::failpoints::disable(name).await.unwrap();
         assert_eq!(observations.len(), 11);
         println!("MYSQL_WRITER_NATIVE_CONFIG {}", json!(observations));
+        Ok(())
     }
     fn reply_row_present(replies: &[Value], query: &str) -> bool {
         let reply = replies

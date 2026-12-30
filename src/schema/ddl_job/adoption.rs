@@ -75,7 +75,10 @@ pub(super) async fn active(
 ) -> Result<Vec<(u64, u64, String)>> {
     if legacy(version) {
         let rows = sqlx::query(active_query(version))
-            .bind(db).bind(table).fetch_all(&mut *down).await?;
+            .bind(db)
+            .bind(table)
+            .fetch_all(&mut *down)
+            .await?;
         let mut result = Vec::new();
         for r in rows {
             let id = admin_id(&r, "JOB_ID")?;
@@ -88,7 +91,19 @@ pub(super) async fn active(
         return Ok(result);
     }
     sqlx::query(active_query(version))
-        .bind(db).bind(table).fetch_all(down).await?.into_iter().map(|r| Ok((r.try_get("id")?,r.try_get("table_id")?,r.try_get("query")?))).collect()
+        .bind(db)
+        .bind(table)
+        .fetch_all(down)
+        .await?
+        .into_iter()
+        .map(|r| {
+            Ok((
+                r.try_get("id")?,
+                r.try_get("table_id")?,
+                r.try_get("query")?,
+            ))
+        })
+        .collect()
 }
 
 fn admin_id(row: &sqlx::mysql::MySqlRow, name: &str) -> Result<u64> {

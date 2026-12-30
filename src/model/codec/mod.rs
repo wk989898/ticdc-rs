@@ -4629,7 +4629,7 @@ mod mounter_default_tests {
                 name: metadata["name"]["O"].as_str().unwrap().into(),
                 tp: metadata["type"]["Tp"].as_u64().unwrap(),
                 flag: metadata["type"]["Flag"].as_u64().unwrap(),
-                generation: Generation::from_meta(&metadata),
+                generation: Generation::from_meta(metadata),
                 meta: metadata.clone(),
             };
             let literal = column.original_default().unwrap_or_else(|error| {

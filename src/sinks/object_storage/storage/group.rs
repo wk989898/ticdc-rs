@@ -302,8 +302,7 @@ impl State {
         owner: &Owner,
         feed: &str,
         sql_token: Option<&str>,
-        before: &Scope,
-        after: &Scope,
+        (before, after): (&Scope, &Scope),
         new_token: &str,
         epoch: u64,
     ) -> Result<ScopeChange> {
@@ -619,7 +618,7 @@ mod tests {
         let before = scope("Alpha", 10);
         let after = scope("Gamma", 10);
         let change = state
-            .plan_scope_change(&owner, A, Some("a"), &before, &after, "new", 2)
+            .plan_scope_change(&owner, A, Some("a"), (&before, &after), "new", 2)
             .unwrap();
         state.apply_scope_change(&owner, A, &change, 2).unwrap();
         assert_eq!(state.offered, 30);
@@ -649,13 +648,13 @@ mod tests {
         let before = scope("Alpha", 10);
         let after = scope("Gamma", 10);
         assert!(state
-            .plan_scope_change(&owner, A, Some("wrong"), &before, &after, "new", 2)
+            .plan_scope_change(&owner, A, Some("wrong"), (&before, &after), "new", 2)
             .is_err());
         assert!(state
-            .plan_scope_change(&owner, A, Some("a"), &after, &after, "new", 2)
+            .plan_scope_change(&owner, A, Some("a"), (&after, &after), "new", 2)
             .is_err());
         let change = state
-            .plan_scope_change(&owner, A, Some("a"), &before, &after, "new", 2)
+            .plan_scope_change(&owner, A, Some("a"), (&before, &after), "new", 2)
             .unwrap();
         for admitted in [true, false] {
             let mut occupied = state.clone();
@@ -670,7 +669,7 @@ mod tests {
             }
             let snapshot = occupied.clone();
             assert!(occupied
-                .plan_scope_change(&owner, A, Some("a"), &before, &after, "new", 2)
+                .plan_scope_change(&owner, A, Some("a"), (&before, &after), "new", 2)
                 .is_err());
             assert!(occupied.apply_scope_change(&owner, A, &change, 2).is_err());
             assert!(occupied == snapshot);
@@ -685,7 +684,7 @@ mod tests {
         state.reserve(&owner, B, &before, 2, "nonce").unwrap();
         assert_eq!(state.offer(A, "a", 50).unwrap().0, 20);
         let change = state
-            .plan_scope_change(&owner, B, None, &before, &after, "unused", 2)
+            .plan_scope_change(&owner, B, None, (&before, &after), "unused", 2)
             .unwrap();
         state.apply_scope_change(&owner, B, &change, 2).unwrap();
         let snapshot = state.clone();
@@ -704,10 +703,17 @@ mod tests {
         let before = scope("Alpha", 10);
         let after = scope("Gamma", 10);
         assert!(state
-            .plan_scope_change(&owner, A, Some("a"), &before, &scope("Gamma", 11), "new", 2)
+            .plan_scope_change(
+                &owner,
+                A,
+                Some("a"),
+                (&before, &scope("Gamma", 11)),
+                "new",
+                2
+            )
             .is_err());
         let change = state
-            .plan_scope_change(&owner, A, Some("a"), &before, &after, "new", 2)
+            .plan_scope_change(&owner, A, Some("a"), (&before, &after), "new", 2)
             .unwrap();
         state.apply_scope_change(&owner, A, &change, 3).unwrap();
         let snapshot = state.clone();
