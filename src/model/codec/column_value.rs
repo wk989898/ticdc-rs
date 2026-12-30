@@ -115,6 +115,13 @@ impl Column {
                 return crate::json::binary_sql(raw);
             }
         }
+        // Both text and binary string cells become the same hex literal.
+        // Render from the row slice instead of copying into ColumnValue.
+        if matches!(self.tp, 15 | 249..=254) {
+            if let Some(bytes) = raw {
+                return Ok(super::hex_literal(bytes));
+            }
+        }
         self.value_literal(self.extract_col_value(raw)?)
     }
 

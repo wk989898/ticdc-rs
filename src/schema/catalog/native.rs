@@ -385,14 +385,25 @@ pub(super) async fn rename(
 // predecessor. Span hash collisions only serialize unrelated batches.
 const LANES: usize = 64;
 
-fn lane(feed: &str, role: &str) -> String {
+fn lane_index(role: &str) -> usize {
     use sha2::{Digest, Sha256};
-    let index = role
-        .rsplit_once("/parallel/")
+    role.rsplit_once("/parallel/")
         .and_then(|(_, id)| id.parse::<usize>().ok())
         .unwrap_or_else(|| Sha256::digest(role.as_bytes())[0] as usize)
-        % LANES;
-    format!("{feed}/sql-lane/{index}")
+        % LANES
+}
+
+// Reuse the span's SQL lock for the first writer. Auxiliary locks must
+// be distinct from that lock and from each other, including on wraparound.
+pub(crate) fn span_writer_role(role: &str, index: usize) -> String {
+    if index == 0 {
+        return role.to_owned();
+    }
+    format!("{role}/parallel/{}", (lane_index(role) + index) % LANES)
+}
+
+fn lane(feed: &str, role: &str) -> String {
+    format!("{feed}/sql-lane/{}", lane_index(role))
 }
 
 pub(crate) async fn claim_lane(
@@ -438,6 +449,18 @@ pub(crate) async fn drain(down: &mut MySqlConnection, owner: &Authority, feed: &
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn span_writers_keep_the_primary_and_never_collide() {
+        for index in 0..LANES {
+            let role = format!("f/dispatcher/span/a/parallel/{index}");
+            assert_eq!(span_writer_role(&role, 0), role);
+            let locks = (0..4)
+                .map(|i| lane("f", &span_writer_role(&role, i)))
+                .collect::<std::collections::HashSet<_>>();
+            assert_eq!(locks.len(), 4);
+        }
+    }
 
     #[test]
     fn ordered_writers_do_not_wait_on_the_same_session_lock() {

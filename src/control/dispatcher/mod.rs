@@ -2917,7 +2917,7 @@ impl Service {
             let mut pd = config.source_pd().await?;
             control.bind_source(&pd)?;
             let pd_ready_at = started.elapsed();
-            if let Operation::Span { .. } = &header.operation {
+            if let Operation::Span { route, .. } = &header.operation {
                 if let Some(actor) = &span_actor {
                     set_actor_state(actor, "applying");
                 }
@@ -2942,19 +2942,31 @@ impl Service {
                         check_catalog: true,
                     },
                 };
-                crate::sql_writer::transact(
-                    &mut down,
-                    &mut batch,
-                    crate::sql_writer::Session {
-                        feed: &header.feed,
-                        checkpoint: header.checkpoint,
-                        end: Some(header.ts),
-                        child_hash: Some(hash),
-                    },
-                    &mut control,
-                    &mut pd,
-                )
-                .await?;
+                if !batch
+                    .try_span_inserts(
+                        &mut down,
+                        &mut control,
+                        &mut pd,
+                        &config,
+                        tables.clone(),
+                        &route.span,
+                    )
+                    .await?
+                {
+                    crate::sql_writer::transact(
+                        &mut down,
+                        &mut batch,
+                        crate::sql_writer::Session {
+                            feed: &header.feed,
+                            checkpoint: header.checkpoint,
+                            end: Some(header.ts),
+                            child_hash: Some(hash),
+                        },
+                        &mut control,
+                        &mut pd,
+                    )
+                    .await?;
+                }
                 if !local {
                     pipeline.store.acknowledge(header.ts).await?;
                 }

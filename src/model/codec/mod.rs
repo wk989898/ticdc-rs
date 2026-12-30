@@ -765,7 +765,18 @@ impl Table {
                 use std::fmt::Write;
                 let text = &values[*index];
                 let mut key = String::with_capacity(text.len() + 1);
-                write!(&mut key, "{}\0", text.parse::<i128>()?)?;
+                let digits = text.strip_prefix('-').unwrap_or(text);
+                if text == "0"
+                    || (!digits.is_empty()
+                        && digits.len() <= 20
+                        && !digits.starts_with('0')
+                        && digits.bytes().all(|b| b.is_ascii_digit()))
+                {
+                    key.push_str(text);
+                    key.push('\0');
+                } else {
+                    write!(&mut key, "{}\0", text.parse::<i128>()?)?;
+                }
                 return Ok(key.into_bytes());
             }
         }
@@ -1876,14 +1887,25 @@ pub(crate) fn sql_string(text: &str, mode: u64) -> String {
 const HEX: &[u8; 16] = b"0123456789abcdef";
 
 pub(crate) fn hex_literal(data: &[u8]) -> String {
-    let mut out = String::with_capacity(data.len() * 2 + 3);
-    out.push_str("X'");
-    for &byte in data {
-        out.push(HEX[(byte >> 4) as usize] as char);
-        out.push(HEX[(byte & 15) as usize] as char);
+    // For short values, avoid zeroing and validating a separate byte buffer.
+    if data.len() <= 4 {
+        let mut out = String::with_capacity(2 * data.len() + 3);
+        out.push_str("X'");
+        for &byte in data {
+            out.push(HEX[(byte >> 4) as usize] as char);
+            out.push(HEX[(byte & 15) as usize] as char);
+        }
+        out.push('\'');
+        return out;
     }
-    out.push('\'');
-    out
+    let mut out = vec![0; 2 * data.len() + 3];
+    out[..2].copy_from_slice(b"X'");
+    for (pair, &byte) in out[2..].chunks_exact_mut(2).zip(data) {
+        pair[0] = HEX[(byte >> 4) as usize];
+        pair[1] = HEX[(byte & 15) as usize];
+    }
+    *out.last_mut().unwrap() = 39;
+    String::from_utf8(out).expect("hex digits are ASCII")
 }
 
 fn utf8_charset(charset: &str) -> bool {
@@ -3195,12 +3217,14 @@ mod tests {
     #[test]
     fn byte_literals_match_formatter_for_every_byte_and_empty_values() {
         let data = (0..=255).collect::<Vec<u8>>();
-        assert_eq!(super::hex_literal(&[]), "X''");
-        let expected = format!(
-            "X'{}'",
-            data.iter().map(|b| format!("{b:02x}")).collect::<String>()
-        );
-        assert_eq!(super::hex_literal(&data), expected);
+        for len in [0, 1, 2, 3, 4, 5, data.len()] {
+            let bytes = &data[data.len() - len..];
+            let expected = format!(
+                "X'{}'",
+                bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+            );
+            assert_eq!(super::hex_literal(bytes), expected);
+        }
     }
     use super::*;
     #[test]

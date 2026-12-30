@@ -274,6 +274,41 @@ fn next_visible(
 }
 
 impl Store {
+    // A large feed need not mean a large SQL batch on every span. Count
+    // private rows conservatively and charge an entire borrowed interval
+    // if any of its remaining ranges could contribute to this scan.
+    pub(crate) fn span_pending_upper_bound(
+        &self,
+        span: &Span,
+        after: u64,
+        through: u64,
+    ) -> (u64, u64) {
+        // Mirror Scan::bounds. A private backlog on another table need
+        // not force a full window scan of this table's borrowed intervals.
+        // Table zero can contain control keys belonging to any span.
+        let private = self.transaction_order || {
+            let tables = self.db.tables.read().unwrap();
+            tables.contains(&(span.table_id as u64)) || tables.contains(&0)
+        };
+        let (mut rows, mut bytes) = if private {
+            (self.usage.rows, self.usage.bytes)
+        } else {
+            (0, 0)
+        };
+        for part in self.inputs.parts.iter() {
+            if part.first <= through
+                && part.through > after
+                && part.ranges.iter().any(|r| {
+                    r.after < through && r.span.start < span.end && span.start < r.span.end
+                })
+            {
+                rows += part.rows;
+                bytes += part.bytes;
+            }
+        }
+        (rows, bytes)
+    }
+
     pub(crate) fn resolved_interval(
         &self,
         ranges: &[Span],

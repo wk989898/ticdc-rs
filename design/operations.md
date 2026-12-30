@@ -274,7 +274,7 @@ to the sink URI. For example, use
 | `max-commit-bytes` | Logical encoded source event bytes before SQL rendering |
 | `max-commit-interval-ms` | Difference between physical commit times in the source TSOs, measured from the first included commit. A commit at the interval boundary starts the next range. |
 
-Use positive integers. Explicit settings replace the automatic first batch described below.
+Use positive integers. Setting any of these options replaces both automatic limits below.
 The first applicable limit ends
 the range at a source commit boundary. One oversized source commit is delivered intact. The interval does
 not start a wall-clock timer, and the byte limit cannot guarantee a particular SQL packet or binlog size.
@@ -282,13 +282,31 @@ Smaller ranges may increase checkpoint and commit overhead. Use `max-txn-row` se
 batching. These range limits apply to incremental span delivery only. Snapshots, redo, standalone replication
 and ordered transaction scheduling keep their existing commit policies.
 
-With all three options omitted, a managed MySQL sink with a single table span can make part of a
-large backlog visible before it finishes replaying the resolved range. When the sorter reports at least
-65,536 pending rows or 32 MiB of logical events, the first data batch targets at most 8,192 rows or
-8 MiB, whichever comes first. Rows sharing a commit TSO stay together, even if the first group exceeds
-both targets. Empty progress updates do not consume the first data batch. After the first successful
-data delivery, the sink uses full resolved ranges. A restart or routing change can initialize a new
-queue and apply the first batch policy again. Multiple spans retain full resolved ranges by default.
+With all three options omitted, a managed MySQL sink targets at most 131,072 source rows or
+16 MiB of logical events per span delivery, whichever comes first. Smaller resolved ranges can
+commit in one transaction. For a single span with at least 65,536 pending rows or 32 MiB of
+pending logical events, the first data batch targets 4,096 rows or 8 MiB to make progress
+visible sooner. A smaller memory-based byte target also applies to this first batch. Empty
+progress updates do not consume this first batch. A restart or routing change can initialize
+a new queue. All limits preserve complete commit TSO groups.
+
+The queue applies the span's memory share to every automatic replay window, including the
+remaining backlog. It budgets one row per 8 KiB and logical bytes up to 1/64 of that share,
+with minimum targets of 8,192 rows and 1 MiB. For example, a 256 MiB share limits replay to
+32,768 rows or 4 MiB even when only 100,000 rows remain. When a full automatic window takes
+at least two seconds to deliver, the queue halves the regular targets for that span, down
+to a quarter of their original size. Delivery in under 750 ms reverses one reduction.
+Timing covers the dispatcher request and excludes queueing and acknowledgement processing.
+Partial final batches and idle progress updates do not change this estimate.
+
+On MySQL 8 with InnoDB, a local single-table span can run independent INSERT batches on
+up to four connections. This requires a complete cache of at least 32,768 inserts, distinct
+clustered integer primary keys, and at least 256 MiB of span memory per writer. The dispatcher
+checks the source and destination schemas and requires visibility of triggers. Secondary
+unique keys, triggers, recovery gaps and mixed DML use the serial path. Writers can execute
+SQL concurrently but commit in source timestamp order. The dispatcher only acknowledges the
+range after all its commits succeed. Set `worker-count=1` to keep one writer. Setting a
+`max-commit-*` option disables both automatic range sizing and concurrent INSERT batches.
 
 After a complete source frame, the event service can publish a higher resolved timestamp immediately.
 Managed SQL span writers and broker sinks can wake when the resolved range contains data. They

@@ -1627,7 +1627,7 @@ impl Store {
             .map(|s| s.table_id as u64)
             .or_else(|| self.dispatch_table());
         storage::blocking(|| {
-            let view = self.db.view(self.tx.as_mut())?;
+            let view = self.inputs.view(&self.db, self.tx.as_mut())?;
             let (mut rows, mut bytes, mut commits) = (0u64, 0u64, 0u64);
             let mut start_ms = 0;
             let mut last = None;
@@ -5224,6 +5224,72 @@ mod transaction_tests {
             start: crate::codec::comparable(&record(table, 2, 0).key),
             end: crate::codec::comparable(&record(table + 1, 2, 0).key),
         }
+    }
+
+    #[tokio::test]
+    async fn span_replay_counts_intersecting_intervals_and_keeps_tied_commits() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let node = Node::start_with_layout(&root, false)?;
+        let open = |name| {
+            Store::open_on(
+                &root,
+                name,
+                Spec::default(),
+                Arc::default(),
+                None,
+                Some(node.clone()),
+            )
+        };
+        let mut producer = open("source").await?;
+        let mut feed = open("feed").await?;
+        let first = record(1, 10, 1);
+        let mut tied = record(1, 10, 2);
+        tied.start_ts -= 1;
+        let next = record(1, 11, 3);
+        producer
+            .received_batch(&[first.clone(), tied.clone(), next.clone(), record(2, 10, 1)])
+            .await?;
+        let reader = producer.reader(4096).await?;
+        for table in [1, 2] {
+            let part = reader
+                .resolved_interval(&[span(table)], 9, 12, ())?
+                .unwrap();
+            feed.attach_interval(part, 9).await?;
+        }
+        let range = span(1);
+        let bytes = (first.encoded_len() + tied.encoded_len() + next.encoded_len()) as u64;
+        assert_eq!(feed.span_pending_upper_bound(&range, 9, 12), (3, bytes));
+        assert_eq!(feed.span_pending_upper_bound(&range, 12, 13), (0, 0));
+        assert_eq!(feed.span_pending_upper_bound(&range, 7, 9), (0, 0));
+        let limits = WindowLimits {
+            rows: 1,
+            ..Default::default()
+        };
+        assert_eq!(feed.window_end(10, 12, Some(&range), limits)?, Some(10));
+        feed.acknowledge_span(&range, 10, |_| {}).await?;
+        assert_eq!(
+            feed.span_pending_upper_bound(&range, 10, 12),
+            (1, next.encoded_len() as u64)
+        );
+        assert_eq!(feed.window_end(11, 12, Some(&range), limits)?, Some(12));
+        assert_eq!(feed.span_pending_upper_bound(&span(2), 9, 12).0, 1);
+        let private = record(3, 11, 1);
+        feed.committed(&private).await?;
+        assert_eq!(
+            feed.span_pending_upper_bound(&range, 10, 12),
+            (1, next.encoded_len() as u64)
+        );
+        assert_eq!(
+            feed.span_pending_upper_bound(&span(3), 10, 12),
+            (1, private.encoded_len() as u64)
+        );
+        let mut control = record(3, 12, 2);
+        control.key = b"control".to_vec();
+        feed.committed(&control).await?;
+        assert!(feed.span_pending_upper_bound(&range, 10, 12).0 >= 2);
+        drop((reader, producer, feed, node));
+        fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     #[tokio::test]

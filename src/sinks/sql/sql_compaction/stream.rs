@@ -80,6 +80,60 @@ impl PlannedRows {
         true
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    // The caller has proved that the sole conflict key is the integer
+    // handle of this physical table. Check the entire prefix before moving
+    // any rows. One repeated key invalidates speculation for the whole span.
+    pub(crate) fn insert_cuts(&self, width: usize, table: i64) -> Option<Vec<(usize, u64)>> {
+        let target = self.len().div_ceil(width).min(16_384);
+        let mut handles = Vec::with_capacity(self.len());
+        let mut cuts = Vec::new();
+        let mut start = 0;
+        for (i, (row, _)) in self.rows.iter().enumerate() {
+            if Table::record_table_id(&row.key) != Some(table) {
+                return None;
+            }
+            handles.push(u64::from_be_bytes(row.key[11..].try_into().ok()?));
+            // Keep equal commit TSOs together, including different start
+            // timestamps. The cached multi-event writer needs two TSOs.
+            let end = i + 1;
+            if end - start >= target
+                && self.rows[start].0.commit_ts != row.commit_ts
+                && commit_boundary(self, end)
+            {
+                cuts.push((end - start, row.commit_ts));
+                start = end;
+            }
+        }
+        if start < self.len() {
+            let last = self.rows.back()?.0.commit_ts;
+            if self.rows[start].0.commit_ts == last || self.len() - start < target / 2 {
+                let tail = cuts.last_mut()?;
+                tail.0 += self.len() - start;
+                tail.1 = last;
+            } else {
+                cuts.push((self.len() - start, last));
+            }
+        }
+        if cuts.len() < 2 {
+            return None;
+        }
+        handles.sort_unstable();
+        (!handles.windows(2).any(|w| w[0] == w[1])).then_some(cuts)
+    }
+
+    pub(crate) fn take_prefix(&mut self, count: usize) -> Self {
+        // The complete cache was already charged by keep_insert. These
+        // immutable fragments never accept additional rows.
+        Self {
+            rows: self.rows.drain(..count).collect(),
+            bytes: 0,
+        }
+    }
+
     fn first(&self) -> Option<u64> {
         self.rows.front().map(|(row, _)| row.commit_ts)
     }
@@ -238,20 +292,29 @@ struct InsertBatch {
 // hash order or ordinary duplicate checks. Return to the foreground on
 // collisions so it can reconstruct the original event boundaries.
 fn insert_rows(changes: Vec<Change>, single: bool, safe: bool) -> Option<Vec<Row>> {
-    let changes = if single {
-        changes
-    } else if safe {
-        match super::safe(changes).ok()? {
-            super::Compacted::Rows(rows) => rows,
-            super::Compacted::Collision(_) => return None,
+    if !single && safe {
+        // The raw cache is untouched until the whole window succeeds. Sort
+        // once in safe-mode order and defer both duplicate handles and hash
+        // collisions to normal compaction, without building a second index.
+        let mut ordered = Vec::with_capacity(changes.len());
+        for change in changes {
+            if change.after.is_empty() {
+                return None;
+            }
+            ordered.push((super::hash(&change.after), change.row));
         }
-    } else {
+        ordered.sort_unstable_by_key(|(hash, _)| *hash);
+        if ordered.windows(2).any(|w| w[0].0 == w[1].0) {
+            return None;
+        }
+        return Some(ordered.into_iter().map(|(_, row)| row).collect());
+    }
+    if !single {
         let mut keys = std::collections::HashSet::with_capacity(changes.len());
         if !changes.iter().all(|c| keys.insert(c.after.as_slice())) {
             return None;
         }
-        changes
-    };
+    }
     Some(changes.into_iter().map(|change| change.row).collect())
 }
 
@@ -485,6 +548,11 @@ pub(crate) async fn stream(
     let budget = control.sorter.memory_quota_bytes as usize / 16;
     let mut planned = control.sql_writer.local_inserts.take();
     let original_inserts = planned.is_some();
+    let decisions = if original_inserts {
+        sql_batch::PlanSource::OriginalInserts
+    } else {
+        sql_batch::PlanSource::Sorter
+    };
     let mut scan = crate::sorter::ScanWindow::new(Some(start), end);
     let mut total = 0;
     let mut size = 0u64;
@@ -500,8 +568,17 @@ pub(crate) async fn stream(
         summary.mode = Some(mode);
     };
     if let Some(cache) = &planned {
+        // All rows in a local insert cache have already passed physical
+        // table and span validation in the dispatcher.
+        let single = match tables {
+            [table] if table.physical.len() == 1 => Some((0, table.physical[0])),
+            _ => None,
+        };
         for (row, plan) in &cache.rows {
-            let key = group(&index, row)?;
+            let key = match single {
+                Some(key) => key,
+                None => group(&index, row)?,
+            };
             observe(
                 key,
                 row,
@@ -800,7 +877,7 @@ pub(crate) async fn stream(
             planned = None;
             decoded = VecDeque::new();
             drop(events);
-            sql_batch::stream_selected(
+            sql_batch::stream_planned(
                 down,
                 tables,
                 jobs,
@@ -810,6 +887,8 @@ pub(crate) async fn stream(
                 pd,
                 Some(&strong),
                 false,
+                &index,
+                decisions,
             )
             .await?;
             cursor = ts;
@@ -864,7 +943,7 @@ pub(crate) async fn stream(
     if !weak.is_empty() {
         cursor = start;
         while let Some(ts) = pipeline.store.next_stamp(cursor, end).await? {
-            sql_batch::stream_selected(
+            sql_batch::stream_planned(
                 down,
                 tables,
                 jobs,
@@ -874,6 +953,8 @@ pub(crate) async fn stream(
                 pd,
                 Some(&weak),
                 false,
+                &index,
+                decisions,
             )
             .await?;
             cursor = ts;
@@ -890,6 +971,134 @@ mod schema_version_tests {
     use crate::sorter;
     use serde_json::{json, Value};
     use std::collections::{BTreeMap, BTreeSet};
+
+    #[tokio::test]
+    #[ignore = "requires SQL_PREDICATE_TEST_SOCKET pointing to an isolated MySQL"]
+    async fn oversized_insert_commit_rescans_read_only_lane_and_keeps_suffix() -> Result<()> {
+        use sqlx::{Connection, Executor};
+        let options = sqlx::mysql::MySqlConnectOptions::new()
+            .username("root")
+            .socket(std::env::var("SQL_PREDICATE_TEST_SOCKET")?);
+        let mut down = MySqlConnection::connect_with(&options).await?;
+        let db = format!("insert_lane_{}", uuid::Uuid::new_v4().simple());
+        let root = std::env::temp_dir().join(&db);
+        down.execute(format!("CREATE DATABASE {db}").as_str())
+            .await?;
+        let result = async {
+            let table = Table::from_value(
+                &json!({"id":120,"pk_is_handle":true,"cols":[
+                    {"id":1,"state":5,"name":{"O":"id","L":"id"},"type":{"Tp":3,"Flag":3}},
+                    {"id":2,"state":5,"name":{"O":"v","L":"v"},"type":{"Tp":252,"Flag":128,"Charset":"binary","Collate":"binary"}}
+                ]}),
+                &db, "items",
+            )?;
+            down.execute(format!("CREATE TABLE {}(id INT PRIMARY KEY,v BLOB)", table.qualified).as_str()).await?;
+            let (_stop, mut control) = Control::new(String::new());
+            control.node_store = Some(sorter::Node::start(&root)?);
+            control.sorter_dir = root.clone();
+            control.sql_writer.child = true;
+            control.sql_batch.enabled = true;
+            control.sql_transport.initialize(&mut down).await?;
+            let mut feed = Pipeline::new_shared([1], 9, "feed", &control, sorter::Spec::managed()).await?;
+            // One 300-row commit spans multiple sorter pages. Its raw cache
+            // fits in 512 KiB, but its decoded BLOB literals do not.
+            control.sorter.memory_quota_bytes = 8 << 20;
+            let mut cache = PlannedRows::for_inserts(&control).unwrap();
+            let mut decoded = 0;
+            feed.store.begin().await?;
+            for id in 1..=302 {
+                let ts = if id <= 300 { 10 } else { id as u64 - 290 };
+                let mut value = vec![0x80, 0, 1, 0, 0, 0, 2];
+                value.extend(1050u16.to_le_bytes());
+                value.resize(1059, id as u8);
+                let row = Raw {
+                    key: key(120, id), value, op_type: 1, r#type: 3,
+                    start_ts: ts - 1, commit_ts: ts, ..Default::default()
+                };
+                if ts == 10 {
+                    decoded += bytes(&decode_change(&row, &table)?, &table);
+                }
+                feed.store.committed(&row).await?;
+                assert!(cache.keep_insert(row, &control));
+            }
+            feed.store.finish().await?;
+            assert!(decoded > control.sorter.memory_quota_bytes as usize / 16);
+            control.sql_writer.local_inserts = Some(cache);
+            let mut jobs = Table::absent("mysql", "tidb_ddl_job");
+            jobs.prefix = b"ddl".to_vec();
+            let mut owner = feed.reader(8 << 20).await?;
+            owner.store.dispatch_view(None, jobs.prefix.clone(), vec![10, 11, 12])?;
+            let mut lane = owner.reader(8 << 20).await?;
+            let mut pd = Pd::offline_for_test();
+            let mut tx = down.begin().await?;
+            let applied = stream(&mut tx, &[&table], &jobs, &mut lane, 9, 12, &mut control, &mut pd).await?;
+            control.sql_transport.flush(&mut tx).await?;
+            tx.commit().await?;
+            assert_eq!(applied, 302);
+            let rows: Vec<(i32, Vec<u8>)> = sqlx::query_as(&format!("SELECT id,v FROM {} ORDER BY id", table.qualified)).fetch_all(&mut down).await?;
+            assert_eq!(rows.len(), 302);
+            for (i, (id, value)) in rows.into_iter().enumerate() {
+                assert_eq!(id, i as i32 + 1);
+                assert_eq!(value, vec![id as u8; 1050]);
+            }
+            Ok::<_, anyhow::Error>(())
+        }.await;
+        down.execute(format!("DROP DATABASE {db}").as_str()).await?;
+        std::fs::remove_dir_all(root)?;
+        result
+    }
+
+    #[test]
+    fn parallel_insert_chunks_preserve_commit_groups_and_reject_conflicts() {
+        let mut cache = PlannedRows::default();
+        for (handle, ts) in [11, 12, 13, 14, 14, 15, 16, 17].into_iter().enumerate() {
+            cache.rows.push_back((
+                Raw {
+                    key: key(4, handle as i64),
+                    commit_ts: ts,
+                    start_ts: 1 + handle as u64,
+                    op_type: 1,
+                    ..Default::default()
+                },
+                Plan::ORIGINAL,
+            ));
+        }
+        let cuts = vec![(5, 14), (3, 17)];
+        assert_eq!(cache.insert_cuts(2, 4), Some(cuts.clone()));
+        assert!(cache.insert_cuts(2, 5).is_none());
+        cache.rows[7].0.key = key(4, 0);
+        assert!(cache.insert_cuts(2, 4).is_none());
+        cache.rows[7].0.key.push(1);
+        assert!(cache.insert_cuts(2, 4).is_none());
+        cache.rows[7].0.key = key(4, 7);
+        let mut handles = Vec::new();
+        for (count, ts) in cuts {
+            let part = cache.take_prefix(count);
+            assert_eq!(part.rows.back().unwrap().0.commit_ts, ts);
+            handles.extend(part.rows.into_iter().map(|(r, _)| r.key));
+        }
+        assert_eq!(handles, (0..8).map(|i| key(4, i)).collect::<Vec<_>>());
+        assert_eq!(cache.len(), 0);
+    }
+
+    #[test]
+    fn single_tso_or_one_trailing_commit_keeps_the_original_batch() {
+        let mut cache = PlannedRows::default();
+        for i in 0..10 {
+            cache.rows.push_back((
+                Raw {
+                    key: key(4, i),
+                    commit_ts: 11,
+                    ..Default::default()
+                },
+                Plan::ORIGINAL,
+            ));
+        }
+        assert!(cache.insert_cuts(4, 4).is_none());
+        cache.rows[0].0.commit_ts = 10;
+        cache.rows[9].0.commit_ts = 12;
+        assert!(cache.insert_cuts(4, 4).is_none());
+    }
 
     #[test]
     fn rendering_prefix_never_splits_a_commit_or_an_open_window() {
@@ -1043,6 +1252,17 @@ mod schema_version_tests {
         for safe in [true, false] {
             assert!(insert_rows(vec![insert("a"), insert("a")], false, safe).is_none());
         }
+        let distinct = || vec![insert("z"), insert("x"), insert("b"), insert("a")];
+        let super::super::Compacted::Rows(expected) = super::super::safe(distinct()).unwrap()
+        else {
+            panic!("distinct insert handles");
+        };
+        let rows = insert_rows(distinct(), false, true).unwrap();
+        assert_eq!(rows.len(), expected.len());
+        for (row, change) in rows.iter().zip(expected) {
+            assert_eq!(row.values, change.row.values);
+        }
+        assert!(insert_rows(vec![insert(""), insert("x")], false, true).is_none());
         let collision = || vec![insert("costarring"), insert("liquid")];
         assert!(insert_rows(collision(), false, true).is_none());
         for (single, safe) in [(false, false), (true, true)] {

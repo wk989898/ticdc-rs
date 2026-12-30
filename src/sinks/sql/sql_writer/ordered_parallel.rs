@@ -1,6 +1,7 @@
 //! One dispatcher owns a contiguous, digest-verified range. Run its independent
 //! InnoDB transactions on separate fenced sockets. Only the owner of the next
 //! source TSO can send COMMIT. Only completed ranges are acknowledged.
+mod inserts;
 use super::*;
 use crate::{
     sql_batch::ordered_validation::{Probe, Window},
@@ -277,6 +278,7 @@ struct Lane {
 // Owned by this range only. Sharing the table Arcs avoids cloning a catalog
 // (including every column and index definition) for each SQL connection.
 struct Range {
+    inserts: Option<inserts::Inserts>,
     plan: Arc<Schedule>,
     window: Window,
     tables: Arc<Vec<Arc<Table>>>,
@@ -522,7 +524,7 @@ impl Rows<'_> {
             "invalid ordered range"
         );
         control.sql_writer.child = true;
-        let Some(window) = self.preflight(down, &ids, control).await? else {
+        let Some(window) = self.preflight(down, &ids, control, None).await? else {
             return Ok(false);
         };
         let physical = Table::record_table_index(self.tables.iter().copied());
@@ -532,6 +534,7 @@ impl Rows<'_> {
             .await?;
         let (_owner, owner) = watch::channel(());
         let range = Arc::new(Range {
+            inserts: None,
             plan: plan.clone(),
             window,
             tables,
@@ -542,6 +545,19 @@ impl Rows<'_> {
             width,
             owner,
         });
+        self.execute_range(down, control, pd, config, range).await
+    }
+
+    async fn execute_range(
+        &mut self,
+        down: &mut MySqlConnection,
+        control: &mut Control,
+        pd: &mut Pd,
+        config: &Config,
+        range: Arc<Range>,
+    ) -> Result<bool> {
+        let span = range.inserts.is_some();
+        let plan = range.plan.clone();
         let result = self.run_lanes(down, control, pd, config, range).await;
         match result {
             Ok(synced) => {
@@ -561,12 +577,23 @@ impl Rows<'_> {
                     return Err(error);
                 }
                 self.checkpoint = plan.confirmed_prefix(self.checkpoint);
+                // A failed auxiliary socket release may follow the last
+                // confirmed COMMIT. Reconnect before returning the primary.
                 log::warn!(
                     "retry ordered DML from confirmed prefix feed={} error={error:#}",
                     self.feed
                 );
                 plan.authorize().await?;
                 reconnect(down, control, pd, self.feed).await?;
+                if span
+                    && plan
+                        .steps
+                        .last()
+                        .is_some_and(|step| self.checkpoint == step.ts)
+                {
+                    control.synced_ts = self.checkpoint;
+                    return Ok(true);
+                }
                 Ok(false)
             }
         }
@@ -577,6 +604,7 @@ impl Rows<'_> {
         down: &mut MySqlConnection,
         ids: &BTreeSet<usize>,
         control: &Control,
+        span_table: Option<&Table>,
     ) -> Result<Option<Window>> {
         if !can_inspect(down).await? {
             return Ok(None);
@@ -626,6 +654,27 @@ impl Rows<'_> {
         if ok {
             ok = !triggers(&mut tx, self.tables, ids).await?;
         }
+        if let Some(table) = span_table.filter(|_| ok) {
+            // Extra downstream constraints can introduce conflicts even when
+            // the source has no secondary indexes. Require transactional MDL.
+            let unconstrained: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM information_schema.tables t \
+                 WHERE t.table_schema=? AND t.table_name=? AND t.engine='InnoDB' \
+                 AND NOT EXISTS (SELECT 1 FROM information_schema.statistics s \
+                     WHERE s.table_schema=t.table_schema AND s.table_name=t.table_name \
+                     AND s.non_unique=0 AND s.index_name<>'PRIMARY') \
+                 AND NOT EXISTS (SELECT 1 FROM information_schema.key_column_usage k \
+                     WHERE k.table_schema=t.table_schema AND k.table_name=t.table_name \
+                     AND k.referenced_table_name IS NOT NULL)",
+            )
+            .bind(table.target_db())
+            .bind(table.target_name())
+            .fetch_one(&mut *tx)
+            .await?;
+            if unconstrained != 1 {
+                ok = false;
+            }
+        }
         tx.rollback().await?;
         window.ddl_checked = ok;
         Ok(ok.then_some(window))
@@ -646,18 +695,23 @@ impl Rows<'_> {
             .authority
             .as_ref()
             .context("missing SQL authority")?;
-        let memory = config.sorter.memory_quota_bytes / width as u64;
+        let memory = if range.inserts.is_some() {
+            control.sorter.memory_quota_bytes
+        } else {
+            config.sorter.memory_quota_bytes
+        } / width as u64;
         let mut lanes = Vec::new();
         for index in 0..width {
             let mut child = control.fork(config, memory);
             child.bind_source(pd)?;
             child.sql_writer.child = true;
             child.sql_writer.scope = control.sql_writer.scope.clone();
-            child.sql_writer.role = Some(crate::dispatcher::transaction_role(
-                self.feed,
-                range.plan.writer,
-                index as u32,
-            ));
+            child.sql_writer.role = Some(match &range.inserts {
+                Some(inserts) => crate::catalog::native::span_writer_role(&inserts.role, index),
+                None => {
+                    crate::dispatcher::transaction_role(self.feed, range.plan.writer, index as u32)
+                }
+            });
             child.sql_tidb = Some(false);
             lanes.push(Lane {
                 probe: None,
@@ -781,7 +835,8 @@ impl Range {
                 .fetch_max(synced, std::sync::atomic::Ordering::Relaxed);
             lane.control.sql_transport.finish_attempt(conn).await?;
         }
-        lane.control.sql_transport.close(conn).await?;
+        // Each attempt has drained this connection. The parent owns the
+        // shared pool and handles idle connections once for the range.
         Ok(synced)
     }
 
@@ -833,20 +888,38 @@ impl Range {
         // All raw rows, including filtered rows, have just been validated
         // under transactional metadata locks. This child owns only this range.
         control.allow_missing_targets = false;
-        let count = sql_batch::stream_planned(
-            &mut tx,
-            tables,
-            &self.jobs,
-            reader,
-            step.ts,
-            control,
-            pd,
-            None,
-            true,
-            &self.physical,
-            step.page.as_ref(),
-        )
-        .await?;
+        let count = if let Some(inserts) = &self.inserts {
+            control.sql_writer.local_inserts = Some(
+                inserts.chunks[index]
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .context("span insert batch already consumed")?,
+            );
+            let count = crate::sql_compaction::stream(
+                &mut tx, tables, &self.jobs, reader, checkpoint, step.ts, control, pd,
+            )
+            .await?;
+            ensure!(count == step.rows as u64, "incomplete span insert batch");
+            count
+        } else {
+            sql_batch::stream_planned(
+                &mut tx,
+                tables,
+                &self.jobs,
+                reader,
+                step.ts,
+                control,
+                pd,
+                None,
+                true,
+                &self.physical,
+                step.page
+                    .as_ref()
+                    .map_or(sql_batch::PlanSource::Sorter, sql_batch::PlanSource::Page),
+            )
+            .await?
+        };
         control.sql_transport.flush(&mut tx).await?;
         if index == 0 {
             self.plan.authorize().await?;

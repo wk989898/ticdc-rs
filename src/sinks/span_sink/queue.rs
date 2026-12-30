@@ -8,7 +8,7 @@ use crate::{
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::atomic::Ordering,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::task::JoinSet;
 
@@ -35,7 +35,40 @@ struct Lane {
     persisted: u64,
     in_flight: Option<Flight>,
     bytes: u64,
+    replay: Replay,
 }
+
+// Adjust only full automatic windows. Empty heartbeats, small online
+// deliveries and the initial visibility batch are not throughput samples.
+#[derive(Default)]
+struct Replay {
+    shift: u32,
+}
+
+impl Replay {
+    fn limits(&self, memory: u64) -> crate::sorter::WindowLimits {
+        crate::sorter::WindowLimits {
+            rows: (Queue::REPLAY_ROWS >> self.shift).min((memory / 8192).max(8192)),
+            bytes: (Queue::REPLAY_BYTES >> self.shift).min((memory / 64).max(1 << 20)),
+            ..Default::default()
+        }
+    }
+
+    fn observe(&mut self, elapsed: Duration) {
+        if elapsed >= Duration::from_secs(2) {
+            self.shift = (self.shift + 1).min(2);
+        } else if elapsed < Duration::from_millis(750) {
+            self.shift = self.shift.saturating_sub(1);
+        }
+    }
+}
+#[derive(Debug, PartialEq, Eq)]
+enum DeliveryWindow {
+    Full,
+    Fixed(crate::sorter::WindowLimits),
+    Replay(crate::sorter::WindowLimits),
+}
+
 struct Queue {
     lanes: Vec<Lane>,
     cursor: usize,
@@ -43,6 +76,11 @@ struct Queue {
     limits: crate::sorter::WindowLimits,
 }
 impl Queue {
+    // An unbounded tail can exhaust the local insert cache and turn
+    // off multi-statement writes for the entire remaining backlog.
+    const REPLAY_ROWS: u64 = 131_072;
+    const REPLAY_BYTES: u64 = 16 << 20;
+
     fn new(routes: Vec<Route>, checkpoint: u64) -> Self {
         Self {
             lanes: routes
@@ -53,6 +91,7 @@ impl Queue {
                     persisted: checkpoint,
                     in_flight: None,
                     bytes: 0,
+                    replay: Replay::default(),
                 })
                 .collect(),
             cursor: 0,
@@ -60,27 +99,36 @@ impl Queue {
             limits: Default::default(),
         }
     }
-    // A large initial backlog on one span can otherwise keep every row
-    // invisible until the entire resolved range commits. Bound only the
-    // first data flight. The normal completion and recovery paths still
-    // own the acknowledged frontier, including after empty progress RPCs.
+    // Pending totals include other spans and unresolved rows. Use them
+    // only to skip unnecessary scans. The sorter applies both limits to
+    // the actual resolved span, always keeping a commit TSO intact.
     fn delivery_limits(
         &self,
         index: usize,
         pending_rows: u64,
         pending_bytes: u64,
-    ) -> crate::sorter::WindowLimits {
-        if self.limits != Default::default()
-            || self.lanes.len() != 1
-            || self.lanes[index].bytes != 0
-            || (pending_rows < 65_536 && pending_bytes < 32 << 20)
-        {
-            return self.limits;
+        memory: u64,
+    ) -> DeliveryWindow {
+        if self.limits != Default::default() {
+            return DeliveryWindow::Fixed(self.limits);
         }
-        crate::sorter::WindowLimits {
-            rows: 8192,
-            bytes: 8 << 20,
-            ..Default::default()
+        let target = self.lanes[index].replay.limits(memory);
+        // Get the first rows visible quickly on a single busy span.
+        // Empty progress acknowledgements do not consume this first batch.
+        if self.lanes.len() == 1
+            && self.lanes[index].bytes == 0
+            && (pending_rows >= 65_536 || pending_bytes >= 32 << 20)
+        {
+            return DeliveryWindow::Fixed(crate::sorter::WindowLimits {
+                rows: 4096,
+                bytes: target.bytes.min(8 << 20),
+                ..Default::default()
+            });
+        }
+        if pending_rows > target.rows || pending_bytes > target.bytes {
+            DeliveryWindow::Replay(target)
+        } else {
+            DeliveryWindow::Full
         }
     }
 
@@ -94,6 +142,17 @@ impl Queue {
     }
     fn ready(&mut self, ends: &[u64], workers: usize) -> Vec<(usize, u64, u64, Route)> {
         assert_eq!(ends.len(), self.lanes.len());
+        if let [lane] = self.lanes.as_mut_slice() {
+            let end = ends[0];
+            if workers == 0 || lane.in_flight.is_some() || lane.acknowledged >= end {
+                return Vec::new();
+            }
+            lane.in_flight = Some(Flight {
+                end,
+                progress: None,
+            });
+            return vec![(0, lane.persisted, end, lane.route.clone())];
+        }
         let mut busy = BTreeMap::<String, usize>::new();
         for lane in self.lanes.iter().filter(|lane| {
             lane.in_flight
@@ -257,7 +316,32 @@ async fn publish(
     Ok(())
 }
 
-type Completion = Vec<(usize, u64, u64)>;
+struct Completion {
+    index: usize,
+    end: u64,
+    bytes: u64,
+    elapsed: Option<Duration>,
+}
+
+impl Queue {
+    async fn acknowledge(&mut self, completed: Vec<Completion>, puller: &mut Puller) -> Result<()> {
+        for Completion {
+            index,
+            end,
+            bytes,
+            elapsed,
+        } in completed
+        {
+            self.finish(index, end, bytes)?;
+            let lane = &mut self.lanes[index];
+            if let Some(elapsed) = elapsed.filter(|_| bytes != 0) {
+                lane.replay.observe(elapsed);
+            }
+            puller.acknowledge_span(&lane.route.span, end).await?;
+        }
+        Ok(())
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 async fn admit(
@@ -270,7 +354,7 @@ async fn admit(
     control: &Control,
     memory: u64,
     transport: &mut Option<reqwest::Client>,
-    tasks: &mut JoinSet<Result<Completion>>,
+    tasks: &mut JoinSet<Result<Vec<Completion>>>,
     queue: &mut Queue,
     workers: usize,
 ) -> Result<bool> {
@@ -279,33 +363,42 @@ async fn admit(
     for (index, after, end, route) in ready {
         let after = after.max(puller.pipeline.checkpoint);
         let store = &mut puller.pipeline.store;
-        let limits = queue.delivery_limits(
-            index,
-            store.stats.pending_rows.load(Ordering::Relaxed),
-            store.stats.pending_bytes.load(Ordering::Relaxed),
-        );
-        let window = if limits == Default::default() {
-            store
+        let rows = store.stats.pending_rows.load(Ordering::Relaxed);
+        let bytes = store.stats.pending_bytes.load(Ordering::Relaxed);
+        let mut policy = queue.delivery_limits(index, rows, bytes, memory);
+        if queue.lanes.len() > 1 {
+            if let DeliveryWindow::Replay(target) = policy {
+                let (rows, bytes) = store.span_pending_upper_bound(&route.span, after, end);
+                if rows <= target.rows && bytes <= target.bytes {
+                    policy = DeliveryWindow::Full;
+                }
+            }
+        }
+        let window = match policy {
+            DeliveryWindow::Full => store
                 .span_has_rows(Some(after), end, &route.span)
                 .await?
-                .then_some(end)
-        } else {
-            store.window_end(after + 1, end, Some(&route.span), limits)?
+                .then_some(end),
+            DeliveryWindow::Fixed(limits) | DeliveryWindow::Replay(limits) => {
+                store.window_end(after + 1, end, Some(&route.span), limits)?
+            }
         };
+        let sample =
+            matches!(policy, DeliveryWindow::Replay(_)) && window.is_some_and(|cut| cut < end);
         let end = window.unwrap_or(end);
         if window.is_some() {
             let lane = &mut queue.lanes[index];
             ensure!(end > lane.acknowledged, "SQL window did not advance");
             lane.in_flight.as_mut().context("missing SQL flight")?.end = end;
         }
-        let delivery = puller.sink_delivery(&route.span, after, end).await?;
         if window.is_none() {
             empty
                 .entry(route.capture.clone())
                 .or_default()
-                .push((index, after, end, route, delivery));
+                .push((index, after, end, route));
             continue;
         }
+        let delivery = puller.sink_delivery(&route.span, after, end).await?;
         let client = transport_for(transport, &config.tls)?;
         let mut input = puller.pipeline.reader(memory).await?;
         let mut child = control.fork(config, memory);
@@ -317,6 +410,7 @@ async fn admit(
         );
         tasks.spawn(async move {
             let _delivery = delivery;
+            let started = sample.then(Instant::now);
             let bytes = crate::dispatcher::span(
                 &config,
                 &feed,
@@ -330,7 +424,12 @@ async fn admit(
                 Some(&client),
             )
             .await?;
-            Ok(vec![(index, end, bytes)])
+            Ok(vec![Completion {
+                index,
+                end,
+                bytes,
+                elapsed: started.map(|start| start.elapsed()),
+            }])
         });
     }
     for group in empty.into_values() {
@@ -346,7 +445,7 @@ async fn admit(
             if !queue.progress(
                 &chunk
                     .iter()
-                    .map(|(index, _, end, _, _)| (*index, *end))
+                    .map(|(index, _, end, _)| (*index, *end))
                     .collect::<Vec<_>>(),
                 workers,
             )? {
@@ -361,24 +460,26 @@ async fn admit(
                 feed.to_owned(),
                 crate::dispatcher::progress_catalog(
                     catalog,
-                    chunk.iter().map(|(_, _, _, route, _)| route.table),
+                    chunk.iter().map(|(_, _, _, route)| route.table),
                 )?,
                 jobs.clone(),
             );
             tasks.spawn(async move {
-                let mut deliveries = Vec::new();
                 let mut ranges = Vec::new();
                 let mut completed = Vec::new();
-                for (index, after, end, route, delivery) in chunk {
-                    deliveries.push(delivery);
+                for (index, after, end, route) in chunk {
                     ranges.push((route, after, end));
-                    completed.push((index, end, 0));
+                    completed.push(Completion {
+                        index,
+                        end,
+                        bytes: 0,
+                        elapsed: None,
+                    });
                 }
                 crate::dispatcher::empty_spans(
                     &config, &feed, &catalog, &jobs, &mut input, ranges, &child, &client,
                 )
                 .await?;
-                drop(deliveries);
                 Ok(completed)
             });
         }
@@ -409,7 +510,7 @@ pub(crate) async fn pump(
     queue.limits =
         crate::sql_batch::commit_limits(&crate::compat::uri::Uri::parse(&config.downstream)?)?;
     let memory = (control.sorter.memory_quota_bytes / queue.lanes.len().max(1) as u64).max(4096);
-    let mut tasks = JoinSet::<Result<Vec<(usize, u64, u64)>>>::new();
+    let mut tasks = JoinSet::<Result<Vec<Completion>>>::new();
     let mut adaptive =
         crate::source::adaptive::Scheduler::with_default_balance(control.default_balance.clone());
     let mut adaptive_at = std::time::Instant::now();
@@ -421,10 +522,7 @@ pub(crate) async fn pump(
     let run = async {
         loop {
             while let Some(result) = completed.take().or_else(||tasks.try_join_next()) {
-                for (index, end, bytes) in result?? {
-                    queue.finish(index, end, bytes)?;
-                    puller.acknowledge_span(&queue.lanes[index].route.span,end).await?;
-                }
+                queue.acknowledge(result??, puller).await?;
             }
             let safe=barrier.map_or(scanned, |ts:u64|ts-1);
             let global=control.delivery_frontier(puller.pipeline.frontier());
@@ -484,10 +582,7 @@ pub(crate) async fn pump(
                         loop {
                             admit(queue.ready(&ends, workers), config, feed, catalog, jobs, puller, control, memory, &mut rpc_transport, &mut tasks, &mut queue, workers).await?;
                             let Some(result) = tasks.join_next().await else { break; };
-                            for (index, end, bytes) in result?? {
-                                queue.finish(index, end, bytes)?;
-                                puller.acknowledge_span(&queue.lanes[index].route.span,end).await?;
-                            }
+                            queue.acknowledge(result??, puller).await?;
                         }
                         publish(down, pd, feed, catalog, queue.through(horizon), puller, control).await?;
                         for table in &tables { if let Some(layout)=next.tables.get(&table.id) { layout.validate(table)?; } }
@@ -559,28 +654,142 @@ mod tests {
         }
     }
     #[test]
+    fn automatic_replay_backs_off_and_recovers_within_the_lane_budget() {
+        let mut replay = Replay::default();
+        let memory = 1 << 30;
+        assert_eq!(replay.limits(memory).rows, 131_072);
+        assert_eq!(replay.limits(memory / 4).rows, 32_768);
+        assert_eq!(replay.limits(memory / 4).bytes, 4 << 20);
+        replay.observe(Duration::from_secs(2));
+        assert_eq!(replay.limits(memory).rows, 65_536);
+        replay.observe(Duration::from_millis(750));
+        assert_eq!(replay.limits(memory).rows, 65_536);
+        for _ in 0..10 {
+            replay.observe(Duration::from_secs(5));
+        }
+        assert_eq!(replay.limits(memory).rows, 32_768);
+        assert_eq!(replay.limits(memory).bytes, 4 << 20);
+        for _ in 0..10 {
+            replay.observe(Duration::from_millis(200));
+        }
+        assert_eq!(replay.limits(memory).rows, 131_072);
+        assert_eq!(replay.limits(memory).bytes, 16 << 20);
+    }
+
+    #[test]
     fn initial_window_applies_only_to_large_single_span_backlogs() {
         let mut queue = Queue::new(vec![route("one", "a")], 10);
-        let full = crate::sorter::WindowLimits::default();
+        let full = DeliveryWindow::Full;
         let initial = crate::sorter::WindowLimits {
-            rows: 8192,
+            rows: 4096,
             bytes: 8 << 20,
-            ..full
+            ..Default::default()
         };
-        assert_eq!(queue.delivery_limits(0, 65_535, (32 << 20) - 1), full);
-        assert_eq!(queue.delivery_limits(0, 65_536, 0), initial);
-        assert_eq!(queue.delivery_limits(0, 1, 32 << 20), initial);
+        assert_eq!(queue.delivery_limits(0, 65_535, 16 << 20, 1 << 30), full);
+        assert_eq!(
+            queue.delivery_limits(0, 65_536, 0, 1 << 30),
+            DeliveryWindow::Fixed(initial)
+        );
+        assert_eq!(
+            queue.delivery_limits(0, 1, 32 << 20, 1 << 30),
+            DeliveryWindow::Fixed(initial)
+        );
         queue.limits.rows = 100_000;
-        assert_eq!(queue.delivery_limits(0, 120_000, 0), queue.limits);
-        queue.limits = full;
+        assert_eq!(
+            queue.delivery_limits(0, 120_000, 0, 1 << 30),
+            DeliveryWindow::Fixed(queue.limits)
+        );
+        queue.limits = Default::default();
         queue.ready(&[20], 1);
         queue.finish(0, 20, 0).unwrap();
-        assert_eq!(queue.delivery_limits(0, 120_000, 0), initial);
+        assert_eq!(
+            queue.delivery_limits(0, 120_000, 0, 1 << 30),
+            DeliveryWindow::Fixed(initial)
+        );
         queue.ready(&[30], 1);
         queue.finish(0, 30, 100).unwrap();
-        assert_eq!(queue.delivery_limits(0, 120_000, 0), full);
+        assert_eq!(queue.delivery_limits(0, 120_000, 0, 1 << 30), full);
         let multi = Queue::new(vec![route("one", "a"), route("two", "a")], 10);
-        assert_eq!(multi.delivery_limits(0, 120_000, 64 << 20), full);
+        assert_eq!(multi.delivery_limits(0, 120_000, 0, 1 << 30), full);
+    }
+
+    #[test]
+    fn replay_limits_bound_later_batches_and_respect_explicit_overrides() {
+        let mut queue = Queue::new(vec![route("one", "a")], 10);
+        let replay = crate::sorter::WindowLimits {
+            rows: 131_072,
+            bytes: 16 << 20,
+            ..Default::default()
+        };
+        assert_eq!(
+            queue.delivery_limits(0, 1, 20 << 20, 1 << 30),
+            DeliveryWindow::Replay(replay)
+        );
+        assert_eq!(
+            queue.delivery_limits(0, 65_535, (32 << 20) - 1, 1 << 30),
+            DeliveryWindow::Replay(replay)
+        );
+        queue.ready(&[20], 1);
+        queue.finish(0, 20, 100).unwrap();
+        assert_eq!(
+            queue.delivery_limits(0, 131_072, 16 << 20, 1 << 30),
+            DeliveryWindow::Full
+        );
+        assert_eq!(
+            queue.delivery_limits(0, 131_073, 0, 1 << 30),
+            DeliveryWindow::Replay(replay)
+        );
+        assert_eq!(
+            queue.delivery_limits(0, 1, (16 << 20) + 1, 1 << 30),
+            DeliveryWindow::Replay(replay)
+        );
+        queue.ready(&[30], 1);
+        queue.finish(0, 30, 100).unwrap();
+        assert_eq!(
+            queue.delivery_limits(0, 600_000, 64 << 20, 1 << 30),
+            DeliveryWindow::Replay(replay)
+        );
+
+        let mut multi = Queue::new(vec![route("one", "a"), route("two", "a")], 10);
+        assert_eq!(
+            multi.delivery_limits(1, 600_000, 64 << 20, 1 << 30),
+            DeliveryWindow::Replay(replay)
+        );
+        multi.limits.interval_ms = 500;
+        assert_eq!(
+            multi.delivery_limits(1, 600_000, 64 << 20, 1 << 30),
+            DeliveryWindow::Fixed(multi.limits)
+        );
+        queue.limits.rows = 300_000;
+        assert_eq!(
+            queue.delivery_limits(0, 600_000, 64 << 20, 1 << 30),
+            DeliveryWindow::Fixed(queue.limits)
+        );
+    }
+
+    #[test]
+    fn reduced_replay_targets_apply_to_the_tail_and_only_to_the_affected_lane() {
+        use DeliveryWindow::{Full, Replay};
+        let mut queue = Queue::new(vec![route("one", "a"), route("two", "a")], 10);
+        let memory = 256 << 20;
+        let target = queue.lanes[0].replay.limits(memory);
+        for rows in [131_073, 131_072, 117_232, 32_769] {
+            assert_eq!(queue.delivery_limits(0, rows, 0, memory), Replay(target));
+        }
+        assert_eq!(queue.delivery_limits(0, 32_768, 4 << 20, memory), Full);
+        assert_eq!(
+            queue.delivery_limits(0, 1, (4 << 20) + 1, memory),
+            Replay(target)
+        );
+        queue.lanes[0].replay.observe(Duration::from_secs(2));
+        let reduced = queue.lanes[0].replay.limits(1 << 30);
+        assert_eq!(
+            queue.delivery_limits(0, 100_000, 0, 1 << 30),
+            Replay(reduced)
+        );
+        assert_eq!(queue.delivery_limits(1, 100_000, 0, 1 << 30), Full);
+        queue.lanes[0].replay.observe(Duration::from_millis(749));
+        assert_eq!(queue.delivery_limits(0, 100_000, 0, 1 << 30), Full);
     }
 
     #[test]

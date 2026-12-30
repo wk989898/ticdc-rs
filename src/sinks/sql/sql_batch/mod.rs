@@ -441,7 +441,17 @@ pub(crate) async fn stream_selected(
 ) -> Result<u64> {
     let physical = Table::record_table_index(tables.iter().copied());
     stream_planned(
-        down, tables, jobs, pipeline, ts, control, pd, selected, size_range, &physical, None,
+        down,
+        tables,
+        jobs,
+        pipeline,
+        ts,
+        control,
+        pd,
+        selected,
+        size_range,
+        &physical,
+        PlanSource::Sorter,
     )
     .await
 }
@@ -451,6 +461,15 @@ pub(crate) async fn stream_selected(
 pub(crate) struct PlannedPage {
     pub rows: Vec<crate::cdcpb::event::Row>,
     pub plans: Vec<crate::delivery::Plan>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum PlanSource<'a> {
+    Sorter,
+    Page(&'a PlannedPage),
+    // The dispatcher validated the whole immutable range before splitting
+    // it. Its read-only workers cannot persist new decisions on a rescan.
+    OriginalInserts,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -465,9 +484,13 @@ pub(crate) async fn stream_planned(
     selected: Option<&std::collections::HashMap<i64, bool>>,
     size_range: bool,
     physical: &std::collections::HashMap<i64, usize>,
-    page: Option<&PlannedPage>,
+    decisions: PlanSource<'_>,
 ) -> Result<u64> {
     use std::collections::{HashMap, HashSet};
+    let page = match decisions {
+        PlanSource::Page(page) => Some(page),
+        _ => None,
+    };
     let table_index = |row: &crate::cdcpb::event::Row| -> Result<(usize, i64)> {
         let id = Table::record_table_id(&row.key).context("invalid record key")?;
         Ok((
@@ -520,6 +543,15 @@ pub(crate) async fn stream_planned(
                 "incomplete ordered delivery page"
             );
             &page.plans
+        } else if matches!(decisions, PlanSource::OriginalInserts) {
+            ensure!(
+                routed.iter().all(|(_, row)| row.op_type == 1
+                    && row.old_value.is_empty()
+                    && !row.value.is_empty()),
+                "expected only validated inserts on rescan"
+            );
+            planned = vec![crate::delivery::Plan::ORIGINAL; routed.len()];
+            &planned
         } else {
             planned = control
                 .event_filter
@@ -641,16 +673,16 @@ pub(crate) async fn stream_planned(
                     continue;
                 }
                 let table = tables[i];
-                let plan = if let Some(page) = page {
-                    page.plans[offset]
-                } else {
-                    crate::delivery::Plan::from_bits(
+                let plan = match decisions {
+                    PlanSource::Page(page) => page.plans[offset],
+                    PlanSource::OriginalInserts => crate::delivery::Plan::ORIGINAL,
+                    PlanSource::Sorter => crate::delivery::Plan::from_bits(
                         pipeline
                             .store
                             .delivery_plan(row)
                             .await?
                             .context("missing SQL delivery plan")?,
-                    )?
+                    )?,
                 };
                 if plan.is_empty() {
                     continue;
