@@ -22,7 +22,6 @@ pub(crate) struct Node {
     writers: Mutex<HashSet<PathBuf>>,
     live: AtomicU64,
     active: AtomicU64,
-    spills: AtomicU64,
     local_reads: AtomicU64,
     borrowed_rows: AtomicU64,
     borrowed_bytes: AtomicU64,
@@ -39,7 +38,6 @@ impl Node {
             writers: Mutex::default(),
             live: AtomicU64::new(0),
             active: AtomicU64::new(0),
-            spills: AtomicU64::new(0),
             local_reads: AtomicU64::new(0),
             borrowed_rows: AtomicU64::new(0),
             borrowed_bytes: AtomicU64::new(0),
@@ -86,7 +84,7 @@ impl Node {
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
         }
         self.schema
-            .set(backend::Engine::open(path, Memory::Standalone(64 << 20))?)
+            .set(backend::Engine::open(path, Memory::Schema(64 << 20))?)
             .map_err(|_| anyhow::anyhow!("schema store already opened"))
     }
 
@@ -113,7 +111,8 @@ impl Node {
             "db_count": self.engine.shard_count(),
             "active_namespaces": self.active.load(Relaxed),
             "live_bytes": self.live.load(Relaxed),
-            "spill_bytes": self.spills.load(Relaxed),
+            // Retained for clients tracking the former out-of-database files.
+            "spill_bytes": 0,
             "local_dispatches": self.local_reads.load(Relaxed),
             "local_source_rows": self.borrowed_rows.load(Relaxed),
             "local_source_bytes": self.borrowed_bytes.load(Relaxed),
@@ -127,17 +126,6 @@ impl Node {
 
     pub(in crate::sorter) fn local_dispatch(&self) {
         self.local_reads.fetch_add(1, Relaxed);
-    }
-
-    pub(in crate::sorter) fn charge_spill(&self, bytes: u64) -> Result<()> {
-        self.reserve(bytes)?;
-        self.spills.fetch_add(bytes, Relaxed);
-        Ok(())
-    }
-
-    pub(in crate::sorter) fn release_spill(&self, bytes: u64) {
-        self.spills.fetch_sub(bytes, Relaxed);
-        self.live.fetch_sub(bytes, Relaxed);
     }
 
     fn reserve(&self, size: u64) -> Result<()> {
@@ -256,7 +244,7 @@ impl Database {
         [self.prefix.as_slice(), key].concat()
     }
 
-    #[cfg(all(feature = "failpoints", not(feature = "sorter-btree")))]
+    #[cfg(all(any(test, feature = "failpoints"), not(feature = "sorter-btree")))]
     pub(in crate::sorter) fn flush_for_inspection(&self) -> Result<()> {
         self.node.engine.flush_for_inspection()
     }
@@ -350,8 +338,7 @@ impl Database {
             .map(|item| item.map(|(key, value, _)| (key, value))))
     }
 
-    // Retirement needs the physical size for quota accounting even when
-    // only a payload reference header is copied from the iterator.
+    // Retirement charges the entire encoded value even on a prefix scan.
     pub(in crate::sorter) fn range_with_len<'a>(
         &'a self,
         view: &'a View<'_>,
@@ -528,7 +515,6 @@ impl Database {
 
     // Called as the last operation of a self-contained retirement transaction.
     // Reads in a caller-owned transaction use point deletions in the overlay.
-    #[cfg(not(feature = "sorter-btree"))]
     pub(in crate::sorter) fn retire_range(
         &self,
         transaction: &mut Transaction,

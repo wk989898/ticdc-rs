@@ -70,7 +70,7 @@ impl Routing {
             }
             t if t == Index::Delivery as u8 => 9,
             t if (Index::Prewrite as u8..=Index::Scanned as u8).contains(&t) => 17,
-            // Reference and progress indexes have no table prefix.
+            // Progress indexes have no table prefix.
             _ => return 0,
         };
         let Some(raw) = key.get(offset..) else {

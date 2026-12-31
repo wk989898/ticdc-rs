@@ -18,6 +18,8 @@ use std::{
 };
 
 const WRITERS: usize = 2;
+const MIN_BLOB_SIZE: u64 = 4 << 10;
+const BLOB_FILE_SIZE: u64 = 64 << 20;
 
 struct Job {
     batch: WriteBatch,
@@ -93,7 +95,7 @@ impl Engine {
         self.0.len()
     }
 
-    #[cfg(feature = "failpoints")]
+    #[cfg(any(test, feature = "failpoints"))]
     pub(super) fn flush_for_inspection(&self) -> Result<()> {
         blocking(|| {
             self.0
@@ -111,8 +113,17 @@ impl Engine {
             blocks.set_block_cache(&cache);
             let capture = matches!(memory, Memory::Capture);
             let mut options = Options::default();
+            if !matches!(memory, Memory::Schema(_)) {
+                // Separate complete encoded values at flush/compaction. Size
+                // scans can revisit blobs, so share the existing cache budget.
+                options.set_enable_blob_files(true);
+                options.set_min_blob_size(MIN_BLOB_SIZE);
+                options.set_blob_file_size(BLOB_FILE_SIZE);
+                options.set_blob_compression_type(DBCompressionType::Snappy);
+                options.set_enable_blob_gc(true);
+                options.set_blob_cache(&cache);
+            }
             if capture {
-                blocks.set_bloom_filter(10.0, false);
                 options.set_max_open_files(10_000);
                 // RocksDB assigns two of eight jobs to flushes and six to compaction.
                 options.set_max_background_jobs(8);
@@ -308,5 +319,46 @@ impl Engine {
                 )
             }))
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_sorter_databases_separate_values_at_the_threshold() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        for memory in [
+            Memory::Capture,
+            Memory::Standalone(64 << 20),
+            Memory::Schema(64 << 20),
+        ] {
+            std::fs::create_dir_all(&root)?;
+            let engine = Engine::open(&root, memory)?;
+            for shard in &engine.0 {
+                let db = &shard.db;
+                let value = vec![7; MIN_BLOB_SIZE as usize];
+                db.put(b"small", &value[1..])?;
+                db.flush()?;
+                assert_eq!(db.property_int_value("rocksdb.num-blob-files")?, Some(0));
+                db.put(b"large", &value)?;
+                db.flush()?;
+                let enabled = !matches!(memory, Memory::Schema(_));
+                assert_eq!(
+                    db.property_int_value("rocksdb.num-blob-files")?,
+                    Some(u64::from(enabled))
+                );
+                let view = db.snapshot();
+                db.delete(b"large")?;
+                db.flush()?;
+                db.compact_range::<&[u8], &[u8]>(None, None);
+                assert_eq!(view.get(b"large")?, Some(value));
+                assert_eq!(db.get(b"large")?, None);
+            }
+            drop(engine);
+            std::fs::remove_dir_all(&root)?;
+        }
+        Ok(())
     }
 }

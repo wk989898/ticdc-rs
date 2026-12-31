@@ -1,4 +1,5 @@
 //! Physical redb instance. Never hold its single writer across an await.
+//! redb manages oversized leaf pages for complete values in the same tree.
 use super::{blocking, failure, Slice, WriteTransaction};
 use anyhow::Result;
 use redb::{ReadOnlyTable, ReadableDatabase, ReadableTable, TableDefinition};

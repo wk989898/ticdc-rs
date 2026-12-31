@@ -5622,7 +5622,6 @@ mod tests {
             batch_size: 8,
             sorter_dir: None,
             encryption: None,
-            payload_cache: None,
             node_store: None,
             local_readers: Default::default(),
         };

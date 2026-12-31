@@ -41,7 +41,7 @@ pub(super) fn encode(row: &EventRow) -> Encoded {
     }
 }
 // Version 3 records the native configured policy, including compressions that
-// expand a small or incompressible value. Version 2 is a shared payload reference.
+// expand a small or incompressible value. Version 2 is retired.
 pub(super) fn encode_event_store(row: &EventRow, compress: bool) -> Result<Encoded> {
     let raw = row.encode_to_vec();
     if !compress {

@@ -70,7 +70,6 @@ impl Pipeline {
             feed,
             spec,
             control.stats.clone(),
-            control.payload_cache.clone(),
             control.node_store.clone(),
         )
         .await?;

@@ -129,6 +129,13 @@ A whole table uses the comparable record prefix. The NextGen hash includes the t
 keyspace prefix in the encoded start key. A writer keeps its original routing
 when it reuses buffered rows across a reconnect. The redb backend uses one database.
 
+The sorter writes a complete encoded record to the selected backend, after any
+configured compression and encryption. RocksDB uses integrated BlobDB for the
+capture and standalone sorters. During flush or compaction, it stores values
+of at least 4 KiB in blob files and keeps their indexes in SSTs. The durable
+schema store keeps its original layout. redb stores the same complete records
+in its copy-on-write B+ tree and manages oversized leaf pages itself.
+
 A writer submits one batch to each affected shard and waits for every result. Readers
 take the shard snapshots together under the publication locks of the namespaces they
 read, including borrowed sources. Scans merge the ordered shard iterators before applying
@@ -213,7 +220,7 @@ Each stored event has an eight-byte writer namespace, a one-byte event tag and o
 of the following key suffixes. Integers use big-endian encoding. `K` is the full
 TiKV record key, `C` the commit TSO, `S` the start TSO and `op` the rank of
 the operation (delete, update, insert). The value begins with the eight-byte
-logical length, followed by the encoded event or its payload reference.
+logical length, followed by the encoded event including both row images.
 
 | Build | Physical key suffix | Iterator bounds |
 | --- | --- | --- |
@@ -232,11 +239,11 @@ transaction build takes the physical table ID from `K` for routing. Within the
 same transaction the operation rank precedes the raw key across all tables.
 A reader can resume after an exact physical key inside a large transaction.
 
-A scan for timestamps, counts or logical sizes copies only the length header
-from the value. A row scan reads the payload from the same iterator. Delivery
+For timestamp, count and size scans, the sorter copies only the length header.
+The engine can still fetch the full value to provide that header. Delivery
 decisions are stored only when needed and belong to the consuming writer.
-Pending two-phase commit records and large payload reference tracking are
-separate. The Rust encoding, namespace leases and shared event store
+Pending two-phase commit records have their own indexes.
+The Rust encoding, namespace leases and shared event store
 are private to a capture session.
 
 [Event keys and ranges](../src/capture/sorter/events.rs) · [Reader merge](../src/capture/sorter/inputs.rs)

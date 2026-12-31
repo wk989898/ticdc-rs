@@ -62,7 +62,7 @@ def encrypted_spill(case):
     # committed records while the writer is paused and before cleanup.
     records = 0
     for path in (case.work / "cdc_data").rglob("*"):
-        if path.suffix not in (".sst", ".redb"):
+        if path.suffix not in (".sst", ".blob", ".redb"):
             continue
         try:
             data = path.read_bytes()

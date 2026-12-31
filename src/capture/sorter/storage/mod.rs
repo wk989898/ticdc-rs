@@ -37,13 +37,22 @@ fn logical_key<'a>(key: &'a [u8], prefix: &[u8; 8]) -> Result<&'a [u8]> {
 enum Memory {
     Capture,
     Standalone(u64),
+    Schema(u64),
 }
 
 impl Memory {
     fn cache_bytes(self) -> usize {
         match self {
+            // redb caches entire power-of-two leaf allocations. A 32 KiB
+            // value plus its key can occupy a 64 KiB leaf for a prewrite
+            // and another for the committed event.
+            #[cfg(feature = "sorter-btree")]
+            Self::Capture => 128 << 20,
+            #[cfg(not(feature = "sorter-btree"))]
             Self::Capture => 1 << 30,
-            Self::Standalone(bytes) => usize::try_from(bytes / 4).unwrap_or(usize::MAX),
+            Self::Standalone(bytes) | Self::Schema(bytes) => {
+                usize::try_from(bytes / 4).unwrap_or(usize::MAX)
+            }
         }
     }
 
@@ -52,7 +61,9 @@ impl Memory {
         match self {
             // Native Pebble splits 1 GiB of 64 MiB memtables across its DBs.
             Self::Capture => (64 << 20, 16 / routing::SHARDS as i32),
-            Self::Standalone(bytes) => ((bytes / 8).clamp(256 << 10, 8 << 20) as usize, 2),
+            Self::Standalone(bytes) | Self::Schema(bytes) => {
+                ((bytes / 8).clamp(256 << 10, 8 << 20) as usize, 2)
+            }
         }
     }
 }
@@ -65,7 +76,6 @@ pub(super) enum Index {
     Scanned,
     Event,
     Delivery,
-    Reference,
     Head,
     HeadTime,
 }
@@ -132,7 +142,7 @@ impl Usage {
     }
 }
 
-// Database and payload I/O can park a worker. Current-thread unit test
+// Database I/O can park a worker. Current-thread unit test
 // runtimes have no workers to hand off to.
 pub(super) fn blocking<T>(operation: impl FnOnce() -> T) -> T {
     if tokio::runtime::Handle::try_current()

@@ -437,11 +437,13 @@ pub(super) async fn serve(mut base: Config, options: crate::server_options::Opti
             log::warn!("local schema store unavailable, using shared history: {error:#}");
         }
     }
-    base.node_store = Some(node_store.clone());
-    let mut payloads =
-        crate::sorter::payloads::Cache::open(&options.directory.join("source-payloads"))?;
-    Arc::get_mut(&mut payloads).unwrap().bind_node(node_store);
-    base.payload_cache = Some(payloads);
+    base.node_store = Some(node_store);
+    // Older captures could leave disposable value files behind after a crash.
+    // The data-directory lock excludes any previous owner of this cache.
+    let legacy = options.directory.join("source-payloads");
+    if legacy.join("owner.lock").is_file() {
+        fs::remove_dir_all(legacy)?;
+    }
     let (publish, routes) = watch::channel(None);
     let (resign, mut resigning) = mpsc::channel::<ResignRequest>(1);
     let (stop, mut stopping) = watch::channel(false);

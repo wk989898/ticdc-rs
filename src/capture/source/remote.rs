@@ -2038,7 +2038,6 @@ async fn open_stream(
         control.bdr_mode = request.bdr_mode;
         control.recovery = request.recovery.clone();
         control.encryption = service.base.encryption.clone();
-        control.payload_cache = service.base.payload_cache.clone();
         control.node_store = service.base.node_store.clone();
         control.sorter = request.sorter.limited_by(&service.base.sorter);
         control.sorter_dir = root.clone();

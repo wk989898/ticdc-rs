@@ -98,8 +98,12 @@ try:
     session = sessions[0]
     expected = 4 if node['backend'] == 'rocksdb' else 1
     assert node['db_count'] == expected, node
-    wait(lambda: any((session / 'rocksdb').glob('*/*.sst')) or (session / 'events.redb').is_file(),
-         'event store flushes the large transaction to disk')
+    if node['backend'] == 'rocksdb':
+        wait(lambda: any((session / 'rocksdb').glob('*/*.blob')),
+             'BlobDB flushes the large transaction to disk')
+    else:
+        assert (session / 'events.redb').is_file(), session
+    assert node['spill_bytes'] == 0 and not (run / 'state' / 'source-payloads').exists(), node
     assert stats['max_batch_bytes']<=limits['memory_quota_bytes']//4 and stats['max_batch_rows']<=256,stats
     memory_peak=rss(server.pid)
     (run/'memory.json').write_text(json.dumps(dict(before=memory_before,peak=memory_peak,payload_bytes=payload_bytes)))
@@ -119,8 +123,14 @@ try:
             cache.write_bytes(b'crashed cache is deliberately invalid\n')
             damaged.append(cache)
     (run/'corrupted-cache.txt').write_text('\n'.join(str(p) for p in damaged))
+    # Simulate a crash before an upgrade from the old external value cache.
+    legacy = run / 'state' / 'source-payloads'
+    (legacy / 'session-old').mkdir(parents=True)
+    (legacy / 'owner.lock').touch()
+    (legacy / 'session-old' / 'stale.value').write_bytes(b'obsolete')
     server=launch();same(feed,f'{db}.a');same(feed,f'{db}.b')
     assert all(not session.exists() for session in sessions), sessions
+    assert not legacy.exists(), legacy
     check('discards a killed/corrupted cache and replays the complete source transaction from the durable sink checkpoint')
     # A swap crosses many disk read batches. Pause during a blocked DML must
     # roll back all earlier deletes/inserts from this source transaction.
@@ -177,8 +187,13 @@ try:
     api('PUT','/quota',dict(sorter=dict(memory_quota_bytes=2<<20,disk_quota_bytes=64<<20)))
     assert info('quota')['state']=='stopped'
     for id in [feed,'quota','snap']:api('DELETE',f'/{id}')
-    assert len(sorter_sessions()) == 1
-    assert len(list((run / 'state').rglob('rocksdb/*/CURRENT'))) + len(list((run / 'state').rglob('events.redb'))) == expected
+    sessions = sorter_sessions()
+    assert len(sessions) == 1, sessions
+    # The durable schema store also uses events.redb in a redb build.
+    state = run / 'state'
+    stores = set(state.rglob('rocksdb/*/CURRENT')) | set(state.rglob('events.redb'))
+    stores.discard(state / 'schema-store' / 'events.redb')
+    assert len(stores) == expected and all(p.is_relative_to(sessions[0]) for p in stores), stores
     check('retains only the capture event store after removing the feeds')
     if memory_before is not None and memory_peak is not None:
         # The shared engine can retain prewrites, committed records and one

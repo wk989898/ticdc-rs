@@ -25,7 +25,6 @@ mod inputs;
 mod storage;
 pub(crate) use inputs::Interval;
 pub(crate) use storage::Node;
-pub(crate) mod payloads;
 pub(crate) mod receive;
 mod row_storage;
 pub(crate) mod telemetry;
@@ -207,9 +206,7 @@ impl Drop for Standalone {
 struct Files {
     standalone: Option<Standalone>,
     stats: Arc<Stats>,
-    cache: Option<Arc<payloads::Cache>>,
     encryption: Option<Box<crate::encryption::sorter::Session>>,
-    pins: std::sync::Mutex<payloads::Pins>,
     event_store_usage: std::sync::OnceLock<crate::ticdc_metrics::StoreUsage>,
     #[cfg(test)]
     read_pause: ReadPause,
@@ -236,12 +233,11 @@ struct DiskSample {
 }
 
 impl DiskSample {
-    fn due(&self, written: u64, pinned: u64, quota: u64) -> bool {
+    fn due(&self, written: u64, quota: u64) -> bool {
         self.measured_at.elapsed() >= DISK_SAMPLE_INTERVAL
             || (written > self.written
                 && self
                     .allocated_bytes
-                    .saturating_add(pinned)
                     .saturating_add((written - self.written).saturating_mul(2))
                     >= quota)
     }
@@ -493,7 +489,15 @@ impl Store {
 
     async fn encode_row(&mut self, row: &EventRow) -> Result<row_storage::Encoded> {
         let policy = self.event_store_compression.map(|spec| spec.compress(row));
-        let encoded = self.encode_row_with_policy(row, policy).await?;
+        ensure!(!self.read_only, "attempt to write a read-only source cache");
+        let mut encoded = match policy {
+            Some(compress) => row_storage::encode_event_store(row, compress).map_err(failure)?,
+            None => row_storage::encode(row),
+        };
+        if let Some(session) = &self._files.encryption {
+            encoded.bytes = session.seal(encoded.bytes).await?;
+            encoded.logical_size = Some(row.encoded_len() as i64);
+        }
         if let Some(compressed) = policy {
             let counter = if compressed {
                 &self.stats.event_store_compressed_encodes
@@ -508,101 +512,10 @@ impl Store {
         Ok(encoded)
     }
 
-    async fn encode_row_with_policy(
-        &mut self,
-        row: &EventRow,
-        policy: Option<bool>,
-    ) -> Result<row_storage::Encoded> {
-        if self.read_only {
-            return Err(failure("attempt to write a read-only source cache"));
-        }
-        self._files.pins.lock().unwrap().clear_when_idle = false;
-        let size = row.encoded_len();
-        let encode = |row: &EventRow| match policy {
-            Some(compress) => row_storage::encode_event_store(row, compress).map_err(failure),
-            None => Ok(row_storage::encode(row)),
-        };
-        if let Some(session) = &self._files.encryption {
-            // Never publish plaintext to the process-wide shared payload cache.
-            let encoded = encode(row)?;
-            return Ok(row_storage::Encoded {
-                bytes: session.seal(encoded.bytes).await?,
-                logical_size: Some(size as i64),
-            });
-        }
-        let Some(cache) = self
-            ._files
-            .cache
-            .clone()
-            .filter(|_| (payloads::MIN_FILE..=row_storage::MAX_RAW).contains(&size))
-        else {
-            return encode(row);
-        };
-        // Metadata (including event type and commit TSO) belongs to each row;
-        // only identical immutable new/old values are shared between roles.
-        let content = EventRow {
-            value: row.value.clone(),
-            old_value: row.old_value.clone(),
-            ..Default::default()
-        };
-        let encoded = encode(&content)?;
-        if !(payloads::MIN_FILE..=row_storage::MAX_RAW + 32).contains(&encoded.bytes.len()) {
-            return encode(row);
-        }
-        let key: payloads::Key = Sha256::digest(&encoded.bytes).into();
-        let mut metadata = row.clone();
-        metadata.value = Vec::new();
-        metadata.old_value = Vec::new();
-        let metadata = metadata.encode_to_vec();
-        if payloads::HEADER + metadata.len() >= size {
-            return encode(row);
-        }
-        let (present, count, held) = {
-            let pins = self._files.pins.lock().unwrap();
-            (
-                pins.values.contains_key(&key),
-                pins.values.len(),
-                pins.bytes,
-            )
-        };
-        if !present {
-            // Lease bookkeeping is bounded by the configured memory budget.
-            // When full, retain the existing inline representation.
-            if count >= ((self.spec.memory_quota_bytes / 256).max(1) as usize) {
-                return encode(row);
-            }
-            let live = self.tx.as_ref().map_or(self.usage.live, |tx| tx.usage.live);
-            let estimated = (encoded.bytes.len() as u64).div_ceil(4096) * 4096;
-            if held.saturating_add(estimated).saturating_add(live) > self.spec.disk_budget() {
-                return Err(failure(
-                    "database or disk is full (shared source payload quota)",
-                ));
-            }
-            let blob = storage::blocking(|| cache.put(key, &encoded.bytes)).map_err(failure)?;
-            let mut pins = self._files.pins.lock().unwrap();
-            pins.bytes += blob.bytes;
-            pins.disk_bytes += blob.disk_bytes();
-            pins.values.insert(key, blob);
-            pins.queue.push_back(key);
-        }
-        let mut bytes = Vec::with_capacity(payloads::HEADER + metadata.len());
-        bytes.extend(b"\xffSRC\x02");
-        bytes.extend((size as u32).to_le_bytes());
-        bytes.extend(key);
-        let mut checksum = Sha256::new();
-        checksum.update(&bytes);
-        checksum.update(&metadata);
-        bytes.extend(checksum.finalize());
-        bytes.extend(metadata);
-        Ok(row_storage::Encoded {
-            bytes,
-            logical_size: Some(size as i64),
-        })
-    }
     fn decode_row(&self, raw: &[u8]) -> Result<EventRow> {
         match &self._files.encryption {
             Some(session) => row_storage::decode(&session.open(raw)?),
-            None => payloads::decode(raw, &self._files.pins),
+            None => row_storage::decode(raw),
         }
     }
     fn get(&mut self, key: &[u8]) -> Result<Option<storage::Slice>> {
@@ -625,10 +538,7 @@ impl Store {
         f: impl FnOnce(&storage::Database, &mut storage::Transaction, u64) -> Result<()>,
     ) -> Result<()> {
         ensure!(!self.read_only, "attempt to write a read-only source cache");
-        let budget = self
-            .spec
-            .disk_budget()
-            .saturating_sub(self._files.pins.lock().unwrap().bytes);
+        let budget = self.spec.disk_budget();
         if let Some(tx) = &mut self.tx {
             let result = f(&self.db, tx, budget);
             if result.is_err() {
@@ -655,91 +565,6 @@ impl Store {
 
     fn row_key(index: Index, ts: u64, key: &[u8]) -> Vec<u8> {
         storage::key(index, &[&ts.to_be_bytes(), key])
-    }
-
-    fn reference(key: &[u8], raw: &[u8]) -> Option<Vec<u8>> {
-        let raw = if key.first() == Some(&(Index::Event as u8)) {
-            raw.get(8..)?
-        } else {
-            raw
-        };
-        raw.get(9..payloads::REFERENCE_KEY_END)
-            .filter(|_| payloads::is_reference(raw))
-            .map(|hash| storage::key(Index::Reference, &[hash, key]))
-    }
-
-    fn put_raw(
-        db: &storage::Database,
-        tx: &mut storage::Transaction,
-        key: Vec<u8>,
-        old: Option<&[u8]>,
-        raw: Vec<u8>,
-        budget: u64,
-    ) -> Result<()> {
-        if let Some(reference) = old.and_then(|old| Self::reference(&key, old)) {
-            db.remove_known(tx, reference, 0)?;
-        }
-        if let Some(reference) = Self::reference(&key, &raw) {
-            db.put(tx, reference, vec![], budget)?;
-        }
-        db.put_known(tx, &key, old.map(<[u8]>::len), raw, budget)
-    }
-
-    fn remove_raw(
-        db: &storage::Database,
-        tx: &mut storage::Transaction,
-        key: Vec<u8>,
-        old: Option<&[u8]>,
-    ) -> Result<()> {
-        if let Some(reference) = old.and_then(|old| Self::reference(&key, old)) {
-            db.remove_known(tx, reference, 0)?;
-        }
-        match old {
-            Some(value) => db.remove_known(tx, key, value.len()),
-            None => db.remove(tx, key),
-        }
-    }
-
-    async fn collect_payloads(&mut self) -> Result<()> {
-        if self._files.pins.lock().unwrap().values.is_empty() {
-            return Ok(());
-        }
-        let reference_index = storage::key(Index::Reference, &[]);
-        if self
-            .entries(reference_index.clone()..storage::end(reference_index), 1)?
-            .is_empty()
-        {
-            let mut pins = self._files.pins.lock().unwrap();
-            if pins.readers > 0 {
-                pins.clear_when_idle = true;
-                return Ok(());
-            }
-            pins.clear_when_idle = false;
-            pins.queue.clear();
-            pins.bytes = 0;
-            pins.disk_bytes = 0;
-            let released = std::mem::take(&mut pins.values);
-            drop(pins);
-            drop(released);
-            return Ok(());
-        }
-        let count = self._files.pins.lock().unwrap().queue.len().min(32);
-        for _ in 0..count {
-            let key = { self._files.pins.lock().unwrap().queue.pop_front() };
-            let Some(key) = key else { break };
-            let prefix = storage::key(Index::Reference, &[&key]);
-            let exists = !self
-                .entries(prefix.clone()..storage::end(prefix), 1)?
-                .is_empty();
-            let mut pins = self._files.pins.lock().unwrap();
-            if exists || pins.readers > 0 {
-                pins.queue.push_back(key);
-            } else if let Some(blob) = pins.values.remove(&key) {
-                pins.bytes -= blob.bytes;
-                pins.disk_bytes -= blob.disk_bytes();
-            }
-        }
-        Ok(())
     }
 
     fn standalone(root: &Path, hash: &str) -> Result<Standalone> {
@@ -784,18 +609,7 @@ impl Store {
 
     #[cfg(test)]
     pub async fn open(root: &Path, feed: &str, spec: Spec, stats: Arc<Stats>) -> Result<Self> {
-        Self::open_shared(root, feed, spec, stats, None).await
-    }
-
-    #[cfg(test)]
-    pub(crate) async fn open_shared(
-        root: &Path,
-        feed: &str,
-        spec: Spec,
-        stats: Arc<Stats>,
-        cache: Option<Arc<payloads::Cache>>,
-    ) -> Result<Self> {
-        Self::open_on(root, feed, spec, stats, cache, None).await
+        Self::open_on(root, feed, spec, stats, None).await
     }
 
     pub(crate) async fn open_on(
@@ -803,7 +617,6 @@ impl Store {
         feed: &str,
         spec: Spec,
         stats: Arc<Stats>,
-        cache: Option<Arc<payloads::Cache>>,
         node: Option<Arc<Node>>,
     ) -> Result<Self> {
         spec.validate()?;
@@ -823,9 +636,7 @@ impl Store {
         let files = Arc::new(Files {
             standalone,
             stats: stats.clone(),
-            cache,
             encryption: None,
-            pins: Default::default(),
             event_store_usage: Default::default(),
             #[cfg(test)]
             read_pause: Default::default(),
@@ -965,8 +776,10 @@ impl Store {
             }
         }
         let raw = self.encode_row(row).await?.bytes;
-        self.mutate(|db, tx, budget| Self::put_raw(db, tx, key, old.as_deref(), raw, budget))
-            .await
+        self.mutate(|db, tx, budget| {
+            db.put_known(tx, &key, old.as_ref().map(|v| v.len()), raw, budget)
+        })
+        .await
     }
 
     pub(crate) fn dispatch_view(
@@ -1137,7 +950,7 @@ impl Store {
 
     async fn write_pending(&mut self, row: &EventRow, replacing: bool) -> Result<()> {
         // Encode small, plain rows directly after the logical length.
-        // Keep compression, shared payloads and encryption on the full path.
+        // Keep compression and encryption on the full path.
         let size = row.encoded_len();
         if size < row_storage::MIN_RAW
             && self._files.encryption.is_none()
@@ -1273,15 +1086,15 @@ impl Store {
             if let Some(old) = old {
                 tx.usage.bytes -= old.size;
                 if old.key.as_ref() == key {
-                    previous = Some(old.value);
+                    previous = Some(old.value.len());
                 } else {
                     // A replay can change the start TSO or operation rank.
-                    Self::remove_raw(db, tx, old.key.into_vec(), Some(&old.value))?;
+                    db.remove_known(tx, old.key.into_vec(), old.value.len())?;
                 }
             } else {
                 tx.usage.rows += 1;
             }
-            Self::put_raw(db, tx, key, previous.as_deref(), value, budget)?;
+            db.put_known(tx, &key, previous, value, budget)?;
             tx.usage.bytes += size;
             Ok(())
         })
@@ -1397,7 +1210,7 @@ impl Store {
             let prewrite = self.decode_row(&raw).context("corrupt cached prewrite")?;
             row.value = prewrite.value;
             row.old_value = prewrite.old_value;
-            self.mutate(|db, tx, _| Self::remove_raw(db, tx, key, Some(&raw)))
+            self.mutate(|db, tx, _| db.remove_known(tx, key, raw.len()))
                 .await?;
             return Ok(Some(row));
         }
@@ -1413,9 +1226,7 @@ impl Store {
         if self.live_prewrites.take(&key).is_some() {
             return Ok(());
         }
-        let raw = self.get(&key)?;
-        self.mutate(|db, tx, _| Self::remove_raw(db, tx, key, raw.as_deref()))
-            .await
+        self.mutate(|db, tx, _| db.remove(tx, key)).await
     }
 
     pub async fn remember(&mut self, table: &str, region: u64, row: &EventRow) -> Result<()> {
@@ -1426,14 +1237,12 @@ impl Store {
             _ => return Err(failure("invalid cache table")),
         };
         let key = Self::region_key(index, region, row);
-        if matches!(index, Index::Commit) {
-            let old = self.get(&key)?;
-            let raw = self.encode_row(row).await?.bytes;
-            return self
-                .mutate(|db, tx, budget| Self::put_raw(db, tx, key, old.as_deref(), raw, budget))
-                .await;
-        }
-        self.mutate(|db, tx, budget| db.put(tx, key, vec![], budget))
+        let value = if matches!(index, Index::Commit) {
+            self.encode_row(row).await?.bytes
+        } else {
+            Vec::new()
+        };
+        self.mutate(|db, tx, budget| db.put(tx, key, value, budget))
             .await
     }
 
@@ -1461,7 +1270,7 @@ impl Store {
                     self.committed(&ready).await?;
                 }
             }
-            self.mutate(|db, tx, _| Self::remove_raw(db, tx, key.to_vec(), Some(&raw)))
+            self.mutate(|db, tx, _| db.remove_known(tx, key.into_vec(), raw.len()))
                 .await?;
         }
         let prefix = storage::key(Index::Rollback, &[&region.to_be_bytes()]);
@@ -1475,31 +1284,26 @@ impl Store {
             rollbacks.start.push(0);
             for (key, value) in entries {
                 let prewrite = storage::key(Index::Prewrite, &[&key[1..]]);
-                let raw = self.get(&prewrite)?;
                 self.mutate(|db, tx, _| {
-                    Self::remove_raw(db, tx, prewrite, raw.as_deref())?;
+                    db.remove(tx, prewrite)?;
                     db.remove_known(tx, key.into_vec(), value.len())
                 })
                 .await?;
             }
         }
-        self.clear_index(
-            storage::key(Index::Scanned, &[&region.to_be_bytes()]),
-            false,
-        )
-        .await?;
+        self.clear_index(storage::key(Index::Scanned, &[&region.to_be_bytes()]))
+            .await?;
         Ok(true)
     }
 
-    async fn clear_index(&mut self, prefix: Vec<u8>, raw: bool) -> Result<()> {
+    async fn clear_index(&mut self, prefix: Vec<u8>) -> Result<()> {
         let mut bounds = prefix.clone()..storage::end(prefix);
         loop {
             // Deletions remain in the frame overlay until finish(). Seeking from
             // the prefix again would walk all earlier tombstones on every page.
             let entries = {
                 let view = self.db.view(self.tx.as_mut())?;
-                let limit = if raw { payloads::REFERENCE_KEY_END } else { 0 };
-                let page = self.db.range_with_len(&view, bounds.clone(), limit)?;
+                let page = self.db.range_with_len(&view, bounds.clone(), 0)?;
                 page.take(CLEANUP_BATCH_ROWS).collect::<Result<Vec<_>>>()?
             };
             let Some((last, _, _)) = entries.last() else {
@@ -1509,10 +1313,7 @@ impl Store {
             bounds.start = last.to_vec();
             bounds.start.push(0);
             self.mutate(|db, tx, _| {
-                for (key, value, len) in entries {
-                    if let Some(reference) = Self::reference(&key, &value) {
-                        db.remove_known(tx, reference, 0)?;
-                    }
+                for (key, _, len) in entries {
                     db.remove_known(tx, key.into_vec(), len)?;
                 }
                 Ok(())
@@ -1523,13 +1324,13 @@ impl Store {
 
     pub async fn restart_region(&mut self, region: u64) -> Result<()> {
         self.live_prewrites.clear_region(region);
-        for (index, raw) in [
-            (Index::Prewrite, true),
-            (Index::Commit, true),
-            (Index::Rollback, false),
-            (Index::Scanned, false),
+        for index in [
+            Index::Prewrite,
+            Index::Commit,
+            Index::Rollback,
+            Index::Scanned,
         ] {
-            self.clear_index(storage::key(index, &[&region.to_be_bytes()]), raw)
+            self.clear_index(storage::key(index, &[&region.to_be_bytes()]))
                 .await?;
         }
         Ok(())
@@ -2065,8 +1866,6 @@ impl Store {
     ) -> Result<(Vec<EventRow>, usize, bool)> {
         self.delivery_page = None;
         let reuse = self.can_reuse_delivery_page();
-        let files = self._files.clone();
-        let _reading = payloads::Reading::new(&files.pins);
         ensure!(
             self.selection
                 .as_ref()
@@ -2173,7 +1972,7 @@ impl Store {
         for (event, owner) in selected {
             let raw = event.payload();
             let size = event.size as usize;
-            let files = owner.as_ref().unwrap_or(&files);
+            let files = owner.as_ref().unwrap_or(&self._files);
             #[cfg(test)]
             {
                 let pause = { files.read_pause.lock().unwrap().take() };
@@ -2189,13 +1988,13 @@ impl Store {
             } else {
                 raw
             };
-            let actual = payloads::logical_len(raw)?;
+            let actual = row_storage::logical_len(raw)?;
             ensure!(
                 actual == size,
                 "source cache logical size differs from payload"
             );
             bytes += actual;
-            let mut row = payloads::decode(raw, &files.pins)?;
+            let mut row = row_storage::decode(raw)?;
             ensure!(event.matches(&row), "sorter event key differs from payload");
             if self.dispatch.is_some() || owner.is_some() {
                 row.r#type = crate::cdcpb::event::LogType::Committed as i32;
@@ -2231,11 +2030,7 @@ impl Store {
                     let view = self.db.view(self.tx.as_mut())?;
                     let mut rows = Vec::new();
                     let mut contiguous = true;
-                    for pair in self.db.range_with_len(
-                        &view,
-                        bounds.clone(),
-                        8 + payloads::REFERENCE_KEY_END,
-                    )? {
+                    for pair in self.db.range_with_len(&view, bounds.clone(), 8)? {
                         let (key, value, physical_len) = pair?;
                         let event = Event::parse(scan.txn, key, value)?;
                         if span.is_some_and(|s| !s.contains(event.raw())) {
@@ -2249,14 +2044,12 @@ impl Store {
                         let plan = self
                             .may_have_plans
                             .then(|| Self::row_key(Index::Delivery, event.ts, event.raw()));
-                        let reference = Self::reference(&event.key, &event.value);
                         rows.push((
                             event.ts,
                             event.key.into_vec(),
                             physical_len,
                             event.size,
                             plan,
-                            reference,
                         ));
                         if rows.len() == CLEANUP_BATCH_ROWS {
                             break;
@@ -2274,29 +2067,21 @@ impl Store {
                     ensure!(*remaining > 0, "injected later cleanup failure");
                     *remaining -= 1;
                 }
-                #[cfg(feature = "sorter-btree")]
-                let _ = contiguous;
-                #[cfg(not(feature = "sorter-btree"))]
                 let retirement = (contiguous && self.tx.is_none() && count > 1)
                     .then(|| rows[0].1.clone()..bounds.start.clone());
                 self.mutate(|db, tx, _| {
-                    for (_, key, len, size, plan, reference) in rows {
-                        if let Some(reference) = reference {
-                            db.remove_known(tx, reference, 0)?;
-                        }
+                    for (_, key, len, size, plan) in rows {
                         if let Some(plan) = plan {
                             db.remove(tx, plan)?;
                         }
                         tx.usage.bytes -= size;
                         tx.usage.rows -= 1;
-                        #[cfg(not(feature = "sorter-btree"))]
                         if retirement.is_some() {
                             tx.usage.remove(&key, len as u64);
                             continue;
                         }
                         db.remove_known(tx, key, len)?;
                     }
-                    #[cfg(not(feature = "sorter-btree"))]
                     if let Some(range) = retirement {
                         db.retire_range(tx, range);
                     }
@@ -2356,10 +2141,8 @@ impl Store {
     }
 
     pub(crate) async fn reset_heads(&mut self) -> Result<()> {
-        self.clear_index(storage::key(Index::Head, &[]), false)
-            .await?;
-        self.clear_index(storage::key(Index::HeadTime, &[]), false)
-            .await
+        self.clear_index(storage::key(Index::Head, &[])).await?;
+        self.clear_index(storage::key(Index::HeadTime, &[])).await
     }
 
     pub(crate) async fn replace_heads(
@@ -2485,20 +2268,17 @@ impl Store {
     }
 
     pub async fn refresh(&mut self) -> Result<()> {
-        self.collect_payloads().await?;
-        let (pinned, spilled) = {
-            let pins = self._files.pins.lock().unwrap();
-            (pins.bytes, pins.disk_bytes)
-        };
         // Logical bytes are checked on each write. Scan physical allocation
         // periodically, or sooner as writes consume the last measured headroom.
-        let allocated = if self.db.node().is_some() {
+        let disk = if self.db.node().is_some() {
             // The capture engine is shared. Account only this writer's live bytes.
             self.usage.live
         } else {
-            if self.disk_sample.as_ref().is_none_or(|sample| {
-                sample.due(self.usage.written, pinned, self.spec.disk_budget())
-            }) {
+            if self
+                .disk_sample
+                .as_ref()
+                .is_none_or(|sample| sample.due(self.usage.written, self.spec.disk_budget()))
+            {
                 let files = self._files.clone();
                 let allocated_bytes = tokio::task::spawn_blocking(move || {
                     storage::allocated(&files.standalone.as_ref().unwrap().path)
@@ -2512,11 +2292,7 @@ impl Store {
             }
             self.disk_sample.as_ref().unwrap().allocated_bytes
         };
-        let reserved = allocated
-            .max(self.usage.live)
-            .saturating_add(pinned)
-            .saturating_add(self.inputs.bytes);
-        let disk = allocated.saturating_add(spilled);
+        let reserved = disk.max(self.usage.live).saturating_add(self.inputs.bytes);
         if reserved > self.spec.disk_budget() {
             return Err(failure("database or disk is full (source sorter quota)"));
         }
@@ -3403,7 +3179,7 @@ mod tests {
 mod row_storage_test {
     use super::*;
 
-    fn row(id: u64, bytes: usize, alphabet: bool) -> EventRow {
+    pub(super) fn row(id: u64, bytes: usize, alphabet: bool) -> EventRow {
         let mut state = id + 17;
         let letters = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
         let value = (0..bytes)
@@ -3437,7 +3213,7 @@ mod row_storage_test {
         bytes.extend(compressed);
         bytes
     }
-    async fn store() -> (PathBuf, Store) {
+    pub(super) async fn store() -> (PathBuf, Store) {
         let root = std::env::temp_dir().join(format!("source-row-budget-{}", uuid::Uuid::new_v4()));
         let store = Store::open(&root, "feed", Spec::default(), Arc::default())
             .await
@@ -3692,388 +3468,92 @@ mod row_storage_test {
 }
 
 #[cfg(test)]
-mod payload_budget_test {
+mod large_value_tests {
+    use super::row_storage_test::{row, store};
     use super::*;
 
-    pub(super) fn row(id: u64) -> EventRow {
-        let mut state = id + 73;
-        let alphabet = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        EventRow {
-            key: id.to_be_bytes().to_vec(),
-            start_ts: 10,
-            commit_ts: 20,
-            r#type: 2,
-            op_type: 1,
-            value: (0..2 << 20)
-                .map(|_| {
-                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
-                    alphabet[((state >> 32) as usize) % 52]
-                })
-                .collect(),
-            ..Default::default()
-        }
-    }
-    pub(super) fn root() -> PathBuf {
-        std::env::temp_dir().join(format!("shared-source-payloads-{}", uuid::Uuid::new_v4()))
-    }
-    pub(super) fn allocated(root: &Path) -> u64 {
-        if !root.exists() {
-            return 0;
-        }
-        let mut size = 0;
-        for entry in fs::read_dir(root).unwrap() {
-            let p = entry.unwrap().path();
-            let m = fs::symlink_metadata(&p).unwrap();
-            assert!(!m.file_type().is_symlink());
-            if m.is_dir() {
-                size += allocated(&p)
-            } else {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::MetadataExt;
-                    size += m.blocks() * 512;
-                }
-                #[cfg(not(unix))]
-                {
-                    size += m.len();
-                }
-            }
-        }
-        size
-    }
-    pub(super) async fn open(
-        root: &Path,
-        name: &str,
-        cache: Arc<payloads::Cache>,
-        spec: Spec,
-    ) -> Store {
-        Store::open_shared(&root.join(name), "feed", spec, Arc::default(), Some(cache))
-            .await
-            .unwrap()
-    }
     #[tokio::test]
-    async fn handoff_shares_large_values_without_retiring_any_part_of_the_producer_tso() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("payloads")).unwrap();
-        let mut producer = open(&root, "producer", cache.clone(), Spec::default()).await;
-        let mut receiver = open(&root, "receiver", cache.clone(), Spec::default()).await;
-        let rows: Vec<_> = (0..12).map(row).collect();
-        for value in &rows {
-            producer.committed(value).await.unwrap();
-        }
-        let one_copy = allocated(&root);
-        for value in &rows {
-            let mut delivered = value.clone();
-            delivered.r#type = 3;
-            receiver.received(&delivered).await.unwrap();
-        }
-        producer.refresh().await.unwrap();
-        receiver.refresh().await.unwrap();
-        assert_eq!(producer.stats.pending_rows.load(Ordering::Relaxed), 12);
-        assert_eq!(receiver.stats.pending_rows.load(Ordering::Relaxed), 12);
-        assert_eq!(producer.first(20).await.unwrap(), Some(20));
-        assert_eq!(
-            producer.transaction_size(20).await.unwrap().1,
-            rows.iter().map(Message::encoded_len).sum::<usize>()
-        );
-        let both = allocated(&root);
-        println!(
-            "SHARED_PAYLOAD_HANDOFF {}",
-            json!({"producer_rows":12,"receiver_rows":12,"one_copy_bytes":one_copy,"both_caches_bytes":both,"partial_tso_not_retired":true})
-        );
-        assert!(
-            both <= one_copy + (1 << 20),
-            "duplicated live source payloads: one={one_copy}, both={both}"
-        );
-        drop(receiver);
-        drop(producer);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn retiring_one_owner_keeps_other_rows_readable_and_last_ack_releases_payload_files() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("payloads")).unwrap();
-        let mut producer = open(&root, "producer", cache.clone(), Spec::default()).await;
-        let mut receiver = open(&root, "receiver", cache.clone(), Spec::default()).await;
-        let value = row(9);
-        let mut delivered = value.clone();
-        delivered.r#type = 3;
-        producer.committed(&value).await.unwrap();
-        receiver.received(&delivered).await.unwrap();
-        producer.acknowledge(20).await.unwrap();
-        drop(producer);
-        assert_eq!(
-            receiver.batch(20, &[], None).await.unwrap(),
-            vec![delivered]
-        );
-        receiver.acknowledge(20).await.unwrap();
-        receiver.refresh().await.unwrap();
-        assert_eq!(receiver.stats.pending_rows.load(Ordering::Relaxed), 0);
-        let bytes = allocated(&root);
-        println!(
-            "SHARED_PAYLOAD_LAST_ACK {}",
-            json!({"allocated_bytes":bytes})
-        );
-        assert!(
-            bytes < 1 << 20,
-            "retired source payload remains allocated: {bytes}"
-        );
-        drop(receiver);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn per_owner_disk_quota_failure_does_not_remove_another_owners_shared_value() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("payloads")).unwrap();
-        let value = row(31);
-        let mut good = open(
-            &root,
-            "good",
-            cache.clone(),
-            Spec {
-                memory_quota_bytes: 1 << 20,
-                disk_quota_bytes: 8 << 20,
-            },
-        )
-        .await;
-        good.committed(&value).await.unwrap();
-        let mut bad = open(
-            &root,
-            "bad",
-            cache.clone(),
-            Spec {
-                memory_quota_bytes: 1 << 20,
-                disk_quota_bytes: 1 << 20,
-            },
-        )
-        .await;
-        let error = bad
-            .committed(&value)
-            .await
-            .expect_err("owner quota must include payload bytes");
-        assert!(error.is::<Fatal>());
-        drop(bad);
-        assert_eq!(good.batch(20, &[], None).await.unwrap(), vec![value]);
-        drop(good);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn live_stream_releases_retired_payloads_while_later_commits_remain_pending() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("payloads")).unwrap();
-        let mut store = open(
-            &root,
-            "stream",
-            cache.clone(),
-            Spec {
-                memory_quota_bytes: 1 << 20,
-                disk_quota_bytes: 8 << 20,
-            },
-        )
-        .await;
-        for id in 0..24 {
-            if id >= 4 {
-                store.acknowledge(20 + id - 4).await.unwrap();
-            }
-            let mut value = row(id);
-            value.commit_ts = 20 + id;
-            store.committed(&value).await.unwrap();
-            store.refresh().await.unwrap();
-            assert!(
-                allocated(&root) <= 8 << 20,
-                "retired payload leases accumulated in a live stream"
-            );
-        }
-        assert_eq!(store.stats.pending_rows.load(Ordering::Relaxed), 4);
-        drop(store);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-}
+    async fn large_events_keep_both_images_across_replay_and_range_retirement() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let node = Node::start(&root.join("engine"))?;
+        let mut writer =
+            Store::open_on(&root, "feed", Spec::default(), Arc::default(), Some(node)).await?;
+        writer.event_store_compression(Default::default());
+        let mut update = row(1, 1100 << 10, false);
+        update.old_value = row(2, 512 << 10, false).value;
+        let mut next = row(3, 8192, false);
+        next.commit_ts = 21;
+        writer.begin().await?;
+        writer.committed(&update).await?;
+        writer.committed(&row(2, 8192, false)).await?;
+        writer.committed(&next).await?;
+        writer.finish().await?;
+        #[cfg(not(feature = "sorter-btree"))]
+        writer.db.flush_for_inspection()?;
 
-#[cfg(test)]
-mod payload_integrity_test {
-    use super::*;
-    fn value() -> EventRow {
-        EventRow {
-            key: b"key".to_vec(),
-            start_ts: 10,
-            commit_ts: 20,
-            r#type: 3,
-            op_type: 1,
-            value: (0..2 << 20)
-                .map(|n| ((n * 73 + n / 103) % 251) as u8)
-                .collect(),
-            ..Default::default()
-        }
+        let key = events::key(writer.transaction_order, &update);
+        let value = writer.get(&key)?.unwrap();
+        assert_eq!(timestamp(&value[..8])?, update.encoded_len() as u64);
+        assert!(EventRow::decode(&value[8..])? == update);
+        let before = writer.usage.live;
+        update.value.truncate(32 << 10);
+        writer.committed(&update).await?;
+        assert_eq!(writer.usage.live, before - ((1100 - 32) << 10));
+        assert_eq!(writer.transaction_size(20).await?.0, 2);
+        assert!(writer.batch(20, &[], None).await?[0] == update);
+        writer.acknowledge(20).await?;
+        assert_eq!(writer.first(21).await?, Some(21));
+        assert!(writer.batch(21, &[], None).await? == [next]);
+        writer.acknowledge(21).await?;
+        assert_eq!(writer.usage.live, 0);
+        drop(writer);
+        fs::remove_dir_all(root)?;
+        Ok(())
     }
-    fn root() -> PathBuf {
-        std::env::temp_dir().join(format!("payload-integrity-{}", uuid::Uuid::new_v4()))
-    }
-    fn random_value() -> EventRow {
-        let mut r = value();
-        let mut state = 93_u64;
-        for byte in &mut r.value {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
-            *byte = (state >> 32) as u8;
-        }
-        r
-    }
-    fn file(root: &Path) -> PathBuf {
-        for e in fs::read_dir(root).unwrap() {
-            let p = e.unwrap().path();
-            if p.is_dir() {
-                if let Some(found) = find(&p) {
-                    return found;
-                }
-            }
-        }
-        panic!("missing spilled source payload")
-    }
-    fn find(root: &Path) -> Option<PathBuf> {
-        for e in fs::read_dir(root).unwrap() {
-            let p = e.unwrap().path();
-            if p.is_dir() {
-                if let Some(f) = find(&p) {
-                    return Some(f);
-                }
-            } else if p.extension().is_some_and(|e| e == "value") {
-                return Some(p);
-            }
-        }
-        None
-    }
-    async fn open(root: &Path, cache: Arc<payloads::Cache>) -> Store {
-        Store::open_shared(
-            &root.join("rows"),
-            "feed",
-            Spec::default(),
-            Arc::default(),
-            Some(cache),
-        )
-        .await
-        .unwrap()
-    }
+
+    #[cfg(not(feature = "sorter-btree"))]
     #[tokio::test]
-    async fn corrupt_and_oversized_shared_files_fail_before_advancing_the_read_cursor() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("values")).unwrap();
-        let mut store = open(&root, cache.clone()).await;
-        let row = random_value();
-        store.committed(&row).await.unwrap();
-        let path = file(&root);
-        let original = fs::read(&path).unwrap();
-        fs::write(&path, b"corrupt").unwrap();
-        assert!(store.batch(20, &[], None).await.is_err());
-        assert!(store.cursor.is_none());
-        let f = OpenOptions::new().write(true).open(&path).unwrap();
-        f.set_len(row_storage::MAX_RAW as u64 + 33).unwrap();
-        drop(f);
-        assert!(store.batch(20, &[], None).await.is_err());
-        assert!(store.cursor.is_none());
-        fs::write(&path, original).unwrap();
-        assert_eq!(store.batch(20, &[], None).await.unwrap(), vec![row]);
-        drop(store);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn shared_reference_length_and_metadata_remain_bound_to_original_logical_row() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("values")).unwrap();
-        let mut store = open(&root, cache.clone()).await;
-        let row = random_value();
-        store.committed(&row).await.unwrap();
-        let mut raw = store
-            .get(&events::key(false, &row))
+    async fn corrupt_blob_fails_without_advancing_the_cursor() -> Result<()> {
+        let (root, mut writer) = store().await;
+        writer.committed(&row(1, 2 << 20, false)).await?;
+        writer.db.flush_for_inspection()?;
+        let dir = writer
+            ._files
+            .standalone
+            .as_ref()
             .unwrap()
-            .unwrap()
-            .to_vec();
-        assert!(payloads::is_reference(&raw[8..]));
-        let original = raw.clone();
-        raw[13..17].copy_from_slice(&((row.encoded_len() - 1) as u32).to_le_bytes());
-        store
-            .mutate(|db, tx, quota| db.put(tx, events::key(false, &row), raw, quota))
-            .await
-            .unwrap();
-        assert!(store.batch(20, &[], None).await.is_err());
-        store
-            .mutate(|db, tx, quota| db.put(tx, events::key(false, &row), original, quota))
-            .await
-            .unwrap();
-        assert_eq!(store.batch(20, &[], None).await.unwrap(), vec![row]);
-        drop(store);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn active_store_keeps_process_cache_ownership_after_the_callers_handle_is_dropped() {
-        let root = root();
-        let path = root.join("values");
-        let cache = payloads::Cache::open(&path).unwrap();
-        let mut store = open(&root, cache.clone()).await;
-        let row = random_value();
-        store.committed(&row).await.unwrap();
-        drop(cache);
-        assert!(payloads::Cache::open(&path).is_err());
-        assert_eq!(store.batch(20, &[], None).await.unwrap(), vec![row]);
-        drop(store);
-        assert!(payloads::Cache::open(&path).is_ok());
-        fs::remove_dir_all(root).unwrap();
+            .path
+            .join("rocksdb");
+        let blob = fs::read_dir(dir)?
+            .filter_map(|entry| entry.ok().map(|e| e.path()))
+            .find(|path| path.extension().is_some_and(|ext| ext == "blob"))
+            .context("large event did not produce a blob file")?;
+        OpenOptions::new().write(true).open(blob)?.set_len(0)?;
+        assert!(writer.batch(20, &[], None).await.is_err());
+        assert!(writer.cursor.is_none());
+        assert_eq!(writer.usage.rows, 1);
+        drop(writer);
+        fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     #[tokio::test]
-    async fn reference_metadata_corruption_is_rejected() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("values")).unwrap();
-        let mut store = open(&root, cache.clone()).await;
-        let row = random_value();
-        store.committed(&row).await.unwrap();
-        let raw = store
-            .get(&events::key(false, &row))
-            .unwrap()
-            .unwrap()
-            .to_vec();
-        assert!(payloads::is_reference(&raw[8..]));
-        let mut metadata = EventRow::decode(&raw[8 + payloads::HEADER..]).unwrap();
-        metadata.key[0] ^= 1;
-        let mut changed = raw[..8 + payloads::HEADER].to_vec();
-        changed.extend(metadata.encode_to_vec());
-        assert_eq!(changed.len(), raw.len());
-        store
-            .mutate(|db, tx, quota| db.put(tx, events::key(false, &row), changed, quota))
-            .await
-            .unwrap();
-        assert!(
-            store.batch(20, &[], None).await.is_err(),
-            "corrupt reference metadata accepted"
-        );
-        assert!(store.cursor.is_none());
-        drop(store);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[tokio::test]
-    async fn ignored_large_prewrites_do_not_reserve_additional_payload_quota() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("values")).unwrap();
-        let mut store = Store::open_shared(
-            &root.join("rows"),
+    async fn ignored_large_prewrites_do_not_consume_quota() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let node = Node::start(&root.join("engine")).unwrap();
+        let mut store = Store::open_on(
+            &root,
             "feed",
             Spec {
                 memory_quota_bytes: 1 << 20,
                 disk_quota_bytes: 4 << 20,
             },
             Arc::default(),
-            Some(cache.clone()),
+            Some(node),
         )
         .await
         .unwrap();
-        let mut original = random_value();
+        let mut original = row(1, 2 << 20, false);
         original.commit_ts = 0;
         original.generation = 10;
         original.r#type = crate::cdcpb::event::LogType::Prewrite as i32;
@@ -4112,15 +3592,12 @@ mod payload_integrity_test {
             "ignored prewrite changed the assembled value"
         );
         drop(store);
-        drop(cache);
         fs::remove_dir_all(root).unwrap();
     }
     #[tokio::test]
-    async fn handed_reference_survives_owner_acknowledgement_until_reader_decodes_it() {
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("values")).unwrap();
-        let mut owner = open(&root, cache.clone()).await;
-        let row = random_value();
+    async fn buffered_large_row_survives_owner_acknowledgement() {
+        let (root, mut owner) = store().await;
+        let row = row(1, 2 << 20, false);
         owner.committed(&row).await.unwrap();
         let mut reader = owner.reader(1 << 20).await.unwrap();
         let arrived = Arc::new(tokio::sync::Notify::new());
@@ -4138,288 +3615,30 @@ mod payload_integrity_test {
             matches!(ack, Ok(Ok(()))),
             "reader test did not reach concurrent retirement"
         );
-        let rows = result.expect("in-flight reader lost shared payload");
+        let rows = result.expect("in-flight reader lost buffered row");
         assert!(
             rows.len() == 1 && rows[0] == row,
             "row changed across concurrent retirement"
         );
         owner.refresh().await.unwrap();
+        assert_eq!(owner.usage.live, 0);
         drop(owner);
-        drop(cache);
         fs::remove_dir_all(root).unwrap();
     }
+
     #[tokio::test]
-    async fn read_only_cache_rejects_writes_before_allocating_value_files() {
-        fn count(root: &Path) -> usize {
-            fs::read_dir(root)
-                .unwrap()
-                .map(|e| {
-                    let p = e.unwrap().path();
-                    if p.is_dir() {
-                        count(&p)
-                    } else {
-                        usize::from(p.extension().is_some_and(|ext| ext == "value"))
-                    }
-                })
-                .sum()
-        }
-        let root = root();
-        let cache = payloads::Cache::open(&root.join("values")).unwrap();
-        let mut owner = open(&root, cache.clone()).await;
-        let mut row = random_value();
-        owner.committed(&row).await.unwrap();
-        let before = count(&root);
-        assert_eq!(before, 1);
-        let mut reader = owner.reader(1 << 20).await.unwrap();
+    async fn read_only_store_rejects_large_updates() -> Result<()> {
+        let (root, mut owner) = store().await;
+        let mut row = row(1, 2 << 20, false);
+        owner.committed(&row).await?;
+        let mut reader = owner.reader(1 << 20).await?;
         row.value[0] ^= 1;
         assert!(reader.committed(&row).await.is_err());
-        assert_eq!(
-            count(&root),
-            before,
-            "read-only cache operation allocated a payload"
-        );
-        drop(reader);
-        drop(owner);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-}
-
-#[cfg(test)]
-mod resident_budget_test {
-    use super::payload_budget_test::{allocated, open, root, row};
-    use super::*;
-
-    async fn rows(store: &mut Store, until: u64, expected: usize) -> Vec<EventRow> {
-        let mut result = Vec::new();
-        let mut after = Vec::new();
-        for _ in 0..=expected {
-            let batch = store.batch(until, &after, None).await.unwrap();
-            if batch.is_empty() {
-                return result;
-            }
-            after = batch.last().unwrap().key.clone();
-            result.extend(batch);
-            assert!(result.len() <= expected, "source pagination repeated rows");
-        }
-        panic!("source pagination did not finish within the expected row count")
-    }
-
-    fn value_files(root: &Path) -> usize {
-        fs::read_dir(root)
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .filter(|p| p.is_dir())
-            .flat_map(|p| fs::read_dir(p).unwrap())
-            .filter(|p| {
-                p.as_ref()
-                    .unwrap()
-                    .path()
-                    .extension()
-                    .is_some_and(|s| s == "value")
-            })
-            .count()
-    }
-    #[tokio::test]
-    async fn shared_resident_values_keep_both_complete_transactions_until_the_last_ack() {
-        let root = root();
-        let cache = payloads::Cache::with_memory(&root.join("values"), 8 << 20).unwrap();
-        let mut producer = open(&root, "producer", cache.clone(), Spec::default()).await;
-        let mut receiver = open(&root, "receiver", cache.clone(), Spec::default()).await;
-        let values: Vec<_> = (0..4).map(row).collect();
-        for row in &values {
-            producer.committed(row).await.unwrap();
-        }
-        producer.refresh().await.unwrap();
-        let one = cache.resident_bytes();
-        for row in &values {
-            receiver.received(row).await.unwrap();
-        }
-        println!(
-            "RESIDENT_PAYLOAD_HANDOFF {}",
-            json!({"rows_per_owner":4,"memory_limit":8<<20,"single_owner_resident_bytes":one,"two_owners_resident_bytes":cache.resident_bytes(),"allocated_bytes":allocated(&root),"value_files":value_files(&root.join("values"))})
-        );
-        assert!(one > 0 && one <= 8 << 20, "resident cache is unused");
-        assert_eq!(
-            one,
-            cache.resident_bytes(),
-            "handoff duplicates resident bodies"
-        );
-        assert_eq!(
-            value_files(&root.join("values")),
-            0,
-            "resident values were also spilled"
-        );
-        assert!(allocated(&root) < 1 << 20);
-        assert_eq!(producer.first(20).await.unwrap(), Some(20));
-        assert_eq!(producer.transaction_size(20).await.unwrap().0, 4);
-        assert_eq!(receiver.transaction_size(20).await.unwrap().0, 4);
-        assert_eq!(
-            producer.stats.disk_bytes.load(Ordering::Relaxed),
-            allocated(&root.join("producer"))
-        );
-        producer.acknowledge(20).await.unwrap();
-        drop(producer);
-        assert_eq!(cache.resident_bytes(), one);
-        assert_eq!(rows(&mut receiver, 20, values.len()).await, values);
-        receiver.acknowledge(20).await.unwrap();
-        println!(
-            "RESIDENT_PAYLOAD_LAST_ACK {}",
-            json!({"resident_bytes":cache.resident_bytes(),"allocated_bytes":allocated(&root)})
-        );
-        assert_eq!(cache.resident_bytes(), 0);
-        drop(receiver);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn full_memory_budget_spills_new_values_and_reuses_capacity_after_the_last_holder() {
-        let root = root();
-        let path = root.join("values");
-        let cache = payloads::Cache::with_memory(&path, 3 << 20).unwrap();
-        let a = vec![31; 2 << 20];
-        let b = vec![47; 2 << 20];
-        let first = cache.put(Sha256::digest(&a).into(), &a).unwrap();
-        let duplicate = cache.put(Sha256::digest(&a).into(), &a).unwrap();
-        let spilled = cache.put(Sha256::digest(&b).into(), &b).unwrap();
-        assert_eq!(
-            cache.resident_bytes(),
-            2 << 20,
-            "bounded resident admission is unused"
-        );
-        assert_eq!(value_files(&path), 1);
-        drop(first);
-        assert_eq!(cache.resident_bytes(), 2 << 20);
-        drop(duplicate);
-        assert_eq!(cache.resident_bytes(), 0);
-        let third = vec![59; 2 << 20];
-        let admitted = cache.put(Sha256::digest(&third).into(), &third).unwrap();
-        assert_eq!(cache.resident_bytes(), 2 << 20);
-        assert_eq!(value_files(&path), 1);
-        drop(spilled);
-        drop(admitted);
-        assert_eq!(cache.resident_bytes(), 0);
-        assert_eq!(value_files(&path), 0);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn concurrent_distinct_values_share_one_process_budget() {
-        let root = root();
-        let path = root.join("values");
-        let cache = payloads::Cache::with_memory(&path, 4 << 20).unwrap();
-        let barrier = Arc::new(std::sync::Barrier::new(8));
-        let tasks: Vec<_> = (0..8)
-            .map(|i| {
-                let cache = cache.clone();
-                let barrier = barrier.clone();
-                std::thread::spawn(move || {
-                    let bytes = vec![i; 2 << 20];
-                    barrier.wait();
-                    cache.put(Sha256::digest(&bytes).into(), &bytes).unwrap()
-                })
-            })
-            .collect();
-        let blobs: Vec<_> = tasks.into_iter().map(|p| p.join().unwrap()).collect();
-        assert_eq!(
-            cache.resident_bytes(),
-            4 << 20,
-            "process budget is unused or overcommitted"
-        );
-        assert_eq!(value_files(&path), 6);
-        drop(blobs);
-        assert_eq!(cache.resident_bytes(), 0);
-        assert_eq!(value_files(&path), 0);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn each_owner_reserves_the_full_value_even_when_the_body_is_resident() {
-        let root = root();
-        let cache = payloads::Cache::with_memory(&root.join("values"), 8 << 20).unwrap();
-        let value = row(31);
-        let mut good = open(&root, "good", cache.clone(), Spec::default()).await;
-        good.committed(&value).await.unwrap();
-        let before = cache.resident_bytes();
-        let mut bad = open(
-            &root,
-            "bad",
-            cache.clone(),
-            Spec {
-                memory_quota_bytes: 1 << 20,
-                disk_quota_bytes: 1 << 20,
-            },
-        )
-        .await;
-        let error = bad
-            .committed(&value)
-            .await
-            .expect_err("resident data bypassed owner quota");
-        assert!(error.is::<Fatal>());
-        drop(bad);
-        assert_eq!(before, cache.resident_bytes());
-        assert_eq!(good.batch(20, &[], None).await.unwrap(), vec![value]);
-        drop(good);
-        assert_eq!(cache.resident_bytes(), 0);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn buffered_reader_keeps_resident_values_after_the_last_owner_ack() {
-        let root = root();
-        let cache = payloads::Cache::with_memory(&root.join("values"), 8 << 20).unwrap();
-        let mut store = open(&root, "owner", cache.clone(), Spec::default()).await;
-        let value = row(44);
-        store.committed(&value).await.unwrap();
-        let held = cache.resident_bytes();
-        assert!(held > 0, "resident reader path is unused");
-        let mut reader = store.reader(1 << 20).await.unwrap();
-        let arrived = Arc::new(tokio::sync::Notify::new());
-        let resume = Arc::new(tokio::sync::Notify::new());
-        *reader._files.read_pause.lock().unwrap() = Some((arrived.clone(), resume.clone()));
-        let task = tokio::spawn(async move { reader.batch(20, &[], None).await });
-        tokio::time::timeout(std::time::Duration::from_secs(5), arrived.notified())
-            .await
-            .unwrap();
-        let ack =
-            tokio::time::timeout(std::time::Duration::from_secs(5), store.acknowledge(20)).await;
-        let still_held = cache.resident_bytes();
-        resume.notify_one();
-        assert!(
-            matches!(ack, Ok(Ok(()))),
-            "resident reader did not overlap acknowledgement"
-        );
-        assert_eq!(still_held, held);
-        assert_eq!(task.await.unwrap().unwrap(), vec![value]);
-        assert_eq!(cache.resident_bytes(), 0);
-        drop(store);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[tokio::test]
-    async fn read_only_and_stale_updates_do_not_allocate_resident_values() {
-        let root = root();
-        let cache = payloads::Cache::with_memory(&root.join("values"), 8 << 20).unwrap();
-        let mut store = open(&root, "owner", cache.clone(), Spec::default()).await;
-        let mut value = row(51);
-        value.commit_ts = 0;
-        value.generation = 10;
-        store.prewrite(7, &value).await.unwrap();
-        let held = cache.resident_bytes();
-        assert!(held > 0, "resident update path is unused");
-        let mut old = value.clone();
-        old.generation = 9;
-        old.value[0] ^= 1;
-        store.prewrite(7, &old).await.unwrap();
-        assert_eq!(cache.resident_bytes(), held);
-        let mut reader = store.reader(1 << 20).await.unwrap();
-        assert!(reader.committed(&row(52)).await.is_err());
-        assert_eq!(cache.resident_bytes(), held);
-        drop(reader);
-        drop(store);
-        assert_eq!(cache.resident_bytes(), 0);
-        drop(cache);
-        fs::remove_dir_all(root).unwrap();
+        row.value[0] ^= 1;
+        assert!(owner.batch(20, &[], None).await? == [row]);
+        drop((reader, owner));
+        fs::remove_dir_all(root)?;
+        Ok(())
     }
 }
 
@@ -4885,15 +4104,8 @@ mod transaction_tests {
     async fn node_build_selects_indexes_for_shared_writers_and_readers() -> Result<()> {
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let node = Node::start(&root.join("engine"))?;
-        let mut store = Store::open_on(
-            &root,
-            "source",
-            Spec::default(),
-            Arc::default(),
-            None,
-            Some(node),
-        )
-        .await?;
+        let mut store =
+            Store::open_on(&root, "source", Spec::default(), Arc::default(), Some(node)).await?;
         let row = record(15, 21, 1);
         store.begin().await?;
         store.committed(&row).await?;
@@ -5098,7 +4310,6 @@ mod transaction_tests {
                 name,
                 Spec::default(),
                 Arc::default(),
-                None,
                 Some(node.clone()),
             )
         };
@@ -5153,7 +4364,6 @@ mod transaction_tests {
             "source",
             Spec::default(),
             Arc::default(),
-            None,
             Some(node.clone()),
         )
         .await?;
@@ -5207,43 +4417,37 @@ mod transaction_tests {
     }
 
     #[tokio::test]
-    async fn capture_counts_shared_spill_once_and_honors_explicit_writer_quota() -> Result<()> {
+    async fn capture_charges_large_values_to_each_writer_and_releases_their_quota() -> Result<()> {
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let node = Node::start_with_layout(&root.join("engine"), false)?;
         let spec = Spec {
             disk_quota_bytes: 2 << 20,
-            ..Default::default()
+            ..Spec::default()
         };
-        let node = Node::start_with_layout(&root.join("engine"), false)?;
-        assert!(node.snapshot().get("disk_quota_bytes").is_none());
-        let mut cache = payloads::Cache::open(&root.join("payloads"))?;
-        Arc::get_mut(&mut cache).unwrap().bind_node(node.clone());
-        let bytes = vec![3; 1 << 20];
-        let hash = Sha256::digest(&bytes).into();
-        let x = cache.put(hash, &bytes)?;
-        let y = cache.put(hash, &bytes)?;
-        assert_eq!(node.snapshot()["spill_bytes"], x.bytes);
         let mut a =
-            Store::open_on(&root, "a", spec, Arc::default(), None, Some(node.clone())).await?;
+            Store::open_on(&root, "a", spec.clone(), Arc::default(), Some(node.clone())).await?;
+        let mut b = Store::open_on(&root, "b", spec, Arc::default(), Some(node.clone())).await?;
         let mut row = record(1, 10, 1);
         row.value = vec![4; 1100 << 10];
-        a.event_store_compression(Default::default());
-        let before = node.snapshot()["live_bytes"].as_u64().unwrap();
-        // A spill in another namespace cannot consume this feed's disk budget.
-        a.committed(&row).await?;
-        let live = node.snapshot()["live_bytes"].as_u64().unwrap();
-        assert!(live > a.spec.disk_quota_bytes);
+        for store in [&mut a, &mut b] {
+            store.event_store_compression(Default::default());
+            store.committed(&row).await?;
+        }
+        let cost = a.usage.live;
+        assert!(cost > row.value.len() as u64);
+        assert_eq!(node.snapshot()["live_bytes"], 2 * cost);
+        assert_eq!(node.snapshot()["spill_bytes"], 0);
         row.commit_ts = 11;
-        assert!(a.committed(&row).await.is_err());
+        assert!(a.committed(&row).await.unwrap_err().is::<Fatal>());
         assert_eq!(a.first(11).await?, Some(10));
-        assert!(a.batch(11, &[], None).await?.is_empty());
-        assert_eq!(node.snapshot()["live_bytes"], live);
-        drop(x);
-        assert_eq!(node.snapshot()["live_bytes"], live);
-        drop(y);
-        assert_eq!(node.snapshot()["live_bytes"], live - before);
+        assert_eq!(node.snapshot()["live_bytes"], 2 * cost);
         a.acknowledge(10).await?;
+        assert_eq!(node.snapshot()["live_bytes"], cost);
+        a.committed(&row).await?;
+        assert_eq!(b.batch(10, &[], None).await?[0].value, row.value);
+        drop((a, b));
         assert_eq!(node.snapshot()["live_bytes"], 0);
-        drop((a, cache, node));
+        drop(node);
         fs::remove_dir_all(root)?;
         Ok(())
     }
@@ -5266,7 +4470,6 @@ mod transaction_tests {
                 name,
                 Spec::default(),
                 Arc::default(),
-                None,
                 Some(node.clone()),
             )
         };
@@ -5332,7 +4535,6 @@ mod transaction_tests {
                 name,
                 Spec::default(),
                 Arc::default(),
-                None,
                 Some(node.clone()),
             )
         };
@@ -5402,7 +4604,6 @@ mod transaction_tests {
                 name,
                 Spec::default(),
                 Arc::default(),
-                None,
                 Some(node.clone()),
             )
         };
@@ -5530,15 +4731,8 @@ mod transaction_tests {
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         for txn in [false, true] {
             let node = Node::start_with_layout(&root, txn)?;
-            let mut store = Store::open_on(
-                &root,
-                "split",
-                Spec::default(),
-                Arc::default(),
-                None,
-                Some(node),
-            )
-            .await?;
+            let mut store =
+                Store::open_on(&root, "split", Spec::default(), Arc::default(), Some(node)).await?;
             let spans = (0..4)
                 .map(|n| crate::source::Span {
                     table_id: 2,

@@ -547,10 +547,13 @@ Each managed capture owns one [event store](architecture.md#capture-local-event-
 The default `sorter-lsm` backend uses four RocksDB shards with WAL disabled for event data.
 Each shard commits its own batch. The capture publishes the batch after all shards succeed. Builds with
 `sorter-btree` select redb. Preserve the confirmed checkpoint and required source history.
-The capture sizes the event store internally. RocksDB uses a shared 1 GiB block cache and up to
-four 64 MiB write buffers per shard (1 GiB total). The redb backend uses a 1 GiB cache. Queues, connections
-and other process allocations use additional memory. Large values can spill to disk
-without an additional resident payload cache.
+The capture sizes the event store internally. RocksDB shares a 1 GiB cache across SST blocks
+and blobs and uses up to four 64 MiB write buffers per shard (1 GiB total). Integrated BlobDB
+uses a 4 KiB threshold on the encoded value, a 64 MiB file target and Snappy compression.
+Blob garbage collection runs during compaction, so disk space can be reclaimed after the
+corresponding rows have left the live set. The capture's redb backend uses a 128 MiB page
+cache. A 32 KiB value with its key and metadata can occupy a 64 KiB leaf. Allow space for
+both prewrites and committed events. Queues, connections and other allocations use additional memory.
 
 The native API uses the changefeed's `memory-quota` (default 1 GiB). New managed feeds default to
 no sorter disk limit, represented by `disk_quota_bytes = 0` on the Rust API. Existing persisted
@@ -559,8 +562,10 @@ Monitor free space in the data directory and allow headroom for compaction and s
 A full filesystem can affect all feeds on that capture.
 
 Inspect `GET /api/rust/source/subscriptions` on each capture. The `node_store` object reports
-`backend`, `db_count`, `active_namespaces`, `live_bytes` (including `spill_bytes`) and
-cumulative `local_dispatches`. Several namespaces can occupy the same database. The cumulative
+`backend`, `db_count`, `active_namespaces`, `live_bytes` and cumulative `local_dispatches`.
+`live_bytes` accounts for the full encoded entries before engine compression, including
+values that RocksDB moves into blobs. The legacy `spill_bytes` field stays at zero.
+Several namespaces can occupy the same database. The cumulative
 `local_source_rows` and `local_source_bytes` count references admitted by each local reader.
 Two feeds borrowing 100 rows each add 200 to the row counter. The node charges the raw data once.
 Feed pending counters include borrowed rows, while per-feed disk usage covers its private storage.
