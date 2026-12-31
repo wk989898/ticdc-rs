@@ -50,6 +50,17 @@ jobs:
       - name: Verify Rust build
         run: cargo +1.94.0 ${{ matrix.cargo_args }}
 
+      - name: Test transaction ordering with redb alone
+        if: matrix.name == 'Classic redb'
+        run: |
+          flags=(--locked --no-default-features --features sorter-btree,sorter-txn)
+          deps=$(cargo +1.94.0 tree "${flags[@]}" --prefix none)
+          if grep -E '^(rocksdb|librocksdb-sys) ' <<< "$deps"; then
+            echo "The redb transaction build must not pull in RocksDB"
+            exit 1
+          fi
+          cargo +1.94.0 test "${flags[@]}" -- sorter::
+
       - name: Test failpoint injection and CPU profiling
         if: matrix.name == 'Classic RocksDB'
         run: cargo +1.94.0 test --locked --features failpoints,pprof -- --test-threads=1 failpoint pprof

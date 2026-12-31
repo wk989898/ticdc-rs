@@ -55,6 +55,11 @@ def caught_up(client, ts):
     wait_for(f"checkpoint >= {ts}", ready)
 
 
+def subscriptions(capture):
+    with urlopen(f"http://{capture['address']}/api/rust/source/subscriptions", timeout=5) as response:
+        return json.load(response)
+
+
 def blocked(down, captures, table, end_ts, commits):
     def applying():
         for capture in captures:
@@ -85,8 +90,7 @@ def exercise(case, up, down, first, second):
     case.wait_for(60, lambda: len(client.request("GET", "/captures")["items"]) == 3, interval=0.5)
     captures = client.request("GET", "/captures")["items"]
     for capture in captures:
-        with urlopen(f"http://{capture['address']}/api/rust/source/subscriptions", timeout=5) as response:
-            assert json.load(response)["node_store"]["sorter_txn"], "build with --features sorter-txn"
+        assert subscriptions(capture)["node_store"]["sorter_txn"], "build with --features sorter-txn"
     owner = next(node for node in captures if node["is_owner"])
     workers = [node for node in captures if not node["is_owner"]]
     client = Client(owner["address"])
@@ -115,6 +119,13 @@ def exercise(case, up, down, first, second):
     t3, _ = commit(up, ("d", 3))
     t4, _ = commit(up, ("c", 4), ("d", 4))
     assert t1 < t2 < t3 < t4
+    # Resume can reuse idle producers immediately. A partial window would
+    # block on B before the dispatcher could include the remaining commits.
+    wait_for("retained producers resolved through T4", lambda: all(
+        producer["resolved"] >= t4
+        for capture in captures
+        for producer in subscriptions(capture)["shared_producers"]
+    ))
     client.request("POST", FEED + "/resume", {})
     batch = blocked(down, captures, "b", t4, 4)
     assert batch["transaction_writer"] == 0, batch

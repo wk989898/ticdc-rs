@@ -61,11 +61,11 @@ target/debug/ticdc-rs server \
   --data-dir .ticdc-rs
 ```
 
-The default build dispatches SQL writes by table. For cross-table transactions, build with
-`cargo build --release --locked --features sorter-txn` and use that build on every capture.
-Each SQL changefeed then commits in upstream commit TSO order. The same server command works
-for both builds. See [sorter build feature](design/operations.md#sorter-build-feature)
-for the event ordering and configuration requirements of each build.
+The default build dispatches SQL writes by table. To commit cross-table transactions in
+upstream commit TSO order per SQL changefeed, enable `sorter-txn` on every capture.
+Use `cargo build --release --locked --features sorter-txn` for RocksDB or
+`cargo build --release --locked --no-default-features --features sorter-btree,sorter-txn` for redb.
+See [sorter build feature](design/operations.md#sorter-build-feature) for configuration requirements.
 
 In another terminal, create a source table and then create a managed changefeed. Leave the target table absent or
 empty for the initial snapshot.

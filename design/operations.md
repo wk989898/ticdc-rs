@@ -414,18 +414,25 @@ intended recovery point. [Redo CLI](../src/sinks/redo/mod.rs) ·
 | `--sorter-memory-quota-bytes` and `--sorter-disk-quota-bytes` | Managed per-feed sorter settings on the Rust CLI. |
 | `--disk-quota-bytes` | Redo capture archive log budget. Local cache, temporary decode files, and metadata can add disk usage. |
 
-To build with only the redb sorter, run `cargo build --locked --release --no-default-features --features sorter-btree`.
-
 ### Sorter build feature
 
-The Cargo feature selects the shared event-store layout and incremental SQL delivery policy.
-All captures with the same cluster ID must agree. Use the same server command for both builds.
-Check the active layout in `node_store.sorter_txn` at `GET /api/rust/source/subscriptions`.
+Choose the storage backend and SQL ordering mode independently. RocksDB (`sorter-lsm`) is the
+default backend. With `--no-default-features`, select either `sorter-btree` (redb) or `sorter-lsm`
+explicitly. Add `sorter-txn` to order transactions across tables on either backend.
 
-| Build command | Shared event store | Incremental MySQL and TiDB delivery |
+| Backend | Table ordering | Transaction ordering |
 | --- | --- | --- |
-| `cargo build --locked --release` | Physical table, then commit TSO | Table dispatchers may commit independently. |
-| `cargo build --locked --release --features sorter-txn` | Commit TSO, then start TSO and DML rank | DML may execute concurrently. Complete transactions commit in ascending commit TSO order per changefeed. |
+| RocksDB | `cargo build --locked --release` | `cargo build --locked --release --features sorter-txn` |
+| redb | `cargo build --locked --release --no-default-features --features sorter-btree` | `cargo build --locked --release --no-default-features --features sorter-btree,sorter-txn` |
+
+All captures with the same cluster ID must agree on the ordering mode. Use the same server
+command for all builds. Check `node_store.backend` and `node_store.sorter_txn` at
+`GET /api/rust/source/subscriptions`.
+
+| Ordering mode | Shared event store | Incremental MySQL and TiDB delivery |
+| --- | --- | --- |
+| Table (default) | Physical table, then commit TSO | Table dispatchers may commit independently. |
+| Transaction (`sorter-txn`) | Commit TSO, then start TSO and DML rank | DML may execute concurrently. Complete transactions commit in ascending commit TSO order per changefeed. |
 
 The build must match the sorter mode of every SQL changefeed in the cluster, including paused feeds.
 Transaction mode requires SQL redo disabled and `scheduler.enable-table-across-nodes = false`.
