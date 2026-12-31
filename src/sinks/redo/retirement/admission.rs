@@ -1,6 +1,7 @@
 //! Accept source-observed removal independently of the archive publication task.
 //! Admission retains a real Writer instance; it does not authorize its closure.
 use super::protocol::{Fact, Observation, Target};
+use crate::compat::collections::BTreeSet;
 use crate::{
     dispatcher::schema::{self, Descriptor},
     presence::Authority,
@@ -10,7 +11,7 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeSet, time::Duration};
+use std::time::Duration;
 
 pub(in crate::redo) const PATH: &str = "/api/rust/redo/dispatchers/retire";
 

@@ -360,7 +360,7 @@ pub struct Control {
     pub(crate) sql_batch: crate::sql_batch::Spec,
     pub(crate) sql_transport: crate::sql_transport::State,
     pub(crate) sql_tidb: Option<bool>,
-    pub table_replicating_ts: std::collections::BTreeMap<i64, u64>,
+    pub table_replicating_ts: crate::compat::collections::BTreeMap<i64, u64>,
     pub output_raw_change_event: bool,
     pub(crate) bdr_mode: bool,
     pub(crate) collector_batch: Option<source::collector_batch::Spec>,

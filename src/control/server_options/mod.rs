@@ -1,3 +1,4 @@
+use crate::compat::collections::BTreeMap;
 use anyhow::{bail, ensure, Context, Result};
 use std::{net::IpAddr, path::PathBuf};
 
@@ -72,7 +73,7 @@ impl Options {
             encryption: Some(Default::default()),
         };
         let mut config = None;
-        let mut flags = std::collections::BTreeMap::new();
+        let mut flags = BTreeMap::new();
         let mut args = args.iter();
         while let Some(arg) = args.next() {
             let (key, inline) = arg
@@ -203,7 +204,7 @@ impl Options {
     fn apply_config_with_flags(
         &mut self,
         text: &str,
-        flags: &std::collections::BTreeMap<String, String>,
+        flags: &BTreeMap<String, String>,
     ) -> Result<()> {
         let document = text
             .parse::<toml_edit::DocumentMut>()

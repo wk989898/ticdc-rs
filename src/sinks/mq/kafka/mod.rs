@@ -21,6 +21,7 @@ pub(crate) fn is_kafka(uri: &str) -> bool {
     uri.starts_with("kafka://") || uri.starts_with("kafka+ssl://")
 }
 
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     codec::Table,
     ddl::Fatal,
@@ -45,7 +46,6 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use sqlx::MySqlPool;
 use std::{
-    collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
@@ -1681,8 +1681,7 @@ impl Kafka {
             }
             let topic = self.route(&table.db, &table.name)?;
             let ready = self.ready_topic(&topic).await?;
-            let mut groups =
-                std::collections::BTreeMap::<usize, Vec<crate::mq::SnapshotRow<'_>>>::new();
+            let mut groups = BTreeMap::<usize, Vec<crate::mq::SnapshotRow<'_>>>::new();
             let plan = router.cached_plan(table, &plans)?;
             for values in rows {
                 let destination = plan.kafka_index(values.values, ts, ready.count as usize)?;

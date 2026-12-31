@@ -1,5 +1,6 @@
 //! Kerberos is implemented in Rust; each exchange stays in its isolated worker.
 use super::*;
+use crate::compat::collections::BTreeMap;
 use rskrb5::{
     client::{KdcProtocol, Principal, TokioClient, TokioKdcTransport},
     keytab::{EncryptionKey, Keytab},
@@ -7,7 +8,6 @@ use rskrb5::{
     Config,
 };
 use std::{
-    collections::BTreeMap,
     os::unix::ffi::OsStringExt,
     time::{Duration, SystemTime},
 };

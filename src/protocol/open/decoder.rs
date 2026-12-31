@@ -758,13 +758,13 @@ mod tests {
             .map(|line| serde_json::from_str(line).unwrap())
             .collect()
     }
-    fn cells(raw: &[u8]) -> std::collections::BTreeMap<i64, Option<&[u8]>> {
+    fn cells(raw: &[u8]) -> crate::compat::collections::BTreeMap<i64, Option<&[u8]>> {
         assert_eq!(&raw[..2], &[128, 0]);
         let n = u16::from_le_bytes(raw[2..4].try_into().unwrap()) as usize;
         let null = u16::from_le_bytes(raw[4..6].try_into().unwrap()) as usize;
         let ids = &raw[6..6 + n + null];
         let start = 6 + n + null + 2 * n;
-        let mut result = std::collections::BTreeMap::new();
+        let mut result = crate::compat::collections::BTreeMap::new();
         let mut last = 0;
         for (i, id) in ids.iter().enumerate() {
             let cell = if i < n {
@@ -896,6 +896,7 @@ mod tests {
                 );
                 assert_eq!(column.handle_key, column.flags & 2 != 0);
             }
+            drop(cells);
             assert_eq!(decoder.has_next().unwrap(), None);
             // Exercise the real producer from the same native row and catalog,
             // then decode its output through the same consumer used by the CLI.

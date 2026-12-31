@@ -1,8 +1,8 @@
 //! Reconstruct the consumer's synthetic TiDB columns from Canal mysqlType.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::compat::mysql::{self, identifier};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
 #[cfg(test)]
 use std::sync::OnceLock;
 

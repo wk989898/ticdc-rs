@@ -1,10 +1,11 @@
 //! Shared topic frontiers are committed before any resolved marker is sent.
+use crate::compat::collections::BTreeMap;
 use crate::ddl::Fatal;
 use crate::storage::group::{Owner, Scope, State};
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
 use sqlx::{MySqlConnection, MySqlPool};
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 mod scope_update;
 pub(crate) use scope_update::{apply_scope_update, plan_scope_update, ScopeUpdate};
 

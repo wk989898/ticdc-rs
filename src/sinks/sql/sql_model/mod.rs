@@ -1,10 +1,10 @@
 //! Native SQLmodel: arguments stay opaque while metadata selects their order.
 use crate::codec::quote;
+use crate::compat::collections::BTreeSet;
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeSet,
     fmt,
     sync::{Arc, Mutex, OnceLock},
 };
@@ -592,7 +592,7 @@ impl<V: Argument + fmt::Display> fmt::Display for RowChange<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
+    use crate::compat::collections::BTreeMap;
 
     #[derive(Clone, Debug, PartialEq, Eq)]
     struct Native(Value);

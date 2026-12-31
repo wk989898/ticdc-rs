@@ -1,6 +1,7 @@
 //! The native consistency-storage check: local/nfs write/read/delete file.test;
 //! external backends initialize and inspect the existence of `test`. A missing
 //! object is allowed. External credential discovery and requests share 3 seconds.
+use crate::compat::collections::BTreeMap;
 use crate::{
     compat::uri::Uri,
     filter::simple_lowercase,
@@ -17,7 +18,6 @@ use object_store::{
 };
 use reqwest::{Client, Response, Url};
 use std::{
-    collections::BTreeMap,
     ffi::OsString,
     os::unix::{
         ffi::OsStringExt,

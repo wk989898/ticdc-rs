@@ -955,7 +955,7 @@ mod original_registry_tests {
             assert_eq!(
                 ids.values()
                     .map(SchemaId::header)
-                    .collect::<std::collections::BTreeSet<_>>()
+                    .collect::<crate::compat::collections::BTreeSet<_>>()
                     .len(),
                 ids.len()
             );
@@ -1163,7 +1163,7 @@ mod original_registry_tests {
 
     #[tokio::test]
     async fn original_producer_inputs_match_registered_schemas_and_exact_payloads() {
-        use std::collections::BTreeMap;
+        use crate::compat::collections::BTreeMap;
         let f = fixture();
         let mut configs = BTreeMap::<(String, String), Value>::new();
         let controls = f["records"]

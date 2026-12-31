@@ -1,5 +1,6 @@
 //! Parsers and encoders shared by the API, configuration and replication protocols.
 
+pub(crate) mod collections;
 pub(crate) mod duration;
 pub(crate) mod escape;
 pub(crate) mod json;

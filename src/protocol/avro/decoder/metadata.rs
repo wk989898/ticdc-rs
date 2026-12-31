@@ -1,8 +1,8 @@
 use super::Datum;
+use crate::compat::collections::BTreeMap;
 use crate::compat::mysql::{self, identifier};
 use anyhow::{Context, Result};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 pub(super) struct Metadata {
     pub native: Value,

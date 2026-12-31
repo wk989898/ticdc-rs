@@ -1,12 +1,12 @@
 //! Fixed puller spans share a table checkpoint, but use independent TiKV
 //! request IDs, Region discovery bounds and lock-resolution progress.
 use super::{puller_options::Split, ActiveSubscription, Pipeline, Span, Subscription, Table};
+use crate::compat::collections::BTreeMap;
 use axum::{extract::Query, Json};
 use futures_util::{stream::FuturesUnordered, StreamExt};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
     sync::{
         atomic::{AtomicU64, Ordering},
         LazyLock, Mutex,

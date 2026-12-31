@@ -1,8 +1,8 @@
 //! CLI ReplicaConfig TOML -> native API JSON, using reflected upstream tags.
+use crate::compat::collections::BTreeMap;
 use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 #[derive(Deserialize)]

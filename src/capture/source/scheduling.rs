@@ -1,11 +1,9 @@
 //! Admission for initializing split replicas. Working streams do not consume
 //! capacity; every physical table and capture has an independent group.
 use super::regions::Split;
+use crate::compat::collections::BTreeMap;
 use anyhow::Result;
-use std::{
-    collections::BTreeMap,
-    sync::{Arc, Mutex, Weak},
-};
+use std::sync::{Arc, Mutex, Weak};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 type Groups = BTreeMap<(String, i64), Weak<Semaphore>>;

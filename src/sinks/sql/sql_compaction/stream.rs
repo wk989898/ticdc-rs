@@ -1,4 +1,5 @@
 use super::{Change, Event, Prepared};
+use crate::compat::collections::BTreeMap;
 use crate::{
     audit,
     cdcpb::event::Row as Raw,
@@ -11,7 +12,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use sqlx::MySqlConnection;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Default)]
 struct Summary {
@@ -1054,9 +1055,9 @@ pub(crate) async fn stream(
 mod schema_version_tests {
     //! Reference event identities through the actual sorter, DDL window and physical-table grouper.
     use super::*;
+    use crate::compat::collections::{BTreeMap, BTreeSet};
     use crate::sorter;
     use serde_json::{json, Value};
-    use std::collections::{BTreeMap, BTreeSet};
 
     #[test]
     fn target_validation_visits_each_logical_table_once_per_range() {

@@ -1,4 +1,5 @@
 //! Reuse a verified target shape only inside one ordered delivery window.
+use crate::compat::collections::BTreeSet;
 use crate::{codec::Table, worker::Control};
 use anyhow::Result;
 use futures_util::TryStreamExt;
@@ -157,11 +158,11 @@ impl Probe {
         }
     }
 
-    pub(crate) fn for_parallel(tables: &[&Table], ids: &std::collections::BTreeSet<usize>) -> Self {
+    pub(crate) fn for_parallel(tables: &[&Table], ids: &BTreeSet<usize>) -> Self {
         Self::new(tables, ids.iter().copied().collect(), true)
     }
 
-    pub(crate) fn covers(&self, ids: &std::collections::BTreeSet<usize>) -> bool {
+    pub(crate) fn covers(&self, ids: &BTreeSet<usize>) -> bool {
         self.check_triggers && self.ids.iter().eq(ids.iter())
     }
 }
@@ -232,10 +233,10 @@ mod tests {
     #[test]
     fn parallel_probe_encodes_names_and_requires_the_same_tables() {
         let table = Table::absent("a'b", r"t\中");
-        let ids = std::collections::BTreeSet::from([0]);
+        let ids = BTreeSet::from([0]);
         let probe = Probe::for_parallel(&[&table], &ids);
         assert!(probe.covers(&ids));
-        assert!(!probe.covers(&std::collections::BTreeSet::from([1])));
+        assert!(!probe.covers(&BTreeSet::from([1])));
         assert!(probe
             .sql
             .ends_with("((_utf8mb4 X'612762',_utf8mb4 X'745ce4b8ad'))"));
@@ -277,7 +278,7 @@ mod tests {
             .await?
             .is_empty());
         window.ddl_checked = true;
-        let probe = Probe::for_parallel(&tables, &std::collections::BTreeSet::from([0, 1]));
+        let probe = Probe::for_parallel(&tables, &BTreeSet::from([0, 1]));
         assert!(!window.matches(&mut tx, &probe, 1).await?);
         assert!(window.matches(&mut tx, &probe, 4096).await?);
         assert!(window

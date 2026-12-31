@@ -1,8 +1,8 @@
 //! Upgrade compatibility for committed, nonadjacent pre-Coordinator ranges.
 //! New dispatchers report completion in memory and never insert SQL receipts.
+use crate::compat::collections::BTreeMap;
 use anyhow::{ensure, Result};
 use sqlx::{MySql, MySqlConnection, QueryBuilder};
-use std::collections::BTreeMap;
 
 pub(super) async fn pending(
     down: &mut MySqlConnection,

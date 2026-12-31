@@ -7,11 +7,9 @@ use super::{
     regions::Split,
     Pd, Span,
 };
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{ensure, Result};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 pub(crate) const PERIOD: Duration = Duration::from_secs(2);
 #[derive(Clone)]

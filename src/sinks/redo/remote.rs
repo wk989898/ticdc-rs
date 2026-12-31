@@ -4,6 +4,7 @@ use super::{
     archive::{self, Meta},
     codec, msgpack,
 };
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{ensure, Context, Result};
 use object_store::{
     path::Path as ObjectPath, Attribute, Attributes, GetOptions, ObjectMeta, ObjectStore, PutMode,
@@ -12,7 +13,6 @@ use object_store::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},

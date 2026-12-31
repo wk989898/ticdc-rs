@@ -1,5 +1,6 @@
 //! Statically linked sink plugins. URI selection and runtime construction share
 //! the same registry while persisted bindings retain their original formats.
+use crate::compat::collections::BTreeMap;
 use crate::{
     cdcpb::event::Row,
     codec::Table,
@@ -12,7 +13,7 @@ use anyhow::{bail, ensure, Context, Result};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::sync::OnceLock;
 
 #[cfg(feature = "failpoints")]
 mod audit_file;

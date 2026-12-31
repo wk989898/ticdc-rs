@@ -1,11 +1,12 @@
 //! Registry-backed Avro consumption keeps decoded rows independent of input buffers.
 use super::{Codec, Config, Datum, Registry, SchemaId};
+use crate::compat::collections::BTreeMap;
 use crate::open::decoder::SharedTables;
 pub use crate::open::decoder::{Blocked, Column, MessageType, RowKind, Scalar};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 mod command;
 mod metadata;
@@ -335,8 +336,8 @@ impl DmlMessage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use base64::{engine::general_purpose::STANDARD, Engine};
-    use std::collections::BTreeMap;
 
     fn fixture() -> Value {
         serde_json::from_str(include_str!(

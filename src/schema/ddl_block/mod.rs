@@ -14,7 +14,7 @@ pub(crate) fn validate(spans: &[String], ts: u64) -> Result<()> {
     ensure!(
         spans
             .iter()
-            .collect::<std::collections::BTreeSet<_>>()
+            .collect::<crate::compat::collections::BTreeSet<_>>()
             .len()
             == spans.len(),
         "duplicate DDL participant"

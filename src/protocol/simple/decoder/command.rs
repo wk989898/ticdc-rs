@@ -1,8 +1,8 @@
 use super::*;
+use crate::compat::collections::BTreeMap;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
 use std::{
-    collections::BTreeMap,
     io::{self, BufRead, Read, Write},
     time::Duration,
 };

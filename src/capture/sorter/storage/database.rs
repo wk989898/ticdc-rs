@@ -2,10 +2,11 @@
 //! key prefix until the last reader releases it. The engine never exposes
 //! physical keys to the sorter, including cursors and range tombstones.
 use super::{backend, failure, Memory, Routing, Slice, Transaction, Usage};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::Result;
 use std::{
     cmp::Ordering,
-    collections::{BTreeMap, HashSet},
+    collections::HashSet,
     ops::Range,
     path::{Path, PathBuf},
     sync::{
@@ -143,7 +144,7 @@ pub(in crate::sorter) struct Database {
     // A failed shard can leave a partial physical batch. Fence this namespace
     // until the last reader drops it and recovery allocates a fresh prefix.
     failed: std::sync::RwLock<bool>,
-    pub(in crate::sorter) tables: std::sync::RwLock<std::collections::BTreeSet<u64>>,
+    pub(in crate::sorter) tables: std::sync::RwLock<BTreeSet<u64>>,
     live: AtomicU64,
     shared: bool,
     writer: Option<PathBuf>,

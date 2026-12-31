@@ -390,7 +390,7 @@ mod admission_tests {
             let mut all = roles.clone();
             all.push(Role::DdlGate.key(&feed));
             all.sort();
-            let mut tokens = std::collections::BTreeSet::new();
+            let mut tokens = crate::compat::collections::BTreeSet::new();
             let mut epoch = None;
             for role in &all {
                 let (holder, saved_epoch, witness): (u64, u64, Vec<u8>) = sqlx::query_as(

@@ -2,6 +2,7 @@
 //! A live managed maintainer may retain a proven complete raw prefix;
 //! other subscriptions discard their cache and scan TiKV from the sink TSO.
 use self::storage::Index;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{cdcpb::event::Row as EventRow, ddl::Fatal};
 use anyhow::{ensure, Context, Result};
 use prost::Message;
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::HashSet,
     fs::{self, File, OpenOptions},
     path::{Path, PathBuf},
     sync::{

@@ -281,7 +281,7 @@ impl Router {
         tables: impl IntoIterator<Item = (&'a str, &'a str)>,
         default: &str,
     ) -> Result<Vec<String>> {
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = crate::compat::collections::BTreeSet::new();
         let mut topics = Vec::new();
         for (db, table) in tables {
             let topic = self.topic(db, table, default)?;

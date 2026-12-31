@@ -2,8 +2,8 @@
 //! append table replacements and tombstones. The shared head is the sole
 //! visibility boundary, including across capture replacement and reset.
 use super::*;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::presence::SchemaRecord;
-use std::collections::{BTreeMap, BTreeSet};
 
 const MAGIC: &[u8] = b"TSCH\x02";
 const SNAPSHOT_INTERVAL: usize = 64;

@@ -274,6 +274,7 @@ impl Authentication for Provider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use axum::{
         body::Bytes,
         extract::State,
@@ -281,12 +282,9 @@ mod tests {
         Json, Router,
     };
     use serde_json::json;
-    use std::{
-        collections::BTreeMap,
-        sync::{
-            atomic::{AtomicUsize, Ordering},
-            Arc,
-        },
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
     };
 
     struct CredentialsFile(PathBuf);

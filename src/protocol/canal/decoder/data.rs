@@ -1,8 +1,8 @@
 use super::{schema, value, wire};
+use crate::compat::collections::BTreeMap;
 use crate::open::decoder::Scalar;
 use anyhow::Result;
 use serde_json::Value;
-use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub(super) enum Cell {

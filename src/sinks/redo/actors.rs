@@ -1,6 +1,7 @@
 //! Capture-local redo execution objects, shared by native log writers and SQL
 //! replay. Installed assignments own a serial execution queue even while idle.
 use super::{archive::Meta, ranges::Shape};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{presence::Authority, source::layout};
 use anyhow::{ensure, Context, Result};
 use axum::{
@@ -12,7 +13,6 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex,
@@ -106,7 +106,7 @@ pub(crate) fn include_scheduled_ranges(
     roles: &mut BTreeMap<String, (String, i64)>,
 ) -> Result<()> {
     let owner = super::apply::session_feed(meta)?;
-    let mut scheduled = std::collections::BTreeSet::new();
+    let mut scheduled = BTreeSet::new();
     let mut include = |shape: Shape, physical: i64| -> Result<()> {
         let role = role_for(kind, owner, &shape)?;
         ensure!(
@@ -865,7 +865,7 @@ async fn activate_writer_cohort(
     let unique_roles = requests
         .iter()
         .map(|request| request.role.as_str())
-        .collect::<std::collections::BTreeSet<_>>()
+        .collect::<BTreeSet<_>>()
         .len();
     if requests.is_empty()
         || requests.len() > crate::presence::MAX_AUTHORITY_COHORT
@@ -1128,7 +1128,7 @@ mod tests {
             .iter()
             .take(WRITER_TABLE_CONCURRENCY)
             .map(|(table, _)| *table)
-            .collect::<std::collections::BTreeSet<_>>();
+            .collect::<BTreeSet<_>>();
         let first = Arc::new(first);
         let barrier = Arc::new(tokio::sync::Barrier::new(WRITER_TABLE_CONCURRENCY));
         let active = Arc::new(AtomicUsize::new(0));

@@ -1,9 +1,10 @@
 //! The pinned Simple Avro schema uses a root union and named payload records.
+use crate::compat::collections::BTreeMap;
 use crate::large_message::Compression;
 use anyhow::{bail, ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Map, Value};
-use std::{collections::BTreeMap, io::Read, sync::OnceLock};
+use std::{io::Read, sync::OnceLock};
 
 pub(super) fn decompress(method: Compression, bytes: &[u8], limit: usize) -> Result<Vec<u8>> {
     let result = match method {

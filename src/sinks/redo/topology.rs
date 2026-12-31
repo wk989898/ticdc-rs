@@ -1,6 +1,7 @@
 //! Accepted Writer topology is durable intent, not an active range revision.
 //! The active layout changes only after the real retiring queues have drained.
 use super::{actors, archive::Meta, ranges::Shape};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     presence::Authority,
     source::layout::{self, Layout, Plan, Replica},
@@ -8,7 +9,6 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 mod driver;
 pub(in crate::redo) use driver::inventory;
 pub(crate) use driver::{advance, bootstrap};
@@ -248,7 +248,7 @@ pub(crate) async fn stage(
         .keys()
         .chain(next.tables.keys())
         .copied()
-        .collect::<std::collections::BTreeSet<_>>()
+        .collect::<BTreeSet<_>>()
     {
         let before = current.tables.get(&table).cloned();
         let after = next.tables.get(&table).cloned();

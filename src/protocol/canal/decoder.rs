@@ -376,8 +376,8 @@ fn columns(metadata: &schema::Schema, values: &data::Data) -> Result<Vec<Column>
 mod claim_order_tests {
     use super::*;
     use crate::claim_check::{Reader, Spec};
+    use crate::compat::collections::BTreeMap;
     use serde_json::json;
-    use std::collections::BTreeMap;
 
     #[tokio::test]
     async fn native_inner_failures_preserve_allocator_cache_and_snapshot_io_order() {
@@ -737,8 +737,8 @@ mod claim_tests {
 #[cfg(test)]
 mod json_tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use serde_json::json;
-    use std::collections::BTreeMap;
 
     pub(super) fn event(event: &DmlEvent) -> Value {
         let columns = |columns: &Option<Vec<Column>>| {
@@ -1008,9 +1008,9 @@ mod snapshot_tests {
 #[cfg(test)]
 mod stream_tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use crate::open::decoder::Scalar;
     use serde_json::json;
-    use std::collections::BTreeMap;
 
     fn native_row_kind(kind: RowKind) -> u64 {
         match kind {
@@ -2398,6 +2398,7 @@ mod original_large_tests {
 #[cfg(test)]
 mod original_e2e_tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use crate::{
         canal::{self, row_batch, Config},
         claim_check::{Publisher, Reader, Spec},
@@ -2406,7 +2407,6 @@ mod original_e2e_tests {
     };
     use base64::{engine::general_purpose::STANDARD, Engine};
     use std::{
-        collections::BTreeMap,
         io::{BufRead, BufReader, Read},
         path::Path,
     };

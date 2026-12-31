@@ -1,5 +1,6 @@
 //! TiDB BR S3 URI extraction used by native redo. Keep the original URI for
 //! archive identity; backend options follow ParseBackend, rather than URL forms.
+use crate::compat::collections::BTreeMap;
 use crate::{compat::uri::Uri, filter::simple_lowercase};
 use anyhow::{ensure, Context, Result};
 use axum::http::{Method, Request};
@@ -9,7 +10,7 @@ use object_store::{
     ClientOptions, RetryConfig,
 };
 use serde::Serialize;
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 
 #[path = "role.rs"]
 mod role;

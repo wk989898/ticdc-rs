@@ -6,6 +6,7 @@ use super::{
     kms::{self, KmsClient},
     Aes256CtrCipher, Cipher, Config, EncryptionMeta, TiKvEncryptionHttpClient,
 };
+use crate::compat::collections::BTreeMap;
 use crate::source::Pd;
 use anyhow::{ensure, Context, Result};
 use aws_lc_rs::{
@@ -13,7 +14,6 @@ use aws_lc_rs::{
     hkdf,
 };
 use std::{
-    collections::BTreeMap,
     sync::{Arc, RwLock},
     time::{Duration, Instant},
 };

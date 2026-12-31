@@ -1,3 +1,4 @@
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     cdcpb::{self, change_data_client::ChangeDataClient, event::Event},
     codec::Table,
@@ -12,7 +13,7 @@ use sqlx::MySqlConnection;
 use sqlx::Row as _;
 use std::sync::{atomic::Ordering, Arc};
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet, VecDeque},
+    collections::{HashSet, VecDeque},
     time::Duration,
 };
 use tokio::{

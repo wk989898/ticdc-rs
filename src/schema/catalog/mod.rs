@@ -3544,7 +3544,7 @@ pub(crate) async fn progress_retaining(
     feed: &str,
     catalog: &Catalog,
     ts: u64,
-    active: Option<&std::collections::BTreeSet<String>>,
+    active: Option<&crate::compat::collections::BTreeSet<String>>,
 ) -> Result<()> {
     update_checkpoints(down, &checkpoint_keys(feed, catalog), ts).await?;
     crate::syncpoint::retire_pending(down, feed, ts).await?;
@@ -4646,7 +4646,7 @@ mod route_test {
             .context("SQL peer port missing")?
             .parse()?;
         let pid = actor.process.id();
-        let mut sockets = std::collections::BTreeSet::new();
+        let mut sockets = crate::compat::collections::BTreeSet::new();
         for fd in std::fs::read_dir(format!("/proc/{pid}/fd"))? {
             if let Ok(link) = std::fs::read_link(fd?.path()) {
                 let link = link.to_string_lossy();
@@ -5212,10 +5212,8 @@ mod status_test {
 mod native_rename_test {
     //! Actual catalog entry; private SQL data and a bootstrapped independent PD.
     use super::*;
-    use std::{
-        collections::BTreeMap,
-        sync::{LazyLock, Mutex},
-    };
+    use crate::compat::collections::BTreeMap;
+    use std::sync::{LazyLock, Mutex};
     use tokio::sync::oneshot;
 
     struct Pause {
@@ -6015,7 +6013,7 @@ mod immutable_metadata_tests {
 #[cfg(test)]
 mod progress_tests {
     use super::*;
-    use std::collections::BTreeMap;
+    use crate::compat::collections::BTreeMap;
 
     async fn observed(down: &mut MySqlConnection, feed: &str) -> BTreeMap<String, u64> {
         sqlx::query_as::<_, (String, u64)>(
@@ -7006,7 +7004,7 @@ mod tests {
                 .unwrap()
                 .iter()
                 .map(|table| table.name.clone())
-                .collect::<std::collections::BTreeSet<_>>();
+                .collect::<crate::compat::collections::BTreeSet<_>>();
             assert!(names.contains("a") && names.contains("b"));
         }
     }
@@ -7493,7 +7491,7 @@ mod routing_test {
 mod participant_read_test {
     //! Actual catalog entry, real SQL/PD and the production HTTP dispatcher.
     use super::*;
-    use std::collections::{BTreeMap, BTreeSet};
+    use crate::compat::collections::{BTreeMap, BTreeSet};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[tokio::test]

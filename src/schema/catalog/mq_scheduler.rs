@@ -2,6 +2,7 @@
 //! Measured raw bytes are accepted only after their entire MQ window commits;
 //! Source receive frontiers and public inventory counts never authorize progress.
 use super::{Catalog, Config, Pd};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     codec::Table,
     pipeline::Pipeline,
@@ -13,11 +14,7 @@ use crate::{
 use anyhow::Result;
 #[cfg(test)]
 use prost::Message;
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-    time::Instant,
-};
+use std::{sync::Arc, time::Instant};
 
 struct Range {
     table: i64,

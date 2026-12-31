@@ -780,7 +780,7 @@ pub(crate) mod routing_tests {
 #[cfg(test)]
 mod binding_test {
     use super::*;
-    use std::collections::BTreeMap;
+    use crate::compat::collections::BTreeMap;
     use std::sync::{LazyLock, Mutex};
     use tokio::sync::Barrier;
 

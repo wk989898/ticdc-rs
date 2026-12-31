@@ -1,9 +1,7 @@
 //! Capture-local options for the raw TiKV subscription request queue.
+use crate::compat::collections::BTreeMap;
 use anyhow::{ensure, Context, Result};
-use std::{
-    collections::BTreeMap,
-    sync::{Arc, Mutex, OnceLock, Weak},
-};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use tokio::sync::Semaphore;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]

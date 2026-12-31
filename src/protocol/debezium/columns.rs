@@ -347,7 +347,7 @@ pub(super) struct Projection {
 }
 impl Projection {
     pub fn new(table: &Table, keys: bool, selector: Option<&crate::filter::ColumnFilter>) -> Self {
-        let mut fields = std::collections::BTreeMap::new();
+        let mut fields = crate::compat::collections::BTreeMap::new();
         for (index, col) in table.columns.iter().enumerate() {
             if keys {
                 if !table.keys.iter().any(|(k, _)| *k == index) {

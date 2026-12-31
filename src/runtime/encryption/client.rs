@@ -121,7 +121,7 @@ mod tests {
     };
     use prost::Message;
     use std::{
-        collections::BTreeMap,
+        collections::HashMap,
         sync::{Arc, Mutex},
     };
 
@@ -160,8 +160,8 @@ mod tests {
         current: Option<EpochPb>,
         #[prost(message, optional, tag = "3")]
         master_key: Option<MasterPb>,
-        #[prost(btree_map = "uint32, message", tag = "4")]
-        data_keys: BTreeMap<u32, DataKeyPb>,
+        #[prost(map = "uint32, message", tag = "4")]
+        data_keys: HashMap<u32, DataKeyPb>,
         #[prost(message, repeated, tag = "5")]
         history: Vec<EpochPb>,
     }
@@ -185,7 +185,7 @@ mod tests {
                     vec![1, 2, 3, 4]
                 },
             }),
-            data_keys: BTreeMap::from([(
+            data_keys: HashMap::from([(
                 0x010203,
                 DataKeyPb {
                     ciphertext: if first {

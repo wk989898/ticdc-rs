@@ -4,10 +4,10 @@
 use crate::{ddl::Fatal, kafka::Spec, kafka_compression::Compression, message::Message};
 mod automatic;
 mod sasl;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{ensure, Context, Result};
 use rdkafka::error::{KafkaError, RDKafkaErrorCode};
 use std::{
-    collections::BTreeMap,
     sync::{
         atomic::{AtomicI32, Ordering},
         Arc,
@@ -1057,7 +1057,7 @@ impl Client {
                         .brokers
                         .values()
                         .chain(self.seeds.iter())
-                        .collect::<std::collections::BTreeSet<_>>();
+                        .collect::<BTreeSet<_>>();
                     self.connections
                         .lock()
                         .await
@@ -1069,6 +1069,7 @@ impl Client {
                         .lock()
                         .await
                         .retain(|address, _| addresses.contains(address));
+                    drop(addresses);
                     return Ok(metadata);
                 }
                 Err(e) => last = Some(e),

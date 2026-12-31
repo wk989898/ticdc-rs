@@ -2,12 +2,13 @@
 //! high watermark observed at startup; preserve raw Open Protocol bytes.
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use bbtree::unsync::BBTreeMap;
 use rdkafka::{
     config::ClientConfig,
     consumer::{Consumer, StreamConsumer},
     Message, Offset, TopicPartitionList,
 };
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
@@ -21,7 +22,7 @@ async fn main() -> Result<()> {
         .set("enable.auto.commit", "false")
         .set("enable.partition.eof", "false")
         .create()?;
-    let mut ends = BTreeMap::new();
+    let mut ends = BBTreeMap::new();
     let mut assignment = TopicPartitionList::new();
     for topic in args[2].split(',') {
         let meta = consumer.fetch_metadata(Some(topic), Duration::from_secs(5))?;

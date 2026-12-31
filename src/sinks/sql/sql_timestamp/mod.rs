@@ -2,6 +2,7 @@
 //! Row delivery remains UTC; DDL temporarily uses the explicit or inherited
 //! target session zone. With an omitted zone, native TiCDC still parses DATETIME
 //! origin defaults in UTC, independently of that target session zone.
+use crate::compat::collections::BTreeSet;
 use crate::{codec::Column, ddl::Ddl};
 use anyhow::{ensure, Context, Result};
 use chrono::{NaiveDateTime, Offset, TimeZone, Timelike};
@@ -13,7 +14,7 @@ use sqlparser::{
     tokenizer::{Span, Token, Tokenizer},
 };
 use sqlx::{Executor, MySqlConnection};
-use std::{collections::BTreeSet, sync::OnceLock};
+use std::sync::OnceLock;
 
 static SERVER_ZONE: OnceLock<Tz> = OnceLock::new();
 

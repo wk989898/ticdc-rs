@@ -1,11 +1,9 @@
 //! Native changefeed CLI policy with the API calls of the reference CLI.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use reqwest::{Client as HttpClient, Method, Url};
 use serde_json::{json, Value};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    io::{BufRead, Write},
-};
+use std::io::{BufRead, Write};
 
 #[derive(Clone, Debug)]
 pub(super) struct Options {

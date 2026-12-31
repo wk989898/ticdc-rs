@@ -348,7 +348,7 @@ mod tests {
         assert_eq!(
             ids.iter()
                 .copied()
-                .collect::<std::collections::BTreeSet<_>>()
+                .collect::<crate::compat::collections::BTreeSet<_>>()
                 .len(),
             expected as usize
         );
@@ -600,7 +600,7 @@ mod tests {
             .await
             .unwrap();
         let connection = id(&mut session).await;
-        let mut tokens = std::collections::BTreeSet::new();
+        let mut tokens = crate::compat::collections::BTreeSet::new();
         for role in &roles {
             let (owner, token): (u64, Vec<u8>) = sqlx::query_as("SELECT session_id,token FROM tidb_cdc.worker_connections WHERE feed=? AND session_id=?")
             .bind(role.as_bytes()).bind(connection).fetch_one(&mut *observer).await.unwrap();

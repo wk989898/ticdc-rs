@@ -1,4 +1,5 @@
 //! TiDB table-filter patterns: the last matching rule wins.
+use crate::compat::collections::BTreeSet;
 use anyhow::{bail, ensure, Context, Result};
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
@@ -105,8 +106,8 @@ impl Spec {
 
     /// A conservative schema scope for sinks shared by independent feeds.
     /// Exclusions can narrow a schema but can never introduce a new one.
-    pub(crate) fn literal_schemas(&self) -> Option<std::collections::BTreeSet<String>> {
-        let mut schemas = std::collections::BTreeSet::new();
+    pub(crate) fn literal_schemas(&self) -> Option<BTreeSet<String>> {
+        let mut schemas = BTreeSet::new();
         for rule in &self.rules {
             let text = rule.trim_matches([' ', '\t']);
             if text.is_empty() || text.starts_with(['#', '!']) {
@@ -481,7 +482,7 @@ mod pinned_scope_tests {
     fn default_custom_and_table_filters_preserve_original_calls() {
         let data = fixture();
         assert_eq!(data["commit"], "07713a9579ca948514e5e208cb8aa81a2afc6790");
-        let mut roots = std::collections::BTreeSet::new();
+        let mut roots = BTreeSet::new();
         let (mut constructors, mut tables, mut schemas) = (0, 0, 0);
         for row in data["observations"].as_array().unwrap() {
             if row["kind"] == "system" {
@@ -510,7 +511,7 @@ mod pinned_scope_tests {
         assert_eq!((constructors, tables, schemas), (16, 38, 1));
         assert_eq!(
             roots,
-            std::collections::BTreeSet::from([
+            BTreeSet::from([
                 "TestShouldUseDefaultRules",
                 "TestShouldUseCustomRules",
                 "TestShouldIgnoreTable",

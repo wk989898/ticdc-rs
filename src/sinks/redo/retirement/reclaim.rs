@@ -7,13 +7,14 @@ use super::{
     protocol::Fact,
     read, store, Keeper,
 };
+use crate::compat::collections::BTreeMap;
 use crate::{
     presence::Authority,
     redo::{managed, Location, Meta},
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{fs, path::Path};
 
 const MANIFEST: &str = "cleanup.json";
 const MAX_MANIFEST: u64 = 2 << 20;

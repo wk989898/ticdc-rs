@@ -1,7 +1,7 @@
 //! Persisted publication frontier for feeds writing to one storage dataset.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const PATH: &str = "_ticdc_rs/storage-group.json";
 

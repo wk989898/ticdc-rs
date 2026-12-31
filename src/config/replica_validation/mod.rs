@@ -930,7 +930,7 @@ mod pinned_sink_config_tests {
         let data = fixture();
         let mut validations = 0;
         let mut getters = 0;
-        let mut roots = std::collections::BTreeSet::new();
+        let mut roots = crate::compat::collections::BTreeSet::new();
         for row in data["observations"].as_array().unwrap() {
             if row["kind"] == "csv" {
                 continue;

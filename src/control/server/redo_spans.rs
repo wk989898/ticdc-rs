@@ -1,10 +1,10 @@
 //! Native mode 0 selects SQL replay, mode 1 selects native redo log writers.
 use super::*;
+use crate::compat::collections::BTreeMap;
 use crate::{
     catalog::Catalog,
     source::layout::{Layout, Plan, Replica},
 };
-use std::collections::BTreeMap;
 fn writer(mode: Option<&str>) -> bool {
     mode.and_then(|s| s.parse::<i64>().ok()) == Some(1)
 }

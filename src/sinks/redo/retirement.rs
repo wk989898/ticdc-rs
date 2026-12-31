@@ -1,12 +1,12 @@
 //! Retain acknowledged row bytes outside ordinary unpublished-file cleanup.
 //! A retained segment alone is not a source EOF or permission to close a Writer.
 use super::{codec, distributed::Written, Compression};
+use crate::compat::collections::BTreeSet;
 use crate::{codec::Table, source::Span};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeSet,
     fs::{self, File},
     io::{Cursor, Read, Write},
     os::unix::fs::MetadataExt,
@@ -716,7 +716,7 @@ mod tests {
         assert_eq!(reader.meta().await.unwrap().resolved, 20);
         let rows = reader.batch(20, 0, 1 << 20).await.unwrap();
         assert_eq!(rows.len(), 3);
-        let mut counts = std::collections::BTreeMap::new();
+        let mut counts = crate::compat::collections::BTreeMap::new();
         for (_, record) in rows {
             let schema = record.extension().unwrap().unwrap().schema.unwrap();
             let id = Table::from_value(&schema, "", "").unwrap().id;

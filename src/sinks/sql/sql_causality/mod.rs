@@ -1,7 +1,7 @@
 //! Conflict keys from the pinned native MySQL sink, including both row images.
+use crate::compat::collections::BTreeSet;
 use crate::{cdcpb::event::Row, codec::Table};
 use anyhow::{Context, Result};
-use std::collections::BTreeSet;
 
 struct Part {
     offset: usize,

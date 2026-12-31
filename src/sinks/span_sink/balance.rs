@@ -1,5 +1,6 @@
 //! Default-group physical span count balancing, owned by a feed maintainer.
 use super::*;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     catalog::Catalog,
     dispatcher::Target,
@@ -8,10 +9,7 @@ use crate::{
 };
 use rand::seq::SliceRandom;
 use sqlx::{Connection, Row};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::Duration,
-};
+use std::time::Duration;
 use tokio::{sync::watch, task::JoinHandle};
 
 use crate::source::default_balance::{self, Gate, PERIOD};

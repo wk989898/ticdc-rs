@@ -1,9 +1,9 @@
 //! An explicit offline cutover of the legacy Rust control database.
 //! Captures using the old binary must be stopped before this command runs.
+use crate::compat::collections::BTreeSet;
 use anyhow::{ensure, Context, Result};
 use serde::Serialize;
 use sqlx::{Executor, MySqlConnection};
-use std::collections::BTreeSet;
 
 const LOCK: &str = "ticdc-rs:sql-metadata-schema-migration";
 const TABLES: &[&str] = &[

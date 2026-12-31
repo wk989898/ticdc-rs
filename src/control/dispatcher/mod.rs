@@ -16,12 +16,12 @@ use axum::{
 use prost::Message;
 mod local;
 mod slow;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 pub(crate) use local::Readers;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::Connection;
 use std::{
-    collections::{BTreeMap, BTreeSet},
     path::PathBuf,
     sync::{Arc, Mutex, Weak},
     time::Duration,

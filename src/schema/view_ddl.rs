@@ -1,4 +1,5 @@
 //! Views carry DDL metadata, but never own row ranges or replication keys.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     codec::{quote, Table},
     ddl::Ddl,
@@ -16,7 +17,7 @@ use sqlparser::{
     tokenizer::{Token, Tokenizer},
 };
 use sqlx::{MySqlConnection, Row};
-use std::{collections::BTreeMap, ops::ControlFlow};
+use std::ops::ControlFlow;
 
 // TiDB's stored SELECT wraps individual table operands as well as joins.
 // Delegate all MySQL behavior and retain token spans for name projection.
@@ -531,7 +532,7 @@ fn canonical(sql: &str, charset: &str, columns: Columns) -> Result<Query> {
 }
 
 async fn columns(down: &mut MySqlConnection, definitions: &[&str]) -> Result<Columns> {
-    let mut tables = std::collections::BTreeSet::new();
+    let mut tables = BTreeSet::new();
     for definition in definitions {
         let query = select(definition)?;
         let _ = sqlparser::ast::visit_relations(&query, |name| {

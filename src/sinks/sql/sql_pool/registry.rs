@@ -1,10 +1,10 @@
 //! Retain independent data/control pools across dispatcher requests while
 //! the feed's coordinator assignment and downstream configuration are unchanged.
 use super::Pool;
+use crate::compat::collections::BTreeMap;
 use crate::presence::Authority;
 use anyhow::{ensure, Context, Result};
 use std::{
-    collections::BTreeMap,
     sync::{Arc, Mutex},
     time::Duration,
 };

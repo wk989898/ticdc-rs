@@ -1,8 +1,8 @@
 //! The DML pool and global statement cache. Transaction references retain an
 //! evicted statement and all its physical bindings until COMMIT/ROLLBACK drains.
+use crate::compat::collections::BTreeMap;
 use sqlx::{mysql::MySqlOwnedStatement, Connection, MySqlConnection};
 use std::{
-    collections::BTreeMap,
     ops::{Deref, DerefMut},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},

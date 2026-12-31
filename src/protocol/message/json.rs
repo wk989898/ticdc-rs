@@ -107,7 +107,7 @@ pub(crate) fn offsets(table: &Table, selector: Option<&crate::filter::ColumnFilt
         .enumerate()
         .filter(|(_, c)| !c.virtual_generated() && selector.is_none_or(|s| s.matches(&c.name)))
         .map(|(i, c)| (c.name.as_str(), i))
-        .collect::<std::collections::BTreeMap<_, _>>()
+        .collect::<crate::compat::collections::BTreeMap<_, _>>()
         .into_values()
         .collect()
 }

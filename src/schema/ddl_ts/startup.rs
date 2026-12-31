@@ -1,7 +1,7 @@
 //! Physical-table recovery boundaries. The source DDL catalog still advances
 //! from the durable global checkpoint; each data span can already be ahead.
 use super::*;
-use std::collections::BTreeMap;
+use crate::compat::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Start {

@@ -97,11 +97,11 @@ pub(crate) async fn coordinated(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use crate::source::{
         layout::{Layout, Replica},
         Span,
     };
-    use std::collections::BTreeMap;
 
     fn fixture(physical: Vec<i64>) -> Table {
         let mut job: serde_json::Value =

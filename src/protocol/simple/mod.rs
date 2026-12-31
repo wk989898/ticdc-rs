@@ -3,6 +3,7 @@ mod avro;
 pub(crate) mod bootstrap;
 pub(crate) mod decoder;
 mod schema;
+use crate::compat::collections::BTreeMap;
 use crate::{
     codec::{Table, WireCell},
     large_message::{Compression, Spec as Large, TooLarge, RECORD_OVERHEAD},
@@ -15,7 +16,6 @@ use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]

@@ -231,7 +231,8 @@ pub(in crate::redo) async fn run(
                     eligible = false;
                     break 'records;
                 }
-                if let std::collections::btree_map::Entry::Vacant(entry) = inputs.entry(shape.table)
+                if let crate::compat::collections::btree_map::Entry::Vacant(entry) =
+                    inputs.entry(shape.table)
                 {
                     if !groups.contains_key(&shape.table) {
                         if groups.len() + new_groups == MAX_GROUPS {

@@ -85,7 +85,7 @@ fn assignment_snapshot_records(
         !keys.is_empty() && keys.len() <= 128 && keys.len() == responses.len(),
         "invalid assignment snapshot size"
     );
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = crate::compat::collections::BTreeSet::new();
     let mut records = Vec::new();
     for (key, response) in keys.iter().zip(responses) {
         ensure!(seen.insert(key), "duplicate assignment snapshot key");
@@ -1190,7 +1190,7 @@ impl ManifestStore {
             range.kvs.len() < 129,
             "native metadata prefix exceeds the bounded adoption limit"
         );
-        let mut keys = std::collections::BTreeSet::new();
+        let mut keys = crate::compat::collections::BTreeSet::new();
         let mut bytes = 0usize;
         let mut records = Vec::new();
         for value in range.kvs {
@@ -1519,7 +1519,7 @@ impl ManifestStore {
         ));
         let mut success = vec![put(&self.key, value, 0)];
         let mut bytes = value.len();
-        let mut keys = std::collections::BTreeSet::new();
+        let mut keys = crate::compat::collections::BTreeSet::new();
         for (record, value) in records {
             ensure!(
                 record.key != self.key && keys.insert(record.key.clone()),

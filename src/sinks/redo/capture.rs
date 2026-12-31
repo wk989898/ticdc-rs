@@ -3,6 +3,7 @@ use super::{
     codec::{Extension, Record},
     remote::Location,
 };
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     catalog::{self, Catalog},
     codec::{quote, Table},
@@ -15,11 +16,7 @@ use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::MySqlConnection;
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 use tokio::sync::watch;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -219,7 +216,7 @@ async fn bootstrap(
     let tables = state.catalog.tables()?;
     let databases = if let Some(databases) = &state.baseline_databases {
         let router = state.catalog.table_route.compile()?;
-        let mut targets = std::collections::BTreeMap::new();
+        let mut targets = BTreeMap::new();
         for database in databases {
             let source = database["db_name"]["O"]
                 .as_str()
@@ -672,7 +669,7 @@ async fn ddl(
     }
     let execute = changes.iter().filter(|c| c.execute).collect::<Vec<_>>();
     let feed = format!("{}:redo:{}", state.cluster_id, writer.meta.id);
-    let mut totals = std::collections::BTreeMap::new();
+    let mut totals = BTreeMap::new();
     for change in &execute {
         let old = prepared
             .tables
@@ -1198,7 +1195,7 @@ impl Capture {
                                                 Err(error) => Some(Err(error)),
                                             }
                                         })
-                                        .collect::<Result<std::collections::BTreeSet<_>>>()?;
+                                        .collect::<Result<BTreeSet<_>>>()?;
                                     statuses.retain(|s| allowed.contains(&s.table));
                                     adaptive.refresh(&mut pd, &plan, spec).await?;
                                     if let Some(spec) = state.scheduler.as_mut() {

@@ -1,6 +1,6 @@
 //! Format and redact URIs while preserving percent-encoded bytes.
 use super::{decode, Mode, Uri};
-use std::collections::BTreeMap;
+use crate::compat::collections::BTreeMap;
 
 fn should_escape(byte: u8, mode: Mode) -> bool {
     if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {

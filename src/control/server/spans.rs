@@ -2,9 +2,9 @@
 use super::inventory::Target as InventoryTarget;
 use super::*;
 use crate::codec::Table;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::source::layout::{Layout, Plan, Replica};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
 
 // Redo's source progress belongs to the published archive, independently of
 // SQL delivery. Never consult the target to place these source subscriptions.
@@ -1185,7 +1185,7 @@ fn mq_move_completed_after_catalog_change(
     snapshot: &super::mq_inventory::Snapshot,
     physical: &[i64],
     target: &str,
-    current: &std::collections::BTreeSet<i64>,
+    current: &BTreeSet<i64>,
 ) -> bool {
     if physical.is_empty() {
         return false;
@@ -1196,7 +1196,7 @@ fn mq_move_completed_after_catalog_change(
         .flatten()
         .copied()
         .filter(|id| *id != 0)
-        .collect::<std::collections::BTreeSet<_>>();
+        .collect::<BTreeSet<_>>();
     if &observed != current {
         return false;
     }
@@ -1269,7 +1269,7 @@ pub(super) async fn wait_moved(
                         .into_iter()
                         .filter(|table| table.present())
                         .flat_map(|table| table.physical)
-                        .collect::<std::collections::BTreeSet<_>>();
+                        .collect::<BTreeSet<_>>();
                     let retired =
                         mq_move_completed_after_catalog_change(&snapshot, physical, target, &current);
                     if retired {
@@ -1422,7 +1422,7 @@ mod tests {
     }
     #[test]
     fn mq_waited_move_accepts_durable_truncate_retirement_but_not_missing_live_range() {
-        use std::collections::BTreeSet;
+        use crate::compat::collections::BTreeSet;
         let mut snapshot = super::super::mq_inventory::Snapshot {
             count: 3,
             tables: BTreeMap::from([

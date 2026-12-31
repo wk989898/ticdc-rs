@@ -1,8 +1,9 @@
 //! Routing is fixed for a writer's lifetime, including buffered rows reused on
 //! reconnect. Region splits must never move an already indexed key.
 use super::Index;
+use crate::compat::collections::BTreeMap;
 use crate::{codec::Table, keyspace::Codec, source::Span};
-use std::{collections::BTreeMap, ops::Range};
+use std::ops::Range;
 
 pub(super) const SHARDS: usize = 4;
 

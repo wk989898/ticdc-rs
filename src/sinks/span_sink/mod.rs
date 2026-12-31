@@ -446,7 +446,7 @@ pub(crate) fn retained_for(boundaries: &[Boundary], tables: &[&Table]) -> Vec<Bo
 /// Highest acknowledged prefix covering every key in this range. Overlapping
 /// old layouts cannot lower a newer prefix, or hide an uncovered gap.
 pub(crate) fn delivered_floor(boundaries: &[Boundary], span: &Span, root: u64) -> u64 {
-    use std::collections::BTreeMap;
+    use crate::compat::collections::BTreeMap;
     let mut events = BTreeMap::<Vec<u8>, Vec<(u64, bool)>>::new();
     events.entry(span.start.clone()).or_default();
     events.entry(span.end.clone()).or_default();

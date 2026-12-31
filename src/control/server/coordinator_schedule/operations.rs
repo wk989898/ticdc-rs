@@ -1,8 +1,8 @@
 //! Coordinator operation reservations survive asynchronous start/stop requests.
 //! Drain moves have their own origin-scoped budget; basic admission counts all
 //! operations. A completion must carry the exact reservation generation.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{ensure, Context, Result};
-use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::server) enum Kind {

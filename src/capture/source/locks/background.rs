@@ -1,7 +1,7 @@
 //! Native logpuller lock fences and bounded, cancellable background cleanup.
 use super::{resolve_scan, Pd};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use std::{
-    collections::{BTreeMap, BTreeSet},
     ops::Bound::{Excluded, Included, Unbounded},
     sync::{Arc, Mutex, OnceLock},
     time::Duration,

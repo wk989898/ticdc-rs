@@ -1,8 +1,9 @@
 //! Read TiDB's transactional metadata at one TSO, independently of SQL schema
 //! caches. Key layout: TiDB 8b857efa, pkg/meta and pkg/structure (Apache-2.0).
+use crate::compat::collections::BTreeMap;
 use crate::{codec, kvrpcpb, source::Pd, tikvpb::tikv_client::TikvClient};
 use anyhow::{bail, ensure, Context, Result};
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 use tonic::transport::Channel;
 
 pub(crate) struct Snapshot {

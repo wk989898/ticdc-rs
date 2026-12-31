@@ -18,7 +18,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let mut zone = chrono_tz::UTC;
     let mut index = 0;
     let mut limit = DEFAULT_LIMIT;
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = crate::compat::collections::BTreeSet::new();
     for pair in args.chunks(2) {
         ensure!(pair.len() == 2, "Debezium option requires a value");
         ensure!(

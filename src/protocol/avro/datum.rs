@@ -1,7 +1,7 @@
 //! Schema-bound Avro values retain binary data and scalar widths.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::Value;
-use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Datum {
@@ -105,7 +105,7 @@ impl Codec {
         let schema_kind = kind(schema)?;
         match schema_kind {
             "record" => {
-                let mut names = std::collections::BTreeSet::new();
+                let mut names = BTreeSet::new();
                 for field in schema["fields"].as_array().context("Avro record fields")? {
                     ensure!(
                         names.insert(field["name"].as_str().context("Avro field name")?),

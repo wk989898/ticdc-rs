@@ -1,14 +1,12 @@
 //! Simple messages retain their exact schema version and own their lazy DML data.
 use super::Config;
+use crate::compat::collections::BTreeMap;
 pub use crate::open::decoder::{Blocked, Column, MessageType, RowKind, Scalar};
 use crate::open::decoder::{SharedTables, Tables};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::{
-    collections::{BTreeMap, VecDeque},
-    sync::Arc,
-};
+use std::{collections::VecDeque, sync::Arc};
 
 mod command;
 mod schema;

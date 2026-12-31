@@ -77,7 +77,7 @@ mod tests {
             "../../../../tests/fixtures/canal-scalar-native.json"
         ))
         .unwrap();
-        let mut types = std::collections::BTreeSet::new();
+        let mut types = crate::compat::collections::BTreeSet::new();
         for case in &cases {
             let ft = &case["field"];
             let field = Field {

@@ -107,7 +107,7 @@ impl Frame {
         after: Option<&[Value]>,
         before: Option<&[Value]>,
         selector: Option<&crate::filter::ColumnFilter>,
-        column_flags: Option<&std::collections::BTreeMap<String, u64>>,
+        column_flags: Option<&crate::compat::collections::BTreeMap<String, u64>>,
     ) -> Result<Self> {
         let plans = crate::mq::plans::Plans::default();
         if let Some(flags) = column_flags {
@@ -856,9 +856,9 @@ mod config_tests {
 mod contract_tests {
     //! Replays original calls against the production Open codec and consumer.
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use base64::{engine::general_purpose::STANDARD, Engine};
     use decoder::{Decoder, Event, MessageType, RowChange, RowKind, Scalar, SharedTables};
-    use std::collections::BTreeMap;
 
     fn records(root: &str) -> Vec<Value> {
         include_str!("../../../tests/fixtures/original-open-contract.jsonl")

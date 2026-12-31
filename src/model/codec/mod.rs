@@ -126,7 +126,7 @@ struct Target {
 fn fingerprint(v: &Value, db: &str, name: &str) -> String {
     // Keep the canonical map order without copying column/index JSON merely
     // to serialize it. These references cannot outlive this fingerprint call.
-    let mut schema = std::collections::BTreeMap::<&str, Cow<'_, Value>>::new();
+    let mut schema = crate::compat::collections::BTreeMap::<&str, Cow<'_, Value>>::new();
     for key in [
         "id",
         "cols",
@@ -4532,7 +4532,7 @@ mod unique_schema_tests {
             true, false, true, false, true, true, false, false, true, false, true, false, true,
             true,
         ];
-        let mut tables = std::collections::BTreeSet::new();
+        let mut tables = crate::compat::collections::BTreeSet::new();
         for (index, case) in cases.iter().enumerate() {
             assert_eq!(case["name"], format!("original-case-{:02}", index + 1));
             assert_eq!(case["expected"].as_bool(), Some(expected[index]));

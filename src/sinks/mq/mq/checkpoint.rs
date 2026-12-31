@@ -1,8 +1,8 @@
 //! Source names at the delivery frontier. DDL retires a topic only after its
 //! last marker; target routing and historical topic registrations are separate.
 use crate::codec::Table;
+use crate::compat::collections::BTreeSet;
 use anyhow::Result;
-use std::collections::BTreeSet;
 
 pub(crate) fn names<'a>(tables: &[&'a Table]) -> Vec<(&'a str, &'a str)> {
     tables

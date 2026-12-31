@@ -1,9 +1,10 @@
 //! The remote collector owns pending frames independently of transport buffers.
 //! Releasing a path keeps its handed frame, and replays from consumed progress.
 use super::{cdcpb::event::Event, Received};
+use crate::compat::collections::BTreeMap;
 use anyhow::Result;
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::VecDeque,
     sync::{Arc, Mutex, Weak},
     time::{Duration, Instant},
 };
@@ -193,7 +194,7 @@ impl Controller {
         let unique = ids
             .iter()
             .copied()
-            .collect::<std::collections::BTreeSet<_>>();
+            .collect::<crate::compat::collections::BTreeSet<_>>();
         anyhow::ensure!(
             !state.closed
                 && unique.len() == ids.len()

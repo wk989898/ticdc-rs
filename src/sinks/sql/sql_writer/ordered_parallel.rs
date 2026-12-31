@@ -3,13 +3,14 @@
 //! source TSO can send COMMIT. Only completed ranges are acknowledged.
 mod inserts;
 use super::*;
+use crate::compat::collections::BTreeSet;
 use crate::{
     sql_batch::ordered_validation::{Probe, Window},
     worker::Config,
 };
 use futures_util::future::try_join_all;
 use sqlx::Executor;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::{watch, Notify};
 

@@ -58,9 +58,9 @@ impl Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use crate::open::decoder::Influence;
     use serde_json::json;
-    use std::collections::BTreeMap;
 
     fn check(event: &DdlEvent, expected: &Value, label: &str) {
         assert_eq!(

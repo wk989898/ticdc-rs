@@ -1,9 +1,10 @@
 //! Native SQL DDL recovery metadata, separate from the atomic data checkpoint.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{codec::Table, presence::Authority, worker::Control};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use sqlx::{Connection, Executor, MySqlConnection, Row};
-use std::{collections::BTreeSet, sync::atomic::Ordering};
+use std::sync::atomic::Ordering;
 
 const EXISTS: &str = "SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = 'tidb_cdc' AND table_name = 'ddl_ts_v1'";
 const CREATE: &str = "CREATE TABLE IF NOT EXISTS ddl_ts_v1
@@ -197,7 +198,7 @@ pub(crate) async fn recovery(
             Action::Retry => sqlx::query(&query).fetch_all(&mut *down).await?,
         },
     };
-    let mut tables = std::collections::BTreeMap::new();
+    let mut tables = BTreeMap::new();
     let mut syncpoint = None;
     for row in rows {
         let id: i64 = row.try_get("table_id")?;
@@ -590,8 +591,9 @@ pub(crate) use startup::{Start, Startup};
 mod pinned_mysql_writer_tests {
     //! Bind comprehensive TiCDC writer recovery cases to actual SQLx recovery calls.
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use serde_json::{json, Value};
-    use std::{collections::BTreeMap, path::Path};
+    use std::path::Path;
 
     fn native_cases() -> Vec<Value> {
         let native: Value = serde_json::from_str(include_str!(

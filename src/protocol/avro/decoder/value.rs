@@ -1,8 +1,8 @@
 use super::{Column, Datum, Scalar};
+use crate::compat::collections::BTreeMap;
 use crate::{open::decoder::DateTime, storage::csv::decoder::value as native};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 fn text(value: &Datum) -> Result<&str> {
     if let Datum::String(s) = value {

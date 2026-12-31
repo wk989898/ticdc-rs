@@ -121,7 +121,7 @@ impl Authority {
             cluster(response.header)? == self.etcd_cluster,
             "etcd cluster changed"
         );
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = crate::compat::collections::BTreeSet::new();
         let mut registrations = Vec::new();
         for record in response.kvs {
             let value: serde_json::Value = serde_json::from_slice(&record.value)?;

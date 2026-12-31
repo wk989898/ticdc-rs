@@ -1,13 +1,14 @@
 //! JSON binding for the pinned API structs. The generated field
 //! contract describes field types, integer widths, nullability and omission rules.
 //! Semantic ReplicaConfig validation and sink/storage probes are separate steps.
+use crate::compat::collections::BTreeMap;
 use crate::compat::json::{folded, repair_json};
 use serde::{
     de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor},
     Deserialize,
 };
 use serde_json::{Map, Value};
-use std::{collections::BTreeMap, fmt, sync::OnceLock};
+use std::{fmt, sync::OnceLock};
 
 #[derive(Clone, Deserialize, PartialEq, Debug)]
 #[serde(rename_all = "lowercase")]

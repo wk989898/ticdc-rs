@@ -58,9 +58,10 @@ impl Variables {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use serde_json::{json, Value};
     use sqlx::Connection;
-    use std::{collections::BTreeMap, path::Path};
+    use std::path::Path;
 
     fn fixture() -> Value {
         serde_json::from_str(include_str!(

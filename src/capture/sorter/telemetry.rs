@@ -1,6 +1,7 @@
 //! Batch-level counters and timings shared by a changefeed's worker and readers.
+use crate::compat::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::Mutex, time::Duration};
+use std::{sync::Mutex, time::Duration};
 
 // Non-cumulative bins, with the final bin reserved for values above 60 s.
 pub(crate) const LIMITS_MS: [u64; 13] =

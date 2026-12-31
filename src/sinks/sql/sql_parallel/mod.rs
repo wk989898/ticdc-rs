@@ -1,4 +1,5 @@
 //! The dependency graph publishes only contiguous post-COMMIT acknowledgements.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     catalog::Catalog,
     codec::Table,
@@ -9,10 +10,7 @@ use crate::{
 use anyhow::{Context, Result};
 use sha2::Digest;
 use sqlx::MySqlConnection;
-use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 use tokio::task::JoinSet;
 
 type Flush = Result<(Vec<u64>, u32)>;
@@ -586,7 +584,7 @@ pub(crate) async fn pump(
                     )
                     .await?
                     {
-                        if let std::collections::btree_map::Entry::Vacant(entry) =
+                        if let crate::compat::collections::btree_map::Entry::Vacant(entry) =
                             targets.entry(primary)
                         {
                             let authority = config.authority.as_ref().unwrap();
@@ -640,9 +638,10 @@ pub(crate) async fn pump(
 
 #[cfg(test)]
 mod heads_test {
+    use crate::compat::collections::BTreeMap;
     use crate::sorter::{Spec, Store};
     use sqlx::{Connection, SqliteConnection};
-    use std::{collections::BTreeMap, path::PathBuf};
+    use std::path::PathBuf;
 
     async fn store() -> (PathBuf, Store) {
         let root =

@@ -1,5 +1,6 @@
 //! Durable references to complete source coverage, independent of close targets.
 use super::{drain::Coverage, hash, protocol::Fact, read, Keeper, Scope, Segment};
+use crate::compat::collections::BTreeMap;
 use crate::{
     codec::Table,
     presence::Authority,
@@ -11,7 +12,7 @@ use crate::{
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 const MAX_ENTRIES: usize = 64;
 const MAX_BYTES: usize = 1 << 20;
@@ -193,7 +194,7 @@ impl Snapshot {
             if entry.scope.before <= meta.resolved {
                 continue;
             }
-            if let std::collections::btree_map::Entry::Vacant(record) =
+            if let crate::compat::collections::btree_map::Entry::Vacant(record) =
                 facts.entry(entry.fact_key.clone())
             {
                 let (bytes, revision) = root

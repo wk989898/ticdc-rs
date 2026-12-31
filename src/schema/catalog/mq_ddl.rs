@@ -1,6 +1,7 @@
 //! MQ uses the same durable intent as SQL DDL. The broker may replay an
 //! acknowledged event, but an unfinished PASS must never become a checkpoint.
 use super::*;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 
 pub(super) async fn bind_participants(
     config: &Config,
@@ -17,7 +18,7 @@ pub(super) async fn bind_participants(
         observed.as_ref().is_none_or(|(value, _)| value != b"true"),
         "MQ DDL routing is draining"
     );
-    let mut bindings = std::collections::BTreeMap::from([(
+    let mut bindings = BTreeMap::from([(
         barrier,
         observed.as_ref().map_or(0, |(_, revision)| *revision),
     )]);
@@ -54,7 +55,7 @@ pub(super) async fn all_passed(
     ts: u64,
     spans: &[String],
 ) -> Result<bool> {
-    let unique = spans.iter().collect::<std::collections::BTreeSet<_>>();
+    let unique = spans.iter().collect::<BTreeSet<_>>();
     ensure!(
         ts > 1
             && unique.len() == spans.len()

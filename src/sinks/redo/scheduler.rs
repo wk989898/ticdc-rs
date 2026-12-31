@@ -5,6 +5,7 @@ use super::{
     archive::Meta,
     ranges::Shape,
 };
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     catalog::Catalog,
     presence::Authority,
@@ -31,10 +32,10 @@ pub(super) struct Spec {
         skip_serializing_if = "crate::source::regions::Tuning::is_default"
     )]
     pub tuning: crate::source::regions::Tuning,
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub regions: std::collections::BTreeMap<i64, Vec<Span>>,
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub weights: std::collections::BTreeMap<i64, Vec<u64>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub regions: BTreeMap<i64, Vec<Span>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub weights: BTreeMap<i64, Vec<u64>>,
     #[serde(default)]
     pub written_at: u64,
     #[serde(
@@ -123,7 +124,7 @@ impl Members {
         }
         // Whole physical ranges belong to the periodic default scheduler.
         // Membership reconciliation must not bypass its stop or batch budget.
-        let mut groups = std::collections::BTreeMap::new();
+        let mut groups = BTreeMap::new();
         for (table, layout) in &plan.tables {
             for replica in &layout.spans {
                 *groups
@@ -195,7 +196,7 @@ pub(super) fn default_count(
     {
         return Ok(None);
     }
-    let defaults = std::collections::BTreeMap::new();
+    let defaults = BTreeMap::new();
     let replicas = crate::span_sink::balance::members(tables, plan, &defaults)?;
     if replicas.iter().any(|(table, r)| {
         !statuses
@@ -483,7 +484,7 @@ pub(super) async fn adaptive_replay(
                 Err(error) => Some(Err(error)),
             },
         )
-        .collect::<Result<std::collections::BTreeSet<_>>>()?;
+        .collect::<Result<BTreeSet<_>>>()?;
     let client = authority
         .tls
         .http()
@@ -609,7 +610,7 @@ mod tests {
         layout.validate(&table).unwrap();
         let original = layout.clone();
         let mut plan = Plan {
-            tables: std::collections::BTreeMap::from([(table.id, layout)]),
+            tables: BTreeMap::from([(table.id, layout)]),
             ..Default::default()
         };
         let members = Members {

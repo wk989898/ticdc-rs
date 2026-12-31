@@ -1220,12 +1220,10 @@ mod pinned_mysql_writer_tests {
 #[cfg(test)]
 pub(crate) mod replay_tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use crate::{codec::Table, presence::Authority, sql_control, sql_pool::Pool};
     use serde_json::{json, Value};
-    use std::{
-        collections::BTreeMap,
-        sync::{Arc, LazyLock, Mutex},
-    };
+    use std::sync::{Arc, LazyLock, Mutex};
     use tokio::sync::oneshot;
 
     pub(crate) use table_replay_tests::{real_table_cases, TableChange};

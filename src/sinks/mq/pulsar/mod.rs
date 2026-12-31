@@ -1,5 +1,6 @@
 //! Pulsar receipts fence the SQL checkpoint. Topic ownership and its exact
 //! partition topology are durable; producers share broker access within a feed.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     canal,
     codec::Table,
@@ -20,7 +21,6 @@ use sha2::{Digest, Sha256};
 use sqlx::MySqlPool;
 use std::{
     borrow::Cow,
-    collections::{BTreeMap, BTreeSet},
     sync::{Arc, OnceLock},
     time::Duration,
 };

@@ -26,8 +26,9 @@ pub(crate) fn retryable(error: &anyhow::Error) -> bool {
     error.is::<remote::Busy>()
 }
 
+use crate::compat::collections::BTreeMap;
 use anyhow::{ensure, Context, Result};
-use std::{collections::BTreeMap, env};
+use std::env;
 pub async fn command(args: &[String]) -> Result<()> {
     let action = args.first().map(String::as_str).unwrap_or("help");
     if matches!(action, "help" | "--help" | "-h") {
@@ -325,11 +326,12 @@ pub async fn command(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod route_test {
     use super::{apply, archive, Capture, Location, Settings};
+    use crate::compat::collections::BTreeSet;
     use crate::worker::{Config, Control};
     use anyhow::{ensure, Context, Result};
     use serde_json::Value;
     use sqlx::{Executor, MySqlConnection};
-    use std::{collections::BTreeSet, fs, path::PathBuf, time::Duration};
+    use std::{fs, path::PathBuf, time::Duration};
 
     #[derive(Default)]
     struct LiveCapture {

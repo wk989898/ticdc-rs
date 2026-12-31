@@ -63,12 +63,10 @@ async fn mysql_delay_with(
 }
 
 mod enabled {
+    use crate::compat::collections::BTreeMap;
     use anyhow::{ensure, Context, Result};
     use serde_json::{json, Value};
-    use std::{
-        collections::BTreeMap,
-        sync::{Arc, OnceLock, RwLock},
-    };
+    use std::sync::{Arc, OnceLock, RwLock};
     use tokio::sync::Mutex;
     use tokio_util::sync::CancellationToken;
 

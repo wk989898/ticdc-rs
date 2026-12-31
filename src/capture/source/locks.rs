@@ -2,12 +2,10 @@
 //! Transaction status, rather than the caller's scan cutoff, decides whether
 //! each lock can be committed, rolled back, or must remain live.
 use super::Pd;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{codec, kvrpcpb as kv, metapb, tikvpb::tikv_client::TikvClient};
 use anyhow::{bail, ensure, Context, Result};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::Duration,
-};
+use std::time::Duration;
 use tonic::transport::Channel;
 
 const PAGE: usize = 1024;

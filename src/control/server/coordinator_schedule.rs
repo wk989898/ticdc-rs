@@ -2,11 +2,9 @@
 use anyhow::{ensure, Result};
 use rand::seq::SliceRandom;
 mod operations;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 pub(super) use operations::{Kind, Operations, Ticket};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 // Native coordinator default; live admission reads the configured capacity.
 #[cfg(test)]

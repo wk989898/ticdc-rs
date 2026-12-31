@@ -1,10 +1,11 @@
 //! Per-region 2PC matching and one resolved frontier, backed by the disk sorter.
+use crate::compat::collections::BTreeSet;
 use crate::{
     cdcpb::event::{LogType, Row},
     sorter::{self, Store},
 };
 use anyhow::{bail, ensure, Result};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 struct Region {
     initialized: bool,
     resolved: u64,
@@ -212,13 +213,7 @@ impl Pipeline {
             "source handoff has no complete clean prefix"
         );
         ensure!(
-            !ids.is_empty()
-                && ids
-                    .iter()
-                    .copied()
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .len()
-                    == ids.len(),
+            !ids.is_empty() && ids.iter().copied().collect::<BTreeSet<_>>().len() == ids.len(),
             "invalid replacement source identities"
         );
         self.store.begin().await?;

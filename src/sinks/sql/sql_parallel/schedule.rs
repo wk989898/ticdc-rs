@@ -1,8 +1,9 @@
 //! Native cache affinity: assignment releases same-cache dependers; commits
 //! release dependers that join different caches. SQL execution stays FIFO.
 
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::VecDeque;
 
 struct Dependency {
     writer: Option<u32>,

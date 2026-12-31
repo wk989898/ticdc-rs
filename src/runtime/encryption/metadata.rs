@@ -1,5 +1,6 @@
 //! TiKV's protobuf encryption metadata and its pinned TiCDC validation order.
-use std::{collections::BTreeMap, fmt};
+use crate::compat::collections::BTreeMap;
+use std::fmt;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EncryptionEpoch {

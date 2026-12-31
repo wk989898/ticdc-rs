@@ -1,5 +1,6 @@
 //! Schema versions follow the DDL strictly preceding a DML timestamp.
-use std::{collections::BTreeMap, sync::Arc};
+use crate::compat::collections::BTreeMap;
+use std::sync::Arc;
 
 type Name = (String, String);
 
@@ -68,7 +69,8 @@ impl<T> Cache<T> {
 #[cfg(test)]
 mod tests {
     use super::Cache;
-    use std::{collections::BTreeMap, sync::Arc};
+    use crate::compat::collections::BTreeMap;
+    use std::sync::Arc;
 
     enum Step {
         Ddl {
@@ -147,6 +149,7 @@ mod original_contract_tests {
         SharedTables,
     };
     use super::Cache;
+    use crate::compat::collections::{BTreeMap, BTreeSet};
     use crate::{
         canal::{self, row_batch, Config},
         codec::Table,
@@ -155,7 +158,6 @@ mod original_contract_tests {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use serde_json::Value;
     use std::{
-        collections::{BTreeMap, BTreeSet},
         io::{BufRead, BufReader},
         sync::{
             atomic::{AtomicUsize, Ordering},

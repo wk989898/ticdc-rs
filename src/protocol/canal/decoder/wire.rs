@@ -1,8 +1,9 @@
 use super::MessageType;
+use crate::compat::collections::BTreeMap;
 use crate::{large_message::Compression, open::decoder::RowKind};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
-use std::{collections::BTreeMap, io::Read};
+use std::io::Read;
 
 mod bind;
 mod stream;
@@ -111,8 +112,8 @@ pub(super) fn decompress(method: Compression, bytes: &[u8], limit: usize) -> Res
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::compat::collections::BTreeMap;
     use serde_json::Value;
-    use std::collections::BTreeMap;
 
     pub(crate) fn fixture() -> Value {
         serde_json::from_str(include_str!(

@@ -1,6 +1,7 @@
 //! Native TiCDC v8.5.8 redo v2 records. The optional `_ticdc_rs` field carries
 //! full schema and exact SQL literals for Rust replay; reference decoders skip it.
 use super::msgpack::{self, Value as M};
+use crate::compat::collections::BTreeSet;
 mod literal_refs;
 use crate::{
     cdcpb::event::Row,
@@ -62,7 +63,7 @@ impl Extension {
         Ok(routed)
     }
 
-    pub(crate) fn target_names(&self) -> Result<std::collections::BTreeSet<(String, String)>> {
+    pub(crate) fn target_names(&self) -> Result<BTreeSet<(String, String)>> {
         self.before
             .iter()
             .chain(&self.after)
@@ -700,8 +701,8 @@ fn field_mut<'a>(value: &'a mut M, key: &str) -> Option<&'a mut M> {
         .find(|(name, _)| matches!(name,M::String(name) if name==key))
         .map(|(_, value)| value)
 }
-fn physical_ids(schemas: &[Value]) -> std::collections::BTreeSet<i64> {
-    let mut ids = std::collections::BTreeSet::new();
+fn physical_ids(schemas: &[Value]) -> BTreeSet<i64> {
+    let mut ids = BTreeSet::new();
     for schema in schemas {
         if let Some(partitions) = schema["partition"]["definitions"]
             .as_array()

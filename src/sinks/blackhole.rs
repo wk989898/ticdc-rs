@@ -1,6 +1,7 @@
 //! Acknowledged discard with a durable, owner-fenced source checkpoint.
 //! Rebuild row metadata from TiKV at that checkpoint instead of storing a
 //! second catalog or connecting to an unrelated SQL delivery target.
+use crate::compat::collections::BTreeMap;
 use crate::{
     catalog::{self, Catalog},
     codec::Table,
@@ -13,7 +14,6 @@ use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use sqlx::Connection;
 use std::{
-    collections::BTreeMap,
     sync::{atomic::Ordering, Arc},
     time::Duration,
 };

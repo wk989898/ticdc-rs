@@ -452,7 +452,7 @@ mod tests {
     fn bounded_scanner_keeps_its_position_across_uncommitted_slots() {
         let fixture = Fixture::new();
         let root = directory(&fixture.location, &fixture.meta.id);
-        let mut expected = std::collections::BTreeSet::new();
+        let mut expected = crate::compat::collections::BTreeSet::new();
         for n in 0..80 {
             let folder = root.join(format!("{n:064x}"));
             parents(&fixture.root, &folder, true).unwrap();
@@ -461,7 +461,7 @@ mod tests {
             expected.insert(file);
         }
         let mut scanner = Scanner::default();
-        let mut observed = std::collections::BTreeSet::new();
+        let mut observed = crate::compat::collections::BTreeSet::new();
         for _ in 0..200 {
             if let Some(file) = scanner.next(&root).unwrap() {
                 observed.insert(file);

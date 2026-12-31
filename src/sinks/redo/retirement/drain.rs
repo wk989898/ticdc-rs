@@ -2,6 +2,7 @@
 //! Complete coverage is durable source evidence, not permission to close yet.
 use super::protocol::{Fact, Target};
 use super::{hash, read, store, Command, Keeper, Scope};
+use crate::compat::collections::BTreeSet;
 use crate::{
     catalog::{self, Catalog},
     codec::Table,
@@ -19,7 +20,7 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::{collections::BTreeSet, fs, path::PathBuf, time::Duration};
+use std::{fs, path::PathBuf, time::Duration};
 
 const MAX_ROWS: usize = 4096;
 const MAX_BYTES: u64 = 32 << 20;

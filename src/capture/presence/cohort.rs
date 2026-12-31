@@ -1,7 +1,7 @@
 //! Bounded request-scoped metadata transactions. A transaction may compare
 //! siblings together, but a returned child only inherits its own fences.
 use super::*;
-use std::collections::{BTreeMap, BTreeSet};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 
 // Admission and progress batching share a bound that leaves room for present hints.
 const MAX_MEMBERS: usize = MAX_AUTHORITY_COHORT;

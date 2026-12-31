@@ -1,6 +1,7 @@
 //! A durable coordinator changefeed API. Workers use the same data path
 //! as standalone mode; desired state is committed to etcd and cached locally
 //! before an operation is applied.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     source::Pd,
     worker::{Config, Control, Worker},
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::{Connection, MySqlConnection, Row};
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::VecDeque,
     fs::{self, File, OpenOptions},
     io::Write,
     path::PathBuf,

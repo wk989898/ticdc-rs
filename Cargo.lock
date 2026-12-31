@@ -776,6 +776,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
+name = "bbtree"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7450ad938c97fb8b896dcadd1403e018478bb278e7f24c8f82d7f4e6ac22d43"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.72.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5181,6 +5190,7 @@ dependencies = [
  "aws-sdk-kms",
  "axum 0.7.9",
  "base64 0.22.1",
+ "bbtree",
  "chrono",
  "chrono-tz",
  "crc",

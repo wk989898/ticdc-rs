@@ -1,6 +1,7 @@
 //! Consumer-local synthetic IDs and DDL barriers, following the reference
 //! tableIDAllocator and codec/common.GetBlockedTables contracts.
 use super::Column;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Serialize;
 use sqlparser::{
@@ -8,10 +9,7 @@ use sqlparser::{
     dialect::MySqlDialect,
     tokenizer::{Token, Tokenizer},
 };
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 
 pub type SharedTables = Arc<Mutex<Tables>>;
 #[derive(Default)]

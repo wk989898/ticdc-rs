@@ -1,10 +1,10 @@
 //! SQL-only handoff for standalone replay. Admission serializes registration
 //! against draining; a unique root witness rejects delayed range requests.
+use crate::compat::collections::BTreeMap;
 use crate::presence::Authority;
 use anyhow::{ensure, Result};
 use sqlx::MySqlConnection;
 use std::{
-    collections::BTreeMap,
     future::Future,
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -513,8 +513,8 @@ mod probe_tests {
 #[cfg(test)]
 mod socket_test {
     use super::*;
+    use crate::compat::collections::BTreeSet;
     use sqlx::Connection;
-    use std::collections::BTreeSet;
     use std::time::Duration;
 
     async fn ids(down: &mut MySqlConnection) -> BTreeSet<u64> {

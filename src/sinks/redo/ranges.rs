@@ -10,6 +10,7 @@ use super::{
     archive::{Meta, Reader},
     codec::Record,
 };
+use crate::compat::collections::BTreeMap;
 use crate::{
     presence::Authority,
     source::{layout, Span},
@@ -20,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{Connection, MySqlConnection};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::HashSet,
     fs::{self, File},
     io::{Read, Write},
     path::{Path, PathBuf},

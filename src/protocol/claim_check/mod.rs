@@ -1,5 +1,6 @@
 //! Immutable external messages, published before their Kafka references.
 mod reader;
+use crate::compat::collections::BTreeMap;
 use crate::{compat::uri::Uri, message::Message};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -10,7 +11,6 @@ pub use reader::Reader;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
     ffi::OsString,
     os::unix::ffi::OsStringExt,
     path::{Component, Path, PathBuf},

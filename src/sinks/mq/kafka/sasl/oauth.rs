@@ -1,9 +1,10 @@
 //! Client-credentials tokens are cached per sink, never per broker connection.
 use super::Oauth;
+use crate::compat::collections::BTreeMap;
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
-use std::{collections::BTreeMap, error::Error, fmt, time::Duration};
+use std::{error::Error, fmt, time::Duration};
 use tokio::{sync::Mutex, time::Instant};
 
 #[derive(Debug)]

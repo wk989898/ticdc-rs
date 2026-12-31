@@ -1894,7 +1894,7 @@ fn validate_index_visibility(
                 .map(|n| (n.to_ascii_lowercase(), i["is_invisible"] != true))
         })
         .filter(|(n, _)| !ignored.contains(n))
-        .collect::<std::collections::BTreeMap<_, _>>();
+        .collect::<crate::compat::collections::BTreeMap<_, _>>();
     if expected.is_empty() {
         return Ok(());
     }
@@ -1905,7 +1905,7 @@ fn validate_index_visibility(
         );
         return Ok(());
     }
-    let mut actual = std::collections::BTreeMap::new();
+    let mut actual = crate::compat::collections::BTreeMap::new();
     for (name, value) in rows {
         let visible = match value.as_deref() {
             Some("YES") => true,

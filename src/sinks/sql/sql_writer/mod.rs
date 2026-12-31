@@ -1,5 +1,6 @@
 //! SQL writer lifetime and whole-transaction retries. DML reports progress
 //! after COMMIT. DDL and exact syncpoints use durable SQL barriers.
+use crate::compat::collections::BTreeMap;
 use crate::{
     audit, cdcpb,
     codec::Table,
@@ -11,7 +12,6 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use sqlx::{Connection, MySqlConnection};
 use std::{
-    collections::BTreeMap,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };

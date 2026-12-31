@@ -3,10 +3,10 @@ use super::{
     data::{Cell, Data},
     wire,
 };
+use crate::compat::collections::BTreeMap;
 use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 use sqlx::{Column as _, Executor, MySqlPool, Row as _};
-use std::collections::BTreeMap;
 use tokio_stream::StreamExt;
 
 pub struct Source {

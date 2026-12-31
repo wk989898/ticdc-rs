@@ -1,9 +1,10 @@
 //! TiDB jobs use lower-case schema names; persisted DBInfo keeps the original
 //! spelling. Resolve before filtering, planning or publishing a DDL event.
+use crate::compat::collections::BTreeMap;
 use crate::{ddl::Fatal, metadata::Snapshot, source::Pd};
 use anyhow::{ensure, Context, Result};
 use serde_json::Value;
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 
 #[derive(Clone, Default)]
 pub(crate) struct Names {

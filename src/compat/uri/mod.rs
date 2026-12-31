@@ -2,8 +2,9 @@
 //! components stay as bytes: percent-encoded invalid UTF-8 must not be replaced
 //! before configuration or topic validation. No network connection is made.
 mod masking;
+use crate::compat::collections::BTreeMap;
 pub(crate) use masking::{mask_public_sink, mask_sensitive_for_error};
-use std::{collections::BTreeMap, fmt, net::Ipv6Addr};
+use std::{fmt, net::Ipv6Addr};
 
 #[derive(Default, Debug)]
 pub(crate) struct Uri {

@@ -1,7 +1,7 @@
 //! Iterative JSON syntax tape: preserve duplicate members and number lexemes
 //! without a recursive value tree or recursive destruction at TiCDC's depth limit.
+use crate::compat::collections::BTreeMap;
 use anyhow::{ensure, Result};
-use std::collections::BTreeMap;
 
 pub(crate) enum Node {
     Null,

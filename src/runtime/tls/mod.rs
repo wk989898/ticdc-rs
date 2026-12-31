@@ -1,5 +1,6 @@
 //! Scoped TLS credentials for source and capture transports. Sink connections
 //! retain their own credentials and certificate policy.
+use crate::compat::collections::BTreeMap;
 use anyhow::{bail, ensure, Context, Result};
 use rustls::{
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
@@ -7,7 +8,7 @@ use rustls::{
     server::danger::{ClientCertVerified, ClientCertVerifier},
     DigitallySignedStruct, DistinguishedName, SignatureScheme,
 };
-use std::{collections::BTreeMap, fs, io::Cursor, sync::Arc, time::Duration};
+use std::{fs, io::Cursor, sync::Arc, time::Duration};
 use tonic::transport::{Channel, Endpoint, Uri};
 use x509_cert::der::{self, Decode, Encode, Tagged};
 

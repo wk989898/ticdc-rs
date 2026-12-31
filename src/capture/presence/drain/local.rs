@@ -1,6 +1,7 @@
 //! A capture closes creation before acknowledging drain or STOPPING.
 use super::*;
-use std::{collections::BTreeMap, sync::Mutex};
+use crate::compat::collections::BTreeMap;
+use std::sync::Mutex;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

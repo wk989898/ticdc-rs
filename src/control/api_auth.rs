@@ -1,4 +1,5 @@
 //! Native API user authentication against the live upstream TiDB topology.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     etcdserverpb::{kv_client::KvClient, RangeRequest},
     mvccpb::KeyValue,
@@ -14,10 +15,7 @@ use sqlx::{
     mysql::{MySqlConnectOptions, MySqlSslMode},
     Connection, MySqlConnection,
 };
-use std::{
-    collections::BTreeSet,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tonic::transport::Channel;
 
 #[derive(Clone, Default)]
@@ -330,7 +328,7 @@ pub(crate) struct Credentials {
     password: String,
 }
 impl Credentials {
-    pub fn from_options(options: &mut std::collections::BTreeMap<String, String>) -> Self {
+    pub fn from_options(options: &mut BTreeMap<String, String>) -> Self {
         Self {
             user: options
                 .remove("--user")

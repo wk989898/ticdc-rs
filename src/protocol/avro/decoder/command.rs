@@ -1,10 +1,8 @@
 use super::*;
+use crate::compat::collections::BTreeMap;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
-use std::{
-    collections::BTreeMap,
-    io::{self, BufRead, Read, Write},
-};
+use std::io::{self, BufRead, Read, Write};
 
 const USAGE:&str="Decode Avro JSONL records from stdin\n\nUsage:\n  ticdc-rs decode-avro [--schema-registry URL] [--config AVRO.json]\n    [--extension true|false] [--watermark true|false] [--index N] [--max-message-bytes N]\n\nInput: one JSON object per line containing base64 key and value; omit a field or use null for a nil key/value.\nOutput: typed DDL, row, or resolved events, one JSON object per line.\nThe optional config uses the Avro codec settings, including a Glue registry.\nSchema Registry is required for rows. DDL and resolved markers can be decoded without a registry.\nThe default record limit is 64 MiB.\n";
 struct Options {

@@ -3,6 +3,7 @@
 //! writer cache commits, and native meta never advertises missing log data.
 use super::codec::{self, Record};
 use super::remote::{Lease, Location, Segment};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::sorter::{stamp, timestamp};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -13,7 +14,7 @@ use sqlx::{
     ConnectOptions, Connection, SqliteConnection,
 };
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet, VecDeque},
+    collections::{HashSet, VecDeque},
     fs::{self, File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
@@ -349,7 +350,7 @@ impl Writer {
         let mut cloud = None;
         let mut remote = None;
         let mut last_seq = 0;
-        let mut files = std::collections::BTreeMap::new();
+        let mut files = BTreeMap::new();
         if location.s3 {
             let marker = root.join("remote.json");
             if marker.is_file() {

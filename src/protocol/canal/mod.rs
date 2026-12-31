@@ -2,6 +2,7 @@
 pub(crate) mod decoder;
 pub(crate) mod row_batch;
 pub(crate) mod txn;
+use crate::compat::collections::BTreeMap;
 use crate::{
     codec::{Table, WireCell},
     message::{
@@ -14,7 +15,6 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]

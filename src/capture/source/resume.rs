@@ -82,7 +82,7 @@ pub(crate) struct Resume {
     pub(super) pipeline: Pipeline,
     retired_span_through: u64,
     coverage: Option<Coverage>,
-    created_physical: std::collections::BTreeSet<i64>,
+    created_physical: BTreeSet<i64>,
 }
 impl Resume {
     fn capture(
@@ -116,7 +116,7 @@ impl Resume {
             created_physical: Default::default(),
         })
     }
-    pub(super) fn created_physical(&self) -> &std::collections::BTreeSet<i64> {
+    pub(super) fn created_physical(&self) -> &BTreeSet<i64> {
         &self.created_physical
     }
 
@@ -153,11 +153,11 @@ impl Resume {
         let old_ids = previous
             .iter()
             .flat_map(|t| t.physical.iter().copied())
-            .collect::<std::collections::BTreeSet<_>>();
+            .collect::<BTreeSet<_>>();
         let new_ids = current
             .iter()
             .flat_map(|t| t.physical.iter().copied())
-            .collect::<std::collections::BTreeSet<_>>();
+            .collect::<BTreeSet<_>>();
         // No physical rewrites, removals, aliases or changed row interests.
         if old.tables.iter().any(|t| !next.tables.contains(t))
             || !old_ids.is_subset(&new_ids)
@@ -425,7 +425,7 @@ mod tests {
             Resume::retain_created(puller, &[&previous], &[&previous, &created], &control).unwrap();
         assert_eq!(
             cache.created_physical(),
-            &std::collections::BTreeSet::from([created.physical[0]])
+            &BTreeSet::from([created.physical[0]])
         );
         let mut puller = Puller::connect_cached(
             &mut pd,

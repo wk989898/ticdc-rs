@@ -1,12 +1,12 @@
 //! One ordered delivery lane per range over the retained source sorter.
 //! A slow lane holds the global prefix, while other lanes keep advancing.
 use super::{Route, *};
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{
     source::{adaptive, layout, regions, Pd, Puller},
     worker::{Config, Control, Stopped},
 };
 use std::{
-    collections::{BTreeMap, BTreeSet},
     sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
 };

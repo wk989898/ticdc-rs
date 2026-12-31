@@ -1,4 +1,5 @@
 //! Restore source-assigned secondary-index names before downstream ALTER.
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use anyhow::{ensure, Result};
 use serde_json::Value;
 use sqlparser::{
@@ -6,7 +7,6 @@ use sqlparser::{
     dialect::MySqlDialect,
     parser::Parser,
 };
-use std::collections::{BTreeMap, BTreeSet};
 
 fn index_name(constraint: &mut TableConstraint) -> Option<&mut Option<Ident>> {
     match constraint {

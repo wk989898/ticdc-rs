@@ -1,7 +1,7 @@
 //! Normal maintainer handoff fences old control requests before data starts.
 //! Snapshots are recovery evidence, never acknowledgements of a sink prefix.
 use super::*;
-use std::collections::BTreeSet;
+use crate::compat::collections::BTreeSet;
 
 pub(super) const PATH: &str = "/api/rust/bootstrap/normal";
 

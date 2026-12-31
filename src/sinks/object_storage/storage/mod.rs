@@ -12,6 +12,7 @@ pub(crate) use group::Scope as ShareScope;
 pub(crate) use group::StartBeforeWatermark;
 mod schema;
 mod scope_update;
+use crate::compat::collections::{BTreeMap, BTreeSet};
 use crate::{canal, cdcpb::event::Row, codec::Table, ddl::Fatal};
 use anyhow::{ensure, Context, Result};
 use object_store::{
@@ -30,7 +31,6 @@ use sha2::{Digest, Sha256};
 use sqlx::mysql::MySqlPoolOptions;
 use sqlx::MySqlPool;
 use std::{
-    collections::{BTreeMap, BTreeSet},
     future::Future,
     sync::{
         atomic::{AtomicU64, Ordering},

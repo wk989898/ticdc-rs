@@ -1,11 +1,9 @@
 //! The table-trigger consumes complete DDL independently of sink backpressure.
 //! Its durable cursor describes observation, never a committed sink frontier.
 use super::*;
+use crate::compat::collections::BTreeSet;
 use crate::{dispatcher::schema, presence::Authority};
-use std::{
-    collections::{BTreeSet, VecDeque},
-    sync::Mutex,
-};
+use std::{collections::VecDeque, sync::Mutex};
 
 struct DdlPages<'a> {
     after: u64,

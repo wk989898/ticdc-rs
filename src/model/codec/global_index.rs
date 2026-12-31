@@ -1,9 +1,10 @@
 //! Preserve partition index scope through reconstruction and target validation.
 use super::Table;
+use crate::compat::collections::BTreeMap;
 use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 use sqlx::MySqlConnection;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
 pub(super) fn suffix(global: bool) -> &'static str {
     if global {

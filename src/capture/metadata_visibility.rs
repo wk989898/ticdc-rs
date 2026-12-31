@@ -1,10 +1,10 @@
 //! Classic TiKV client a2b634d170d9 lazy saved-point visibility, plus scoped
 //! TiKV client c8df6cb58d57 initialized transaction-safe-point visibility.
 //! A metadata cache is separate from changefeed protection leases.
+use crate::compat::collections::BTreeMap;
 use crate::etcdserverpb::{kv_client::KvClient, RangeRequest};
 use anyhow::{ensure, Context, Result};
 use std::{
-    collections::BTreeMap,
     fmt,
     sync::{Arc, Mutex, OnceLock, Weak},
     time::Duration,

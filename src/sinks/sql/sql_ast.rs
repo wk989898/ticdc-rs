@@ -1,11 +1,12 @@
 //! Native SQL statement restoration and source relation traversal.
+use crate::compat::collections::BTreeSet;
 use anyhow::Result;
 use sqlparser::{
     ast::{Expr, Ident, ObjectName, Statement, Visit, VisitMut, Visitor, VisitorMut},
     dialect::MySqlDialect,
     tokenizer::{Token, Tokenizer},
 };
-use std::{collections::BTreeSet, ops::ControlFlow};
+use std::ops::ControlFlow;
 
 #[derive(Default)]
 struct Quote {
