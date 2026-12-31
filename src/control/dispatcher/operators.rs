@@ -446,6 +446,9 @@ impl Service {
     }
     pub(super) async fn create_spans(&self, members: &mut [Prepared]) -> Result<()> {
         self.refresh_drain().await?;
+        self.create_after_drain_check(members).await
+    }
+    pub(super) async fn create_after_drain_check(&self, members: &mut [Prepared]) -> Result<()> {
         let mut factories = Vec::new();
         for (index, member) in members.iter().enumerate() {
             let Operation::Span { route, memory, .. } = &member.header.operation else {
@@ -600,14 +603,13 @@ impl Service {
                 _=crate::failpoints::value(&point)=>{},
             }
         }
+        // intersect verifies the complete union against etcd before returning.
         Authority::intersect(
             &factories
                 .iter()
                 .map(|(_, factory)| factory.authority.clone())
                 .collect::<Vec<_>>(),
         )
-        .await?
-        .check()
         .await?;
         let mut waiting = Vec::new();
         {

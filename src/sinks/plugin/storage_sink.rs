@@ -14,7 +14,9 @@ impl Plugin for ObjectStorage {
     }
 
     fn schemes(&self) -> &'static [&'static str] {
-        &["s3", "file", "local"]
+        &[
+            "s3", "file", "local", "gs", "gcs", "azure", "azblob", "noop",
+        ]
     }
 
     fn bind(&self, uri: &str, routes: Vec<Route>, replica: Option<&Value>) -> Result<Binding> {

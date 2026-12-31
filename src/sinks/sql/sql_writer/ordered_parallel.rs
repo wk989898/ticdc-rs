@@ -918,6 +918,7 @@ impl Range {
                 step.page
                     .as_ref()
                     .map_or(sql_batch::PlanSource::Sorter, sql_batch::PlanSource::Page),
+                None,
             )
             .await?
         };

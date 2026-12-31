@@ -13,7 +13,6 @@ use object_store::{
     aws::{AmazonS3Builder, AwsAuthorizer},
     azure::{AzureAuthorizer, MicrosoftAzureBuilder},
     client::{HttpRequest, HttpRequestBody},
-    gcp::GoogleCloudStorageBuilder,
     ClientOptions, RetryConfig,
 };
 use reqwest::{Client, Response, Url};
@@ -411,35 +410,15 @@ async fn gcs(uri: &Uri) -> Result<()> {
     ensure!(!uri.host.is_empty(), "GCS bucket is required");
     let opts = options(uri);
     let file = value(&opts, "credentials-file")?;
-    let mut builder = if file.is_empty() {
-        GoogleCloudStorageBuilder::from_env()
-    } else {
-        GoogleCloudStorageBuilder::new().with_application_credentials(file)
-    }
-    .with_bucket_name(text(&uri.host)?)
-    .with_client_options(client_options())
-    .with_retry(retry());
-    if !file.is_empty() {
-        let raw = tokio::fs::read_to_string(file).await?;
-        let mut credentials: serde_json::Value = serde_json::from_str(&raw)?;
-        if credentials["type"] == "service_account" {
-            if let Some(object) = credentials.as_object_mut() {
-                object.remove("disable_oauth");
-                object.remove("gcs_base_url");
-            }
-            builder = builder.with_service_account_key(credentials.to_string());
-        } else {
-            builder = builder.with_application_credentials(file);
-        }
-    }
-    let store = builder.build()?;
-    let credential = store.credentials().get_credential().await?;
-    let endpoint = value(&opts, "endpoint")?;
-    let endpoint = if endpoint.is_empty() {
-        "https://storage.googleapis.com/storage/v1/"
-    } else {
-        endpoint
-    };
+    let config =
+        crate::gcs::Config::new(value(&opts, "endpoint")?, value(&opts, "predefined-acl")?)?;
+    let store = config
+        .builder(text(&uri.host)?, file)
+        .await?
+        .with_client_options(client_options())
+        .with_retry(retry())
+        .build()?;
+    let endpoint = config.json_endpoint();
     let mut url = Url::parse(&format!(
         "{}/b/{}/o/{}",
         endpoint.trim_end_matches('/'),
@@ -451,10 +430,13 @@ async fn gcs(uri: &Uri) -> Result<()> {
         .append_pair("prettyPrint", "false")
         .append_pair("projection", "full");
     let mut get = request(Method::GET, &url)?;
-    get.headers_mut().insert(
-        "authorization",
-        format!("Bearer {}", credential.bearer).parse()?,
-    );
+    if !config.emulator {
+        let credential = store.credentials().get_credential().await?;
+        get.headers_mut().insert(
+            "authorization",
+            format!("Bearer {}", credential.bearer).parse()?,
+        );
+    }
     let response = send(&client()?, get, Backend::Gcs).await?;
     if response.status() == 404 {
         return Ok(());

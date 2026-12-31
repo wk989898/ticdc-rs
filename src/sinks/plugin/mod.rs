@@ -100,10 +100,15 @@ pub(crate) trait Plugin: Sync {
 
     async fn open_managed(
         &self,
-        _config: Config,
-        _filter: filter::Spec,
-        _feed: String,
+        config: Config,
+        filter: filter::Spec,
+        feed: String,
     ) -> Result<Box<dyn ManagedSink>> {
+        if config.pd_sink && matches!(self.name(), "kafka" | "pulsar" | "storage") {
+            return Ok(Box::new(
+                crate::blackhole::Engine::open(config, filter, feed).await?,
+            ));
+        }
         bail!(
             "sink plugin '{}' does not use a dedicated managed engine",
             self.name()

@@ -43,12 +43,12 @@ impl Update<'_> {
         }
         let filter = crate::native_create::filter(&prepared.replica).map_err(bad)?;
         let changed = old.filter.as_ref() != Some(&filter);
-        if changed {
+        if changed && !old.pd_sink {
             self.settle_selection().await?;
         }
         self.verify_native_selection(&prepared.replica, uri, &prepared.protocol)
             .await?;
-        let scope_update = if changed {
+        let scope_update = if changed && !old.pd_sink {
             let config = self.fenced_config().await?;
             let authority = config
                 .authority

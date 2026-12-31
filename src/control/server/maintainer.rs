@@ -1173,6 +1173,13 @@ pub(super) fn project(config: Config, entry: &Entry) -> Config {
 
 pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: bool) -> Config {
     config.isolation = None;
+    config.pd_sink = entry.pd_sink;
+    config.storage_dataset = entry
+        .native
+        .as_ref()
+        .filter(|_| entry.pd_sink && entry.storage.is_some())
+        .map(|native| native.gid.admission_key());
+    config.low_latency = entry.low_latency();
     config.mq = entry.mq();
     config.ordered_transactions = sorter_txn && config.mq.is_none();
     config.keyspace = entry.keyspace.clone();
@@ -1218,8 +1225,13 @@ pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: b
         // Redo and span scheduling retain their existing baseline contract.
         config.allow_missing_targets =
             !across && entry.redo.is_none() && crate::sql_sink::is_sql(&native.sink_uri);
-        config.redo_table_scheduling =
-            entry.redo.is_some() && crate::sql_sink::is_sql(&native.sink_uri);
+        config.redo_table_scheduling = entry.redo.is_some()
+            && config.txn_order_tables.is_none()
+            && crate::sql_sink::is_sql(&native.sink_uri);
+        config.redo_spool_quota = entry
+            .redo
+            .as_ref()
+            .and_then(|_| native.replica["consistent"]["spool_disk_quota"].as_u64());
         config.redo_flush_interval = entry.redo.as_ref().map(|_| {
             Duration::from_millis(
                 native.replica["consistent"]["flush_interval"]
@@ -1265,7 +1277,7 @@ pub(super) fn project_with_mode(mut config: Config, entry: &Entry, sorter_txn: b
     config.integrity = entry.integrity.clone();
     config.batch_size = entry.batch_size;
     config.sql_progress =
-        (config.authority.is_some() && entry.redo.is_none() && !entry.blackhole())
+        (config.authority.is_some() && entry.redo.is_none() && !entry.pd_cursor())
             .then(|| super::progress::SqlProgress::new(entry));
     config.sorter = entry.sorter.clone();
     config

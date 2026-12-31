@@ -75,8 +75,12 @@ fn io(error: anyhow::Error) -> anyhow::Error {
     .into()
 }
 
-async fn source(config: &Config) -> Result<(Pd, MySqlConnection, Table)> {
+async fn source(config: &Config) -> Result<(Pd, Option<MySqlConnection>, Table)> {
     let pd = config.source_pd().await?;
+    if config.keyspace.is_none() && !config.snapshot {
+        let jobs = crate::preflight::ddl_job_table(pd.clone()).await?;
+        return Ok((pd, None, jobs));
+    }
     config.check_source_status(&pd).await?;
     let mut up = config.connect_upstream(&pd).await?;
     crate::configure_session(&mut up).await?;
@@ -99,7 +103,21 @@ async fn source(config: &Config) -> Result<(Pd, MySqlConnection, Table)> {
         .clear()
         .extend(["schema", "mysql", "tidb_ddl_job"]);
     let jobs = Table::load(&http, url.as_str(), "mysql", "tidb_ddl_job").await?;
-    Ok((pd, up, jobs))
+    Ok((pd, Some(up), jobs))
+}
+
+// Most incremental streams only need TiKV row images. Establish a verified
+// SQL session when a snapshot, virtual key, CHAR audit or DDL proof needs it.
+async fn upstream<'a>(
+    slot: &'a mut Option<MySqlConnection>,
+    control: &Control,
+) -> Result<&'a mut MySqlConnection> {
+    if slot.is_none() {
+        let mut connection = control.connect_upstream().await?;
+        crate::configure_session(&mut connection).await?;
+        *slot = Some(connection);
+    }
+    slot.as_mut().context("source session missing")
 }
 async fn initial(config: &Config, spec: Spec, pd: &mut Pd, owner: Option<String>) -> Result<Meta> {
     let ts = if let Some(ts) = config.start_ts {
@@ -348,7 +366,7 @@ async fn bootstrap(
 async fn snapshot(
     writer: &mut Writer,
     state: &mut State,
-    up: &mut MySqlConnection,
+    up: &mut Option<MySqlConnection>,
     pd: &mut Pd,
     control: &mut Control,
     progress: &watch::Receiver<u64>,
@@ -361,6 +379,7 @@ async fn snapshot(
         writer.begin().await.map_err(io)?;
         return publish(writer, state, state.baseline, progress).await;
     }
+    let up = upstream(up, control).await?;
     sqlx::query("SET SESSION tidb_snapshot=?")
         .bind(state.baseline.to_string())
         .execute(&mut *up)
@@ -456,7 +475,7 @@ async fn dml(
     checkpoint: u64,
     ts: u64,
     pipeline: &mut crate::pipeline::Pipeline,
-    up: &mut MySqlConnection,
+    up: &mut Option<MySqlConnection>,
     pd: &mut Pd,
     control: &mut Control,
     jobs: &Table,
@@ -506,13 +525,17 @@ async fn dml(
                 let old_keys = if row.old_value.is_empty() {
                     None
                 } else if table.virtual_key() && !table.integer && !table.common {
-                    Some(crate::snapshot::old_key(up, table, &row).await?)
+                    Some(crate::snapshot::old_key(upstream(up, control).await?, table, &row).await?)
                 } else {
                     Some(table.key_values(&row.key, &row.old_value)?)
                 };
                 if let Some(record) = Record::row(table, &row, old_keys)? {
                     let destination = writer.destination(table.id, &row.key);
-                    let values = crate::audit::at_row(up, table, &row).await?;
+                    let values = if table.audit.is_empty() || row.op_type == 2 {
+                        None
+                    } else {
+                        crate::audit::at_row(upstream(up, control).await?, table, &row).await?
+                    };
                     let record = record.with_char_values(values)?;
                     if !table.audit.is_empty() {
                         // Audit values can exceed the raw row size. Keep a single
@@ -556,7 +579,7 @@ async fn ddl(
     state: &mut State,
     ts: u64,
     job: Value,
-    up: &mut MySqlConnection,
+    up: &mut Option<MySqlConnection>,
     pd: &mut Pd,
     control: &mut Control,
 ) -> Result<()> {
@@ -685,6 +708,7 @@ async fn ddl(
             .filtered_data
             && (job["type"] == 42 || crate::ddl_audit::required(&old, &change.ddl.table)?)
         {
+            let up = upstream(up, control).await?;
             if totals.is_empty() {
                 sqlx::query("SET SESSION tidb_snapshot=?")
                     .bind(ts.to_string())
@@ -815,7 +839,7 @@ async fn ddl(
                 return Err(Stopped.into());
             }
             control.maintain(pd, &feed, state.source_ts).await?;
-            let Some(chunk) = scan.next(up).await? else {
+            let Some(chunk) = scan.next(upstream(up, control).await?).await? else {
                 break;
             };
             seen = seen
@@ -834,6 +858,7 @@ async fn ddl(
         }
     }
     if !totals.is_empty() {
+        let up = upstream(up, control).await?;
         sqlx::query("SET SESSION tidb_snapshot=0")
             .execute(&mut *up)
             .await?;
@@ -864,7 +889,7 @@ pub struct Capture {
     config: Config,
     location: Location,
     pd: Pd,
-    up: MySqlConnection,
+    up: Option<MySqlConnection>,
     jobs: Table,
     writer: Writer,
     state: State,
@@ -942,6 +967,7 @@ impl Capture {
         }
         writer.retention_seconds = retention;
         writer.native_gc = native_gc;
+        writer.spool_quota = config.redo_spool_quota;
         writer.compression = compression;
         writer.flush_concurrency = flush_concurrency;
         let mut state: State = serde_json::from_value(writer.meta.capture.clone())?;
@@ -1093,6 +1119,7 @@ impl Capture {
                     let stop = control.stop_receiver();
                     let batch = config.sorter.batch_bytes();
                     let disk_bytes = config.sorter.replay_budget();
+                    let preserve_transactions = config.txn_order_tables.is_some();
                     let managed = state.owner.is_some();
                     let authority = config.authority.clone();
                     let observer = observer.clone();
@@ -1104,6 +1131,7 @@ impl Capture {
                             super::apply::Options {
                                 bytes: batch,
                                 start: None,
+                                preserve_transactions,
                                 disk_bytes,
                             },
                             stop,
@@ -1424,7 +1452,7 @@ impl Capture {
                                 (32, Duration::from_millis(250))
                             };
                             if pending_count >= commit_limit
-                                || writer.publication_bytes() >= 4 << 20
+                                || writer.publication_bytes() >= writer.spool_quota.unwrap_or(u64::MAX).min(4 << 20)
                                 || pending_since.elapsed() >= interval
                             {
                                 state.source_ts = ts;
@@ -1727,13 +1755,14 @@ mod mixed_tests {
         .await
         .unwrap();
         writer.begin().await.unwrap();
+        let mut connection = Some(down);
         dml(
             &mut writer,
             &state.catalog.tables().unwrap(),
             state.source_ts,
             ts,
             &mut pipeline,
-            &mut down,
+            &mut connection,
             &mut pd,
             &mut control,
             &jobs,
@@ -1745,12 +1774,13 @@ mod mixed_tests {
             &mut state,
             ts,
             job,
-            &mut down,
+            &mut connection,
             &mut pd,
             &mut control,
         )
         .await
         .unwrap();
+        let mut down = connection.unwrap();
         let (_progress, progress) = watch::channel(ts - 1);
         publish(&mut writer, &state, ts, &progress).await.unwrap();
         drop(writer);
@@ -1773,6 +1803,7 @@ mod mixed_tests {
         let options = apply::Options {
             bytes: 1 << 20,
             start: None,
+            preserve_transactions: false,
             disk_bytes: 10 << 30,
         };
         apply::once(

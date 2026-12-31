@@ -175,6 +175,9 @@ impl Schema {
         })
     }
     pub fn path(&self) -> Result<String> {
+        self.path_at(None)
+    }
+    pub fn path_at(&self, physical: Option<i64>) -> Result<String> {
         let mut columns: Vec<_> = self.columns.iter().collect();
         columns.sort_by(|a, b| a.name.cmp(&b.name));
         let bytes = pretty(&Checksum {
@@ -184,7 +187,9 @@ impl Schema {
             columns,
             total: self.total,
         })?;
-        let dir = if self.table.is_empty() {
+        let dir = if let Some(id) = physical {
+            id.to_string()
+        } else if self.table.is_empty() {
             self.schema.clone()
         } else {
             format!("{}/{}", self.schema, self.table)

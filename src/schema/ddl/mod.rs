@@ -1262,6 +1262,9 @@ impl Ddl {
         control: &mut crate::worker::Control,
         pd: &mut crate::source::Pd,
     ) -> Result<bool> {
+        let async_uri = (self.job["type"] == 7 && !control.downstream.is_empty())
+            .then(|| crate::sql_timeout::async_ddl_uri(&control.downstream))
+            .transpose()?;
         if control.downstream.is_empty() || control.native_sql() {
             if let Some(owner) = &control.authority {
                 owner.check().await?;
@@ -1292,7 +1295,12 @@ impl Ddl {
                 {
                     return Ok(false);
                 }
-                ddl.execute_sql(down, &statement, replay).await?;
+                if let Some(uri) = async_uri {
+                    let mut submit = crate::sql_sink::connect(&uri).await?;
+                    ddl.execute_sql(&mut submit, &statement, replay).await?;
+                } else {
+                    ddl.execute_sql(down, &statement, replay).await?;
+                }
                 log::info!("DDL replicate success feed={feed} source_ts={}", ddl.ts);
             } else {
                 ddl.execute_sql(down, &crate::worker::ddl_sql(feed, &ddl.query), replay)
@@ -1301,7 +1309,10 @@ impl Ddl {
             return Ok(false);
         }
         use sha2::Digest;
-        let pool = control.control_pool().await?;
+        let pool = match async_uri {
+            Some(uri) => crate::sql_control::open(&uri).await?,
+            None => control.control_pool().await?,
+        };
         let role = format!(
             "{feed}/ddl/{}/{:x}",
             self.ts,

@@ -103,6 +103,22 @@ impl<'a> Update<'a> {
 
     pub(super) async fn persist(&self, entry: Entry) -> Result<(), ApiError> {
         let mut manager = self.manager().await?;
+        if let Some(spec) = entry.mq() {
+            // Recheck under the manifest lock so a concurrent create cannot
+            // turn a standalone PD cursor into an uncoordinated shared topic.
+            if manager.manifest.feeds.iter().any(|(id, peer)| {
+                id != self.id
+                    && peer.state != "removing"
+                    && (peer.pd_sink != entry.pd_sink)
+                    && peer.mq().is_some_and(|other| {
+                        crate::mq::topic_group::same_topic(&spec, &other, false)
+                    })
+            }) {
+                return Err(bad(
+                    "[CDC:ErrRustUnsupportedFeature]cannot mix SQL and PD topic registries",
+                ));
+            }
+        }
         let mut next = manager.manifest.clone();
         next.feeds.insert(self.id.to_owned(), entry);
         manager.persist(next).await?;
@@ -131,7 +147,7 @@ impl<'a> Update<'a> {
         replica: &Value,
         uri: &str,
         protocol: &str,
-    ) -> std::result::Result<(), ApiError> {
+    ) -> std::result::Result<u64, ApiError> {
         let parsed = crate::compat::uri::Uri::parse(uri)
             .map_err(|e| bad(format!("[CDC:ErrSinkURIInvalid]{e}")))?;
         let topic = String::from_utf8_lossy(&parsed.path)
@@ -158,7 +174,11 @@ impl<'a> Update<'a> {
         if let InfoTarget::Sql { uri, .. } = &mut target {
             uri.clone_from(&self.downstream);
         }
-        let start = self.entry.start_ts.context("missing native baseline")?;
+        let start = self
+            .entry
+            .checkpoint_override
+            .or(self.entry.start_ts)
+            .context("missing native baseline")?;
         let checkpoint = match &target {
             InfoTarget::Blackhole {
                 authority,
@@ -202,6 +222,53 @@ impl<'a> Update<'a> {
             return Err(bad(
                 "[CDC:ErrTableIneligible]table selection includes an ineligible table",
             ));
+        }
+        Ok(checkpoint)
+    }
+
+    /// Stop the old writer and establish an independent archive from the
+    /// delivered checkpoint. A redo resolved timestamp may include unflushed SQL.
+    async fn rebase_redo(
+        &self,
+        entry: &mut Entry,
+        candidate: Option<crate::redo::managed::Consistent>,
+    ) -> Result<(), ApiError> {
+        if self.entry.state != "stopped" {
+            return Err(bad(
+                "[CDC:ErrChangefeedUpdateRefused]pause the feed before changing its redo binding",
+            ));
+        }
+        if self.entry.redo.is_none() {
+            self.settle_selection().await?;
+        } else {
+            let (manager, target) = lifecycle::stop(self.state, self.id).await?;
+            let old = manager.redo(self.id)?.context("missing redo binding")?;
+            drop(manager);
+            target.drain().await?;
+            crate::redo::managed::verify_handoff(&old.location, &old.owner, &self.downstream)
+                .await
+                .map_err(bad)?;
+        }
+        let native = entry.native.as_ref().context("missing native feed")?;
+        let checkpoint = self
+            .verify_native_selection(&native.replica, &native.sink_uri, "")
+            .await?;
+        let generation = crate::redo::managed::unique_id()?;
+        entry.redo = candidate;
+        entry.generation = Some(generation);
+        entry.checkpoint_override = Some(checkpoint);
+        if entry.redo.is_none() {
+            // An earlier non-redo run may have left a historical catalog.
+            // Only discard that dormant state while the redo binding is
+            // authoritative. The old archive is never deleted or modified.
+            let config = {
+                let manager = self.manager().await?;
+                maintainer::project(manager.config(self.id), entry)
+            };
+            let mut down = lifecycle::connect_mutating(&config, &self.key, self.cluster).await?;
+            crate::catalog::native::clear_markers(&config, &self.key, &mut down).await?;
+            crate::catalog::native::remove(&config, &self.key).await?;
+            down.close().await.map_err(anyhow::Error::from)?;
         }
         Ok(())
     }
@@ -286,19 +353,14 @@ impl<'a> Update<'a> {
                     ))
                 })?;
             }
-            if redo {
+            if !blackhole
+                && prepared.replica["force_replicate"] != native.replica["force_replicate"]
+            {
+                return Err(bad("[CDC:ErrRustUnsupportedFeature]replacing force_replicate requires a new baseline"));
+            }
+            if redo && prepared.replica["consistent"]["level"] == "eventual" {
                 validate_redo_collector_update(&native.replica, &prepared.replica)
                     .map_err(|error| bad(format!("[CDC:ErrRustUnsupportedFeature]{error}")))?;
-            } else if crate::native_create::redo(
-                &prepared.replica,
-                sink.unwrap_or(&native.sink_uri),
-            )
-            .map_err(bad)?
-            .is_some()
-                || !blackhole
-                    && prepared.replica["force_replicate"] != native.replica["force_replicate"]
-            {
-                return Err(bad("[CDC:ErrRustUnsupportedFeature]replacing force_replicate or redo requires a new baseline"));
             }
             if !blackhole && !redo {
                 if crate::table_route::Spec::from_replica(&prepared.replica).map_err(bad)?
@@ -352,6 +414,7 @@ impl<'a> Update<'a> {
             }
             down.close().await.map_err(anyhow::Error::from)?;
         }
+        let mut moved = false;
         let downstream = if blackhole {
             if replacement.is_some() || sink.is_some() {
                 let uri = sink.unwrap_or(&native.sink_uri);
@@ -366,7 +429,25 @@ impl<'a> Update<'a> {
             crate::native_create::runtime_guard(replica, uri)
                 .await
                 .map_err(bad)?;
-            Some(crate::sql_batch::update_uri(&native.sink_uri, uri, replica).map_err(bad)?)
+            let dsn = match crate::sql_batch::update_uri(&native.sink_uri, uri, replica) {
+                Ok(dsn) => dsn,
+                Err(_) if crate::sql_sink::is_sql(uri) => {
+                    moved = true;
+                    // Native progress is bound to the GID in PD. Fence the old
+                    // writer and reject a move across an unfinished DDL.
+                    if !redo {
+                        self.settle_selection().await?;
+                        if replacement.is_none() {
+                            self.verify_native_selection(replica, uri, "").await?;
+                        }
+                    }
+                    let dsn = crate::sql_batch::project(uri, replica).map_err(bad)?;
+                    crate::sql_sink::check_server_timezone(&dsn).map_err(bad)?;
+                    dsn
+                }
+                Err(error) => return Err(bad(error)),
+            };
+            Some(dsn)
         } else if replacement.is_some() {
             Some(crate::sql_batch::project(&native.sink_uri, replica).map_err(bad)?)
         } else {
@@ -398,6 +479,19 @@ impl<'a> Update<'a> {
                     entry.force_replicate = replica["force_replicate"].as_bool().unwrap_or(false);
                 }
                 entry.native.as_mut().unwrap().replica = replica;
+            }
+            let selected = entry.native.as_ref().unwrap();
+            let candidate =
+                crate::native_create::redo(&selected.replica, &selected.sink_uri).map_err(bad)?;
+            let rebase = match (&self.entry.redo, &candidate) {
+                (None, None) => false,
+                (Some(old), Some(next)) => moved || old.storage != next.storage,
+                _ => true,
+            };
+            if rebase {
+                self.rebase_redo(&mut entry, candidate).await?;
+            } else {
+                entry.redo = candidate;
             }
             self.persist(entry).await?;
         }
@@ -506,15 +600,25 @@ fn validate_redo_collector_update(old: &Value, replacement: &Value) -> anyhow::R
     }
     let without_count = |replica: &Value| {
         let mut replica = replica.clone();
-        replica["consistent"]
+        let consistent = replica["consistent"]
             .as_object_mut()
-            .expect("validated eventual consistency is an object")
-            .remove("event_collector_batch_count");
+            .expect("validated eventual consistency is an object");
+        consistent.remove("event_collector_batch_count");
+        for field in [
+            "spool_disk_quota",
+            "storage",
+            "compression",
+            "flush_interval",
+            "flush_concurrency",
+        ] {
+            consistent.remove(field);
+        }
+        replica.as_object_mut().unwrap().remove("performance_mode");
         replica
     };
     anyhow::ensure!(
         without_count(old) == without_count(replacement),
-        "redo configuration replacement only supports consistent.event_collector_batch_count; other changes require a new baseline"
+        "update unrelated execution settings separately from redo writer settings"
     );
     Ok(())
 }
@@ -585,10 +689,6 @@ mod tests {
         }
         for (pointer, value) in [
             ("/consistent/level", json!("none")),
-            (
-                "/consistent/storage",
-                json!("file:///tmp/different-archive"),
-            ),
             ("/consistent/max_log_size", json!(128)),
             ("/filter/rules", json!(["other.*"])),
             ("/force_replicate", json!(true)),

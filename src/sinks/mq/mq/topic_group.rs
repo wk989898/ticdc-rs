@@ -661,6 +661,31 @@ mod tests {
     }
 
     #[test]
+    fn shared_debezium_requires_a_compatible_watermark_format() {
+        let uri = "kafka://localhost/events?protocol=debezium";
+        let config = serde_json::json!({"sink": {}});
+        let spec = |options: &str| {
+            super::super::Spec::native(&format!("{uri}{options}"), &config).unwrap()
+        };
+        assert!(shared_topic_format(&spec("&enable-tidb-extension=false"))
+            .unwrap()
+            .is_none());
+        let a = spec("&enable-tidb-extension=true");
+        assert!(shared_topic_format(&a).unwrap().is_some());
+        assert!(preserves_shared_kafka_binding(
+            &a,
+            &spec("&enable-tidb-extension=true&read-timeout=5s")
+        )
+        .unwrap());
+        let b = super::super::Spec::native(
+            &format!("{uri}&enable-tidb-extension=true"),
+            &serde_json::json!({"sink":{"debezium":{"include_start_ts":true}}}),
+        )
+        .unwrap();
+        assert!(!preserves_shared_kafka_binding(&a, &b).unwrap());
+    }
+
+    #[test]
     fn shared_kafka_socket_timeouts_preserve_publication_and_persist_independently() {
         let uri = "kafka://localhost/events?protocol=open-protocol";
         let config = serde_json::json!({"sink": {}});

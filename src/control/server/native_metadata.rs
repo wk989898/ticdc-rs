@@ -206,7 +206,7 @@ pub(super) fn info(entry: &Entry, upstream: u64) -> Result<Option<Value>> {
     };
     let contract = contract();
     Ok(Some(json!({
-        "id":{"id":feed.gid,"display":{"name":entry.id,"keyspace":entry.keyspace_name(),"namespace":"default"}},
+        "id":{"id":feed.gid,"display":{"name":entry.id,"keyspace":entry.keyspace_name(),"namespace":entry.keyspace_name()}},
         "upstream-id":upstream,"sink-uri":feed.sink_uri,"create-time":feed.created_at,
         "start-ts":entry.start_ts.unwrap_or(0),"target-ts":entry.target_ts,
         "admin-job-type":0,"sort-engine":"","sort-dir":"","upstream-info":null,
@@ -244,6 +244,13 @@ fn decode(record: &Record, expected: &Value) -> Result<Value> {
     // the lookup key supplies it; an explicitly different ID is rejected.
     if persisted.get("id").is_none() {
         persisted["id"] = expected["id"].clone();
+    } else if persisted["id"]["display"]["namespace"] == "default"
+        && persisted["id"]["display"]["keyspace"] == expected["id"]["display"]["keyspace"]
+        && expected["id"]["display"]["keyspace"].is_string()
+    {
+        // Older Rust writers emitted the Classic alias in a scoped record.
+        // Like Go's ChangeFeedDisplayName, prefer the explicit keyspace.
+        persisted["id"]["display"]["namespace"] = expected["id"]["display"]["keyspace"].clone();
     }
     Ok(persisted)
 }
@@ -419,6 +426,25 @@ mod tests {
             key: key("cluster", "contract"),
             revision: 7,
             value: Some(serde_json::to_vec(value).unwrap()),
+        }
+    }
+
+    #[test]
+    fn scoped_metadata_accepts_only_the_legacy_default_alias() {
+        let expected = json!({"id":{"display":{"name":"job","keyspace":"app","namespace":"app"},
+            "id":{"high":3,"low":4}},"sink-uri":"mysql://target","keyspace-id":9});
+        let mut old = expected.clone();
+        old["id"]["display"]["namespace"] = json!("default");
+        assert_eq!(sink(&record(&old), &expected).unwrap(), "mysql://target");
+        for (path, value) in [
+            ("/id/display/namespace", json!("other")),
+            ("/id/display/keyspace", json!("other")),
+            ("/id/id/low", json!(5)),
+            ("/keyspace-id", json!(10)),
+        ] {
+            let mut changed = old.clone();
+            *changed.pointer_mut(path).unwrap() = value;
+            assert!(sink(&record(&changed), &expected).is_err());
         }
     }
 

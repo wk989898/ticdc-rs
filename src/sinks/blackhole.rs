@@ -1,7 +1,6 @@
-//! Acknowledged discard with a durable, owner-fenced source checkpoint.
+//! Owner-fenced PD checkpoints for discard and registry-free broker feeds.
 //! Rebuild row metadata from TiKV at that checkpoint instead of storing a
 //! second catalog or connecting to an unrelated SQL delivery target.
-use crate::compat::collections::BTreeMap;
 use crate::{
     catalog::{self, Catalog},
     codec::Table,
@@ -12,7 +11,8 @@ use crate::{
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::Connection;
+
+use crate::compat::collections::BTreeMap;
 use std::{
     sync::{atomic::Ordering, Arc},
     time::Duration,
@@ -31,7 +31,7 @@ impl Spec {
 }
 
 pub(crate) fn enabled(config: &Config) -> bool {
-    matches!(config.mq, Some(crate::mq::Spec::Blackhole(_)))
+    config.pd_sink || matches!(config.mq, Some(crate::mq::Spec::Blackhole(_)))
 }
 
 fn selected(catalog: &Catalog, force: bool) -> Result<Vec<Table>> {
@@ -84,19 +84,21 @@ pub(crate) struct Record {
     pub rows: u64,
     pub ddls: u64,
     pub last_synced: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kafka_cluster: Option<String>,
 }
 impl Record {
     fn validate(&self, cluster: u64, feed: &str, baseline: u64) -> Result<()> {
         ensure!(
             self.version == 1 && self.cluster_id == cluster && self.feed == feed,
-            "blackhole checkpoint belongs to a different source or feed"
+            "PD checkpoint belongs to a different source or feed"
         );
         ensure!(
             self.baseline == baseline
                 && baseline > 0
                 && self.checkpoint >= baseline
                 && self.last_synced <= self.checkpoint,
-            "invalid blackhole checkpoint boundary"
+            "invalid PD checkpoint boundary"
         );
         Ok(())
     }
@@ -122,6 +124,25 @@ pub(crate) async fn read(
     }
     Ok(record)
 }
+/// A durable resume intent precedes this CAS. Recovering that intent
+/// repeats the reset before any worker can start with a new baseline.
+pub(crate) async fn reset(authority: &Authority, feed: &str, cluster: u64, ts: u64) -> Result<()> {
+    let mut store = store(authority, feed);
+    let Some(bytes) = store.load().await? else {
+        return Ok(());
+    };
+    let mut record: Record = serde_json::from_slice(&bytes)?;
+    record.validate(cluster, feed, record.baseline)?;
+    record.baseline = ts;
+    record.checkpoint = ts;
+    record.last_synced = 0;
+    record.rows = 0;
+    record.ddls = 0;
+    record.validate(cluster, feed, ts)?;
+    authority.check().await?;
+    store.commit(serde_json::to_vec(&record)?).await
+}
+
 pub(crate) async fn remove(authority: &Authority, feed: &str) -> Result<()> {
     authority.check().await?;
     let mut store = store(authority, feed);
@@ -152,6 +173,7 @@ impl Cursor {
                 rows: 0,
                 ddls: 0,
                 last_synced: 0,
+                kafka_cluster: None,
             },
         };
         record.validate(cluster, feed, baseline)?;
@@ -173,7 +195,7 @@ impl Cursor {
                 && next.rows >= self.record.rows
                 && next.ddls >= self.record.ddls
                 && next.last_synced >= self.record.last_synced,
-            "blackhole acknowledged progress regressed"
+            "PD cursor acknowledged progress regressed"
         );
         if !self.initialized || next != self.record {
             self.authority.check().await?;
@@ -184,7 +206,7 @@ impl Cursor {
                 .await
                 .map_err(|error| {
                     crate::ddl::Fatal(format!(
-                        "blackhole checkpoint publication failed; reload required: {error:#}"
+                        "PD checkpoint publication failed; reload required: {error:#}"
                     ))
                 })?;
             self.record = next;
@@ -201,18 +223,20 @@ pub(crate) struct Engine {
     pd: Pd,
     jobs: Table,
     cursor: Cursor,
+    sink: Option<Arc<crate::mq::Sink>>,
+    topic: Option<crate::server::pd_topic::Topic>,
 }
 impl Engine {
     pub(crate) async fn open(config: Config, filter: FilterSpec, feed: String) -> Result<Self> {
-        ensure!(enabled(&config), "blackhole engine needs a blackhole sink");
+        ensure!(enabled(&config), "invalid PD cursor binding");
         ensure!(
             !config.snapshot,
-            "blackhole managed feeds use incremental start_ts"
+            "PD-managed feeds use incremental start_ts"
         );
         let authority = config
             .authority
             .as_ref()
-            .context("blackhole requires managed ownership")?;
+            .context("PD cursor requires managed ownership")?;
         let pd = config.source_pd().await?;
         ensure!(
             feed.starts_with(&format!("{}:managed:", pd.cluster_id)),
@@ -220,47 +244,64 @@ impl Engine {
         );
         let baseline = config
             .start_ts
-            .context("blackhole requires a source start_ts")?;
+            .context("PD cursor requires a source start_ts")?;
         config.check_baseline(baseline)?;
-        config.check_source_status(&pd).await?;
-        let checked = if config.keyspace.is_some() {
-            Some(config.connect_upstream(&pd).await?)
+        let jobs = tokio::time::timeout(
+            Duration::from_secs(30),
+            crate::preflight::ddl_job_table(pd.clone()),
+        )
+        .await??;
+        let mut cursor = Cursor::open(authority, &feed, pd.cluster_id, baseline).await?;
+        let topic = match config.mq.as_ref() {
+            Some(spec) if config.pd_sink => {
+                crate::server::pd_topic::Topic::new(authority, pd.cluster_id, spec)?
+            }
+            _ => None,
+        };
+        let sink: Option<Arc<crate::mq::Sink>> = if config.pd_sink {
+            let spec = config
+                .mq
+                .as_ref()
+                .context("missing broker binding")?
+                .for_capture(&config.kafka_capture_addr, config.kafka_identity.as_ref())?;
+            crate::sink_plugin::require(spec.plugin_name())?;
+            match spec {
+                crate::mq::Spec::Kafka(spec) => {
+                    let kafka =
+                        Box::pin(crate::kafka::Kafka::open(*spec, &feed, None, None, None)).await?;
+                    let mut record = cursor.record.clone();
+                    if let Some(cluster) = record.kafka_cluster.as_ref() {
+                        ensure!(
+                            cluster == kafka.cluster_id(),
+                            "Kafka cluster changed for an existing PD checkpoint"
+                        );
+                    } else {
+                        record.kafka_cluster = Some(kafka.cluster_id().to_owned());
+                        cursor.commit(record).await?;
+                    }
+                    Some(kafka)
+                }
+                crate::mq::Spec::Pulsar(spec) => Some(
+                    Box::pin(crate::pulsar::Pulsar::open(*spec, &feed, None, None, None)).await?,
+                ),
+                crate::mq::Spec::Storage(spec) => Some(
+                    Box::pin(crate::storage::Storage::open_pd(
+                        *spec,
+                        &feed,
+                        config
+                            .storage_dataset
+                            .as_deref()
+                            .context("missing storage dataset")?,
+                        baseline,
+                        config.checkpoint_override,
+                    ))
+                    .await?,
+                ),
+                _ => anyhow::bail!("unsupported PD cursor sink"),
+            }
         } else {
             None
         };
-        let cursor = Cursor::open(authority, &feed, pd.cluster_id, baseline).await?;
-        let mut up = match checked {
-            Some(connection) => connection,
-            None => config.connect_upstream(&pd).await?,
-        };
-        let address: String = sqlx::query_scalar(
-            "SELECT INSTANCE FROM information_schema.cluster_info WHERE TYPE='pd' LIMIT 1",
-        )
-        .fetch_one(&mut up)
-        .await?;
-        ensure!(
-            Pd::connect_with(&config.tls.uri(&address, ""), config.tls.clone())
-                .await?
-                .cluster_id
-                == pd.cluster_id,
-            "PD and UPSTREAM refer to different clusters"
-        );
-        let http = config.tls.http().timeout(Duration::from_secs(5)).build()?;
-        let mut url = reqwest::Url::parse(&config.status)?;
-        url.path_segments_mut()
-            .map_err(|_| anyhow::anyhow!("invalid STATUS URL"))?
-            .clear()
-            .extend(["schema", "mysql", "tidb_ddl_job"]);
-        let jobs = Table::load(&http, url.as_str(), "mysql", "tidb_ddl_job").await?;
-        // Check STATUS against the same Source SQL endpoint before trusting its
-        // physical trigger table, as for ordinary Source table discovery.
-        let id: i64 = sqlx::query_scalar("SELECT TIDB_TABLE_ID FROM information_schema.tables WHERE table_schema='mysql' AND table_name='tidb_ddl_job'")
-            .fetch_one(&mut up).await?;
-        ensure!(
-            id == jobs.id,
-            "STATUS and UPSTREAM refer to different tables"
-        );
-        up.close().await?;
         Ok(Self {
             config,
             feed,
@@ -268,7 +309,16 @@ impl Engine {
             pd,
             jobs,
             cursor,
+            sink,
+            topic,
         })
+    }
+
+    async fn watermark(&self, ts: u64) -> Result<u64> {
+        match &self.topic {
+            Some(topic) => topic.offer(&self.feed, ts).await,
+            None => Ok(ts),
+        }
     }
 
     pub(crate) async fn run(mut self, mut control: Control) -> Result<()> {
@@ -302,7 +352,7 @@ impl Engine {
                 }
                 Err(error) => {
                     self.config.authority.as_ref().unwrap().check().await?;
-                    log::warn!("blackhole source retry from durable checkpoint: {error:#}");
+                    log::warn!("source retry from durable checkpoint: {error:#}");
                     let attempt = control.retry_delay(error).await?;
                     if !control
                         .retry_wait(
@@ -333,7 +383,7 @@ impl Engine {
         let mut catalog = Catalog {
             catalog_version: 1,
             filter: self.filter.clone(),
-            table_route: Default::default(),
+            table_route: self.config.table_route.clone(),
             force_replicate: true,
             next_key: 1,
             tables: vec![],
@@ -342,6 +392,7 @@ impl Engine {
         for schema in snapshot.tables {
             catalog.add(&Table::from_value(&schema, "", "")?)?;
         }
+        catalog.route_tables()?;
         self.cursor.commit(self.cursor.record.clone()).await?;
         control.publish_checkpoint(cp);
         control
@@ -352,6 +403,11 @@ impl Engine {
         let mut names = crate::database_names::Names::at(self.pd.clone(), cp).await?;
         let tables = selected(&catalog, self.config.force_replicate)?;
         let mut refs = tables.iter().filter(|t| t.present()).collect::<Vec<_>>();
+        if let Some(sink) = &self.sink {
+            for table in &refs {
+                sink.register(table).await?;
+            }
+        }
         refs.push(&self.jobs);
         let mut puller =
             Puller::connect(&mut self.pd, &refs, cp, true, &self.feed, control).await?;
@@ -400,14 +456,12 @@ impl Engine {
                     .consume(&before, ts, &mut puller.pipeline.store, control)
                     .await?;
                 let mut next = self.cursor.record.clone();
-                next.rows = next
-                    .rows
-                    .checked_add(rows)
-                    .context("blackhole row count overflow")?;
+                next.rows = next.rows.checked_add(rows).context("row count overflow")?;
                 if rows > 0 {
                     next.last_synced = ts;
                 }
                 let mut handled_ddl = None;
+                let mut dropped_schema = None;
                 if let Some(job) = job {
                     let mut prepared = catalog.clone();
                     let mut changes =
@@ -447,6 +501,23 @@ impl Engine {
                                 .collect::<Vec<_>>(),
                         ));
                     }
+                    if let Some(sink) = &self.sink {
+                        self.cursor.authority.check().await?;
+                        Box::pin(catalog::publish_cursor_ddl(
+                            sink.as_ref(),
+                            &catalog,
+                            &prepared,
+                            &changes,
+                            ts,
+                            &job,
+                            &control.event_filter,
+                        ))
+                        .await?;
+                        if job["type"] == 2 {
+                            dropped_schema = catalog::object_job(&self.filter.compile()?, &job)
+                                .map(str::to_owned);
+                        }
+                    }
                     for change in changes {
                         if change.remove {
                             prepared.tables.retain(|m| m.key != change.key);
@@ -455,29 +526,44 @@ impl Engine {
                                 .tables
                                 .iter_mut()
                                 .find(|m| m.key == change.key)
-                                .context("missing blackhole DDL member")?
+                                .context("missing DDL member")?
                                 .set(&change.ddl.table)?;
                         }
                     }
                     if delivered {
-                        log::debug!(
-                            "BlackHoleSink: DDL Event ddl={}",
-                            job["query"].as_str().unwrap_or("")
-                        );
-                        next.ddls = next
-                            .ddls
-                            .checked_add(1)
-                            .context("blackhole DDL count overflow")?;
+                        if self.sink.is_none() {
+                            log::debug!(
+                                "BlackHoleSink: DDL Event ddl={}",
+                                job["query"].as_str().unwrap_or("")
+                            );
+                        }
+                        next.ddls = next.ddls.checked_add(1).context("DDL count overflow")?;
                         next.last_synced = ts;
                     }
                     catalog = prepared;
                 }
+                if let Some(sink) = &self.sink {
+                    let after = selected(&catalog, self.config.force_replicate)?;
+                    let names = crate::mq::checkpoint::after_ddl(
+                        &before.iter().collect::<Vec<_>>(),
+                        &after.iter().collect::<Vec<_>>(),
+                        dropped_schema.as_deref(),
+                    );
+                    sink.resolved(self.watermark(ts).await?, &names).await?;
+                }
                 next.checkpoint = ts;
                 self.cursor.commit(next).await?;
-                control
-                    .stats
-                    .telemetry
-                    .record("blackhole", started.elapsed(), true, rows, 0);
+                control.stats.telemetry.record(
+                    if self.sink.is_some() {
+                        "message_sink"
+                    } else {
+                        "blackhole"
+                    },
+                    started.elapsed(),
+                    true,
+                    rows,
+                    0,
+                );
                 // Observe the source DDL only after its fenced checkpoint is durable.
                 if let Some((query, tables)) = handled_ddl {
                     log::info!("handle a ddl job jobFinishTs={ts} tables={tables:?} DDL={query:?}");
@@ -495,6 +581,12 @@ impl Engine {
             }
             if resolved > self.cursor.record.checkpoint {
                 let mut next = self.cursor.record.clone();
+                if let Some(sink) = &self.sink {
+                    let current = selected(&catalog, self.config.force_replicate)?;
+                    let names = crate::mq::checkpoint::names(&current.iter().collect::<Vec<_>>());
+                    sink.resolved(self.watermark(resolved).await?, &names)
+                        .await?;
+                }
                 next.checkpoint = resolved;
                 self.cursor.commit(next).await?;
                 puller.pipeline.acknowledge(resolved).await?;
@@ -510,10 +602,12 @@ impl Engine {
             .stats
             .last_synced_ts
             .fetch_max(self.cursor.record.last_synced, Ordering::Relaxed);
-        log::debug!(
-            "BlackHoleSink: Checkpoint Ts Event ts={}",
-            self.cursor.record.checkpoint
-        );
+        if self.sink.is_none() {
+            log::debug!(
+                "BlackHoleSink: Checkpoint Ts Event ts={}",
+                self.cursor.record.checkpoint
+            );
+        }
     }
 
     async fn consume(
@@ -523,6 +617,56 @@ impl Engine {
         store: &mut crate::sorter::Store,
         control: &mut Control,
     ) -> Result<u64> {
+        if let Some(sink) = &self.sink {
+            // Publish both phases of a key change before advancing the PD
+            // cursor. A failed send leaves this whole TSO available for retry.
+            let mut count = 0;
+            for deferred in [false, true] {
+                let mut after = vec![];
+                loop {
+                    if control.stopped() {
+                        return Err(crate::worker::Stopped.into());
+                    }
+                    let rows = store.batch(ts, &after, None).await?;
+                    if rows.is_empty() {
+                        break;
+                    }
+                    after = rows.last().unwrap().key.clone();
+                    let mut batches = BTreeMap::<usize, Vec<_>>::new();
+                    for row in rows {
+                        if row.key.starts_with(&self.jobs.prefix) {
+                            continue;
+                        }
+                        let (index, table) = tables
+                            .iter()
+                            .enumerate()
+                            .find(|(_, t)| t.present() && t.matches_key(&row.key))
+                            .context("row outside broker source catalog")?;
+                        let plan = control
+                            .event_filter
+                            .plan(
+                                table,
+                                &row,
+                                store,
+                                &control.integrity,
+                                &control.upstream,
+                                control.output_raw_change_event,
+                            )
+                            .await?;
+                        if let Some(part) = plan.emitted(&row, deferred) {
+                            batches.entry(index).or_default().push(part.into_owned());
+                        }
+                    }
+                    for (index, rows) in batches {
+                        self.cursor.authority.check().await?;
+                        sink.rows(&tables[index], &rows).await?;
+                        count += rows.len() as u64;
+                    }
+                }
+            }
+            sink.flush_rows().await?;
+            return Ok(count);
+        }
         let mut count = 0_u64;
         let mut groups = BTreeMap::<(i64, u64), u64>::new();
         let mut after = vec![];
@@ -694,6 +838,7 @@ mod tests {
             rows: 2,
             ddls: 1,
             last_synced: 19,
+            kafka_cluster: None,
         }
     }
 

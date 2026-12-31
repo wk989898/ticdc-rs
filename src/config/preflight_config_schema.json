@@ -1086,6 +1086,71 @@
                           "nullable": true,
                           "pointer": true
                         }
+                      },
+                      {
+                        "name": "sasl_oauth_provider",
+                        "omit_empty": true,
+                        "schema": {
+                          "kind": "string",
+                          "nullable": true,
+                          "pointer": true
+                        }
+                      },
+                      {
+                        "name": "sasl_oauth_ca",
+                        "omit_empty": true,
+                        "schema": {
+                          "kind": "string",
+                          "nullable": true,
+                          "pointer": true
+                        }
+                      },
+                      {
+                        "name": "aws_msk_iam",
+                        "omit_empty": true,
+                        "schema": {
+                          "kind": "object",
+                          "nullable": true,
+                          "pointer": true,
+                          "fields": [
+                            {
+                              "name": "region",
+                              "omit_empty": true,
+                              "schema": {
+                                "kind": "string",
+                                "nullable": true,
+                                "pointer": true
+                              }
+                            },
+                            {
+                              "name": "role_arn",
+                              "omit_empty": true,
+                              "schema": {
+                                "kind": "string",
+                                "nullable": true,
+                                "pointer": true
+                              }
+                            },
+                            {
+                              "name": "role_session_name",
+                              "omit_empty": true,
+                              "schema": {
+                                "kind": "string",
+                                "nullable": true,
+                                "pointer": true
+                              }
+                            },
+                            {
+                              "name": "external_id",
+                              "omit_empty": true,
+                              "schema": {
+                                "kind": "string",
+                                "nullable": true,
+                                "pointer": true
+                              }
+                            }
+                          ]
+                        }
                       }
                     ]
                   }
@@ -1472,6 +1537,15 @@
                             "kind": "string"
                           }
                         }
+                      },
+                      {
+                        "name": "async_ddl_timeout",
+                        "omit_empty": true,
+                        "schema": {
+                          "kind": "string",
+                          "nullable": true,
+                          "pointer": true
+                        }
                       }
                     ]
                   }
@@ -1688,6 +1762,15 @@
                           "nullable": true,
                           "pointer": true
                         }
+                      },
+                      {
+                        "name": "include_start_ts",
+                        "omit_empty": true,
+                        "schema": {
+                          "kind": "bool",
+                          "nullable": true,
+                          "pointer": true
+                        }
                       }
                     ]
                   }
@@ -1856,6 +1939,16 @@
                 },
                 {
                   "name": "event_collector_batch_count",
+                  "omit_empty": true,
+                  "schema": {
+                    "kind": "integer",
+                    "nullable": true,
+                    "pointer": true,
+                    "bits": 64
+                  }
+                },
+                {
+                  "name": "spool_disk_quota",
                   "omit_empty": true,
                   "schema": {
                     "kind": "integer",
@@ -2057,6 +2150,42 @@
             "omit_empty": true,
             "schema": {
               "kind": "string",
+              "nullable": true,
+              "pointer": true
+            }
+          },
+          {
+            "name": "performance_mode",
+            "omit_empty": true,
+            "schema": {
+              "kind": "string",
+              "nullable": true,
+              "pointer": true
+            }
+          },
+          {
+            "name": "enable_active_active",
+            "omit_empty": true,
+            "schema": {
+              "kind": "bool",
+              "nullable": true,
+              "pointer": true
+            }
+          },
+          {
+            "name": "active_active_progress_interval",
+            "omit_empty": true,
+            "schema": {
+              "kind": "duration",
+              "nullable": true,
+              "pointer": true
+            }
+          },
+          {
+            "name": "active_active_sync_stats_interval",
+            "omit_empty": true,
+            "schema": {
+              "kind": "duration",
               "nullable": true,
               "pointer": true
             }

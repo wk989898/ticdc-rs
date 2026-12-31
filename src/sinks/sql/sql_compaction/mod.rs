@@ -8,7 +8,7 @@ use std::collections::HashMap;
 mod stream;
 #[cfg(test)]
 pub(crate) use stream::execute as execute_prepared;
-pub(crate) use stream::{stream, PlannedRows};
+pub(crate) use stream::{stream, stream_range, PlannedRows};
 
 /// SQL can combine resolved transactions only before the next foreign/DDL row.
 pub(crate) async fn batch_end(

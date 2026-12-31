@@ -201,6 +201,8 @@ mod sql_transport;
 mod sql_writer;
 
 // Sinks / object storage.
+#[path = "sinks/object_storage/gcs.rs"]
+mod gcs;
 #[path = "sinks/object_storage/s3.rs"]
 mod s3;
 #[path = "sinks/object_storage/s3_native/mod.rs"]

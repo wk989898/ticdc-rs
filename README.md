@@ -61,6 +61,11 @@ target/debug/ticdc-rs server \
   --data-dir .ticdc-rs
 ```
 
+For incremental Kafka, Pulsar or storage feeds, leave `DOWNSTREAM` unset to keep the
+checkpoint in PD. Use a dedicated storage prefix. Shared broker topics require compatible
+static routing and resolved messages. Before switching an existing Go TiCDC cluster, follow the
+[Classic handoff steps](design/operations.md#take-over-a-classic-changefeed-from-go-ticdc).
+
 The default build dispatches SQL writes by table. To commit cross-table transactions in
 upstream commit TSO order per SQL changefeed, enable `sorter-txn` on every capture.
 Use `cargo build --release --locked --features sorter-txn` for RocksDB or

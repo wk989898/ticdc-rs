@@ -119,12 +119,8 @@ impl Spec {
         match dest.scheme.as_str() {
             "s3" => crate::s3_native::validate(&self.storage_uri)?,
             "gcs" => {
-                for name in ["endpoint", "predefined-acl"] {
-                    ensure!(
-                        dest.options.get(name).is_none_or(String::is_empty),
-                        "claim-check GCS option is not implemented: {name}"
-                    );
-                }
+                let get = |name: &str| dest.options.get(name).map_or("", String::as_str);
+                crate::gcs::Config::new(get("endpoint"), get("predefined-acl"))?;
             }
             "azure" => {
                 for name in ["encryption-key", "encryption-scope"] {
@@ -218,20 +214,8 @@ impl Backend {
                     Arc::new(builder.build()?)
                 }
                 "gcs" => {
-                    let file = get("credentials-file");
-                    let mut builder = object_store::gcp::GoogleCloudStorageBuilder::from_env()
-                        .with_bucket_name(bucket);
-                    if !file.is_empty() {
-                        let raw = tokio::fs::read_to_string(file).await?;
-                        let mut value: Value = serde_json::from_str(&raw)?;
-                        if value["type"] == "service_account" {
-                            value.as_object_mut().unwrap().remove("disable_oauth");
-                            value.as_object_mut().unwrap().remove("gcs_base_url");
-                            builder = builder.with_service_account_key(value.to_string());
-                        } else {
-                            builder = builder.with_application_credentials(file);
-                        }
-                    }
+                    let config = crate::gcs::Config::new(get("endpoint"), get("predefined-acl"))?;
+                    let builder = config.builder(&bucket, get("credentials-file")).await?;
                     if !get("storage-class").is_empty() {
                         attributes.insert(
                             Attribute::StorageClass,
@@ -261,7 +245,10 @@ impl Backend {
                         let mut url = reqwest::Url::parse(endpoint)?;
                         let sas = url.query().unwrap_or_default().to_owned();
                         url.set_query(None);
-                        builder = builder.with_endpoint(url.to_string());
+                        // Azure appends the container as a new path segment. Preserve
+                        // an emulator account path without introducing a double slash.
+                        builder =
+                            builder.with_endpoint(url.as_str().trim_end_matches('/').to_owned());
                         if !get("account-name").is_empty() && !get("sas-token").is_empty() {
                             builder = builder.with_sas_authorization(
                                 reqwest::Url::parse(&format!("http://placeholder/?{sas}"))?
@@ -308,6 +295,27 @@ impl Backend {
         Ok(backend)
     }
 }
+/// Object stores used by both data files and redo archives. Retain the
+/// native URI decoding and credential selection used for claim-check.
+pub(crate) async fn cloud_store(uri: &str) -> Result<(Arc<dyn ObjectStore>, String, Attributes)> {
+    let spec = Spec {
+        storage_uri: uri.to_owned(),
+        raw_value: true,
+    };
+    ensure!(
+        matches!(destination(uri)?.scheme.as_str(), "gcs" | "azure"),
+        "expected GCS or Azure Blob"
+    );
+    match Backend::open(&spec).await? {
+        Backend::Object {
+            store,
+            prefix,
+            attributes,
+        } => Ok((store, prefix, attributes)),
+        _ => anyhow::bail!("expected an object store"),
+    }
+}
+
 impl Publisher {
     pub async fn open(spec: Spec) -> Result<Self> {
         let backend = Backend::open(&spec).await?;

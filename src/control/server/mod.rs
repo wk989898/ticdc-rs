@@ -53,6 +53,7 @@ mod node;
 mod observation;
 pub(crate) mod write_lease;
 use observation::InfoTarget;
+pub(crate) mod pd_topic;
 mod progress;
 pub(crate) use progress::SqlProgress;
 mod changefeed_cli;
@@ -79,6 +80,11 @@ struct Entry {
     native: Option<crate::native_create::Feed>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mq_rebind: Option<crate::mq::BindingUpdate>,
+    // Persist the checkpoint backend. An environment change must not reset
+    // an existing SQL-backed feed to its original start timestamp.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(alias = "pd_broker")]
+    pd_sink: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     storage_scope_update: Option<crate::storage::ScopeUpdate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -219,6 +225,16 @@ impl Entry {
             .as_ref()
             .and_then(|feed| feed.downstream.as_deref())
             .unwrap_or(default)
+    }
+
+    fn pd_cursor(&self) -> bool {
+        self.pd_sink || self.blackhole()
+    }
+
+    fn low_latency(&self) -> bool {
+        self.native
+            .as_ref()
+            .is_some_and(|n| n.replica["performance_mode"] == "low-latency")
     }
 
     fn blackhole(&self) -> bool {
@@ -789,6 +805,16 @@ impl Manager {
                             <= 1,
                         "changefeed has multiple MQ sinks"
                     );
+                    ensure!(
+                        !feed.pd_sink
+                            || (feed.native.is_some()
+                                && !feed.snapshot
+                                && (feed.kafka.is_some()
+                                    || feed.pulsar.is_some()
+                                    || feed.storage.is_some())),
+                        "invalid PD sink binding"
+                    );
+                    config.pd_sink = feed.pd_sink;
                     config.mq = feed.mq();
                     config.validate()?;
                     if let Some(redo) = &feed.redo {
@@ -905,15 +931,22 @@ impl Manager {
                 return Err(error);
             }
         };
-        let request = if let Some(shared) = &self.shared {
+        let mut attempts = 0;
+        let mut pending = loop {
+            let Some(shared) = self.shared.as_mut() else {
+                break PendingManifest(Some(self.fatal.clone()));
+            };
+            let groups = pd_topic::changes(shared, &self.manifest, &next).await?;
+            let contested = !groups.is_empty();
             let mut records = native_changes
                 .iter()
                 .map(|(_, record, value)| (record.clone(), value.clone()))
                 .collect::<Vec<_>>();
-            for record in observed {
+            for record in &observed {
                 ensure!(record.value.is_some(), "observed native status is missing");
-                records.push((record.clone(), record.value));
+                records.push((record.clone(), record.value.clone()));
             }
+            records.extend(groups);
             let mut request = shared.prepare_records(&bytes, records)?;
             let retired = self.manifest.feeds.iter().filter_map(|(id, entry)| {
                 let old = entry.resume.as_ref()?;
@@ -930,17 +963,23 @@ impl Manager {
                 .map(|plan| &plan.schema_ref)
                 .find(|record| record.epoch == shared.revision());
             shared.prepare_resume(&mut request, publish, retired, self.resume_staging)?;
-            Some(request)
-        } else {
-            None
-        };
-        // Preparation only reads metadata. Fence on cancellation once an
-        // authoritative write can be in flight.
-        let mut pending = PendingManifest(Some(self.fatal.clone()));
-        let result = async {
-            if let (Some(shared), Some(request)) = (&mut self.shared, request) {
-                shared.commit_prepared(request).await?;
+            // A topic offer can race with joining or leaving. Retry only
+            // a definite comparison failure under the same manifest revision.
+            let mut guard = PendingManifest(Some(self.fatal.clone()));
+            match shared.try_commit_prepared(request).await {
+                Ok(true) => break guard,
+                Ok(false) if contested && attempts < 12 => {
+                    guard.0 = None;
+                    attempts += 1;
+                }
+                result => {
+                    self.fence_persistence();
+                    result?;
+                    bail!("shared manifest revision or controller ownership changed");
+                }
             }
+        };
+        let result = async {
             let path = self.directory.join("changefeeds.json");
             let mut options = OpenOptions::new();
             options.write(true).create(true).truncate(true);
@@ -982,6 +1021,7 @@ impl Manager {
                     .is_some_and(|previous| previous.generation != entry.generation)
                 {
                     self.stats.remove(id);
+                    self.delivery.remove(id);
                     self.progress_retry.remove(id);
                 }
             }
@@ -1337,7 +1377,7 @@ impl Manager {
                 "[CDC:ErrChangefeedUpdateRefused]previous lifecycle operation is still draining",
             ));
         }
-        if entry.blackhole() {
+        if entry.pd_cursor() {
             return Ok(TargetBoundary::Blackhole {
                 authority: Box::new(
                     self.base
@@ -1347,7 +1387,10 @@ impl Manager {
                 ),
                 key: self.key(id),
                 cluster: self.manifest.binding.cluster_id,
-                start: entry.start_ts.context("missing blackhole baseline")?,
+                start: entry
+                    .checkpoint_override
+                    .or(entry.start_ts)
+                    .context("missing cursor baseline")?,
             });
         }
         if let Some(redo) = self.redo(id)? {
@@ -1382,6 +1425,9 @@ impl Manager {
         }
         if let Some(ts) = feed.start_ts {
             info["start_ts"] = json!(ts);
+        }
+        if let Some(ts) = feed.checkpoint_override {
+            info["checkpoint_tso"] = json!(ts);
         }
         if let Some(filter) = &feed.filter {
             info["filter"] = json!(filter);
@@ -1434,7 +1480,7 @@ impl Manager {
                 delivery,
                 single_table: feed.filter.is_none(),
             })
-        } else if feed.blackhole() {
+        } else if feed.pd_cursor() {
             Ok(InfoTarget::Blackhole {
                 authority: Box::new(
                     self.base
@@ -1444,7 +1490,10 @@ impl Manager {
                 ),
                 key: self.key(id),
                 cluster_id: self.manifest.binding.cluster_id,
-                start: feed.start_ts.context("missing blackhole baseline")?,
+                start: feed
+                    .checkpoint_override
+                    .or(feed.start_ts)
+                    .context("missing cursor baseline")?,
             })
         } else {
             let config = self.config(id);
@@ -1477,6 +1526,7 @@ impl Manager {
         source.keyspace = entry.keyspace.clone();
         source.gc_revision = self.shared.as_ref().map(|shared| shared.revision());
         Ok(recovery::ResumeReset {
+            redo: entry.redo.is_some(),
             plan: entry.resume.clone().context("missing resume intent")?,
             shared: self.shared.clone().context("missing shared resume store")?,
             config: self.config(id),
@@ -2100,6 +2150,19 @@ async fn reserve_sink_admission<'a>(
             }) {
                 return Ok((manager, start, None));
             }
+            if std::env::var_os("DOWNSTREAM").is_none_or(|v| v.is_empty()) {
+                // The PD topic membership and manifest share the same CAS.
+                return Ok((manager, start, None));
+            }
+            if manager
+                .admission_peers()
+                .any(|e| e.pd_sink && e.mq().is_some_and(|other| same_topic(&spec, &other, false)))
+            {
+                return Err(PreflightError::new(
+                    "CDC:ErrInvalidReplicaConfig",
+                    "cannot mix SQL and PD topic registries",
+                ));
+            }
             let runtime = spec
                 .for_capture(
                     &manager.address,
@@ -2491,10 +2554,19 @@ async fn create_native(
             .as_ref()
             .map(|_| crate::redo::managed::unique_id())
             .transpose()?;
+        let pd_sink = matches!(
+            mq,
+            Some(
+                crate::mq::Spec::Kafka(_)
+                    | crate::mq::Spec::Pulsar(_)
+                    | crate::mq::Spec::Storage(_)
+            )
+        ) && std::env::var_os("DOWNSTREAM").is_none_or(|value| value.is_empty());
         let mut next = manager.manifest.clone();
         next.feeds.insert(
             id.clone(),
             Entry {
+                pd_sink,
                 mq_rebind: None,
                 storage_scope_update: None,
                 broker_scope_update: None,
@@ -2676,6 +2748,7 @@ async fn create_legacy(
     next.feeds.insert(
         id.clone(),
         Entry {
+            pd_sink: false,
             mq_rebind: None,
             storage_scope_update: None,
             broker_scope_update: None,
@@ -3182,7 +3255,7 @@ async fn move_table(
         crate::source::layout::Plan::load(&authority, &manager.key(&id)).await?;
     let config = manager.config(&id);
     let physical = if q.wait.unwrap_or(true)
-        && (config.span_sinks || (config.mq.is_some() && !manager.manifest.feeds[&id].blackhole()))
+        && (config.span_sinks || (config.mq.is_some() && !manager.manifest.feeds[&id].pd_cursor()))
     {
         Some(
             spans::catalog(&manager, &id)
@@ -3626,7 +3699,7 @@ async fn resume_native_reserved(
     if overwrite == 0 {
         // PDConfig is bound for TiCDC wire compatibility. Native v8.5.8 does not
         // use its fields to switch the upstream in ResumeChangefeed either.
-        if entry.blackhole() {
+        if entry.pd_cursor() {
             let authority = authority
                 .as_ref()
                 .context("missing coordinator authority")?;
@@ -3634,7 +3707,10 @@ async fn resume_native_reserved(
                 authority,
                 &key,
                 cluster,
-                entry.start_ts.context("missing blackhole baseline")?,
+                entry
+                    .checkpoint_override
+                    .or(entry.start_ts)
+                    .context("missing cursor baseline")?,
             )
             .await?
             {
@@ -3674,27 +3750,48 @@ async fn resume_native_reserved(
         manager.launch(id, None).await?;
         return Ok(Json(json!({})));
     }
-    if entry.blackhole() {
-        return Err(bad(
-            "[CDC:ErrRustUnsupportedFeature]blackhole checkpoint override is not implemented",
-        ));
-    }
     if entry.redo.is_some() {
-        return Err(bad("[CDC:ErrRustUnsupportedFeature]redo checkpoint override needs a new archive generation"));
+        let old = state
+            .lock()
+            .await
+            .redo(id)?
+            .context("missing redo binding")?;
+        crate::redo::managed::verify_handoff(&old.location, &old.owner, &downstream)
+            .await
+            .map_err(bad)?;
     }
     let (physical, logical) = pd.tso().await?;
     let now = (physical as u64) << 18 | logical as u64;
     if overwrite > now {
         return Err(bad(format!("[CDC:ErrAPIInvalidParam]invalid checkpoint-ts {overwrite}, larger than current tso {now}")));
     }
-    if let Some(spec) = &entry.storage {
+    if let Some(spec) = entry.mq().filter(|_| entry.pd_sink) {
+        if state
+            .lock()
+            .await
+            .manifest
+            .feeds
+            .iter()
+            .any(|(other_id, peer)| {
+                other_id != id
+                    && peer.mq().is_some_and(|other| {
+                        crate::mq::topic_group::same_topic(&spec, &other, false)
+                    })
+            })
+        {
+            return Err(bad("[CDC:ErrRustUnsupportedFeature]a shared broker topic cannot override one member's checkpoint"));
+        }
+    }
+    if let Some(spec) = entry.storage.as_ref().filter(|_| !entry.pd_sink) {
         let mut down = lifecycle::connect_mutating(&config, &key, cluster).await?;
         crate::worker::metadata(&mut down).await?;
         crate::storage::Storage::validate_checkpoint_reset(spec, &key, &mut down)
             .await
             .map_err(resume_error)?;
     }
-    if let Some(spec @ (crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_))) = &entry.mq() {
+    if let Some(spec @ (crate::mq::Spec::Kafka(_) | crate::mq::Spec::Pulsar(_))) =
+        &entry.mq().filter(|_| !entry.pd_sink)
+    {
         let mut down = lifecycle::connect_mutating(&config, &key, cluster).await?;
         crate::worker::metadata(&mut down).await?;
         if crate::mq::topic_group::has_member(&mut down, spec, &key).await? {
@@ -5598,6 +5695,9 @@ mod tests {
             target_ts: 0,
             error_stuck_duration: crate::retry::DEFAULT_LIMIT,
             force_replicate: false,
+            pd_sink: false,
+            storage_dataset: None,
+            low_latency: false,
             txn_order_tables: None,
             event_filter: Default::default(),
             table_route: Default::default(),
@@ -5610,6 +5710,7 @@ mod tests {
             coordinator_max_task_concurrency: 10,
             region_split: None,
             redo_table_scheduling: false,
+            redo_spool_quota: None,
             redo_flush_interval: None,
             redo_collector_batch_count: None,
             isolation: None,
@@ -5897,6 +5998,7 @@ mod tests {
             manager.manifest.feeds.insert(
                 state.into(),
                 Entry {
+                    pd_sink: false,
                     mq_rebind: None,
                     storage_scope_update: None,
                     broker_scope_update: None,

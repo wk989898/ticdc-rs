@@ -79,6 +79,7 @@ pub struct Options {
     pub bytes: usize,
     pub start: Option<u64>,
     pub disk_bytes: u64,
+    pub preserve_transactions: bool,
 }
 pub(super) fn source_cluster(meta: &Meta) -> Result<u64> {
     meta.capture["cluster_id"]
@@ -977,7 +978,9 @@ async fn transaction(
     if kind == 1 || boundary.is_some() {
         crate::failpoints::mysql_delay("ticdc-rs/sql/MySQLSinkHangLongTime", stop).await?;
     }
-    let prepared = if kind == 1 || boundary.is_some() {
+    // Range replay commits deletes and inserts independently. Ordered tables
+    // need both passes inside the root transaction, even for a single range.
+    let prepared = if !replay.options.preserve_transactions && (kind == 1 || boundary.is_some()) {
         super::ranges::rows(
             reader,
             down,
@@ -1148,6 +1151,25 @@ async fn transaction(
             validated,
         )
         .await?;
+        if replay.options.preserve_transactions {
+            // A lost acknowledgement must not cause a second commit for the
+            // same source timestamp. Idle resolved timestamps can leave the
+            // SQL barrier behind the reader's checkpoint.
+            let changed =
+                sqlx::query("UPDATE tidb_cdc.redo_checkpoints SET ts=? WHERE id=? AND ts<=?")
+                    .bind(ts)
+                    .bind(id)
+                    .bind(old)
+                    .execute(&mut *tx)
+                    .await?;
+            ensure!(
+                changed.rows_affected() == 1,
+                "redo target checkpoint changed"
+            );
+            if let Some(authority) = replay.authority {
+                authority.check().await?;
+            }
+        }
         reader.check()?;
         tx.commit().await?;
     }
@@ -1840,6 +1862,7 @@ mod route_test {
             let options = Options {
                 bytes: 64 << 10,
                 start: None,
+                preserve_transactions: false,
                 disk_bytes: 16 << 20,
             };
             assert_eq!(
@@ -2561,6 +2584,7 @@ mod native_baseline_test {
             Options {
                 bytes: 1 << 20,
                 start: None,
+                preserve_transactions: false,
                 disk_bytes: 64 << 20,
             },
             None,

@@ -170,9 +170,10 @@ impl Update<'_> {
         }
         let same_routes = crate::table_route::Spec::from_replica(&prepared.replica).map_err(bad)?
             == crate::table_route::Spec::from_replica(&native.replica).map_err(bad)?;
-        if !same_routes
-            || crate::native_create::filter(&prepared.replica).map_err(bad)?
-                != crate::native_create::filter(&native.replica).map_err(bad)?
+        if !old.pd_sink
+            && (!same_routes
+                || crate::native_create::filter(&prepared.replica).map_err(bad)?
+                    != crate::native_create::filter(&native.replica).map_err(bad)?)
         {
             self.settle_selection().await?;
         }
@@ -217,7 +218,7 @@ impl Update<'_> {
             && crate::mq::topic_group::preserves_shared_kafka_binding(&before, &new_mq)
                 .map_err(bad)?;
         let mut scope_update = None;
-        if (before != new_mq || !same_filter || !same_routes) && !same_publication {
+        if !old.pd_sink && (before != new_mq || !same_filter || !same_routes) && !same_publication {
             let config = self.fenced_config().await?;
             let mut down = lifecycle::connect_mutating(&config, &self.key, self.cluster).await?;
             crate::worker::metadata(&mut down).await?;
@@ -275,7 +276,7 @@ impl Update<'_> {
         let native = entry.native.as_mut().unwrap();
         native.sink_uri = uri.to_owned();
         native.replica = prepared.replica;
-        if before != new_mq {
+        if !old.pd_sink && before != new_mq {
             entry.mq_rebind = Some(crate::mq::BindingUpdate {
                 before,
                 after: new_mq,

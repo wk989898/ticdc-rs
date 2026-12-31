@@ -154,10 +154,10 @@ impl Publisher {
                     if let Some(plan) = &entry.resume {
                         pd.protect(&key, plan.ts).await?;
                         point = Some(plan.ts);
-                    } else if entry.blackhole() {
+                    } else if entry.pd_cursor() {
                         let authority = base.authority.as_ref().context("missing coordinator authority")?;
-                        let cp = crate::blackhole::read(authority, &key, manifest.binding.cluster_id, entry.start_ts.context("missing blackhole baseline")?).await?
-                            .map(|record| record.checkpoint).or(entry.start_ts);
+                        let cp = crate::blackhole::read(authority, &key, manifest.binding.cluster_id, entry.checkpoint_override.or(entry.start_ts).context("missing cursor baseline")?).await?
+                            .map(|record| record.checkpoint).or(entry.checkpoint_override).or(entry.start_ts);
                         if let Some(cp) = cp {
                             pd.protect(&key, cp).await?;
                             point = Some(cp);
@@ -171,6 +171,10 @@ impl Publisher {
                         {
                             let (feed, ts) = crate::redo::managed::gc(&meta, pd.cluster_id)?;
                             pd.protect_for_changefeed(&feed, ts, &key).await?;
+                            point = Some(ts);
+                        } else if let Some(ts) = entry.checkpoint_override.or(entry.start_ts) {
+                            // A paused cutover has a baseline before the first publication.
+                            pd.protect(&key, ts).await?;
                             point = Some(ts);
                         }
                     } else if entry.native.is_some() && entry.mq().is_none() && base.authority.is_some() {

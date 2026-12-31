@@ -55,6 +55,8 @@ pub struct Spec {
     pub max_message_bytes: usize,
     pub date_separator: String,
     pub partition_separator: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_table_id_as_path: bool,
     pub file_index_width: usize,
     pub terminator: String,
     pub output_column_id: bool,
@@ -87,6 +89,7 @@ impl Spec {
             max_message_bytes: 64 << 20,
             date_separator: "day".into(),
             partition_separator: true,
+            use_table_id_as_path: false,
             file_index_width: 20,
             terminator: "\r\n".into(),
             output_column_id: false,
@@ -113,27 +116,73 @@ impl Spec {
                 "duplicate storage option {key}"
             );
             match key.as_ref() {
-                "protocol"=>spec.protocol=match value.as_ref() {"csv"=>Protocol::Csv,"canal-json"=>Protocol::CanalJson,_=>anyhow::bail!("storage protocol must be csv or canal-json")},
-                "file-size"=>spec.file_size=value.parse()?,
-                "max-message-bytes"=>spec.max_message_bytes=value.parse()?,
-                "date-separator"=>spec.date_separator=value.into_owned(),
-                "enable-partition-separator"=>spec.partition_separator=value.parse()?,
-                "file-index-width"=>spec.file_index_width=value.parse()?,
-                "terminator"=>spec.terminator=value.into_owned(),
-                "output-column-id"=>spec.output_column_id=value.parse()?,
-                "delivery-timeout-ms"=>spec.delivery_timeout_ms=value.parse()?,
-                "flush-interval"=>spec.flush_interval_ms=(crate::config_binding::parse_duration(&value).map_err(anyhow::Error::msg)?.clamp(100_000_000,600_000_000_000)/1_000_000) as u64,
-                "enable-tidb-extension"=>spec.canal.enable_tidb_extension=value.parse()?,
-                "only-output-updated-columns"=>spec.canal.only_output_updated_columns=value.parse()?,
-                "content-compatible"=>spec.canal.content_compatible=value.parse()?,
-                "include-commit-ts"=>{spec.csv.include_commit_ts=value.parse()?;csv_options=true;},
-                "output-old-value"=>{spec.csv.output_old_value=value.parse()?;csv_options=true;},
-                "binary-encoding-method"=>{spec.csv.binary_encoding_method=value.into_owned();csv_options=true;},
-                "delimiter"=>{spec.csv.delimiter=value.into_owned();csv_options=true;},
-                "quote"=>{spec.csv.quote=value.into_owned();csv_options=true;},
-                "null"=>{spec.csv.null=value.into_owned();csv_options=true;},
-                "endpoint"|"region"|"allow-http"|"force-path-style"=>backend.push((key.into_owned(),value.into_owned())),
-                _=>anyhow::bail!("unsupported storage option {key}; credentials use the AWS environment/provider chain"),
+                "protocol" => {
+                    spec.protocol = match value.as_ref() {
+                        "csv" => Protocol::Csv,
+                        "canal-json" => Protocol::CanalJson,
+                        _ => anyhow::bail!("storage protocol must be csv or canal-json"),
+                    }
+                }
+                "file-size" => spec.file_size = value.parse()?,
+                "max-message-bytes" => spec.max_message_bytes = value.parse()?,
+                "date-separator" => spec.date_separator = value.into_owned(),
+                "use-table-id-as-path" => spec.use_table_id_as_path = value.parse()?,
+                "enable-partition-separator" => spec.partition_separator = value.parse()?,
+                "file-index-width" => spec.file_index_width = value.parse()?,
+                "terminator" => spec.terminator = value.into_owned(),
+                "output-column-id" => spec.output_column_id = value.parse()?,
+                "delivery-timeout-ms" => spec.delivery_timeout_ms = value.parse()?,
+                "flush-interval" => {
+                    spec.flush_interval_ms = (crate::config_binding::parse_duration(&value)
+                        .map_err(anyhow::Error::msg)?
+                        .clamp(100_000_000, 600_000_000_000)
+                        / 1_000_000) as u64
+                }
+                "enable-tidb-extension" => spec.canal.enable_tidb_extension = value.parse()?,
+                "only-output-updated-columns" => {
+                    spec.canal.only_output_updated_columns = value.parse()?
+                }
+                "content-compatible" => spec.canal.content_compatible = value.parse()?,
+                "include-commit-ts" => {
+                    spec.csv.include_commit_ts = value.parse()?;
+                    csv_options = true;
+                }
+                "output-old-value" => {
+                    spec.csv.output_old_value = value.parse()?;
+                    csv_options = true;
+                }
+                "binary-encoding-method" => {
+                    spec.csv.binary_encoding_method = value.into_owned();
+                    csv_options = true;
+                }
+                "delimiter" => {
+                    spec.csv.delimiter = value.into_owned();
+                    csv_options = true;
+                }
+                "quote" => {
+                    spec.csv.quote = value.into_owned();
+                    csv_options = true;
+                }
+                "null" => {
+                    spec.csv.null = value.into_owned();
+                    csv_options = true;
+                }
+                "predefined-acl" if matches!(url.scheme(), "gs" | "gcs") => {
+                    backend.push((key.into_owned(), value.into_owned()))
+                }
+                "credentials-file" | "account-name" | "account-key" | "sas-token"
+                | "access-tier" | "storage-class"
+                    if cloud(url.as_str()) =>
+                {
+                    backend.push((key.into_owned(), value.into_owned()))
+                }
+                "endpoint" | "region" | "allow-http" | "force-path-style" => {
+                    backend.push((key.into_owned(), value.into_owned()))
+                }
+                k if url.scheme() == "s3" && crate::s3::native_option(k) => {
+                    backend.push((key.into_owned(), value.into_owned()))
+                }
+                _ => anyhow::bail!("unsupported storage option {key}"),
             }
         }
         ensure!(
@@ -156,14 +205,41 @@ impl Spec {
         Ok(spec)
     }
     pub(crate) fn native(uri: &str, replica: &Value) -> Result<Self> {
-        let mut url = reqwest::Url::parse(uri)?;
+        // BR parses raw plus signs in backend credentials as literal plus signs.
+        let mut url = if uri.starts_with("s3://") || cloud(uri) {
+            reqwest::Url::parse(&uri.replace('+', "%2B"))?
+        } else {
+            reqwest::Url::parse(uri)?
+        };
         // Native codec Config.Apply reads this field only from CSVConfig;
         // unknown URL parameters cannot override it (even malformed values).
-        let parameters = url
+        let mut parameters = url
             .query_pairs()
             .filter(|(name, _)| name != "output-field-header" && name != "output-row-key")
             .map(|(name, value)| (name.into_owned(), value.into_owned()))
             .collect::<Vec<_>>();
+        // Native local MinIO URIs usually omit allow-http. Only infer it for
+        // path-style requests to a literal loopback address. Never resolve a
+        // hostname or override an explicit refusal to use HTTP.
+        if url.scheme() == "s3"
+            && !parameters.iter().any(|(k, _)| k == "allow-http")
+            && crate::s3_native::Config::parse(uri)?.path_style
+        {
+            if let Some((_, value)) = parameters.iter().find(|(k, _)| k == "endpoint") {
+                let endpoint = reqwest::Url::parse(value)?;
+                let local = endpoint
+                    .host_str()
+                    .and_then(|host| {
+                        host.trim_matches(['[', ']'])
+                            .parse::<std::net::IpAddr>()
+                            .ok()
+                    })
+                    .is_some_and(|ip| ip.is_loopback());
+                if endpoint.scheme() == "http" && local {
+                    parameters.push(("allow-http".into(), "true".into()));
+                }
+            }
+        }
         url.set_query(None);
         if !parameters.is_empty() {
             url.query_pairs_mut().extend_pairs(parameters);
@@ -213,6 +289,7 @@ impl Spec {
         for (parameter, key) in [
             ("file-size", "file_size"),
             ("output-column-id", "output_column_id"),
+            ("use-table-id-as-path", "use_table_id_as_path"),
             ("flush-interval", "flush_interval"),
         ] {
             options.push((parameter, sink["cloud_storage_config"][key].clone()));
@@ -259,7 +336,13 @@ impl Spec {
         );
         if is_local(&self.uri) {
             file::location(&self.uri)?;
-        } else {
+        } else if cloud(&self.uri) {
+            crate::claim_check::Spec {
+                storage_uri: self.uri.clone(),
+                raw_value: true,
+            }
+            .validate()?;
+        } else if !self.uri.starts_with("noop://") {
             crate::s3::validate(&self.uri)?;
             ensure!(
                 !reqwest::Url::parse(&self.uri)?
@@ -334,8 +417,13 @@ pub(crate) fn shares_local_path(first: &Spec, second: &Spec) -> bool {
             .zip(file::location(&second.uri).ok())
             .is_some_and(|(first, second)| first == second)
 }
+pub(crate) fn cloud(uri: &str) -> bool {
+    ["gs://", "gcs://", "azure://", "azblob://"]
+        .iter()
+        .any(|p| uri.starts_with(p))
+}
 pub(crate) fn is_storage(uri: &str) -> bool {
-    is_local(uri) || uri.starts_with("s3://")
+    is_local(uri) || cloud(uri) || uri.starts_with("noop://") || uri.starts_with("s3://")
 }
 #[derive(Debug)]
 struct Unavailable(String);
@@ -451,8 +539,9 @@ pub struct Storage {
     spec: Spec,
     feed: String,
     prefix: String,
+    attributes: object_store::Attributes,
     store: Backend,
-    registry: MySqlPool,
+    registry: Option<MySqlPool>,
     session: Mutex<Session>,
     published: Arc<AtomicU64>,
     group: Option<Membership>,
@@ -565,7 +654,7 @@ impl Storage {
     fn new(
         spec: Spec,
         feed: &str,
-        registry: MySqlPool,
+        registry: impl Into<Option<MySqlPool>>,
         store: Backend,
         prefix: String,
     ) -> Result<Self> {
@@ -579,8 +668,9 @@ impl Storage {
             spec,
             feed: feed.into(),
             prefix,
+            attributes: Default::default(),
             store,
-            registry,
+            registry: registry.into(),
             session: Mutex::new(Session::new()),
             published: Arc::new(AtomicU64::new(0)),
             group: None,
@@ -599,33 +689,88 @@ impl Storage {
         enable_cleanup: bool,
         scope: Option<ShareScope>,
     ) -> Result<Arc<Self>> {
+        Self::open(spec, feed, Some(registry), None, enable_cleanup, scope).await
+    }
+
+    pub(crate) async fn open_pd(
+        spec: Spec,
+        feed: &str,
+        dataset: &str,
+        checkpoint: u64,
+        adopted: bool,
+    ) -> Result<Arc<Self>> {
+        Self::open(
+            spec,
+            feed,
+            None,
+            Some((dataset, checkpoint, adopted)),
+            true,
+            None,
+        )
+        .await
+    }
+
+    async fn open(
+        spec: Spec,
+        feed: &str,
+        registry: Option<MySqlPool>,
+        pd: Option<(&str, u64, bool)>,
+        enable_cleanup: bool,
+        scope: Option<ShareScope>,
+    ) -> Result<Arc<Self>> {
         spec.validate()?;
-        let (store, prefix) = if is_local(&spec.uri) {
+        let mut attributes = object_store::Attributes::new();
+        let (store, prefix) = if cloud(&spec.uri) {
+            let (store, prefix, attrs) = crate::claim_check::cloud_store(&spec.uri).await?;
+            attributes = attrs;
+            (Backend::Object(store), prefix)
+        } else if spec.uri.starts_with("noop://") {
+            // Keep only bounded ownership and watermark state. No data files.
+            (
+                Backend::Object(Arc::new(object_store::memory::InMemory::new())),
+                String::new(),
+            )
+        } else if is_local(&spec.uri) {
             (
                 Backend::File(file::Store::open(&spec.uri).await?),
                 String::new(),
             )
         } else {
-            let (builder, prefix) = crate::s3::builder(&spec.uri)?;
+            let (builder, prefix, attrs) = crate::s3::builder(&spec.uri).await?;
+            attributes = attrs;
             (
                 Backend::Object(Arc::new(builder.with_http_connector(Connector).build()?)),
                 prefix,
             )
         };
-        let proposed = uuid::Uuid::new_v4().simple().to_string();
-        sqlx::query("INSERT IGNORE INTO tidb_cdc.storage_feeds VALUES (?,?)")
+        let dataset = if let Some(registry) = registry.as_ref() {
+            let proposed = uuid::Uuid::new_v4().simple().to_string();
+            sqlx::query("INSERT IGNORE INTO tidb_cdc.storage_feeds VALUES (?,?)")
+                .bind(feed)
+                .bind(&proposed)
+                .execute(registry)
+                .await?;
+            let dataset: String = sqlx::query_scalar(
+                "SELECT CAST(dataset AS CHAR) FROM tidb_cdc.storage_feeds WHERE feed=?",
+            )
             .bind(feed)
-            .bind(&proposed)
-            .execute(&registry)
+            .fetch_one(registry)
             .await?;
-        let dataset: String = sqlx::query_scalar(
-            "SELECT CAST(dataset AS CHAR) FROM tidb_cdc.storage_feeds WHERE feed=?",
-        )
-        .bind(feed)
-        .fetch_one(&registry)
-        .await?;
+            dataset
+        } else {
+            pd.context("missing storage dataset identity")?.0.to_owned()
+        };
         let mut sink = Self::new(spec, feed, registry, store, prefix)?;
+        sink.attributes = attributes;
         let published = sink.public_watermark().await?;
+        if let (Some((_, checkpoint, adopted)), Some((watermark, _))) = (pd, &published) {
+            if sink.owner().await?.is_none() {
+                ensure!(
+                    adopted && *watermark <= checkpoint,
+                    "unowned storage metadata does not match the adopted checkpoint"
+                );
+            }
+        }
         sink.admit(dataset, scope.as_ref(), published.clone())
             .await
             .context("storage prefix belongs to an existing dataset or is unavailable")?;
@@ -947,7 +1092,15 @@ impl Storage {
         };
         let result = bounded(
             self.spec.timeout(),
-            store.put_opts(&self.path(name), bytes.into(), mode.into()),
+            store.put_opts(
+                &self.path(name),
+                bytes.into(),
+                object_store::PutOptions {
+                    mode,
+                    attributes: self.attributes.clone(),
+                    ..Default::default()
+                },
+            ),
         )
         .await?;
         ensure!(
@@ -1023,6 +1176,31 @@ impl Storage {
         }
         Ok(())
     }
+    // Store DDL commit timestamps with the dataset. Conditional writes
+    // prevent a stale retry from regressing the version after failover.
+    async fn store_version(&self, fingerprint: &str, ts: u64) -> Result<u64> {
+        if self.spec.uri.starts_with("noop://") {
+            return Ok(ts);
+        }
+        let path = format!("_ticdc_rs/versions/{fingerprint}");
+        for _ in 0..8 {
+            let mode = if let Some((bytes, revision)) = self.get(&path, 64).await? {
+                let known = serde_json::from_slice::<u64>(&bytes)?;
+                if known >= ts {
+                    return Ok(known);
+                }
+                PutMode::Update(revision)
+            } else {
+                PutMode::Create
+            };
+            match self.put(&path, serde_json::to_vec(&ts)?, mode).await {
+                Ok(_) => return Ok(ts),
+                Err(e) if conflict(&e) => continue,
+                Err(e) => return Err(e),
+            }
+        }
+        Err(Unavailable("schema version CAS contention".into()).into())
+    }
     async fn version(
         &self,
         session: &mut Session,
@@ -1042,27 +1220,32 @@ impl Storage {
                 .filter(|n| *n > 0)
                 .context("missing storage schema update timestamp")?,
         };
-        let legacy = hash(table.fingerprint.as_bytes());
-        if legacy != fingerprint {
-            // Preserve a version already published by an older executable.
-            // Keep legacy rows so another old session cannot regress them.
-            let old: Option<u64> = sqlx::query_scalar(
+        let version = if let Some(registry) = &self.registry {
+            let legacy = hash(table.fingerprint.as_bytes());
+            if legacy != fingerprint {
+                // Preserve a version already published by an older executable.
+                // Keep legacy rows so another old session cannot regress them.
+                let old: Option<u64> = sqlx::query_scalar(
+                    "SELECT version FROM tidb_cdc.storage_schemas WHERE feed=? AND fingerprint=?",
+                )
+                .bind(&self.feed)
+                .bind(&legacy)
+                .fetch_optional(registry)
+                .await?;
+                ts = ts.max(old.unwrap_or(0));
+            }
+            sqlx::query("INSERT INTO tidb_cdc.storage_schemas VALUES (?,?,?) ON DUPLICATE KEY UPDATE version=GREATEST(version,VALUES(version))").bind(&self.feed).bind(&fingerprint).bind(ts).execute(registry).await?;
+            let version: u64 = sqlx::query_scalar(
                 "SELECT version FROM tidb_cdc.storage_schemas WHERE feed=? AND fingerprint=?",
             )
             .bind(&self.feed)
-            .bind(&legacy)
-            .fetch_optional(&self.registry)
+            .bind(&fingerprint)
+            .fetch_one(registry)
             .await?;
-            ts = ts.max(old.unwrap_or(0));
-        }
-        sqlx::query("INSERT INTO tidb_cdc.storage_schemas VALUES (?,?,?) ON DUPLICATE KEY UPDATE version=GREATEST(version,VALUES(version))").bind(&self.feed).bind(&fingerprint).bind(ts).execute(&self.registry).await?;
-        let version: u64 = sqlx::query_scalar(
-            "SELECT version FROM tidb_cdc.storage_schemas WHERE feed=? AND fingerprint=?",
-        )
-        .bind(&self.feed)
-        .bind(&fingerprint)
-        .fetch_one(&self.registry)
-        .await?;
+            version
+        } else {
+            self.store_version(&fingerprint, ts).await?
+        };
         if session.versions.len() >= 4096 {
             session.versions.clear();
         }
@@ -1078,8 +1261,26 @@ impl Storage {
         kind: u64,
         query: &str,
     ) -> Result<()> {
+        if self.spec.uri.starts_with("noop://") || self.spec.use_table_id_as_path && table.is_none()
+        {
+            return Ok(());
+        }
         let schema =
             schema::Schema::new(table, db, name, ts, kind, query, self.spec.output_column_id)?;
+        if self.spec.use_table_id_as_path {
+            let table = table.context("table ID path requires a physical table")?;
+            ensure!(
+                !table.physical.is_empty(),
+                "storage DDL missing physical table ID"
+            );
+            let bytes = schema::pretty(&schema)?;
+            for &id in &table.physical {
+                ensure!(id > 0, "storage DDL missing physical table ID");
+                self.immutable(&schema.path_at(Some(id))?, bytes.clone(), query.is_empty())
+                    .await?;
+            }
+            return Ok(());
+        }
         self.immutable(&schema.path()?, schema::pretty(&schema)?, query.is_empty())
             .await
     }
@@ -1094,8 +1295,16 @@ impl Storage {
         partition: Option<i64>,
         ts: u64,
     ) -> Result<String> {
-        let mut dir = format!("{}/{}/{version}", table.target_db(), table.target_name());
-        if self.spec.partition_separator {
+        let mut dir = if self.spec.use_table_id_as_path {
+            ensure!(
+                table.partition.is_none() || partition.is_some(),
+                "missing physical partition ID"
+            );
+            format!("{}/{version}", partition.unwrap_or(table.id))
+        } else {
+            format!("{}/{}/{version}", table.target_db(), table.target_name())
+        };
+        if !self.spec.use_table_id_as_path && self.spec.partition_separator {
             if let Some(id) = partition {
                 dir += &format!("/{id}");
             }
@@ -1112,6 +1321,9 @@ impl Storage {
         Ok(dir)
     }
     async fn file(&self, session: &mut Session, dir: &str, bytes: Vec<u8>) -> Result<()> {
+        if self.spec.uri.starts_with("noop://") {
+            return Ok(());
+        }
         if session.indices.len() >= 4096 && !session.indices.contains_key(dir) {
             session.rotate();
         }
@@ -1616,16 +1828,141 @@ fn conflict(error: &anyhow::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_cloud_options_preserve_backend_credentials_and_object_acl() {
+        let azure = Spec::native(
+            "azblob://bucket/dir?account-name=feed&account-key=a+b%2Bc%3D",
+            &json!({}),
+        )
+        .unwrap();
+        let gcs = Spec::native(
+            "gs://bucket/dir?endpoint=https://example.org/storage/v1/&predefined-acl=private",
+            &json!({}),
+        )
+        .unwrap();
+        assert!(azure.uri.contains("account-key=a%2Bb%2Bc%3D"));
+        assert!(gcs.uri.contains("predefined-acl=private"));
+        assert!(Spec::parse("gs://bucket/dir?predefined-acl=invalid").is_err());
+    }
+
+    #[test]
+    fn native_minio_http_is_scoped_to_loopback_path_style() {
+        let uri = "s3://bucket/dir?endpoint=http://127.0.0.1:9000/";
+        assert!(Spec::parse(uri).is_err());
+        for host in ["127.0.0.1", "[::1]"] {
+            let spec = Spec::native(&uri.replace("127.0.0.1", host), &json!({})).unwrap();
+            assert!(spec.uri.contains("allow-http=true"));
+        }
+        for invalid in [
+            format!("{uri}&allow-http=false"),
+            format!("{uri}&force-path-style=false"),
+            uri.replace("127.0.0.1", "192.0.2.1"),
+            uri.replace("127.0.0.1", "localhost.example.org"),
+        ] {
+            assert!(Spec::native(&invalid, &json!({})).is_err(), "{invalid}");
+        }
+    }
+    #[tokio::test]
+    async fn native_storage_uses_the_br_provider_and_storage_class() {
+        let uri = "s3://bucket/log?provider=minio&access-key=id&secret-access-key=a+b%2Bc&session-token=t+1&storage-class=STANDARD&protocol=csv";
+        let spec = Spec::native(uri, &json!({})).unwrap();
+        let url = reqwest::Url::parse(&spec.uri).unwrap();
+        let options: BTreeMap<_, _> = url.query_pairs().collect();
+        assert_eq!(options["secret-access-key"], "a+b+c");
+        assert_eq!(options["session-token"], "t+1");
+        let (builder, prefix, attrs) = crate::s3::builder(&spec.uri).await.unwrap();
+        assert_eq!(prefix, "log");
+        assert_eq!(
+            attrs
+                .get(&object_store::Attribute::StorageClass)
+                .unwrap()
+                .as_ref(),
+            "STANDARD"
+        );
+        assert!(builder.build().is_ok());
+        assert!(Spec::native("s3://bucket/log?access-key=missing", &json!({})).is_err());
+        assert!(Spec::native("s3://bucket/log?sse-kms-key-id=missing", &json!({})).is_err());
+    }
+    #[tokio::test]
+    #[ignore = "requires a writable, disposable TEST_CLOUD_URI prefix"]
+    async fn cloud_csv_restart_preserves_files_index_and_checkpoint() -> Result<()> {
+        let base = std::env::var("TEST_CLOUD_URI")?;
+        ensure!(
+            base.starts_with("s3://") || cloud(&base),
+            "expected S3, GCS or Azure"
+        );
+        let mut uri = reqwest::Url::parse(&base)?;
+        ensure!(
+            uri.host_str().is_some() && !uri.path().trim_matches('/').is_empty(),
+            "use a dedicated test prefix, not a bucket root"
+        );
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        uri.path_segments_mut().unwrap().pop_if_empty().push(&id);
+        eprintln!("Testing {} in child directory {id}", uri.scheme());
+        let spec = Spec::native(uri.as_str(), &json!({}))?;
+        ensure!(matches!(spec.protocol, Protocol::Csv), "requires CSV");
+        let dir = "db/events/1";
+        let mut history = BTreeMap::new();
+        for stage in 0..2 {
+            // Each open creates a new client and checks both create-if-absent
+            // and stale version rejection against the configured service.
+            let start = 10 + stage * 2;
+            let sink = Storage::open_pd(spec.clone(), "cloud-test", &id, start, false).await?;
+            assert_eq!(
+                sink.public_watermark().await?.map(|v| v.0),
+                (stage != 0).then_some(start)
+            );
+            let mut session = Session::new();
+            let index = format!("{dir}/meta/CDC_{}.index", session.id);
+            for ts in start + 1..=start + 2 {
+                let body = format!("I,db,events,{ts}\r\n").into_bytes();
+                sink.file(&mut session, dir, body.clone()).await?;
+                sink.resolved(ts).await?;
+                let (file, _) = sink.get(&index, 1024).await?.context("missing CSV index")?;
+                let path = format!("{dir}/{}", std::str::from_utf8(&file)?.trim_end());
+                assert!(history.insert(path, body).is_none());
+                history.insert(index.clone(), file);
+            }
+            sink.resolved(start).await?;
+            assert_eq!(sink.public_watermark().await?.map(|v| v.0), Some(start + 2));
+            for (name, expected) in &history {
+                let (bytes, _) = sink.get(name, 1024).await?.context("missing CSV history")?;
+                assert_eq!(&bytes, expected);
+            }
+        }
+        assert_eq!(history.len(), 6);
+        assert!(Storage::open_pd(spec.clone(), "other", "other", 14, false)
+            .await
+            .is_err());
+        let sink = Storage::open_pd(spec, "cloud-test", &id, 14, false).await?;
+        assert_eq!(sink.public_watermark().await?.map(|v| v.0), Some(14));
+        // Delete only the exact objects written by this run.
+        let Backend::Object(store) = &sink.store else {
+            unreachable!()
+        };
+        for key in history
+            .keys()
+            .map(String::as_str)
+            .chain(["metadata", Storage::OWNER])
+        {
+            store.delete(&sink.path(key)).await?;
+        }
+        Ok(())
+    }
+
     fn memory() -> Storage {
         Storage {
             selectors: None,
             spec: Spec::parse("s3://test/data?protocol=canal-json").unwrap(),
             feed: "test".into(),
             prefix: "data".into(),
+            attributes: Default::default(),
             store: Backend::Object(Arc::new(object_store::memory::InMemory::new())),
-            registry: MySqlPoolOptions::new()
-                .connect_lazy("mysql://root@127.0.0.1:1/unused")
-                .unwrap(),
+            registry: Some(
+                MySqlPoolOptions::new()
+                    .connect_lazy("mysql://root@127.0.0.1:1/unused")
+                    .unwrap(),
+            ),
             session: Mutex::new(Session::new()),
             published: Arc::new(AtomicU64::new(0)),
             group: None,
@@ -1883,9 +2220,14 @@ mod tests {
         assert_eq!(policy.file_cleanup_cron_spec, "@every 1ms");
         let mut unsupported = prepared.replica.clone();
         unsupported["sink"]["cloud_storage_config"]["use_table_id_as_path"] = json!(true);
-        assert!(crate::native_create::runtime_guard(&unsupported, uri)
+        crate::native_create::runtime_guard(&unsupported, uri)
             .await
-            .is_err());
+            .unwrap();
+        assert!(
+            Spec::native(uri, &unsupported)
+                .unwrap()
+                .use_table_id_as_path
+        );
         unsupported = prepared.replica;
         unsupported["sink"]["csv"]["output_field_header"] = json!(true);
         crate::native_create::runtime_guard(&unsupported, uri)
@@ -2121,7 +2463,7 @@ mod tests {
             .await?;
         sqlx::query("CREATE TABLE IF NOT EXISTS tidb_cdc.storage_schemas (feed VARBINARY(512),fingerprint VARBINARY(64),version BIGINT UNSIGNED NOT NULL,PRIMARY KEY(feed,fingerprint)) ENGINE=InnoDB").execute(&pool).await?;
         let mut sink = memory();
-        sink.registry = pool.clone();
+        sink.registry = Some(pool.clone());
         sink.feed = format!("storage-version-{}", uuid::Uuid::new_v4().simple());
         let mut info: Value = serde_json::from_str(&buffered_table(&sink).fingerprint)?;
         info["update_timestamp"] = json!(10);

@@ -335,6 +335,16 @@ impl<'de> Visitor<'de> for Seed<'_, '_> {
                 .or_insert_with(|| field.schema.zero());
         }
         while let Some(name) = entries.next_key::<String>()? {
+            // Keep the old stored spelling readable across rolling upgrades.
+            let name = if self.path.last().is_some_and(|p| p == "sink") {
+                match name.to_ascii_lowercase().as_str() {
+                    "advance_timeout_in_sec" => "advance_timeout".to_owned(),
+                    "send_all_bootstrap_at_start" => "send-all-bootstrap-at-start".to_owned(),
+                    _ => name,
+                }
+            } else {
+                name
+            };
             let field = self
                 .schema
                 .fields
@@ -778,6 +788,73 @@ pub(crate) fn bind_cli(raw: &[u8], detail: bool) -> Result<Value, serde_json::Er
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn current_replica_options_survive_create_update_and_toml() {
+        let fields = serde_json::json!({
+            "performance_mode":"low-latency","enable_active_active": false,
+            "active_active_progress_interval":1800000000000_i64,"active_active_sync_stats_interval":60000000000_i64,
+            "consistent":{"spool_disk_quota":4294967296_i64},
+            "sink":{"mysql_config":{"async_ddl_timeout":"3m"},
+            "kafka_config":{"aws_msk_iam":{"region":"test","role_arn":"arn","role_session_name":"role","external_id":"id"},"sasl_oauth_ca":"cert","sasl_oauth_provider":"default"},
+            "debezium":{"include_start_ts":true},"advance_timeout_in_sec":181,"send_all_bootstrap_at_start":true}
+        });
+        let raw = serde_json::to_vec(&serde_json::json!({"replica_config":fields})).unwrap();
+        let toml = crate::native_toml::replica(
+            r#"
+performance-mode = "low-latency"
+enable-active-active = false
+active-active-progress-interval = "30m"
+active-active-sync-stats-interval = "1m"
+[consistent]
+spool-disk-quota = 4294967296
+[sink]
+advance-timeout-in-sec = 181
+send-all-bootstrap-at-start = true
+[sink.mysql-config]
+async-ddl-timeout = "3m"
+[sink.debezium]
+include-start-ts = true
+[sink.kafka-config]
+sasl-oauth-ca = "cert"
+sasl-oauth-provider = "default"
+[sink.kafka-config.aws-msk-iam]
+region = "test"
+role-arn = "arn"
+role-session-name = "role"
+external-id = "id"
+"#,
+        )
+        .unwrap();
+        let expected = &bind_update(&raw).unwrap()["replica_config"];
+        for cfg in [
+            &bind(&raw).unwrap()["replica_config"],
+            expected,
+            &updated_replica(&raw, &replica_defaults()).unwrap(),
+            &toml,
+        ] {
+            for key in [
+                "enable_active_active",
+                "performance_mode",
+                "active_active_progress_interval",
+                "active_active_sync_stats_interval",
+            ] {
+                assert_eq!(cfg[key], fields[key], "{key}");
+            }
+            assert_eq!(cfg["consistent"]["spool_disk_quota"], 4294967296_i64);
+            let sink = &cfg["sink"];
+            assert_eq!(sink["advance_timeout"], 181);
+            assert_eq!(sink["send-all-bootstrap-at-start"], true);
+            assert_eq!(sink["mysql_config"]["async_ddl_timeout"], "3m");
+            assert_eq!(sink["debezium"]["include_start_ts"], true);
+            for key in ["aws_msk_iam", "sasl_oauth_ca", "sasl_oauth_provider"] {
+                assert_eq!(
+                    sink["kafka_config"][key],
+                    fields["sink"]["kafka_config"][key]
+                );
+            }
+        }
+    }
+
     #[test]
     fn redact_request_uses_native_string_and_null_binding() {
         for (input, expected) in [

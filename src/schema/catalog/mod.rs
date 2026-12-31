@@ -567,6 +567,21 @@ impl Multi {
             crate::mq::bind(&mut down, &feed, config.mq.as_ref()).await?;
             worker::cancel_stale_ddl(&mut down, &feed, config.authority.as_ref()).await?;
         }
+        if config.native_sql() {
+            let jobs = crate::preflight::ddl_job_table(pd.clone()).await?;
+            native::initialize(&config, &feed, &spec, &mut pd, &mut down).await?;
+            return Ok(Self {
+                config,
+                filter,
+                feed,
+                pd,
+                down,
+                jobs,
+                mq: None,
+                source_resume: None,
+                mq_scheduler: Default::default(),
+            });
+        }
         let http = config.tls.http().timeout(Duration::from_secs(5)).build()?;
         let mut url = reqwest::Url::parse(&config.status)?;
         url.path_segments_mut()
@@ -590,20 +605,6 @@ impl Multi {
                 == pd.cluster_id,
             "PD and UPSTREAM refer to different clusters"
         );
-        if config.native_sql() {
-            native::initialize(&config, &feed, &spec, &mut pd, &mut down).await?;
-            return Ok(Self {
-                config,
-                filter,
-                feed,
-                pd,
-                down,
-                jobs,
-                mq: None,
-                source_resume: None,
-                mq_scheduler: Default::default(),
-            });
-        }
         let exists: Option<u64> =
             sqlx::query_scalar("SELECT ts FROM tidb_cdc.checkpoints WHERE feed=?")
                 .bind(&feed)
@@ -2413,177 +2414,17 @@ impl Multi {
             }
             crate::ddl_block::wait(control, &mut self.pd, &self.feed, ts, BEFORE_WRITE).await?;
         }
-        let renames = changes
-            .iter()
-            .filter(|c| c.execute && matches!(kind, 14 | 47))
-            .collect::<Vec<_>>();
-        if write_object {
-            let ddl = crate::schema_ddl::prepare_routed(job, ts, &prepared.table_route)?;
-            let info = &job["binlog"]["TableInfo"];
-            let previous_info = if kind == 24 && info.is_null() {
-                before
-                    .views
-                    .iter()
-                    .find(|view| {
-                        crate::view_ddl::name(view).is_ok_and(|(db, name)| {
-                            db.eq_ignore_ascii_case(&ddl.table.db)
-                                && name.eq_ignore_ascii_case(&ddl.table.name)
-                        })
-                    })
-                    .map(|view| &view["binlog"]["TableInfo"])
-            } else {
-                None
-            };
-            mq.ddl_with_metadata(
-                &[(ddl.table.db.clone(), ddl.table.name.clone())],
-                job["start_ts"].as_u64().unwrap_or(0),
-                ts,
-                kind,
-                crate::schema_ddl::mq_query(&ddl),
-                &[],
-                Some(crate::mq::DdlMetadata {
-                    info,
-                    previous_info,
-                    header: None,
-                    previous: None,
-                    target_header: Some(&(
-                        ddl.table.target_db().into(),
-                        ddl.table.target_name().into(),
-                    )),
-                    target_previous: None,
-                }),
-            )
-            .await?;
-        } else if (!renames.is_empty() || !renamed_views.is_empty()) && mq.logical_renames() {
-            // Native codecs describe each source rename, including intermediate
-            // names in a real table swap. SQL replay's extra temporary steps
-            // must not become additional schema-change records.
-            for rename in
-                debezium_rename::prepare(job, &renames, &renamed_views, &prepared.table_route)?
-            {
-                let name = (rename.table.db.clone(), rename.table.name.clone());
-                let tables = [&rename.table];
-                let info: Value = match &rename.view {
-                    Some(view) => view.clone(),
-                    None => serde_json::from_str(&rename.table.fingerprint)?,
-                };
-                let previous = prepared
-                    .table_route
-                    .compile()?
-                    .route(&rename.previous.0, &rename.previous.1)?;
-                let target_previous = (previous.schema, previous.table);
-                mq.ddl_with_metadata(
-                    &[rename.previous.clone(), name.clone()],
-                    job["start_ts"].as_u64().unwrap_or(0),
-                    ts,
-                    14,
-                    &rename.query,
-                    if rename.view.is_some() { &[] } else { &tables },
-                    Some(crate::mq::DdlMetadata {
-                        info: &info,
-                        previous_info: None,
-                        header: Some(&name),
-                        previous: Some(&rename.previous),
-                        target_header: Some(&(
-                            rename.table.target_db().into(),
-                            rename.table.target_name().into(),
-                        )),
-                        target_previous: Some(&target_previous),
-                    }),
-                )
-                .await?;
-            }
-        } else if !renames.is_empty() || !renamed_views.is_empty() {
-            // Preserve the source's atomic pair order, including repeated IDs
-            // in swaps, while encoding only the selected tables' target names.
-            let events =
-                debezium_rename::prepare(job, &renames, &renamed_views, &prepared.table_route)?;
-            let clauses = events
-                .iter()
-                .map(|event| {
-                    event
-                        .query
-                        .trim_end_matches(';')
-                        .strip_prefix("RENAME TABLE ")
-                        .context("logical rename has no RENAME TABLE clause")
-                })
-                .collect::<Result<Vec<_>>>()?;
-            let names = events
-                .iter()
-                .flat_map(|event| {
-                    [
-                        event.previous.clone(),
-                        (event.table.db.clone(), event.table.name.clone()),
-                    ]
-                })
-                .collect::<Vec<_>>();
-            mq.ddl(
-                &names,
-                job["start_ts"].as_u64().unwrap_or(0),
-                ts,
-                kind,
-                &format!("RENAME TABLE {}", clauses.join(",")),
-                &renames
-                    .iter()
-                    .map(|change| &change.ddl.table)
-                    .collect::<Vec<_>>(),
-            )
-            .await?;
-        } else if kind == 42 && changes.iter().any(|c| c.execute) {
-            let names = changes
-                .iter()
-                .map(|c| (c.ddl.table.db.clone(), c.ddl.table.name.clone()))
-                .collect::<Vec<_>>();
-            let mut exchange = crate::exchange::Exchange::from_job(job)?;
-            for change in changes {
-                let old = before
-                    .tables
-                    .iter()
-                    .find(|m| m.key == change.key)
-                    .context("EXCHANGE previous member")?
-                    .table()?;
-                exchange.resolve(&old)?;
-            }
-            let router = prepared.table_route.compile()?;
-            let target_header = router.route(&exchange.names[1].0, &exchange.names[1].1)?;
-            let target_header = (target_header.schema, target_header.table);
-            let target_previous = router.route(&exchange.names[0].0, &exchange.names[0].1)?;
-            let target_previous = (target_previous.schema, target_previous.table);
-            mq.ddl_with_metadata(
-                &names,
-                job["start_ts"].as_u64().unwrap_or(0),
-                ts,
-                kind,
-                &changes[0].ddl.query,
-                &changes.iter().map(|c| &c.ddl.table).collect::<Vec<_>>(),
-                Some(crate::mq::DdlMetadata {
-                    info: &job["binlog"]["TableInfo"],
-                    previous_info: None,
-                    header: Some(&exchange.names[1]),
-                    previous: Some(&exchange.names[0]),
-                    target_header: Some(&target_header),
-                    target_previous: Some(&target_previous),
-                }),
-            )
-            .await?;
-        } else {
-            for change in changes.iter().filter(|c| c.execute) {
-                mq.ddl(
-                    &[(change.ddl.table.db.clone(), change.ddl.table.name.clone())],
-                    job["start_ts"].as_u64().unwrap_or(0),
-                    ts,
-                    change.ddl.job["type"]
-                        .as_u64()
-                        .context("missing DDL type")?,
-                    &change.ddl.query,
-                    &[&change.ddl.table],
-                )
-                .await?;
-            }
-        }
-        for change in changes.iter().filter(|c| !c.execute) {
-            mq.observe_schema(&change.ddl.table, ts).await?;
-        }
+        publish_mq_ddl(
+            mq.as_ref(),
+            before,
+            prepared,
+            changes,
+            ts,
+            job,
+            write_object,
+            &renamed_views,
+        )
+        .await?;
         let before_tables = before.tables()?;
         let after_tables = after.tables()?;
         let dropped_schema = if kind == 2 {
@@ -2711,6 +2552,220 @@ pub(crate) fn object_ignored(engine: &crate::event_filter::Engine, job: &Value) 
     }
 }
 /// Change.execute controls delivery only. All changes still advance metadata.
+/// Shared DDL projection for the SQL registry and PD cursor paths.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn publish_mq_ddl(
+    mq: &crate::mq::Sink,
+    before: &Catalog,
+    prepared: &Catalog,
+    changes: &[Change],
+    ts: u64,
+    job: &Value,
+    write_object: bool,
+    renamed_views: &[&Value],
+) -> Result<()> {
+    let kind = job["type"].as_u64().context("missing DDL type")?;
+    let renames = changes
+        .iter()
+        .filter(|c| c.execute && matches!(kind, 14 | 47))
+        .collect::<Vec<_>>();
+    if write_object {
+        let ddl = crate::schema_ddl::prepare_routed(job, ts, &prepared.table_route)?;
+        let info = &job["binlog"]["TableInfo"];
+        let previous_info = if kind == 24 && info.is_null() {
+            before
+                .views
+                .iter()
+                .find(|view| {
+                    crate::view_ddl::name(view).is_ok_and(|(db, name)| {
+                        db.eq_ignore_ascii_case(&ddl.table.db)
+                            && name.eq_ignore_ascii_case(&ddl.table.name)
+                    })
+                })
+                .map(|view| &view["binlog"]["TableInfo"])
+        } else {
+            None
+        };
+        mq.ddl_with_metadata(
+            &[(ddl.table.db.clone(), ddl.table.name.clone())],
+            job["start_ts"].as_u64().unwrap_or(0),
+            ts,
+            kind,
+            crate::schema_ddl::mq_query(&ddl),
+            &[],
+            Some(crate::mq::DdlMetadata {
+                info,
+                previous_info,
+                header: None,
+                previous: None,
+                target_header: Some(&(
+                    ddl.table.target_db().into(),
+                    ddl.table.target_name().into(),
+                )),
+                target_previous: None,
+            }),
+        )
+        .await?;
+    } else if (!renames.is_empty() || !renamed_views.is_empty()) && mq.logical_renames() {
+        // Native codecs describe each source rename, including intermediate
+        // names in a real table swap. SQL replay's extra temporary steps
+        // must not become additional schema-change records.
+        for rename in debezium_rename::prepare(job, &renames, renamed_views, &prepared.table_route)?
+        {
+            let name = (rename.table.db.clone(), rename.table.name.clone());
+            let tables = [&rename.table];
+            let info: Value = match &rename.view {
+                Some(view) => view.clone(),
+                None => serde_json::from_str(&rename.table.fingerprint)?,
+            };
+            let previous = prepared
+                .table_route
+                .compile()?
+                .route(&rename.previous.0, &rename.previous.1)?;
+            let target_previous = (previous.schema, previous.table);
+            mq.ddl_with_metadata(
+                &[rename.previous.clone(), name.clone()],
+                job["start_ts"].as_u64().unwrap_or(0),
+                ts,
+                14,
+                &rename.query,
+                if rename.view.is_some() { &[] } else { &tables },
+                Some(crate::mq::DdlMetadata {
+                    info: &info,
+                    previous_info: None,
+                    header: Some(&name),
+                    previous: Some(&rename.previous),
+                    target_header: Some(&(
+                        rename.table.target_db().into(),
+                        rename.table.target_name().into(),
+                    )),
+                    target_previous: Some(&target_previous),
+                }),
+            )
+            .await?;
+        }
+    } else if !renames.is_empty() || !renamed_views.is_empty() {
+        // Preserve the source's atomic pair order, including repeated IDs
+        // in swaps, while encoding only the selected tables' target names.
+        let events = debezium_rename::prepare(job, &renames, renamed_views, &prepared.table_route)?;
+        let clauses = events
+            .iter()
+            .map(|event| {
+                event
+                    .query
+                    .trim_end_matches(';')
+                    .strip_prefix("RENAME TABLE ")
+                    .context("logical rename has no RENAME TABLE clause")
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let names = events
+            .iter()
+            .flat_map(|event| {
+                [
+                    event.previous.clone(),
+                    (event.table.db.clone(), event.table.name.clone()),
+                ]
+            })
+            .collect::<Vec<_>>();
+        mq.ddl(
+            &names,
+            job["start_ts"].as_u64().unwrap_or(0),
+            ts,
+            kind,
+            &format!("RENAME TABLE {}", clauses.join(",")),
+            &renames
+                .iter()
+                .map(|change| &change.ddl.table)
+                .collect::<Vec<_>>(),
+        )
+        .await?;
+    } else if kind == 42 && changes.iter().any(|c| c.execute) {
+        let names = changes
+            .iter()
+            .map(|c| (c.ddl.table.db.clone(), c.ddl.table.name.clone()))
+            .collect::<Vec<_>>();
+        let mut exchange = crate::exchange::Exchange::from_job(job)?;
+        for change in changes {
+            let old = before
+                .tables
+                .iter()
+                .find(|m| m.key == change.key)
+                .context("EXCHANGE previous member")?
+                .table()?;
+            exchange.resolve(&old)?;
+        }
+        let router = prepared.table_route.compile()?;
+        let target_header = router.route(&exchange.names[1].0, &exchange.names[1].1)?;
+        let target_header = (target_header.schema, target_header.table);
+        let target_previous = router.route(&exchange.names[0].0, &exchange.names[0].1)?;
+        let target_previous = (target_previous.schema, target_previous.table);
+        mq.ddl_with_metadata(
+            &names,
+            job["start_ts"].as_u64().unwrap_or(0),
+            ts,
+            kind,
+            &changes[0].ddl.query,
+            &changes.iter().map(|c| &c.ddl.table).collect::<Vec<_>>(),
+            Some(crate::mq::DdlMetadata {
+                info: &job["binlog"]["TableInfo"],
+                previous_info: None,
+                header: Some(&exchange.names[1]),
+                previous: Some(&exchange.names[0]),
+                target_header: Some(&target_header),
+                target_previous: Some(&target_previous),
+            }),
+        )
+        .await?;
+    } else {
+        for change in changes.iter().filter(|c| c.execute) {
+            let table = &change.ddl.table;
+            // DROP leaves an absent table in the new catalog. Keep the old
+            // physical paths for storage without registering a new version
+            // or exposing the dropped columns to message encoders.
+            let mut dropped;
+            let table = if table.id == 0 && kind == 4 && mq.storage_window().is_some() {
+                dropped = table.clone();
+                if let Some(member) = before.tables.iter().find(|m| m.key == change.key) {
+                    dropped.physical = member.table()?.physical;
+                }
+                &dropped
+            } else {
+                table
+            };
+            mq.ddl(
+                &[(table.db.clone(), table.name.clone())],
+                job["start_ts"].as_u64().unwrap_or(0),
+                ts,
+                change.ddl.job["type"]
+                    .as_u64()
+                    .context("missing DDL type")?,
+                &change.ddl.query,
+                &[table],
+            )
+            .await?;
+        }
+    }
+    for change in changes.iter().filter(|c| !c.execute) {
+        mq.observe_schema(&change.ddl.table, ts).await?;
+    }
+    Ok(())
+}
+
+pub(crate) async fn publish_cursor_ddl(
+    mq: &crate::mq::Sink,
+    before: &Catalog,
+    prepared: &Catalog,
+    changes: &[Change],
+    ts: u64,
+    job: &Value,
+    engine: &crate::event_filter::Engine,
+) -> Result<()> {
+    let filter = before.filter.compile()?;
+    let object = object_job(&filter, job).is_some() && !object_ignored(engine, job)?;
+    let views = debezium_rename::selected_views(before, job, engine, None)?;
+    publish_mq_ddl(mq, before, prepared, changes, ts, job, object, &views).await
+}
+
 pub(crate) fn delivery(
     catalog: &mut Catalog,
     changes: &mut [Change],

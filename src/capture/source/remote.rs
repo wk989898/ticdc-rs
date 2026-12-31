@@ -21,6 +21,45 @@ use tokio_util::task::TaskTracker;
 pub(crate) mod local;
 mod sharing;
 
+// Match the native log puller's resolved-TS notification cadence. Continue
+// ingesting every region update while a span waits for its next notification.
+// Publication and retirement must always use the same complete prefix.
+struct ResolvedAdvance {
+    interval: Duration,
+    last: Option<(u64, tokio::time::Instant)>,
+}
+
+impl ResolvedAdvance {
+    fn new(low_latency: bool) -> Self {
+        Self {
+            interval: if low_latency {
+                Duration::ZERO
+            } else {
+                super::puller_options::advance_interval()
+            },
+            last: None,
+        }
+    }
+
+    fn due(&mut self, resolved: u64, initialized: bool, now: tokio::time::Instant) -> bool {
+        if !initialized || self.interval.is_zero() {
+            return true;
+        }
+        if let Some((previous, at)) = self.last {
+            // A heartbeat can retire pins without advancing the frontier.
+            // Preserve the existing regression checks in the publisher.
+            if resolved <= previous {
+                return true;
+            }
+            if now.duration_since(at) < self.interval {
+                return false;
+            }
+        }
+        self.last = Some((resolved, now));
+        true
+    }
+}
+
 // Configuration, rather than an initialized sink object, identifies the
 // sink. Blackhole intentionally never constructs a live MQ sink.
 async fn native_batch_limits(
@@ -156,6 +195,8 @@ struct Subscribe {
     old_values: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     bdr_mode: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    low_latency: bool,
     tables: Vec<Value>,
     sorter: crate::sorter::Spec,
 }
@@ -489,6 +530,7 @@ pub(super) async fn connect(
         puller.subscriptions.insert(
             *id,
             ActiveSubscription {
+                route: Default::default(),
                 request: cdcpb::ChangeDataRequest {
                     region_id: *id,
                     request_id: 1,
@@ -559,6 +601,7 @@ pub(super) async fn connect(
             checkpoint,
             old_values,
             bdr_mode: control.bdr_mode,
+            low_latency: control.low_latency,
             tables: group
                 .tables
                 .iter()
@@ -894,6 +937,7 @@ pub(super) async fn extend(
                 checkpoint: start,
                 old_values: puller.template.extra_op != 0,
                 bdr_mode: control.bdr_mode,
+                low_latency: control.low_latency,
                 tables: vec![serde_json::from_str(&table.fingerprint)?],
                 sorter: control.sorter.clone(),
             };
@@ -948,6 +992,7 @@ pub(super) async fn extend(
         puller.subscriptions.insert(
             id,
             ActiveSubscription {
+                route: Default::default(),
                 request: cdcpb::ChangeDataRequest {
                     region_id: id,
                     request_id: 1,
@@ -2036,6 +2081,7 @@ async fn open_stream(
         control.source_collector = false;
         control.ordered_transactions = crate::sorter::SORTER_TXN;
         control.bdr_mode = request.bdr_mode;
+        control.low_latency = request.low_latency;
         control.recovery = request.recovery.clone();
         control.encryption = service.base.encryption.clone();
         control.node_store = service.base.node_store.clone();
@@ -2073,11 +2119,19 @@ async fn open_stream(
             .await?;
             let event_store = crate::sorter::event_store_options::configured();
             puller.pipeline.store.event_store_compression(event_store);
+            let mut advance = ResolvedAdvance::new(request.low_latency);
             loop {
                 let resolved = puller
                     .next(&mut control)
                     .await?
                     .context("event service cancelled")?;
+                if !advance.due(
+                    resolved,
+                    puller.pipeline.initialized(),
+                    tokio::time::Instant::now(),
+                ) {
+                    continue;
+                }
                 let budget = (control.sorter.memory_quota_bytes / 4).min(16 << 20) as usize;
                 publish_interval(
                     &mut puller.pipeline,
@@ -2256,6 +2310,28 @@ mod collector_default_tests {
 mod tests {
     use super::*;
     use tokio_stream::wrappers::ReceiverStream;
+
+    #[test]
+    fn resolved_notifications_coalesce_only_after_initialization_and_outside_low_latency() {
+        let start = tokio::time::Instant::now();
+        let mut bulk = ResolvedAdvance {
+            interval: Duration::from_millis(100),
+            last: None,
+        };
+        let mut fast = ResolvedAdvance::new(true);
+        assert!(bulk.due(9, false, start));
+        assert!(bulk.due(10, true, start));
+        assert!(fast.due(10, true, start));
+        for ms in [1, 50, 99] {
+            let now = start + Duration::from_millis(ms);
+            assert!(bulk.due(10, true, now));
+            assert!(!bulk.due(10 + ms, true, now));
+            assert!(fast.due(10 + ms, true, now));
+        }
+        assert!(bulk.due(110, true, start + Duration::from_millis(100)));
+        assert!(!bulk.due(111, true, start + Duration::from_millis(101)));
+        assert!(bulk.due(112, true, start + Duration::from_millis(200)));
+    }
 
     #[tokio::test]
     async fn shutdown_waits_for_cancelled_stream_to_release_its_producer() {
@@ -2917,6 +2993,7 @@ mod tests {
             checkpoint: 10,
             old_values: true,
             bdr_mode: false,
+            low_latency: false,
             tables: vec![serde_json::from_str(&table.fingerprint).unwrap()],
             sorter: crate::sorter::Spec::default(),
         }
@@ -2941,6 +3018,24 @@ mod tests {
         req.receiver = Some("peer".into());
         let offer = registry.offer(&req).unwrap();
         assert!(registry.take(&req, &offer.id.to_string()).is_err());
+    }
+
+    #[test]
+    fn subscription_wire_defaults_to_throughput_and_round_trips_low_latency() {
+        let mut sub = request();
+        let legacy = serde_json::to_value(&sub).unwrap();
+        assert!(legacy.get("low_latency").is_none());
+        assert!(
+            !serde_json::from_value::<Subscribe>(legacy)
+                .unwrap()
+                .low_latency
+        );
+        sub.low_latency = true;
+        assert!(
+            serde_json::from_value::<Subscribe>(serde_json::to_value(sub).unwrap())
+                .unwrap()
+                .low_latency
+        );
     }
 
     #[test]

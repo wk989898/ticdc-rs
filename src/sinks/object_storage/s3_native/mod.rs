@@ -1,4 +1,4 @@
-//! TiDB BR S3 URI extraction used by native redo. Keep the original URI for
+//! TiDB BR S3 URI extraction for redo, claim-check and storage sinks. Keep the original URI for
 //! archive identity; backend options follow ParseBackend, rather than URL forms.
 use crate::compat::collections::BTreeMap;
 use crate::{compat::uri::Uri, filter::simple_lowercase};
@@ -23,7 +23,7 @@ pub(crate) struct Config {
     endpoint: String,
     region: String,
     provider: String,
-    path_style: bool,
+    pub(crate) path_style: bool,
     access_key: String,
     secret_access_key: String,
     session_token: String,
@@ -155,6 +155,13 @@ pub(crate) fn validate(raw: &str) -> Result<()> {
 }
 
 pub(crate) async fn builder(raw: &str) -> Result<(AmazonS3Builder, Config)> {
+    builder_with_http(raw, true).await
+}
+
+pub(crate) async fn builder_with_http(
+    raw: &str,
+    allow_http: bool,
+) -> Result<(AmazonS3Builder, Config)> {
     let config = Config::parse(raw)?;
     config.supported()?;
     let mut builder = if config.access_key.is_empty() {
@@ -190,12 +197,12 @@ pub(crate) async fn builder(raw: &str) -> Result<(AmazonS3Builder, Config)> {
         } else {
             &config.region
         })
-        .with_allow_http(true)
+        .with_allow_http(allow_http)
         .with_virtual_hosted_style_request(!config.path_style)
         .with_conditional_put(S3ConditionalPut::ETagMatch)
         .with_client_options(
             ClientOptions::new()
-                .with_allow_http(true)
+                .with_allow_http(allow_http)
                 .with_timeout(Duration::from_secs(15)),
         )
         .with_retry(RetryConfig {

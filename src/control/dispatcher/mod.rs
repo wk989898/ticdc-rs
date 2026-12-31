@@ -456,6 +456,7 @@ impl Work {
         config.allow_missing_targets = self.allow_missing_targets;
         config.mq = self.mq.clone();
         config.sql_progress = self.native_progress.clone();
+        config.low_latency = self.native_progress.as_ref().is_some_and(|p| p.low_latency);
         config.kafka_identity = self.kafka_identity.clone();
     }
 }
@@ -1652,6 +1653,74 @@ async fn reconfigured<T>(config: &Config, result: Result<T>) -> Result<T> {
     result
 }
 
+// Owned by one fixed-layout SQL delivery pump. Its config, maintainer,
+// feed and catalog cannot change while this map exists. Only the operation
+// and recovery/replication boundaries vary between sends.
+#[derive(Default)]
+pub(crate) struct SpanAssignments(Mutex<BTreeMap<String, Arc<SpanBinding>>>);
+
+struct SpanBinding {
+    input: [u8; 32],
+    assigned: Authority,
+    target: Target,
+}
+
+async fn delivery_assignment(
+    config: &Config,
+    feed: &str,
+    primary: i64,
+    operation: &Operation,
+    control: &Control,
+) -> Result<(Authority, Target)> {
+    let fresh = || {
+        assign(
+            config,
+            feed,
+            primary,
+            operation,
+            control.replicating_ts,
+            &control.table_replicating_ts,
+            control.recovery.clone(),
+        )
+    };
+    let (Some(cache), Operation::Span { block: None, .. }) = (&control.span_assignments, operation)
+    else {
+        return fresh().await;
+    };
+    use sha2::Digest;
+    let role = lane_key(feed, operation);
+    let input: [u8; 32] = sha2::Sha256::digest(serde_json::to_vec(&(
+        primary,
+        operation,
+        control.replicating_ts,
+        operation.replication_starts(&control.table_replicating_ts),
+        &control.recovery,
+    ))?)
+    .into();
+    let prior = cache.0.lock().unwrap().get(&role).cloned();
+    if let Some(binding) = prior.filter(|v| v.input == input) {
+        // Recheck all comparisons in one live PD transaction. This includes
+        // the parent, capture lease, lane revision and value, routing barrier,
+        // layout, catalog and placement. No cached ownership decisions.
+        binding.assigned.check().await?;
+        return Ok((binding.assigned.clone(), binding.target.clone()));
+    }
+    let (assigned, target) = fresh().await?;
+    let mut entries = cache.0.lock().unwrap();
+    // Bound retained assignment values even for feeds with many spans.
+    if entries.len() < 64 || entries.contains_key(&role) {
+        entries.insert(
+            role,
+            Arc::new(SpanBinding {
+                input,
+                assigned: assigned.clone(),
+                target: target.clone(),
+            }),
+        );
+    }
+    Ok((assigned, target))
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn dispatch_bound(
     config: &Config,
@@ -1667,16 +1736,8 @@ async fn dispatch_bound(
     client: Option<&reqwest::Client>,
     mut predecessor: Option<transactions::Handoff>,
 ) -> Result<Value> {
-    let (assigned, target) = assign(
-        config,
-        feed,
-        primary,
-        &operation,
-        control.replicating_ts,
-        &control.table_replicating_ts,
-        control.recovery.clone(),
-    )
-    .await?;
+    let (assigned, target) =
+        delivery_assignment(config, feed, primary, &operation, control).await?;
     let ordered_digest = if operation.ordered() {
         let source = pipeline
             .as_deref_mut()
@@ -2444,20 +2505,16 @@ impl Service {
     }
     async fn prepare(&self, header: Header) -> Result<Prepared> {
         let role = lane_key(&header.feed, &header.operation);
-        let (bytes, revision) = self
+        let (authority, work) = self
             .registration
-            .assignment(&role)
-            .await?
-            .context("dispatcher assignment absent")?;
-        ensure!(revision == header.revision, "dispatcher assignment changed");
-        let work: Work = serde_json::from_slice(&bytes)?;
-        self.validate_work(&header, &work)?;
+            .assigned_with(&role, header.revision, |bytes| {
+                let work: Work = serde_json::from_slice(bytes)?;
+                self.validate_work(&header, &work)?;
+                Ok((work.coordinator.clone(), work.coordinator_epoch, work))
+            })
+            .await?;
         let tables = Arc::new(header.catalog.shared_tables()?);
         let jobs = Table::from_value(&header.jobs, "", "")?;
-        let authority = self
-            .registration
-            .assigned(&role, revision, &work.coordinator, work.coordinator_epoch)
-            .await?;
         let bindings = self.bindings(&header, &work, &tables)?;
         let authority = if header.operation.window_tables().is_some() {
             let hint_count = header.operation.window_tables().unwrap().len();
@@ -2525,7 +2582,8 @@ impl Service {
         let mut member = self.prepare(header).await?;
         self.refresh_drain().await?;
         let _delivery = self.drain.enter_existing(self.source)?;
-        self.create_spans(std::slice::from_mut(&mut member)).await?;
+        self.create_after_drain_check(std::slice::from_mut(&mut member))
+            .await?;
         let Prepared {
             header,
             role,
@@ -2739,7 +2797,15 @@ impl Service {
                 slow::Event::Resolved(header.ts)
             };
             slow::rows(&mut pipeline.store, header.ts, &role, revision, terminal).await?;
-            authority.check().await?;
+            if config.native_sql()
+                && matches!(header.operation, Operation::Span { block: None, .. })
+            {
+                // Admission established the monitored proof. We still read
+                // ownership after acquiring the downstream session lock.
+                authority.check_dml().await?;
+            } else {
+                authority.check().await?;
+            }
             if let Some(actor) = &span_actor {
                 let mut status = actor.lock().unwrap();
                 if status["revision"].as_u64() == Some(revision) {
@@ -2762,20 +2828,42 @@ impl Service {
             let shared_pool = shared_pools.as_ref().map(|pools| pools.dml.clone());
             let retain_role = (ordered || matches!(header.operation, Operation::Span { .. }))
                 && shared_pool.is_some();
+            let native = config.native_sql();
+            let native_span =
+                native && matches!(header.operation, Operation::Span { block: None, .. });
+            let mut reused = None;
             let (mut down, data_slot, held_role) = if let Some(pool) = &shared_pool {
-                let (connection, permit, held) = pool
-                    .take_role(retain_role.then_some(role.as_str()))
-                    .await?
-                    .into_role_parts();
                 control.sql_transport.attach_pool(pool.clone());
-                (connection, Some(permit), held)
+                let resumed = if native_span {
+                    pool.resume_lane(
+                        &authority,
+                        &header.feed,
+                        &role,
+                        revision,
+                        config.sql_source(self.source),
+                    )
+                    .await?
+                } else {
+                    None
+                };
+                if let Some((socket, slot, id, since)) = resumed {
+                    reused = Some((id, since));
+                    (socket, Some(slot), None)
+                } else {
+                    let (connection, permit, held) = pool
+                        .take_role(retain_role.then_some(role.as_str()))
+                        .await?
+                        .into_role_parts();
+                    (connection, Some(permit), held)
+                }
             } else {
                 let mut connection = crate::sql_sink::connect(&config.downstream).await?;
                 crate::configure_session(&mut connection).await?;
                 (connection, None, None)
             };
-            let native = config.native_sql();
-            let connection = if native {
+            let connection = if let Some((id, _)) = reused {
+                id
+            } else if native {
                 crate::catalog::native::claim_lane(
                     &mut down,
                     &authority,
@@ -2806,6 +2894,9 @@ impl Service {
             if !native {
                 crate::mq::bind(&mut down, &header.feed, config.mq.as_ref()).await?;
             }
+            let lane_since = reused
+                .map(|(_, since)| since)
+                .unwrap_or_else(tokio::time::Instant::now);
             let claimed_at = started.elapsed();
             self.prepare_mq(&config, &header.feed, work.parent, &authority, &mut control)
                 .await?;
@@ -2875,21 +2966,41 @@ impl Service {
                     )
                     .await?;
                 }
+                let applied_at = started.elapsed();
                 if !local {
                     pipeline.store.acknowledge(header.ts).await?;
                 }
                 authority.check().await?;
                 control.sql_transport.close(&mut down).await?;
-                let held = if native {
-                    crate::catalog::native::release_lane(&mut down, &header.feed, &role).await?;
-                    None
-                } else {
-                    Some(crate::sql_session::retain(&mut down, &authority, &role).await?)
-                };
-                shared_pool
-                    .context("sink span has no SQL pool")?
-                    .put_role(down, data_slot.unwrap(), held)
+                let pool = shared_pool.context("sink span has no SQL pool")?;
+                let slot = data_slot.unwrap();
+                if native {
+                    // Only a whole-table lane can retain a multi-commit
+                    // burst. Split spans compete for the same pool slots.
+                    let park_lane = (config.low_latency && count == 1 && commits.len() == 1)
+                        || (commits.len() > 1
+                            && matches!(refs.as_slice(), [table] if table.spans().iter()
+                            .any(|(lo, hi)| *lo == route.span.start && *hi == route.span.end)));
+                    pool.finish_lane(
+                        down,
+                        slot,
+                        &header.feed,
+                        &role,
+                        revision,
+                        park_lane.then_some(lane_since),
+                    )
                     .await?;
+                } else {
+                    let held = crate::sql_session::retain(&mut down, &authority, &role).await?;
+                    pool.put_role(down, slot, Some(held)).await?;
+                }
+                log::debug!(
+                    "dispatcher SQL timing feed={} revision={revision} rows={count} commits={} ts={} prepared_us={} queued_us={} receive_us={} claim_us={} setup_us={} apply_us={} release_us={}",
+                    header.feed, commits.len(), header.ts, prepared_at.as_micros(),
+                    (admitted_at - prepared_at).as_micros(), (received_at - admitted_at).as_micros(),
+                    (claimed_at - received_at).as_micros(), (pd_ready_at - claimed_at).as_micros(),
+                    (applied_at - pd_ready_at).as_micros(), (started.elapsed() - applied_at).as_micros()
+                );
                 return Ok(
                     json!({"revision":revision,"checkpoint":header.ts,"rows":count,"bytes":traffic_bytes,"last_synced_tso":control.synced_ts}),
                 );
@@ -3799,6 +3910,69 @@ mod parallel_target_tests {
 
     #[tokio::test]
     #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
+    async fn low_latency_span_rechecks_routing_and_rebinds_changed_start() -> Result<()> {
+        let endpoint = std::env::var("BLACKHOLE_TEST_PD")?;
+        let cluster = format!("span-test-{}", uuid::Uuid::new_v4());
+        let mut owner =
+            Presence::register(&endpoint, &cluster, "127.0.0.1:1", watch::channel(false).0).await?;
+        assert!(owner.try_lead().await?);
+        let root = owner.authority().unwrap();
+        let mut config = Config::from_env()?;
+        config.pd = endpoint;
+        let feed = format!(
+            "{}:managed:controller:span",
+            config.connect_pd().await?.cluster_id
+        );
+        config.authority = Some(
+            root.assign(&feed, b"maintainer".to_vec(), &owner.capture_id)
+                .await?,
+        );
+        let operation = Operation::Span {
+            route: crate::span_sink::Route {
+                table: 114,
+                replica: "replica".into(),
+                span: crate::source::Span {
+                    table_id: 114,
+                    start: vec![1],
+                    end: vec![2],
+                },
+                capture: owner.capture_id.clone(),
+                layout_revision: 0,
+                catalog_revision: 0,
+                hint_revision: Some(0),
+            },
+            memory: 4096,
+            block: None,
+        };
+        let (_stop, mut control) = Control::new(config.upstream.clone());
+        control.span_assignments = Some(Arc::default());
+        let first = delivery_assignment(&config, &feed, 114, &operation, &control)
+            .await?
+            .0;
+        let next = delivery_assignment(&config, &feed, 114, &operation, &control)
+            .await?
+            .0;
+        assert_eq!(first.epoch, next.epoch);
+        control.table_replicating_ts.insert(114, 100);
+        let changed = delivery_assignment(&config, &feed, 114, &operation, &control)
+            .await?
+            .0;
+        assert!(changed.epoch > first.epoch);
+        assert!(first.check().await.is_err());
+        root.assign(&barrier(&feed), b"true".to_vec(), &owner.capture_id)
+            .await?;
+        assert!(
+            delivery_assignment(&config, &feed, 114, &operation, &control)
+                .await
+                .is_err()
+        );
+        config.authority.as_ref().unwrap().check().await?;
+        owner.close().await;
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[ignore = "requires BLACKHOLE_TEST_PD pointing to an owned test PD/etcd"]
     async fn native_parallel_target_uses_drain_admission_and_reconfigures_stale_cache() {
         let endpoint = std::env::var("BLACKHOLE_TEST_PD").unwrap();
         let cluster = format!("parallel-drain-test-{}", uuid::Uuid::new_v4());
@@ -3954,6 +4128,23 @@ mod tests {
             "source":7,"downstream":"mysql://root@127.0.0.1:3306","upstream":"mysql://root@127.0.0.1:4000",
             "sorter":crate::sorter::Spec::default(),"integrity":crate::integrity::Spec::default(),"checkpoint_override":false})).unwrap()
     }
+    #[test]
+    fn native_sql_assignments_preserve_latency_mode_and_default_old_descriptors_to_throughput() {
+        let mut work = scoped_work(None, "7:managed:controller:latency");
+        let mut config = Config::from_env().unwrap();
+        let old = json!({"name":"old","identity":"key"});
+        let mut fast = old.clone();
+        fast["low_latency"] = json!(true);
+        for value in [fast, old] {
+            work.native_progress = Some(serde_json::from_value(value.clone()).unwrap());
+            let wire = serde_json::to_value(&work).unwrap();
+            assert_eq!(wire["native_progress"], value);
+            let restored: Work = serde_json::from_value(wire).unwrap();
+            restored.configure(&mut config);
+            assert_eq!(config.low_latency, value["low_latency"] == true);
+        }
+    }
+
     #[test]
     fn native_collector_overrides_survive_dispatcher_wire_and_control_reconfiguration() {
         let mut work = scoped_work(None, "7:managed:controller:batch");

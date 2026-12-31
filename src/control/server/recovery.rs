@@ -395,6 +395,7 @@ impl Target {
 }
 
 pub(super) struct ResumeReset {
+    pub(super) redo: bool,
     pub(super) plan: crate::resume::Plan,
     pub(super) shared: crate::presence::ManifestStore,
     pub(super) config: Config,
@@ -408,6 +409,37 @@ impl ResumeReset {
     pub(super) async fn apply(&self) -> Result<Pd> {
         let mut pd = self.source.bound_pd().await?;
         ensure!(pd.cluster_id == self.cluster, "source cluster changed");
+        if self.redo || crate::blackhole::enabled(&self.config) {
+            pd.protect(&self.key, self.plan.ts).await?;
+            let authority = self
+                .config
+                .authority
+                .as_ref()
+                .context("missing reset authority")?;
+            authority.check().await?;
+            if !self.redo {
+                let baseline = self.config.start_ts.context("missing cursor baseline")?;
+                if let Some(spec) = self.storage.as_ref() {
+                    let sink = crate::storage::Storage::open_pd(
+                        spec.clone(),
+                        &self.key,
+                        self.config
+                            .storage_dataset
+                            .as_deref()
+                            .context("missing storage dataset")?,
+                        baseline,
+                        self.config.checkpoint_override,
+                    )
+                    .await?;
+                    sink.reset_checkpoint(self.plan.ts, &self.plan.token)
+                        .await?;
+                }
+                crate::blackhole::reset(authority, &self.key, self.cluster, self.plan.ts).await?;
+            }
+            // complete_resume publishes the new generation and starting TSO
+            // together. Existing redo archives stay available for recovery.
+            return Ok(pd);
+        }
         let mut down = lifecycle::connect_mutating(&self.config, &self.key, self.cluster).await?;
         if let Some(source) = self.config.sql_source(pd.cluster_id) {
             crate::resume::check_target(&mut down, source).await?;

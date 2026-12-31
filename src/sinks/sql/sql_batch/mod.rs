@@ -358,7 +358,7 @@ pub(crate) async fn stream(
     control: &mut crate::worker::Control,
     pd: &mut crate::source::Pd,
 ) -> Result<u64> {
-    stream_selected(down, tables, jobs, pipeline, ts, control, pd, None, false).await
+    stream_event(down, tables, jobs, pipeline, ts, control, pd, None, false).await
 }
 
 #[derive(Clone, Copy)]
@@ -424,11 +424,9 @@ fn original_phase(row: &crate::cdcpb::event::Row) -> usize {
     }
 }
 
-/// A selected physical table keeps the eligibility of its complete range.
-/// Missing tables are handled by the caller's other SQL groups in the same
-/// target transaction. None selects all tables with event-local eligibility.
+/// Use event-local eligibility and any target check from this SQL transaction.
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn stream_selected(
+pub(crate) async fn stream_event(
     down: &mut sqlx::MySqlConnection,
     tables: &[&Table],
     jobs: &Table,
@@ -436,7 +434,7 @@ pub(crate) async fn stream_selected(
     ts: u64,
     control: &mut crate::worker::Control,
     pd: &mut crate::source::Pd,
-    selected: Option<&std::collections::HashMap<i64, bool>>,
+    checked_span: Option<i64>,
     size_range: bool,
 ) -> Result<u64> {
     let physical = Table::record_table_index(tables.iter().copied());
@@ -448,10 +446,11 @@ pub(crate) async fn stream_selected(
         ts,
         control,
         pd,
-        selected,
+        None,
         size_range,
         &physical,
         PlanSource::Sorter,
+        checked_span,
     )
     .await
 }
@@ -485,6 +484,7 @@ pub(crate) async fn stream_planned(
     size_range: bool,
     physical: &std::collections::HashMap<i64, usize>,
     decisions: PlanSource<'_>,
+    checked_span: Option<i64>,
 ) -> Result<u64> {
     use std::collections::{HashMap, HashSet};
     let page = match decisions {
@@ -715,6 +715,7 @@ pub(crate) async fn stream_planned(
                     }
                 }
                 if (control.checkpoint_override || control.allow_missing_targets)
+                    && checked_span != Some(table.id)
                     && !control.deferred_tables.contains(&table.qualified)
                     && !control.event_filter.can_ignore_ddl(table)
                     && validated.insert(i)

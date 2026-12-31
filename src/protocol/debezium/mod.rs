@@ -93,6 +93,8 @@ pub struct Config {
     pub extension: bool,
     pub disable_schema: bool,
     pub old_value: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub include_start_ts: bool,
     #[serde(skip_serializing_if = "Handling::is_default")]
     pub(crate) handling: Handling,
     pub cluster_id: String,
@@ -105,6 +107,7 @@ impl Default for Config {
             extension: false,
             disable_schema: false,
             old_value: true,
+            include_start_ts: false,
             handling: Handling::default(),
             cluster_id: "default".into(),
             compression: Default::default(),
@@ -124,7 +127,19 @@ impl Config {
                 .as_bool()
                 .unwrap_or(false);
         }
+        if !parsed
+            .query
+            .contains_key(b"debezium-include-start-ts".as_slice())
+        {
+            self.include_start_ts = replica["sink"]["debezium"]["include_start_ts"]
+                .as_bool()
+                .unwrap_or(false);
+        }
         if let Some(avro) = &mut self.avro {
+            ensure!(
+                !self.include_start_ts,
+                "debezium-include-start-ts requires protocol=debezium"
+            );
             ensure!(!self.disable_schema, "Debezium Avro requires schema");
             let codec = &replica["sink"]["kafka_config"]["codec_config"];
             for (key, mode) in [
@@ -186,6 +201,8 @@ struct Source<'a> {
     row: u64,
     server_id: u64,
     snapshot: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    start_ts: Option<u64>,
     table: &'a str,
     thread: Option<u64>,
     ts_ms: u64,
@@ -206,6 +223,7 @@ fn source<'a>(db: &'a str, table: &'a str, ts: u64, cfg: &'a Config) -> Source<'
         row: 0,
         server_id: 0,
         snapshot: cfg.avro.is_none().then_some("false"),
+        start_ts: None,
         table,
         thread: cfg.avro.is_none().then_some(0),
         ts_ms: ts >> 18,
@@ -336,6 +354,12 @@ impl<'a> RowEncoder<'a> {
             let mut after = before.clone();
             after["field"] = json!("after");
             let mut envelope = schema::envelope(&envelope_name);
+            if cfg.include_start_ts {
+                envelope["fields"][0]["fields"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({"type":"int64","optional":false,"field":"start_ts"}));
+            }
             let tail = envelope["fields"].as_array_mut().unwrap();
             tail.insert(0, after);
             tail.insert(0, before);
@@ -364,6 +388,17 @@ impl<'a> RowEncoder<'a> {
         before: Option<&[T]>,
         now: i64,
     ) -> Result<Message> {
+        self.encode_at(0, ts, after, before, now)
+    }
+
+    fn encode_at<T: crate::codec::WireCell>(
+        &self,
+        start_ts: u64,
+        ts: u64,
+        after: Option<&[T]>,
+        before: Option<&[T]>,
+        now: i64,
+    ) -> Result<Message> {
         let (table, cfg, schemas) = (self.table, self.cfg, self.schemas);
         let values = after
             .or(before)
@@ -387,7 +422,10 @@ impl<'a> RowEncoder<'a> {
             } else {
                 "c"
             },
-            source: source(table.target_db(), table.target_name(), ts, cfg),
+            source: Source {
+                start_ts: cfg.include_start_ts.then_some(start_ts),
+                ..source(table.target_db(), table.target_name(), ts, cfg)
+            },
             transaction: (),
             ts_ms: now,
         };
@@ -420,7 +458,8 @@ impl<'a> RowEncoder<'a> {
             return Ok(None);
         }
         Ok(Some(
-            self.encode(
+            self.encode_at(
+                row.start_ts,
                 row.commit_ts,
                 images.after,
                 images.before,
@@ -551,6 +590,55 @@ mod tests {
             format!("{{\"payload\":{reference},\"schema\":{reference}}}")
         );
         Ok(())
+    }
+
+    #[test]
+    fn start_ts_is_declared_only_for_dml_and_uri_overrides_replica() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../tests/fixtures/debezium-native.json"))
+                .unwrap();
+        let case = &fixture["cases"][0];
+        let table = Table::from_value(&case["table_info"], "db", "t").unwrap();
+        let mut key = table.prefix.clone();
+        key.extend((1u64 ^ (1 << 63)).to_be_bytes());
+        let row = crate::cdcpb::event::Row {
+            key,
+            start_ts: 93,
+            commit_ts: 104,
+            value: hex::decode(case["raw"].as_str().unwrap()).unwrap(),
+            op_type: 1,
+            ..Default::default()
+        };
+        for (extra, enabled) in [("", true), ("&debezium-include-start-ts=false", false)] {
+            let uri = format!(
+                "kafka://broker/events?protocol=debezium&enable-tidb-extension=true{extra}"
+            );
+            let crate::mq::Spec::Kafka(spec) = crate::mq::Spec::native(
+                &uri,
+                &json!({"sink":{"debezium":{"include_start_ts":true}}}),
+            )
+            .unwrap() else {
+                panic!()
+            };
+            let cfg = spec.debezium.unwrap();
+            let packet = super::row(&table, &row, &cfg, None).unwrap().unwrap();
+            let data: Value = serde_json::from_slice(&packet.value).unwrap();
+            assert_eq!(
+                data["payload"]["source"]["start_ts"].as_u64(),
+                enabled.then_some(93)
+            );
+            assert_eq!(
+                data["schema"]["fields"][2]["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["field"] == "start_ts"),
+                enabled
+            );
+            let control: Value =
+                serde_json::from_slice(&watermark(105, &cfg, 1).unwrap().unwrap().value).unwrap();
+            assert!(control["payload"]["source"].get("start_ts").is_none());
+        }
     }
 
     #[test]

@@ -1259,6 +1259,7 @@ mod route_test {
             let (start, end) = self.codec.encode_comparable_range(&start, &end).unwrap();
             (
                 metapb::Region {
+                    peers: Vec::new(),
                     id,
                     start_key: start,
                     end_key: end,

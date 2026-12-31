@@ -271,6 +271,7 @@ mod tests {
         (0..count)
             .map(|i| Subscription {
                 region: Default::default(),
+                store_id: 0,
                 address: String::new(),
                 start: vec![i * 2],
                 end: vec![i * 2 + 2],

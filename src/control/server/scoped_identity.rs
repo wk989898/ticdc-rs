@@ -400,6 +400,7 @@ mod tests {
             let value = native_metadata::info(&entry, 42).unwrap().unwrap();
             assert_eq!(value["id"]["display"]["name"], "same");
             assert_eq!(value["id"]["display"]["keyspace"], name);
+            assert_eq!(value["id"]["display"]["namespace"], name);
             assert_eq!(value["keyspace-id"], id);
             let info = json!({"id":"same","keyspace":name,"state":"stopped","checkpoint_tso":100});
             let feed = entry.native.as_ref().unwrap();

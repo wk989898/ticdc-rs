@@ -2,6 +2,7 @@
   "mysql": [
     "cli_missing_keyspace_error",
     "cmek_keyspace",
+    "native_keyspace_cutover",
     "tidb_shared_schema_guard"
   ]
 }

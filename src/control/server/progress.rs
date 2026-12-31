@@ -21,6 +21,10 @@ fn is_zero(ts: &u64) -> bool {
 /// changes the key and an explicit resume/reset changes the record identity.
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct SqlProgress {
+    // This descriptor travels with native SQL assignments. Keep the durable
+    // checkpoint record and the assignment's outer wire format unchanged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) low_latency: bool,
     identity: String,
     name: String,
 }
@@ -28,6 +32,7 @@ pub(crate) struct SqlProgress {
 impl SqlProgress {
     pub(super) fn new(entry: &Entry) -> Self {
         Self {
+            low_latency: entry.low_latency(),
             identity: identity(entry),
             name: entry
                 .native
@@ -76,6 +81,7 @@ impl SqlProgress {
     // one identity across restarts and publish only observed sink progress.
     pub(crate) fn for_test_feed(feed: &str) -> Self {
         Self {
+            low_latency: false,
             identity: feed.to_owned(),
             name: "rust".into(),
         }
@@ -230,11 +236,14 @@ async fn publish_batch(
 }
 
 pub(super) async fn run(state: Shared) {
-    let mut timer = tokio::time::interval(Duration::from_millis(200));
+    let mut timer = tokio::time::interval(Duration::from_millis(50));
+    let mut tick = 0u8;
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         timer.tick().await;
-        if let Err(error) = round(&state).await {
+        let only_fast = tick != 0;
+        tick = (tick + 1) % 4;
+        if let Err(error) = round_for(&state, only_fast).await {
             log::warn!("coordinator progress: {error:#}");
         }
         let manager = state.lock().await;
@@ -245,6 +254,10 @@ pub(super) async fn run(state: Shared) {
 }
 
 pub(super) async fn round(state: &Shared) -> Result<()> {
+    round_for(state, false).await
+}
+
+async fn round_for(state: &Shared, only_fast: bool) -> Result<()> {
     let (mut jobs, manifest) = {
         let manager = state.lock().await;
         if manager.closing || *manager.fatal.borrow() {
@@ -255,7 +268,9 @@ pub(super) async fn round(state: &Shared) -> Result<()> {
             .feeds
             .iter()
             .filter(|(id, entry)| {
-                entry.state != "removing"
+                (!only_fast || entry.low_latency())
+                    && entry.state != "removing"
+                    && !entry.draining
                     && manager
                         .progress_retry
                         .get(*id)
@@ -279,28 +294,7 @@ pub(super) async fn round(state: &Shared) -> Result<()> {
                         flush_at: Instant::now() - Duration::from_secs(1),
                         reload: true,
                     });
-                let delivery = manager
-                    .placements
-                    .get(id)
-                    .and_then(|placement| placement.delivery())
-                    .or_else(|| manager.delivery.get(id).map(|delivery| delivery.snapshot()));
-                let observed = delivery
-                    .as_ref()
-                    .and_then(|value| value["checkpoint_tso"].as_u64())
-                    .unwrap_or(0)
-                    .max(manager.stats.get(id).map_or(seed(entry), |stats| {
-                        stats.sink_checkpoint_ts.load(Ordering::Relaxed)
-                    }));
-                let last = delivery
-                    .as_ref()
-                    .and_then(|value| value["last_synced_tso"].as_u64())
-                    .unwrap_or(0)
-                    .max(
-                        manager
-                            .stats
-                            .get(id)
-                            .map_or(0, |stats| stats.last_synced_ts.load(Ordering::Relaxed)),
-                    );
+                let (observed, last) = manager.observed_progress(id, entry);
                 if last <= observed {
                     value.current.last_synced = value.current.last_synced.max(last);
                 }
@@ -405,6 +399,74 @@ impl Manager {
             .and_then(|p| p.persisted.as_ref())
             .filter(|saved| saved.identity == identity(&self.manifest.feeds[id]))
             .map_or(0, |saved| saved.last_synced)
+    }
+
+    // A native SQL catalog head is a schema barrier. Row delivery may have
+    // advanced past it since the last periodic coordinator flush.
+    fn observed_progress(&self, id: &str, entry: &Entry) -> (u64, u64) {
+        let delivery = self
+            .placements
+            .get(id)
+            .and_then(|placement| placement.delivery())
+            .or_else(|| self.delivery.get(id).map(|delivery| delivery.snapshot()));
+        let observed = delivery
+            .as_ref()
+            .and_then(|value| value["checkpoint_tso"].as_u64())
+            .unwrap_or(0)
+            .max(self.stats.get(id).map_or(seed(entry), |stats| {
+                stats.sink_checkpoint_ts.load(Ordering::Relaxed)
+            }));
+        let last = delivery
+            .as_ref()
+            .and_then(|value| value["last_synced_tso"].as_u64())
+            .unwrap_or(0)
+            .max(
+                self.stats
+                    .get(id)
+                    .map_or(0, |stats| stats.last_synced_ts.load(Ordering::Relaxed)),
+            );
+        (observed, last)
+    }
+
+    /// A pause acknowledgement must not race the periodic checkpoint writer.
+    /// The draining manifest fences prior rounds. Publish the last confirmed
+    /// delivery before clearing draining and accepting a sink change.
+    pub(super) async fn publish_drained(&mut self, id: &str, ts: u64) -> Result<()> {
+        let entry = &self.manifest.feeds[id];
+        ensure!(
+            entry.draining && entry.state == "stopped",
+            "paused changefeed state changed"
+        );
+        if crate::failpoints::active(
+            "ticdc-rs/coordinator/CoordinatorDontUpdateChangefeedCheckpoint",
+        )
+        .await
+        {
+            return Ok(());
+        }
+        let (observed, last) = self.observed_progress(id, entry);
+        let checkpoint = ts.max(observed).max(self.coordinator_checkpoint(id));
+        let mut last_synced = self.coordinator_last_synced(id);
+        if last <= checkpoint {
+            last_synced = last_synced.max(last);
+        }
+        let mut value = Published {
+            current: Record {
+                identity: identity(entry),
+                checkpoint,
+                last_synced,
+            },
+            persisted: None,
+            store: self.progress_store(id),
+            flush_at: Instant::now() - Duration::from_secs(1),
+            reload: true,
+        };
+        value
+            .publish(checkpoint, false, self.shared.as_ref())
+            .await?;
+        self.published.insert(id.into(), value);
+        self.progress_retry.remove(id);
+        Ok(())
     }
 
     pub(super) fn progress_store(&self, id: &str) -> Option<crate::presence::ManifestStore> {
@@ -540,6 +602,24 @@ mod tests {
         assert_eq!(info["checkpoint_ts"], 200);
         assert_eq!(info["resolved_ts"], 200);
         fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn pause_publishes_final_sql_delivery_beyond_the_ddl_barrier() {
+        let (mut manager, _) = super::super::tests::manager();
+        let entry: Entry = serde_json::from_value(json!({
+            "id":"test", "table":"test.items", "snapshot":false,"batch_size":8,
+            "state":"stopped","draining":true,"start_ts":100
+        }))
+        .unwrap();
+        manager.manifest.feeds.insert("test".into(), entry);
+        let stats = manager.stats.entry("test".into()).or_default();
+        stats.sink_checkpoint_ts.store(300, Ordering::Relaxed);
+        stats.last_synced_ts.store(280, Ordering::Relaxed);
+        manager.publish_drained("test", 200).await.unwrap();
+        assert_eq!(manager.coordinator_checkpoint("test"), 300);
+        assert_eq!(manager.coordinator_last_synced("test"), 280);
+        fs::remove_dir_all(&manager.directory).unwrap();
     }
 
     #[tokio::test]

@@ -48,8 +48,19 @@ by TiKV. When you pass `--pd`, the server can discover TiDB endpoints for that P
 credentials from `UPSTREAM`. Use URL encoding for special characters in URI credentials.
 
 Set `DOWNSTREAM` to the SQL target for Rust snapshot requests and the metadata registry. An incremental
-SQL changefeed chooses its target with `--sink-uri`. Kafka, Pulsar, and data-storage changefeeds use
-`DOWNSTREAM` for sink bindings and schema metadata. The source SQL account needs table, metadata, and snapshot reads. The
+SQL changefeed chooses its target with `--sink-uri`. Leave `DOWNSTREAM` unset to create an incremental
+Kafka, Pulsar or object storage feed with a PD checkpoint. This choice persists across restarts.
+The worker rebuilds its source catalog from TiKV and advances the cursor after delivery. With a shared
+static broker topic, compatible feeds in one CDC cluster publish the lowest delivered timestamp across
+all members, including paused feeds. Use the same broker endpoint, a compatible protocol with resolved
+messages and disjoint source selections. Static Kafka topics can use Open Protocol, Canal-JSON or
+Debezium with a matching wire format. For Canal-JSON and Debezium set `enable-tidb-extension=true`
+so the producer can emit watermarks. A topic cannot mix PD and SQL registries. Each PD storage feed
+needs a dedicated prefix. Keep the `_ticdc_rs` ownership and schema records alongside the data.
+
+Classic incremental readers obtain the DDL job table from TiKV. Source SQL is still needed for snapshots,
+some expression predicates, virtual keys and data verification. Provide a source SQL account with table,
+metadata and snapshot permissions for these operations. The
 target or registry account needs the DDL and DML permissions required by the feed and access to its metadata schema
 `tidb_cdc`.
 
@@ -167,16 +178,65 @@ error text associated with current error codes.
 | Scheduler and schema | `ticdc_scheduler_pending_table_operations` counts retained table-span operations by action. `ticdc_scheduler_slowest_table_ts` reports one oldest active table per frontier on each capture. `ticdc_schema_store_query_duration_seconds` records lookups by metadata source. Its histogram count gives query volume. |
 | Redo | `ticdc_redo_committed_bytes_total` counts encoded segment bytes after archive publication commits. `ticdc_redo_io_duration_seconds` times buffer flush, publication, and segment fsync separately. |
 
+### Take over a Classic changefeed from Go TiCDC
+
+1. Record the feed ID, state, checkpoint, configuration and destination. Keep the downstream data,
+   redo files and upstream history available. Verify the source still retains the checkpoint.
+2. Stop all Go captures in the CDC cluster and wait for their leases to expire. Start ticdc-rs against
+   the same PD cluster and CDC cluster ID with access to the original targets. The owner reads the
+   default namespace from PD. It checks the source cluster, displayed name, global ID, state and
+   saved checkpoint. Resolve pending DDL barriers, warnings or errors in Go before switching.
+3. Check the feed list and query each feed. Running feeds resume at the saved checkpoint. Stopped feeds
+   stay stopped until resumed. An eventual-consistency feed starts a separate Rust redo archive from
+   the delivered checkpoint. Keep the Go archive for recovery. Do not use the Go redo resolved timestamp
+   as the delivery checkpoint. To rehearse a gap between the two watermarks on an isolated
+   test cluster, run `make integration SINK=mysql CASES=native_redo` with the native binary installed.
+4. Compare the downstream rows or consumed messages with the source after the checkpoint passes a
+   known write. Consumers should tolerate redelivery across crashes. A clean handoff test covers SQL,
+   SQL with redo, dedicated Kafka and Pulsar topics, and CSV storage. For storage, keep the prefix and
+   its metadata intact. A conflicting owner or a published watermark beyond the handoff checkpoint
+   requires operator review. A native S3 URI can use a path-style HTTP endpoint on a literal
+   loopback address for local MinIO tests. Other HTTP endpoints require `allow-http=true`.
+   Use HTTPS for remote endpoints. Data files can use the BR S3 provider, AWS role, storage class
+   and server-side encryption options. Prefer provider credentials over inline credentials, since
+   the changefeed metadata stores the URI. Explicit S3 ACLs are unsupported.
+
+For a Next Generation SQL handoff, use matching Next Generation builds and retain
+the original named keyspace and its numeric ID. Query the changefeed API with
+`?keyspace=<name>` and compare the saved GID and checkpoint before and after
+the switch. A legacy Rust record can use the `default` namespace alias when its
+explicit keyspace matches. The keyspace ID and changefeed identity still have to
+match. The `native_keyspace_cutover` integration case exercises this handoff and a
+second Rust start with a downstream-only marker.
+
+To move a SQL feed, pause it and prepare the replacement target with matching schema
+and data at the paused checkpoint. Update `sink_uri`, verify the target and unchanged checkpoint,
+then resume. The update checks connectivity, cluster identity and table selection. The operator is
+responsible for the baseline data, which the update does not copy or compare. When changing a redo
+archive, switching redo on or off, or moving a redo feed to a new SQL target, let delivery finish before
+pausing. An unfinished DDL or partially applied transaction blocks the transition. Keep the previous
+archive. Resuming after a transition starts a separate generation at the delivered checkpoint.
+
 ### Replication controls and recovery
 
 | Setting | Runtime behavior |
 | --- | --- |
 | `filter.event-filters[].ignore-update-only-columns` | Only Kafka suppresses updates. Primary and unique key columns, virtual unique index inputs and partial unique index predicate columns stay visible. Other sinks keep the configuration and log a warning. |
-| `sink.mysql-config.txn-order-tables` | Matching SQL commits flush individually. Requires redo and `scheduler.enable-table-across-nodes` to be disabled. |
+| `performance-mode` | The event service publishes the first initialized resolved timestamp immediately. In `throughput` it coalesces subsequent advances using the server's `[kv-client]` setting `advance-interval-in-ms` (default 100, zero disables coalescing). In `low-latency` it publishes each advance immediately. The periodic source tick is 200 ms for `throughput` and 50 ms for `low-latency`. Both modes recheck stable SQL span assignments in a single PD transaction. After a slow write, a SQL span can drain up to 16 ready collector batches within the sorter batch budget. It never waits for more data to fill a batch. TiKV resolved timestamps still limit delivery. |
+| Value expressions | The worker can evaluate integer and exact decimal comparisons, logical and NULL tests, MOD, ABS, integer casts, UTF-8 text comparisons, LIKE, string lengths, LEFT, RIGHT, SUBSTRING, TRIM, CONCAT, ASCII case conversion, IF, IFNULL, COALESCE and searched CASE using row images. It handles DATE and DATETIME components and calendar literals, single-result JSON paths (including quoted keys and last-element indices), integer, string and boolean JSON comparisons, unquoting, types and lengths. Unsupported expressions and conversions still require the upstream TiDB snapshot connection. |
+| `sink.mysql-config.txn-order-tables` | Requires `scheduler.enable-table-across-nodes = false`. Matching SQL commits flush individually. With redo, replay preserves commit boundaries for the whole feed. |
+| `consistent.spool-disk-quota` | A positive byte limit for segments awaiting publication. Committed archive retention has its own quota. Pause the feed before changing this limit. |
 | `sink.ddl-dispatch-rule` | Kafka Canal-JSON accepts `partition-zero` (the managed default) or `partition-all`. The sink URI takes precedence over TOML or API `sink.ddl_dispatch_rule`. Watermarks still reach all partitions. |
 | `debug.puller.span-split` | Capture setting. Enabled by default. Above both `region-threshold` (500000, minimum 200000) and `region-count-per-span` (100000, minimum 100000), the puller groups Regions for PD refresh and stalled-lock detection. The parent keeps the minimum Region frontier and its original scheduling assignment. |
 | `consistent.level = "eventual"` | SQL only. Configure `storage`, `compression`, `flush-interval` and `flush-concurrency`. Custom `flush-worker-num`, `encoding-worker-num` and `max-log-size` are unsupported. |
-| Resume with an explicit checkpoint | Blackhole and redo feeds reject overrides. A redo archive remains bound to its existing history. Resume without an override to continue from confirmed progress. |
+| Resume with an explicit checkpoint | An explicit overwrite changes the restart point. Advancing it skips intervening changes. Verify target data first. Redo starts a fresh generation. One member of a shared topic cannot reset its checkpoint independently. |
+
+The Go TiCDC process uses legacy binary comparison for these string filters, including
+columns declared with a case-insensitive collation. For example, `'Ab'`, `'ab'` and `'Ab '`
+compare as distinct values. An underscore in `LIKE 'A_'` matches one UTF-8 character.
+The `native_predicates` case checks both behaviors during takeover with upstream SQL
+unavailable. Keep the upstream SQL connection configured for expressions that need
+snapshot evaluation.
 
 Native SQL catalog commits log the version count, compressed record size,
 head size, head encoding time and remaining head capacity. The 1 MiB limit
@@ -282,6 +342,19 @@ Smaller ranges may increase checkpoint and commit overhead. Use `max-txn-row` se
 batching. These range limits apply to incremental span delivery only. Snapshots, redo, standalone replication
 and ordered transaction scheduling keep their existing commit policies.
 
+On the native SQL path, a single span can defer an empty progress request for up to
+200 ms after the last acknowledgement. New data remains eligible immediately. Initial
+progress, schema barriers, the target timestamp and layout drains bypass this optimization.
+The queue keeps the last acknowledged position until the dispatcher replies.
+
+For TiDB, a low-latency single-row delivery or a burst of multiple commits covering
+a full table range can keep its session and named lock for the next delivery. The
+idle limit is 100 ms and the total hold budget for reuse is 500 ms. A single
+multi-row commit releases its lock on return. Reuse requires the same assignment
+revision and verification of the connection ID, lock owner and delivery authority.
+Eligible spans compare the current target definition inside the transaction against
+the last validated source and target pair. A changed definition requires full validation.
+
 With all three options omitted, a managed MySQL sink targets at most 131,072 source rows or
 16 MiB of logical events per span delivery, whichever comes first. Smaller resolved ranges can
 commit in one transaction. For a single span with at least 65,536 pending rows or 32 MiB of
@@ -345,6 +418,20 @@ paths are resolved on the capture host.
 | Pulsar Canal-JSON | `pulsar://127.0.0.1:6650/items?protocol=canal-json` |
 | Local CSV | `file:///absolute/path/to/items-export?protocol=csv` |
 | Canal-JSON via the S3 API | `s3://my-bucket/items-export?protocol=canal-json` |
+| GCS CSV using physical table IDs | `gcs://my-bucket/items-export?protocol=csv&use-table-id-as-path=true` |
+| Azure Blob CSV | `azure://my-container/items-export?protocol=csv` |
+
+The GCS and Azure Blob clients also recognize `gs` and `azblob`. Azure endpoints may include
+an account path with a trailing slash. GCS accepts `credentials-file`, `storage-class` and
+`predefined-acl`. A custom GCS endpoint such as `https://example.org/storage/v1/` must
+support the JSON metadata API and XML object API on the same service. Endpoint configuration
+applies to object requests only. OAuth discovery uses its own endpoints. For isolated tests,
+`STORAGE_EMULATOR_HOST` selects an unauthenticated loopback IP and port. A conflicting
+explicit endpoint is rejected. Use HTTPS for non-loopback GCS endpoints.
+
+The `noop` storage backend
+discards output. When `use-table-id-as-path` is enabled, data and schema files are grouped by
+physical table ID and database-level DDL is omitted.
 
 Quote sink URIs in the shell, especially when they include `&`. Kafka Confluent Avro also requires the corresponding
 schema registry configuration. The `decode-open`, `decode-canal`, `decode-simple`, `decode-avro`, `decode-debezium`,

@@ -296,6 +296,7 @@ pub async fn command(args: &[String]) -> Result<()> {
         let options = apply::Options {
             bytes: batch,
             start,
+            preserve_transactions: false,
             disk_bytes: env::var("SORTER_DISK_QUOTA_BYTES")
                 .ok()
                 .map(|s| s.parse())
@@ -421,6 +422,7 @@ mod route_test {
             apply::Options {
                 bytes: 64 << 10,
                 start: None,
+                preserve_transactions: false,
                 disk_bytes: 64 << 20,
             },
             Some(ts),

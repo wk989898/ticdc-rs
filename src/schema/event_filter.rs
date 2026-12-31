@@ -8,7 +8,9 @@ use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{Column, MySqlConnection, Row as _, Type, TypeInfo};
-use std::collections::HashSet;
+use std::collections::HashMap;
+#[path = "event_filter/local.rs"]
+mod local;
 
 fn null_default<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Default>(
     d: D,
@@ -122,7 +124,7 @@ impl Spec {
             spec: self.clone(),
             rules,
             source: None,
-            validated_expressions: HashSet::new(),
+            validated_expressions: HashMap::new(),
         })
     }
 }
@@ -138,7 +140,7 @@ pub struct Engine {
     pub spec: Spec,
     rules: Vec<Compiled>,
     source: Option<(MySqlConnection, Option<u64>)>,
-    validated_expressions: HashSet<String>,
+    validated_expressions: HashMap<String, sqlparser::ast::Expr>,
 }
 impl Default for Engine {
     fn default() -> Self {
@@ -463,6 +465,7 @@ impl Engine {
                     }
                 }
             }
+            let mut images = [None, None];
             for rule in self
                 .rules
                 .iter()
@@ -480,13 +483,23 @@ impl Engine {
                 // TiCDC evaluates both sides of an UPDATE before ORing the result,
                 // then stops at the first matching rule.
                 for &(_, expression) in expressions.iter().filter(|(_, e)| !e.is_empty()) {
-                    if !self.validated_expressions.contains(expression) {
-                        validate_expression(expression)?;
-                        self.validated_expressions.insert(expression.to_owned());
+                    if !self.validated_expressions.contains_key(expression) {
+                        self.validated_expressions
+                            .insert(expression.to_owned(), validate_expression(expression)?);
                     }
                 }
                 let mut matched = false;
                 for &(old, expression) in expressions.iter().filter(|(_, e)| !e.is_empty()) {
+                    let image = images[usize::from(old)].get_or_insert_with(|| {
+                        let raw = if old { &row.old_value } else { &row.value };
+                        table.wire_values(&row.key, raw).ok()
+                    });
+                    if let Some(decision) = image.as_deref().and_then(|v| {
+                        local::matches(table, v, &self.validated_expressions[expression])
+                    }) {
+                        matched |= decision;
+                        continue;
+                    }
                     if self.source.is_none() {
                         let mut source = self.binding.connect(&self.tls, upstream).await?;
                         crate::configure_session(&mut source).await?;
@@ -580,13 +593,13 @@ pub(crate) fn record_predicate(table: &Table, row: &Row, old: bool) -> Result<St
     };
     Ok(format!("{partition} WHERE {predicate}"))
 }
-fn validate_expression(expression: &str) -> Result<()> {
-    crate::expression::parse(expression).map_err(|error| {
+fn validate_expression(expression: &str) -> Result<sqlparser::ast::Expr> {
+    let parsed = crate::expression::parse(expression).map_err(|error| {
         crate::ddl::Fatal(format!(
             "[CDC:ErrInvalidFilterExpression]invalid event filter expression {expression}: {error}"
         ))
     })?;
-    Ok(())
+    Ok(parsed)
 }
 async fn evaluate(source: &mut MySqlConnection, expression: &str, from: &str) -> Result<bool> {
     let row = sqlx::query(&format!("SELECT ({expression}) FROM {from}"))
@@ -772,10 +785,12 @@ mod sorter_tests {
             let table = Table::from_value(&case["table_info"], "test", "items").unwrap();
             let mut engine = spec.compile().unwrap();
             let early = case["txn_ignored"] == true || engine.type_ignored(&table, "update");
-            if case["expression_case"] != 0 && !early {
+            // Exercise every successful native plan with no reachable SQL
+            // source, including old/new UPDATE images and split DELETE/INSERT.
+            if case.get("error").is_some() {
+                assert!(!early);
                 continue;
             }
-            assert!(case.get("error").is_none(), "{case}");
             let mut row = Row {
                 op_type: 1,
                 start_ts: 10,
@@ -822,7 +837,7 @@ mod sorter_tests {
             );
             checked += 1;
         }
-        assert_eq!(checked, 460);
+        assert_eq!(checked, 619);
         drop(store);
         std::fs::remove_dir_all(root).unwrap();
     }

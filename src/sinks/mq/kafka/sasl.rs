@@ -28,7 +28,10 @@ pub(crate) const KEYS: [&str; 11] = [
     "sasl-gssapi-realm",
     "sasl-gssapi-disable-pafxfast",
 ];
-pub(crate) const OAUTH_FIELDS: [&str; 6] = [
+pub(crate) const OAUTH_FIELDS: [&str; 9] = [
+    "sasl_oauth_ca",
+    "sasl_oauth_provider",
+    "aws_msk_iam",
     "sasl_oauth_client_id",
     "sasl_oauth_client_secret",
     "sasl_oauth_token_url",
@@ -83,7 +86,20 @@ pub(crate) struct Gssapi {
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
+pub(crate) struct Msk {
+    region: String,
+    role_arn: String,
+    role_session_name: String,
+    external_id: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
 pub(crate) struct Oauth {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub ca: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub msk: Option<Msk>,
     pub client_id: Bytes,
     pub client_secret: Bytes,
     pub token_url: String,
@@ -263,6 +279,56 @@ impl Options {
         {
             self.gssapi.disable_pafxfast = value;
         }
+        let provider = file_text(configured, "sasl_oauth_provider")?.map(str::trim);
+        let iam = file(configured, "aws_msk_iam");
+        if provider.is_some() || iam.is_some() {
+            if provider != Some("AWS_MSK_IAM") || self.mechanism != "OAUTHBEARER" {
+                return Err(Error::invalid(
+                    "AWS_MSK_IAM requires SASL OAUTHBEARER and provider AWS_MSK_IAM",
+                ));
+            }
+            if OAUTH_FIELDS
+                .iter()
+                .filter(|k| !matches!(**k, "sasl_oauth_provider" | "aws_msk_iam"))
+                .any(|key| file(configured, key).is_some())
+            {
+                return Err(Error::invalid(
+                    "AWS_MSK_IAM cannot be combined with OAuth2 options",
+                ));
+            }
+            let mut config: Msk = serde_json::from_value(iam.cloned().unwrap_or_default())
+                .map_err(|_| Error::invalid("invalid aws_msk_iam configuration"))?;
+            for field in [
+                &mut config.region,
+                &mut config.role_arn,
+                &mut config.role_session_name,
+                &mut config.external_id,
+            ] {
+                *field = field.trim().to_owned();
+            }
+            if config.region.is_empty()
+                || !config
+                    .region
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            {
+                return Err(Error::invalid("invalid AWS MSK IAM region"));
+            }
+            if config.role_arn.is_empty()
+                && (!config.role_session_name.is_empty() || !config.external_id.is_empty())
+            {
+                return Err(Error::invalid(
+                    "AWS role ARN required for role session name or external ID",
+                ));
+            }
+            self.oauth.msk = Some(config);
+        }
+        if let Some(value) = file_text(configured, "sasl_oauth_ca")? {
+            if value.is_empty() {
+                return Err(Error::invalid("OAuth2 CA cannot be empty"));
+            }
+            self.oauth.ca = value.to_owned();
+        }
         if let Some(value) = file_text(configured, "sasl_oauth_client_id")? {
             if value.is_empty() {
                 return Err(Error::invalid("OAuth2 client ID cannot be empty"));
@@ -282,7 +348,7 @@ impl Options {
             }
             self.oauth.token_url = value.into();
         }
-        if self.oauth.enabled() {
+        if self.oauth.enabled() || !self.oauth.ca.is_empty() {
             if self.mechanism != "OAUTHBEARER" {
                 return Err(Error::invalid(format!(
                     "OAuth2 is only supported with SASL mechanism type OAUTHBEARER, but got {}",
@@ -495,6 +561,7 @@ mod tests {
             scopes: Some(vec!["read".into(), "write".into()]),
             grant_type: "custom".into(),
             audience: "broker audience".into(),
+            ..Default::default()
         })
         .unwrap();
         let mut tokens = Vec::new();

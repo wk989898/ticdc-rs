@@ -258,8 +258,9 @@ async fn decode_inserts(
     ready
 }
 
-// Match prepare()'s greedy packing of whole events. Look at most one
-// row beyond the limit, even when a source transaction is very large.
+// Match prepare()'s greedy packing of whole events. An event larger
+// than the limit occupies its own window, split by execute() into SQL
+// statements. Its final short statement cannot absorb the next event.
 fn insert_window_end(cache: &PlannedRows, start: usize, limit: usize) -> Option<usize> {
     let mut end = start;
     while end < cache.rows.len() && end - start < limit {
@@ -270,9 +271,15 @@ fn insert_window_end(cache: &PlannedRows, start: usize, limit: usize) -> Option<
                 break;
             }
             if next - start == limit {
-                return (end > start).then_some(end);
+                return Some(if end == start { next } else { end });
             }
             next += 1;
+        }
+        if end == start && start > 0 {
+            let previous = &cache.rows[start - 1].0;
+            if (previous.commit_ts, previous.start_ts) == (first.commit_ts, first.start_ts) {
+                return Some(next);
+            }
         }
         end = next;
     }
@@ -285,7 +292,7 @@ fn commit_boundary(cache: &PlannedRows, end: usize) -> bool {
 
 struct InsertBatch {
     count: usize,
-    commands: Vec<crate::sql_transport::Command>,
+    commands: Vec<(crate::sql_transport::Command, usize, bool)>,
 }
 
 // The caller already bounded this window by whole source events. A
@@ -370,7 +377,7 @@ async fn render_inserts(
             break;
         };
         remaining = left;
-        commands.push(cmd);
+        commands.push((cmd, rows.len(), safe));
         // One commit TSO can span multiple windows with different start
         // TSOs. Only advance the resumable prefix after its last event.
         if commit_boundary(cache, end) {
@@ -615,13 +622,15 @@ async fn validate_targets(
     tables: &[&Table],
     summaries: &BTreeMap<Group, Summary>,
     control: &Control,
+    checked_span: Option<i64>,
 ) -> Result<()> {
     if !control.checkpoint_override && !control.allow_missing_targets {
         return Ok(());
     }
     for i in logical_tables(summaries) {
         let table = tables[i];
-        if !control.deferred_tables.contains(&table.qualified)
+        if checked_span != Some(table.id)
+            && !control.deferred_tables.contains(&table.qualified)
             && !control.event_filter.can_ignore_ddl(table)
         {
             crate::bdr::validate_target(down, feed, table, control)
@@ -670,7 +679,11 @@ async fn render_prefix(
         let (sent, batch) = tokio::join!(biased; control.sql_transport.flush(down), next);
         sent?;
         let Some(batch) = batch else { break };
-        for command in batch.commands {
+        for (command, rows, safe) in batch.commands {
+            log::debug!(
+                "SQL batch table={} kind=Insert rows={rows} safe={safe}",
+                table.target_qualified()
+            );
             control.sql_transport.enqueue(down, command).await?;
         }
         cursor = Some(cache.rows[batch.count - 1].0.commit_ts);
@@ -742,6 +755,23 @@ pub(crate) async fn stream(
     control: &mut Control,
     pd: &mut Pd,
 ) -> Result<u64> {
+    stream_range(down, tables, jobs, pipeline, start, end, control, pd, None).await
+}
+
+/// Only skip a target that recovery has already validated in this transaction.
+/// A retry starts a fresh range, including the recovery check.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn stream_range(
+    down: &mut MySqlConnection,
+    tables: &[&Table],
+    jobs: &Table,
+    pipeline: &mut Pipeline,
+    start: u64,
+    end: u64,
+    control: &mut Control,
+    pd: &mut Pd,
+    checked_span: Option<i64>,
+) -> Result<u64> {
     // SQL writers have already refreshed DDL state in prepare.
     // Size their complete range before sending any DML, using the plan pass
     // when compaction already visits every accepted original record.
@@ -757,10 +787,18 @@ pub(crate) async fn stream(
     // A single source commit retains bounded event-local execution. In a
     // resolved range, each physical table chooses its own execution path.
     if pipeline.store.next_stamp(first, end).await?.is_none() {
-        if size_in_stream {
+        if size_in_stream || checked_span.is_some() {
             // The event planning pass sees the full range once, before any DML.
-            return sql_batch::stream_selected(
-                down, tables, jobs, pipeline, first, control, pd, None, true,
+            return sql_batch::stream_event(
+                down,
+                tables,
+                jobs,
+                pipeline,
+                first,
+                control,
+                pd,
+                checked_span,
+                size_in_stream,
             )
             .await;
         }
@@ -780,8 +818,22 @@ pub(crate) async fn stream(
         let mut cursor = start;
         let mut count = 0;
         while let Some(ts) = pipeline.store.next_stamp(cursor, end).await? {
-            count +=
-                crate::delivery::stream_rows(down, tables, jobs, pipeline, ts, control, pd).await?;
+            count += if checked_span.is_some() {
+                sql_batch::stream_event(
+                    down,
+                    tables,
+                    jobs,
+                    pipeline,
+                    ts,
+                    control,
+                    pd,
+                    checked_span,
+                    false,
+                )
+                .await?
+            } else {
+                crate::delivery::stream_rows(down, tables, jobs, pipeline, ts, control, pd).await?
+            };
             cursor = ts;
         }
         return Ok(count);
@@ -809,7 +861,15 @@ pub(crate) async fn stream(
     if total == 0 {
         return Ok(0);
     }
-    validate_targets(down, &pipeline.feed, tables, &summaries, control).await?;
+    validate_targets(
+        down,
+        &pipeline.feed,
+        tables,
+        &summaries,
+        control,
+        checked_span,
+    )
+    .await?;
     control
         .mysql_delay(
             "ticdc-rs/sql/MySQLSinkHangLongTime",
@@ -992,6 +1052,7 @@ pub(crate) async fn stream(
                 false,
                 &index,
                 decisions,
+                checked_span,
             )
             .await?;
             cursor = ts;
@@ -1042,6 +1103,7 @@ pub(crate) async fn stream(
                 false,
                 &index,
                 decisions,
+                checked_span,
             )
             .await?;
             cursor = ts;
@@ -1200,7 +1262,7 @@ mod schema_version_tests {
     }
 
     #[test]
-    fn rendering_prefix_never_splits_a_commit_or_an_open_window() {
+    fn insert_statements_keep_oversized_events_separate_from_the_next_window() {
         let mut cache = PlannedRows::default();
         for (commit, rows) in [(10, 3), (20, 2), (30, 2), (40, 2), (50, 1)] {
             for _ in 0..rows {
@@ -1219,7 +1281,10 @@ mod schema_version_tests {
         assert_eq!(insert_window_end(&cache, 3, 4), Some(7));
         assert_eq!(insert_window_end(&cache, 7, 4), Some(10));
         assert_eq!(insert_window_end(&cache, 10, 4), None);
-        assert_eq!(insert_window_end(&cache, 0, 2), None);
+        assert_eq!(insert_window_end(&cache, 0, 2), Some(2));
+        assert!(!commit_boundary(&cache, 2));
+        assert_eq!(insert_window_end(&cache, 2, 2), Some(3));
+        assert!(commit_boundary(&cache, 3));
         assert!(commit_boundary(&cache, 7));
         // Two distinct transactions share the commit at the 7-row
         // window boundary. A short prefix cannot resume halfway through it.
@@ -1233,6 +1298,64 @@ mod schema_version_tests {
         assert!(commit_boundary(&cache, 3));
         assert!(!commit_boundary(&cache, 7));
         assert!(commit_boundary(&cache, 10));
+    }
+
+    #[tokio::test]
+    async fn oversized_insert_commands_only_publish_a_complete_commit() -> Result<()> {
+        let table = Table::from_value(
+            &json!({"id":120,"pk_is_handle":true,"cols":[
+                {"id":1,"state":5,"name":{"O":"id","L":"id"},"type":{"Tp":3,"Flag":3}},
+                {"id":2,"state":5,"name":{"O":"v","L":"v"},"type":{"Tp":3,"Flag":1}}
+            ]}),
+            "test",
+            "items",
+        )?;
+        let mut cache = PlannedRows::default();
+        let (_stop, control) = Control::new(String::new());
+        let spec = Spec {
+            max_rows: 3,
+            ..Default::default()
+        };
+        for i in 1..=10 {
+            let (start_ts, commit_ts) = match i {
+                1 => (5, 10),
+                2..=9 => (15, 20),
+                _ => (16, 20),
+            };
+            assert!(cache.keep_insert(
+                Raw {
+                    key: key(120, i),
+                    op_type: 1,
+                    start_ts,
+                    commit_ts,
+                    value: vec![0x80, 0, 1, 0, 0, 0, 2, 1, 0, 42],
+                    ..Default::default()
+                },
+                &control
+            ));
+        }
+        let render = |budget| render_inserts(&cache, &table, &spec, 18, false, false, budget);
+        let mut remaining = 1 << 20;
+        for (i, (row, _)) in cache.rows.iter().enumerate() {
+            decode_insert(row, &table, &mut remaining).unwrap();
+            if i == 0 || i == 9 {
+                continue;
+            }
+            // Even after all eight rows, another source event shares the TSO.
+            let partial = render((1 << 20) - remaining).await.unwrap();
+            assert_eq!((partial.count, partial.commands.len()), (1, 1));
+        }
+        let full = render(1 << 20).await.unwrap();
+        assert_eq!(full.count, 10);
+        assert_eq!(
+            full.commands
+                .iter()
+                .map(|(_, n, safe)| (*n, *safe))
+                .collect::<Vec<_>>(),
+            [(1, true), (3, false), (3, false), (2, false), (1, false)]
+        );
+        assert_eq!(cache.len(), 10);
+        Ok(())
     }
 
     #[tokio::test]

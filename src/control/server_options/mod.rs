@@ -328,6 +328,21 @@ impl Options {
                             .name()
                             .into();
                 }
+                "kv-client" => {
+                    let kv = value.as_table_like().context("kv-client must be a table")?;
+                    for (field, item) in kv.iter() {
+                        ensure!(
+                            field.eq_ignore_ascii_case("advance-interval-in-ms"),
+                            "unsupported kv-client option {field}"
+                        );
+                        self.puller.advance_interval_ms = item
+                            .as_integer()
+                            .and_then(|n| u64::try_from(n).ok())
+                            .context(
+                                "kv-client.advance-interval-in-ms must be a nonnegative integer",
+                            )?;
+                    }
+                }
                 "scheduler" => self.apply_scheduler(value)?,
                 "debug" => {
                     let debug = value
@@ -809,6 +824,24 @@ mod tests {
             .apply_config(&format!("tz = 'Asia/Shanghai'\n{original}"))
             .unwrap();
         assert_eq!(options.timezone, "Asia/Shanghai");
+    }
+
+    #[test]
+    fn kv_client_resolved_interval_accepts_zero_and_rejects_invalid_values() {
+        let mut options = Options::parse(&[]).unwrap().unwrap();
+        assert_eq!(options.puller.advance_interval_ms, 100);
+        for ms in [0, 37] {
+            options
+                .apply_config(&format!("[kv-client]\nadvance-interval-in-ms = {ms}"))
+                .unwrap();
+            assert_eq!(options.puller.advance_interval_ms, ms);
+        }
+        for bad in ["-1", "1.5", "'100'", "true"] {
+            assert!(options
+                .apply_config(&format!("[kv-client]\nadvance-interval-in-ms = {bad}"))
+                .is_err());
+        }
+        assert!(options.apply_config("[kv-client]\nunknown = 1").is_err());
     }
 
     #[test]

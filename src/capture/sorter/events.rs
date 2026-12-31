@@ -175,125 +175,261 @@ impl<'k> Scan<'k> {
     }
 }
 
-/// Tracks commit prefixes from the point the sole writer observed them empty.
-/// An unset bit proves absence across *all* start TSOs and operation ranks.
-/// Collisions and eviction only cost an ordinary lookup. No row data is retained.
+// A writer can see the same (commit TSO, record key) after a reconnect, even
+// with a different start TSO or operation. Keep only the accounting metadata
+// for a bounded window. New commits need no reads, including across frames.
+#[derive(Clone, Copy)]
+pub(super) struct Stored {
+    pub start: u64,
+    pub rank: u8,
+    pub size: u64,
+    pub len: usize,
+    pub plan_len: Option<usize>,
+}
+
+impl Stored {
+    pub fn new(row: &EventRow, size: u64, len: usize) -> Self {
+        Self {
+            start: row.start_ts,
+            rank: operation(row),
+            size,
+            len,
+            plan_len: None,
+        }
+    }
+
+    pub fn key(&self, txn: bool, ts: u64, raw: &[u8]) -> Vec<u8> {
+        let mut key = prefix((!txn).then(|| table(raw)), ts);
+        key.extend_from_slice(&self.start.to_be_bytes());
+        key.push(self.rank);
+        key.extend_from_slice(raw);
+        key
+    }
+}
+
+// Entries are complete for [lower, upper) across *all* start TSOs and ranks.
+// This is a writer-local window, never a persisted secondary index.
 #[derive(Default)]
-pub(super) struct RecentKeys {
-    slots: Vec<CommitKeys>,
+pub(super) struct Page {
+    lower: Vec<u8>,
+    upper: Option<Vec<u8>>,
+    rows: std::collections::BTreeMap<Box<[u8]>, Stored>,
+    bytes: usize,
 }
+
+impl Page {
+    pub fn previous(&self, raw: &[u8]) -> Option<Stored> {
+        self.rows.get(raw).copied()
+    }
+
+    fn covers(&self, raw: &[u8]) -> bool {
+        self.lower.as_slice() <= raw && self.upper.as_deref().is_none_or(|end| raw < end)
+    }
+
+    fn add(&mut self, raw: &[u8], entry: Stored) {
+        // Include tree nodes and the key allocation in the window budget.
+        if self.rows.is_empty() {
+            self.bytes += 256;
+        }
+        if self.rows.insert(raw.into(), entry).is_none() {
+            self.bytes += 128 + raw.len();
+        }
+    }
+
+    // After eviction or rollback, read ahead over the commit in key order.
+    // A page may end at a different key in each physical group. Only the
+    // intersection of their covered ranges proves a missing row is new.
+    pub fn load(
+        db: &Database,
+        view: &View<'_>,
+        txn: bool,
+        ts: u64,
+        raw: &[u8],
+        budget: usize,
+        plans: bool,
+    ) -> Result<Self> {
+        let mut page = Self {
+            lower: raw.to_vec(),
+            bytes: raw.len(),
+            ..Self::default()
+        };
+        let mut has_earlier = false;
+        groups(db, view, txn, ts, raw, |first, start, end| {
+            has_earlier |= first < raw;
+            for pair in db.range_with_len(view, start..end, 8)? {
+                let (key, header, len) = pair?;
+                let event = Event::parse(txn, key, header)?;
+                let next = event.raw();
+                if !page.covers(next) {
+                    break;
+                }
+                page.add(
+                    next,
+                    Stored {
+                        start: event.start(),
+                        rank: event.key[event.offset + 8],
+                        size: event.size,
+                        len,
+                        plan_len: None,
+                    },
+                );
+                // A later group may interleave with all earlier ones. Keep
+                // the smallest keys across groups so a full first group
+                // cannot reduce the replay window to a single row.
+                while page.bytes > budget {
+                    let Some((largest, _)) = page.rows.last_key_value() else {
+                        break;
+                    };
+                    if largest.as_ref() == raw {
+                        break; // Always cover the requested key.
+                    }
+                    let (end, _) = page.rows.pop_last().unwrap();
+                    page.bytes -= 128 + end.len();
+                    page.upper = Some(end.into_vec());
+                }
+            }
+            Ok(false)
+        })?;
+        // A reverse scan that starts before every group also establishes
+        // absence for the entire leading gap.
+        if !has_earlier {
+            page.lower.clear();
+        }
+        if let Some(upper) = &page.upper {
+            page.bytes += upper.len();
+        }
+        if plans && !page.rows.is_empty() {
+            // Delivery decisions have their own index, ordered by (TSO, raw).
+            // Read only keys and lengths for this window.
+            let lo = Store::row_key(Index::Delivery, ts, &page.lower);
+            let hi = page.upper.as_deref().map_or_else(
+                || storage::end(Store::row_key(Index::Delivery, ts, &[])),
+                |end| Store::row_key(Index::Delivery, ts, end),
+            );
+            for pair in db.range_with_len(view, lo..hi, 0)? {
+                let (key, _, len) = pair?;
+                if let Some(row) = page.rows.get_mut(&key[9..]) {
+                    row.plan_len = Some(len);
+                }
+            }
+        }
+        Ok(page)
+    }
+}
+
+type Commit = (u64, u64); // commit TSO, physical table (zero for transaction order)
 
 #[derive(Default)]
-struct CommitKeys {
-    prefix: Option<(u64, u64)>,
-    bits: [u64; 32],
+pub(super) struct Writes {
+    pages: std::collections::BTreeMap<Commit, Page>,
+    bytes: usize,
 }
 
-impl RecentKeys {
-    const SLOTS: usize = 64;
-
-    fn slot(&mut self, prefix: (u64, u64)) -> &mut CommitKeys {
-        if self.slots.is_empty() {
-            self.slots.resize_with(Self::SLOTS, Default::default);
-        }
-        &mut self.slots[(prefix.1 ^ (prefix.1 >> 18) ^ prefix.0) as usize % Self::SLOTS]
-    }
-
-    // Call before every attempted insert into a tracked prefix. Even a
-    // failed insert can only introduce a false positive.
-    pub(super) fn observe(&mut self, prefix: (u64, u64), raw: &[u8], empty: bool) -> bool {
-        use std::hash::{DefaultHasher, Hash, Hasher};
-        let slot = self.slot(prefix);
-        if empty {
-            slot.prefix = Some(prefix);
-            slot.bits.fill(0);
-        } else if slot.prefix != Some(prefix) {
-            return false;
-        }
-        let mut hash = DefaultHasher::new();
-        raw.hash(&mut hash);
-        let hash = hash.finish();
-        // Two independent bit positions from the same hash reduce expensive
-        // false positives when several transactions share one commit TSO.
-        let mut absent = false;
-        for bits in [hash, hash >> 32] {
-            let word = &mut slot.bits[(bits as usize >> 6) % slot.bits.len()];
-            let mask = 1u64 << (bits & 63);
-            absent |= *word & mask == 0;
-            *word |= mask;
-        }
-        absent
-    }
-}
-
-pub(super) enum Lookup {
-    EmptyPrefix,
-    Missing,
-    Found(Vec<u8>, Slice),
-}
-
-impl Lookup {
-    pub(super) fn row(self) -> Option<(Vec<u8>, Slice)> {
-        match self {
-            Self::Found(key, value) => Some((key, value)),
-            Self::EmptyPrefix | Self::Missing => None,
+impl Writes {
+    pub fn retire(&mut self, through: u64) {
+        while self
+            .pages
+            .first_key_value()
+            .is_some_and(|(&(ts, _), _)| ts <= through)
+        {
+            self.bytes -= self.pages.pop_first().unwrap().1.bytes;
         }
     }
+
+    pub fn planned(&mut self, commit: Commit, raw: &[u8]) {
+        if let Some(row) = self
+            .pages
+            .get_mut(&commit)
+            .and_then(|page| page.rows.get_mut(raw))
+        {
+            row.plan_len = Some(1);
+        }
+    }
+
+    pub fn cached(&self, commit: Commit, raw: &[u8]) -> Option<&Page> {
+        self.pages.get(&commit).filter(|p| p.covers(raw))
+    }
+
+    pub fn record(
+        &mut self,
+        commit: Commit,
+        raw: &[u8],
+        entry: Stored,
+        budget: usize,
+        loaded: Option<Page>,
+    ) {
+        if let Some(page) = loaded {
+            self.bytes += page.bytes;
+            if let Some(old) = self.pages.insert(commit, page) {
+                self.bytes -= old.bytes;
+            }
+        }
+        let page = self.pages.entry(commit).or_default();
+        self.bytes -= page.bytes;
+        // The common case is an ordered stream. Remember only the lower
+        // bound of the unoccupied suffix, including across frame boundaries.
+        if page.rows.is_empty() && page.upper.is_none() {
+            page.lower.clear();
+            page.lower.extend_from_slice(raw);
+            page.lower.push(0);
+            page.bytes = 256 + page.lower.capacity();
+        } else {
+            page.add(raw, entry);
+        }
+        self.bytes += page.bytes;
+        while self.bytes > budget {
+            let first = *self.pages.first_key_value().unwrap().0;
+            let evict = if first == commit && self.pages.len() > 1 {
+                *self.pages.last_key_value().unwrap().0
+            } else {
+                first
+            };
+            self.bytes -= self.pages.remove(&evict).unwrap().bytes;
+        }
+    }
 }
 
-// A different start TSO or DML rank must not bypass duplicate detection.
-// Seek directly to the requested row in each (start, rank) group. In normal
-// traffic there is one start TSO and at most three ranks. Never retain a
-// per-row reverse index, even for oversized transactions.
-pub(super) fn lookup(
+// Visit the suffix beginning at raw in each (start TSO, operation) group.
+// Keys in a group are ordered by their full TiKV record key.
+fn groups(
     db: &Database,
-    view: &mut View<'_>,
+    view: &View<'_>,
     txn: bool,
     ts: u64,
     raw: &[u8],
-) -> Result<Lookup> {
+    mut visit: impl FnMut(&[u8], Vec<u8>, Vec<u8>) -> Result<bool>,
+) -> Result<()> {
     let mut lo = prefix((!txn).then(|| table(raw)), ts);
     let end = storage::end(lo.clone());
     let group_len = lo.len() + 9;
-    let mut missing = Lookup::EmptyPrefix;
-    loop {
-        let Some((key, value)) = db.range(view, lo..end.clone())?.next().transpose()? else {
-            return Ok(missing);
-        };
-        missing = Lookup::Missing;
+    while let Some(pair) = db.range_with_len(view, lo.clone()..end.clone(), 0)?.next() {
+        let (key, _, _) = pair?;
         ensure!(key.len() >= group_len, "short sorter event key");
-        if &key[group_len..] == raw {
-            return Ok(Lookup::Found(key.into_vec(), value));
-        }
         let group = &key[..group_len];
-        if &key[group_len..] < raw {
-            let target = [group, raw].concat();
-            if let Some(value) = db.get(view, &target)? {
-                return Ok(Lookup::Found(target, value));
-            }
-        }
         lo = storage::end(group.to_vec());
+        if visit(&key[group_len..], [group, raw].concat(), lo.clone())? {
+            break;
+        }
     }
+    Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unknown_evicted_and_colliding_keys_require_lookup() {
-        let mut recent = RecentKeys::default();
-        let prefix = (7, 9);
-        assert!(!recent.observe(prefix, b"a", false));
-        assert!(recent.observe(prefix, b"a", true));
-        assert!(!recent.observe(prefix, b"a", false));
-        recent.slot(prefix).bits.fill(u64::MAX);
-        assert!(!recent.observe(prefix, b"other", false));
-
-        let next = (7, 9 + RecentKeys::SLOTS as u64);
-        assert!(recent.observe(next, b"other", true));
-        assert!(!recent.observe(prefix, b"a", false));
-        assert!(!recent.observe(next, b"other", false));
-        assert_eq!(recent.slots.len(), RecentKeys::SLOTS);
-    }
+pub(super) fn lookup(
+    db: &Database,
+    view: &View<'_>,
+    txn: bool,
+    ts: u64,
+    raw: &[u8],
+) -> Result<Option<Event>> {
+    let mut found = None;
+    groups(db, view, txn, ts, raw, |_, start, end| {
+        if let Some((key, value)) = db.range(view, start..end)?.next().transpose()? {
+            let event = Event::parse(txn, key, value)?;
+            if event.raw() == raw {
+                found = Some(event);
+            }
+        }
+        Ok(found.is_some())
+    })?;
+    Ok(found)
 }

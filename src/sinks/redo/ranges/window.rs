@@ -164,7 +164,9 @@ pub(in crate::redo) async fn run(
     validated: &mut HashSet<String>,
 ) -> Result<Option<u64>> {
     let spec = crate::sql_batch::Spec::parse(downstream)?;
-    if !spec.enabled || spec.max_rows < 2 {
+    // The single-TSO replay path preserves the source transaction boundary.
+    // Never combine a matching table with adjacent commits in a SQL window.
+    if options.preserve_transactions || !spec.enabled || spec.max_rows < 2 {
         return Ok(None);
     }
     let Some(owner) = meta.capture["owner"].as_str() else {
@@ -605,6 +607,7 @@ mod tests {
             ] {
                 let reserved = budget(apply::Options {
                     bytes,
+                    preserve_transactions: false,
                     disk_bytes,
                     start: None,
                 });
@@ -828,6 +831,7 @@ mod tests {
         let b = table(&db, "b", "pk", 402);
         let options = apply::Options {
             bytes: 1 << 20,
+            preserve_transactions: false,
             disk_bytes: 16 << 20,
             start: None,
         };
@@ -1058,6 +1062,7 @@ mod tests {
         let b = table(&db, "b", "weak", 702);
         let options = apply::Options {
             bytes: 1 << 20,
+            preserve_transactions: false,
             disk_bytes: 16 << 20,
             start: None,
         };
@@ -1636,6 +1641,7 @@ mod tests {
                 apply::Options {
                     bytes: 1024,
                     start: None,
+                    preserve_transactions: false,
                     disk_bytes: 48
                 },
                 &stop,

@@ -373,6 +373,7 @@ mod scope_test {
             Ok(Response::new(pdpb::GetRegionResponse {
                 header: self.header(),
                 region: Some(metapb::Region {
+                    peers: Vec::new(),
                     id,
                     start_key: start,
                     end_key: end,

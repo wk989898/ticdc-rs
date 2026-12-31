@@ -11,6 +11,7 @@ pub(super) struct Extent {
     pub keyspace: Option<super::super::keyspace::Identity>,
     pub old_values: bool,
     pub filter_loop: bool,
+    pub low_latency: bool,
     pub sorter: crate::sorter::Spec,
     pub ranges: Vec<Span>,
 }
@@ -42,6 +43,7 @@ impl Extent {
             source: request.source,
             keyspace: request.keyspace.clone(),
             old_values: request.old_values,
+            low_latency: request.low_latency,
             filter_loop: crate::bdr::filter_loop(request.bdr_mode, &refs)?,
             sorter: request.sorter.clone(),
             ranges,
@@ -53,6 +55,7 @@ impl Extent {
             && self.keyspace == other.keyspace
             && self.old_values == other.old_values
             && self.filter_loop == other.filter_loop
+            && self.low_latency == other.low_latency
             && self.sorter == other.sorter
             && other.ranges.iter().all(|wanted| {
                 self.ranges.iter().any(|actual| {
@@ -511,6 +514,7 @@ pub(super) fn start_producer(
         control.source_collector = false;
         control.ordered_transactions = crate::sorter::SORTER_TXN;
         control.bdr_mode = request.bdr_mode;
+        control.low_latency = request.low_latency;
         control.recovery = request.recovery.clone();
         control.encryption = service.base.encryption.clone();
         control.node_store = service.base.node_store.clone();
@@ -537,6 +541,7 @@ pub(super) fn start_producer(
             shared
                 .install_reader(&puller.pipeline, control.sorter.memory_quota_bytes)
                 .await?;
+            let mut advance = ResolvedAdvance::new(request.low_latency);
             loop {
                 let snapshot = service
                     .registration
@@ -553,7 +558,11 @@ pub(super) fn start_producer(
                     .next(&mut control)
                     .await?
                     .context("shared event-service producer cancelled")?;
-                if let Some(through) = shared.advance(resolved, puller.pipeline.initialized())? {
+                let initialized = puller.pipeline.initialized();
+                if !advance.due(resolved, initialized, tokio::time::Instant::now()) {
+                    continue;
+                }
+                if let Some(through) = shared.advance(resolved, initialized)? {
                     puller.pipeline.acknowledge(through).await?;
                 }
             }
@@ -698,6 +707,7 @@ mod tests {
             keyspace: None,
             old_values: true,
             filter_loop: false,
+            low_latency: false,
             sorter: Default::default(),
             ranges: vec![Span {
                 table_id: 42,
@@ -705,6 +715,16 @@ mod tests {
                 end: vec![end],
             }],
         }
+    }
+
+    #[test]
+    fn throughput_and_low_latency_need_independent_producers() {
+        let bulk = extent(1, 8);
+        let mut fast = bulk.clone();
+        fast.low_latency = true;
+        assert!(!bulk.covers(&fast));
+        assert!(!fast.covers(&bulk));
+        assert!(fast.covers(&fast));
     }
 
     #[test]

@@ -9,6 +9,7 @@ message Region {
   bytes start_key = 2;
   bytes end_key = 3;
   RegionEpoch region_epoch = 4;
+  repeated Peer peers = 5;
 }
 message StoreLabel { string key = 1; string value = 2; }
 message Store {

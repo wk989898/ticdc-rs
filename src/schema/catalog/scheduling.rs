@@ -45,6 +45,20 @@ fn cursor_key(feed: &str) -> String {
     format!("{feed}/schema/cursor")
 }
 
+// Only the empty tail after all DDL pages have been drained is eligible.
+// Keep the reported observation at the last durable cursor until we save
+// and acknowledge that tail. Reconnection always starts at the sink.
+fn save_empty_tail(
+    native_sql: bool,
+    elapsed: Option<Duration>,
+    resolved: u64,
+    target: u64,
+) -> bool {
+    !native_sql
+        || (target != 0 && resolved >= target)
+        || elapsed.is_none_or(|age| age >= Duration::from_millis(500))
+}
+
 fn descriptor(
     feed: &str,
     previous: Option<&schema::Descriptor>,
@@ -249,13 +263,7 @@ impl Task {
         let (stop, mut control) = Control::new(config.upstream.clone());
         control.configure(config);
         let result = Box::pin(async {
-            let http = config.tls.http().timeout(Duration::from_secs(5)).build()?;
-            let mut url = reqwest::Url::parse(&config.status)?;
-            url.path_segments_mut()
-                .map_err(|_| anyhow::anyhow!("invalid STATUS URL"))?
-                .clear()
-                .extend(["schema", "mysql", "tidb_ddl_job"]);
-            let jobs = Table::load(&http, url.as_str(), "mysql", "tidb_ddl_job").await?;
+            let jobs = crate::preflight::ddl_job_table(pd.clone()).await?;
             let mut names = crate::database_names::Names::at(pd.clone(), checkpoint).await?;
             let stream = if let Some(meta) = &published_meta {
                 crate::redo::discovery::subscription(meta)?
@@ -272,6 +280,7 @@ impl Task {
                 .transpose()?
                 .unwrap_or_default();
             let mut cursor_revision = saved.map_or(0, |(_, revision)| revision);
+            let mut last_save: Option<tokio::time::Instant> = None;
             let mut scheduled = tokio::time::Instant::now() - Duration::from_secs(1);
             let mut sink_checkpoint = checkpoint;
             loop {
@@ -377,6 +386,7 @@ impl Task {
                     }
                     cursor.observed = cursor.observed.max(ts);
                     cursor_revision = self.save_cursor(root, &cursor, cursor_revision).await?;
+                    last_save = Some(tokio::time::Instant::now());
                     puller.pipeline.acknowledge(ts).await?;
                     control
                         .maintain(
@@ -386,11 +396,19 @@ impl Task {
                         )
                         .await?;
                 }
-                if resolved > puller.pipeline.checkpoint {
+                if resolved > puller.pipeline.checkpoint
+                    && save_empty_tail(
+                        config.native_sql() && self.redo.is_none(),
+                        last_save.map(|at| at.elapsed()),
+                        resolved,
+                        config.target_ts,
+                    )
+                {
                     cursor.observed = cursor.observed.max(resolved);
                     // The descriptor writes precede this cursor. Recovery
                     // replays from the sink, making an interrupted group safe.
                     cursor_revision = self.save_cursor(root, &cursor, cursor_revision).await?;
+                    last_save = Some(tokio::time::Instant::now());
                     puller.pipeline.acknowledge(resolved).await?;
                 }
                 let mut report = self.report.lock().unwrap();
@@ -572,6 +590,23 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_empty_cursor_saves_the_first_periodic_and_target_observations() {
+        let recent = Some(Duration::from_millis(499));
+        assert!(save_empty_tail(true, None, 10, 0));
+        assert!(!save_empty_tail(true, recent, 20, 0));
+        assert!(!save_empty_tail(true, recent, 20, 21));
+        assert!(save_empty_tail(true, recent, 21, 21));
+        assert!(save_empty_tail(true, recent, 22, 21));
+        assert!(save_empty_tail(
+            true,
+            Some(Duration::from_millis(500)),
+            20,
+            0
+        ));
+        assert!(save_empty_tail(false, recent, 20, 0));
+    }
 
     #[tokio::test]
     async fn table_trigger_drains_every_bounded_ddl_page_before_advancing_resolved() {

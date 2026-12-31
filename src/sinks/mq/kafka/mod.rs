@@ -425,6 +425,7 @@ impl Spec {
             match key.as_ref() {
                 "protocol" => protocol = value.to_string(),
                 "schema-registry" => avro.registry = value.to_string(),
+                "debezium-include-start-ts" => debezium.include_start_ts = value.parse()?,
                 "debezium-disable-schema" => debezium.disable_schema = value.parse()?,
                 "debezium-binary-handling-mode"
                 | "debezium-decimal-handling-mode"
@@ -486,6 +487,10 @@ impl Spec {
             }
             _ => anyhow::bail!("unsupported Kafka protocol {protocol}"),
         }
+        ensure!(
+            protocol == "debezium" || !seen.contains("debezium-include-start-ts"),
+            "debezium-include-start-ts requires protocol=debezium"
+        );
         ensure!(
             protocol == "debezium" || !seen.contains("debezium-disable-schema"),
             "debezium-disable-schema requires protocol=debezium"
@@ -574,6 +579,10 @@ impl Spec {
             tls.validate()?;
         }
         if let Some(sasl) = &self.sasl {
+            ensure!(
+                sasl.oauth.msk.is_none() || self.tls.as_ref().is_some_and(|t| t.enabled),
+                "AWS MSK IAM requires TLS"
+            );
             sasl.validate_runtime()?;
         }
         if let Some(version) = &self.version {
@@ -865,7 +874,7 @@ pub struct Kafka {
     group_format: Option<String>,
     topic_group: OnceLock<Member>,
     clients: Arc<Mutex<Arc<Clients>>>,
-    registry: MySqlPool,
+    registry: Option<MySqlPool>,
     routes: Vec<(Filter, String)>,
     native_router: Option<crate::mq_route::Router>,
     plans: crate::mq::plans::Cache,
@@ -897,10 +906,24 @@ impl Kafka {
         }
     }
 
+    pub(crate) fn cluster_id(&self) -> &str {
+        &self.cluster
+    }
+
     pub(crate) async fn connect_using(
-        mut spec: Spec,
+        spec: Spec,
         feed: &str,
         registry: MySqlPool,
+        scope: Option<crate::storage::ShareScope>,
+        transport: Option<Transport>,
+    ) -> Result<Arc<Self>> {
+        Self::open(spec, feed, Some(registry), scope, transport).await
+    }
+
+    pub(crate) async fn open(
+        mut spec: Spec,
+        feed: &str,
+        registry: Option<MySqlPool>,
         scope: Option<crate::storage::ShareScope>,
         transport: Option<Transport>,
     ) -> Result<Arc<Self>> {
@@ -938,25 +961,26 @@ impl Kafka {
             Some(cfg) => Some(crate::avro::Encoder::open(cfg.as_ref().clone()).await?),
             None => None,
         };
-        let mut conn = registry.acquire().await?;
-        let saved: Option<String> =
-            sqlx::query_scalar("SELECT cluster_id FROM tidb_cdc.kafka_feeds WHERE feed=?")
-                .bind(feed)
-                .fetch_optional(&mut *conn)
-                .await?;
-        if let Some(saved) = saved {
-            ensure!(
-                saved == cluster,
-                "Kafka cluster identity changed; refusing to reuse progress"
-            );
-        } else {
-            sqlx::query("INSERT INTO tidb_cdc.kafka_feeds VALUES (?,?)")
-                .bind(feed)
-                .bind(&cluster)
-                .execute(&mut *conn)
-                .await?;
+        if let Some(registry) = &registry {
+            let mut conn = registry.acquire().await?;
+            let saved: Option<String> =
+                sqlx::query_scalar("SELECT cluster_id FROM tidb_cdc.kafka_feeds WHERE feed=?")
+                    .bind(feed)
+                    .fetch_optional(&mut *conn)
+                    .await?;
+            if let Some(saved) = saved {
+                ensure!(
+                    saved == cluster,
+                    "Kafka cluster identity changed; refusing to reuse progress"
+                );
+            } else {
+                sqlx::query("INSERT INTO tidb_cdc.kafka_feeds VALUES (?,?)")
+                    .bind(feed)
+                    .bind(&cluster)
+                    .execute(&mut *conn)
+                    .await?;
+            }
         }
-        drop(conn);
         let routes = spec
             .routes
             .iter()
@@ -1007,12 +1031,14 @@ impl Kafka {
             connect_registry,
             avro,
         });
-        let topics: Vec<String> = sqlx::query_scalar(
-            "SELECT CAST(topic AS CHAR) FROM tidb_cdc.kafka_topics WHERE feed=?",
-        )
-        .bind(feed)
-        .fetch_all(&kafka.registry)
-        .await?;
+        let topics: Vec<String> = if let Some(registry) = &kafka.registry {
+            sqlx::query_scalar("SELECT CAST(topic AS CHAR) FROM tidb_cdc.kafka_topics WHERE feed=?")
+                .bind(feed)
+                .fetch_all(registry)
+                .await?
+        } else {
+            vec![]
+        };
         kafka.ensure_topic(&kafka.spec.topic).await?;
         for topic in topics {
             kafka.ensure_topic(&topic).await?;
@@ -1032,7 +1058,7 @@ impl Kafka {
                 .is_some_and(|router| !router.rules.is_empty())
             || spec.simple.is_some()
             || spec.avro.is_some()
-            || spec.debezium.is_some()
+            || spec.debezium.as_ref().is_some_and(|cfg| !cfg.extension)
             || spec
                 .canal
                 .as_ref()
@@ -1096,35 +1122,37 @@ impl Kafka {
             self.reconnect(&clients, error)?;
         }
         let actual = result?;
-        let mut down = self.registry.acquire().await?;
-        let format = self
-            .group_format
-            .as_deref()
-            .filter(|_| topic == self.spec.topic);
-        let ownership = Topic {
-            kind: Broker::Kafka,
-            namespace: &self.cluster,
-            name: topic,
-        };
-        let shared = topic == self.spec.topic && self.topic_group.get().is_some();
-        if shared
-            || !ownership
-                .owns_exclusively(&mut down, &self.feed, actual.partitions)
-                .await?
-        {
-            let mut tx = crate::sql_sink::begin_metadata(&mut down).await?;
-            let member = ownership
-                .claim(
-                    &mut tx,
-                    &self.feed,
-                    actual.partitions,
-                    self.scope.as_ref(),
-                    format,
-                )
-                .await?;
-            tx.commit().await?;
-            if let Some(member) = member {
-                self.topic_group.get_or_init(|| member);
+        if let Some(registry) = &self.registry {
+            let mut down = registry.acquire().await?;
+            let format = self
+                .group_format
+                .as_deref()
+                .filter(|_| topic == self.spec.topic);
+            let ownership = Topic {
+                kind: Broker::Kafka,
+                namespace: &self.cluster,
+                name: topic,
+            };
+            let shared = topic == self.spec.topic && self.topic_group.get().is_some();
+            if shared
+                || !ownership
+                    .owns_exclusively(&mut down, &self.feed, actual.partitions)
+                    .await?
+            {
+                let mut tx = crate::sql_sink::begin_metadata(&mut down).await?;
+                let member = ownership
+                    .claim(
+                        &mut tx,
+                        &self.feed,
+                        actual.partitions,
+                        self.scope.as_ref(),
+                        format,
+                    )
+                    .await?;
+                tx.commit().await?;
+                if let Some(member) = member {
+                    self.topic_group.get_or_init(|| member);
+                }
             }
         }
         // Keep the physical count above; partition-num only limits dispatch.
@@ -1922,7 +1950,14 @@ impl Kafka {
         self.simple_tick().await?;
         let member = self.topic_group.get();
         let ts = if let Some(member) = member {
-            member.offer(&self.registry, ts).await?
+            member
+                .offer(
+                    self.registry
+                        .as_ref()
+                        .context("shared Kafka topic requires a registry")?,
+                    ts,
+                )
+                .await?
         } else {
             ts
         };

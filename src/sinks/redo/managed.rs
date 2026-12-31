@@ -238,6 +238,38 @@ async fn capture_lock(root: &Path, authority: Option<&crate::presence::Authority
     .context("redo capture is still active")??;
     Ok(lock)
 }
+/// Called after drain has fenced the applier. A partial DDL or range
+/// receipt cannot be represented by a single checkpoint on a new target.
+pub(crate) async fn verify_handoff(location: &Location, owner: &str, url: &str) -> Result<()> {
+    let Some(meta) = meta(location, owner).await? else {
+        return Ok(());
+    };
+    let mut down = crate::sql_sink::connect(url).await?;
+    let pending: Option<u64> =
+        sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_pending WHERE id=?")
+            .bind(&meta.id)
+            .fetch_optional(&mut down)
+            .await?;
+    ensure!(
+        pending.is_none(),
+        "cannot switch redo while a DDL is pending"
+    );
+    let checkpoint: Option<u64> =
+        sqlx::query_scalar("SELECT ts FROM tidb_cdc.redo_checkpoints WHERE id=?")
+            .bind(&meta.id)
+            .fetch_optional(&mut down)
+            .await?;
+    let partial: Option<u64> =
+        sqlx::query_scalar("SELECT MAX(deleted_ts) FROM tidb_cdc.redo_range_progress WHERE feed=?")
+            .bind(super::ranges::feed(owner, &meta.id))
+            .fetch_one(&mut down)
+            .await?;
+    ensure!(checkpoint.unwrap_or(0).max(partial.unwrap_or(0)) <= meta.checkpoint,
+        "redo SQL progress is ahead of the archive checkpoint; resume and pause after it catches up");
+    down.close().await?;
+    Ok(())
+}
+
 /// Stop residual delivery only while the capture lock proves no active worker
 /// can reconnect. The SQL session lock also covers implicit DDL commits.
 pub async fn drain(
@@ -469,9 +501,26 @@ mod tests {
                 .root,
             PathBuf::from("/tmp/redo root/controller/feed/generation-a")
         );
+        for uri in [
+            "gs://bucket/path",
+            "gcs://bucket/path",
+            "azblob://container/path",
+            "azure://container/path",
+        ] {
+            let remote =
+                serde_json::from_value::<Consistent>(json!({"level":"eventual","storage":uri}))
+                    .unwrap();
+            assert!(remote.enabled().unwrap());
+            assert!(
+                remote
+                    .location("controller", "feed", "generation")
+                    .unwrap()
+                    .s3
+            );
+        }
         for value in [
             json!({"level":"strict"}),
-            json!({"level":"eventual","storage":"gcs://bucket/path"}),
+            json!({"level":"eventual","storage":"gcs:///path"}),
             json!({"level":"eventual","storage":"file:///tmp","disk-quota-bytes":1}),
             json!({"level":"none","storage":"file:///tmp"}),
             json!({"level":"none","retention-seconds":0}),

@@ -43,6 +43,7 @@ pub(crate) mod layout;
 pub(crate) mod locks;
 pub(crate) mod puller_options;
 mod range;
+mod region_retry;
 pub(crate) mod regions;
 pub(crate) mod remote;
 mod scheduling;
@@ -706,6 +707,7 @@ impl Pd {
                 span_end.clone().min(region.end_key.clone())
             };
             result.push(Subscription {
+                store_id: leader.store_id,
                 region,
                 address,
                 start,
@@ -754,6 +756,7 @@ impl Pd {
 #[derive(Clone, Debug)]
 struct Subscription {
     region: metapb::Region,
+    store_id: u64,
     address: String,
     start: Vec<u8>,
     end: Vec<u8>,
@@ -1179,6 +1182,7 @@ pub async fn replicate(
 }
 
 struct ActiveSubscription {
+    route: region_retry::Route,
     request: cdcpb::ChangeDataRequest,
     address: String,
     retry_at: Option<tokio::time::Instant>,
@@ -1320,6 +1324,7 @@ pub struct Puller {
     sender: mpsc::Sender<Result<Received>>,
     flow: Flow,
     _tasks: JoinSet<()>,
+    retries: region_retry::Retries,
     refresh_tasks: JoinSet<(BTreeSet<u64>, Result<Vec<Subscription>>)>,
     lock_resolver: locks::background::Background,
     puller_spans: Option<span_split::Subscriptions>,
@@ -1595,6 +1600,7 @@ impl Puller {
             self.subscriptions.insert(
                 request.region_id,
                 ActiveSubscription {
+                    route: region_retry::Route::new(region.store_id, region.region.peers),
                     request,
                     address: region.address,
                     retry_at: None,
@@ -1763,6 +1769,7 @@ impl Puller {
             puller.spans = children.bounds();
         }
         for Subscription {
+            store_id,
             region,
             address,
             start,
@@ -1792,6 +1799,7 @@ impl Puller {
             puller.subscriptions.insert(
                 region.id,
                 ActiveSubscription {
+                    route: region_retry::Route::new(store_id, region.peers),
                     request,
                     address,
                     retry_at: None,
@@ -1881,6 +1889,7 @@ impl Puller {
             sender,
             flow,
             _tasks: JoinSet::new(),
+            retries: region_retry::Retries::default(),
             refresh_tasks: JoinSet::new(),
             lock_resolver: locks::background::Background::default(),
             puller_spans: None,
@@ -1891,7 +1900,11 @@ impl Puller {
             span: None,
             starts: Vec::new(),
             future: Vec::new(),
-            tick: tokio::time::interval(Duration::from_millis(200)),
+            tick: tokio::time::interval(Duration::from_millis(if control.low_latency {
+                50
+            } else {
+                200
+            })),
             subscriptions: BTreeMap::new(),
             stores: BTreeMap::new(),
             template,
@@ -2020,12 +2033,31 @@ impl Puller {
             }
         }
         let now = tokio::time::Instant::now();
+        self.retries.expire(now);
         let mut requests = Vec::new();
-        for subscription in self.subscriptions.values_mut() {
-            if !subscription.reload && subscription.retry_at.is_some_and(|at| at <= now) {
-                requests.push((subscription.address.clone(), subscription.request.clone()));
-                subscription.retry_at = None;
+        let mut reload = BTreeSet::new();
+        self.retries.next = None;
+        for (&id, subscription) in &mut self.subscriptions {
+            let Some(at) = subscription.retry_at else {
+                continue;
+            };
+            // One PD lookup at a time. Completing it rechecks waiting ranges.
+            if subscription.reload && !self.refresh_tasks.is_empty() {
+                continue;
             }
+            if at > now {
+                self.retries.wake_at(at);
+                continue;
+            }
+            subscription.retry_at = None;
+            if subscription.reload {
+                reload.insert(id);
+            } else {
+                requests.push((subscription.address.clone(), subscription.request.clone()));
+            }
+        }
+        if !reload.is_empty() {
+            self.refresh_ranges(reload);
         }
         for (address, request) in requests {
             self.queue_request(&address, request)?;
@@ -2033,7 +2065,12 @@ impl Puller {
         self.pump_requests();
         Ok(())
     }
-    async fn schedule_retry(&mut self, region: u64, reload: bool) -> Result<u64> {
+    async fn schedule_retry(
+        &mut self,
+        region: u64,
+        reload: bool,
+        minimum: Duration,
+    ) -> Result<u64> {
         let checkpoint = self.pipeline.restart_region(region).await?;
         let request = &self.subscriptions[&region].request;
         let checkpoint = self.request_start(&request.start_key, &request.end_key, checkpoint);
@@ -2049,7 +2086,18 @@ impl Puller {
         let old_request = subscription.request.clone();
         subscription.request.checkpoint_ts = checkpoint;
         subscription.request.request_id = self.last_request_id;
-        subscription.retry_at = Some(tokio::time::Instant::now() + Duration::from_secs(1));
+        let now = tokio::time::Instant::now();
+        // A store failure must not shorten a pending ServerIsBusy hint.
+        let minimum = subscription
+            .retry_at
+            .map_or(minimum, |at| minimum.max(at.saturating_duration_since(now)));
+        let at = self.retries.schedule(&old_request, now, minimum);
+        subscription.retry_at = Some(at);
+        log::debug!(
+            "TiKV retry scheduled region={region} request={} delay_us={} reload={reload}",
+            self.last_request_id,
+            (at - now).as_micros()
+        );
         subscription.reload = reload;
         self.deregister(&address, &old_request)?;
         Ok(checkpoint)
@@ -2069,10 +2117,26 @@ impl Puller {
         Ok(())
     }
     async fn retry_region(&mut self, region: u64, error: cdcpb::Error) -> Result<()> {
-        let reload = error.not_leader.is_some()
+        let redirect = self.leader_hint(region, &error);
+        let reload = (error.not_leader.is_some() && redirect.is_none())
             || error.region_not_found.is_some()
             || error.epoch_not_match.is_some();
-        let checkpoint = self.schedule_retry(region, reload).await?;
+        let minimum = error
+            .server_is_busy
+            .as_deref()
+            .map(region_retry::busy_delay)
+            .transpose()?
+            .unwrap_or_default();
+        let checkpoint = self.schedule_retry(region, reload, minimum).await?;
+        if let Some((store, address)) = redirect {
+            // schedule_retry deregisters the old ID on its original stream.
+            let sub = self.subscriptions.get_mut(&region).unwrap();
+            sub.address = address;
+            sub.route.redirect(store);
+            log::debug!(
+                "redirect TiKV region {region} from resolved {checkpoint} to known store {store}"
+            );
+        }
         log::warn!(
             "retry TiKV region {region} from resolved {checkpoint} with request {}: {error:?}",
             self.last_request_id
@@ -2096,39 +2160,13 @@ impl Puller {
             .collect::<Vec<_>>();
         self.pipeline.store.begin().await?;
         for region in regions {
-            self.schedule_retry(region, true).await?;
+            self.schedule_retry(region, true, Duration::ZERO).await?;
         }
         self.pipeline.store.finish().await?;
         log::warn!("retry CDC subscriptions after {failure}");
         Ok(())
     }
-    async fn refresh_due(&mut self) -> Result<()> {
-        if let Some(result) = self.refresh_tasks.try_join_next() {
-            let (due, discovered) = result.context("CDC range lookup task failed")?;
-            match discovered {
-                Ok(regions) => self.replace_ranges(due, regions).await?,
-                Err(error) => {
-                    log::warn!("retry CDC range lookup: {error:#}");
-                    for id in due {
-                        self.subscriptions.get_mut(&id).unwrap().retry_at =
-                            Some(tokio::time::Instant::now() + Duration::from_secs(1));
-                    }
-                }
-            }
-        }
-        if !self.refresh_tasks.is_empty() {
-            return Ok(());
-        }
-        let now = tokio::time::Instant::now();
-        let due = self
-            .subscriptions
-            .iter()
-            .filter(|(_, s)| s.reload && s.retry_at.is_some_and(|at| at <= now))
-            .map(|(&id, _)| id)
-            .collect::<BTreeSet<_>>();
-        if due.is_empty() {
-            return Ok(());
-        }
+    fn refresh_ranges(&mut self, due: BTreeSet<u64>) {
         let mut pd = self.pd.clone();
         let spans = self.spans.clone();
         self.refresh_tasks.spawn(async move {
@@ -2139,7 +2177,33 @@ impl Puller {
                     .and_then(|result| result);
             (due, discovered)
         });
-        Ok(())
+    }
+
+    async fn finish_refresh(
+        &mut self,
+        mut due: BTreeSet<u64>,
+        discovered: Result<Vec<Subscription>>,
+    ) -> Result<()> {
+        // A failed store can schedule a newer request during a PD lookup.
+        // Do not dispatch the stale result ahead of the new retry deadline.
+        due.retain(|id| {
+            self.subscriptions
+                .get(id)
+                .is_some_and(|s| s.reload && s.retry_at.is_none())
+        });
+        if !due.is_empty() {
+            match discovered {
+                Ok(regions) => self.replace_ranges(due, regions).await?,
+                Err(error) => {
+                    log::warn!("retry CDC range lookup: {error:#}");
+                    let at = tokio::time::Instant::now() + Duration::from_millis(100);
+                    for id in due {
+                        self.subscriptions.get_mut(&id).unwrap().retry_at = Some(at);
+                    }
+                }
+            }
+        }
+        self.retry_due().await
     }
     async fn replace_ranges(
         &mut self,
@@ -2233,6 +2297,7 @@ impl Puller {
             self.subscriptions.insert(
                 request.region_id,
                 ActiveSubscription {
+                    route: region_retry::Route::new(new.store_id, new.region.peers),
                     request,
                     address: new.address,
                     retry_at: None,
@@ -2353,19 +2418,27 @@ impl Puller {
                                     .as_ref()
                                     .is_none_or(|span| span.contains(&row.key)))
                         {
+                            let initialized =
+                                row.r#type == cdcpb::event::LogType::Initialized as i32;
                             if collect {
                                 if !self
                                     .pipeline
                                     .push_admitted(event.region_id, row, &mut admit)
                                     .await?
                                 {
-                                    let checkpoint =
-                                        self.schedule_retry(event.region_id, false).await?;
+                                    let checkpoint = self
+                                        .schedule_retry(event.region_id, false, Duration::ZERO)
+                                        .await?;
                                     log::info!("received a dropEvent, need to reset the dispatcher; direct feed={} region={} checkpoint={checkpoint}",self.pipeline.feed,event.region_id);
                                     break;
                                 }
                             } else {
                                 self.pipeline.push(event.region_id, row).await?;
+                            }
+                            if initialized {
+                                let sub = self.subscriptions.get_mut(&event.region_id).unwrap();
+                                sub.route.initialized();
+                                self.retries.initialized(&sub.request);
                             }
                         }
                     }
@@ -2419,6 +2492,13 @@ impl Puller {
         wake: impl std::future::Future<Output = ()>,
     ) -> Result<Option<u64>> {
         tokio::pin!(wake);
+        // A SQL span blocks its collector path until the writer returns. After
+        // a slow commit, several complete local intervals may already be queued.
+        // Admit these as separate collector batches before starting the next
+        // sink task. Never wait for another frame once data is deliverable.
+        let mut ready = false;
+        let mut frames_left = 16u8;
+        let mut bytes_left = control.sorter.batch_bytes() as u64;
         loop {
             control.stats.source_resolved_ts.store(
                 if self.user_tables && self.observed {
@@ -2432,8 +2512,15 @@ impl Puller {
                 biased;
                 _ = control.cancelled() => return Ok(None),
                 _ = &mut wake => return Ok(Some(control.delivery_frontier(self.pipeline.frontier()))),
+                Some(result) = self.refresh_tasks.join_next(), if !self.refresh_tasks.is_empty() => {
+                    let (due, discovered) = result.context("CDC range lookup task failed")?;
+                    self.finish_refresh(due, discovered).await?;
+                },
+                _ = async { tokio::time::sleep_until(self.retries.next.unwrap()).await },
+                    if self.retries.next.is_some() => {
+                    self.retry_due().await?;
+                },
                 _ = self.tick.tick() => {
-                    self.refresh_due().await?;
                     if let Some(members) = &mut self.members { members.check().await?; }
                     self.retry_due().await?;
                     if let Some(subscription) = &mut self.metrics_subscription {
@@ -2538,22 +2625,36 @@ impl Puller {
                     // Span and broker writers need DDL and table frontiers before
                     // they can admit data. Don't wait for a producer tick followed
                     // by a collector tick. Idle collectors still wake on the tick.
-                    if !control.source_collector || control.ordered_transactions
-                        || control.span_sinks || control.broker_sink
+                    if !ready && (!control.source_collector || control.low_latency || control.ordered_transactions
+                        || control.span_sinks || control.broker_sink)
                     {
                         let frontier = control.delivery_frontier(self.pipeline.frontier());
                         if frontier > previous && frontier > self.pipeline.checkpoint
                             && (!control.source_collector
                                 || self.pipeline.store.first(frontier).await?.is_some())
                         {
+                            ready = true;
+                        }
+                    }
+                    if ready {
+                        frames_left -= 1;
+                        bytes_left = bytes_left.saturating_sub(bytes);
+                        if !control.span_sinks || !control.collector_sql || self.collector.is_none()
+                            || frames_left == 0 || bytes_left == 0
+                            || self.flow.stats.pending_bytes.load(Ordering::Relaxed) >= control.sorter.disk_budget() / 2
+                        {
                             control.stats.source_resolved_ts.store(
                                 if self.user_tables { self.pipeline.frontier() } else { 0 },
                                 Ordering::Relaxed,
                             );
-                            return Ok(Some(frontier));
+                            return Ok(Some(control.delivery_frontier(self.pipeline.frontier())));
                         }
                     }
                 },
+                // Biased select polls the receiver first. The ready branch
+                // does not cancel an admitted frame or add a batching timer.
+                _ = std::future::ready(()), if ready =>
+                    return Ok(Some(control.delivery_frontier(self.pipeline.frontier()))),
             }
         }
     }
@@ -3507,7 +3608,9 @@ pub(crate) mod tests {
 
     fn discovered(id: u64, start: &[u8], end: &[u8], wire: &Wire) -> Subscription {
         Subscription {
+            store_id: id,
             region: metapb::Region {
+                peers: Vec::new(),
                 id,
                 start_key: start.to_vec(),
                 end_key: end.to_vec(),
@@ -3678,6 +3781,7 @@ pub(crate) mod tests {
             keys.push(end.clone());
             for pair in keys.windows(2) {
                 regions.push(Subscription {
+                    store_id: 0,
                     region: Default::default(),
                     address: String::new(),
                     start: pair[0].clone(),
@@ -5128,6 +5232,167 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn not_leader_uses_a_known_peer_once_and_fences_the_old_request() {
+        use prost::Message;
+        let mut first = wire().await;
+        let mut second = wire().await;
+        let (mut puller, _sender, root) = with_regions(&[1, 2]).await;
+        attach(&mut puller, &mut first, 1, b"r", b"s").await;
+        attach(&mut puller, &mut second, 2, b"s", b"t").await;
+        let peers = vec![
+            metapb::Peer {
+                id: 11,
+                store_id: 1,
+            },
+            metapb::Peer {
+                id: 22,
+                store_id: 2,
+            },
+        ];
+        for id in [1, 2] {
+            puller.subscriptions.get_mut(&id).unwrap().route =
+                region_retry::Route::new(id, peers.clone());
+        }
+        let error = |region_id, id, store_id| cdcpb::Error {
+            not_leader: Some(
+                region_retry::NotLeader {
+                    region_id,
+                    leader: Some(metapb::Peer { id, store_id }),
+                }
+                .encode_to_vec(),
+            ),
+            ..Default::default()
+        };
+        let change = error(1, 22, 2);
+        for invalid in [
+            error(2, 22, 2),
+            error(1, 22, 3),
+            error(1, 21, 2),
+            error(1, 11, 1),
+            cdcpb::Error {
+                epoch_not_match: Some(vec![]),
+                ..change.clone()
+            },
+            cdcpb::Error {
+                not_leader: Some(vec![0x80]),
+                ..Default::default()
+            },
+        ] {
+            assert!(puller.leader_hint(1, &invalid).is_none());
+        }
+        let (_stop, mut control) = crate::worker::Control::new(String::new());
+        send(
+            &first,
+            vec![entries(1, 1, vec![initialized()]), resolved(1, 1, 23)],
+        )
+        .await;
+        send(
+            &second,
+            vec![entries(2, 2, vec![initialized()]), resolved(2, 2, 23)],
+        )
+        .await;
+        frontier(&mut puller, &mut control, 23).await;
+        send(&first, vec![region_error(1, 1, change)]).await;
+        // A maintenance tick or a data frame can complete next_or_wake
+        // before the redirected request arrives on the second stream.
+        let request = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let mut resumed = None;
+                puller
+                    .next_or_wake(&mut control, async {
+                        resumed = Some(second.request().await);
+                    })
+                    .await
+                    .unwrap()
+                    .unwrap();
+                if let Some(request) = resumed {
+                    break request;
+                }
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            (request.region_id, request.request_id, request.checkpoint_ts),
+            (1, 3, 23)
+        );
+        assert_eq!(request.start_key, b"r");
+        assert_eq!(request.end_key, b"s");
+        assert!(first.request().await.deregister.is_some());
+        assert!(!puller.current_request(1, 1));
+        assert!(puller.refresh_tasks.is_empty());
+        // Until INITIALIZED, even a valid redirect must fall back to PD.
+        let back = error(1, 11, 1);
+        assert!(puller.leader_hint(1, &back).is_none());
+        send(&first, vec![resolved(1, 1, 1000)]).await;
+        send(
+            &second,
+            vec![
+                entries(1, 3, vec![initialized()]),
+                resolved(1, 3, 30),
+                resolved(2, 2, 40),
+            ],
+        )
+        .await;
+        frontier(&mut puller, &mut control, 30).await;
+        assert_eq!(puller.pipeline.region_resolved(1).unwrap(), 30);
+        drop(puller);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn busy_retry_wakes_before_maintenance_and_ignores_a_stale_lookup() {
+        let mut wire = wire().await;
+        let (mut puller, _sender, root) = with_regions(&[1]).await;
+        attach(&mut puller, &mut wire, 1, b"r", b"s").await;
+        let (_stop, mut control) = crate::worker::Control::new(String::new());
+        let now = tokio::time::Instant::now();
+        let tick = Duration::from_secs(30);
+        puller.tick = tokio::time::interval_at(now + tick, tick);
+        let error = cdcpb::Error {
+            server_is_busy: Some(vec![16, 150, 1]), // 150 ms
+            ..Default::default()
+        };
+        send(&wire, vec![region_error(1, 1, error)]).await;
+        let mut retry = None;
+        let wake = async {
+            while let Some(request) = wire.requests.recv().await {
+                if request.register.is_some() {
+                    retry = Some(request);
+                    break;
+                }
+            }
+        };
+        tokio::time::timeout(
+            Duration::from_secs(3),
+            puller.next_or_wake(&mut control, wake),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(now.elapsed() >= Duration::from_millis(150));
+        let retry = retry.unwrap();
+        assert_eq!((retry.request_id, retry.checkpoint_ts), (2, 10));
+        assert_eq!(puller.retries.next, None);
+        // An earlier PD refresh must not replace the newer pending generation.
+        puller.pipeline.store.begin().await.unwrap();
+        puller
+            .schedule_retry(1, true, Duration::from_secs(60))
+            .await
+            .unwrap();
+        puller.pipeline.store.finish().await.unwrap();
+        let at = puller.subscriptions[&1].retry_at.unwrap();
+        puller
+            .finish_refresh(BTreeSet::from([1]), Ok(vec![]))
+            .await
+            .unwrap();
+        assert_eq!(puller.retries.next, Some(at));
+        assert_eq!(puller.subscriptions[&1].request.request_id, 3);
+        drop(puller);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
     async fn region_retry_preserves_peer_2pc_and_pending_rows_and_fences_old_request_ids() {
         for was_initialized in [false, true] {
             let mut wire = wire().await;
@@ -5459,6 +5724,7 @@ pub(crate) mod tests {
             sender: sender.clone(),
             flow,
             _tasks: JoinSet::new(),
+            retries: region_retry::Retries::default(),
             refresh_tasks: JoinSet::new(),
             prefixes: RecordPrefixes {
                 width: 1,
@@ -5480,6 +5746,7 @@ pub(crate) mod tests {
                     (
                         *id,
                         ActiveSubscription {
+                            route: Default::default(),
                             request: cdcpb::ChangeDataRequest {
                                 region_id: *id,
                                 checkpoint_ts: checkpoint,
@@ -5710,6 +5977,71 @@ pub(crate) mod tests {
             drop(puller);
             std::fs::remove_dir_all(root).unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn span_collector_drains_ready_frames_without_waiting_or_skipping_the_tail() {
+        let (mut puller, _sender, root) = isolated().await;
+        puller.tick.reset_after(Duration::from_secs(60));
+        let (_stop, mut control) = crate::worker::Control::new(String::new());
+        control.source_collector = true;
+        control.span_sinks = true;
+        control.low_latency = true;
+        let (queue, receiver) = collector::Controller::new(&[1], 10, 1 << 20);
+        puller.collector = Some(receiver);
+        let generation = queue.generation(1);
+        for ts in 11..=28 {
+            let mut rows = vec![committed(b"ra", ts, b"value")];
+            if ts == 11 {
+                rows.insert(0, initialized());
+            }
+            queue
+                .enqueue(
+                    1,
+                    generation,
+                    Received {
+                        interval: None,
+                        delivery: None,
+                        _batch_charges: Vec::new(),
+                        message: cdcpb::ChangeDataEvent {
+                            events: vec![entries(1, 0, rows), resolved(1, 0, ts)],
+                            resolved_ts: None,
+                        },
+                        _charge: puller
+                            .flow
+                            .raw_charge(1, std::future::ready(false))
+                            .await
+                            .unwrap(),
+                    },
+                )
+                .await;
+        }
+        // Each collector batch contains one frame. Yield after the bounded
+        // prefix, then deliver the last two without waiting for another tick.
+        for ts in [26, 28] {
+            let next = tokio::time::timeout(Duration::from_secs(3), puller.next(&mut control))
+                .await
+                .expect("ready prefix stalled")
+                .unwrap();
+            assert_eq!(next, Some(ts));
+            assert_eq!(queue.cursor(1), (generation, ts));
+            assert_eq!(puller.pipeline.checkpoint, 10);
+        }
+        for ts in 11..=28 {
+            assert_eq!(
+                puller
+                    .pipeline
+                    .store
+                    .batch(ts, &[], None)
+                    .await
+                    .unwrap()
+                    .len(),
+                1
+            );
+        }
+        assert_eq!(puller.flow.stats.queued_bytes.load(Ordering::Relaxed), 0);
+        drop(puller);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]

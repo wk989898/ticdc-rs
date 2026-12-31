@@ -274,6 +274,33 @@ pub(crate) struct Catalog {
     pub selected: Vec<(String, Value)>,
     pub databases: Vec<Value>,
 }
+/// Load the physical DDL trigger from the same TiKV keyspace as the source.
+/// System tables are deliberately excluded by the user table filter.
+pub(crate) async fn ddl_job_table(mut pd: Pd) -> Result<crate::codec::Table> {
+    let (physical, logical) = pd.tso().await?;
+    let mut snapshot = Snapshot::open(pd, ((physical as u64) << 18) | logical as u64).await?;
+    for (_, bytes) in snapshot.hash(b"DBs").await? {
+        let database: Value = serde_json::from_slice(&bytes)?;
+        if database["db_name"]["L"] != "mysql" {
+            continue;
+        }
+        let id = database["id"]
+            .as_i64()
+            .context("mysql database has no ID")?;
+        for (field, bytes) in snapshot.hash(format!("DB:{id}").as_bytes()).await? {
+            if !field.starts_with(b"Table") {
+                continue;
+            }
+            let table: Value = serde_json::from_slice(&bytes)?;
+            if table["name"]["L"] == "tidb_ddl_job" {
+                return crate::codec::Table::from_value(&table, "mysql", "tidb_ddl_job");
+            }
+        }
+        break;
+    }
+    anyhow::bail!("mysql.tidb_ddl_job is missing from TiKV source metadata")
+}
+
 pub(crate) async fn tables(pd: Pd, request: Request, filter: filter::Filter) -> Result<Catalog> {
     at(pd, request.start_ts.unwrap_or(0), filter).await
 }

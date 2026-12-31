@@ -5,7 +5,8 @@ use anyhow::{ensure, Context, Result};
 use sqlx::{mysql::MySqlConnectOptions, MySqlConnection};
 use std::time::Duration;
 
-const OPTIONS: [(&str, &str); 3] = [
+const OPTIONS: [(&str, &str); 4] = [
+    ("async-ddl-timeout", "async_ddl_timeout"),
     ("read-timeout", "read_timeout"),
     ("write-timeout", "write_timeout"),
     ("timeout", "timeout"),
@@ -51,6 +52,27 @@ pub(crate) fn project(
     }
     Ok(())
 }
+/// Async DDL has its own read timeout. Preserve authentication, TLS,
+/// write and dial options on the short-lived submission connection.
+pub(crate) fn async_ddl_uri(uri: &str) -> Result<String> {
+    let mut url = reqwest::Url::parse(uri)?;
+    let mut timeout = "2m".to_owned();
+    let mut pairs = Vec::new();
+    for (name, value) in url.query_pairs() {
+        match name.as_ref() {
+            "async-ddl-timeout" if !value.is_empty() => timeout = value.into_owned(),
+            "async-ddl-timeout" | "read-timeout" => {}
+            _ => pairs.push((name.into_owned(), value.into_owned())),
+        }
+    }
+    duration(&timeout)?;
+    url.set_query(None);
+    url.query_pairs_mut()
+        .extend_pairs(pairs)
+        .append_pair("read-timeout", &timeout);
+    Ok(url.into())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Spec {
     pub read: i64,
@@ -69,6 +91,10 @@ impl Default for Spec {
 impl Spec {
     pub fn parse(uri: &str) -> Result<Self> {
         let uri = crate::compat::uri::Uri::parse(uri)?;
+        let timeout = uri.get("async-ddl-timeout");
+        if !timeout.is_empty() {
+            duration(std::str::from_utf8(timeout)?).context("invalid SQL async-ddl-timeout")?;
+        }
         let mut value = Self::default();
         for (key, target) in [
             ("read-timeout", &mut value.read),
@@ -116,6 +142,16 @@ pub(crate) fn terminal(error: &anyhow::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn async_deadline_is_independent_of_dml() {
+        let base = "mysql://user@host/?read-timeout=3s&write-timeout=10s&async-ddl-timeout=5m";
+        let dml = Spec::parse(base).unwrap();
+        let ddl = Spec::parse(&async_ddl_uri(base).unwrap()).unwrap();
+        assert_eq!(dml.read, 3_000_000_000);
+        assert_eq!(ddl.read, 300_000_000_000);
+        assert_eq!(dml.write, ddl.write);
+        assert!(Spec::parse("mysql://host/?async-ddl-timeout=broken").is_err());
+    }
     #[test]
     fn native_config_driver_and_signed_execution_budgets() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(

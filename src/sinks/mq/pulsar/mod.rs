@@ -606,7 +606,7 @@ pub struct Pulsar {
     scope: Option<crate::storage::ShareScope>,
     group_format: Option<String>,
     topic_group: OnceLock<Member>,
-    registry: MySqlPool,
+    registry: Option<MySqlPool>,
     routes: Vec<(Filter, String)>,
     native_router: Option<crate::mq_route::Router>,
     plans: crate::mq::plans::Cache,
@@ -636,6 +636,16 @@ impl Pulsar {
         spec: Spec,
         feed: &str,
         registry: MySqlPool,
+        transport: Option<Transport>,
+        scope: Option<crate::storage::ShareScope>,
+    ) -> Result<Arc<Self>> {
+        Self::open(spec, feed, Some(registry), transport, scope).await
+    }
+
+    pub(crate) async fn open(
+        spec: Spec,
+        feed: &str,
+        registry: Option<MySqlPool>,
         transport: Option<Transport>,
         scope: Option<crate::storage::ShareScope>,
     ) -> Result<Arc<Self>> {
@@ -678,12 +688,16 @@ impl Pulsar {
             column_selectors,
             state: transport.map_or_else(|| Arc::new(Mutex::new(None)), |value| value.0),
         });
-        let mut topics: Vec<String> = sqlx::query_scalar(
-            "SELECT CAST(topic AS CHAR) FROM tidb_cdc.pulsar_topics WHERE feed=?",
-        )
-        .bind(feed)
-        .fetch_all(&sink.registry)
-        .await?;
+        let mut topics: Vec<String> = if let Some(registry) = &sink.registry {
+            sqlx::query_scalar(
+                "SELECT CAST(topic AS CHAR) FROM tidb_cdc.pulsar_topics WHERE feed=?",
+            )
+            .bind(feed)
+            .fetch_all(registry)
+            .await?
+        } else {
+            vec![]
+        };
         topics.push(sink.spec.topic.clone());
         sink.broadcast(&topics, None).await?;
         Ok(sink)
@@ -789,19 +803,25 @@ impl Pulsar {
             ))
             .into());
         }
-        let mut down = self.registry.acquire().await?;
-        let mut tx = crate::sql_sink::begin_metadata(&mut down).await?;
-        let format = self
-            .group_format
-            .as_deref()
-            .filter(|_| topic == self.spec.topic);
-        let member = Topic {
-            kind: Broker::Pulsar,
-            namespace: &self.broker_key,
-            name: topic,
-        }
-        .claim(&mut tx, &self.feed, raw as i32, self.scope.as_ref(), format)
-        .await?;
+        let mut down;
+        let claim = if let Some(registry) = &self.registry {
+            down = registry.acquire().await?;
+            let mut tx = crate::sql_sink::begin_metadata(&mut down).await?;
+            let format = self
+                .group_format
+                .as_deref()
+                .filter(|_| topic == self.spec.topic);
+            let member = Topic {
+                kind: Broker::Pulsar,
+                namespace: &self.broker_key,
+                name: topic,
+            }
+            .claim(&mut tx, &self.feed, raw as i32, self.scope.as_ref(), format)
+            .await?;
+            Some((tx, member))
+        } else {
+            None
+        };
         for name in &names {
             if !state.producers.contains_key(name) {
                 let mut options = self.spec.native_options.as_ref().map_or_else(
@@ -835,9 +855,11 @@ impl Pulsar {
                 state.producers.insert(name.clone(), producer);
             }
         }
-        tx.commit().await?;
-        if let Some(member) = member {
-            self.topic_group.get_or_init(|| member);
+        if let Some((tx, member)) = claim {
+            tx.commit().await?;
+            if let Some(member) = member {
+                self.topic_group.get_or_init(|| member);
+            }
         }
         Ok(names)
     }
@@ -1228,7 +1250,14 @@ impl Pulsar {
     pub async fn resolved(&self, ts: u64, names: &[(&str, &str)]) -> Result<()> {
         let member = self.topic_group.get();
         let ts = if let Some(member) = member {
-            member.offer(&self.registry, ts).await?
+            member
+                .offer(
+                    self.registry
+                        .as_ref()
+                        .context("shared Pulsar topic requires a registry")?,
+                    ts,
+                )
+                .await?
         } else {
             ts
         };
@@ -2935,9 +2964,7 @@ mod tests {
             scope: None,
             group_format: None,
             topic_group: OnceLock::new(),
-            registry: sqlx::mysql::MySqlPoolOptions::new()
-                .connect_lazy("mysql://root@127.0.0.1:4001")
-                .unwrap(),
+            registry: None,
             routes: Vec::new(),
             native_router,
             plans: Default::default(),

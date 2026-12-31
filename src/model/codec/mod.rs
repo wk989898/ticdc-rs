@@ -755,32 +755,38 @@ impl Table {
     }
 
     pub(crate) fn compaction_key_from_values(&self, values: &[String]) -> Result<Vec<u8>> {
-        // Integer literals are normalized to decimal by Column::literal.
-        // Build that encoding and its single-column terminator in one buffer.
-        if let [(index, _)] = self.keys.as_slice() {
-            if matches!(
-                self.columns[*index].tp,
-                1 | 2 | 3 | 8 | 9 | 13 | 16 | 247 | 248
-            ) {
-                use std::fmt::Write;
-                let text = &values[*index];
-                let mut key = String::with_capacity(text.len() + 1);
-                let digits = text.strip_prefix('-').unwrap_or(text);
-                if text == "0"
+        // Mounted integers are already canonical decimal. Copy their bytes
+        // directly, preserving the length framing of composite keys.
+        let mut capacity = 0;
+        for &(i, _) in &self.keys {
+            let text = &values[i];
+            let digits = text.strip_prefix('-').unwrap_or(text);
+            if !matches!(self.columns[i].tp, 1 | 2 | 3 | 8 | 9 | 13 | 16 | 247 | 248)
+                || !(text == "0"
                     || (!digits.is_empty()
                         && digits.len() <= 20
                         && !digits.starts_with('0')
-                        && digits.bytes().all(|b| b.is_ascii_digit()))
-                {
-                    key.push_str(text);
-                    key.push('\0');
-                } else {
-                    write!(&mut key, "{}\0", text.parse::<i128>()?)?;
-                }
-                return Ok(key.into_bytes());
+                        && digits.bytes().all(|b| b.is_ascii_digit())))
+            {
+                return self.compaction_key(&self.key_literals(values)?);
             }
+            capacity += text.len() + if self.keys.len() == 1 { 1 } else { 8 };
         }
-        self.compaction_key(&self.key_literals(values)?)
+        let mut out = Vec::with_capacity(capacity);
+        for &(i, _) in &self.keys {
+            self.append_compaction_key(&mut out, values[i].as_bytes());
+        }
+        Ok(out)
+    }
+
+    fn append_compaction_key(&self, out: &mut Vec<u8>, bytes: &[u8]) {
+        if self.keys.len() > 1 {
+            out.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
+            out.extend_from_slice(bytes);
+        } else {
+            out.extend_from_slice(bytes);
+            out.push(0);
+        }
     }
 
     /// Keep the single-column encoding used by the native writer. Frame
@@ -794,14 +800,7 @@ impl Table {
         for ((i, _), literal) in self.keys.iter().zip(keys) {
             let column = &self.columns[*i];
             ensure!(literal != "NULL", "NULL compaction handle");
-            let bytes = column.key_bytes(literal)?;
-            if self.keys.len() > 1 {
-                out.extend((bytes.len() as u64).to_be_bytes());
-                out.extend(bytes);
-            } else {
-                out.extend(bytes);
-                out.push(0);
-            }
+            self.append_compaction_key(&mut out, &column.key_bytes(literal)?);
         }
         Ok(out)
     }
@@ -1936,6 +1935,10 @@ impl Column {
     pub fn generated(&self) -> bool {
         self.generation != Generation::Regular
     }
+    pub(crate) fn generated_expression(&self) -> Option<&str> {
+        self.meta["generated_expr_string"].as_str()
+    }
+
     pub fn virtual_generated(&self) -> bool {
         self.generation == Generation::Virtual
     }
@@ -4381,12 +4384,37 @@ mod unique_schema_tests {
             }
             assert!(table.compaction_key_from_values(&["NULL".into()]).is_err());
         }
-        table.keys.push((0, None));
-        let values = vec!["72".into()];
-        assert_eq!(
-            table.compaction_key_from_values(&values).unwrap(),
-            table
+    }
+
+    #[test]
+    fn composite_integer_handles_preserve_boundaries_and_normalization() {
+        let (mut table, _) = changed_integer();
+        table.columns[0].tp = 3;
+        table.columns[1].tp = 8;
+        table.keys = vec![(1, None), (0, None)];
+        let encode = |a: &str, b: &str| {
+            let values = vec![a.to_owned(), b.to_owned()];
+            let expected = table
                 .compaction_key(&table.key_literals(&values).unwrap())
+                .unwrap();
+            let key = table.compaction_key_from_values(&values).unwrap();
+            assert_eq!(key, expected);
+            key
+        };
+        assert_ne!(encode("23", "1"), encode("3", "12"));
+        assert_eq!(encode("-0", "+012"), encode("0", "12"));
+        encode("-2147483648", "18446744073709551615");
+        for invalid in ["NULL", "", "-", "12x"] {
+            assert!(table
+                .compaction_key_from_values(&["1".into(), invalid.into()])
+                .is_err());
+        }
+        table.columns[1].tp = 253;
+        let mixed = vec!["12".into(), "X'0061'".into()];
+        assert_eq!(
+            table.compaction_key_from_values(&mixed).unwrap(),
+            table
+                .compaction_key(&table.key_literals(&mixed).unwrap())
                 .unwrap()
         );
     }

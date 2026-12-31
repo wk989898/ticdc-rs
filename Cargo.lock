@@ -5188,6 +5188,7 @@ dependencies = [
  "aws-lc-rs",
  "aws-sdk-glue",
  "aws-sdk-kms",
+ "aws-sigv4",
  "axum 0.7.9",
  "base64 0.22.1",
  "bbtree",

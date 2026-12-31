@@ -54,7 +54,13 @@ impl Binding {
                 ensure!(pd.cluster_id != 0, Mismatch("empty PD cluster"));
                 self.cluster = Some(pd.cluster_id);
             }
-            (None, None) => (),
+            (None, None) => {
+                ensure!(
+                    self.cluster.is_none_or(|cluster| cluster == pd.cluster_id),
+                    Mismatch("PD cluster changed")
+                );
+                self.cluster = Some(pd.cluster_id);
+            }
             _ => return Err(Mismatch("PD keyspace selection").into()),
         }
         Ok(())
@@ -94,6 +100,14 @@ impl Binding {
             .fetch_one(&mut connection)
             .await?;
             self.check_values(&rows[0].0, &rows[0].1, &cluster)?;
+        } else if let Some(expected) = self.cluster {
+            let address: String = sqlx::query_scalar(
+                "SELECT INSTANCE FROM information_schema.cluster_info WHERE TYPE='pd' LIMIT 1",
+            )
+            .fetch_one(&mut connection)
+            .await?;
+            let actual = Pd::connect_with(&tls.uri(&address, ""), tls.clone()).await?;
+            ensure!(actual.cluster_id == expected, Mismatch("SQL cluster"));
         }
         Ok(connection)
     }

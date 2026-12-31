@@ -472,6 +472,11 @@ fn consistent(value: &mut Value) -> Result<Option<StorageCheck>> {
     if text(&value["level"]) != "eventual" {
         return Ok(None);
     }
+    if !value["spool_disk_quota"].is_null() && int(&value["spool_disk_quota"]) <= 0 {
+        return Err(Error::invalid(
+            "consistent.spool-disk-quota must be positive",
+        ));
+    }
     if int(&value["max_log_size"]) == 0 {
         set(value, "max_log_size", 64);
     }
@@ -613,6 +618,14 @@ where
 {
     if !replica.is_object() {
         return Err(Error::new("bind", None, "replica_config must be an object"));
+    }
+    match replica["performance_mode"].as_str() {
+        Some("") => replica["performance_mode"] = json!("throughput"),
+        Some("throughput" | "low-latency") | None => {}
+        Some(_) => return Err(Error::invalid("unknown performance mode")),
+    }
+    if replica["enable_active_active"] == true {
+        return Err(Error::invalid("enable_active_active is unsupported"));
     }
     let protocol = if replica["sink"].is_null() {
         String::new()

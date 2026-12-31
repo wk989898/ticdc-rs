@@ -114,7 +114,7 @@ pub(super) struct Usage {
 }
 
 pub(super) struct Transaction {
-    pub(super) recent: super::events::RecentKeys,
+    pub(super) writes: super::events::Writes,
     tx: WriteTransaction,
     pub(super) usage: Usage,
 }

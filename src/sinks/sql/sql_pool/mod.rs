@@ -10,7 +10,9 @@ use std::{
     },
 };
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError};
+mod native_lane;
 mod registry;
+mod target;
 pub(crate) use registry::Registry;
 
 pub(crate) struct Statement {
@@ -85,6 +87,8 @@ pub(crate) struct Pool {
     uri: String,
     slots: Arc<Semaphore>,
     idle: Mutex<Vec<Idle>>,
+    validated: Mutex<Option<target::Validated>>,
+    native_lanes: Mutex<Vec<native_lane::Parked>>,
     cache: Mutex<Cache>,
     waits: AtomicU64,
     capacity: u64,
@@ -197,6 +201,8 @@ impl Pool {
             uri: uri.into(),
             slots: Arc::new(Semaphore::new(connections)),
             idle: Mutex::default(),
+            validated: Mutex::default(),
+            native_lanes: Mutex::default(),
             cache: Mutex::new(Cache {
                 entries: BTreeMap::new(),
                 order: BTreeMap::new(),
@@ -387,7 +393,12 @@ impl Pool {
     /// Routing recovery can release role locks from sockets already returned
     /// by their writers. A leased socket still needs the normal SQL drain.
     pub(crate) async fn release_idle_roles(self: &Arc<Self>) -> sqlx::Result<usize> {
-        self.maintain_idle(true).await
+        let parked = std::mem::take(&mut *self.native_lanes.lock().unwrap());
+        let count = parked.len();
+        for lane in parked {
+            lane.release(self).await?;
+        }
+        Ok(count + self.maintain_idle(true).await?)
     }
     async fn maintain_idle(self: &Arc<Self>, clear_roles: bool) -> sqlx::Result<usize> {
         let mut connections = Vec::new();
@@ -431,13 +442,22 @@ impl Pool {
     }
     pub async fn close(&self) -> sqlx::Result<()> {
         self.slots.close();
+        // No generic lease may inherit a locked native socket.
+        let parked = std::mem::take(&mut *self.native_lanes.lock().unwrap());
+        let mut result = Ok(());
+        for lane in parked {
+            if let Err(error) = lane.close().await {
+                if result.is_ok() {
+                    result = Err(error);
+                }
+            }
+        }
         {
             let mut cache = self.cache.lock().unwrap();
             cache.entries.clear();
             cache.order.clear();
         }
         let idle = std::mem::take(&mut *self.idle.lock().unwrap());
-        let mut result = Ok(());
         for mut entry in idle {
             let close = async {
                 entry.clear_role().await?;

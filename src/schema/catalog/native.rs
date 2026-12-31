@@ -42,7 +42,8 @@ impl State {
 pub(crate) const LOCK_IDLE_LIMIT: Duration = Duration::from_secs(60);
 
 pub(crate) async fn lock(down: &mut MySqlConnection, owner: &Authority, role: &str) -> Result<()> {
-    acquire(down, owner, role, 0).await
+    owner.check().await?;
+    acquire(down, owner, role, 0).await.map(|_| ())
 }
 
 async fn acquire(
@@ -50,9 +51,8 @@ async fn acquire(
     owner: &Authority,
     role: &str,
     mut retries: usize,
-) -> Result<()> {
+) -> Result<u64> {
     let key = crate::sql_session::name(role);
-    owner.check().await?;
     // MySQL 8 may infer a non-integer result for LEAST with a bound
     // parameter. SET SESSION wait_timeout requires an integer expression.
     sqlx::query("SET SESSION wait_timeout=CAST(LEAST(@@SESSION.wait_timeout, ?) AS UNSIGNED)")
@@ -60,17 +60,19 @@ async fn acquire(
         .execute(&mut *down)
         .await?;
     loop {
-        let held: Option<i64> = sqlx::query_scalar("SELECT GET_LOCK(?,5)")
-            .bind(&key)
-            .fetch_one(&mut *down)
-            .await?;
+        let (held, connection): (Option<i64>, u64) =
+            sqlx::query_as("SELECT GET_LOCK(?,5), CONNECTION_ID()")
+                .bind(&key)
+                .fetch_one(&mut *down)
+                .await?;
         if held == Some(0) && retries > 0 {
             retries -= 1;
             owner.check().await?;
             continue;
         }
         ensure!(held == Some(1), "previous SQL writer still owns {role}");
-        return owner.check().await;
+        owner.check().await?;
+        return Ok(connection);
     }
 }
 
@@ -402,7 +404,7 @@ pub(crate) fn span_writer_role(role: &str, index: usize) -> String {
     format!("{role}/parallel/{}", (lane_index(role) + index) % LANES)
 }
 
-fn lane(feed: &str, role: &str) -> String {
+pub(crate) fn lane(feed: &str, role: &str) -> String {
     format!("{feed}/sql-lane/{}", lane_index(role))
 }
 
@@ -416,13 +418,13 @@ pub(crate) async fn claim_lane(
     if let Some(source) = source {
         crate::resume::check_target(down, source).await?;
     }
+    // Only the pre-lock check can use the monitored DML proof. acquire
+    // verifies ownership again after waiting for the session lock.
+    authority.check_dml().await?;
     // Unrelated active spans can hash to the same SQL lane. Give a busy
     // lane two more turns without tearing down the whole feed. Each wait
     // is fenced separately. Root ownership and recovery drains never retry.
-    acquire(down, authority, &lane(feed, role), 2).await?;
-    Ok(sqlx::query_scalar("SELECT CONNECTION_ID()")
-        .fetch_one(down)
-        .await?)
+    acquire(down, authority, &lane(feed, role), 2).await
 }
 
 pub(crate) async fn release_lane(down: &mut MySqlConnection, feed: &str, role: &str) -> Result<()> {

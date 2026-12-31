@@ -274,17 +274,11 @@ impl Authority {
     /// Coordinator progress has its own durable key and never changes a
     /// maintainer assignment or the desired changefeed manifest revision.
     pub(crate) fn checkpoint_store(&self, identity: &str) -> ManifestStore {
-        use sha2::{Digest, Sha256};
         ManifestStore {
             client: self.client.clone(),
             checks: self.checks.clone(),
             etcd_cluster: self.etcd_cluster,
-            key: format!(
-                "/tidb/ticdc-rs/{}/checkpoints/{:x}",
-                self.cdc_cluster,
-                Sha256::digest(identity.as_bytes())
-            )
-            .into_bytes(),
+            key: ManifestStore::checkpoint_key(&self.cdc_cluster, identity),
             revision: 0,
         }
     }
@@ -856,6 +850,21 @@ impl Authority {
         coordinator: &str,
         coordinator_epoch: u64,
     ) -> Result<Authority> {
+        self.assigned_with(feed, revision, |_| {
+            Ok((coordinator.to_owned(), coordinator_epoch, ()))
+        })
+        .await
+        .map(|(authority, ())| authority)
+    }
+
+    /// Decode the expected coordinator from the very same role value we
+    /// fence. A separate point read would observe a different etcd snapshot.
+    pub(crate) async fn assigned_with<T>(
+        &self,
+        feed: &str,
+        revision: u64,
+        decode: impl FnOnce(&[u8]) -> Result<(String, u64, T)>,
+    ) -> Result<(Authority, T)> {
         let key = self.assignment_key(feed);
         let owner_prefix =
             format!("/tidb/cdc/{}/__cdc_meta__/owner", self.cdc_cluster).into_bytes();
@@ -924,6 +933,7 @@ impl Authority {
             return Err(AssignmentChanged.into());
         }
         let value = assignment.value;
+        let (coordinator, coordinator_epoch, decoded) = decode(&value)?;
         let owner = owners
             .kvs
             .into_iter()
@@ -951,11 +961,11 @@ impl Authority {
             ),
             compare(&self.assignment_key(feed), 3, TargetUnion::Value(value)),
         ]);
-        authority.capture_id = coordinator.to_owned();
+        authority.capture_id = coordinator;
         authority.coordinator_epoch = coordinator_epoch;
         authority.epoch = revision;
         authority.check().await?;
-        Ok(authority)
+        Ok((authority, decoded))
     }
     pub(crate) async fn captures(&self) -> Result<Vec<(String, String)>> {
         self.check().await?;
@@ -1556,7 +1566,26 @@ impl ManifestStore {
         })
     }
 
+    pub(crate) fn checkpoint_key(cluster: &str, identity: &str) -> Vec<u8> {
+        use sha2::{Digest, Sha256};
+        format!(
+            "/tidb/ticdc-rs/{cluster}/checkpoints/{:x}",
+            Sha256::digest(identity.as_bytes())
+        )
+        .into_bytes()
+    }
+
     pub(crate) async fn commit_prepared(&mut self, request: TxnRequest) -> Result<()> {
+        ensure!(
+            self.try_commit_prepared(request).await?,
+            "shared manifest revision or controller ownership changed"
+        );
+        Ok(())
+    }
+
+    /// Only an explicit failed comparison is safe to retry. An ambiguous
+    /// timeout or transport failure must fence the original writer.
+    pub(crate) async fn try_commit_prepared(&mut self, request: TxnRequest) -> Result<bool> {
         let response = tokio::time::timeout(RPC, self.client.txn(request))
             .await
             .context("shared manifest commit timed out; outcome uncertain")??
@@ -1566,16 +1595,15 @@ impl ManifestStore {
             cluster(Some(header))? == self.etcd_cluster,
             "etcd cluster changed during manifest commit"
         );
-        ensure!(
-            response.succeeded,
-            "shared manifest revision or controller ownership changed"
-        );
+        if !response.succeeded {
+            return Ok(false);
+        }
         ensure!(
             header.revision > self.revision,
             "invalid shared manifest commit revision"
         );
         self.revision = header.revision;
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -4220,6 +4248,34 @@ mod assignment_tests {
         assert!(assigned.check().await.is_err());
         assert!(!*fixture.authority.failed.borrow());
     }
+    #[tokio::test]
+    async fn dispatcher_decodes_only_the_exact_revision_and_fences_its_value() {
+        let fixture = fixture(4).await;
+        let feed = "7:managed:c:f";
+        let registration = &fixture.authority;
+        let stale = registration
+            .assigned_with::<()>(feed, 49, |_| panic!("decoded stale work"))
+            .await;
+        assert!(stale.err().unwrap().is::<AssignmentChanged>());
+        assert!(registration
+            .assigned_with(feed, 50, |_| Ok(("other".into(), 3, ())))
+            .await
+            .is_err());
+        assert!(!registration.is_fenced());
+        let (assigned, bytes) = registration
+            .assigned_with(feed, 50, |bytes| {
+                Ok(("coordinator".into(), 3, bytes.to_vec()))
+            })
+            .await
+            .unwrap();
+        assert_eq!(bytes, b"work");
+        assert!(assigned.checks.contains(&compare(
+            &registration.assignment_key(feed),
+            3,
+            TargetUnion::Value(bytes)
+        )));
+    }
+
     #[tokio::test]
     async fn assignment_acceptance_rejects_stale_owner_work_lease_postread_change_and_foreign_cluster(
     ) {

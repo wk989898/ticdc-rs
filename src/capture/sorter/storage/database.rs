@@ -146,6 +146,10 @@ pub(in crate::sorter) struct Database {
     failed: std::sync::RwLock<bool>,
     pub(in crate::sorter) tables: std::sync::RwLock<BTreeSet<u64>>,
     live: AtomicU64,
+    #[cfg(test)]
+    pub(in crate::sorter) point_reads: AtomicU64,
+    #[cfg(test)]
+    pub(in crate::sorter) range_reads: AtomicU64,
     shared: bool,
     writer: Option<PathBuf>,
 }
@@ -213,6 +217,10 @@ impl Database {
             prefix: id.to_be_bytes(),
             tables: Default::default(),
             live: AtomicU64::new(0),
+            #[cfg(test)]
+            point_reads: AtomicU64::new(0),
+            #[cfg(test)]
+            range_reads: AtomicU64::new(0),
             shared: true,
             writer: None,
         })
@@ -252,7 +260,7 @@ impl Database {
 
     pub(in crate::sorter) fn begin(&self, usage: Usage) -> Result<Transaction> {
         Ok(Transaction {
-            recent: Default::default(),
+            writes: Default::default(),
             tx: WriteTransaction::default(),
             usage,
         })
@@ -315,6 +323,8 @@ impl Database {
         if let Some(value) = view.pending.and_then(|tx| tx.changes.get(&key)) {
             return Ok(value.clone());
         }
+        #[cfg(test)]
+        self.point_reads.fetch_add(1, Relaxed);
         backend::Engine::get(&view.snapshot, &key, &self.route)
     }
 
@@ -350,6 +360,8 @@ impl Database {
             (None, None)
         } else {
             let bounds = self.key(&bounds.start)..self.key(&bounds.end);
+            #[cfg(test)]
+            self.range_reads.fetch_add(1, Relaxed);
             let committed = backend::Engine::range(
                 &view.snapshot,
                 bounds.clone(),
@@ -404,18 +416,6 @@ impl Database {
         tx.tx.changes.get_mut(&self.key(key))?.as_deref_mut()
     }
 
-    pub(in crate::sorter) fn pending_prefix(&self, tx: &Transaction, prefix: &[u8]) -> bool {
-        let key = self.key(prefix);
-        tx.tx
-            .changes
-            .range::<[u8], _>((
-                std::ops::Bound::Included(key.as_slice()),
-                std::ops::Bound::Unbounded,
-            ))
-            .next()
-            .is_some_and(|(k, _)| k.starts_with(&key))
-    }
-
     // A delivery decision needs proof of presence, never a copy of a
     // potentially large encoded row.
     pub(in crate::sorter) fn contains(
@@ -428,6 +428,8 @@ impl Database {
             return Ok(value.is_some());
         }
         let _guard = self.readable()?;
+        #[cfg(test)]
+        self.point_reads.fetch_add(1, Relaxed);
         Ok(self
             .node
             .engine
@@ -448,6 +450,8 @@ impl Database {
             return Ok(value.as_ref().map(|value| value.len()));
         }
         let _guard = self.readable()?;
+        #[cfg(test)]
+        self.point_reads.fetch_add(1, Relaxed);
         self.node.engine.value_len(key, &self.route)
     }
 

@@ -54,6 +54,85 @@ fn encode(values: &BTreeMap<&str, Vec<u8>>) -> String {
         .collect::<Vec<_>>()
         .join("&")
 }
+async fn msk_token(config: &super::Msk) -> Result<Token> {
+    use aws_config::{sts::AssumeRoleProvider, BehaviorVersion};
+    use aws_sdk_glue::config::{ProvideCredentials, Region};
+    let sdk = aws_config::defaults(BehaviorVersion::latest())
+        .region(Region::new(config.region.clone()))
+        .load()
+        .await;
+    let credentials = if config.role_arn.is_empty() {
+        sdk.credentials_provider()
+            .context("missing AWS credentials provider")?
+            .provide_credentials()
+            .await?
+    } else {
+        let mut role = AssumeRoleProvider::builder(config.role_arn.clone()).configure(&sdk);
+        if !config.external_id.is_empty() {
+            role = role.external_id(&config.external_id);
+        }
+        if !config.role_session_name.is_empty() {
+            role = role.session_name(&config.role_session_name);
+        }
+        role.build().await.provide_credentials().await?
+    };
+    let now = std::time::SystemTime::now();
+    let lifetime = credentials
+        .expiry()
+        .map(|t| t.duration_since(now))
+        .transpose()?
+        .unwrap_or(Duration::from_secs(900));
+    Ok(Token {
+        access: sign_msk(&config.region, credentials, now)?,
+        expiry: Some(Instant::now() + lifetime.min(Duration::from_secs(840))),
+    })
+}
+
+fn sign_msk(
+    region: &str,
+    credentials: aws_sdk_glue::config::Credentials,
+    now: std::time::SystemTime,
+) -> Result<String> {
+    use aws_sigv4::{
+        http_request::{sign, SignableBody, SignableRequest, SignatureLocation, SigningSettings},
+        sign::v4,
+    };
+    let suffix = if region.starts_with("cn-") {
+        "amazonaws.com.cn"
+    } else {
+        "amazonaws.com"
+    };
+    let mut url = reqwest::Url::parse(&format!(
+        "https://kafka.{region}.{suffix}/?Action=kafka-cluster%3AConnect"
+    ))?;
+    let identity = credentials.into();
+    let mut settings = SigningSettings::default();
+    settings.signature_location = SignatureLocation::QueryParams;
+    settings.expires_in = Some(Duration::from_secs(900));
+    let params = v4::SigningParams::builder()
+        .identity(&identity)
+        .region(region)
+        .name("kafka-cluster")
+        .time(now)
+        .settings(settings)
+        .build()?
+        .into();
+    let request = SignableRequest::new(
+        "GET",
+        url.as_str(),
+        std::iter::empty(),
+        SignableBody::Bytes(&[]),
+    )?;
+    let (instructions, _) = sign(request, &params)?.into_parts();
+    url.query_pairs_mut()
+        .extend_pairs(instructions.params())
+        .append_pair(
+            "User-Agent",
+            concat!("ticdc-rs/", env!("CARGO_PKG_VERSION")),
+        );
+    Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(url.as_str()))
+}
+
 struct Token {
     access: String,
     expiry: Option<Instant>,
@@ -70,10 +149,19 @@ pub(crate) struct Provider {
 }
 impl Provider {
     pub(crate) fn new(config: Oauth) -> Result<Self> {
-        validate_url(&config.token_url)?;
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(30))
-            .build()?;
+        if config.msk.is_none() {
+            validate_url(&config.token_url)?;
+        }
+        let mut client = reqwest::Client::builder().timeout(Duration::from_secs(30));
+        if !config.ca.is_empty() {
+            let pem = std::fs::read(&config.ca).context("read Kafka OAuth CA")?;
+            let certs = reqwest::Certificate::from_pem_bundle(&pem)?;
+            ensure!(!certs.is_empty(), "empty Kafka OAuth CA");
+            for cert in certs {
+                client = client.add_root_certificate(cert);
+            }
+        }
+        let client = client.build()?;
         Ok(Self {
             config,
             client,
@@ -90,6 +178,12 @@ impl Provider {
             {
                 return Ok(token.access.clone());
             }
+        }
+        if let Some(config) = &self.config.msk {
+            let token = Box::pin(msk_token(config)).await?;
+            let access = token.access.clone();
+            state.token = Some(token);
+            return Ok(access);
         }
         let form = state.form_auth.unwrap_or(false);
         let first = self.fetch(form).await;
@@ -244,6 +338,54 @@ impl Provider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn iam_token_encodes_the_broker_connect_action_and_session() {
+        let credentials = aws_sdk_glue::config::Credentials::new(
+            "test-key",
+            "test-secret",
+            Some("session".into()),
+            None,
+            "test",
+        );
+        let token = sign_msk(
+            "us-west-2",
+            credentials,
+            std::time::UNIX_EPOCH + Duration::from_secs(1700000000),
+        )
+        .unwrap();
+        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(token)
+            .unwrap();
+        let url = reqwest::Url::parse(std::str::from_utf8(&bytes).unwrap()).unwrap();
+        assert_eq!(url.host_str(), Some("kafka.us-west-2.amazonaws.com"));
+        let query = url.query_pairs().collect::<BTreeMap<_, _>>();
+        assert_eq!(query["Action"], "kafka-cluster:Connect");
+        assert_eq!(query["X-Amz-Expires"], "900");
+        assert_eq!(query["X-Amz-Security-Token"], "session");
+        assert_eq!(query["X-Amz-Signature"].len(), 64);
+        assert!(query["X-Amz-Credential"].ends_with("/us-west-2/kafka-cluster/aws4_request"));
+    }
+
+    #[test]
+    fn iam_configuration_needs_provider_region_tls_and_no_client_credentials() {
+        let cfg = serde_json::json!({"sasl_mechanism":"oauthbearer","sasl_oauth_provider":"AWS_MSK_IAM","aws_msk_iam":{"region":"us-west-2"}});
+        let parse = |uri: &str, cfg: &Value| {
+            crate::kafka::Spec::parse_native(uri, &serde_json::json!({"sink":{"kafka_config":cfg}}))
+        };
+        let uri = "kafka://broker/topic?protocol=open-protocol&enable-tls=true";
+        assert!(parse(uri, &cfg).is_ok());
+        assert!(parse("kafka://broker/topic?protocol=open-protocol", &cfg).is_err());
+        for (key, value) in [
+            ("aws_msk_iam", serde_json::json!({})),
+            ("sasl_oauth_provider", Value::Null),
+            ("sasl_oauth_ca", Value::from("client-ca")),
+        ] {
+            let mut bad = cfg.clone();
+            bad[key] = value;
+            assert!(parse(uri, &bad).is_err());
+        }
+    }
 
     #[tokio::test]
     async fn token_errors_do_not_echo_the_endpoint_or_its_response() {

@@ -33,6 +33,9 @@ pub struct Config {
     pub(crate) table_route: crate::table_route::Spec,
     pub(crate) syncpoint: Option<crate::syncpoint::Spec>,
     pub(crate) txn_order_tables: Option<Arc<crate::filter::Filter>>,
+    pub(crate) pd_sink: bool,
+    pub(crate) storage_dataset: Option<String>,
+    pub(crate) low_latency: bool,
     pub(crate) ordered_transactions: bool,
     pub(crate) sql_progress: Option<crate::server::SqlProgress>,
     pub(crate) span_sinks: bool,
@@ -41,6 +44,7 @@ pub struct Config {
     pub(crate) coordinator_max_task_concurrency: usize,
     pub(crate) region_split: Option<source::regions::Split>,
     pub(crate) redo_table_scheduling: bool,
+    pub(crate) redo_spool_quota: Option<u64>,
     pub(crate) redo_flush_interval: Option<Duration>,
     pub(crate) redo_collector_batch_count: Option<u32>,
     pub(crate) isolation: Option<crate::table_route::Isolation>,
@@ -223,6 +227,9 @@ impl Config {
             collector_batch: None,
             syncpoint: None,
             txn_order_tables: None,
+            pd_sink: false,
+            storage_dataset: None,
+            low_latency: false,
             ordered_transactions: false,
             sql_progress: None,
             span_sinks: false,
@@ -231,6 +238,7 @@ impl Config {
             coordinator_max_task_concurrency: 10,
             region_split: None,
             redo_table_scheduling: false,
+            redo_spool_quota: None,
             redo_flush_interval: None,
             redo_collector_batch_count: None,
             isolation: None,
@@ -377,6 +385,8 @@ pub struct Control {
     pub(crate) node_store: Option<Arc<crate::sorter::Node>>,
     pub stats: Arc<crate::sorter::Stats>,
     pub(crate) retry_remote: Option<crate::retry::Remote>,
+    pub(crate) span_assignments: Option<Arc<crate::dispatcher::SpanAssignments>>,
+    pub(crate) low_latency: bool,
     pub(crate) ordered_transactions: bool,
     pub(crate) sql_progress: Option<crate::server::SqlProgress>,
     pub(crate) source_collector: bool,
@@ -437,6 +447,8 @@ impl Control {
                 node_store: None,
                 stats: Arc::default(),
                 retry_remote: None,
+                span_assignments: None,
+                low_latency: false,
                 ordered_transactions: false,
                 sql_progress: None,
                 source_collector: true,
@@ -507,6 +519,7 @@ impl Control {
         self.output_raw_change_event = config.output_raw_change_event;
         self.bdr_mode = config.bdr_mode;
         self.collector_batch = config.collector_batch;
+        self.low_latency = config.low_latency;
         self.ordered_transactions = config.ordered_transactions;
         self.sql_progress = config.sql_progress.clone();
         self.collector_sql = config.mq.is_none();

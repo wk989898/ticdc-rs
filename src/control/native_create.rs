@@ -140,8 +140,8 @@ pub(crate) fn txn_order_tables(replica: &Value) -> Result<Option<crate::filter::
 fn validate_ordered(replica: &Value, uri: &str, redo: bool) -> Result<()> {
     if txn_order_tables(replica)?.is_some() {
         ensure!(
-            crate::sql_sink::is_sql(uri) && !redo,
-            "txn-order-tables requires a SQL sink without redo"
+            crate::sql_sink::is_sql(uri),
+            "txn-order-tables requires a SQL sink"
         );
         ensure!(
             replica["scheduler"]["enable_table_across_nodes"] != true,
@@ -188,6 +188,9 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
         defaults["consistent"]["storage"] = json!(redo.storage);
         defaults["consistent"]["compression"] = json!(redo.compression);
         defaults["consistent"]["flush_concurrency"] = json!(redo.flush_concurrency);
+        if let Some(quota) = replica["consistent"].get("spool_disk_quota") {
+            defaults["consistent"]["spool_disk_quota"] = quota.clone();
+        }
         defaults["consistent"]["flush_interval"] = replica["consistent"]["flush_interval"].clone();
     }
     if blackhole
@@ -304,6 +307,7 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                         for name in [
                             "file_size",
                             "output_column_id",
+                            "use_table_id_as_path",
                             "flush_interval",
                             "file_expiration_days",
                             "file_cleanup_cron_spec",
@@ -319,6 +323,10 @@ pub(crate) async fn runtime_guard(replica: &Value, uri: &str) -> Result<()> {
                 crate::storage::Spec::native(uri, replica)?;
                 continue;
             }
+        }
+        if key == "advance_timeout" {
+            // Retained by the native v2 API even for sinks that do not use it.
+            continue;
         }
         if key == "ddl_dispatch_rule" && crate::kafka::is_kafka(uri) && !value.is_null() {
             crate::kafka::Spec::parse_native(uri, replica)?;
@@ -583,9 +591,8 @@ pub(crate) fn redo(replica: &Value, uri: &str) -> Result<Option<crate::redo::man
     // The v2 converter retains a nil FlushConcurrency when it is omitted.
     // Native util.GetOrZero selects WriteFile for nil, zero and negative values.
     let flush_concurrency = config["flush_concurrency"].as_i64().unwrap_or_default();
-    let spec: crate::redo::managed::Consistent = serde_json::from_value(
-        json!({"level":level,"storage":config["storage"],"compression":config["compression"],"flush-concurrency":flush_concurrency}),
-    )?;
+    let settings = json!({"level":level,"storage":config["storage"],"compression":config["compression"],"flush-concurrency":flush_concurrency});
+    let spec: crate::redo::managed::Consistent = serde_json::from_value(settings)?;
     spec.enabled()?;
     Ok(Some(spec))
 }
@@ -659,6 +666,16 @@ pub(crate) fn model(feed: &Feed, id: &str, upstream: u64, start: u64, info: &Val
     let (checkpoint, time) = checkpoint_fields(info, start);
     let mut replica = feed.replica.clone();
     redact_config(&mut replica, false);
+    if let Some(sink) = replica.get_mut("sink").and_then(Value::as_object_mut) {
+        for (stored, api) in [
+            ("advance_timeout", "advance_timeout_in_sec"),
+            ("send-all-bootstrap-at-start", "send_all_bootstrap_at_start"),
+        ] {
+            if let Some(value) = sink.remove(stored) {
+                sink.insert(api.into(), value);
+            }
+        }
+    }
     let mut result = json!({
         "upstream_id":upstream,"id":id,"keyspace":info["keyspace"].as_str().unwrap_or("default"),
         "sink_uri":mask(&feed.sink_uri),"create_time":feed.created_at,

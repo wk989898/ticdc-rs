@@ -6,6 +6,23 @@ use object_store::{
     ClientOptions, RetryConfig,
 };
 use std::time::Duration;
+pub(crate) fn native_option(key: &str) -> bool {
+    matches!(
+        key,
+        "provider"
+            | "access-key"
+            | "secret-access-key"
+            | "session-token"
+            | "role-arn"
+            | "external-id"
+            | "storage-class"
+            | "sse"
+            | "sse-kms-key-id"
+            | "use-accelerate-endpoint"
+            | "acl"
+    )
+}
+
 pub(crate) fn validate(uri: &str) -> Result<()> {
     Config::parse(uri)?;
     Ok(())
@@ -18,6 +35,7 @@ struct Config {
     region: Option<String>,
     allow_http: bool,
     path_style: bool,
+    native_options: bool,
 }
 impl Config {
     fn parse(uri: &str) -> Result<Self> {
@@ -43,7 +61,9 @@ impl Config {
             region: None,
             allow_http: false,
             path_style: true,
+            native_options: false,
         };
+        let mut http = false;
         let mut seen = std::collections::HashSet::new();
         for (key, value) in url.query_pairs() {
             ensure!(seen.insert(key.to_string()), "duplicate S3 option {key}");
@@ -58,28 +78,42 @@ impl Config {
                             && endpoint.fragment().is_none(),
                         "invalid S3 endpoint"
                     );
+                    http = endpoint.scheme() == "http";
                     config.endpoint = Some(value.to_string());
                 }
                 "region" => config.region = Some(value.to_string()),
                 "allow-http" => config.allow_http = value.parse()?,
                 "force-path-style" => config.path_style = value.parse()?,
-                _ => anyhow::bail!("unsupported S3 option {key}; use AWS environment credentials"),
+                key if native_option(key) => config.native_options = true,
+                _ => anyhow::bail!("unsupported S3 option {key}"),
             }
         }
         ensure!(
-            config.allow_http
-                || !config
-                    .endpoint
-                    .as_ref()
-                    .is_some_and(|s| s.starts_with("http:")),
+            config.allow_http || !http,
             "HTTP S3 endpoints require allow-http=true"
         );
+        if config.native_options {
+            crate::s3_native::validate(uri)?;
+        }
         Ok(config)
     }
 }
 
-pub(crate) fn builder(uri: &str) -> Result<(AmazonS3Builder, String)> {
+pub(crate) async fn builder(
+    uri: &str,
+) -> Result<(AmazonS3Builder, String, object_store::Attributes)> {
     let config = Config::parse(uri)?;
+    let mut attributes = object_store::Attributes::new();
+    if config.native_options {
+        let (builder, native) = crate::s3_native::builder_with_http(uri, config.allow_http).await?;
+        if !native.storage_class.is_empty() {
+            attributes.insert(
+                object_store::Attribute::StorageClass,
+                native.storage_class.into(),
+            );
+        }
+        return Ok((builder, native.prefix, attributes));
+    }
     let mut builder = AmazonS3Builder::from_env()
         .with_bucket_name(config.bucket)
         .with_allow_http(config.allow_http)
@@ -101,5 +135,5 @@ pub(crate) fn builder(uri: &str) -> Result<(AmazonS3Builder, String)> {
     if let Some(region) = config.region {
         builder = builder.with_region(region);
     }
-    Ok((builder, config.prefix))
+    Ok((builder, config.prefix, attributes))
 }

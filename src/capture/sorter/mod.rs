@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
     path::{Path, PathBuf},
     sync::{
@@ -307,18 +307,24 @@ impl ScanWindow {
     }
 }
 
-// Only initialized regions use the in-memory fast path. The entry key
-// contains region, start TSO and record key, just like the disk matcher.
+// During initialization and live capture the entry key contains Region,
+// start TSO and record key, just like the disk matcher.
 #[derive(Default)]
 struct LivePrewrites {
-    // Set before every disk prewrite, including initialization and spills.
-    // A rollback can only make this hint more conservative.
-    may_have_disk_rows: bool,
-    rows: BTreeMap<Vec<u8>, EventRow>,
+    // Highest (start TSO, Region-prefixed key) ever spilled. Ordered
+    // overflow can append directly, even within a single large transaction.
+    disk_through: Option<(u64, Vec<u8>)>,
+    rows: HashMap<Vec<u8>, EventRow>,
     bytes: usize,
 }
 
 impl LivePrewrites {
+    fn may_be_on_disk(&self, start_ts: u64, key: &[u8]) -> bool {
+        self.disk_through
+            .as_ref()
+            .is_some_and(|(ts, last)| (start_ts, key) <= (*ts, last.as_slice()))
+    }
+
     fn cost(key: &[u8], row: &EventRow) -> usize {
         // Includes node overhead, the stored key and the row's owned buffers.
         512 + key.len() + row.key.capacity() + row.value.capacity() + row.old_value.capacity()
@@ -332,12 +338,15 @@ impl LivePrewrites {
 
     fn clear_region(&mut self, region: u64) {
         let start = storage::key(Index::Prewrite, &[&region.to_be_bytes()]);
-        while let Some((key, _)) = self.rows.range(start.clone()..).next() {
+        // Region retirement is rare. Keep the two point operations per
+        // live row cheap, and scan only the bounded prewrite cache here.
+        self.rows.retain(|key, row| {
             if !key.starts_with(&start) {
-                break;
+                return true;
             }
-            self.take(&key.clone());
-        }
+            self.bytes -= Self::cost(key, row);
+            false
+        });
     }
 }
 
@@ -370,12 +379,10 @@ pub struct Store {
     db: Arc<storage::Database>,
     usage: storage::Usage,
     disk_sample: Option<DiskSample>,
-    // Only the most recent commit can use the single-group duplicate fast path.
-    latest_group: Option<(u64, Option<(u64, u8)>)>,
-    frame_max: Option<u64>,
-    // Owned by the active transaction between begin and finish. Discard
-    // its hints with the transaction on any failed write or rollback.
-    recent: events::RecentKeys,
+    // Advances on every write attempt. A discarded frame can only cause
+    // an extra range scan, never a false proof that a prefix is empty.
+    latest_commit: HashMap<u64, u64>,
+    writes: events::Writes,
     live_prewrites: LivePrewrites,
     // The committed range strictly below this TSO has already been cleaned.
     cleaned_before: u64,
@@ -652,9 +659,8 @@ impl Store {
             plan_writer_through: None,
             usage: Default::default(),
             disk_sample: None,
-            latest_group: None,
-            frame_max: None,
-            recent: Default::default(),
+            latest_commit: HashMap::new(),
+            writes: Default::default(),
             live_prewrites: LivePrewrites::default(),
             cleaned_before: 0,
             spec,
@@ -691,9 +697,8 @@ impl Store {
             plan_writer_through: None,
             usage: Default::default(),
             disk_sample: None,
-            latest_group: None,
-            frame_max: None,
-            recent: Default::default(),
+            latest_commit: HashMap::new(),
+            writes: Default::default(),
             live_prewrites: LivePrewrites::default(),
             cleaned_before: 0,
             spec: Spec {
@@ -734,11 +739,24 @@ impl Store {
 
     pub(crate) async fn memory_budget(&mut self, memory: u64) -> Result<()> {
         self.delivery_page = None;
+        if memory < self.spec.memory_quota_bytes {
+            *self.writes() = events::Writes::default();
+        }
         self.spec.memory_quota_bytes = memory;
         Ok(())
     }
 
     pub(crate) async fn live_prewrite(&mut self, region: u64, row: EventRow) -> Result<()> {
+        let budget = (self.spec.memory_quota_bytes / 16).min(8 << 20) as usize;
+        self.cache_prewrite(region, row, budget).await
+    }
+
+    #[cfg(test)]
+    async fn prewrite(&mut self, region: u64, row: &EventRow) -> Result<()> {
+        self.cache_prewrite(region, row.clone(), 0).await
+    }
+
+    async fn cache_prewrite(&mut self, region: u64, row: EventRow, budget: usize) -> Result<()> {
         ensure!(!self.read_only, "attempt to write a read-only source cache");
         let key = Self::region_key(Index::Prewrite, region, &row);
         let previous = self.live_prewrites.rows.get(&key);
@@ -748,39 +766,34 @@ impl Store {
         let bytes = self.live_prewrites.bytes
             - previous.map_or(0, |old| LivePrewrites::cost(&key, old))
             + LivePrewrites::cost(&key, &row);
-        let budget = (self.spec.memory_quota_bytes / 16).min(8 << 20) as usize;
-        // A prewrite from initialization or an earlier spill must keep
-        // matching on disk, even if memory has since become available.
-        if bytes <= budget
-            && (previous.is_some()
-                || !self.live_prewrites.may_have_disk_rows
-                || !self.db.contains(self.tx.as_ref(), &key)?)
-        {
+        // Only a possible replay of a spill needs the old payload to check
+        // generation and heartbeat semantics. Never probe for presence first.
+        let possible = self.live_prewrites.may_be_on_disk(row.start_ts, &key);
+        let old = if previous.is_none() && possible {
+            self.get(&key)?
+        } else {
+            None
+        };
+        if let Some(old) = &old {
+            let prewrite = self.decode_row(old).context("corrupt cached prewrite")?;
+            if keep_prewrite(&prewrite, &row) {
+                return Ok(());
+            }
+        } else if bytes <= budget {
             self.live_prewrites.rows.insert(key, row);
             self.live_prewrites.bytes = bytes;
             return Ok(());
         }
-        self.prewrite(region, &row).await?;
-        self.live_prewrites.take(&key);
-        Ok(())
-    }
-
-    pub async fn prewrite(&mut self, region: u64, row: &EventRow) -> Result<()> {
-        self.live_prewrites.may_have_disk_rows = true;
-        ensure!(!self.read_only, "attempt to write a read-only source cache");
-        let key = Self::region_key(Index::Prewrite, region, row);
-        let old = self.get(&key)?;
-        if let Some(old) = &old {
-            let prewrite = self.decode_row(old).context("corrupt cached prewrite")?;
-            if keep_prewrite(&prewrite, row) {
-                return Ok(());
-            }
-        }
-        let raw = self.encode_row(row).await?.bytes;
+        let raw = self.encode_row(&row).await?.bytes;
         self.mutate(|db, tx, budget| {
             db.put_known(tx, &key, old.as_ref().map(|v| v.len()), raw, budget)
         })
-        .await
+        .await?;
+        self.live_prewrites.take(&key);
+        if !possible {
+            self.live_prewrites.disk_through = Some((row.start_ts, key));
+        }
+        Ok(())
     }
 
     pub(crate) fn dispatch_view(
@@ -937,6 +950,12 @@ impl Store {
     }
 
     fn cache_delivery_plan(&mut self, row: &EventRow, plan: u8) {
+        let table = if self.transaction_order {
+            0
+        } else {
+            events::table(&row.key)
+        };
+        self.writes().planned((row.commit_ts, table), &row.key);
         #[cfg(test)]
         {
             self.delivery_updates += 1;
@@ -989,6 +1008,13 @@ impl Store {
         self.write_event(row, replacing, size, value).await
     }
 
+    fn writes(&mut self) -> &mut events::Writes {
+        match &mut self.tx {
+            Some(tx) => &mut tx.writes,
+            None => &mut self.writes,
+        }
+    }
+
     async fn write_event(
         &mut self,
         row: &EventRow,
@@ -1003,80 +1029,67 @@ impl Store {
         self.cursor = None;
         let txn = self.transaction_order;
         let table = if txn { 0 } else { events::table(&row.key) };
-        if !txn && !self.db.tables.read().unwrap().contains(&table) {
-            self.db.tables.write().unwrap().insert(table);
-        }
-        let key = events::key(txn, row);
-        let group = (row.start_ts, events::operation(row));
-        let fresh = self.latest_group.is_none_or(|(max, _)| ts > max);
-        let single_group = self.latest_group == Some((ts, Some(group)));
-        if fresh {
-            self.latest_group = Some((ts, Some(group)));
-        } else if !single_group && self.latest_group.is_some_and(|(max, _)| max == ts) {
-            self.latest_group = Some((ts, None));
-        }
-        let prefix = (table, ts);
-        let unseen = match &mut self.tx {
-            Some(tx) => tx.recent.observe(prefix, &row.key, fresh),
-            // Standalone writes must also mark keys so that the next frame
-            // cannot mistake a committed row for an unseen key.
-            None => self.recent.observe(prefix, &row.key, fresh),
-        };
-        let old = if fresh || unseen {
-            None
-        } else if single_group {
-            let value = match &self.tx {
-                Some(tx) if self.frame_max.is_none_or(|max| ts > max) => {
-                    self.db.pending_value(tx, &key)
+        let fresh = match self.latest_commit.entry(table) {
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                if !txn {
+                    self.db.tables.write().unwrap().insert(table);
                 }
-                _ => self.get(&key)?,
-            };
-            value.map(|v| (key.clone(), v))
-        } else {
-            // Only a complete prefix miss can initialize the filter. A miss
-            // for one record alone says nothing about other keys at this TSO.
-            let empty = self.frame_max.is_none_or(|max| ts > max)
-                && self.tx.as_ref().is_some_and(|tx| {
-                    !self.db.pending_prefix(tx, &key[..if txn { 9 } else { 17 }])
-                });
-            let lookup = if empty {
-                events::Lookup::EmptyPrefix
-            } else {
-                events::lookup(
-                    &self.db,
-                    &mut self.db.view(self.tx.as_mut())?,
-                    txn,
-                    ts,
-                    &row.key,
-                )?
-            };
-            if matches!(lookup, events::Lookup::EmptyPrefix) {
-                if let Some(tx) = &mut self.tx {
-                    tx.recent.observe(prefix, &row.key, true);
-                }
+                slot.insert(ts);
+                true
             }
-            lookup.row()
+            std::collections::hash_map::Entry::Occupied(mut slot) if ts > *slot.get() => {
+                slot.insert(ts);
+                true
+            }
+            _ => false,
+        };
+        let key = events::key(txn, row);
+        let commit = (ts, table);
+        let budget = (self.spec.memory_quota_bytes / 16).min(8 << 20) as usize;
+        let mut loaded = None;
+        let old = if fresh {
+            None
+        } else if let Some(page) = self.writes().cached(commit, &row.key) {
+            page.previous(&row.key)
+        } else {
+            let page = events::Page::load(
+                &self.db,
+                &self.db.view(self.tx.as_mut())?,
+                txn,
+                ts,
+                &row.key,
+                budget / 2,
+                self.may_have_plans,
+            )?;
+            let prior = page.previous(&row.key);
+            loaded = Some(page);
+            prior
         };
         if !replacing && old.is_some() {
             return Err(failure(
                 "duplicate (commit TSO, record key) in dispatcher stream",
             ));
         }
-        let old = old
-            .map(|(k, v)| Event::parse(txn, k.into(), v))
-            .transpose()?;
         let mut discard = None;
-        if let Some(old) = &old {
-            if old.key.as_ref() == key && old.value.as_ref() == value {
+        let mut saved = events::Stored::new(row, size, value.len());
+        if let Some(len) = old.and_then(|row| row.plan_len) {
+            // Only replay of a planned row needs the old image. The same
+            // logical event may have different compression or encryption.
+            let prior = events::lookup(
+                &self.db,
+                &self.db.view(self.tx.as_mut())?,
+                txn,
+                ts,
+                &row.key,
+            )?
+            .context("missing sorter event for delivery plan")?;
+            if prior.key.as_ref() == key && prior.value.as_ref() == value {
                 return Ok(());
             }
-            if self.may_have_plans {
-                let plan = Self::row_key(Index::Delivery, ts, &row.key);
-                if let Some(saved) = self.get(&plan)? {
-                    if self.decode_row(old.payload())? != *row {
-                        discard = Some((plan, saved.len()));
-                    }
-                }
+            if self.decode_row(prior.payload())? != *row {
+                discard = Some((Self::row_key(Index::Delivery, ts, &row.key), len));
+            } else {
+                saved.plan_len = Some(len);
             }
         }
         self.mutate(|db, tx, budget| {
@@ -1086,11 +1099,11 @@ impl Store {
             let mut previous = None;
             if let Some(old) = old {
                 tx.usage.bytes -= old.size;
-                if old.key.as_ref() == key {
-                    previous = Some(old.value.len());
+                if old.start == saved.start && old.rank == saved.rank {
+                    previous = Some(old.len);
                 } else {
                     // A replay can change the start TSO or operation rank.
-                    db.remove_known(tx, old.key.into_vec(), old.value.len())?;
+                    db.remove_known(tx, old.key(txn, ts, &row.key), old.len)?;
                 }
             } else {
                 tx.usage.rows += 1;
@@ -1099,7 +1112,10 @@ impl Store {
             tx.usage.bytes += size;
             Ok(())
         })
-        .await
+        .await?;
+        self.writes()
+            .record(commit, &row.key, saved, budget, loaded);
+        Ok(())
     }
 
     pub async fn committed(&mut self, row: &EventRow) -> Result<()> {
@@ -1207,7 +1223,12 @@ impl Store {
             row.old_value = prewrite.old_value;
             return Ok(Some(row));
         }
-        if let Some(raw) = self.get(&key)? {
+        let spilled = if self.live_prewrites.may_be_on_disk(row.start_ts, &key) {
+            self.get(&key)?
+        } else {
+            None
+        };
+        if let Some(raw) = spilled {
             let prewrite = self.decode_row(&raw).context("corrupt cached prewrite")?;
             row.value = prewrite.value;
             row.old_value = prewrite.old_value;
@@ -1224,7 +1245,9 @@ impl Store {
 
     pub async fn rollback(&mut self, region: u64, row: &EventRow) -> Result<()> {
         let key = Self::region_key(Index::Prewrite, region, row);
-        if self.live_prewrites.take(&key).is_some() {
+        if self.live_prewrites.take(&key).is_some()
+            || !self.live_prewrites.may_be_on_disk(row.start_ts, &key)
+        {
             return Ok(());
         }
         self.mutate(|db, tx, _| db.remove(tx, key)).await
@@ -1285,8 +1308,11 @@ impl Store {
             rollbacks.start.push(0);
             for (key, value) in entries {
                 let prewrite = storage::key(Index::Prewrite, &[&key[1..]]);
+                let in_memory = self.live_prewrites.take(&prewrite).is_some();
                 self.mutate(|db, tx, _| {
-                    db.remove(tx, prewrite)?;
+                    if !in_memory {
+                        db.remove(tx, prewrite)?;
+                    }
                     db.remove_known(tx, key.into_vec(), value.len())
                 })
                 .await?;
@@ -1910,9 +1936,8 @@ impl Store {
                             ts,
                             after,
                         )?
-                        .row()
                         .context("source cache scan cursor is absent")?
-                        .0;
+                        .key;
                         &cursor
                     }
                 },
@@ -2022,6 +2047,9 @@ impl Store {
         through: u64,
         mut before_remove: impl FnMut(u64),
     ) -> Result<u64> {
+        // A partial span can leave other keys in the same commit. Reload
+        // from the merged view if that commit is subsequently replayed.
+        self.writes().retire(through);
         let mut scan = Scan::new(self.transaction_order, self.cleaned_before, through);
         scan.table = span.map(|s| s.table_id as u64);
         let mut retired = 0;
@@ -2216,16 +2244,15 @@ impl Store {
             "source cache already writing or read-only"
         );
         self.delivery_page = None;
-        self.frame_max = self.latest_group.map(|(ts, _)| ts);
         let mut tx = self.db.begin(self.usage)?;
-        tx.recent = std::mem::take(&mut self.recent);
+        tx.writes = std::mem::take(&mut self.writes);
         self.tx = Some(tx);
         Ok(())
     }
 
     pub async fn finish(&mut self) -> Result<()> {
         let mut tx = self.tx.take().context("no active source sorter batch")?;
-        let recent = std::mem::take(&mut tx.recent);
+        let writes = std::mem::take(&mut tx.writes);
         let started = Instant::now();
         let committed = self.db.commit(tx).await;
         let bytes = committed
@@ -2248,7 +2275,7 @@ impl Store {
             bytes,
         );
         self.usage = committed?;
-        self.recent = recent;
+        self.writes = writes;
         #[cfg(feature = "failpoints")]
         if self._files.encryption.is_some()
             && self.usage.bytes >= *LARGE_TXN_THRESHOLD.get().unwrap_or(&usize::MAX) as u64
@@ -3721,13 +3748,13 @@ mod presence_tests {
     }
 
     #[tokio::test]
-    async fn recent_keys_survive_commits_but_not_rejected_frames() -> Result<()> {
+    async fn write_windows_survive_commits_but_not_rejected_frames() -> Result<()> {
         let root = directory();
         let mut store = Store::open(&root, "frames", Spec::default(), Arc::default()).await?;
         let first = row(1, 100);
         store.received_batch(std::slice::from_ref(&first)).await?;
         // The committed prefix is still tracked between frames.
-        assert!(store.recent.observe((0, 100), &row(2, 100).key, false));
+        assert!(store.writes.cached((100, 0), &row(2, 100).key).is_some());
         let mut standalone = row(3, 100);
         standalone.start_ts = 10;
         store.received(&standalone).await?;
@@ -3740,7 +3767,7 @@ mod presence_tests {
             .await
             .is_err());
         assert!(store.tx.is_none());
-        assert!(!store.recent.observe((0, 100), &row(5, 100).key, false));
+        assert!(store.writes.cached((100, 0), &row(5, 100).key).is_none());
         store
             .received_batch(std::slice::from_ref(&rejected))
             .await?;
@@ -3774,7 +3801,7 @@ mod presence_tests {
         assert_eq!(batch.len(), 3);
         assert!(batch.contains(&duplicate));
 
-        // A miss for one key in an existing prefix must not seed an empty filter.
+        // A miss for one key says nothing about the other keys in a prefix.
         store.begin().await?;
         store.write_pending(&row(7, 100), false).await?;
         assert!(store.write_pending(&row(2, 100), false).await.is_err());
@@ -3997,6 +4024,163 @@ mod transaction_tests {
 
     async fn open(root: &Path, name: &str) -> Result<Store> {
         Store::open(root, name, Spec::default(), Arc::default()).await
+    }
+
+    #[tokio::test]
+    async fn large_ordered_commits_across_frames_need_no_storage_reads() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        for txn in [false, true] {
+            let mut store = open(&root, if txn { "tx" } else { "table" }).await?;
+            if txn {
+                store.use_transaction_order()?;
+            }
+            // Cross the old filter's capacity and frame boundaries, with
+            // different start TSOs and all three operation ranks at one TSO.
+            for table in [1, 2] {
+                for frame in 0..16 {
+                    store.begin().await?;
+                    for handle in frame * 256..(frame + 1) * 256 {
+                        let mut row = record(table, 100, handle);
+                        match handle % 3 {
+                            0 => row.op_type = 2,
+                            1 => row.old_value = vec![1],
+                            _ => row.start_ts -= 1,
+                        }
+                        store.live_prewrite(table, row.clone()).await?;
+                        row.value.clear();
+                        row.old_value.clear();
+                        let ready = store.commit(table, row).await?.unwrap();
+                        store.committed(&ready).await?;
+                    }
+                    store.finish().await?;
+                }
+            }
+            assert_eq!(store.usage.rows, 8192);
+            assert_eq!(store.db.point_reads.load(Ordering::Relaxed), 0);
+            assert_eq!(store.db.range_reads.load(Ordering::Relaxed), 0);
+            store.acknowledge(100).await?;
+            assert_eq!(store.usage.live, 0);
+        }
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn replay_pages_merge_operation_groups_and_pending_changes_without_gets() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        for txn in [false, true] {
+            let mut store = open(&root, if txn { "tx" } else { "table" }).await?;
+            if txn {
+                store.use_transaction_order()?;
+            }
+            let mut rows: Vec<_> = (0..1024).map(|i| record(1, 100, i)).collect();
+            for (i, row) in rows.iter_mut().enumerate() {
+                match i % 3 {
+                    0 => row.op_type = 2,
+                    1 => row.old_value = vec![1],
+                    _ => row.start_ts -= 1,
+                }
+            }
+            store.received_batch(&rows).await?;
+            // Evict the writer window. One page cannot hold the whole TSO.
+            store.memory_budget(2 << 20).await?;
+            store.begin().await?;
+            for row in &mut rows {
+                row.start_ts = 90;
+                row.op_type = 1;
+                row.value.extend_from_slice(b"changed");
+                store.committed(row).await?;
+            }
+            assert!(store.db.range_reads.load(Ordering::Relaxed) < 100);
+            assert!(store.received(&rows[0]).await.is_err());
+            store.finish().await?;
+            assert_eq!(store.db.point_reads.load(Ordering::Relaxed), 0);
+            assert_eq!(store.usage.rows, rows.len() as u64);
+            assert_eq!(
+                store.usage.bytes,
+                rows.iter().map(|r| r.encoded_len() as u64).sum::<u64>()
+            );
+            let mut window = ScanWindow::new(None, 100);
+            let mut actual = Vec::new();
+            while let Some(batch) = window.next(&mut store, None).await? {
+                actual.extend(batch);
+            }
+            rows.sort_by_key(|row| events::key(txn, row));
+            assert_eq!(actual, rows);
+            store.acknowledge(100).await?;
+            assert_eq!(store.usage.live, 0);
+        }
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn ordered_spills_append_without_a_presence_probe() -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let mut store = open(&root, "spills").await?;
+        store.memory_budget(16 << 10).await?;
+        let mut rows = Vec::new();
+        for frame in 0..4 {
+            store.begin().await?;
+            for handle in frame * 64..(frame + 1) * 64 {
+                let mut row = record(1, 100, handle);
+                row.value = vec![handle as u8; 2048];
+                store.live_prewrite(1, row.clone()).await?;
+                rows.push(row);
+            }
+            store.finish().await?;
+        }
+        assert!(store.live_prewrites.rows.is_empty());
+        assert_eq!(store.db.point_reads.load(Ordering::Relaxed), 0);
+        assert_eq!(store.db.range_reads.load(Ordering::Relaxed), 0);
+        store.begin().await?;
+        for expected in rows {
+            let mut commit = expected.clone();
+            commit.value.clear();
+            assert_eq!(store.commit(1, commit).await?, Some(expected));
+        }
+        store.finish().await?;
+        assert_eq!(store.usage.live, 0);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn late_disk_prewrites_keep_the_highest_start_and_leave_newer_rows_in_memory(
+    ) -> Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let mut store = open(&root, "late-prewrite").await?;
+        let mut high = record(1, 200, 1);
+        high.generation = 2;
+        let late = record(1, 100, 1);
+        let fresh = record(1, 201, 1);
+        assert!(store.live_prewrites.disk_through.is_none());
+        store.prewrite(1, &high).await?;
+        store.prewrite(1, &late).await?;
+        assert!(store
+            .live_prewrites
+            .may_be_on_disk(high.start_ts, &Store::region_key(Index::Prewrite, 1, &high)));
+        assert!(!store.live_prewrites.may_be_on_disk(
+            fresh.start_ts,
+            &Store::region_key(Index::Prewrite, 1, &fresh)
+        ));
+        let mut stale = high.clone();
+        stale.value = vec![8; 128];
+        stale.generation = 1;
+        store.live_prewrite(1, stale).await?;
+        store.live_prewrite(1, fresh.clone()).await?;
+        assert_eq!(store.live_prewrites.rows.len(), 1);
+        for expected in [fresh, late, high] {
+            let mut commit = expected.clone();
+            commit.value.clear();
+            assert_eq!(store.commit(1, commit).await?, Some(expected));
+        }
+        assert_eq!(store.live_prewrites.bytes, 0);
+        assert_eq!(store.prewrite_count()?, 0);
+        drop(store);
+        fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     #[tokio::test]

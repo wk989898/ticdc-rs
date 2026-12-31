@@ -170,7 +170,10 @@ impl Probe {
 // A successful SELECT takes a transactional metadata lock before we inspect
 // the definition. Even a cache hit must hold that lock until COMMIT. Never
 // infer target schema stability from the upstream catalog or an elapsed TTL.
-async fn definition(down: &mut MySqlConnection, table: &Table) -> Result<Option<[u8; 32]>> {
+pub(crate) async fn definition(
+    down: &mut MySqlConnection,
+    table: &Table,
+) -> Result<Option<[u8; 32]>> {
     let name = table.target_qualified();
     let probe = format!("SELECT 1 FROM {name} LIMIT 0");
     if let Err(error) = sqlx::Executor::execute(&mut *down, probe.as_str()).await {

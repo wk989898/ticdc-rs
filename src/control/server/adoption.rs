@@ -1,4 +1,4 @@
-//! Startup import of native SQL feeds under the owner and manifest CAS.
+//! Startup import of native feeds under the owner and manifest CAS.
 use super::*;
 use crate::presence::Record;
 use crate::source::KeyspaceIdentity;
@@ -12,10 +12,11 @@ fn source_record(info: &Value, source: u64) -> bool {
             .is_some_and(crate::native_create::is_project_version)
 }
 
-fn selected(info: &Value, source: u64) -> bool {
+fn selected(info: &Value, source: u64, name: &str) -> bool {
     source_record(info, source)
         && info["namespace"].as_str().unwrap_or("default") == "default"
-        && info["id"].is_null()
+        && (info["keyspace-id"].is_null() || info["keyspace-id"].as_u64() == Some(0))
+        && verify_identity(info, "default", name).is_ok()
 }
 
 fn info_path<'a>(key: &'a [u8], prefix: &[u8]) -> Option<(&'a str, &'a str)> {
@@ -39,6 +40,13 @@ fn scoped_identity(info: &Value, space: &str, name: &str) -> Result<KeyspaceIden
         id != 0,
         "NextGen adoption requires a nonzero native keyspace ID"
     );
+    verify_identity(info, space, name)?;
+    Ok(scope)
+}
+
+// Older TiFlow records use the lookup name. New-architecture records
+// carry an immutable GID even on Classic. Never invent a replacement for it.
+fn verify_identity(info: &Value, space: &str, name: &str) -> Result<()> {
     if !info["id"].is_null() {
         let display = &info["id"]["display"];
         let embedded_space = display["keyspace"]
@@ -55,7 +63,7 @@ fn scoped_identity(info: &Value, space: &str, name: &str) -> Result<KeyspaceIden
             "native record has a zero GID"
         );
     }
-    Ok(scope)
+    Ok(())
 }
 
 fn scoped_status(info: &Value, status: &Value) -> Result<()> {
@@ -114,7 +122,7 @@ fn baseline(
     );
     ensure!(matches!(info["state"].as_str(), Some("normal" | "stopped"))
         && info["error"].is_null() && info["warning"].is_null(),
-        "[CDC:ErrRustUnsupportedFeature]legacy adoption requires a normal or stopped SQL feed without errors");
+        "[CDC:ErrRustUnsupportedFeature]legacy adoption requires a normal or stopped feed without errors");
     Ok(())
 }
 
@@ -166,7 +174,7 @@ impl Manager {
                     let Some(info) = decode_info(&record) else {
                         continue;
                     };
-                    if selected(&info, source) {
+                    if selected(&info, source, &name) {
                         ensure!(
                             crate::native_create::valid_id(&name),
                             "invalid legacy feed lookup key"
@@ -269,7 +277,7 @@ impl Manager {
                 .as_deref()
                 .context("legacy status checkpoint is missing")?,
         )?;
-        if keyspace.is_some() {
+        if keyspace.is_some() || !info["id"].is_null() {
             scoped_status(&info, &status)?;
             if info["id"].is_null() {
                 info["id"] = json!({"display":{"name":name,"keyspace":space},"id":crate::native_create::Gid::new()});
@@ -278,7 +286,7 @@ impl Manager {
         let loaded =
             native_metadata::legacy::load(&info, &status, &name, crate::native_create::Gid::new())?;
         ensure!(
-            loaded.name == name && loaded.lookup_identity_used == keyspace.is_none(),
+            loaded.name == name && loaded.lookup_identity_used == info["id"].is_null(),
             "native lookup identity changed"
         );
         let captures = shared
@@ -321,9 +329,12 @@ impl Manager {
             .as_str()
             .context("missing legacy sink-uri")?
             .to_owned();
+        let pd_sink = crate::kafka::is_kafka(&uri)
+            || crate::pulsar::is_pulsar(&uri)
+            || crate::storage::is_storage(&uri);
         ensure!(
-            crate::sql_sink::is_sql(&uri),
-            "[CDC:ErrRustUnsupportedFeature]legacy adoption currently requires a SQL sink"
+            crate::sql_sink::is_sql(&uri) || pd_sink,
+            "[CDC:ErrRustUnsupportedFeature]adoption requires SQL, Kafka, Pulsar or object storage"
         );
         crate::sink_plugin::require_for_uri(&uri)?;
         let bound = crate::config_binding::bind_update(&serde_json::to_vec(
@@ -332,14 +343,28 @@ impl Manager {
         let prepared =
             crate::replica_validation::prepare(&bound, crate::preflight_storage::check).await?;
         crate::native_create::runtime_guard(&prepared.replica, &uri).await?;
-        ensure!(
-            crate::native_create::redo(&prepared.replica, &uri)?.is_none(),
-            "[CDC:ErrRustUnsupportedFeature]legacy redo adoption is not implemented"
-        );
-        let downstream = crate::sql_batch::project(&uri, &prepared.replica)?;
-        crate::sql_sink::check_server_timezone(&downstream)?;
-        let mut connection = crate::sql_sink::connect(&downstream).await?;
-        crate::resume::check_target(&mut connection, source).await?;
+        // Start a separate archive at the *delivered* checkpoint. Never
+        // append to Go's files or skip input up to its redo resolved-ts.
+        let redo = crate::native_create::redo(&prepared.replica, &uri)?;
+        let generation = redo
+            .as_ref()
+            .map(|_| crate::redo::managed::unique_id())
+            .transpose()?;
+        let (downstream, kafka, pulsar, storage) = if pd_sink {
+            let spec = crate::mq::Spec::native(&uri, &prepared.replica)?.with_cluster_id(cluster);
+            match spec {
+                crate::mq::Spec::Kafka(kafka) => (None, Some(*kafka), None, None),
+                crate::mq::Spec::Pulsar(pulsar) => (None, None, Some(*pulsar), None),
+                crate::mq::Spec::Storage(storage) => (None, None, None, Some(*storage)),
+                _ => anyhow::bail!("missing native broker binding"),
+            }
+        } else {
+            let downstream = crate::sql_batch::project(&uri, &prepared.replica)?;
+            crate::sql_sink::check_server_timezone(&downstream)?;
+            let mut connection = crate::sql_sink::connect(&downstream).await?;
+            crate::resume::check_target(&mut connection, source).await?;
+            (Some(downstream), None, None, None)
+        };
         let filter = crate::native_create::filter(&prepared.replica)?;
         let mut sorter = self.base.sorter.clone();
         sorter.memory_quota_bytes = prepared.replica["memory_quota"]
@@ -350,7 +375,7 @@ impl Manager {
         let native = crate::native_create::Feed {
             ordered_transactions: false,
             sink_uri: uri,
-            downstream: Some(downstream),
+            downstream,
             replica: prepared.replica.clone(),
             created_at: info["create-time"]
                 .as_str()
@@ -371,18 +396,19 @@ impl Manager {
             Entry {
                 id: name.clone(),
                 native: Some(native),
+                pd_sink,
                 mq_rebind: None,
                 storage_scope_update: None,
                 broker_scope_update: None,
                 keyspace,
                 table: String::new(),
                 filter: Some(filter),
-                redo: None,
-                generation: None,
+                redo,
+                generation,
                 draining: false,
-                kafka: None,
-                pulsar: None,
-                storage: None,
+                kafka,
+                pulsar,
+                storage,
                 sink_plugin: None,
                 force_replicate: prepared.replica["force_replicate"]
                     .as_bool()
@@ -418,7 +444,7 @@ impl Manager {
             log::warn!("legacy admission GC lease retains bounded protection: {error:#}");
         }
         log::info!(
-            "adopted native SQL changefeed {id} at checkpoint {}",
+            "adopted native changefeed {id} at checkpoint {}",
             loaded.checkpoint_ts
         );
         Ok(())
@@ -440,20 +466,45 @@ mod tests {
         let row = sample();
         let info = &row["info"];
         let source = info["upstream-id"].as_u64().unwrap();
-        assert!(selected(info, source));
-        assert!(!selected(info, source + 1));
+        assert!(selected(info, source, "sample"));
+        assert!(!selected(info, source + 1, "sample"));
         for (field, value) in [
             ("namespace", json!("other")),
+            ("keyspace-id", json!(42)),
             ("id", json!({"display":{"name":"other"}})),
             ("creator-version", json!(crate::native_create::VERSION)),
             ("creator-version", json!("v8.5.8-rust.0.1.0")),
         ] {
             let mut foreign = info.clone();
             foreign[field] = value;
-            assert!(!selected(&foreign, source));
+            assert!(!selected(&foreign, source, "sample"));
         }
-        assert!(!selected(&Value::Null, source));
+        assert!(!selected(&Value::Null, source, "sample"));
     }
+    #[test]
+    fn classic_new_arch_identity_matches_path_and_retains_gid() {
+        let mut row = sample();
+        let info = &mut row["info"];
+        let source = info["upstream-id"].as_u64().unwrap();
+        info["id"] = json!({"display":{"name":"main","keyspace":"default","namespace":"default"},"id":{"high":7,"low":11}});
+        assert!(selected(info, source, "main"));
+        assert!(!selected(info, source, "other"));
+        let loaded = native_metadata::legacy::load(
+            info,
+            &Value::Null,
+            "main",
+            crate::native_create::Gid::new(),
+        )
+        .unwrap();
+        assert!(!loaded.lookup_identity_used);
+        assert_eq!((loaded.gid.high, loaded.gid.low), (7, 11));
+        info["id"]["display"]["keyspace"] = json!("other");
+        assert!(!selected(info, source, "main"));
+        info["id"]["display"]["keyspace"] = json!("default");
+        info["id"]["id"] = json!({"high":0,"low":0});
+        assert!(!selected(info, source, "main"));
+    }
+
     #[test]
     fn legacy_baseline_requires_saved_checkpoint_and_keeps_paused_state() {
         let row = sample();

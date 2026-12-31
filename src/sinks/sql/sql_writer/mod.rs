@@ -413,7 +413,15 @@ async fn attempt(
     }.await;
     match result {
         Ok(rows) => {
+            let committing = Instant::now();
             let committed = tx.commit().await;
+            log::debug!(
+                "SQL COMMIT timing feed={} end={} rows={rows} elapsed_us={} success={}",
+                session.feed,
+                session.end.unwrap_or_default(),
+                committing.elapsed().as_micros(),
+                committed.is_ok()
+            );
             if let Err(error) = control.sql_transport.finish_attempt(down).await {
                 down.abort();
                 log::warn!("SQL statement cleanup after COMMIT failed: {error:#}");
@@ -673,20 +681,37 @@ impl Rows<'_> {
             {
                 continue;
             }
-            if table
-                .physical
-                .iter()
-                .any(|id| control.recovery.positions.contains_key(id))
-                && !control.recovery.deferred(table, self.end)
-                && !control.deferred_tables.contains(&table.qualified)
-                && !control.event_filter.can_ignore_ddl(table)
-            {
+            if needs_recovery_check(table, self.end, control) {
                 crate::bdr::validate_target(down, self.feed, table, control).await?;
             }
         }
         Ok(())
     }
 }
+
+fn needs_recovery_check(table: &Table, end: u64, control: &Control) -> bool {
+    table
+        .physical
+        .iter()
+        .any(|id| control.recovery.positions.contains_key(id))
+        && !control.recovery.deferred(table, end)
+        && !control.deferred_tables.contains(&table.qualified)
+        && !control.event_filter.can_ignore_ddl(table)
+}
+
+// A native span carries a physical recovery position. For a single target
+// one in-transaction check covers both recovery and DML. Keep catalog-wide
+// and DDL recovery before BEGIN, where TiDB exposes the latest job status.
+fn validate_span_in_transaction(tables: &[&Table], end: u64, control: &Control) -> bool {
+    let [table] = tables else { return false };
+    control.native_sql()
+        && (control.allow_missing_targets || control.checkpoint_override)
+        && !control.bdr_mode
+        && control.target_validation_table == Some(table.id)
+        && !control.recovery.positions.contains_key(&0)
+        && needs_recovery_check(table, end, control)
+}
+
 #[async_trait::async_trait]
 impl Batch for Rows<'_> {
     fn post_flush_progress(&self) -> bool {
@@ -711,7 +736,7 @@ impl Batch for Rows<'_> {
                     .authority
                     .as_ref()
                     .context("missing SQL authority")?
-                    .check()
+                    .check_dml()
                     .await?;
             } else {
                 self.check_dispatch_catalog(down).await?;
@@ -720,7 +745,9 @@ impl Batch for Rows<'_> {
                 check_catalog: false,
             };
         }
-        self.validate_recovery(down, control).await?;
+        if !validate_span_in_transaction(self.tables, self.end, control) {
+            self.validate_recovery(down, control).await?;
+        }
         if control.mq.is_none()
             && !control.native_sql()
             && !control
@@ -807,7 +834,19 @@ impl Rows<'_> {
         control: &mut Control,
         pd: &mut Pd,
     ) -> Result<u64> {
-        let count = crate::sql_compaction::stream(
+        let started = Instant::now();
+        let validate_span = validate_span_in_transaction(self.tables, self.end, control);
+        if validate_span {
+            // Even fully filtered batches must satisfy recovery. Recheck on
+            // every retry and never carry validation across a commit.
+            if let Some(pool) = control.sql_transport.pool() {
+                pool.validate_span(tx, self.tables[0]).await?;
+            } else {
+                self.validate_recovery(tx, control).await?;
+            }
+        }
+        let validated = started.elapsed();
+        let count = crate::sql_compaction::stream_range(
             tx,
             self.tables,
             self.jobs,
@@ -816,9 +855,19 @@ impl Rows<'_> {
             self.end,
             control,
             pd,
+            validate_span.then(|| self.tables[0].id),
         )
         .await?;
+        let streamed = started.elapsed();
         control.sql_transport.flush(tx).await?;
+        log::debug!(
+            "SQL DML timing feed={} end={} rows={count} validate_us={} stream_us={} flush_us={}",
+            self.feed,
+            self.end,
+            validated.as_micros(),
+            (streamed - validated).as_micros(),
+            (started.elapsed() - streamed).as_micros()
+        );
         Ok(count)
     }
 }
@@ -2021,6 +2070,53 @@ mod writer_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_single_native_recovery_target_can_share_the_dml_check() {
+        let (_stop, mut control) = Control::new(String::new());
+        let mut table = Table::absent("test", "t");
+        table.id = 8;
+        table.physical = vec![9, 10];
+        let eligible = |control: &Control| validate_span_in_transaction(&[&table], 42, control);
+        control.allow_missing_targets = true;
+        control.target_validation_table = Some(table.id);
+        control.recovery.positions.insert(9, Default::default());
+        assert!(!eligible(&control));
+        control.sql_progress = Some(
+            serde_json::from_value(serde_json::json!({
+                "identity":"test", "name":"native"
+            }))
+            .unwrap(),
+        );
+        assert!(eligible(&control));
+        assert!(!validate_span_in_transaction(
+            &[&table, &table],
+            42,
+            &control
+        ));
+        control.recovery.positions.insert(0, Default::default());
+        assert!(!eligible(&control));
+        control.recovery.positions.remove(&0);
+        control.recovery.positions.entry(10).or_default().ts = 43;
+        assert!(!eligible(&control));
+        control.recovery.positions.remove(&10);
+        control.deferred_tables.insert(table.qualified.clone());
+        assert!(!eligible(&control));
+        control.deferred_tables.clear();
+        // Native handoff retains the override until the checkpoint advances.
+        control.checkpoint_override = true;
+        assert!(eligible(&control));
+        control.allow_missing_targets = false;
+        assert!(eligible(&control));
+        control.checkpoint_override = false;
+        assert!(!eligible(&control));
+        control.allow_missing_targets = true;
+        control.target_validation_table = Some(9);
+        assert!(!eligible(&control));
+        control.target_validation_table = Some(table.id);
+        control.recovery.positions.clear();
+        assert!(!eligible(&control));
+    }
+
     #[test]
     fn expired_child_context_is_terminal_but_socket_timeout_retries() {
         let error = sqlx::Error::Io(std::io::Error::new(

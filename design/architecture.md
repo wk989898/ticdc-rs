@@ -100,10 +100,12 @@ the server checks whether existing data, routing, or checkpoints depend on the o
 4. **Reconstruct committed events.** The pipeline matches prewrite and commit records, handles rollback and
    initialization, and orders assembled records by commit TSO. Data and DDL ranges contribute to the resolved
    frontier. A Region must finish initialization before its resolved reports can advance progress. The sorter
-   stores committed events and initialization state in a local key-value store. After Region initialization,
-   the sorter can match prewrites in memory up to one sixteenth of its memory quota, capped at 8 MiB.
-   Overflow and prewrites already on disk continue to use the local store. Rollback, commit and Region
-   restart remove matching in-memory entries. The default `sorter-lsm`
+   stores committed events and initialization state in a local key-value store. During initialization and live
+   capture, the matcher holds prewrites in memory up to one sixteenth of the sorter memory quota, capped
+   at 8 MiB. It tracks the highest spilled start TSO and Region-prefixed key so ordered spills can append
+   directly. A possible replay of a spill can require the stored generation and row images. Commits read
+   spilled values back from the local store. Rollback, commit and Region restart remove matching in-memory
+   entries. The default `sorter-lsm`
    feature uses RocksDB. The `sorter-btree` feature selects redb. Each committed event occupies one primary entry.
    Readers use one consistent snapshot across all input ranges.
    [Transaction pipeline](../src/capture/pipeline.rs) · [Disk sorter](../src/capture/sorter/mod.rs) · [Sorter storage](../src/capture/sorter/storage/mod.rs)
@@ -238,6 +240,17 @@ tables only at the cursor's commit. Later commits still include those tables. Th
 transaction build takes the physical table ID from `K` for routing. Within the
 same transaction the operation rank precedes the raw key across all tables.
 A reader can resume after an exact physical key inside a large transaction.
+
+The writer appends new commits and increasing record keys directly to the
+write batch. It tracks the highest commit per table and the first unused key
+after an ordered run. This path requires no storage reads. The RocksDB sorter
+has no Bloom filter. On out-of-order input or replay, a bounded range scan
+merges stored headers with pending writes across start TSOs and operation
+ranks. The resulting window of exact keys and lengths is limited to one
+sixteenth of the sorter memory quota, capped at 8 MiB. This lets the writer
+replace a replayed row or reject a duplicate dispatcher row by `(C, K)`.
+Retirement invalidates affected windows and a rejected frame discards its
+windows. A replay with a saved delivery decision also compares the row images.
 
 For timestamp, count and size scans, the sorter copies only the length header.
 The engine can still fetch the full value to provide that header. Delivery

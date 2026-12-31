@@ -193,6 +193,7 @@ pub struct Writer {
     _lock: File,
     active: bool,
     pub quota: u64,
+    pub(super) spool_quota: Option<u64>,
     pub retention_seconds: Option<u64>,
     pub(super) native_gc: bool,
     native_gc_at: Option<std::time::Instant>,
@@ -489,6 +490,7 @@ impl Writer {
             _lock: lock,
             active: false,
             quota,
+            spool_quota: None,
             retention_seconds: None,
             native_gc: false,
             native_gc_at: None,
@@ -735,7 +737,13 @@ impl Writer {
     ) -> Result<()> {
         let used = self.committed_bytes.saturating_add(self.added_bytes);
         let compression = self.compression;
-        let quota = self.quota;
+        // Only files in the open publication consume spool space. The
+        // independent archive cap also counts retained, committed segments.
+        let archive_left = self.quota.saturating_sub(used);
+        let spool_left = self
+            .spool_quota
+            .unwrap_or(u64::MAX)
+            .saturating_sub(self.added_bytes);
         let name = format!(
             "ticdc-rs_default_{}_{}_{max}_{}.log",
             self.meta.id,
@@ -758,7 +766,7 @@ impl Writer {
                     &name,
                     bytes,
                     compression,
-                    quota.saturating_sub(used),
+                    archive_left.min(spool_left),
                     self.flush_concurrency,
                     self.block.as_ref(),
                 )
@@ -798,9 +806,13 @@ impl Writer {
             tokio::task::spawn_blocking(move || -> Result<(i64, String)> {
                 let bytes = compression.encode(bytes)?;
                 ensure!(
-                used.saturating_add(bytes.len() as u64) <= quota,
+                bytes.len() as u64 <= archive_left,
                 "redo archive quota exhausted; increase --disk-quota-bytes before resuming capture"
             );
+                ensure!(
+                    bytes.len() as u64 <= spool_left,
+                    "redo spool quota exhausted within a publication"
+                );
                 let temporary = root.join(format!("{file_name}.tmp"));
                 let mut file = secure_file(&temporary)?;
                 file.write_all(&bytes)?;
@@ -935,6 +947,11 @@ impl Writer {
         ensure!(
             used.saturating_add(segment.written.size) <= self.quota,
             "retained import exceeds archive quota"
+        );
+        ensure!(
+            self.added_bytes.saturating_add(segment.written.size)
+                <= self.spool_quota.unwrap_or(u64::MAX),
+            "retained import exceeds redo spool quota"
         );
         let (keep, root, retained) = (keeper.clone(), self.root.clone(), segment.clone());
         tokio::task::spawn_blocking(move || keep.restore(&root, &retained)).await??;
@@ -2120,6 +2137,34 @@ mod tests {
         drop(writer);
         fs::remove_dir_all(root).unwrap();
         assert_eq!(committed.unwrap().unwrap(), (10, None));
+    }
+
+    #[tokio::test]
+    async fn spool_quota_excludes_committed_history_and_resets_on_abort() {
+        let root = std::env::temp_dir().join(format!("ticdc-rs-spool-{}", unique_id().unwrap()));
+        let mut frame = Vec::new();
+        codec::write_frame(&mut frame, &ddl_at(20)).unwrap();
+        let mut writer = Writer::open(
+            &root,
+            Some(Meta::new(10, serde_json::json!({})).unwrap()),
+            1 << 30,
+        )
+        .await
+        .unwrap();
+        writer.spool_quota = Some(frame.len() as u64);
+        writer.begin().await.unwrap();
+        writer.append(vec![ddl_at(20)]).await.unwrap();
+        writer.commit(serde_json::json!({}), 20, 10).await.unwrap();
+        writer.begin().await.unwrap();
+        writer.append(vec![ddl_at(21)]).await.unwrap();
+        let error = writer.append(vec![ddl_at(22)]).await.unwrap_err();
+        assert!(format!("{error:#}").contains("spool quota"));
+        writer.abort().await.unwrap();
+        writer.begin().await.unwrap();
+        writer.append(vec![ddl_at(21)]).await.unwrap();
+        writer.commit(serde_json::json!({}), 21, 10).await.unwrap();
+        writer.close().await.unwrap();
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]

@@ -8,6 +8,9 @@ use tokio::sync::Semaphore;
 pub(crate) struct Spec {
     #[serde(skip_serializing_if = "Split::is_default")]
     span_split: Split,
+    // Bound under [kv-client], outside the debug.puller wire format.
+    #[serde(skip)]
+    pub(crate) advance_interval_ms: u64,
     pending: i64,
     stuck_detection: bool,
     stuck_interval_ns: i64,
@@ -81,6 +84,7 @@ impl Default for Spec {
     fn default() -> Self {
         Self {
             span_split: Split::default(),
+            advance_interval_ms: 100,
             pending: 32,
             stuck_detection: false,
             stuck_interval_ns: 300_000_000_000,
@@ -157,6 +161,16 @@ impl Spec {
         );
         Ok(capacity)
     }
+}
+
+pub(super) fn advance_interval() -> std::time::Duration {
+    std::time::Duration::from_millis(
+        CONFIG
+            .get()
+            .copied()
+            .unwrap_or_default()
+            .advance_interval_ms,
+    )
 }
 
 pub(super) fn request_capacity() -> Result<usize> {

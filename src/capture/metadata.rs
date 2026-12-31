@@ -464,6 +464,7 @@ mod tests {
                 header: self.header(),
                 leader: Some(metapb::Peer { id: 1, store_id: 1 }),
                 region: Some(metapb::Region {
+                    peers: Vec::new(),
                     id: if first { 1 } else { 2 },
                     start_key: if first { vec![] } else { encoded.clone() },
                     end_key: if first { encoded } else { vec![] },
@@ -505,6 +506,7 @@ mod tests {
                     header: self.header(),
                     leader: Some(metapb::Peer { id: 1, store_id: 1 }),
                     region: Some(metapb::Region {
+                        peers: Vec::new(),
                         id,
                         start_key: if id == 1 { vec![] } else { encoded.clone() },
                         end_key: if id == 1 { encoded } else { vec![] },

@@ -292,7 +292,7 @@ impl Manager {
                 }
                 // Blackhole progress and DDL acknowledgement are atomic in
                 // its fenced etcd cursor, without a SQL pending_ddl registry.
-                if entry.blackhole() {
+                if entry.pd_cursor() {
                     return Ok(true);
                 }
                 let config = self.config(&id);

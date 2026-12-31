@@ -80,6 +80,7 @@ struct Queue {
     lanes: Vec<Lane>,
     cursor: usize,
     next_progress: u64,
+    last_ack: Option<Instant>,
     limits: crate::sorter::WindowLimits,
 }
 impl Queue {
@@ -103,6 +104,7 @@ impl Queue {
                 .collect(),
             cursor: 0,
             next_progress: 0,
+            last_ack: None,
             limits: Default::default(),
         }
     }
@@ -244,12 +246,26 @@ impl Queue {
         }
         Ok(true)
     }
+    fn defer_empty(&mut self, now: Instant) -> bool {
+        let [lane] = self.lanes.as_mut_slice() else {
+            return false;
+        };
+        if self
+            .last_ack
+            .is_none_or(|at| now.duration_since(at) >= Duration::from_millis(200))
+        {
+            return false;
+        }
+        lane.in_flight = None;
+        true
+    }
     fn finish(&mut self, index: usize, end: u64, bytes: u64) -> Result<()> {
         let lane = &mut self.lanes[index];
         ensure!(
             lane.in_flight.is_some_and(|flight| flight.end == end) && end > lane.acknowledged,
             "sink range acknowledgement is outside its ordered queue"
         );
+        self.last_ack = Some(Instant::now());
         lane.acknowledged = end;
         // Empty resolved requests do not persist a SQL span checkpoint. A
         // later data request must still start at the last durable prefix,
@@ -367,6 +383,7 @@ struct Delivery {
     feed: String,
     catalog: crate::dispatcher::SharedCatalog,
     jobs: Table,
+    assignments: Arc<crate::dispatcher::SpanAssignments>,
     memory: u64,
     workers: usize,
 }
@@ -380,6 +397,7 @@ impl Delivery {
         transport: &mut Option<reqwest::Client>,
         tasks: &mut JoinSet<Result<Vec<Completion>>>,
         queue: &mut Queue,
+        coalesce_idle: bool,
     ) -> Result<bool> {
         let ready = queue.ready(ends, self.workers);
         let config = &self.config;
@@ -418,6 +436,14 @@ impl Delivery {
             let sample =
                 matches!(policy, DeliveryWindow::Replay(_)) && window.is_some_and(|cut| cut < end);
             let Some(end) = window else {
+                // A full empty-progress RPC can otherwise occupy the sole
+                // writer just as a large commit becomes available. The next
+                // source frame (or idle tick) retries from the same prefix.
+                // Never advance an unacknowledged position, delay a data
+                // window, or defer the first delivery or a drain.
+                if coalesce_idle && config.native_sql() && queue.defer_empty(Instant::now()) {
+                    continue;
+                }
                 empty
                     .entry(route.capture.clone())
                     .or_default()
@@ -436,6 +462,7 @@ impl Delivery {
             let client = transport_for(transport, &config.tls)?;
             let mut input = puller.pipeline.reader(memory).await?;
             let mut child = control.fork(config, memory);
+            child.span_assignments = Some(self.assignments.clone());
             let context = Arc::clone(self);
             tasks.spawn(async move {
                 let _delivery = delivery;
@@ -619,6 +646,7 @@ pub(crate) async fn pump(
         feed: feed.to_owned(),
         catalog: catalog.clone().into(),
         jobs: jobs.clone(),
+        assignments: Arc::default(),
         memory,
         workers,
     });
@@ -746,6 +774,7 @@ pub(crate) async fn pump(
                                     &mut rpc_transport,
                                     &mut tasks,
                                     &mut queue,
+                                    false,
                                 )
                                 .await?;
                             let Some(result) = tasks.join_next().await else {
@@ -791,6 +820,7 @@ pub(crate) async fn pump(
                     &mut rpc_transport,
                     &mut tasks,
                     &mut queue,
+                    barrier.is_none() && (control.target_ts == 0 || safe < control.target_ts),
                 )
                 .await?
             {
@@ -931,6 +961,28 @@ mod tests {
         }
         assert_eq!(replay.limits(memory).rows, 131_072);
         assert_eq!(replay.limits(memory).bytes, 16 << 20);
+    }
+
+    #[test]
+    fn empty_wakeups_do_not_extend_the_deadline_or_move_the_data_cursor() {
+        let mut queue = Queue::new(vec![route("one", "a")], 10);
+        assert_eq!(queue.ready(&[20], 1).len(), 1);
+        assert!(!queue.defer_empty(Instant::now()));
+        queue.finish(0, 20, 7).unwrap();
+        let last = queue.last_ack.unwrap();
+        for (ms, ts) in [(50, 30), (199, 40)] {
+            assert_eq!(queue.ready(&[ts], 1).len(), 1);
+            assert!(queue.defer_empty(last + Duration::from_millis(ms)));
+            assert_eq!(queue.through(ts), 20);
+        }
+        assert_eq!(queue.ready(&[50], 1)[0].after, 20);
+        assert!(!queue.defer_empty(last + Duration::from_millis(200)));
+        queue.finish(0, 50, 0).unwrap();
+        assert_eq!(queue.through(50), 50);
+        assert_eq!(queue.ready(&[60], 1)[0].after, 20);
+        let mut multi = Queue::new(vec![route("one", "a"), route("two", "b")], 10);
+        multi.last_ack = Some(last);
+        assert!(!multi.defer_empty(last));
     }
 
     #[test]

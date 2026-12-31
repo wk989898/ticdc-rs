@@ -36,6 +36,17 @@ fn hash(bytes: &[u8]) -> String {
 fn stage(name: &str) -> String {
     format!("_ticdc_rs/data/{}.bin", hash(name.as_bytes()))
 }
+// Azure and GCS can list a bare ETag and return the same value in
+// quotes in the HTTP response. Keep using the listed tag for If-Match.
+// Only strip one balanced pair when checking the downloaded object.
+fn opaque_etag(tag: &str) -> Option<&str> {
+    let value = tag
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or(tag);
+    (!value.is_empty() && value != "*" && !value.contains('"')).then_some(value)
+}
+
 fn valid_name(name: &str) -> bool {
     Path::new(name).file_name().and_then(|n| n.to_str()) == Some(name)
         && name.starts_with("ticdc-rs_")
@@ -161,7 +172,15 @@ impl Location {
                 reader_owner: None,
             });
         }
-        crate::s3_native::validate(uri)?;
+        if crate::storage::cloud(uri) {
+            crate::claim_check::Spec {
+                storage_uri: uri.into(),
+                raw_value: true,
+            }
+            .validate()?;
+        } else {
+            crate::s3_native::validate(uri)?;
+        }
         let cache = std::env::var_os("REDO_CACHE_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(".ticdc-rs-redo-cache"));
@@ -384,6 +403,35 @@ impl std::fmt::Debug for Client {
 }
 impl Client {
     pub async fn open(uri: &str) -> Result<Arc<Self>> {
+        if crate::storage::cloud(uri) {
+            let (store, prefix, attributes) = crate::claim_check::cloud_store(uri).await?;
+            let (control_store, _, _) = crate::claim_check::cloud_store(uri).await?;
+            let (probe_store, _, _) = crate::claim_check::cloud_store(uri).await?;
+            let url = reqwest::Url::parse(uri)?;
+            let option = |key: &str| {
+                url.query_pairs()
+                    .find(|(k, _)| k == key)
+                    .map(|(_, v)| v.into_owned())
+            };
+            let native_identity = serde_json::to_vec(&(
+                url.scheme(),
+                url.host_str(),
+                &prefix,
+                option("account-name"),
+                option("endpoint"),
+            ))?;
+            return Ok(Arc::new(Self {
+                store,
+                control_store,
+                probe_store,
+                prefix,
+                native_identity,
+                attributes,
+                mutex: Mutex::new(()),
+                probed: AtomicBool::new(false),
+                catalog: Mutex::new((None, BTreeMap::new())),
+            }));
+        }
         let (builder, config) = crate::s3_native::builder(uri).await?;
         let native_identity = config.identity()?;
         let prefix = config.prefix;
@@ -482,10 +530,11 @@ impl Client {
             object.size <= max,
             "native S3 redo object exceeds size limit"
         );
-        ensure!(
-            object.e_tag.is_some(),
-            "S3 endpoint must return object ETags"
-        );
+        let expected = object
+            .e_tag
+            .as_deref()
+            .and_then(opaque_etag)
+            .context("redo storage must return a strong object ETag")?;
         let result = self
             .store
             .get_opts(
@@ -498,8 +547,9 @@ impl Client {
             )
             .await?;
         ensure!(
-            result.meta.size == object.size && result.meta.e_tag == object.e_tag,
-            "native S3 redo object changed during download"
+            result.meta.size == object.size
+                && result.meta.e_tag.as_deref().and_then(opaque_etag) == Some(expected),
+            "native redo object changed during download"
         );
         Ok(result)
     }
@@ -2227,6 +2277,15 @@ mod lease_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn list_and_download_etags_only_differ_in_http_quoting() {
+        assert_eq!(opaque_etag("0xAa42"), opaque_etag(r#""0xAa42""#));
+        assert_ne!(opaque_etag("0xAa42"), opaque_etag(r#""0xaa42""#));
+        for malformed in ["", "*", r#"W/"0xAa42""#, r#""abc"#, r#"""abc"""#] {
+            assert!(opaque_etag(malformed).is_none(), "{malformed}");
+        }
+    }
+
     #[test]
     fn local_aliases_follow_path_bytes_and_child_paths() {
         use std::os::unix::ffi::OsStrExt;

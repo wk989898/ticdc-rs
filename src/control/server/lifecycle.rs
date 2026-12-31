@@ -170,7 +170,17 @@ impl Manager {
 async fn finish(state: &Shared, id: &str) -> Result<()> {
     let _permit = RETIREMENTS.acquire().await?;
     let (manager, target) = stop(state, id).await?;
-    let removing = manager.manifest.feeds[id].state == "removing";
+    let entry = &manager.manifest.feeds[id];
+    let removing = entry.state == "removing";
+    let final_progress = (entry.native.is_some()
+        && entry.state == "stopped"
+        && (entry.redo.is_some() || entry.pd_cursor() || manager.config(id).native_sql()))
+    .then(|| {
+        manager
+            .info_target(id)
+            .map(|target| (target, manager.base_info(id)))
+    })
+    .transpose()?;
     let resume = if !removing && manager.manifest.feeds[id].resume.is_some() {
         let entry = &manager.manifest.feeds[id];
         ensure!(
@@ -201,12 +211,21 @@ async fn finish(state: &Shared, id: &str) -> Result<()> {
         target.drain().await?;
     }
 
+    // Once the old assignment has released its locks the delivered boundary
+    // is stable. Read it outside the manager lock, including for remote owners.
+    let checkpoint = match final_progress {
+        Some((target, info)) => target.read(info).await?["checkpoint_tso"].as_u64(),
+        None => None,
+    };
     let mut manager = state.lock().await;
     ensure!(!manager.closing, "coordinator is closing");
     let mut next = manager.manifest.clone();
     if removing {
         next.feeds.remove(id);
     } else {
+        if let Some(ts) = checkpoint {
+            manager.publish_drained(id, ts).await?;
+        }
         next.feeds.get_mut(id).unwrap().draining = false;
     }
     manager.persist(next).await?;

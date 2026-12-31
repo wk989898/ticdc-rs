@@ -337,12 +337,26 @@ impl Parameters {
     }
 }
 
+const SQL_DEBUG_BYTES: usize = 4096;
+
+#[derive(Default)]
 pub(crate) struct Command {
     literal: String,
     template: String,
     args: Vec<Arg>,
+    // A text-only batch can log its arity without materializing bindings.
+    summary_args: Option<usize>,
 }
 impl Command {
+    fn insert_summary(table: &Table, rows: usize, kind: Kind) -> Option<usize> {
+        // Generated columns change the projection and a JSON expression
+        // can emit several arguments. Leave both to the regular binder.
+        if kind != Kind::Insert || table.columns.iter().any(|c| c.generated() || c.tp == 245) {
+            return None;
+        }
+        rows.checked_mul(table.columns.len())
+    }
+
     pub fn grouped(
         table: &Table,
         rows: &[Row],
@@ -352,12 +366,22 @@ impl Command {
         prepared: bool,
     ) -> Result<Self> {
         let literal = crate::sql_batch::statement(table, rows, kind, safe, v2)?;
-        if !prepared && !log::log_enabled!(log::Level::Debug) {
-            return Ok(Self {
-                literal,
-                template: String::new(),
-                args: Vec::new(),
-            });
+        if !prepared {
+            if !log::log_enabled!(log::Level::Debug) {
+                return Ok(Self {
+                    literal,
+                    ..Self::default()
+                });
+            }
+            if literal.len() > SQL_DEBUG_BYTES && crate::logging::quiet_sql_debug() {
+                if let Some(count) = Self::insert_summary(table, rows.len(), kind) {
+                    return Ok(Self {
+                        literal,
+                        summary_args: Some(count),
+                        ..Self::default()
+                    });
+                }
+            }
         }
         let mut parameters = Parameters::default();
         let template =
@@ -372,6 +396,7 @@ impl Command {
             literal,
             template,
             args: parameters.args,
+            summary_args: None,
         })
     }
     pub fn single(
@@ -424,8 +449,7 @@ impl Command {
         if !prepared && !log::log_enabled!(log::Level::Debug) {
             return Ok(Self {
                 literal,
-                template: String::new(),
-                args: Vec::new(),
+                ..Self::default()
             });
         }
         let mut parameters = Parameters::default();
@@ -442,6 +466,7 @@ impl Command {
             literal,
             template,
             args: parameters.args,
+            summary_args: None,
         })
     }
 
@@ -606,11 +631,11 @@ impl Command {
             return;
         }
         // Avoid expanding large binary values into lists of decimal bytes.
-        if crate::logging::quiet_sql_debug() && self.literal.len() > 4096 {
+        if crate::logging::quiet_sql_debug() && self.literal.len() > SQL_DEBUG_BYTES {
             log::debug!(
                 "large SQL statement bytes={} arguments={}",
                 self.literal.len(),
-                self.args.len()
+                self.summary_args.unwrap_or(self.args.len())
             );
             return;
         }
@@ -698,6 +723,7 @@ impl Command {
             literal: template.replace('?', &value.to_string()),
             template: template.into(),
             args: vec![Arg::Signed(value)],
+            summary_args: None,
         }
     }
 }
@@ -893,7 +919,7 @@ impl State {
             && !self.fallback
             && self.budget >= 16 << 20
             && self.bytes <= 4 << 20
-            && !log::log_enabled!(log::Level::Debug)
+            && (!log::log_enabled!(log::Level::Debug) || crate::logging::quiet_sql_debug())
     }
 
     // Leave room for both the current SQL text and the decoded prefix
@@ -1056,6 +1082,30 @@ mod tests {
         .unwrap();
         Table::from_value(&value["tables"]["pk"], "test", "items").unwrap()
     }
+    #[test]
+    fn text_insert_summary_counts_only_unambiguous_bindings() -> Result<()> {
+        let mut t = table();
+        let row = Row {
+            keys: vec![],
+            values: vec!["7".into(), "NULL".into(), "9".into()],
+            audit: None,
+        };
+        let rows = vec![row; 256];
+        for safe in [false, true] {
+            let prepared = Command::grouped(&t, &rows, Kind::Insert, safe, false, true)?;
+            assert_eq!(
+                Command::insert_summary(&t, rows.len(), Kind::Insert),
+                Some(prepared.args.len())
+            );
+            assert_eq!(prepared.args.len(), 768);
+            assert!(prepared.summary_args.is_none());
+        }
+        assert_eq!(Command::insert_summary(&t, rows.len(), Kind::Update), None);
+        t.columns[1].tp = 245;
+        assert_eq!(Command::insert_summary(&t, rows.len(), Kind::Insert), None);
+        Ok(())
+    }
+
     #[test]
     fn rendering_needs_bounded_text_batches_without_fallback() {
         let mut state = State {
@@ -2467,7 +2517,7 @@ mod generated_predicate_tests {
                 let pending = Command {
                     literal: "DO 101 /* preserved queue */".into(),
                     template: "DO 101 /* preserved queue */".into(),
-                    args: Vec::new(),
+                    ..Command::default()
                 };
                 let pending_bytes = pending.bytes();
                 let mut state = State {

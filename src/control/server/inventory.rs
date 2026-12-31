@@ -63,7 +63,7 @@ impl Target {
             authority: manager.base.authority.clone(),
             redo: manager.redo(id)?,
             filtered: entry.filter.is_some(),
-            blackhole: entry.blackhole(),
+            blackhole: entry.pd_cursor(),
             local: manager
                 .workers
                 .get(id)
