@@ -1,8 +1,8 @@
 """Resume a paused SQL feed through archive, checkpoint and destination changes."""
 from contextlib import ExitStack
 
+from cdc_api import request
 from harness import Case
-from native_server import request
 from sql import connect, rows
 
 

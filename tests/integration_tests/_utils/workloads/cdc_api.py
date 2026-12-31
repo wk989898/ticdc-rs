@@ -6,6 +6,14 @@ import urllib.parse
 import urllib.request
 
 
+def request(url, method="GET", body=None):
+    """Send JSON to an absolute URL and let callers inspect HTTP errors."""
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as response:
+        return json.loads(response.read() or "{}")
+
+
 class Client:
     def __init__(self, address="127.0.0.1:8300"):
         self.url = f"http://{address}/api/v2"

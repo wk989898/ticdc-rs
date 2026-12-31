@@ -28,83 +28,18 @@ To skip TiUP, export `UPSTREAM_BIN_DIR` before both commands. This directory tak
 libraries. Docker mounts only the bundle, so any symlinks must resolve inside it. To override the directory
 for one run, pass `--bin-dir PATH` after `--` to the Python runner.
 
-The Classic `native_*` handoff cases need the Go TiCDC binary as `native-cdc` in that directory.
-Build `./cmd/cdc` from pingcap/ticdc (tested at `d1c1577af`). The case starts Go with
-`TICDC_NEWARCH=true`, then starts ticdc-rs against the same PD after Go exits.
-
-- `make integration SINK=mysql CASES=native_cutover` checks running, paused and redo feeds,
-  downtime DDL and DML, a pre-seeded second TiDB target, and a Rust restart. Rust also
-  reads the Go redo metadata and compares checksums of the original files after restart.
-- `native_region_recovery` hands a low-latency feed from Go to Rust, then splits
-  two active TiKV Regions. It verifies new subscriptions, unchanged feed identity,
-  checkpoint progress and ordered rows across the split boundaries. The measured
-  delay includes PD lookup and scheduling and is reported for comparison.
-- `native_commit_recovery` kills Go after a durable checkpoint, waits for the capture
-  lease to expire, and freezes coordinator checkpoint publication during Rust takeover.
-  It observes committed SQL through another connection, kills the Rust owner,
-  checks the saved PD checkpoint, writes more changes and restarts with a fresh data
-  directory. It checks the feed ID, final rows, unique key reuse, MVCC versions of an
-  unchanged replayed insert and a downstream-only sentinel, and durable progress.
-- `make integration SINK=mysql CASES=native_expression` replays the same inserts, updates
-  and deletes on both sides of the handoff. It compares the delivered rows at each checkpoint,
-  with upstream SQL and status access disabled on the Rust side.
-- `native_predicates` compares the actual row IDs for ten inherited filters with a fixed
-  expected set and with Go. It covers case and space sensitivity, UTF-8 LIKE, TEXT,
-  conditional expressions, JSON type precedence, array paths and fractional DATETIME.
-- `make integration SINK=kafka CASES='native_cutover broker_pd_checkpoint'` checks
-  Debezium messages and start timestamps without a downstream SQL registry. Both need
-  `kafka_dump` from the Go repository, built with the command below.
+- `broker_pd_checkpoint` checks Debezium messages and start timestamps without a downstream SQL registry.
 - `broker_pd_shared` checks pause, restart, resume and removal of a second topic member.
   The Kafka case inspects Canal-JSON and Debezium watermarks while the slow member is paused.
-- All three broker cases also run with Pulsar and check the consumer's final rows.
-  Supply the standalone distribution with the Linux RocksDB JNI library in its classpath.
-- `make integration SINK=storage CASES=native_cutover` verifies original CSV checksums
-  and incremental rows across restart for file storage and two MinIO prefixes. The MinIO
-  feeds use an endpoint-only URI and a URI with explicit provider and storage class options.
-- The storage cases `native_azure` and `native_gcs` verify the original schema files,
-  feed ID, metadata checkpoint and CSV rows across takeover and Rust restart. Azure uses
-  native CSV written directly to Azurite. At the tested Go revision, a wrapped 404 from
-  the GCS SDK prevents reservation of a fresh CSV name. The GCS case pauses a native file
-  feed, copies its files byte-for-byte to the emulator, updates the sink URI and resumes
-  the same Go feed. Go writes a new schema and checkpoint on GCS. Rust takes over and
-  appends CSV files. The fixture also seeds a small object named `test` for admission.
+- Both broker cases use `kafka_dump` for Kafka, built with the command below.
+  They also run with Pulsar and check the consumer's final rows. Supply the standalone
+  distribution with the Linux RocksDB JNI library in its classpath.
 - `low_latency_move` moves a table between two live captures twice, verifies ownership
   through the public API and checks writes across both moves and a subsequent schema change.
   Both captures use a 10-minute throughput notification interval, longer than any checkpoint
   wait in the test, to exercise the low-latency override.
   It then widens a downstream column, checks that the next insert stays pending and verifies
   delivery after the target definition is restored.
-- `native_leader_change` sets up three upstream voters and two live TiKV streams.
-  After native handoff it transfers two Region leaders and checks the destination, resolved
-  timestamp, unchanged changefeed ID and all rows after each transfer.
-- `native_sql_lane` hands a low-latency feed to Rust and drives a sequence of visible commits.
-  It checks that single-row writes reuse a session and each two-row batch releases its lock.
-  A separate TiDB connection acquires the lock and verifies that the next delivery waits
-  without advancing its checkpoint. It then releases the lock and checks DDL,
-  the original changefeed ID and every row.
-- `native_latency` uses 10 warm-up transactions and 120 measured commits per implementation.
-  Both modes receive the same transaction, with TiKV's CDC min-ts interval set to 50 ms.
-  See the runner log and `*-samples.json*` for commit-to-visibility measurements. Polling
-  adds approximately 5 ms plus the query duration. Latency is diagnostic and has no pass threshold.
-- `native_latency_load` uses the same two modes and ten warm-ups, then four writers commit
-  30 transactions each. Every tenth transaction writes 1,024 rows per table, the rest write 32.
-  The observer times each transaction until its entire batch is visible and checks the ordered
-  contents of both tables. The run saves latency by transaction in `*-transactions.json*`.
-- `native_latency_large` uses the same four writers with 1,024 rows per table in **every**
-  transaction. It checks all 245,760 measured rows per table across the Go and Rust phases.
-  Both load tests count transactions seen partially in a polling snapshot and keep timing
-  them until the expected row count is visible. They check that the single Rust span exposes
-  a complete transaction. Run each case several times on an otherwise idle host. Both modes
-  share the same container quota and the Go phase always precedes the Rust handoff.
-  For the large case use `make integration SINK=mysql CASES=native_latency_large
-  INTEGRATION_ARGS='--memory 32g'`. The combined TiKV, TiFlash, TiDB and CDC processes
-  can exhaust a 16 GiB container during the Go phase. Check `memory_events.oom_kill`
-  in the receipt and keep measurements from different memory limits separate.
-- `native_redo` holds a pessimistic lock on the SQL target until Go has archived a whole
-  transaction beyond its delivery checkpoint. It replays the Go files onto an independent
-  preloaded target with Rust `redo apply`, then compares those rows with the online takeover.
-  With `SINK=storage` the same test reads native metadata and logs directly from Azure Blob
-  and verifies the original objects using a second client.
 - `redo_transition` exercises archive changes, disabling and enabling redo, checkpoint
   override, and a move to a pre-seeded second TiDB across a server restart.
 - `redo_order_quota` covers ordered replay, quota validation and paused updates.
@@ -125,24 +60,6 @@ S3-backed cases need a `minio` executable with conditional write support (tested
 Pulsar cases require an extracted distribution supplied with `--pulsar-home`. The Canal Adapter case takes an
 extracted distribution from `--canal-adapter-home`.
 Run `python3 -B scripts/integration-test.py --help` for service, resource, and timeout options.
-
-For the cloud storage handoff cases, add the following test dependencies to the mounted Linux
-bundle. These tests run on loopback in the isolated container and need no cloud accounts.
-Use a Node executable compatible with the container (tested with Node 25.3.0).
-
-```sh
-cp "$(command -v node)" "$UPSTREAM_BIN_DIR/node"
-npm install --prefix "$UPSTREAM_BIN_DIR/azurite" --ignore-scripts --no-audit --no-fund \
-    azurite@3.35.0 @azure/storage-blob@12.27.0
-GOBIN="$UPSTREAM_BIN_DIR" go install github.com/fsouza/fake-gcs-server@v1.54.0
-make integration SINK=storage CASES='native_azure native_gcs native_redo'
-```
-
-The Azure cases read blobs through the JavaScript SDK independently of the Rust sink.
-The GCS emulator checks generation preconditions on JSON multipart uploads. The fixture
-translates XML PUT requests to those uploads and verifies that duplicate creation and stale
-version updates return HTTP 412. The Rust binary uses its normal storage client. The tests
-do not exercise cloud IAM, public endpoints or provider-specific encryption.
 
 The `debezium_avro` case uses TiCDC's standalone reference consumer and Kafka dump tool to check the
 Debezium envelope and wire types independently. From a TiCDC checkout with Debezium Avro support,
@@ -202,17 +119,9 @@ The `cmek_keyspace` case pauses the Rust sorter after committing a large transac
 checks stored row values for an encryption header and plaintext markers, then verifies
 replication. A second run checks that an unreachable KMS prevents replication.
 
-For `native_keyspace_cutover`, add `etcdctl` with v3 support and a Next Generation build of
-`native-cdc` to the same bundle. In the Go TiCDC checkout run
-`go build -tags nextgen -o "$UPSTREAM_BIN_DIR/native-cdc" ./cmd/cdc`. The case reads the
-original checkpoint directly from PD's embedded etcd, stops Go before starting Rust and
-checks the named keyspace, changefeed ID, low-latency mode, downtime DDL and DML, and a
-downstream-only marker across a second Rust start.
-
 ```sh
 make integration-list SINK=mysql INTEGRATION_ARGS=--nextgen
 make integration SINK=mysql CASES=cmek_keyspace INTEGRATION_ARGS='--nextgen --memory 32g'
-make integration SINK=mysql CASES=native_keyspace_cutover INTEGRATION_ARGS='--nextgen --memory 32g'
 ```
 
 The runner selects [Next Generation profiles](nextgen-profiles.json), builds with

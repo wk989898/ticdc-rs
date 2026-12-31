@@ -2,8 +2,8 @@
 import json
 from urllib.error import HTTPError
 
+from cdc_api import request
 from harness import Case
-from native_server import request
 from sql import connect, rows
 
 

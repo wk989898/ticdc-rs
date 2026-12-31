@@ -2,8 +2,8 @@
 import json
 from urllib.request import urlopen
 
+from cdc_api import request
 from harness import Case
-from native_server import request
 from sql import connect, rows
 
 

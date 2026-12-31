@@ -189,11 +189,9 @@ error text associated with current error codes.
 3. Check the feed list and query each feed. Running feeds resume at the saved checkpoint. Stopped feeds
    stay stopped until resumed. An eventual-consistency feed starts a separate Rust redo archive from
    the delivered checkpoint. Keep the Go archive for recovery. Do not use the Go redo resolved timestamp
-   as the delivery checkpoint. To rehearse a gap between the two watermarks on an isolated
-   test cluster, run `make integration SINK=mysql CASES=native_redo` with the native binary installed.
+   as the delivery checkpoint.
 4. Compare the downstream rows or consumed messages with the source after the checkpoint passes a
-   known write. Consumers should tolerate redelivery across crashes. A clean handoff test covers SQL,
-   SQL with redo, dedicated Kafka and Pulsar topics, and CSV storage. For storage, keep the prefix and
+   known write. Consumers should tolerate redelivery across crashes. For storage, keep the prefix and
    its metadata intact. A conflicting owner or a published watermark beyond the handoff checkpoint
    requires operator review. A native S3 URI can use a path-style HTTP endpoint on a literal
    loopback address for local MinIO tests. Other HTTP endpoints require `allow-http=true`.
@@ -206,8 +204,7 @@ the original named keyspace and its numeric ID. Query the changefeed API with
 `?keyspace=<name>` and compare the saved GID and checkpoint before and after
 the switch. A legacy Rust record can use the `default` namespace alias when its
 explicit keyspace matches. The keyspace ID and changefeed identity still have to
-match. The `native_keyspace_cutover` integration case exercises this handoff and a
-second Rust start with a downstream-only marker.
+match.
 
 To move a SQL feed, pause it and prepare the replacement target with matching schema
 and data at the paused checkpoint. Update `sink_uri`, verify the target and unchanged checkpoint,
@@ -234,9 +231,7 @@ archive. Resuming after a transition starts a separate generation at the deliver
 The Go TiCDC process uses legacy binary comparison for these string filters, including
 columns declared with a case-insensitive collation. For example, `'Ab'`, `'ab'` and `'Ab '`
 compare as distinct values. An underscore in `LIKE 'A_'` matches one UTF-8 character.
-The `native_predicates` case checks both behaviors during takeover with upstream SQL
-unavailable. Keep the upstream SQL connection configured for expressions that need
-snapshot evaluation.
+Keep the upstream SQL connection configured for expressions that need snapshot evaluation.
 
 Native SQL catalog commits log the version count, compressed record size,
 head size, head encoding time and remaining head capacity. The 1 MiB limit
