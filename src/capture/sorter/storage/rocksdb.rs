@@ -282,6 +282,7 @@ impl Engine {
         let mut iters = Vec::with_capacity(views.len());
         for snapshot in views {
             let mut options = ReadOptions::default();
+            options.set_iterate_lower_bound(bounds.start.clone());
             options.set_iterate_upper_bound(bounds.end.clone());
             let mut iter = snapshot.raw_iterator_opt(options);
             iter.seek(&bounds.start);
